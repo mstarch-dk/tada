@@ -45,13 +45,22 @@ Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). Wha
 
 ## CI
 
-GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one job, `check`, to save minutes on the free GitHub plan. Each step is a make target, so a failure can be reproduced locally with the same tool version. The job stops at the first step that fails.
+GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one short job, `check`, to save minutes on the free GitHub plan:
 
 | Step | Fails when |
 | --- | --- |
 | `make secrets` | gitleaks finds a secret anywhere in the git history |
+| `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
+
+**Run the other checks yourself before you push.** CI does not run them:
+
+```bash
+make generate-check lint helm-lint
+```
+
+| Check | Fails when |
+| --- | --- |
 | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
-| `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 
