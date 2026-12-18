@@ -52,7 +52,7 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 
 | Step | Fails when |
 | --- | --- |
-| `make secrets` | gitleaks finds a secret anywhere in the git history |
+| `make secrets` | gitleaks finds a secret anywhere in the git history, in every fetched branch. A proven false positive goes in [.gitleaksignore](.gitleaksignore), with the reason |
 | `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
 
 **Run the other checks yourself before you push.** CI does not run them:
