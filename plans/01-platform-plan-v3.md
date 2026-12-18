@@ -388,7 +388,7 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 6. model-gateway (Anthropic + metering + replay/record/fake) → env-builder v1 → `claude-code` executor → hard-coded bugfix flow → reconciliation prototype.
 
 ## 19. Open questions
-- Which repo is the pilot (languages, CI, test runtime, service dependencies)?
+- Which repo is the pilot (languages, CI, test runtime, service dependencies)? *(Note 2026-12-18, TASK-1.27: market-radar, see [ADR-0014](../docs/adr/0014-market-radar-is-the-pilot-repository.md).)*
 - Team size and on-call capacity (decides how much of the growth-path infrastructure is realistic)?
 - Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)? *(Note 2026-12-18, TASK-1.18: wrap the OpenHands agent server in a thin layer of our own, see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 - Which provider agreements and credentials will be used, and what are the data-retention and residency requirements? *(Note 2026-12-18, TASK-1.21: answered in [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), which lists the points that still need a provider or a lawyer.)*
