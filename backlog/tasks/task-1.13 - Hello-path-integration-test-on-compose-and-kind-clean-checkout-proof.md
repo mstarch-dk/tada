@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T11:51:00Z'
+updated_date: '2026-12-18T12:44:00Z'
 labels:
   - env
   - testing
@@ -60,4 +60,6 @@ Implemented on both tiers; make dev-e2e and make kind-e2e pass on the reference 
 Clean checkout in an isolated Docker daemon (no images, tools or Go modules), 2026-12-18: make dev-up 37 s, make dev-e2e 2 min 37 s, passed. The same for kind has not run: with the cluster and compose stack of this machine running, the limit of 128 inotify instances per user leaves no room for a second cluster. The CI job e2e-kind will be the first clean run of it.
 Kind was run only on the existing cluster: 15 s with a seeded Forgejo and the first image build finished, 9 s repeated.
 Open: AC 3 and 4 need the first run on GitHub, so the push that TASK-1.4 also waits for (the SSH key is not loaded). When it passes, add e2e-compose and e2e-kind to the required checks on main, and fill in the clean time for kind in docs/dev-setup.md.
+
+Deferred 2026-12-18 at the user's request: the first run of e2e-compose, e2e-kind and the replay test on GitHub (AC 3 and 4), and with it the clean-checkout run on kind. Resume together with TASK-1.4 once the SSH key is loaded and main is pushed.
 <!-- SECTION:NOTES:END -->
