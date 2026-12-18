@@ -28,9 +28,12 @@ Requires Go (version in `go.mod`) and GNU Make.
 
 ```bash
 make help    # list targets
+make doctor  # check that this machine can run the local stack
 make build   # build binaries into bin/
 make test    # run unit tests
 ```
+
+Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md).
 
 `make generate` regenerates the code in `internal/gen/` after a change in `proto/` or `db/`; commit the result. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 

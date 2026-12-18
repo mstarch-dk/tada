@@ -12,12 +12,15 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
+.PHONY: help doctor tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
 	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
+
+doctor: ## Check that this machine can run the local stack
+	@$(GO) run ./dev/doctor
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
 
