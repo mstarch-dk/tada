@@ -1,9 +1,11 @@
 ---
 id: TASK-1
 title: 'Phase 0: Foundations & decisions (epic)'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:31:00Z'
+updated_date: '2026-12-18T07:21:00Z'
 labels:
   - phase-0
   - epic

@@ -1,0 +1,5 @@
+# cmd/
+
+One directory per binary; each holds only a small `main.go` that wires packages from `internal/`.
+
+Planned binaries (plan v3 section 1): `api`, `orchestrator-worker`, `agent-runner`, `model-gateway`, `mcp-gateway`, `integrations`, `env-builder` and the `tada` CLI. Only `tada` exists so far; the others are added by the tasks that need them.

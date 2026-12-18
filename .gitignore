@@ -1,1 +1,25 @@
+# Secrets: never commit these
+dev/.env*
+!dev/.env.example
+*.pem
+*.key
+
+# Build output
+/bin/
+/tada
+/dist/
+coverage.out
+*.test
+
+# Web
+node_modules/
+web/dist/
+
+# Backlog.md lock files
 backlog/.locks/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

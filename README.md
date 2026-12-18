@@ -1,0 +1,51 @@
+# tada
+
+An agentic software-delivery platform: agents work on tasks in sandboxes, verification gates check their output, and changes are promoted through a two-tier git model. The design is in [plans/01-platform-plan-v3.md](plans/01-platform-plan-v3.md).
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `cmd/` | One directory per binary (`tada` CLI today; services later) |
+| `internal/` | Go packages shared by the binaries |
+| `proto/` | buf-managed API and runner protocol definitions |
+| `db/migrations/` | Postgres schema migrations |
+| `web/` | React + TypeScript operator UI |
+| `definitions/` | Schemas and example agent, pipeline and gate definitions |
+| `images/` | Sandbox and env-builder container images |
+| `deploy/` | Helm charts, values files and infrastructure code |
+| `evals/` | Evaluation suites and golden tasks |
+| `dev/` | Local development environment (compose, kind, seed data, fakes) |
+| `docs/adr/` | Architecture decision records |
+| `plans/` | Design documents (see below) |
+| `backlog/` | Task tracking with Backlog.md (see below) |
+
+Each directory has its own README describing what belongs there.
+
+## Building
+
+Requires Go (version in `go.mod`) and GNU Make.
+
+```bash
+make help    # list targets
+make build   # build binaries into bin/
+make test    # run unit tests
+```
+
+## plans/
+
+The design documents that tada is built from. `01-platform-plan-v3.md` is the current plan; v1 and v2 are kept for history because v3 refers back to them. `02-landscape-review.md` and `03-adversarial-review.md` are the reviews that shaped v3. Decisions taken from these plans are recorded as ADRs in `docs/adr/`; the plans themselves are not updated to track implementation.
+
+## backlog/
+
+Work is tracked with [Backlog.md](https://github.com/MrLesk/Backlog.md). Tasks, milestones and decisions live as markdown files under `backlog/`, but they are changed only through the `backlog` CLI, never by hand. Phase 0 is milestone `m-0` with epic `TASK-1`.
+
+```bash
+backlog task list --plain
+backlog task view TASK-1 --plain
+```
+
+Backlog config decisions (reviewed once the repo existed, in TASK-1.1):
+
+- `auto_commit: false`: task changes are committed together with the code they describe, so one commit shows both the work and the task status that goes with it.
+- `check_active_branches: false`: there is one developer working on `main`, so there are no other branches whose task state needs merging. Revisit this when work runs in parallel on several branches or worktrees, because then task IDs and statuses can diverge between branches.
