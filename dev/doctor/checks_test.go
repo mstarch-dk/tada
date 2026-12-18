@@ -1,9 +1,9 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -28,7 +28,7 @@ func healthy() machine {
 			"docker info":    dockerInfoOutput(16*gb, 8),
 			"docker compose": "5.6.1\n",
 			"docker ps":      "",
-			"kubectl":        "Client Version: v1.34.1\nKustomize Version: v5.7.1\n",
+			"kubectl":        "Client Version: v1.36.4\nKustomize Version: v5.8.1\n",
 			"kind":           "kind v0.30.0 go1.24.6 linux/amd64\n",
 			"helm":           "v3.19.0+g3d8990f\n",
 		},
@@ -49,7 +49,7 @@ func (m machine) system() system {
 			}
 			out, found := m.outputs[name]
 			if !found {
-				return "", errors.New(name + " is not installed")
+				return "", fmt.Errorf("%s is not installed (%w)", name, exec.ErrNotFound)
 			}
 			return out, nil
 		},
@@ -85,7 +85,9 @@ func TestDiagnose(t *testing.T) {
 		{"compose missing", func(m *machine) { delete(m.outputs, "docker compose") }, false,
 			[]string{"FAIL  Docker Compose"}, nil},
 		{"kind missing", func(m *machine) { delete(m.outputs, "kind") }, true,
-			[]string{"WARN  kind", "kind profile", "0 failed, 1 warnings"}, nil},
+			[]string{"ok    kind", "make uses its own copy", "0 failed, 0 warnings"}, nil},
+		{"kubectl too old", func(m *machine) { m.outputs["kubectl"] = "Client Version: v1.30.2\n" }, true,
+			[]string{"WARN  kubectl", "1.30 is too old", "kind profile"}, nil},
 		{"helm too old", func(m *machine) { m.outputs["helm"] = "v3.2.1+gfe51cd1\n" }, true,
 			[]string{"WARN  helm", "3.2 is too old"}, nil},
 		{"memory below core", func(m *machine) { m.outputs["docker info"] = dockerInfoOutput(7*gb, 8) }, false,

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -148,18 +149,23 @@ type tool struct {
 	url  string
 }
 
-// TASK-1.10 chooses the Kubernetes version and may raise these minimums.
+// kindTools are for use by hand. The make targets install their own copies, at
+// the versions in tools.mk. kubectl must be within one minor version of the
+// cluster in dev/kind/cluster.yaml.
 var kindTools = []tool{
-	{"kubectl", []string{"version", "--client"}, version{1, 30}, "https://kubernetes.io/docs/tasks/tools/"},
+	{"kubectl", []string{"version", "--client"}, version{1, 35}, "https://kubernetes.io/docs/tasks/tools/"},
 	{"kind", []string{"version"}, version{0, 24}, "https://kind.sigs.k8s.io/docs/user/quick-start/#installation"},
 	{"helm", []string{"version", "--short"}, version{3, 14}, "https://helm.sh/docs/intro/install/"},
 }
 
 func checkKindTool(s system, t tool) result {
-	fix := fmt.Sprintf("needed for the kind profile, core works without it; install %s or newer: %s", t.min, t.url)
 	out, err := s.run(t.name, t.args...)
+	if errors.Is(err, exec.ErrNotFound) {
+		return result{ok, t.name, "not on the PATH; make uses its own copy", ""}
+	}
+	fix := fmt.Sprintf("make uses its own copy; for use by hand with the kind profile, install %s or newer: %s", t.min, t.url)
 	if err != nil {
-		return result{warn, t.name, "not available: " + err.Error(), fix}
+		return result{warn, t.name, "does not work: " + err.Error(), fix}
 	}
 	v, found := parseVersion(out)
 	if !found {
@@ -267,7 +273,7 @@ var publishedPort = regexp.MustCompile(`:(\d+)(?:-(\d+))?->`)
 // which are not conflicts.
 func ownPorts(s system) map[int]bool {
 	own := map[int]bool{}
-	for _, label := range []string{"com.docker.compose.project=tada", "io.x-k8s.kind.cluster=tada"} {
+	for _, label := range []string{"com.docker.compose.project=tada", "io.x-k8s.kind.cluster=tada", "tada.component=kind-registry"} {
 		out, err := s.run("docker", "ps", "--filter", "label="+label, "--format", "{{.Ports}}")
 		if err != nil {
 			continue // checkDocker reports an unreachable daemon

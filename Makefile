@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs kind-up kind-down kind-test tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -60,6 +60,17 @@ dev-seed-check: ## Check that both Forgejos are in the freshly seeded state
 
 dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs SERVICE=temporal
 	@$(COMPOSE) --profile '*' logs --follow --tail 100 $(SERVICE)
+
+KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
+
+kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with Cilium and an image registry
+	@$(KIND_ENV) dev/kind/up.sh
+
+kind-down: $(KIND) ## Delete the cluster and its registry
+	@$(KIND_ENV) dev/kind/down.sh
+
+kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
+	@$(KIND_ENV) dev/kind/netpol-test.sh
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
 

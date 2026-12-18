@@ -1,0 +1,38 @@
+# The local Kubernetes cluster (plan v3 section 15.4): `make kind-up`.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: tada
+
+networking:
+  # Cilium takes both jobs; see cilium-values.yaml.
+  disableDefaultCNI: true
+  kubeProxyMode: none
+
+# The newest Kubernetes version that Cilium 1.20 is tested with. Keep
+# KUBECTL_VERSION in tools.mk equal to it. The digest comes from the release
+# notes of the kind version in tools.mk.
+nodes:
+  - role: control-plane
+    image: &node kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+    # For an ingress controller that uses host ports 80 and 443 on this node.
+    # The ports on the host come from dev/doctor/ports.go.
+    extraPortMappings:
+      - {listenAddress: 127.0.0.1, hostPort: 8088, containerPort: 80}
+      - {listenAddress: 127.0.0.1, hostPort: 8443, containerPort: 443}
+
+  # Platform services and everything else.
+  - role: worker
+    image: *node
+
+  # Agent sandboxes only. The taint keeps other pods away; a sandbox pod needs
+  # both the toleration and a nodeSelector for the label.
+  - role: worker
+    image: *node
+    labels:
+      tada/pool: sandbox
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - {key: tada/pool, value: sandbox, effect: NoSchedule}

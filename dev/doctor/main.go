@@ -63,7 +63,7 @@ func run(name string, args ...string) (string, error) {
 	case err == nil:
 		return stdout.String(), nil
 	case errors.Is(err, exec.ErrNotFound):
-		return "", fmt.Errorf("%s is not installed", name)
+		return "", fmt.Errorf("%s is not installed (%w)", name, exec.ErrNotFound)
 	case ctx.Err() != nil:
 		return "", fmt.Errorf("%s did not answer within 15 seconds", name)
 	}

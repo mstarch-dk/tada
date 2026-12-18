@@ -18,7 +18,7 @@ It checks Docker, the Kubernetes tools, memory, CPUs, disk space and the ports t
 | Memory for Docker | 8 GB | 12 GB |
 | CPUs | 2, better 4 | 4 |
 | Free disk | 20 GB | 50 GB |
-| Tools | Docker Engine 25, Compose 2.30 | also kubectl 1.30, kind 0.24, helm 3.14 |
+| Tools | Docker Engine 25, Compose 2.30 | kubectl, kind and helm come with `make`, see [Kubernetes](#run-the-kubernetes-cluster) |
 
 The memory limits come from plan v3. The CPU, disk and tool version limits are estimates, to be revised when the stack has been measured.
 
@@ -136,6 +136,52 @@ With obs, measured one minute after `make dev-obs-up`:
 
 While the collector received 1000 traces, metrics and log lines per second each for two minutes, the highest of four samples of the total was 1.5 GiB. The budget for core with obs is 12 GB.
 
+## Run the Kubernetes cluster
+
+Some behaviour exists only on Kubernetes: sandbox pods, network policies and the Helm charts. For that there is a local [kind](https://kind.sigs.k8s.io) cluster. It is separate from the compose stack and both can run at the same time.
+
+```bash
+make kind-up    # create the cluster, or update Cilium in an existing one
+make kind-test  # check that a pod can only reach what a network policy allows
+make kind-down  # delete the cluster and the registry, including pushed images
+```
+
+`make` installs kind, helm and kubectl at the versions pinned in `tools.mk` into `.tools/`. To use `kubectl` by hand, install it, or run the copy in `.tools/`. The context is `kind-tada`, and `make kind-up` makes it the current one.
+
+| Part | Details |
+| --- | --- |
+| Nodes | one control-plane, one worker for everything, one worker for sandboxes |
+| Sandbox worker | label `tada/pool=sandbox` and taint `tada/pool=sandbox:NoSchedule`; a sandbox pod needs a `nodeSelector` and a toleration |
+| Network | Cilium, also in place of kube-proxy, so that network policies are enforced |
+| Image registry | `localhost:5001`, the same name on the host and in pods: `docker push localhost:5001/api:dev` |
+| Ingress | `localhost:8088` and `localhost:8443` go to ports 80 and 443 of the control-plane node. No ingress controller is installed yet |
+
+`make kind-test` needs an internet connection, because it first shows that an external address is reachable without a policy.
+
+A change to `dev/kind/cluster.yaml` needs `make kind-down` and `make kind-up`. Do the same if the cluster does not answer after a restart of Docker or WSL. `make kind-down` leaves the downloaded images in Docker, such as `kindest/node`.
+
+In WSL2, `cilium status` shows one degraded module, `socket-termination`, next to an otherwise healthy agent. The WSL2 kernel cannot close open connections to a Service's pod when that pod is deleted, so a client may hang on such a connection until its own timeout. Network policies are not affected.
+
+Measured on the reference machine, 2026-12-18, with the compose core profile running:
+
+| | Time | Target |
+| --- | --- | --- |
+| `make kind-up`, cold: tools installed, no images | 2 min 5 s | 6 min |
+| `make kind-up`, kind and registry images present | 1 min 33 s | |
+| `make kind-up`, cluster exists | 5 s | |
+
+Installing the tools the first time took about one more minute. The idle cluster uses about 2.2 GiB of memory: 1.05 GiB for the control-plane and 0.55 to 0.6 GiB per worker.
+
+### gVisor
+
+Production runs sandboxes under gVisor. In kind it is optional and off: nothing installs it, and sandbox pods use the normal runtime (runc).
+
+The reason is WSL2. gVisor replaces the kernel interface that a container sees, and depends on details of the host kernel to do so. WSL2 has Microsoft's own kernel, and in kind gVisor would also run inside a node that is itself a container. Plan v3 calls this combination fragile, so a failing test would often say something about the laptop and not about tada. It has not been tried on this machine.
+
+This means that the kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it. The staging servers are for that.
+
+To try it, put `runsc` and `containerd-shim-runsc-v1` on the sandbox node, add a `runsc` runtime to its containerd configuration and create a RuntimeClass with handler `runsc`; see the [gVisor documentation for containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/). `make kind-down` removes it again.
+
 ## WSL2 settings
 
 WSL2 gives Linux half of the Windows machine's memory by default. If `make doctor` reports too little memory or CPU, put this in `%UserProfile%\.wslconfig` on Windows:
@@ -159,23 +205,20 @@ Environment: WSL2
 
 ok    Docker daemon         29.9.2
 ok    Docker Compose        5.6
-WARN  kubectl               not available: kubectl is not installed
-      -> needed for the kind profile, core works without it; install 1.30 or newer: https://kubernetes.io/docs/tasks/tools/
-WARN  kind                  not available: kind is not installed
-      -> needed for the kind profile, core works without it; install 0.24 or newer: https://kind.sigs.k8s.io/docs/user/quick-start/#installation
-WARN  helm                  not available: helm is not installed
-      -> needed for the kind profile, core works without it; install 3.14 or newer: https://helm.sh/docs/intro/install/
+ok    kubectl               not on the PATH; make uses its own copy
+ok    kind                  not on the PATH; make uses its own copy
+ok    helm                  not on the PATH; make uses its own copy
 ok    memory for Docker     16.7 GB
 ok    CPUs for Docker       16
-ok    free disk             860 GB (/var/lib/docker)
-ok    free disk on Windows  239 GB (C:)
+ok    free disk             848 GB (/var/lib/docker)
+ok    free disk on Windows  226 GB (C:)
 ok    ports                 all 23 available
 
-0 failed, 3 warnings. The core profile can run.
+0 failed, 0 warnings. The core profile can run.
 ```
 
 ### Memory budget
 
 Plan v3 section 19 asks: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 
-**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. The backing services stay far below that: about 0.5 GB for core and 1.2 GB with obs when idle (see [Measurements](#measurements)). tada's own services and kind are not measured yet.
+**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. The backing services stay far below that: about 0.5 GB for core and 1.2 GB with obs when idle (see [Measurements](#measurements)). The kind cluster adds about 2.2 GB when idle (see [Kubernetes](#run-the-kubernetes-cluster)). tada's own services are not measured yet.

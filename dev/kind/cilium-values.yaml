@@ -1,0 +1,14 @@
+# Helm values for Cilium in the kind cluster; the version is in up.sh.
+
+# The cluster has no kube-proxy. Besides Services, this gives pods host ports,
+# which an ingress controller needs.
+kubeProxyReplacement: true
+# Without kube-proxy, Cilium cannot find the API server through its Service.
+k8sServiceHost: tada-control-plane
+k8sServicePort: 6443
+
+ipam:
+  mode: kubernetes # use the pod ranges that kind gives the nodes
+
+operator:
+  replicas: 1

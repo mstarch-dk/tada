@@ -13,6 +13,10 @@ SQLC_VERSION                  := v1.31.1
 GOOSE_VERSION                 := v3.30.2
 GOLANGCI_LINT_VERSION         := v2.16.0
 GITLEAKS_VERSION              := v8.30.1
+KIND_VERSION                  := v0.33.0
+HELM_VERSION                  := v4.3.3
+# Same version as the node image in dev/kind/cluster.yaml.
+KUBECTL_VERSION               := v1.36.4
 
 TOOLS_DIR := $(CURDIR)/.tools
 
@@ -23,6 +27,9 @@ SQLC                  := $(TOOLS_DIR)/sqlc-$(SQLC_VERSION)/sqlc
 GOOSE                 := $(TOOLS_DIR)/goose-$(GOOSE_VERSION)/goose
 GOLANGCI_LINT         := $(TOOLS_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-lint
 GITLEAKS              := $(TOOLS_DIR)/gitleaks-$(GITLEAKS_VERSION)/gitleaks
+KIND                  := $(TOOLS_DIR)/kind-$(KIND_VERSION)/kind
+HELM                  := $(TOOLS_DIR)/helm-$(HELM_VERSION)/helm
+KUBECTL               := $(TOOLS_DIR)/kubectl-$(KUBECTL_VERSION)/kubectl
 
 $(BUF):                   TOOL_PKG := github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 $(PROTOC_GEN_GO):         TOOL_PKG := google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
@@ -31,10 +38,37 @@ $(SQLC):                  TOOL_PKG := github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_V
 $(GOOSE):                 TOOL_PKG := github.com/pressly/goose/v3/cmd/goose@$(GOOSE_VERSION)
 $(GOLANGCI_LINT):         TOOL_PKG := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 $(GITLEAKS):              TOOL_PKG := github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
+$(KIND):                  TOOL_PKG := sigs.k8s.io/kind@$(KIND_VERSION)
+$(HELM):                  TOOL_PKG := helm.sh/helm/v4/cmd/helm@$(HELM_VERSION)
 
-TOOLS := $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) \
-	$(GOLANGCI_LINT) $(GITLEAKS)
+GO_TOOLS := $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) \
+	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM)
+TOOLS := $(GO_TOOLS) $(KUBECTL)
 
-$(TOOLS):
+$(GO_TOOLS):
 	@echo "installing $(TOOL_PKG)"
 	@GOBIN="$(@D)" $(GO) install $(TOOL_PKG)
+
+# kubectl cannot be built with `go install`, so the release binary is downloaded
+# and compared with the checksum published next to it (<url>.sha256).
+KUBECTL_SHA256_linux_amd64  := 8b8f088da2dab964f853b38464033b1be15ede2839eca751482357c45abdd05a
+KUBECTL_SHA256_linux_arm64  := 0ecf44450ee6063bf19dd166a103ee6df4a9034455c2abce626e6eea657d73fb
+KUBECTL_SHA256_darwin_amd64 := 71a3aa7c2ee2c974d9fbb462cba0c5c04a4df2e8d85eee94714fd819ea3c4e63
+KUBECTL_SHA256_darwin_arm64 := c9e4f713d6fee0043a3d835cca13077cda2bc0973840eb9779360df0b5bdfc69
+
+$(KUBECTL):
+	@echo "installing kubectl $(KUBECTL_VERSION)"
+	@mkdir -p "$(@D)"
+	@set -e; os=$$($(GO) env GOHOSTOS); arch=$$($(GO) env GOHOSTARCH); \
+		case "$${os}_$${arch}" in \
+			linux_amd64) want=$(KUBECTL_SHA256_linux_amd64);; \
+			linux_arm64) want=$(KUBECTL_SHA256_linux_arm64);; \
+			darwin_amd64) want=$(KUBECTL_SHA256_darwin_amd64);; \
+			darwin_arm64) want=$(KUBECTL_SHA256_darwin_arm64);; \
+			*) echo "no kubectl checksum for $$os/$$arch in tools.mk" >&2; exit 1;; \
+		esac; \
+		curl --silent --show-error --fail --location --output "$@.part" \
+			"https://dl.k8s.io/release/$(KUBECTL_VERSION)/bin/$$os/$$arch/kubectl"; \
+		got=$$(openssl dgst -sha256 -r "$@.part" | cut -d ' ' -f 1); \
+		[ "$$got" = "$$want" ] || { rm -f "$@.part"; echo "kubectl: checksum is $$got, want $$want" >&2; exit 1; }; \
+		chmod +x "$@.part"; mv "$@.part" "$@"
