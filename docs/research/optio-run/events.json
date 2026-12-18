@@ -1,0 +1,324 @@
+[
+  {
+    "time": "2026-12-18T16:50:37.914Z",
+    "from": "pending",
+    "to": "queued",
+    "trigger": "task_submitted",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:50:37.958Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:50:40.095Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:50:44.563Z",
+    "from": "running",
+    "to": "running",
+    "trigger": "user_message",
+    "message": "STEER-42: keep the change to one line."
+  },
+  {
+    "time": "2026-12-18T16:51:31.430Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "https://github.com/acme/go-stockroom/pull/1"
+  },
+  {
+    "time": "2026-12-18T16:52:20.666Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "ci_failing",
+    "message": "CI checks are failing on your PR. Investigate which checks failed (use `gh pr checks`), fix the issues, and push the fixes."
+  },
+  {
+    "time": "2026-12-18T16:52:20.672Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_ci-fix",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:52:20.707Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:52:21.288Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:52:21.338Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:58:50.831Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T16:58:50.835Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:58:50.873Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:58:51.409Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:58:51.452Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:59:20.755Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T16:59:20.762Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:20.800Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:21.344Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:21.386Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:59:50.755Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T16:59:50.759Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:50.794Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:51.361Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T16:59:51.399Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:00:20.758Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T17:00:20.762Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:20.792Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:21.319Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:21.357Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:00:50.770Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T17:00:50.774Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:50.811Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:51.368Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:00:51.414Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:01:20.759Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T17:01:20.764Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:20.794Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:21.315Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:21.358Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:01:50.772Z",
+    "from": "pr_opened",
+    "to": "needs_attention",
+    "trigger": "merge_conflicts",
+    "message": "Your PR has merge conflicts with the base branch. Please:\n1. Run `git fetch origin && git rebase origin/main`\n2. Resolve any conflicts\n3. Run the tests to make sure everything still works\n4. Force-pus"
+  },
+  {
+    "time": "2026-12-18T17:01:50.778Z",
+    "from": "needs_attention",
+    "to": "queued",
+    "trigger": "auto_resume_conflicts",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:50.818Z",
+    "from": "queued",
+    "to": "provisioning",
+    "trigger": "worker_pickup",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:51.360Z",
+    "from": "provisioning",
+    "to": "running",
+    "trigger": "worktree_created",
+    "message": null
+  },
+  {
+    "time": "2026-12-18T17:01:51.397Z",
+    "from": "running",
+    "to": "pr_opened",
+    "trigger": "pr_detected",
+    "message": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:02:20.840Z",
+    "from": "pr_opened",
+    "to": "completed",
+    "trigger": "auto_merged",
+    "message": "PR #1 auto-merged"
+  }
+]
