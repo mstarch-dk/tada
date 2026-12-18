@@ -175,8 +175,103 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
 
+  # Telemetry, profile obs: tada's services send OTLP to the collector, which
+  # passes traces to Tempo, metrics to Prometheus and logs to Loki.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: [obs]
+    depends_on:
+      tempo:
+        condition: service_healthy
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./config/otel-collector.yaml:/etc/otel-collector.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    # No healthcheck of its own: see grafana.
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    profiles: [obs]
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./config/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/tempo", "-health"]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [obs]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./config/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: [obs]
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./config/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    # No healthcheck of its own: see grafana.
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [obs]
+    depends_on:
+      otel-collector:
+        condition: service_started
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:3002/
+      GF_AUTH_ANONYMOUS_ENABLED: "true" # no login
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true" # no downloads at startup
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./config/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/tada.yaml:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3002:3000"
+    # Also checks the collector and Loki, whose images have no shell or HTTP
+    # client to check themselves with, so that `up --wait` waits for them.
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - --fail-early
+        - http://127.0.0.1:3000/api/health
+        - http://otel-collector:13133/
+        - http://loki:3100/ready
+
 volumes:
   postgres-data:
   forgejo-data:
   github-standin-data:
   minio-data:
+  tempo-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:

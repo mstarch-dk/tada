@@ -296,7 +296,7 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 - Temporal (Postgres-backed), Forgejo, MinIO or Hetzner Object Storage.
 - Auth: **Dex or Forgejo OIDC** (dev auth locally); no Keycloak.
 - Secrets: **SOPS (age) + External Secrets-compatible** layout; no OpenBao.
-- Observability: Prometheus, Loki, Grafana, OTel Collector. No Tempo, no VictoriaMetrics.
+- Observability: Prometheus, Loki, Grafana, OTel Collector. No Tempo, no VictoriaMetrics. *(Note 2026-12-18, TASK-1.9: the local `obs` profile does include Tempo, so that traces can be found in Grafana during development. This line still holds for deployments.)*
 - Registry: Forgejo packages; no Harbor.
 - gVisor sandbox node pool tainted for sandboxes once on Kubernetes.
 - GitOps via plain Helm and Make until Argo CD is justified.

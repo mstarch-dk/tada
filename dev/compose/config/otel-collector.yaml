@@ -1,0 +1,36 @@
+# Receives all telemetry over OTLP and passes each signal on to its store.
+# There is no batching here, because the SDKs that send the data already batch.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_grpc/tempo]
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp_http/prometheus]
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http/loki]

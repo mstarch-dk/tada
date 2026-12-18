@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-down dev-reset dev-seed dev-seed-check dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -33,6 +33,15 @@ dev-up: ## Start the local stack and wait until it is healthy
 	@echo 'Forgejo (GitHub)    http://localhost:3001'
 	@echo 'Temporal UI         http://localhost:8233'
 	@echo 'MinIO console       http://localhost:9001'
+
+dev-obs-up: dev-up ## Start the local stack with telemetry: OTel Collector, Tempo, Prometheus, Loki, Grafana
+	@$(COMPOSE) --profile obs up --detach --wait --wait-timeout 180
+	@echo
+	@echo 'Grafana             http://localhost:3002'
+	@echo 'OTLP                localhost:4317 (gRPC), http://localhost:4318 (HTTP)'
+
+dev-obs-smoke: ## Send a trace, a metric and a log line through the collector and find them in Grafana
+	@dev/obs/smoke.sh
 
 dev-down: ## Stop the local stack and keep its data
 	@$(COMPOSE) --profile '*' down --remove-orphans

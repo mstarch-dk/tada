@@ -30,6 +30,7 @@ Requires Go (version in `go.mod`) and GNU Make.
 make help    # list targets
 make doctor  # check that this machine can run the local stack
 make dev-up  # start the local stack
+make dev-obs-up  # the same, with telemetry in Grafana
 make dev-seed  # fill its Forgejos with users, tokens and repositories
 make build   # build binaries into bin/
 make test    # run unit tests

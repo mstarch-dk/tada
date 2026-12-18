@@ -1,0 +1,7 @@
+# Nothing is scraped: all metrics arrive over OTLP from the collector.
+storage:
+  tsdb:
+    # Senders batch independently, so samples can arrive out of order.
+    out_of_order_time_window: 30m
+    retention:
+      time: 7d

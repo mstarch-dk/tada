@@ -30,7 +30,7 @@ The ports are listed in [dev/doctor/ports.go](../dev/doctor/ports.go). Ports hel
 make dev-up     # start the core profile and wait until it is healthy
 make dev-seed   # fill both Forgejos; see below
 make dev-logs   # follow all logs, or one service: make dev-logs SERVICE=temporal
-make dev-down   # stop it and keep the data
+make dev-down   # stop it and keep the data; also stops telemetry
 make dev-reset  # stop it and delete all data, after asking
 ```
 
@@ -73,6 +73,28 @@ The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git 
 
 `make dev-seed` never overwrites a branch. To go back to the starting state, or to load changed fixtures, run `make dev-reset`, `make dev-up` and `make dev-seed`. `make dev-seed-check` also fails when something was added, so it is meant for a stack that has not been used yet. After an intended change to the seed, update `dev/seed/expected.json` with the output of `dev/seed/check.sh --print`.
 
+### Telemetry
+
+Telemetry is optional and off by default. To add it to the stack:
+
+```bash
+make dev-obs-up     # start core if needed, and the obs profile
+make dev-obs-smoke  # send a trace, a metric and a log line, and find them in Grafana
+```
+
+| Service | Address | Login |
+| --- | --- | --- |
+| OpenTelemetry Collector | `localhost:4317` (OTLP gRPC), `http://localhost:4318` (OTLP HTTP) | none |
+| Grafana | <http://localhost:3002> | none, you are admin |
+| Prometheus | <http://localhost:9090> | none |
+| Loki, API only | `http://localhost:3100` | none |
+
+Services send everything to the collector; in containers its address is `otel-collector`. It passes traces to Tempo, metrics to Prometheus and logs to Loki, and all three are datasources in Grafana. In Grafana, a log line with a trace id links to its trace, and a span links to its logs. Tempo has no host port; use it through Grafana.
+
+Prometheus, Loki and Tempo keep data for 7 days. `make dev-up` does not stop obs when it is running. To stop everything, use `make dev-down`.
+
+The collector and Loki show no health status in `docker ps`, because their images have nothing to run a check with. Grafana's healthcheck covers them.
+
 ### Measurements
 
 Reference machine, 2026-12-18:
@@ -83,7 +105,9 @@ Reference machine, 2026-12-18:
 | No data, images present | 12 s | |
 | Warm: after `make dev-down` | 8 s | 20 s |
 
-The images take about 1.4 GB, and the time to download them depends on the connection.
+`make dev-obs-up` takes 21 s after `make dev-down`, with the images present.
+
+The images take about 1.4 GB, those of obs another 2.5 GB, and the time to download them depends on the connection.
 
 | Service | Memory, idle |
 | --- | --- |
@@ -96,6 +120,21 @@ The images take about 1.4 GB, and the time to download them depends on the conne
 | **Total** | **about 510 MiB** |
 
 This is an empty stack shortly after starting, without tada's own services. Use under load will be higher.
+
+With obs, measured one minute after `make dev-obs-up`:
+
+| Service | Memory, idle |
+| --- | --- |
+| Grafana | 273 MiB |
+| Tempo | 208 MiB |
+| Loki | 60 MiB |
+| OpenTelemetry Collector | 40 MiB |
+| Prometheus | 36 MiB |
+| **obs** | **about 620 MiB** |
+| core, at the same moment | about 530 MiB |
+| **Core and obs** | **about 1.15 GiB** |
+
+While the collector received 1000 traces, metrics and log lines per second each for two minutes, the highest of four samples of the total was 1.5 GiB. The budget for core with obs is 12 GB.
 
 ## WSL2 settings
 
@@ -139,4 +178,4 @@ ok    ports                 all 23 available
 
 Plan v3 section 19 asks: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 
-**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. Whether the stack stays within 8 and 12 GB is not known yet; the core services alone use about 0.5 GB when idle (see below), and TASK-1.9 measures obs.
+**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. The backing services stay far below that: about 0.5 GB for core and 1.2 GB with obs when idle (see [Measurements](#measurements)). tada's own services and kind are not measured yet.
