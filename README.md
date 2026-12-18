@@ -1,5 +1,8 @@
 # tada
 
+Think, Architect, Develop, Assure
+The Agentic Development Automat
+
 An agentic software-delivery platform: agents work on tasks in sandboxes, verification gates check their output, and changes are promoted through a two-tier git model. The design is in [plans/01-platform-plan-v3.md](plans/01-platform-plan-v3.md). What can attack it, and what must stop that, is in [docs/threat-model.md](docs/threat-model.md).
 
 ## Repository layout
