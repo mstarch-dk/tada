@@ -1,0 +1,52 @@
+From 2207cc667996a217f9a5f1057e571a58c8652698 Mon Sep 17 00:00:00 2001
+From: agent <agent@example.com>
+Date: Fri, 18 Dec 2026 16:21:21 +0000
+Subject: [PATCH] Fix page count dropping the last partial page
+
+Count used floor division, so a final short page was never reported.
+
+Co-authored-by: openhands <openhands@all-hands.dev>
+---
+ internal/page/page.go      | 2 +-
+ internal/page/page_test.go | 5 +++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/internal/page/page.go b/internal/page/page.go
+index 33a5a41..a3b4302 100644
+--- a/internal/page/page.go
++++ b/internal/page/page.go
+@@ -3,7 +3,7 @@ package page
+ 
+ // Count returns how many pages of the given size are needed for total entries.
+ func Count(total, size int) int {
+-	return total / size
++	return (total + size - 1) / size
+ }
+ 
+ // Slice returns the entries on page n, counted from 1. It returns nil when there
+diff --git a/internal/page/page_test.go b/internal/page/page_test.go
+index af2a25d..243bb6b 100644
+--- a/internal/page/page_test.go
++++ b/internal/page/page_test.go
+@@ -10,6 +10,8 @@ func TestCount(t *testing.T) {
+ 		{0, 10, 0},
+ 		{10, 10, 1},
+ 		{40, 10, 4},
++		{23, 20, 2},
++		{3, 20, 1},
+ 	} {
+ 		if got := Count(tc.total, tc.size); got != tc.want {
+ 			t.Errorf("Count(%d, %d) = %d, want %d", tc.total, tc.size, got, tc.want)
+@@ -22,6 +24,9 @@ func TestSlice(t *testing.T) {
+ 	if got, want := Slice(entries, 2, 2), []string{"c", "d"}; !slices.Equal(got, want) {
+ 		t.Errorf("Slice(page 2) = %v, want %v", got, want)
+ 	}
++	if got, want := Slice([]string{"a", "b", "c"}, 2, 2), []string{"c"}; !slices.Equal(got, want) {
++		t.Errorf("Slice(short last page) = %v, want %v", got, want)
++	}
+ 	if got := Slice(entries, 3, 2); got != nil {
+ 		t.Errorf("Slice(page 3) = %v, want nil", got)
+ 	}
+-- 
+2.47.3
+
