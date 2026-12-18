@@ -1,0 +1,13 @@
+# Uses golangci-lint's default linters. Generated files (internal/gen) are
+# skipped through their "Code generated ... DO NOT EDIT." header.
+version: "2"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  # Report every problem instead of hiding repeated ones.
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help tools generate lint-proto build test vet fmt tidy adr clean \
+.PHONY: help tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -25,6 +25,21 @@ generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) ## Regenerate
 	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate
 	rm -rf internal/gen/db
 	$(SQLC) generate
+
+# git status also catches new files, which git diff does not show.
+generate-check: generate ## Fail if internal/gen differs from what is committed
+	@if [ -n "$$(git status --porcelain -- internal/gen)" ]; then \
+		git status --short -- internal/gen; \
+		git --no-pager diff HEAD -- internal/gen; \
+		echo 'internal/gen is out of date: run "make generate" and commit the result' >&2; \
+		exit 1; \
+	fi
+
+lint: $(GOLANGCI_LINT) ## Lint and check formatting of the Go code
+	$(GOLANGCI_LINT) run ./...
+
+secrets: $(GITLEAKS) ## Scan the git history for committed secrets
+	$(GITLEAKS) git --redact --verbose --no-banner .
 
 lint-proto: $(BUF) ## Lint the protobuf definitions
 	$(BUF) lint

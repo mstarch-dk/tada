@@ -1,9 +1,11 @@
 ---
 id: TASK-1.4
 title: 'CI pipeline: lint, unit tests, codegen drift and secret scan'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:33:00Z'
+updated_date: '2026-12-18T08:20:00Z'
 labels:
   - ci
 milestone: m-0
@@ -31,3 +33,22 @@ Without CI from the first commit, the gates the platform will enforce on agents 
 - [ ] #3 Median run time is under 5 minutes with caching
 - [ ] #4 Required status checks are named in the README and enabled as branch protection on main
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Pin golangci-lint and gitleaks in tools.mk; add make targets lint, generate-check and secrets, so CI and local runs use the same commands and versions.
+2. Add .golangci.yml (v2 format).
+3. Add .github/workflows/ci.yml: four jobs (lint, test, generate, secrets) on pull_request and push to main; read-only token, actions pinned by commit SHA, .tools cached on tools.mk and go.mod.
+4. Run each target locally, on the clean tree and on a deliberately bad change.
+5. Name the required checks in the README.
+6. Needs a GitHub repository (none exists yet; ask the user): push, open the PR, show each check failing there, measure run times, enable branch protection on main.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Workflow, lint config, make targets and README section are written; nothing has run on GitHub yet because the repo has no remote.
+Local verification: lint, test, generate-check and secrets all pass on the current tree; actionlint v1.7.12 passes on the workflow. In throwaway clones, an unchecked error, a failing test, a query without regenerated code and a fake GitHub token each failed only their own check. A query file whose generated file is untracked also fails generate-check (git diff alone would miss it, so the target uses git status).
+Remaining: create the GitHub repo, push main, open the PR, repeat the bad changes there (AC 1, 2), measure run times (AC 3), enable branch protection with checks lint, test, generate, secrets (AC 4). Branch protection on a private repo needs a paid GitHub plan; the account's plan could not be read with the current token.
+<!-- SECTION:NOTES:END -->
