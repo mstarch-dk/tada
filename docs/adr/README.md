@@ -19,6 +19,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0011](0011-wrap-existing-agents-and-defer-an-own-agent-loop.md) | Wrap existing agents and defer an own agent loop | Accepted |
 | [0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) | MVP infrastructure cut list and growth path | Accepted |
 | [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md) | Four test tiers with the inner loop on one machine | Accepted |
+| [0014](0014-market-radar-is-the-pilot-repository.md) | market-radar is the pilot repository | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
@@ -63,3 +64,4 @@ Phase 0 tasks that produce ADRs. Numbers are assigned when each ADR is created.
 | Protected paths and dogfooding rules | TASK-1.25 |
 | Sandbox isolation and egress control on the pilot server | TASK-1.29 |
 | Decisions already made during planning (several ADRs) | TASK-1.26 |
+| Pilot repository | TASK-1.27 |

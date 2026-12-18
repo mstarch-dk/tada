@@ -1,9 +1,11 @@
 ---
 id: TASK-1.27
 title: Select pilot repo (feeds phase 0.5 baseline)
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:33:00Z'
+updated_date: '2026-12-18T21:05:00Z'
 labels:
   - decision
   - pilot
@@ -27,8 +29,26 @@ Phase 0.5 runs the pilot repo real backlog through an off-the-shelf agent to cre
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 At least 3 candidate repos are scored on: tests runnable headlessly, CI present, languages, service dependencies, volume of recent issues (at least 20 closed bugs or small features usable as an eval task set), size and sensitivity (may code go to providers per the provider ADR)
-- [ ] #2 One repo is chosen and the owner confirms
-- [ ] #3 A readiness pre-check is recorded for it: builds, tests green, test duration, flaky rate, AGENTS.md present or drafted
+- [x] #1 At least 3 candidate repos are scored on: tests runnable headlessly, CI present, languages, service dependencies, volume of recent issues (at least 20 closed bugs or small features usable as an eval task set), size and sensitivity (may code go to providers per the provider ADR)
+- [x] #2 One repo is chosen and the owner confirms
+- [x] #3 A readiness pre-check is recorded for it: builds, tests green, test duration, flaky rate, AGENTS.md present or drafted
 - [ ] #4 The decision is recorded as an ADR and phase 0.5 can start
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Clone the owner's repositories that have code and recent work into a scratch folder.
+2. Measure per candidate: size, languages, CI, services needed, history of closed bugs and small features, secrets in the history, AGENTS.md.
+3. Build and test each candidate headlessly; repeat the tests to see flaky ones.
+4. Score them, recommend one, and ask the owner to choose.
+5. Record the choice as an ADR with the readiness pre-check.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-18: the owner chose market-radar, with data level standard. ADR-0014 records it; the measurements are in docs/research/pilot-candidates.md, with a draft AGENTS.md beside it. 34 past changes were replayed as candidates for evaluation tasks; 18 are usable almost as they are.
+Finding: the tests of market-radar failed on today's date. Fixed in https://github.com/mstarch-dk/market-radar/pull/58 (open).
+AC 4: the ADR exists, but phase 0.5 cannot start yet. Open: merge pull request 58; tax rules for 2027; the owner confirms the remaining conditions of ADR-0004 and adds AGENTS.md; the list of open work; safety rules for the baseline (threat model O11); an API key with a spending limit.
+<!-- SECTION:NOTES:END -->
