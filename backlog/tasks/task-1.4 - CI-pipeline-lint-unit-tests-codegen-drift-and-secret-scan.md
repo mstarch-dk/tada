@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T08:23:00Z'
+updated_date: '2026-12-18T15:43:00Z'
 labels:
   - ci
 milestone: m-0
@@ -28,9 +28,9 @@ Without CI from the first commit, the gates the platform will enforce on agents 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Workflow runs on every pull request and on main: golangci-lint, go test ./..., make generate followed by a git diff check, and gitleaks
-- [ ] #2 Each check is shown to fail on a deliberately bad change (documented in the pull request that introduces the workflow)
-- [ ] #3 Median run time is under 5 minutes with caching
+- [x] #1 Workflow runs on every pull request and on main: golangci-lint, go test ./..., make generate followed by a git diff check, and gitleaks
+- [x] #2 Each check is shown to fail on a deliberately bad change (documented in the pull request that introduces the workflow)
+- [x] #3 Median run time is under 5 minutes with caching
 - [ ] #4 Required status checks are named in the README and enabled as branch protection on main
 <!-- AC:END -->
 
@@ -53,4 +53,10 @@ Local verification: lint, test, generate-check and secrets all pass on the curre
 Remaining: create the GitHub repo, push main, open the PR, repeat the bad changes there (AC 1, 2), measure run times (AC 3), enable branch protection with checks lint, test, generate, secrets (AC 4). Branch protection on a private repo needs a paid GitHub plan; the account's plan could not be read with the current token.
 
 Deferred 2026-12-18: private repo mstarch-dk/tada created (still empty) and set as origin; work committed on local branch task-1.4-ci. Push is blocked until the passphrase-protected GitHub SSH key is loaded at the machine: SSH_AUTH_SOCK=~/.ssh/agent.sock ssh-add ~/.ssh/id_ed25519_github. The gh token cannot replace it (no workflow scope). Then resume: push main and the branch, open the PR, and prove AC 1-4 there.
+
+Resumed 2026-12-18. The commits were rewritten to the GitHub noreply address, because GitHub blocked the push, and main was pushed. The workflow arrived through https://github.com/mstarch-dk/tada/pull/1, whose comment documents each check failing on a bad change (https://github.com/mstarch-dk/tada/actions/runs/50319535783).
+The four checks took 4 min 58 s with empty caches and 30 s with caches; in a later run with more code 78 s.
+Blocked: branch protection (AC 4). GitHub answers 403, "Upgrade to GitHub Pro or make this repository public". The names are in the README, which says that they are not enforced yet.
+
+AC 3 is met for the four checks of this task: they run in parallel and the slowest took 30 to 88 s with caches, in three runs. The whole workflow takes about 9.5 min with caches, because of e2e-kind from TASK-1.13.
 <!-- SECTION:NOTES:END -->

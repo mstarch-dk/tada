@@ -111,9 +111,18 @@ jobs:
         with:
           path: .tools
           key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
+      # MinIO refuses to write (status 507) when the disk is nearly full, and the
+      # runner comes with large toolchains that nothing here uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
       - run: make kind-up
       - run: make kind-deps
       - run: make kind-e2e
+      - if: always()
+        run: df -h /
       - if: failure()
         run: |
           kubectl() { .tools/kubectl-*/kubectl --context kind-tada --namespace tada "$@"; }

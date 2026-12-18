@@ -1,11 +1,11 @@
 ---
 id: TASK-1.13
 title: Hello-path integration test on compose and kind (clean-checkout proof)
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T12:44:00Z'
+updated_date: '2026-12-18T15:43:00Z'
 labels:
   - env
   - testing
@@ -34,8 +34,8 @@ The inner-loop environment is only real if one thin end-to-end path runs on it f
 <!-- AC:BEGIN -->
 - [x] #1 cmd/api accepts a request that starts a Temporal workflow; cmd/orchestrator-worker runs an activity that writes a Postgres row, writes an object to MinIO and creates a branch in the staging Forgejo
 - [x] #2 A test asserts all three side effects, run against compose (make dev-e2e) and against kind
-- [ ] #3 A CI job runs both from a clean runner with no manual steps and passes
-- [ ] #4 A Temporal replay test for the workflow is in CI
+- [x] #3 A CI job runs both from a clean runner with no manual steps and passes
+- [x] #4 A Temporal replay test for the workflow is in CI
 - [x] #5 End-to-end run time is recorded for both tiers
 <!-- AC:END -->
 
@@ -62,4 +62,17 @@ Kind was run only on the existing cluster: 15 s with a seeded Forgejo and the fi
 Open: AC 3 and 4 need the first run on GitHub, so the push that TASK-1.4 also waits for (the SSH key is not loaded). When it passes, add e2e-compose and e2e-kind to the required checks on main, and fill in the clean time for kind in docs/dev-setup.md.
 
 Deferred 2026-12-18 at the user's request: the first run of e2e-compose, e2e-kind and the replay test on GitHub (AC 3 and 4), and with it the clean-checkout run on kind. Resume together with TASK-1.4 once the SSH key is loaded and main is pushed.
+
+First runs on GitHub, 2026-12-18. e2e-compose passed at once. e2e-kind failed first: MinIO refused to write with status 507, because the runner had 12 GB free and the job uses about 11 GB. The job now removes unused toolchains first, which leaves 33 GB, and passed from a clean runner: kind-up 5 min 4 s, kind-deps 50 s, kind-e2e 4 min 40 s (https://github.com/mstarch-dk/tada/actions/runs/50324443273). The replay test runs in the job test.
+Adding e2e-compose and e2e-kind to the required checks waits for branch protection, see TASK-1.4.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+One request to cmd/api starts a Temporal workflow, whose activity writes a Postgres row and a MinIO object and creates a branch in the staging Forgejo. The same test in dev/e2e checks this on compose and on kind, and the CI jobs e2e-compose and e2e-kind run it from a clean GitHub runner. A replay test runs in the job test.
+
+Verified: both jobs passed on GitHub, e2e-kind twice, after its job was changed to free disk space first. Run times are in docs/dev-setup.md.
+
+Open elsewhere: the two jobs are not required checks yet, because branch protection needs a paid plan or a public repository (TASK-1.4).
+<!-- SECTION:FINAL_SUMMARY:END -->
