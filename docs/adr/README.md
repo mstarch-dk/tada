@@ -11,7 +11,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0003](0003-run-agents-with-the-openhands-agent-server.md) | Run agents with the OpenHands agent server in a thin runtime layer | Accepted |
 | [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) | Model providers: API keys only, and a data level per repository | Accepted |
 | [0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) | Run pilot sandboxes with gVisor on a separate server | Accepted |
-| [0006](0006-supported-and-refused-task-types-for-the-mvp.md) | Supported and refused task types for the MVP | Proposed |
+| [0006](0006-supported-and-refused-task-types-for-the-mvp.md) | Supported and refused task types for the MVP | Accepted |
 | [0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) | Go control plane with a React and TypeScript UI | Accepted |
 | [0008](0008-temporal-as-the-workflow-engine.md) | Temporal as the workflow engine | Accepted |
 | [0009](0009-postgres-as-the-only-database.md) | Postgres as the only database | Accepted |

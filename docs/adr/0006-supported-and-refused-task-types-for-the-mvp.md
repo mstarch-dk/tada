@@ -1,6 +1,6 @@
 # ADR-0006: Supported and refused task types for the MVP
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 - **Deciders:** Martin Starch
 
@@ -97,7 +97,7 @@ Likely gates for the refused types: R1, the migration run on a copy with realist
 - **Phase 2 gets more work:** a gate on changed paths, path lists per repository, and the fixed messages.
 - **Some harmless tasks are refused,** for example a small feature that needs a new column. People have to split these.
 - **tada's own repository** contains migrations, charts, CI and gates, so many of its tasks fall under R1, R2 and R6.
-- When this is accepted, section 3.3 of the plan gets a note about the three stricter limits.
+- Section 3.3 of the plan has a note about the three stricter limits.
 
 ## Alternatives considered
 
