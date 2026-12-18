@@ -116,7 +116,7 @@ Pilot first on a non-critical repo with real tests and CI. Using tada's own repo
 ## 4. Definition layer
 YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgres as immutable signed versions (cosign); UI edits become PRs; `platform-config` is a protected path.
 
-**AgentDefinition:** role, I/O artifact schemas, `executor` (`claude-code` default, then `codex`, `gemini-cli`; `native` deferred), model policy (primary, fallback **in a different family where the role requires independence**), prompt template ref, tool allowlist (tool-level, by name via the MCP gateway), sandbox profile (image, resources, egress profile, **service sidecars**), budget, `independence` constraints (e.g. reviewer must differ from implementer model family).
+**AgentDefinition:** role, I/O artifact schemas, `executor` (`claude-code` default, then `codex`, `gemini-cli`; `native` deferred), model policy (primary, fallback **in a different family where the role requires independence**), prompt template ref, tool allowlist (tool-level, by name via the MCP gateway), sandbox profile (image, resources, egress profile, **service sidecars**), budget, `independence` constraints (e.g. reviewer must differ from implementer model family). *(Note 2026-12-18, TASK-1.18: the default executor is `openhands`; see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
 **PipelineDefinition v1 step kinds:** `agent`, `loop_until`, `gate`, `human_approval`, `promote`, `pr_followup`, `await_input` (clarification). **Deferred until a real pipeline needs them:** `parallel`/`fan_out`, `sub_pipeline`, plugin step types.
 
@@ -185,7 +185,7 @@ After a PR opens (staging and product), the workflow handles CI failures, review
 - **Steering:** message/pause/resume/takeover via Temporal signals; takeover hands a branch and shell to a human and records the intervention.
 - **Concurrency and admission control:** per-repo, per-trigger and per-org limits; cost-aware and WIP-aware admission (§6.3).
 - **Executors:** `cli` adapters parse stream-json/events into the platform schema, pointed at the gateways; CLI versions pinned in images with a contract test per adapter. `native` loop deferred.
-- **Adopt/wrap/build ADR:** phase 0 studies OpenHands and Optio; outcome recorded.
+- **Adopt/wrap/build ADR:** phase 0 studies OpenHands and Optio; outcome recorded. *(Note 2026-12-18, TASK-1.18: the first executor wraps the OpenHands agent server, for Claude models and for models on the Hetzner Inference API. CLI executors such as `claude-code` come later, behind the same interface. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
 ---
 
@@ -359,6 +359,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 | **5. Experimentation & adaptation** (~4 wks) | Self-improvement, safely | Eval suites from real history, offline paired evaluation (repeats, pass^k, McNemar, regression lists), shadow mode, canary with guardrails, experiments tables, retrospective agent → PRs to `platform-config`, gated and scoped memory with review UI |
 | **6. Hardening, scope growth** (ongoing) | Production-grade | Pen-test and sandbox-escape review, DR drills, move to growth-path infrastructure as needed (§14), multi-tenant isolation, optional native executor, `parallel`/`fan_out` and `sub_pipeline` if needed, visual verification for UI tasks, optional `release` and `incident` pipelines, multi-repo changes |
 
+*(Note 2026-12-18, TASK-1.18: in phase 1, an `openhands` executor replaces the `claude-code` CLI executor, and the model-gateway supports Hetzner as well as Anthropic. Phase 1 starts with a trial run on Hetzner. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
+
 **MVP:** end of phase 3. **First real value:** phase 1 (about week 4–5). **Gate for continuing past phase 1:** the pilot shows at least baseline-level outcomes at comparable or lower human review time; otherwise reconsider build vs adopt.
 
 **Success criteria (relative to baseline, adjust after baseline data):** by end of phase 4 on the pilot repo, versus the phase 0.5 baseline: merged-PR rate not lower, revert rate lower or equal and under 5%, human edits per merged PR lower, reviewer minutes per PR lower, cost per merged PR within the agreed per-type budget, seeded-defect catch rate (reviewers combined) above an agreed threshold, and ≥ 50% of low-tier PRs merged without human code edits.
@@ -388,7 +390,7 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 ## 19. Open questions
 - Which repo is the pilot (languages, CI, test runtime, service dependencies)?
 - Team size and on-call capacity (decides how much of the growth-path infrastructure is realistic)?
-- Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)?
+- Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)? *(Note 2026-12-18, TASK-1.18: wrap the OpenHands agent server in a thin layer of our own, see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 - Which provider agreements and credentials will be used, and what are the data-retention and residency requirements?
 - Local machine budget: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 - Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0002](../docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md).)*
