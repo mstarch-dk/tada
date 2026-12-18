@@ -116,7 +116,7 @@ Pilot first on a non-critical repo with real tests and CI. Using tada's own repo
 ## 4. Definition layer
 YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgres as immutable signed versions (cosign); UI edits become PRs; `platform-config` is a protected path.
 
-**AgentDefinition:** role, I/O artifact schemas, `executor` (`claude-code` default, then `codex`, `gemini-cli`; `native` deferred), model policy (primary, fallback **in a different family where the role requires independence**), prompt template ref, tool allowlist (tool-level, by name via the MCP gateway), sandbox profile (image, resources, egress profile, **service sidecars**), budget, `independence` constraints (e.g. reviewer must differ from implementer model family).
+**AgentDefinition:** role, I/O artifact schemas, `executor` (`claude-code` default, then `codex`, `gemini-cli`; `native` deferred), model policy (primary, fallback **in a different family where the role requires independence**), prompt template ref, tool allowlist (tool-level, by name via the MCP gateway), sandbox profile (image, resources, egress profile, **service sidecars**), budget, `independence` constraints (e.g. reviewer must differ from implementer model family). *(Note 2026-12-18, TASK-1.18: the default executor is `openhands`; see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
 **PipelineDefinition v1 step kinds:** `agent`, `loop_until`, `gate`, `human_approval`, `promote`, `pr_followup`, `await_input` (clarification). **Deferred until a real pipeline needs them:** `parallel`/`fan_out`, `sub_pipeline`, plugin step types.
 
@@ -177,7 +177,7 @@ After a PR opens (staging and product), the workflow handles CI failures, review
 ---
 
 ## 7. Execution, environments and sandboxing
-- **Sandboxes:** gVisor pods (production), Docker containers (local). Ephemeral, non-root, resource limits, Cilium default-deny egress, run-scoped short-lived tokens. No provider or GitHub credentials inside. The sandbox plus egress allowlist is the permission boundary; agents run without per-action confirmation inside it.
+- **Sandboxes:** gVisor pods (production), Docker containers (local). Ephemeral, non-root, resource limits, Cilium default-deny egress, run-scoped short-lived tokens. No provider or GitHub credentials inside. The sandbox plus egress allowlist is the permission boundary; agents run without per-action confirmation inside it. *(Note 2026-12-18, TASK-1.29: this holds from the first real run. The phase 1 pilot meets it without Kubernetes: gVisor in Docker on a separate server, with default-deny egress by Docker networks and firewalls instead of Cilium. See [ADR-0005](../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md).)*
 - **Reachable from a sandbox:** model-gateway, mcp-gateway, Forgejo, package mirrors, and anything in the agent's egress profile. Nothing else.
 - **Environment spec** per repo: devcontainer or Nix flake (or override in `platform-config`), plus **declared service sidecars** (Postgres, Redis, etc., as pod containers) for tests that need services. Docker-in-Docker is not supported under gVisor; repos that require it are marked unsupported unless an alternative runtime (Sysbox/Kata where available) is approved. Hetzner Cloud VMs do not reliably support nested virtualisation.
 - **Repo readiness assessment** at onboarding: builds headlessly, tests run green, duration, flaky rate, docs/AGENTS.md present. Produces a score and a supported/unsupported decision; low-readiness repos are visible instead of discovered through failed runs. An `env-builder` agent can draft the environment spec for human approval.
@@ -185,7 +185,7 @@ After a PR opens (staging and product), the workflow handles CI failures, review
 - **Steering:** message/pause/resume/takeover via Temporal signals; takeover hands a branch and shell to a human and records the intervention.
 - **Concurrency and admission control:** per-repo, per-trigger and per-org limits; cost-aware and WIP-aware admission (§6.3).
 - **Executors:** `cli` adapters parse stream-json/events into the platform schema, pointed at the gateways; CLI versions pinned in images with a contract test per adapter. `native` loop deferred.
-- **Adopt/wrap/build ADR:** phase 0 studies OpenHands and Optio; outcome recorded.
+- **Adopt/wrap/build ADR:** phase 0 studies OpenHands and Optio; outcome recorded. *(Note 2026-12-18, TASK-1.18: the first executor wraps the OpenHands agent server, for Claude models and for models on the Hetzner Inference API. CLI executors such as `claude-code` come later, behind the same interface. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
 ---
 
@@ -280,7 +280,7 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 
 ## 13. Security, provider terms and compliance
 - **Threat model before phase 1** (`docs/threat-model.md`): prompt injection via issues, repo content, web and tool outputs; sandbox escape; credential theft via the gateways; malicious dependencies; tampering with definitions, gates or evals; webhook spoofing; cache and snapshot poisoning; poisoned memory; MCP tool-description injection.
-- **Provider terms and data handling (decision in phase 0, ADR):** confirm that automated, multi-run use of wrapped CLIs behind a gateway is permitted under the API or commercial terms; run **API or enterprise credentials, not consumer-subscription logins**, in sandboxes; choose data-retention settings (zero-retention where available) and EU-region endpoints where offered; per-repo flag for "code may be sent to providers".
+- **Provider terms and data handling (decision in phase 0, ADR):** confirm that automated, multi-run use of wrapped CLIs behind a gateway is permitted under the API or commercial terms; run **API or enterprise credentials, not consumer-subscription logins**, in sandboxes; choose data-retention settings (zero-retention where available) and EU-region endpoints where offered; per-repo flag for "code may be sent to providers". *(Note 2026-12-18, TASK-1.21: the flag has three levels, `none`, `eu` and `standard`; see [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md).)*
 - Signed definitions; protected `platform-config`; platform dependency scanning and SBOM from the first release.
 - Audit log for every credential use, tool call, promotion and approval; commit attribution and signing for agent commits; licence scanning of generated code.
 - Compliance notes: GDPR for any personal data in repos or issues; Cyber Resilience Act implications if products are sold in the EU.
@@ -291,14 +291,14 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 ## 14. Infrastructure: MVP cut list and growth path
 
 **MVP (through the first real pilot):**
-- Local Docker Compose stack for development; a **single Hetzner server (or small k3s cluster) for the pilot**, Terraform-provisioned.
+- Local Docker Compose stack for development; a **single Hetzner server (or small k3s cluster) for the pilot**, Terraform-provisioned. *(Note 2026-12-18, TASK-1.29: the pilot has two servers, one for the platform and one that runs only sandboxes; see [ADR-0005](../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md). This also replaces "single-node deployment" in section 16.)*
 - Postgres as a simple operator-managed or StatefulSet instance with WAL archiving/backups to Object Storage; separate databases for tada, temporal, forgejo.
 - Temporal (Postgres-backed), Forgejo, MinIO or Hetzner Object Storage.
 - Auth: **Dex or Forgejo OIDC** (dev auth locally); no Keycloak.
 - Secrets: **SOPS (age) + External Secrets-compatible** layout; no OpenBao.
 - Observability: Prometheus, Loki, Grafana, OTel Collector. No Tempo, no VictoriaMetrics. *(Note 2026-12-18, TASK-1.9: the local `obs` profile does include Tempo, so that traces can be found in Grafana during development. This line still holds for deployments.)*
 - Registry: Forgejo packages; no Harbor.
-- gVisor sandbox node pool tainted for sandboxes once on Kubernetes.
+- gVisor sandbox node pool tainted for sandboxes once on Kubernetes. *(Note 2026-12-18, TASK-1.29: only the node pool waits for Kubernetes. gVisor and default-deny egress do not: the pilot has both from the first real run, and section 7 takes precedence. Cilium stays in the growth path.)*
 - GitOps via plain Helm and Make until Argo CD is justified.
 
 **Growth path (add when a concrete need appears):** Talos multi-node cluster, Cilium (needed once real egress policy matters; use it in kind from day one), Argo CD, CloudNativePG, Keycloak, OpenBao, Tempo, Harbor, separate staging cluster.
@@ -359,6 +359,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 | **5. Experimentation & adaptation** (~4 wks) | Self-improvement, safely | Eval suites from real history, offline paired evaluation (repeats, pass^k, McNemar, regression lists), shadow mode, canary with guardrails, experiments tables, retrospective agent → PRs to `platform-config`, gated and scoped memory with review UI |
 | **6. Hardening, scope growth** (ongoing) | Production-grade | Pen-test and sandbox-escape review, DR drills, move to growth-path infrastructure as needed (§14), multi-tenant isolation, optional native executor, `parallel`/`fan_out` and `sub_pipeline` if needed, visual verification for UI tasks, optional `release` and `incident` pipelines, multi-repo changes |
 
+*(Note 2026-12-18, TASK-1.18: in phase 1, an `openhands` executor replaces the `claude-code` CLI executor, and the model-gateway supports Hetzner as well as Anthropic. Phase 1 starts with a trial run on Hetzner. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
+
 **MVP:** end of phase 3. **First real value:** phase 1 (about week 4–5). **Gate for continuing past phase 1:** the pilot shows at least baseline-level outcomes at comparable or lower human review time; otherwise reconsider build vs adopt.
 
 **Success criteria (relative to baseline, adjust after baseline data):** by end of phase 4 on the pilot repo, versus the phase 0.5 baseline: merged-PR rate not lower, revert rate lower or equal and under 5%, human edits per merged PR lower, reviewer minutes per PR lower, cost per merged PR within the agreed per-type budget, seeded-defect catch rate (reviewers combined) above an agreed threshold, and ≥ 50% of low-tier PRs merged without human code edits.
@@ -388,8 +390,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 ## 19. Open questions
 - Which repo is the pilot (languages, CI, test runtime, service dependencies)?
 - Team size and on-call capacity (decides how much of the growth-path infrastructure is realistic)?
-- Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)?
-- Which provider agreements and credentials will be used, and what are the data-retention and residency requirements?
+- Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)? *(Note 2026-12-18, TASK-1.18: wrap the OpenHands agent server in a thin layer of our own, see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
+- Which provider agreements and credentials will be used, and what are the data-retention and residency requirements? *(Note 2026-12-18, TASK-1.21: answered in [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), which lists the points that still need a provider or a lawyer.)*
 - Local machine budget: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 - Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0002](../docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md).)*
 - Is tada responsible for release/deploy at any point (default: no)?
