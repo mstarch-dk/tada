@@ -13,12 +13,14 @@ tada-deps/             the backing services, installed as one release
     temporal/          server, schema, default namespace, UI
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
+tada/                  tada's own services: api and orchestrator-worker
 ```
 
 ```bash
 make helm-lint        # lint every chart, with the values of every environment
 make kind-deps        # install tada-deps in the kind cluster
 make kind-deps-check  # use every service from a pod in the cluster
+make kind-app         # install tada, after seeding and migrating
 ```
 
 [docs/environments.md](../../docs/environments.md) lists what differs between environments.
@@ -26,7 +28,7 @@ make kind-deps-check  # use every service from a pod in the cluster
 ## Rules
 
 - **One release per namespace.** Resources have the name of their chart, not of the release, so that addresses equal those in compose: `postgres:5432`, `temporal:7233`, `forgejo:3000`, `github-standin:3000`, `minio:9000`.
-- **Values files are per environment, not per chart.** The chart for tada's own services gets the same files. Helm ignores keys that a chart does not know.
+- **Values files are per environment, not per chart.** `tada-deps` and `tada` get the same files. Helm ignores keys that a chart does not know.
 - **Defaults belong in the `values.yaml` of a chart.** An environment file only has what differs.
 - **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
 - **Image versions equal compose.** `make helm-lint` fails when they do not.

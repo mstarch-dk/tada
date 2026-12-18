@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample kind-up kind-down kind-test kind-deps kind-deps-check kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -64,6 +64,13 @@ dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs S
 dev-sample: ## Run the sample service in compose with hot reload, until Ctrl-C
 	@$(COMPOSE) --profile sample up --build sample
 
+dev-app-up: dev-up ## Start tada's own services too, with hot reload; seeds and migrates first
+	@$(MAKE) --no-print-directory dev-seed migrate-up
+	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
+
+dev-e2e: dev-app-up ## Run the end-to-end test against compose; starts what is not running
+	@dev/e2e/run.sh
+
 KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
 
 kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with Cilium and an image registry
@@ -80,6 +87,12 @@ kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the clu
 
 kind-deps-check: $(KIND) $(KUBECTL) ## Check that a pod can use every backing service in the cluster
 	@$(KIND_ENV) dev/kind/deps-check.sh
+
+kind-app: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## Build tada's own services and install them in the cluster; seeds and migrates first
+	@$(KIND_ENV) GOOSE="$(GOOSE)" dev/kind/app.sh
+
+kind-e2e: kind-app ## Run the end-to-end test against the cluster
+	@$(KIND_ENV) dev/kind/e2e.sh
 
 kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C
 	@$(KIND_ENV) TILT="$(TILT)" dev/kind/dev.sh up

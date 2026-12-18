@@ -1,0 +1,20 @@
+# Defaults for every environment. What differs is in ../values-<environment>.yaml.
+
+# Holds both services. Set it at install time; there is no published image yet.
+image: localhost:5001/tada:dev
+
+temporal:
+  address: temporal:7233
+
+database:
+  host: postgres
+  user: tada # also the key in the Secret postgres-credentials
+  name: tada
+
+objectStorage:
+  endpoint: http://minio:9000
+  credentialsSecret: minio-credentials # keys: user, password
+
+forgejo:
+  url: http://forgejo:3000
+  tokenSecret: forgejo-bot # key: token

@@ -13,9 +13,11 @@ find . -name Chart.yaml | sort | while read -r chart; do
 done
 
 for values in values-*.yaml; do
-  "$HELM" lint --strict --quiet tada-deps --values "$values"
-  "$HELM" template tada-deps tada-deps --values "$values" >/dev/null
-  echo "ok    tada-deps with $values"
+  for chart in tada-deps tada; do
+    "$HELM" lint --strict --quiet "$chart" --values "$values"
+    "$HELM" template "$chart" "$chart" --values "$values" >/dev/null
+    echo "ok    $chart with $values"
+  done
 done
 
 images=$("$HELM" template tada-deps tada-deps --values values-kind.yaml |

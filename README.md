@@ -6,7 +6,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/` | One directory per binary (`tada` CLI today; services later) |
+| `cmd/` | One directory per binary (`api`, `orchestrator-worker` and the `tada` CLI today) |
 | `internal/` | Go packages shared by the binaries |
 | `proto/` | buf-managed API and runner protocol definitions |
 | `db/` | Postgres schema migrations and sqlc queries |
@@ -32,6 +32,7 @@ make doctor  # check that this machine can run the local stack
 make dev-up  # start the local stack
 make dev-obs-up  # the same, with telemetry in Grafana
 make dev-seed  # fill its Forgejos with users, tokens and repositories
+make dev-e2e  # run the end-to-end test against the local stack
 make kind-up  # create the local Kubernetes cluster
 make build   # build binaries into bin/
 make test    # run unit tests
@@ -49,9 +50,11 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 | Required check | Runs | Fails when |
 | --- | --- | --- |
 | `lint` | `make lint`, `make helm-lint` | golangci-lint reports a problem, a Go file is not formatted, or a Helm chart does not render |
-| `test` | `make test` | a unit test fails or a package does not compile |
+| `test` | `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history |
 | `generate` | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
 | `secrets` | `make secrets` | gitleaks finds a secret anywhere in the git history |
+| `e2e-compose` | `make dev-up`, `make dev-e2e` | the stack does not start from a clean checkout, or the hello path does not work on it |
+| `e2e-kind` | `make kind-up`, `make kind-deps`, `make kind-e2e` | the same, in the kind cluster |
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 

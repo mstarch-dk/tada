@@ -27,8 +27,7 @@ random_hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 seed_admin() {
   request GET /user
   [[ $STATUS != 200 ]] || return 0
-  docker compose -f "$ROOT/dev/compose/compose.yaml" exec -T "$INSTANCE" \
-    forgejo admin user create --admin --username "$ADMIN" --password "$ADMIN_PASSWORD" \
+  in_forgejo forgejo admin user create --admin --username "$ADMIN" --password "$ADMIN_PASSWORD" \
     --email "$ADMIN@example.com" --must-change-password=false </dev/null >"$work/log" 2>&1 ||
     die "$INSTANCE: cannot log in as $ADMIN or create it: $(<"$work/log")"
   echo "  created admin $ADMIN"

@@ -10,7 +10,8 @@ CLUSTER=tada          # also the name in cluster.yaml
 CONTEXT=kind-$CLUSTER # always passed, so another current context is never used
 REGISTRY=tada-registry
 REGISTRY_PORT=5001 # from dev/doctor/ports.go
-DEPS_NAMESPACE=tada # the backing services
+DEPS_NAMESPACE=tada # the backing services and tada's own
+FORGEJO_ENV_FILE=dev/.env.forgejo-kind # tokens, like dev/.env.forgejo for compose
 
 die() {
   echo "$0: $*" >&2

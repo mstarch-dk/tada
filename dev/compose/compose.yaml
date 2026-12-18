@@ -31,6 +31,20 @@ x-forgejo-env: &forgejo-env
   FORGEJO__server__HTTP_PORT: "3000"
   FORGEJO__server__SSH_LISTEN_PORT: "2222"
 
+# tada's own services: air compiles and restarts them after every change.
+x-service: &service
+  build:
+    context: ../live
+    dockerfile: compose.Dockerfile
+  profiles: [app]
+  depends_on:
+    temporal-namespace:
+      condition: service_completed_successfully
+  volumes:
+    - ../..:/src:ro
+    - go-mod-cache:/go/pkg/mod
+    - go-build-cache:/root/.cache/go-build
+
 services:
   postgres:
     image: pgvector/pgvector:1.0.0-pg18-trixie
@@ -175,8 +189,36 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
 
-  # Stands in for tada's own services, to show and test hot reload: air compiles
-  # and restarts it after every change. Run it with `make dev-sample`.
+  # Profile app: tada's own services. They need a seeded Forgejo and a migrated
+  # database, so start them with `make dev-app-up`.
+  api:
+    <<: *service
+    environment:
+      PACKAGE: ./cmd/api
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      <<: *healthcheck
+      start_period: 300s # the first start downloads the Go modules
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+  # Has no healthcheck: work waits in Temporal until it polls.
+  orchestrator-worker:
+    <<: *service
+    environment:
+      PACKAGE: ./cmd/orchestrator-worker
+      TEMPORAL_ADDRESS: temporal:7233
+      DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: tada
+      S3_SECRET_KEY: tada-minio
+      FORGEJO_URL: http://forgejo:3000
+      # From dev/.env.forgejo, which `make dev-app-up` passes to compose.
+      FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}
+
+  # A small service to show and test hot reload: air compiles and restarts it
+  # after every change. Run it with `make dev-sample`.
   sample:
     build:
       context: ../live

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: tada
+description: tada's own services; needs the release tada-deps in the same namespace
+version: 0.1.0

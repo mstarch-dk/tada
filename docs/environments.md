@@ -14,6 +14,7 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `forgejo.ssh.domain`, `.port` | `localhost`, 2222 | `forgejo`, 2222, the default | public host, 22 | public host, 22 |
 | `forgejo.persistence.*` | Docker volume | as for Postgres | as for Postgres | as for Postgres |
 | `github-standin.enabled` | always runs, port 3001 | `true`, port 3000 of its own Service | `false`: GitHub | `false`: GitHub |
+| `image` (chart `tada`) | built by air from the source | built and pushed by `make kind-app` | to be decided | to be decided |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
 
 Kind's local disk does not enforce the volume sizes.
@@ -27,4 +28,5 @@ Kind's local disk does not enforce the volume sizes.
 ## To decide before staging
 
 - The role `tada` is a superuser of Postgres in every environment, because the first migration creates the extension `vector`, which only a superuser may do. A hosted environment should create the extension separately and give tada an ordinary role.
-- Endpoint, buckets and credentials of the object storage get their keys when the first service that uses them has a chart.
+- The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
+- Who creates the Secret `forgejo-bot` and runs the migrations. In kind, `make kind-app` does both from the host.

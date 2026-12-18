@@ -3,3 +3,13 @@
 //   sqlc v1.31.1
 
 package db
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type HelloRun struct {
+	WorkflowID string
+	Greeting   string
+	CreatedAt  pgtype.Timestamptz
+}

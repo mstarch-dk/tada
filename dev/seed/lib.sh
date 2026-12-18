@@ -9,7 +9,10 @@ ADMIN=tada-admin
 ADMIN_PASSWORD=tada-admin # local development only, like the logins in compose.yaml
 BOT=tada-bot
 TOKEN_NAME=tada-seed
-ENV_FILE=$ROOT/dev/.env.forgejo
+# dev/kind/app.sh sets these to seed the cluster instead of compose.
+ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}
+FORGEJO_ADDRESS=${SEED_FORGEJO_URL:-http://localhost:3000}
+GITHUB_STANDIN_ADDRESS=${SEED_GITHUB_STANDIN_URL:-http://localhost:3001}
 
 die() {
   echo "$0: $*" >&2
@@ -27,8 +30,8 @@ trap 'rm -rf "$work"' EXIT
 use() {
   INSTANCE=$1
   case $1 in
-    forgejo) URL=http://localhost:3000 PREFIX=FORGEJO LAYER=staging ;;
-    github-standin) URL=http://localhost:3001 PREFIX=GITHUB_STANDIN LAYER=product ;;
+    forgejo) URL=$FORGEJO_ADDRESS PREFIX=FORGEJO LAYER=staging ;;
+    github-standin) URL=$GITHUB_STANDIN_ADDRESS PREFIX=GITHUB_STANDIN LAYER=product ;;
     *) die "unknown instance $1" ;;
   esac
   as_admin
@@ -38,6 +41,17 @@ use() {
 # other processes can see.
 as_admin() { AUTH="user = \"$ADMIN:$ADMIN_PASSWORD\""; }
 as_token() { AUTH="header = \"Authorization: token $1\""; }
+
+# in_forgejo <command...> : run a command in the container of the instance.
+# SEED_EXEC is a program that does the same for another environment; it gets the
+# instance as its first argument.
+in_forgejo() {
+  if [[ -n ${SEED_EXEC-} ]]; then
+    "$SEED_EXEC" "$INSTANCE" "$@"
+  else
+    docker compose -f "$ROOT/dev/compose/compose.yaml" exec -T "$INSTANCE" "$@"
+  fi
+}
 
 # request <method> <path> [json] : set STATUS and BODY
 request() {

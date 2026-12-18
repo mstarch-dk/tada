@@ -2,6 +2,9 @@
 # skipped through their "Code generated ... DO NOT EDIT." header.
 version: "2"
 
+run:
+  build-tags: [e2e] # dev/e2e
+
 formatters:
   enable:
     - gofmt

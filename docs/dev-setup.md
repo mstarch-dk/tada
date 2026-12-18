@@ -75,7 +75,7 @@ The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git 
 
 ### Hot reload
 
-tada's own services will run in the stack with hot reload. Until they exist, a small sample service shows how it works:
+`make dev-app-up` runs tada's own services, `api` on <http://localhost:8080> and `orchestrator-worker`, with hot reload. It starts core if needed, seeds the Forgejos and applies the migrations first. A small sample service shows how hot reload works:
 
 ```bash
 make dev-sample  # run it and follow its log; Ctrl-C stops it
@@ -84,6 +84,27 @@ make dev-sample  # run it and follow its log; Ctrl-C stops it
 It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`, save, and reload the page. [air](https://github.com/air-verse/air) compiles in the container from the mounted source and restarts the service, which takes about 0.7 s. After a compile error the old version keeps running, and the error is in the log. The first start took 20 s, including the build of the image.
 
 air only watches the directories listed in `dev/live/air.toml`.
+
+### End-to-end test
+
+```bash
+make dev-e2e   # against compose; starts and seeds what is missing
+make kind-e2e  # against the cluster, after make kind-up and make kind-deps
+```
+
+The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack.
+
+`make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
+
+Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s on both tiers; the rest is building and starting.
+
+| | Compose | kind |
+| --- | --- | --- |
+| Request until row, object and branch exist | 0.5 s | 0.5 s |
+| `make dev-e2e` / `make kind-e2e`, everything running and seeded | 14 s | 9 s |
+| Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | not measured yet |
+
+If `air` stops with `too many open files`, the limit on inotify instances is reached: 128 per user by default, shared by all containers. Compose and kind together come close to it. Stop one of them, or raise `fs.inotify.max_user_instances` with `sysctl`.
 
 ### Telemetry
 
@@ -191,7 +212,7 @@ make kind-deps        # install or update them, and wait until they are ready
 make kind-deps-check  # use every service from a pod in the cluster
 ```
 
-This installs Postgres, Temporal, both Forgejos and MinIO in the namespace `tada`, from the Helm charts that production will use; see [deploy/helm/](../deploy/helm/README.md). Names, ports and credentials equal those of the compose stack, but the data is separate. `make dev-seed` only fills the Forgejos in compose.
+This installs Postgres, Temporal, both Forgejos and MinIO in the namespace `tada`, from the Helm charts that production will use; see [deploy/helm/](../deploy/helm/README.md). Names, ports and credentials equal those of the compose stack, but the data is separate. `make dev-seed` only fills the Forgejos in compose; `make kind-app` fills those in the cluster.
 
 Nothing is published on the host. To reach a service from there, forward a port that is free:
 
@@ -202,6 +223,14 @@ kubectl --context kind-tada --namespace tada port-forward service/temporal-ui 18
 To delete the services with their data, run `kubectl --context kind-tada delete namespace tada`. `make kind-down` deletes them as well.
 
 On the reference machine, 2026-12-18, the first `make kind-deps` took 49 s including the download of the images, and 26 s in an empty namespace with the images present. Repeating it takes 1 s. With the services running, the three nodes use about 3.8 GiB of memory together, as reported by `docker stats`.
+
+### tada's own services in the cluster
+
+```bash
+make kind-app  # seed, migrate, build the image and install the chart; safe to repeat
+```
+
+This installs the chart [deploy/helm/tada](../deploy/helm/README.md) in the same namespace. Run it again after a change.
 
 ### Live update in the cluster
 

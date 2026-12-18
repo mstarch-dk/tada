@@ -1,5 +1,5 @@
 // Command sample is a small HTTP service for trying out and measuring the
-// inner loop. It stands in for tada's own services until they exist.
+// inner loop.
 package main
 
 import (

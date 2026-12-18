@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: orchestrator-worker}
+  template:
+    metadata:
+      labels: {app: orchestrator-worker}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        # No readiness probe: nothing connects to it, and work waits in Temporal
+        # until it polls.
+        - name: orchestrator-worker
+          image: {{ .Values.image }}
+          command: [orchestrator-worker]
+          env:
+            - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: S3_ENDPOINT, value: {{ .Values.objectStorage.endpoint | quote }}}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: user}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: password}}
+            - {name: FORGEJO_URL, value: {{ .Values.forgejo.url | quote }}}
+            - name: FORGEJO_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}

@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package tada.v1;
+
+// HelloService starts the hello path: one workflow that touches every backing
+// service, to prove that an environment is wired up.
+service HelloService {
+  // StartHello starts the workflow and returns without waiting for it.
+  rpc StartHello(StartHelloRequest) returns (StartHelloResponse) {}
+}
+
+message StartHelloRequest {
+  // Who to greet.
+  string name = 1;
+  // The repository in the staging Forgejo that gets a branch, as owner/name.
+  string repository = 2;
+}
+
+message StartHelloResponse {
+  // Also identifies what the workflow creates: the key of the row in
+  // hello_runs, the object hello/<workflow_id>.txt in the bucket artifacts and
+  // the branch tada/<workflow_id>.
+  string workflow_id = 1;
+}

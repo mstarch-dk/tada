@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Install or update tada's own services in the kind cluster: seed the Forgejos,
+# migrate the database, build and push the image, install the chart. Safe to repeat.
+# Usage: dev/kind/app.sh   (normally run as: make kind-app)
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./lib.sh
+source ./forward.sh
+cd ../..
+
+cluster_exists || die "there is no cluster; run 'make kind-up' first"
+kubectl --namespace "$DEPS_NAMESPACE" get service postgres >/dev/null 2>&1 ||
+  die "the backing services are not installed; run 'make kind-deps' first"
+
+forgejo=$(forward forgejo 3000)
+standin=$(forward github-standin 3000)
+postgres=$(forward postgres 5432)
+
+SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localhost:$standin \
+  SEED_ENV_FILE=$PWD/$FORGEJO_ENV_FILE SEED_EXEC=$PWD/dev/kind/exec.sh dev/seed/seed.sh
+
+GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
+  GOOSE_DBSTRING="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
+
+# The token goes through a file descriptor, where other processes cannot see it.
+kubectl --namespace "$DEPS_NAMESPACE" create secret generic forgejo-bot --dry-run=client --output yaml \
+  --from-file=token=<(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n') |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+
+echo "Building the image"
+docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
+# Tagged by content, so that a changed image gives new pods and an equal one does not.
+id=$(docker image inspect --format '{{.Id}}' tada:kind)
+image=localhost:$REGISTRY_PORT/tada:${id:7:12}
+docker tag tada:kind "$image"
+docker push --quiet "$image" >/dev/null
+
+"$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
+  --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
+  kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
+  die "tada's services did not become ready"
+}
+echo "Installed $image"
