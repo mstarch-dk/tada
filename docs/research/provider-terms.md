@@ -1,0 +1,95 @@
+# Provider terms and data handling
+
+Evidence for TASK-1.21 and [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md). All pages were read on 2026-12-18, only from the providers themselves.
+
+**This is an engineer's reading, not legal advice.** Terms change; check the linked page before relying on a clause. Clauses marked **✓** were checked a second time against the page. The others were read once.
+
+## Summary
+
+| | Anthropic API | Hetzner Inference API | OpenAI API | Google Gemini |
+| --- | --- | --- | --- | --- |
+| Automated agents | Allowed under the Usage Policy | Expressly allowed ✓ | No clause against it found | Allowed; you answer for what the agent does |
+| Own gateway for own use | No clause against it found; reselling is forbidden ✓ | No clause against it found; transfer to third parties is forbidden ✓ | Allowed for own features; giving others direct access needs approval ✓ | Not addressed |
+| Credential | API key | Inference token | API key | API key with billing, or Cloud credentials |
+| Training on our data | No | No ✓ | No, unless we opt in | No on paid services; **yes on unpaid** outside the EEA, Switzerland and the UK |
+| Storage by default | Up to 30 days ✓ | None ✓ | Up to 30 days ✓ | Developer API: 55 days ✓. Cloud: only on suspicion, up to 90 days ✓ |
+| Zero retention | By agreement with sales ✓ | Default, for everyone ✓ | Needs approval ✓ | Developer API: not found. Cloud: by configuration and contract |
+| Processing in the EU | **Not in the direct API** ✓. Yes through Amazon Bedrock or Google Cloud ✓ | **Always**, Germany and Finland ✓ | Yes, after contact with sales ✓ | Developer API: not found. Cloud: `eu` endpoint ✓ |
+
+## Anthropic
+
+[Commercial Terms](https://www.anthropic.com/legal/commercial-terms) (17 June 2025), [Usage Policy](https://www.anthropic.com/legal/aup) (8 December 2026), [Claude Code legal page](https://code.claude.com/docs/en/legal-and-compliance) (undated).
+
+| Topic | What it says |
+| --- | --- |
+| Agents | "Agentic use cases must comply with the Usage Policy." (Usage Policy) |
+| Competing products ✓ | No access "to build a competing product or service, including to train competing AI models or resell the Services except as expressly approved by Anthropic" (D.4) |
+| Training ✓ | No use of outputs "to train an AI model" without authorization (Usage Policy) |
+| Proxies ✓ | Not allowed: to "resell, proxy, or otherwise provide access to Claude through unauthorized means, including services that route requests through consumer subscriptions or misrepresent the product or client being used" (Usage Policy) |
+| Subscription logins ✓ | Developers "should use API key authentication". Third parties may not route requests through Free, Pro, Max or Ultra credentials for their users, or store such credentials |
+| Own API keys ✓ | Customers may configure keys for their "own authorized users", if the use is billed to the key owner and not resold |
+| Claude Code inside a product ✓ | Needs the Commercial Terms, an unmodified binary, and no login method removed. End users must bring their own credentials |
+| Contract ✓ | Customers in the EEA contract with Anthropic Ireland |
+| Outputs | The customer owns them (B). Anthropic defends against claims that they infringe rights, with exceptions (K) |
+
+**Retention.** The [privacy article](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (1 July 2026) says that API inputs and outputs are deleted "within 30 days" ✓. The [developer documentation](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) says that they are "not retained by default", except for some models ✓. tada assumes the longer one. Content flagged as a policy violation is kept for up to 2 years ✓. Fable 5, 5.1 and 5.2 and Mythos 5, 5.1 and 5.2 always require 30 days, so zero retention does not normally apply to them ✓.
+
+**Region.** The direct API offers only `us` and `global` ✓ ([data residency](https://platform.claude.com/docs/en/manage-claude/data-residency)). Claude can run in the EU through [Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock), for example from Frankfurt with an EU endpoint ✓, and through [Google Cloud](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed) with the `eu` endpoint ✓. Those have their own contracts, prices and choice of models, which were not studied.
+
+**Data processing agreement:** [published](https://www.anthropic.com/legal/data-processing-addendum), with standard contractual clauses for transfers outside the EU.
+
+## Hetzner
+
+[Terms for AI services](https://www.hetzner.com/legal/ai-terms-and-conditions) (17 November 2026), [FAQ](https://docs.hetzner.com/ai/inference-api/faq/), [privacy policy](https://www.hetzner.com/legal/privacy-policy/), [data processing agreement](https://www.hetzner.com/AV/DPA_en.pdf) (measures updated 1 December 2026).
+
+| Topic | What it says |
+| --- | --- |
+| Agents ✓ | Allowed use includes "automated use via APIs, MCP servers, or the integration of our own or third-party AI models". A model that acts for the customer is not a transfer to third parties (3.4) |
+| Misuse ✓ | "the transfer of the AI Services to third parties", parallel sessions or several accounts "to circumvent limits" (3.3) |
+| High-risk AI systems ✓ | Only with prior written consent (8.3) |
+| Responsibility | The customer answers for what connected agents do (5.1, 5.2) and indemnifies Hetzner (9.1) |
+| Outputs | No clause on who owns them was found |
+| Availability ✓ | "There is currently no SLA" (FAQ) |
+| Tokens | Belong to a project; at most 20 per account; no expiry date was found, so tada must rotate them |
+
+**Retention ✓.** Prompts and answers are not stored and not used for training. Connection data and request logs, without content, are kept for 90 days, and billing data for 8 years.
+
+**Region ✓.** Only Germany and Finland.
+
+**Data processing agreement.** The existing one covers inference ✓. It is accepted with a checkbox in the customer account, and Hetzner does not change it for individual customers.
+
+**Model licences.** GLM 5.3 has [its own licence](https://huggingface.co/zai-org/GLM-5.3/raw/main/LICENSE): free use, with an extra condition only for companies that sell model access and have over 10 billion US dollars in revenue ✓. GLM 5.3 Flash is MIT; Qwen4 35B and Bienenelfe 1 are Apache 2.0.
+
+## OpenAI
+
+Planned for phase 3. [Services Agreement](https://openai.com/policies/services-agreement/) (1 January 2026), [Usage Policies](https://openai.com/policies/usage-policies/) (17 December 2026), [data controls](https://developers.openai.com/api/docs/guides/your-data), [data residency](https://developers.openai.com/api/docs/guides/data-residency).
+
+| Topic | What it says |
+| --- | --- |
+| Gateways ✓ | A "model-access intermediary platform" that lets third parties "directly access OpenAI models" needs prior approval. This does not apply "solely because an application integrates OpenAI models to power its features" |
+| Training ✓ | Outputs may not be used for "training material or signals" for models that could replace OpenAI's. This includes training tasks and rubrics |
+| Keys | No buying, selling or transferring of API keys (3.3) |
+| Codex ✓ | "API keys are still the recommended default for automation." ([authentication](https://learn.chatgpt.com/docs/auth)) |
+| Retention ✓ | Abuse logs for up to 30 days. Zero retention and modified monitoring need approval |
+| Region ✓ | `eu.api.openai.com` stores and processes in the EEA and Switzerland, for listed models, after contact with sales; 10% more for newer models |
+| Contract | Customers in the EEA contract with OpenAI Ireland |
+
+## Google
+
+Planned for phase 3. Two different services: the Developer API ([terms](https://aistudio.google.com/docs/terms), 23 March 2026) and Google Cloud ([service terms](https://cloud.google.com/terms/service-terms), 11 December 2026).
+
+| Topic | What it says |
+| --- | --- |
+| Paid only in the EEA ✓ | "You may use only Paid Services when making API Clients available to users in the European Economic Area" |
+| Competition ✓ | Developer API: no development of models that compete. Cloud: no "similar or competing product or service" with Google's models, and no use of output to replace a Google model (17) |
+| CLI login ✓ | Using the services behind Gemini CLI through third-party software with a CLI login "is a violation of applicable terms and policies" ([Gemini CLI terms](https://geminicli.com/docs/resources/tos-privacy/)) |
+| Retention ✓ | Developer API: [55 days](https://aistudio.google.com/docs/usage-policies). Cloud: prompts may be logged on suspicion of abuse, [up to 90 days, in the chosen region](https://docs.cloud.google.com/gemini/platform/models/safety/abuse-monitoring) |
+| Region ✓ | Cloud has an [`eu` endpoint](https://docs.cloud.google.com/gemini/platform/resources/data-residency) that stays within EU member states. None was found for the Developer API |
+
+Gemini CLI was replaced by Antigravity CLI for unpaid users in June 2026. Its terms were not read.
+
+## Not examined
+
+- Contracts of Amazon Bedrock and Google Cloud for Claude models
+- Lists of subprocessors, except Hetzner's
+- Danish or EU law on personal data, employment or AI beyond what the terms say

@@ -280,7 +280,7 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 
 ## 13. Security, provider terms and compliance
 - **Threat model before phase 1** (`docs/threat-model.md`): prompt injection via issues, repo content, web and tool outputs; sandbox escape; credential theft via the gateways; malicious dependencies; tampering with definitions, gates or evals; webhook spoofing; cache and snapshot poisoning; poisoned memory; MCP tool-description injection.
-- **Provider terms and data handling (decision in phase 0, ADR):** confirm that automated, multi-run use of wrapped CLIs behind a gateway is permitted under the API or commercial terms; run **API or enterprise credentials, not consumer-subscription logins**, in sandboxes; choose data-retention settings (zero-retention where available) and EU-region endpoints where offered; per-repo flag for "code may be sent to providers".
+- **Provider terms and data handling (decision in phase 0, ADR):** confirm that automated, multi-run use of wrapped CLIs behind a gateway is permitted under the API or commercial terms; run **API or enterprise credentials, not consumer-subscription logins**, in sandboxes; choose data-retention settings (zero-retention where available) and EU-region endpoints where offered; per-repo flag for "code may be sent to providers". *(Note 2026-12-18, TASK-1.21: the flag has three levels, `none`, `eu` and `standard`; see [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md).)*
 - Signed definitions; protected `platform-config`; platform dependency scanning and SBOM from the first release.
 - Audit log for every credential use, tool call, promotion and approval; commit attribution and signing for agent commits; licence scanning of generated code.
 - Compliance notes: GDPR for any personal data in repos or issues; Cyber Resilience Act implications if products are sold in the EU.
@@ -391,7 +391,7 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 - Which repo is the pilot (languages, CI, test runtime, service dependencies)?
 - Team size and on-call capacity (decides how much of the growth-path infrastructure is realistic)?
 - Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)? *(Note 2026-12-18, TASK-1.18: wrap the OpenHands agent server in a thin layer of our own, see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
-- Which provider agreements and credentials will be used, and what are the data-retention and residency requirements?
+- Which provider agreements and credentials will be used, and what are the data-retention and residency requirements? *(Note 2026-12-18, TASK-1.21: answered in [ADR-0004](../docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), which lists the points that still need a provider or a lawyer.)*
 - Local machine budget: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 - Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0002](../docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md).)*
 - Is tada responsible for release/deploy at any point (default: no)?

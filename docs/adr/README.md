@@ -9,6 +9,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0001](0001-use-goose-for-database-migrations.md) | Use goose for database migrations | Accepted |
 | [0002](0002-use-tilt-for-the-inner-loop-in-kind.md) | Use Tilt for the inner loop in kind | Accepted |
 | [0003](0003-run-agents-with-the-openhands-agent-server.md) | Run agents with the OpenHands agent server in a thin runtime layer | Accepted |
+| [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) | Model providers: API keys only, and a data level per repository | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
