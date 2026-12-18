@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-down dev-reset dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-down dev-reset dev-seed dev-seed-check dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -42,6 +42,12 @@ dev-reset: ## Stop the local stack and delete its data (asks first)
 		read -r answer || answer=; \
 		case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo 'Nothing deleted.'; exit 1;; esac
 	@$(COMPOSE) --profile '*' down --volumes --remove-orphans
+
+dev-seed: ## Give both Forgejos their users, tokens, repositories and webhooks
+	@dev/seed/seed.sh
+
+dev-seed-check: ## Check that both Forgejos are in the freshly seeded state
+	@dev/seed/check.sh
 
 dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs SERVICE=temporal
 	@$(COMPOSE) --profile '*' logs --follow --tail 100 $(SERVICE)

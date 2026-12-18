@@ -1,0 +1,279 @@
+{
+  "staging": {
+    "users": [
+      {
+        "login": "tada-admin",
+        "is_admin": true
+      },
+      {
+        "login": "tada-bot",
+        "is_admin": false
+      }
+    ],
+    "orgs": [
+      "acme"
+    ],
+    "teams": [
+      {
+        "name": "Owners",
+        "permission": "owner",
+        "includes_all_repositories": true,
+        "units_map": {
+          "repo.actions": "owner",
+          "repo.code": "owner",
+          "repo.ext_issues": "owner",
+          "repo.ext_wiki": "owner",
+          "repo.issues": "owner",
+          "repo.packages": "owner",
+          "repo.projects": "owner",
+          "repo.pulls": "owner",
+          "repo.releases": "owner",
+          "repo.wiki": "owner"
+        },
+        "members": [
+          "tada-admin"
+        ]
+      },
+      {
+        "name": "services",
+        "permission": "read",
+        "includes_all_repositories": true,
+        "units_map": {
+          "repo.actions": "read",
+          "repo.code": "write",
+          "repo.issues": "write",
+          "repo.pulls": "write"
+        },
+        "members": [
+          "tada-bot"
+        ]
+      }
+    ],
+    "repos": [
+      {
+        "full_name": "acme/go-postgres-ledger",
+        "private": true,
+        "default_branch": "main",
+        "protection": []
+      },
+      {
+        "full_name": "acme/go-stockroom",
+        "private": true,
+        "default_branch": "main",
+        "protection": []
+      },
+      {
+        "full_name": "acme/node-invoicing",
+        "private": true,
+        "default_branch": "main",
+        "protection": []
+      }
+    ],
+    "hooks": [
+      {
+        "type": "forgejo",
+        "active": true,
+        "url": "http://integrations:8083/webhooks/staging",
+        "content_type": "json",
+        "events": [
+          "action_run_failure",
+          "action_run_recover",
+          "action_run_success",
+          "create",
+          "delete",
+          "issue_assign",
+          "issue_comment",
+          "issue_label",
+          "issue_milestone",
+          "issues",
+          "pull_request",
+          "pull_request_assign",
+          "pull_request_comment",
+          "pull_request_label",
+          "pull_request_milestone",
+          "pull_request_review_approved",
+          "pull_request_review_comment",
+          "pull_request_review_rejected",
+          "pull_request_review_request",
+          "pull_request_sync",
+          "push"
+        ]
+      }
+    ],
+    "tokens": [
+      {
+        "user": "tada-admin",
+        "name": "tada-seed",
+        "scopes": [
+          "all"
+        ]
+      },
+      {
+        "user": "tada-bot",
+        "name": "tada-seed",
+        "scopes": [
+          "read:organization",
+          "read:user",
+          "write:issue",
+          "write:repository"
+        ]
+      }
+    ],
+    "env_file": {
+      "admin": "tada-admin",
+      "bot": "tada-bot"
+    }
+  },
+  "product": {
+    "users": [
+      {
+        "login": "tada-admin",
+        "is_admin": true
+      },
+      {
+        "login": "tada-bot",
+        "is_admin": false
+      }
+    ],
+    "orgs": [
+      "acme"
+    ],
+    "teams": [
+      {
+        "name": "Owners",
+        "permission": "owner",
+        "includes_all_repositories": true,
+        "units_map": {
+          "repo.actions": "owner",
+          "repo.code": "owner",
+          "repo.ext_issues": "owner",
+          "repo.ext_wiki": "owner",
+          "repo.issues": "owner",
+          "repo.packages": "owner",
+          "repo.projects": "owner",
+          "repo.pulls": "owner",
+          "repo.releases": "owner",
+          "repo.wiki": "owner"
+        },
+        "members": [
+          "tada-admin"
+        ]
+      },
+      {
+        "name": "services",
+        "permission": "read",
+        "includes_all_repositories": true,
+        "units_map": {
+          "repo.actions": "read",
+          "repo.code": "write",
+          "repo.issues": "write",
+          "repo.pulls": "write"
+        },
+        "members": [
+          "tada-bot"
+        ]
+      }
+    ],
+    "repos": [
+      {
+        "full_name": "acme/go-postgres-ledger",
+        "private": true,
+        "default_branch": "main",
+        "protection": [
+          {
+            "rule_name": "main",
+            "enable_push": false,
+            "required_approvals": 1,
+            "block_on_rejected_reviews": true,
+            "dismiss_stale_approvals": true,
+            "apply_to_admins": false
+          }
+        ]
+      },
+      {
+        "full_name": "acme/go-stockroom",
+        "private": true,
+        "default_branch": "main",
+        "protection": [
+          {
+            "rule_name": "main",
+            "enable_push": false,
+            "required_approvals": 1,
+            "block_on_rejected_reviews": true,
+            "dismiss_stale_approvals": true,
+            "apply_to_admins": false
+          }
+        ]
+      },
+      {
+        "full_name": "acme/node-invoicing",
+        "private": true,
+        "default_branch": "main",
+        "protection": [
+          {
+            "rule_name": "main",
+            "enable_push": false,
+            "required_approvals": 1,
+            "block_on_rejected_reviews": true,
+            "dismiss_stale_approvals": true,
+            "apply_to_admins": false
+          }
+        ]
+      }
+    ],
+    "hooks": [
+      {
+        "type": "forgejo",
+        "active": true,
+        "url": "http://integrations:8083/webhooks/product",
+        "content_type": "json",
+        "events": [
+          "action_run_failure",
+          "action_run_recover",
+          "action_run_success",
+          "create",
+          "delete",
+          "issue_assign",
+          "issue_comment",
+          "issue_label",
+          "issue_milestone",
+          "issues",
+          "pull_request",
+          "pull_request_assign",
+          "pull_request_comment",
+          "pull_request_label",
+          "pull_request_milestone",
+          "pull_request_review_approved",
+          "pull_request_review_comment",
+          "pull_request_review_rejected",
+          "pull_request_review_request",
+          "pull_request_sync",
+          "push"
+        ]
+      }
+    ],
+    "tokens": [
+      {
+        "user": "tada-admin",
+        "name": "tada-seed",
+        "scopes": [
+          "all"
+        ]
+      },
+      {
+        "user": "tada-bot",
+        "name": "tada-seed",
+        "scopes": [
+          "read:organization",
+          "read:user",
+          "write:issue",
+          "write:repository"
+        ]
+      }
+    ],
+    "env_file": {
+      "admin": "tada-admin",
+      "bot": "tada-bot"
+    }
+  }
+}

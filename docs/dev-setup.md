@@ -28,6 +28,7 @@ The ports are listed in [dev/doctor/ports.go](../dev/doctor/ports.go). Ports hel
 
 ```bash
 make dev-up     # start the core profile and wait until it is healthy
+make dev-seed   # fill both Forgejos; see below
 make dev-logs   # follow all logs, or one service: make dev-logs SERVICE=temporal
 make dev-down   # stop it and keep the data
 make dev-reset  # stop it and delete all data, after asking
@@ -40,14 +41,37 @@ Everything listens on `127.0.0.1` only. The credentials are for local developmen
 | Postgres with pgvector | `localhost:5432`, database `tada` | `tada` / `tada` |
 | Temporal (gRPC), namespace `default` | `localhost:7233` | none |
 | Temporal UI | <http://localhost:8233> | none |
-| Forgejo, staging layer | <http://localhost:3000>, SSH 2222 | no users until TASK-1.8 |
-| Forgejo, stands in for GitHub | <http://localhost:3001>, SSH 2223 | no users until TASK-1.8 |
+| Forgejo, staging layer | <http://localhost:3000>, SSH 2222 | `tada-admin` / `tada-admin`, after `make dev-seed` |
+| Forgejo, stands in for GitHub | <http://localhost:3001>, SSH 2223 | same |
 | MinIO, S3 API | <http://localhost:9000> | `tada` / `tada-minio` |
 | MinIO console | <http://localhost:9001> | same |
 
 MinIO has the buckets `transcripts`, `recorded-activities`, `artifacts` and `snapshots`. Postgres also holds the databases of Temporal (`temporal`, `temporal_visibility`) and the two Forgejos (`forgejo`, `github_standin`). They are created only when the Postgres volume is empty, so a change to `dev/compose/init/postgres.sql` needs `make dev-reset`.
 
 If an image pull fails with `error getting credentials` and `docker-credential-desktop.exe`, `~/.docker/config.json` still names the credential helper of Docker Desktop, which is not on the `PATH`. Put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop.
+
+### Seed the Forgejos
+
+```bash
+make dev-seed        # create what is missing; safe to repeat
+make dev-seed-check  # compare both Forgejos with a fresh seed
+```
+
+Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
+
+| | Staging | Stands in for GitHub |
+| --- | --- | --- |
+| Users | `tada-admin`, and `tada-bot` for tada's services | same |
+| Organisation | `acme`; the bot can write to its repositories but not administer them | same |
+| Repositories, private | the [fixtures](../dev/fixtures/README.md) with all branches | the fixtures with only `main` |
+| `main` | not protected | no direct push; a pull request needs one approval |
+| Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
+
+Nothing listens on the webhook addresses until the integrations service exists, so deliveries fail until then.
+
+The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git ignores. If that file is lost, `make dev-seed` replaces them. The bot has no known password; use its token.
+
+`make dev-seed` never overwrites a branch. To go back to the starting state, or to load changed fixtures, run `make dev-reset`, `make dev-up` and `make dev-seed`. `make dev-seed-check` also fails when something was added, so it is meant for a stack that has not been used yet. After an intended change to the seed, update `dev/seed/expected.json` with the output of `dev/seed/check.sh --print`.
 
 ### Measurements
 

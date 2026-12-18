@@ -6,7 +6,7 @@ Local development environment (plan v3 section 15):
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `kind/`: kind cluster config with Cilium.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
-- `seed/`: seed data.
+- `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `fakes/`: fake model provider and other test doubles.
 
 `new-adr.sh` is the script behind `make adr`.
