@@ -56,6 +56,8 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 | `e2e-compose` | `make dev-up`, `make dev-e2e` | the stack does not start from a clean checkout, or the hello path does not work on it |
 | `e2e-kind` | `make kind-up`, `make kind-deps`, `make kind-e2e` | the same, in the kind cluster |
 
+**These checks are not enforced yet.** Branch protection on a private repository needs a paid GitHub plan, so GitHub does not stop a merge or push to `main` when a check fails.
+
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 
 ## plans/

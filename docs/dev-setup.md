@@ -169,7 +169,9 @@ Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s
 | --- | --- | --- |
 | Request until row, object and branch exist | 0.5 s | 0.5 s |
 | `make dev-e2e` / `make kind-e2e`, everything running and seeded | 14 s | 9 s |
-| Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | not measured yet |
+| Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | see below |
+
+A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.
 
 ### Telemetry
 
