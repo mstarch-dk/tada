@@ -73,6 +73,18 @@ The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git 
 
 `make dev-seed` never overwrites a branch. To go back to the starting state, or to load changed fixtures, run `make dev-reset`, `make dev-up` and `make dev-seed`. `make dev-seed-check` also fails when something was added, so it is meant for a stack that has not been used yet. After an intended change to the seed, update `dev/seed/expected.json` with the output of `dev/seed/check.sh --print`.
 
+### Hot reload
+
+tada's own services will run in the stack with hot reload. Until they exist, a small sample service shows how it works:
+
+```bash
+make dev-sample  # run it and follow its log; Ctrl-C stops it
+```
+
+It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`, save, and reload the page. [air](https://github.com/air-verse/air) compiles in the container from the mounted source and restarts the service, which takes about 0.7 s. After a compile error the old version keeps running, and the error is in the log. The first start took 20 s, including the build of the image.
+
+air only watches the directories listed in `dev/live/air.toml`.
+
 ### Telemetry
 
 Telemetry is optional and off by default. To add it to the stack:
@@ -172,6 +184,21 @@ Measured on the reference machine, 2026-12-18, with the compose core profile run
 
 Installing the tools the first time took about one more minute. The idle cluster uses about 2.2 GiB of memory: 1.05 GiB for the control-plane and 0.55 to 0.6 GiB per worker.
 
+### Live update in the cluster
+
+```bash
+make kind-dev       # deploy the services and update them after every edit; Ctrl-C stops
+make kind-dev-down  # delete what it deployed
+```
+
+This runs [Tilt](https://tilt.dev), which needs the cluster from `make kind-up`. The sample service then answers on <http://localhost:8085>, and Tilt shows logs and build errors on <http://localhost:10350>. An edit to `dev/sample/main.go` is live after about 1.2 s. [ADR-0002](adr/0002-use-tilt-for-the-inner-loop-in-kind.md) has the comparison with Skaffold and Make.
+
+Tilt compiles on the host and copies the binary into the running pod. The pod uses a development image, `dev/live/kind.Dockerfile`, and not the image for production. When a service crashes, it stays down until the next edit.
+
+To add a service, add a `go_service(...)` line to the `Tiltfile`, with a host port from `dev/doctor/ports.go`. While Tilt runs, `make doctor` warns about ports 8085 and 10350, because it only recognises tada's containers.
+
+Keep the checkout on the Linux file system. Under `/mnt/c`, file change events may not arrive; this was not tried.
+
 ### gVisor
 
 Production runs sandboxes under gVisor. In kind it is optional and off: nothing installs it, and sandbox pods use the normal runtime (runc).
@@ -212,7 +239,7 @@ ok    memory for Docker     16.7 GB
 ok    CPUs for Docker       16
 ok    free disk             848 GB (/var/lib/docker)
 ok    free disk on Windows  226 GB (C:)
-ok    ports                 all 23 available
+ok    ports                 all 26 available
 
 0 failed, 0 warnings. The core profile can run.
 ```

@@ -17,6 +17,7 @@ KIND_VERSION                  := v0.33.0
 HELM_VERSION                  := v4.3.3
 # Same version as the node image in dev/kind/cluster.yaml.
 KUBECTL_VERSION               := v1.36.4
+TILT_VERSION                  := v0.38.0
 
 TOOLS_DIR := $(CURDIR)/.tools
 
@@ -30,6 +31,7 @@ GITLEAKS              := $(TOOLS_DIR)/gitleaks-$(GITLEAKS_VERSION)/gitleaks
 KIND                  := $(TOOLS_DIR)/kind-$(KIND_VERSION)/kind
 HELM                  := $(TOOLS_DIR)/helm-$(HELM_VERSION)/helm
 KUBECTL               := $(TOOLS_DIR)/kubectl-$(KUBECTL_VERSION)/kubectl
+TILT                  := $(TOOLS_DIR)/tilt-$(TILT_VERSION)/tilt
 
 $(BUF):                   TOOL_PKG := github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 $(PROTOC_GEN_GO):         TOOL_PKG := google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
@@ -43,7 +45,7 @@ $(HELM):                  TOOL_PKG := helm.sh/helm/v4/cmd/helm@$(HELM_VERSION)
 
 GO_TOOLS := $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) \
 	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM)
-TOOLS := $(GO_TOOLS) $(KUBECTL)
+TOOLS := $(GO_TOOLS) $(KUBECTL) $(TILT)
 
 $(GO_TOOLS):
 	@echo "installing $(TOOL_PKG)"
@@ -72,3 +74,27 @@ $(KUBECTL):
 		got=$$(openssl dgst -sha256 -r "$@.part" | cut -d ' ' -f 1); \
 		[ "$$got" = "$$want" ] || { rm -f "$@.part"; echo "kubectl: checksum is $$got, want $$want" >&2; exit 1; }; \
 		chmod +x "$@.part"; mv "$@.part" "$@"
+
+# Tilt cannot be built with `go install` either, because its go.mod has replace
+# directives. The checksums come from checksums.txt of the release.
+TILT_SHA256_linux_amd64  := 678bb3fbe9fe4ce6a62f67fd7c560cdc661b324a72e82cfd57e2e9b20ff03261
+TILT_SHA256_linux_arm64  := 73d77eb5f1a3e7677006c2e624c0373585840d306c4c0f84d5d054c174306952
+TILT_SHA256_darwin_amd64 := e27349c32b302988245bf3ab75682566cd1cd51eaa6b2dd507220040e30be1ca
+TILT_SHA256_darwin_arm64 := 593af4077e82f6bebdce0a4ab2aef6b809f1c4103993b6b0bd561b013be6b7e3
+
+$(TILT):
+	@echo "installing tilt $(TILT_VERSION)"
+	@mkdir -p "$(@D)"
+	@set -e; os=$$($(GO) env GOHOSTOS); arch=$$($(GO) env GOHOSTARCH); \
+		case "$${os}_$${arch}" in \
+			linux_amd64) name=linux.x86_64; want=$(TILT_SHA256_linux_amd64);; \
+			linux_arm64) name=linux.arm64; want=$(TILT_SHA256_linux_arm64);; \
+			darwin_amd64) name=mac.x86_64; want=$(TILT_SHA256_darwin_amd64);; \
+			darwin_arm64) name=mac.arm64; want=$(TILT_SHA256_darwin_arm64);; \
+			*) echo "no tilt checksum for $$os/$$arch in tools.mk" >&2; exit 1;; \
+		esac; \
+		curl --silent --show-error --fail --location --output "$@.tar.gz" \
+			"https://github.com/tilt-dev/tilt/releases/download/$(TILT_VERSION)/tilt.$(TILT_VERSION:v%=%).$$name.tar.gz"; \
+		got=$$(openssl dgst -sha256 -r "$@.tar.gz" | cut -d ' ' -f 1); \
+		[ "$$got" = "$$want" ] || { echo "tilt: checksum is $$got, want $$want" >&2; exit 1; }; \
+		tar -xzmf "$@.tar.gz" -C "$(@D)" tilt

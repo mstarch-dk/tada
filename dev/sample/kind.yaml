@@ -1,0 +1,20 @@
+# The sample service in kind; applied by the Tiltfile, which sets the image.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample
+spec:
+  selector:
+    matchLabels: {app: sample}
+  template:
+    metadata:
+      labels: {app: sample}
+    spec:
+      containers:
+        - name: sample
+          image: sample
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+            periodSeconds: 1

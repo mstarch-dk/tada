@@ -391,5 +391,5 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 - Adopt or wrap OpenHands, or build the runtime (phase 0 ADR)?
 - Which provider agreements and credentials will be used, and what are the data-retention and residency requirements?
 - Local machine budget: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
-- Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike).
+- Tilt vs Skaffold vs Make for the kind loop (short phase 0 spike). *(Note 2026-12-18, TASK-1.11: Tilt, see [ADR-0002](../docs/adr/0002-use-tilt-for-the-inner-loop-in-kind.md).)*
 - Is tada responsible for release/deploy at any point (default: no)?

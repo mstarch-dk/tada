@@ -32,7 +32,11 @@ var ports = []port{
 
 	{5556, "auth", "OIDC provider"},
 
+	{8084, "sample", "sample service"},
+
 	{5001, "kind", "local image registry"},
 	{8088, "kind", "ingress (HTTP)"},
 	{8443, "kind", "ingress (HTTPS)"},
+	{8085, "kind", "sample service, through Tilt"},
+	{10350, "kind", "Tilt UI"},
 }

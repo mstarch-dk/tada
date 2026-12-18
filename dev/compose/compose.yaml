@@ -175,6 +175,25 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
 
+  # Stands in for tada's own services, to show and test hot reload: air compiles
+  # and restarts it after every change. Run it with `make dev-sample`.
+  sample:
+    build:
+      context: ../live
+      dockerfile: compose.Dockerfile
+    profiles: [sample]
+    environment:
+      PACKAGE: ./dev/sample
+    ports:
+      - "127.0.0.1:8084:8080"
+    volumes:
+      - ../..:/src:ro
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+
   # Telemetry, profile obs: tada's services send OTLP to the collector, which
   # passes traces to Tempo, metrics to Prometheus and logs to Loki.
   otel-collector:
@@ -275,3 +294,5 @@ volumes:
   prometheus-data:
   loki-data:
   grafana-data:
+  go-mod-cache:
+  go-build-cache:

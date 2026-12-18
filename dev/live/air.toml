@@ -1,0 +1,14 @@
+# Used in the container from compose.Dockerfile. The source is mounted
+# read-only, so everything air writes goes to /tmp.
+root = "."
+tmp_dir = "/tmp/air"
+
+[build]
+cmd = "go build -o /tmp/air/service $PACKAGE"
+bin = "/tmp/air/service"
+include_dir = ["cmd", "dev/sample", "internal"]
+include_ext = ["go"]
+exclude_regex = ["_test\\.go$"]
+delay = 100 # ms
+send_interrupt = true
+kill_delay = "2s"

@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs kind-up kind-down kind-test tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample kind-up kind-down kind-test kind-dev kind-dev-down tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -61,6 +61,9 @@ dev-seed-check: ## Check that both Forgejos are in the freshly seeded state
 dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs SERVICE=temporal
 	@$(COMPOSE) --profile '*' logs --follow --tail 100 $(SERVICE)
 
+dev-sample: ## Run the sample service in compose with hot reload, until Ctrl-C
+	@$(COMPOSE) --profile sample up --build sample
+
 KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
 
 kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with Cilium and an image registry
@@ -71,6 +74,12 @@ kind-down: $(KIND) ## Delete the cluster and its registry
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
+
+kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C
+	@$(KIND_ENV) TILT="$(TILT)" dev/kind/dev.sh up
+
+kind-dev-down: $(KIND) $(KUBECTL) $(TILT) ## Delete what kind-dev deployed
+	@$(KIND_ENV) TILT="$(TILT)" dev/kind/dev.sh down
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
 
