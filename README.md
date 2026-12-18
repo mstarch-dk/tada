@@ -34,7 +34,7 @@ make test    # run unit tests
 
 ## plans/
 
-The design documents that tada is built from. `01-platform-plan-v3.md` is the current plan; v1 and v2 are kept for history because v3 refers back to them. `02-landscape-review.md` and `03-adversarial-review.md` are the reviews that shaped v3. Decisions taken from these plans are recorded as ADRs in `docs/adr/`; the plans themselves are not updated to track implementation.
+The design documents that tada is built from. `01-platform-plan-v3.md` is the current plan; v1 and v2 are kept for history because v3 refers back to them. `02-landscape-review.md` and `03-adversarial-review.md` are the reviews that shaped v3. Decisions are recorded as ADRs in [docs/adr/](docs/adr/README.md). An accepted ADR that changes the plan must be reflected in a new plan version or a dated note in the plan; routine implementation progress is tracked in `backlog/`, not in the plans.
 
 ## backlog/
 

@@ -1,3 +1,51 @@
-# docs/adr/
+# Architecture decision records
 
-Architecture decision records. Every decision listed for phase 0 in plan v3 section 16 gets an ADR here. The template and index are created in TASK-1.2.
+An ADR records one decision that later work depends on: why it was needed, what was chosen, what was rejected, and what would make us reopen it.
+
+## Index
+
+| ADR | Title | Status |
+| --- | --- | --- |
+<!-- adr-index-end: make adr inserts new rows above this line -->
+
+## Status values
+
+| Status | Meaning |
+| --- | --- |
+| Proposed | Under discussion; do not build on it yet |
+| Accepted | Agreed by the deciders and in force |
+| Superseded | Replaced by a later ADR, which is linked from the status line |
+| Rejected | Considered and turned down; kept so the reasoning is not lost |
+
+## Adding an ADR
+
+```bash
+make adr NEW="Use Temporal for workflows"
+```
+
+This creates the next numbered file from [0000-template.md](0000-template.md) with status Proposed and today's date, and adds it to the index. Fill in every section before asking for acceptance.
+
+## Rules
+
+- **Keep the plan in step.** An accepted ADR that changes the plan must be reflected in a new plan version or in a dated note in the current plan, in the same commit that accepts the ADR.
+- When the status changes, update the ADR's status and date and its index row together.
+- Do not rewrite an accepted decision. Write a new ADR, then mark the old one `Superseded by ADR-NNNN`.
+- Numbers are never reused, including those of rejected ADRs.
+- ADRs live here, not in Backlog.md's own `backlog decision` records, so there is one place to look.
+
+## Phase 0 decisions
+
+Phase 0 tasks that produce ADRs. Numbers are assigned when each ADR is created.
+
+| Decision | Task |
+| --- | --- |
+| Migration tool (goose or atlas) | TASK-1.3 |
+| Inner-loop tooling (Tilt, Skaffold or Make) | TASK-1.11 |
+| Adopt, wrap or build the agent runtime layer | TASK-1.18 |
+| MCP gateway choice | TASK-1.20 |
+| Provider terms, credentials and data handling | TASK-1.21 |
+| Release, deploy and incident scope | TASK-1.22 |
+| Supported and refused task types for the MVP | TASK-1.23 |
+| Authentication and identity | TASK-1.24 |
+| Protected paths and dogfooding rules | TASK-1.25 |
+| Decisions already made during planning (several ADRs) | TASK-1.26 |

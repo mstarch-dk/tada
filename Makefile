@@ -7,7 +7,7 @@ LDFLAGS := -X main.version=$(VERSION)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build test vet fmt tidy clean
+.PHONY: help build test vet fmt tidy adr clean
 
 help: ## List the documented targets
 	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
@@ -28,6 +28,9 @@ fmt: ## Format Go code
 
 tidy: ## Tidy go.mod and go.sum
 	$(GO) mod tidy
+
+adr: ## Create the next ADR: make adr NEW="title"
+	@./dev/new-adr.sh "$$NEW"
 
 clean: ## Remove build output
 	rm -rf $(BIN_DIR)
