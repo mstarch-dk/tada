@@ -22,3 +22,17 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 
 </CRITICAL_INSTRUCTION>
 <!-- BACKLOG.MD GUIDELINES END -->
+
+## Before you open a pull request
+
+CI runs only the secret scan and the unit tests, to save GitHub minutes. Run the checks locally, on the committed state of the branch, before you open a pull request and before you push more commits to one:
+
+```bash
+make test generate-check lint helm-lint
+```
+
+- All of them must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
+- Skip them only when nothing but `docs/`, `backlog/`, `plans/` or Markdown files changed.
+- When the local stack, the charts or the services changed, also run `make dev-e2e` and `make kind-e2e`.
+- Say in the pull request description which checks you ran and their results.
+- Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
