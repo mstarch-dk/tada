@@ -1,0 +1,8 @@
+auth.no-token.initialize           200 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}}, "serverI
+auth.no-token.tools-list           400 session header is required for non-initialize requests
+auth.no-token.call                 400 REFUSED session header is required for non-initialize requests
+auth.garbage-token                 200 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}}, "serverI
+auth.foreign-key                   200 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}}, "serverI
+auth.expired                       200 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}}, "serverI
+auth.wrong-audience                200 {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {"listChanged": true}}, "serverI
+footprint  mcpeval-gw 14.62MiB / 15.55GiB cpu 0.01%

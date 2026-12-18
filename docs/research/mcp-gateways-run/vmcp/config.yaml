@@ -1,0 +1,36 @@
+name: tada
+groupRef: tada
+backends:
+- {name: tickets, url: "http://tickets:8000/mcp", transport: streamable-http}
+- {name: notes, url: "http://notes:8000/mcp", transport: streamable-http}
+incomingAuth:
+  type: oidc
+  oidc:
+    issuer: http://issuer:8000
+    clientId: tada
+    audience: mcp-gateway
+    resource: http://gw:4483/mcp
+    jwksAllowPrivateIp: true
+    protectedResourceAllowPrivateIp: true
+    insecureAllowHttp: true
+  authz:
+    type: cedar
+    policies:
+    # One policy for all runs: the run token itself lists the tools, as a claim.
+    - |
+      permit(principal, action == Action::"call_tool", resource)
+      when { principal has claimset_tools && principal.claimset_tools.contains(resource.name) };
+    multiValuedClaims: [tools]
+outgoingAuth:
+  source: inline
+  backends:
+    tickets: {type: header_injection, headerInjection: {headerName: Authorization, headerValueEnv: TICKETS_AUTH}}
+    notes: {type: header_injection, headerInjection: {headerName: Authorization, headerValueEnv: NOTES_AUTH}}
+aggregation:
+  conflictResolution: prefix
+  conflictResolutionConfig: {prefixFormat: "{workload}_"}
+audit:
+  enabled: true
+  component: vmcp
+  includeRequestData: true
+  includeResponseData: false

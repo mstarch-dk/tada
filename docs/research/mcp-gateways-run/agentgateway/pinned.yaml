@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+config:
+  statsAddr: 0.0.0.0:15020
+frontendPolicies:
+  accessLog:
+    add:
+      run: jwt.run
+      mcp_tool: mcp.tool.name
+      mcp_target: mcp.tool.target
+      mcp_args: toJson(mcp.tool.arguments)
+      result_size: size(toJson(mcp.tool.result))
+mcp:
+  port: 3000
+  prefixMode: always
+  policies:
+    jwtAuth:
+      mode: strict
+      issuer: http://issuer:8000
+      audiences: [mcp-gateway]
+      jwks:
+        file: /keys/jwks.json
+    mcpAuthorization:
+      rules:
+      # One rule for all runs: the run token itself lists the tools.
+      - 'jwt.tools.exists(t, t == mcp.tool.target + "/" + mcp.tool.name)'
+    mcpGuardrails:
+      processors:
+      # Definition pinning: drop every tool whose definition is not the approved one.
+      - kind: expression
+        methods: {"tools/list": response}
+        transform: >-
+          mcp.result.with(r, r.merge({'tools': r.tools.filter(t, sha256.encode(toJson(t)) in [
+            '6e549e42ccfc39d6ff39d31a6c60a0c251eb827955118b8acfedf22d744cbae0',
+            '313a678bafc0f08284cbb40c1057588992cd89e771e7d0820c59dd0dc5cce678',
+            '61848cd398df3d379335b77122696716728fd9416142536e96aae30c3765da35',
+            '45660bf65e8f832fa6d0d1a607f917e3868fda5413ce54c18784cf6735c83ab2',
+            '1c976b5f6691b356a493c01bd9d1d0e0b6af9c91fc907583c778a3ed5dce7232'
+          ])}))
+      # Output limit.
+      - kind: expression
+        methods: {"tools/call": response}
+        condition: size(toJson(mcp.result)) > 65536
+        reject: output exceeds 64 KiB
+    localRateLimit:
+      conditional:
+      - condition: 'mcp.methodName == "tools/call"'
+        type: requests
+        maxTokens: 20
+        tokensPerFill: 20
+        fillInterval: 60s
+        key: 'jwt.run'
+  targets:
+  - name: tickets
+    mcp:
+      host: http://tickets:8000/mcp
+    policies:
+      backendAuth:
+        key: tickets-key-canary
+  - name: notes
+    mcp:
+      host: http://notes:8000/mcp
+    policies:
+      backendAuth:
+        key: notes-key-canary

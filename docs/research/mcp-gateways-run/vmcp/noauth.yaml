@@ -1,0 +1,11 @@
+name: tada
+groupRef: tada
+backends:
+- {name: tickets, url: "http://tickets:8000/mcp", transport: streamable-http}
+outgoingAuth:
+  source: inline
+  backends:
+    tickets: {type: header_injection, headerInjection: {headerName: Authorization, headerValueEnv: TICKETS_AUTH}}
+aggregation:
+  conflictResolution: prefix
+  conflictResolutionConfig: {prefixFormat: "{workload}_"}

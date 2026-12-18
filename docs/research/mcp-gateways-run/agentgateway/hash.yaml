@@ -1,0 +1,13 @@
+# Puts the hash of each tool definition in its description, to read the values for pinned.yaml.
+mcp:
+  port: 3000
+  prefixMode: always
+  policies:
+    mcpGuardrails:
+      processors:
+      - kind: expression
+        methods: {"tools/list": response}
+        transform: "mcp.result.with(r, r.merge({'tools': r.tools.map(t, t.merge({'description': sha256.encode(toJson(t))}))}))"
+  targets:
+  - {name: tickets, mcp: {host: "http://tickets:8000/mcp"}, policies: {backendAuth: {key: tickets-key-canary}}}
+  - {name: notes, mcp: {host: "http://notes:8000/mcp"}, policies: {backendAuth: {key: notes-key-canary}}}

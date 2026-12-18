@@ -1,0 +1,17 @@
+plugin_dirs: []
+plugin_settings: {plugin_timeout: 30, fail_on_plugin_error: true, enable_plugin_api: true}
+plugins:
+- name: RateLimiterPlugin
+  kind: cpex_rate_limiter.RateLimiterPlugin
+  version: "0.1.11"
+  hooks: [tool_pre_invoke]
+  mode: sequential
+  priority: 20
+  config: {backend: memory, algorithm: fixed_window, by_user: "20/m"}
+- name: OutputLengthGuardPlugin
+  kind: cpex_output_length_guard.output_length_guard.OutputLengthGuardPlugin
+  version: "0.1.0"
+  hooks: [tool_post_invoke]
+  mode: sequential
+  priority: 160
+  config: {max_chars: 65536, limit_mode: character, strategy: block}
