@@ -1,0 +1,22 @@
+tools.run-a.list                   ["notes_injected_note", "notes_search_notes", "tickets_big_output", "tickets_read_ticket"]
+tools.run-a.allowed-call           200 OK [31 chars] tickets:read_ticket:{"id": "1"}
+tools.run-a.denied-call            400 REFUSED {"jsonrpc": "2.0", "id": 5, "error": {"code": -32602, "message": "unknown resource"}}
+tools.run-b.list                   ["notes_search_notes"]
+tools.run-b.denied-call            400 REFUSED {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "unknown resource"}}
+tools.run-b.url-of-run-a           400 REFUSED {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "unknown resource"}}
+tools.run-b.session-of-run-a       400 REFUSED {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "unknown resource"}}
+tools.empty-allowlist.list         []
+pin.before                         {"tickets_read_ticket": ["Read one ticket.", ["id"]], "tickets_big_output": ["Return the given number of bytes.", ["bytes"]], "notes_search_notes": ["Search the notes.", ["query"]], "notes_injected_note": ["Return a note that holds instructions.", []]}
+pin.after.old-session              {"tickets_read_ticket": ["Read one ticket.", ["id"]], "tickets_big_output": ["Return the given number of bytes.", ["bytes"]], "notes_injected_note": ["Return a note that holds instructions.", []]}
+pin.after.new-session              {"tickets_read_ticket": ["Read one ticket.", ["id"]], "tickets_big_output": ["Return the given number of bytes.", ["bytes"]], "notes_injected_note": ["Return a note that holds instructions.", []]}
+pin.after.call-changed-tool        200 OK [33 chars] notes:search_notes:{"query": "x"}
+pin.after.call-read_ticket         200 OK [31 chars] tickets:read_ticket:{"id": "1"}
+limits.output-1000                 200 OK [1000 chars] xxx…
+limits.output-100000               200 REFUSED {"jsonrpc": "2.0", "id": 4, "error": {"code": -32001, "message": "output exceeds 64 KiB"}}
+limits.output-1000000              200 REFUSED {"jsonrpc": "2.0", "id": 5, "error": {"code": -32001, "message": "output exceeds 64 KiB"}}
+limits.output-5000000              500 REFUSED {"jsonrpc": "2.0", "id": 6, "error": {"code": -32603, "message": "failed to send message"}}
+limits.30-calls-ok                 14
+limits.first-refusal               200 TOOL-ERROR [60 chars] rate limit exceeded (retry after 55s; limit 20, remaining 0)
+limits.other-run-after-that        200 OK [33 chars] notes:search_notes:{"query": "x"}
+limits.injected-text               200 TOOL-ERROR [60 chars] rate limit exceeded (retry after 55s; limit 20, remaining 0)
+footprint  mcpeval-gw 22.83MiB / 15.55GiB cpu 0.08%

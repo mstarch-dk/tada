@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+config:
+  statsAddr: 0.0.0.0:15020
+frontendPolicies:
+  accessLog:
+    add:
+      run: jwt.run
+      mcp_tool: mcp.tool.name
+      mcp_target: mcp.tool.target
+      mcp_args: toJson(mcp.tool.arguments)
+      result_size: size(toJson(mcp.tool.result))
+mcp:
+  port: 3000
+  prefixMode: always
+  policies:
+    jwtAuth:
+      mode: strict
+      issuer: http://issuer:8000
+      audiences: [mcp-gateway]
+      jwks:
+        file: /keys/jwks.json
+    mcpAuthorization:
+      rules:
+      # One rule for all runs: the run token itself lists the tools.
+      - 'jwt.tools.exists(t, t == mcp.tool.target + "/" + mcp.tool.name)'
+    localRateLimit:
+      conditional:
+      - condition: 'mcp.methodName == "tools/call"'
+        type: requests
+        maxTokens: 20
+        tokensPerFill: 20
+        fillInterval: 60s
+        key: 'jwt.run'
+  targets:
+  - name: tickets
+    mcp:
+      host: http://tickets:8000/mcp
+    policies:
+      backendAuth:
+        key: tickets-key-canary
+  - name: notes
+    mcp:
+      host: http://notes:8000/mcp
+    policies:
+      backendAuth:
+        key: notes-key-canary

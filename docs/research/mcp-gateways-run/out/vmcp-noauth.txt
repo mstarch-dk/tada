@@ -1,0 +1,3 @@
+Error: validation failed: invalid configuration:
+  - incomingAuth is required
+{"time":"2026-12-18T21:12:59Z","level":"ERROR","msg":"Error executing command: validation failed: invalid configuration:\n  - incomingAuth is required"}

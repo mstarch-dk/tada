@@ -1,0 +1,10 @@
+# The smallest working config from the docs: is it open?
+mcp:
+  port: 3000
+  targets:
+  - name: tickets
+    mcp:
+      host: http://tickets:8000/mcp
+    policies:
+      backendAuth:
+        key: tickets-key-canary

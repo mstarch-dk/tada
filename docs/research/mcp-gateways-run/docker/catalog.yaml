@@ -1,0 +1,16 @@
+name: tada
+registry:
+  tickets:
+    description: tickets
+    title: tickets
+    type: remote
+    prefix: tickets
+    remote: {url: "http://tickets:8000/mcp", transport_type: http, headers: {Authorization: "Bearer ${TICKETS_KEY}"}}
+    secrets: [{name: tickets.key, env: TICKETS_KEY}]
+  notes:
+    description: notes
+    title: notes
+    type: remote
+    prefix: notes
+    remote: {url: "http://notes:8000/mcp", transport_type: http, headers: {Authorization: "Bearer ${NOTES_KEY}"}}
+    secrets: [{name: notes.key, env: NOTES_KEY}]

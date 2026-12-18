@@ -1,0 +1,6 @@
+# Findings that `make secrets` skips. Each line is the fingerprint that gitleaks prints: commit:file:rule:line.
+# It matches one finding only. Add a line only for a value that was never a real secret, and say why.
+# A real secret must be revoked, not listed here.
+
+# Fake GitHub token, committed on the branch ci-proof-bad-changes to prove that CI rejects secrets (TASK-1.4).
+e994531c4c7ece62aea8d6c41b359d6aada412c4:ciproof.env:github-pat:1
