@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T12:59:00Z'
+updated_date: '2026-12-18T14:49:00Z'
 labels:
   - docs
   - env
@@ -50,6 +50,8 @@ People (and agents) will make decisions based on what the local tiers do and do 
 Clean-machine run, 2026-12-18: empty Debian 13 container with its own Docker daemon, normal user, prerequisites installed as documented, clone of main at cfe133f. make dev-up 1 min 14 s, make dev-e2e 2 min 27 s, passed. Also checked there: make tools, generate-check and test without a C compiler; recovery from bad tokens and after dev-reset.
 Deviations fixed in the docs: the Forgejo link gave 404 without a login; Debian's Go package works, because it downloads the version in go.mod.
 Not covered: the clone over SSH (a git bundle was used), logging out and in for the docker group, systemd, the .wslconfig steps, and kind on a clean machine (deferred in TASK-1.13). make doctor reported the WSL2 kernel of the host.
+
+Commit ids changed on 2026-12-18, when the history was rewritten to the GitHub noreply address before the first push: cfe133f is now 5add1d2.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
