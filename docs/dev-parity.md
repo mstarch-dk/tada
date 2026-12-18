@@ -1,0 +1,114 @@
+# What each test tier proves
+
+A green local run is not proof that something works in production. This document says per tier what a passing test proves, and what it leaves open. The tiers come from [plan v3](../plans/01-platform-plan-v3.md), section 15.1.
+
+| Tier | Runs on | Command | State, 2026-12-18 |
+| --- | --- | --- | --- |
+| T0 | `go test` | `make test` | exists |
+| T1 | Docker Compose | `make dev-up`, `make dev-e2e` | exists |
+| T2 | kind | `make kind-up`, `make kind-test`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
+| T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
+
+So far, T1 and T2 test only the hello path: one request, one workflow, one activity that uses Postgres, MinIO and Forgejo. There are no sandboxes, agents, model calls or GitHub integration yet. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+
+## Summary
+
+**Yes**: proven by a test today. **Planned**: this tier can prove it, but there is no test yet. **No**: this tier cannot prove it, whatever the test says.
+
+| | T0 | T1 | T2 | T3 |
+| --- | --- | --- | --- | --- |
+| Workflow logic, and replay of a recorded history | Yes | No: it runs workflows, but does not replay old ones | No: as T1 | No: as T1 |
+| tada's services work with real Postgres, Temporal, Forgejo and S3 storage | No | Yes, for the hello path | Yes, for the hello path | Planned |
+| The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
+| Network policies are enforced | No | No | Yes, with a test policy | Planned |
+| Sandbox lifecycle and limits | No | Planned, with Docker containers | Planned, with pods | Planned |
+| **gVisor** runs the workload and isolates it | No | No | No | Planned |
+| **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
+| **Hetzner load balancers**, public DNS and TLS | No | No | No | Planned |
+| **GitHub rate limits** and GitHub's own behaviour | No | No | No | Planned |
+| **Real model behaviour**, cost and provider limits | No | No | No | Planned |
+| Repositories that need **Docker-in-Docker** | No | No | No | Not supported, see [below](#docker-in-docker) |
+| Behaviour under load, and loss of a server | No | No | No | Planned |
+
+## T0: `go test`
+
+| Proven | Not proven |
+| --- | --- |
+| The workflow retries a failed activity | That the activity works against the real services; they are replaced by mocks and a test HTTP server |
+| The current workflow code still replays the recorded history in `internal/hello/testdata/`, so a deploy does not break a run like that one | Replay of histories with other paths; only what was recorded is checked |
+| The API rejects bad input, and Forgejo's status codes lead to the right retry decision | SQL, migrations, configuration and startup |
+| *Planned:* gates, validation of definitions | Timing, concurrency and network faults |
+
+## T1: Docker Compose
+
+| Proven | Not proven |
+| --- | --- |
+| A request leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
+| Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
+| The stack starts from a clean checkout | Upgrades of existing data |
+| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support |
+| *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
+| *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production. The planned proxy only approximates the allowlist |
+| | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |
+| | **Real model behaviour.** Replayed and scripted answers are always the same; see [below](#real-models) |
+| | **Docker-in-Docker.** It can work here with a privileged container, and still fail in production |
+
+## T2: kind
+
+| Proven | Not proven |
+| --- | --- |
+| The charts that staging and prod will use install with `values-kind.yaml`, and every backing service answers in the cluster | The values for staging and prod. `make helm-lint` only checks that they render |
+| The hello path works with the production image, as non-root with a read-only file system | An install without the seed: `make kind-app` migrates and creates a Secret from the host |
+| Cilium enforces an egress policy on the sandbox node: one pod is allowed, another pod and an external address are blocked | That tada's own policies are right. None exist yet, so every pod can reach every other |
+| A pod with the right selector and toleration runs on the tainted sandbox node | **gVisor.** It is not installed; pods use runc. Why is in [dev-setup.md](dev-setup.md#gvisor). A workload that passes here may fail under gVisor, or be slower |
+| *Planned:* lifecycle, limits and cleanup of sandbox pods, service sidecars, node drain during a run | **Hetzner volumes** (`hcloud-volumes`): attaching to another server when a pod moves, resizing, limits on size and number, speed. kind uses a directory on the node and does not enforce sizes |
+| | **Hetzner Object Storage.** MinIO accepts the same S3 calls that tada makes, but that says nothing about the differences in features, consistency, limits and speed |
+| | **Load balancers.** kind has none, so a Service of type `LoadBalancer` gets no address. There is also no ingress controller, DNS or TLS yet |
+| | **GitHub rate limits and real models**, as at T1 |
+| | **Docker-in-Docker.** Nodes use runc, so a privileged pod may work here and still fail under gVisor |
+| | Failure of a machine, and separation between nodes. All nodes are containers on one computer, with one kernel and one disk |
+
+In WSL2, the Cilium feature that closes connections to deleted pods does not work; see [dev-setup.md](dev-setup.md#run-the-kubernetes-cluster). So a test of reconnecting can behave differently there than in production.
+
+## T3: Hetzner staging
+
+Staging does not exist yet. These are the proofs it must give, because no other tier can.
+
+| To be proven | Not proven, even then |
+| --- | --- |
+| **gVisor:** sandbox workloads, with builds and tests of the pilot repository, run under `runsc` on real nodes, and the isolation holds in a test | That no escape exists. A security review is planned for phase 6 |
+| **Hetzner storage:** volumes follow a pod to another server, resizing works, a backup can be restored, and tada works with Object Storage | Durability and outages of Hetzner |
+| **Hetzner load balancers:** traffic, webhooks and long streams arrive through the load balancer, with DNS and TLS | Attacks and traffic on the scale of the internet |
+| **GitHub:** a GitHub App on a test repository, including the handling of rate limits | The limits that apply to the production installation, when its size or plan differs |
+| **Real models:** a small number of runs with a budget; cost and traces are checked | Quality in general. A few runs are not statistics; that is the job of the evaluation suites |
+| Scaling, and loss of a node | Load as high as in production, unless it is tested separately |
+| **Docker-in-Docker:** that tada refuses such a repository with a clear message | That it runs: it is not supported |
+
+## The gaps in detail
+
+### GitHub
+
+The second Forgejo has repositories, pull requests, branch protection and webhooks, so it can test tada's own flow. It differs from GitHub in what matters for an integration:
+
+- **Rate limits.** GitHub limits requests per hour, and has secondary limits for many requests in a short time. Forgejo has neither, so code that polls too often passes locally.
+- **API.** Forgejo has its own REST API, similar to GitHub's but not the same. GitHub Apps, installation tokens and check runs do not exist there.
+- **Webhooks.** Contents, signatures, delays and redelivery differ.
+
+Plan v3 has contract tests against the real GitHub every night. They do not exist yet. Until then, nothing in this repository has been tested against GitHub's API.
+
+### Real models
+
+By default, tests will use recorded or scripted answers. These prove that tada handles *those* answers. They do not show that a prompt works, that a new model version behaves the same, what a run costs, or how tada reacts to the rate limits and outages of a provider. A recording also keeps passing when the real model has changed. So live smoke tests and evaluation suites stay necessary, also when every local tier is green.
+
+### Docker-in-Docker
+
+Some repositories start containers in their tests, for example with Testcontainers or `docker compose`. Plan v3, section 7, does not support this under gVisor and marks such repositories as unsupported, unless another runtime (Sysbox or Kata) is approved. A repository that only needs a database or a cache can use declared service sidecars instead.
+
+Locally, both compose and kind use runc, where Docker-in-Docker can work in a privileged container. **A local pass is therefore no reason to call a repository supported.**
+
+## Rules
+
+1. Say which tier a claim comes from: "works at T2", not "works".
+2. A change that touches a bold row of the [summary](#summary) is not proven until T3. While T3 does not exist, write that down in the task.
+3. Every feature must work at T1, and features that touch Kubernetes also at T2.
+4. When a test is added that proves something new, update the table of its tier here.

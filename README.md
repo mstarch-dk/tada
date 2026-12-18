@@ -24,7 +24,7 @@ Each directory has its own README describing what belongs there.
 
 ## Building
 
-Requires Go (version in `go.mod`) and GNU Make.
+Requires Go (version in `go.mod`), GNU Make and Docker; [docs/dev-setup.md](docs/dev-setup.md#prerequisites) has the full list.
 
 ```bash
 make help    # list targets
@@ -39,7 +39,7 @@ make test    # run unit tests
 make fixtures-check  # check the fixture repositories in dev/fixtures
 ```
 
-Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md).
+Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). What a passing local test does not prove is in [docs/dev-parity.md](docs/dev-parity.md); read it before you rely on one.
 
 `make generate` regenerates the code in `internal/gen/` after a change in `proto/` or `db/`; commit the result. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 

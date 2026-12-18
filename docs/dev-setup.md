@@ -1,6 +1,75 @@
 # Development setup
 
-TASK-1.14 completes this document with a first run and troubleshooting.
+From an empty machine to a running local stack. The [first run](#first-run) ends with a passing end-to-end test; most of what follows is reference. [dev-parity.md](dev-parity.md) says what a passing local test does and does not prove.
+
+## Prerequisites
+
+Linux on x86-64, either directly or in WSL2 on Windows. The steps were tested on Debian 13. macOS was not tried.
+
+| | Needed for | Version |
+| --- | --- | --- |
+| Docker Engine with the Compose plugin | everything | Engine 25, Compose 2.30 or newer |
+| Go | everything | 1.27 or newer; from 1.21, Go downloads the version in `go.mod` by itself |
+| `git`, `make`, `curl`, `jq` | everything | any |
+| `openssl` | the tools for kind, `make dev-obs-smoke` | any |
+
+`make` installs all other tools at the versions pinned in `tools.mk` into `.tools/`, the first time a target needs them. That needs an internet connection, as does the first start of the stack.
+
+On Debian or Ubuntu:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git make curl jq openssl ca-certificates
+```
+
+**Docker.** Follow the official instructions for [Debian](https://docs.docker.com/engine/install/debian/) or [Ubuntu](https://docs.docker.com/engine/install/ubuntu/), including the Compose plugin. Then allow your user to use it, and log out and in again:
+
+```bash
+sudo usermod -aG docker "$USER"
+```
+
+Members of the group `docker` have the rights of root on the machine. Docker Desktop with WSL integration should work as well, but was not tried.
+
+**Go.** Install the current release from [go.dev](https://go.dev/doc/install) and put `/usr/local/go/bin` on the `PATH`. The package `golang-go` of Debian 13 works too: it is older, but downloads the version that tada needs. A C compiler is not needed.
+
+## WSL2 settings
+
+WSL2 gives Linux half of the Windows machine's memory by default. If `make doctor` reports too little memory or CPU, put this in `%UserProfile%\.wslconfig` on Windows:
+
+```ini
+[wsl2]
+memory=16GB
+processors=8
+```
+
+Use at least `12GB` for obs or kind, leave Windows at least 4 GB, and do not set more processors than the machine has. Then run `wsl --shutdown` in PowerShell and start WSL again.
+
+Free disk space inside WSL2 is only an upper limit, because the Linux disk is a file that grows on the Windows drive. `make doctor` therefore checks `C:` as well. If WSL is installed on another drive, check that one by hand.
+
+## First run
+
+```bash
+git clone git@github.com:mstarch-dk/tada.git
+cd tada
+make doctor   # check the machine; fix every FAIL before going on
+make dev-up   # start the backing services
+make dev-e2e  # seed, migrate, start tada's own services, and test them
+```
+
+The repository is private, so the clone needs an SSH key that GitHub knows.
+
+It worked when the last command ends with `--- PASS: TestHelloPath` and `ok  	tada/dev/e2e`. The test sends a request to `api` and finds the row, the object and the branch that `orchestrator-worker` made; see [End-to-end test](#end-to-end-test). If a step fails, see [Troubleshooting](#troubleshooting).
+
+Then look around: the workflow is in the [Temporal UI](http://localhost:8233), and the branch is in the [staging Forgejo](http://localhost:3000/user/login?redirect_to=/acme/go-stockroom/branches), login `tada-admin` / `tada-admin`. The repositories are private, so without a login Forgejo answers "not found". `make dev-down` stops everything and keeps the data.
+
+To continue with Kubernetes, which needs more memory:
+
+```bash
+make kind-up    # create the cluster
+make kind-deps  # install the backing services in it
+make kind-e2e   # build and install tada's own services, and run the same test
+```
+
+The compose steps were followed on an empty Debian 13 machine (a container with its own Docker) on 2026-12-18. The steps for Kubernetes have only run on the reference machine so far.
 
 ## Check the machine
 
@@ -47,8 +116,6 @@ Everything listens on `127.0.0.1` only. The credentials are for local developmen
 | MinIO console | <http://localhost:9001> | same |
 
 MinIO has the buckets `transcripts`, `recorded-activities`, `artifacts` and `snapshots`. Postgres also holds the databases of Temporal (`temporal`, `temporal_visibility`) and the two Forgejos (`forgejo`, `github_standin`). They are created only when the Postgres volume is empty, so a change to `dev/compose/init/postgres.sql` needs `make dev-reset`.
-
-If an image pull fails with `error getting credentials` and `docker-credential-desktop.exe`, `~/.docker/config.json` still names the credential helper of Docker Desktop, which is not on the `PATH`. Put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop.
 
 ### Seed the Forgejos
 
@@ -103,8 +170,6 @@ Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s
 | Request until row, object and branch exist | 0.5 s | 0.5 s |
 | `make dev-e2e` / `make kind-e2e`, everything running and seeded | 14 s | 9 s |
 | Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | not measured yet |
-
-If `air` stops with `too many open files`, the limit on inotify instances is reached: 128 per user by default, shared by all containers. Compose and kind together come close to it. Stop one of them, or raise `fs.inotify.max_user_instances` with `sysctl`.
 
 ### Telemetry
 
@@ -191,7 +256,7 @@ make kind-down  # delete the cluster and the registry, including pushed images
 
 `make kind-test` needs an internet connection, because it first shows that an external address is reachable without a policy.
 
-A change to `dev/kind/cluster.yaml` needs `make kind-down` and `make kind-up`. Do the same if the cluster does not answer after a restart of Docker or WSL. `make kind-down` leaves the downloaded images in Docker, such as `kindest/node`.
+A change to `dev/kind/cluster.yaml` needs `make kind-down` and `make kind-up`. `make kind-down` leaves the downloaded images in Docker, such as `kindest/node`.
 
 In WSL2, `cilium status` shows one degraded module, `socket-termination`, next to an otherwise healthy agent. The WSL2 kernel cannot close open connections to a Service's pod when that pod is deleted, so a client may hang on such a connection until its own timeout. Network policies are not affected.
 
@@ -257,19 +322,21 @@ This means that the kind cluster does not prove that a workload runs under gViso
 
 To try it, put `runsc` and `containerd-shim-runsc-v1` on the sandbox node, add a `runsc` runtime to its containerd configuration and create a RuntimeClass with handler `runsc`; see the [gVisor documentation for containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/). `make kind-down` removes it again.
 
-## WSL2 settings
+## Troubleshooting
 
-WSL2 gives Linux half of the Windows machine's memory by default. If `make doctor` reports too little memory or CPU, put this in `%UserProfile%\.wslconfig` on Windows:
+Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --profile '*' ps --all` and `make dev-logs SERVICE=<name>`.
 
-```ini
-[wsl2]
-memory=16GB
-processors=8
-```
+| Symptom | Cause | Solution |
+| --- | --- | --- |
+| `permission denied while trying to connect to the docker API` | your user is not in the group `docker`, or the group is not active yet | `sudo usermod -aG docker "$USER"`, then log out and in; in WSL, run `wsl --shutdown` in PowerShell |
+| `error getting credentials` with `docker-credential-desktop.exe` | `~/.docker/config.json` names the credential helper of Docker Desktop, which is not on the `PATH` | put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop |
+| `port is already allocated` or `address already in use` | another program uses the port | `make doctor` names the port and the service that needs it. In WSL2 it can also be a Windows program, which `make doctor` may not see |
+| `air` stops with `too many open files`, or a second cluster does not start | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
+| The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
+| `kind-up` says `the cluster does not answer` | Docker or WSL was restarted | `make kind-down`, then `make kind-up` and `make kind-deps` |
+| The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |
 
-Use at least `12GB` for obs or kind, leave Windows at least 4 GB, and do not set more processors than the machine has. Then run `wsl --shutdown` in PowerShell and start WSL again.
-
-Free disk space inside WSL2 is only an upper limit, because the Linux disk is a file that grows on the Windows drive. `make doctor` therefore checks `C:` as well. If WSL is installed on another drive, check that one by hand.
+To start from the beginning, `make dev-reset` deletes all data of the compose stack after asking, and `make kind-down` deletes the cluster.
 
 ## Reference machine
 

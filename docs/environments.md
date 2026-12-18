@@ -2,6 +2,8 @@
 
 What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml).
 
+What a test in one environment proves about another is in [dev-parity.md](dev-parity.md).
+
 There is no staging or prod cluster yet. Their columns are **placeholders** that show which keys have to be decided.
 
 | Helm key | Compose | kind | Staging | Prod |
