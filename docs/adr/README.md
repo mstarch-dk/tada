@@ -50,4 +50,5 @@ Phase 0 tasks that produce ADRs. Numbers are assigned when each ADR is created.
 | Supported and refused task types for the MVP | TASK-1.23 |
 | Authentication and identity | TASK-1.24 |
 | Protected paths and dogfooding rules | TASK-1.25 |
+| Sandbox isolation and egress control on the pilot server | TASK-1.29 |
 | Decisions already made during planning (several ADRs) | TASK-1.26 |

