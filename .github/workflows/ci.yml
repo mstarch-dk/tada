@@ -1,6 +1,7 @@
-# Kept to one job on pull requests, because private repositories on the free
-# GitHub plan have a limited number of minutes and every job is rounded up to a
-# full minute. The end-to-end tests are in e2e.yml and start by hand.
+# Kept as small as possible, because private repositories on the free GitHub
+# plan have a limited number of minutes and a job is rounded up to a full
+# minute. The other checks run locally, see the README; the end-to-end tests are
+# in e2e.yml and start by hand.
 name: CI
 
 on:
@@ -16,7 +17,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,13 +26,6 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
-      # Cheapest first; the job stops at the first failure.
       - run: make secrets
-      - run: make generate-check
-      - run: make test
-      - run: make lint
-      - run: make helm-lint
+      - name: make test, unless only documents changed
+        run: git diff --quiet "origin/$GITHUB_BASE_REF...HEAD" -- . ':!docs' ':!backlog' ':!plans' ':!*.md' || make test
