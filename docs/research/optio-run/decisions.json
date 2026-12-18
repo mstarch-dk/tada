@@ -1,0 +1,422 @@
+[
+  {
+    "time": "2026-12-18T16:50:37Z",
+    "reason": "transition:pending->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T16:50:37Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:50:40Z",
+    "reason": "transition:provisioning->running",
+    "decision": "noop",
+    "decisionReason": "running_healthy"
+  },
+  {
+    "time": "2026-12-18T16:51:31Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T16:51:50Z",
+    "reason": "pr_watch:open",
+    "decision": "patchStatus",
+    "decisionReason": "pr_status_fields_refresh"
+  },
+  {
+    "time": "2026-12-18T16:52:20Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "ci_failing_auto_resume"
+  },
+  {
+    "time": "2026-12-18T16:52:20Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T16:52:20Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T16:52:20Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:52:21Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:52:21Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T16:52:50Z",
+    "reason": "pr_watch:open",
+    "decision": "patchStatus",
+    "decisionReason": "pr_status_fields_refresh"
+  },
+  {
+    "time": "2026-12-18T16:53:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:53:50Z",
+    "reason": "resync",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:53:50Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:54:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:54:50Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:55:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:55:50Z",
+    "reason": "pr_watch:open",
+    "decision": "patchStatus",
+    "decisionReason": "pr_status_fields_refresh"
+  },
+  {
+    "time": "2026-12-18T16:56:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:56:50Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:57:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:57:50Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:58:20Z",
+    "reason": "pr_watch:open",
+    "decision": "noop",
+    "decisionReason": "pr_status_steady"
+  },
+  {
+    "time": "2026-12-18T16:58:50Z",
+    "reason": "resync",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T16:58:50Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T16:58:50Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T16:58:50Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T16:58:51Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:58:51Z",
+    "reason": "stale_retry:cas_failed_resume",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:58:51Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:58:51Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T16:59:20Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T16:59:20Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T16:59:20Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T16:59:20Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:59:21Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:59:21Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T16:59:50Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T16:59:50Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T16:59:50Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T16:59:50Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T16:59:51Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T16:59:51Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T17:00:20Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T17:00:20Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T17:00:20Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T17:00:20Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T17:00:21Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:00:21Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T17:00:50Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T17:00:50Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T17:00:50Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T17:00:50Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T17:00:51Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:00:51Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T17:01:20Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T17:01:20Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T17:01:20Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T17:01:20Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T17:01:21Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:01:21Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T17:01:50Z",
+    "reason": "pr_watch:open",
+    "decision": "resumeAgent",
+    "decisionReason": "pr_conflicts_auto_resume"
+  },
+  {
+    "time": "2026-12-18T17:01:50Z",
+    "reason": "transition:needs_attention->queued",
+    "decision": "requeueForAgent",
+    "decisionReason": "queued_capacity_available"
+  },
+  {
+    "time": "2026-12-18T17:01:50Z",
+    "reason": "transition:pr_opened->needs_attention",
+    "decision": "noop",
+    "decisionReason": "awaiting_user_intent"
+  },
+  {
+    "time": "2026-12-18T17:01:50Z",
+    "reason": "transition:queued->provisioning",
+    "decision": "noop",
+    "decisionReason": "provisioning_in_progress"
+  },
+  {
+    "time": "2026-12-18T17:01:51Z",
+    "reason": "transition:provisioning->running",
+    "decision": "transition",
+    "decisionReason": "pr_url_set_while_running"
+  },
+  {
+    "time": "2026-12-18T17:01:51Z",
+    "reason": "transition:running->pr_opened",
+    "decision": "noop",
+    "decisionReason": "agent_still_running"
+  },
+  {
+    "time": "2026-12-18T17:02:20Z",
+    "reason": "pr_watch:open",
+    "decision": "autoMergePr",
+    "decisionReason": "auto_merge_ready"
+  },
+  {
+    "time": "2026-12-18T17:02:20Z",
+    "reason": "transition:pr_opened->completed",
+    "decision": "noop",
+    "decisionReason": "terminal_completed"
+  }
+]
