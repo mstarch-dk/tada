@@ -1,9 +1,11 @@
 ---
 id: TASK-1.23
 title: 'ADR: supported and refused task types for the MVP'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:33:00Z'
+updated_date: '2026-12-18T19:45:00Z'
 labels:
   - adr
   - scope
@@ -24,8 +26,22 @@ Some work (database migrations, infrastructure apply, multi-repo changes, UI nee
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A table lists supported types (bug fix, small feature, test addition, behaviour-preserving refactor, dependency upgrade) and refused types, with a reason for each refusal
-- [ ] #2 Refusal message text for the requester is drafted for each refused type
-- [ ] #3 Criteria for adding a type later are defined (required gates, eval coverage)
+- [x] #1 A table lists supported types (bug fix, small feature, test addition, behaviour-preserving refactor, dependency upgrade) and refused types, with a reason for each refusal
+- [x] #2 Refusal message text for the requester is drafted for each refused type
+- [x] #3 Criteria for adding a type later are defined (required gates, eval coverage)
 - [ ] #4 Status is Accepted with the owner as decider
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Take the scope from plan v3 section 3.3 and the reviews; check it against the threat model and ADR-0004/0005.
+2. Write ADR-0006: supported types with conditions and phase, refused types with reason and path signals, message text per refused type, enforcement, criteria for adding a type.
+3. Present it to the owner. On acceptance: set the status, update the index and add a dated note to plan v3 section 3.3 in the same commit.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+ADR-0006 is written with status Proposed. Open: the owner's acceptance (AC 4), then the note in plan v3 section 3.3. To look at: three limits stricter than the plan (R1, R2, R5), and the starting values 400 changed lines, 20 cases and 3 runs, which are proposals and not measured.
+<!-- SECTION:NOTES:END -->

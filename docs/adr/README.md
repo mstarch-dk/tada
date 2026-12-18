@@ -11,6 +11,14 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0003](0003-run-agents-with-the-openhands-agent-server.md) | Run agents with the OpenHands agent server in a thin runtime layer | Accepted |
 | [0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) | Model providers: API keys only, and a data level per repository | Accepted |
 | [0005](0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) | Run pilot sandboxes with gVisor on a separate server | Accepted |
+| [0006](0006-supported-and-refused-task-types-for-the-mvp.md) | Supported and refused task types for the MVP | Proposed |
+| [0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) | Go control plane with a React and TypeScript UI | Accepted |
+| [0008](0008-temporal-as-the-workflow-engine.md) | Temporal as the workflow engine | Accepted |
+| [0009](0009-postgres-as-the-only-database.md) | Postgres as the only database | Accepted |
+| [0010](0010-forgejo-as-staging-layer-with-github-as-product.md) | Forgejo as staging layer with GitHub as product | Accepted |
+| [0011](0011-wrap-existing-agents-and-defer-an-own-agent-loop.md) | Wrap existing agents and defer an own agent loop | Accepted |
+| [0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) | MVP infrastructure cut list and growth path | Accepted |
+| [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md) | Four test tiers with the inner loop on one machine | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
