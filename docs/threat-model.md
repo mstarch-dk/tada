@@ -501,7 +501,7 @@ Everything that is undecided, with the task that settles it.
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
 | O6 | Run tokens for Forgejo: lifetime, revocation, and the limit to one branch that Forgejo does not offer | Phase 1 | TASK-1.24, TASK-1.25 |
 | O7 | The longer list of protected paths in T17, and protection of staging's `main` | Phase 1 | TASK-1.25 |
-| O8 | Secrets that the pilot repository's CI can reach | Choice of pilot | TASK-1.27 |
+| O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | Choice of pilot | TASK-1.27 |
 | O9 | Whether a gateway refuses calls without a token, limits tools per run, and pins descriptions | Choice of gateway | TASK-1.19, TASK-1.20 |
 | O10 | Whether an adopted runtime keeps these boundaries | Runtime decision | TASK-1.18 |
 | O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-1.28, criterion 6 |
