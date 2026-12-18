@@ -2,7 +2,7 @@
 
 Local development environment (plan v3 section 15):
 
-- `compose/`: Docker Compose stack (profiles core, obs, auth, ci). Only Postgres exists so far; TASK-1.7 adds the rest of core.
+- `compose/`: Docker Compose stack (profiles core, obs, auth, ci). Core has the backing services; tada's own services and the other profiles do not exist yet. Start it with `make dev-up`; see [docs/dev-setup.md](../docs/dev-setup.md).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `kind/`: kind cluster config with Cilium.
 - `seed/`: fixture repositories and seed data.

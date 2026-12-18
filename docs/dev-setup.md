@@ -18,11 +18,60 @@ It checks Docker, the Kubernetes tools, memory, CPUs, disk space and the ports t
 | Memory for Docker | 8 GB | 12 GB |
 | CPUs | 2, better 4 | 4 |
 | Free disk | 20 GB | 50 GB |
-| Tools | Docker, Compose v2 | also kubectl 1.30, kind 0.24, helm 3.14 |
+| Tools | Docker Engine 25, Compose 2.30 | also kubectl 1.30, kind 0.24, helm 3.14 |
 
 The memory limits come from plan v3. The CPU, disk and tool version limits are estimates, to be revised when the stack has been measured.
 
 The ports are listed in [dev/doctor/ports.go](../dev/doctor/ports.go). Ports held by tada's own containers do not count as conflicts. In WSL2, a port used by a Windows program may not be detected.
+
+## Run the local stack
+
+```bash
+make dev-up     # start the core profile and wait until it is healthy
+make dev-logs   # follow all logs, or one service: make dev-logs SERVICE=temporal
+make dev-down   # stop it and keep the data
+make dev-reset  # stop it and delete all data, after asking
+```
+
+Everything listens on `127.0.0.1` only. The credentials are for local development.
+
+| Service | Address | Login |
+| --- | --- | --- |
+| Postgres with pgvector | `localhost:5432`, database `tada` | `tada` / `tada` |
+| Temporal (gRPC), namespace `default` | `localhost:7233` | none |
+| Temporal UI | <http://localhost:8233> | none |
+| Forgejo, staging layer | <http://localhost:3000>, SSH 2222 | no users until TASK-1.8 |
+| Forgejo, stands in for GitHub | <http://localhost:3001>, SSH 2223 | no users until TASK-1.8 |
+| MinIO, S3 API | <http://localhost:9000> | `tada` / `tada-minio` |
+| MinIO console | <http://localhost:9001> | same |
+
+MinIO has the buckets `transcripts`, `recorded-activities`, `artifacts` and `snapshots`. Postgres also holds the databases of Temporal (`temporal`, `temporal_visibility`) and the two Forgejos (`forgejo`, `github_standin`). They are created only when the Postgres volume is empty, so a change to `dev/compose/init/postgres.sql` needs `make dev-reset`.
+
+If an image pull fails with `error getting credentials` and `docker-credential-desktop.exe`, `~/.docker/config.json` still names the credential helper of Docker Desktop, which is not on the `PATH`. Put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop.
+
+### Measurements
+
+Reference machine, 2026-12-18:
+
+| `make dev-up` | Time | Target |
+| --- | --- | --- |
+| Cold: no images, no data | 33 s | 2 min |
+| No data, images present | 12 s | |
+| Warm: after `make dev-down` | 8 s | 20 s |
+
+The images take about 1.4 GB, and the time to download them depends on the connection.
+
+| Service | Memory, idle |
+| --- | --- |
+| Postgres | 144 MiB |
+| Forgejo github-standin | 107 MiB |
+| Forgejo staging | 103 MiB |
+| MinIO | 85 MiB |
+| Temporal | 62 MiB |
+| Temporal UI | 7 MiB |
+| **Total** | **about 510 MiB** |
+
+This is an empty stack shortly after starting, without tada's own services. Use under load will be higher.
 
 ## WSL2 settings
 
@@ -66,4 +115,4 @@ ok    ports                 all 23 available
 
 Plan v3 section 19 asks: is 8 GB (core) / 12 GB (with obs and kind) available to Docker under WSL2?
 
-**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. Whether the stack stays within 8 and 12 GB is not known yet; TASK-1.7 and TASK-1.9 measure it.
+**Yes.** Docker can use 16.7 GB on this machine without any `.wslconfig` change. That memory is shared with everything else running in WSL, such as editors and Go builds, so about 4.7 GB is left for those when the stack uses the full 12 GB. Whether the stack stays within 8 and 12 GB is not known yet; the core services alone use about 0.5 GB when idle (see below), and TASK-1.9 measures obs.

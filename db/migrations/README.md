@@ -3,7 +3,7 @@
 Ordered SQL migrations for the Postgres schema, run with goose ([ADR-0001](../../docs/adr/0001-use-goose-for-database-migrations.md)). sqlc reads the same files as its schema, so `make generate` must be rerun after adding one.
 
 ```bash
-docker compose -f dev/compose/compose.yaml --profile core up -d --wait postgres
+make dev-up                         # start the local stack
 make migrate-up                     # apply everything pending
 make migrate-down                   # roll back the latest migration
 make migrate-status

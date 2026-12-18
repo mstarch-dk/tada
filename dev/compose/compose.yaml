@@ -1,24 +1,181 @@
-# Local development stack. TASK-1.7 adds the other core services.
+# Local development stack; run it with `make dev-up`. All credentials here are
+# for local development only, and every port is published on 127.0.0.1 only.
+# Host ports come from dev/doctor/ports.go.
 name: tada
+
+# Check every second while a service starts, so dependents start without delay,
+# and rarely after that, so an idle stack stays quiet.
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 90s
+  start_interval: 1s
+
+x-forgejo: &forgejo
+  image: codeberg.org/forgejo/forgejo:15.0.14-rootless # 15 is the LTS release
+  profiles: [core]
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    <<: *healthcheck
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+
+x-forgejo-env: &forgejo-env
+  FORGEJO__security__INSTALL_LOCK: "true" # skip the setup wizard; configuration is here
+  FORGEJO__service__DISABLE_REGISTRATION: "true"
+  FORGEJO__database__DB_TYPE: postgres
+  FORGEJO__database__HOST: postgres:5432
+  FORGEJO__server__HTTP_PORT: "3000"
+  FORGEJO__server__SSH_LISTEN_PORT: "2222"
 
 services:
   postgres:
     image: pgvector/pgvector:1.0.0-pg18-trixie
     profiles: [core]
+    # Temporal and both Forgejos share this server; the default is 100.
+    command: ["postgres", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: tada
-      POSTGRES_PASSWORD: tada # local development only
+      POSTGRES_PASSWORD: tada
       POSTGRES_DB: tada
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./init/postgres.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
     healthcheck:
+      <<: *healthcheck
       # Over TCP, because the init phase only listens on the Unix socket.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tada", "-d", "tada"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
+
+  temporal-schema: # one-shot
+    image: temporalio/admin-tools:1.32.3
+    profiles: [core]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SQL_PLUGIN: postgres12 # the plugin for Postgres 12 and newer
+      SQL_HOST: postgres
+      SQL_PORT: "5432"
+      SQL_USER: temporal
+      SQL_PASSWORD: temporal
+    volumes:
+      - ./init/temporal-schema.sh:/init.sh:ro
+    command: ["sh", "/init.sh"]
+
+  temporal:
+    image: temporalio/server:1.32.3 # keep equal to the admin-tools version
+    profiles: [core]
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      BIND_ON_IP: 0.0.0.0
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamic.yaml
+    volumes:
+      - ./config/temporal-dynamic.yaml:/etc/temporal/dynamic.yaml:ro
+    ports:
+      - "127.0.0.1:7233:7233"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+
+  temporal-namespace: # one-shot
+    image: temporalio/admin-tools:1.32.3
+    profiles: [core]
+    depends_on:
+      temporal:
+        condition: service_healthy
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    volumes:
+      - ./init/temporal-namespace.sh:/init.sh:ro
+    command: ["sh", "/init.sh"]
+
+  temporal-ui:
+    image: temporalio/ui:2.61.0
+    profiles: [core]
+    depends_on:
+      temporal-namespace:
+        condition: service_completed_successfully
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "127.0.0.1:8233:8080"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+  # Staging layer: where agents push their work.
+  forgejo:
+    <<: *forgejo
+    environment:
+      <<: *forgejo-env
+      FORGEJO__DEFAULT__APP_NAME: tada staging
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: forgejo
+      FORGEJO__server__ROOT_URL: http://localhost:3000/
+      FORGEJO__server__SSH_DOMAIN: localhost
+      FORGEJO__server__SSH_PORT: "2222"
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:2222:2222"
+    volumes:
+      - forgejo-data:/var/lib/gitea
+
+  # Product layer: stands in for GitHub.
+  github-standin:
+    <<: *forgejo
+    environment:
+      <<: *forgejo-env
+      FORGEJO__DEFAULT__APP_NAME: tada github-standin
+      FORGEJO__database__NAME: github_standin
+      FORGEJO__database__USER: github_standin
+      FORGEJO__database__PASSWD: github_standin
+      FORGEJO__server__ROOT_URL: http://localhost:3001/
+      FORGEJO__server__SSH_DOMAIN: localhost
+      FORGEJO__server__SSH_PORT: "2223"
+    ports:
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:2223:2222"
+    volumes:
+      - github-standin-data:/var/lib/gitea
+
+  # MinIO no longer publishes images or maintains its community edition. This is
+  # a maintained fork of it.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    profiles: [core]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: tada
+      MINIO_ROOT_PASSWORD: tada-minio
+      MC_HOST_local: http://tada:tada-minio@127.0.0.1:9000 # for the mc client
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+      - ./init/minio-buckets.sh:/init.sh:ro
+    # Not a one-shot service: `up --wait` fails when a container that no other
+    # service depends on exits, even with code 0.
+    post_start:
+      - command: ["sh", "/init.sh"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
 
 volumes:
   postgres-data:
+  forgejo-data:
+  github-standin-data:
+  minio-data:

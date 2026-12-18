@@ -29,6 +29,7 @@ Requires Go (version in `go.mod`) and GNU Make.
 ```bash
 make help    # list targets
 make doctor  # check that this machine can run the local stack
+make dev-up  # start the local stack
 make build   # build binaries into bin/
 make test    # run unit tests
 ```

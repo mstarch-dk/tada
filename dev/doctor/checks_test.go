@@ -80,6 +80,8 @@ func TestDiagnose(t *testing.T) {
 			[]string{"FAIL  Docker daemon"}, nil},
 		{"compose v1", func(m *machine) { m.outputs["docker compose"] = "1.29.2\n" }, false,
 			[]string{"FAIL  Docker Compose", "1.29 is too old"}, nil},
+		{"compose without post_start", func(m *machine) { m.outputs["docker compose"] = "2.29.7\n" }, false,
+			[]string{"FAIL  Docker Compose", "2.29 is too old"}, nil},
 		{"compose missing", func(m *machine) { delete(m.outputs, "docker compose") }, false,
 			[]string{"FAIL  Docker Compose"}, nil},
 		{"kind missing", func(m *machine) { delete(m.outputs, "kind") }, true,

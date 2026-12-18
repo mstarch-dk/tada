@@ -124,7 +124,7 @@ func checkDocker(s system) (result, dockerInfo) {
 
 func checkCompose(s system) result {
 	const name = "Docker Compose"
-	const fix = "install the Compose v2 plugin: https://docs.docker.com/compose/install/"
+	const fix = "install the Compose plugin, 2.30 or newer: https://docs.docker.com/compose/install/"
 
 	out, err := s.run("docker", "compose", "version", "--short")
 	if err != nil {
@@ -134,8 +134,9 @@ func checkCompose(s system) result {
 	if !found {
 		return result{fail, name, fmt.Sprintf("cannot read version from %q", strings.TrimSpace(out)), fix}
 	}
-	if v.less(version{2, 0}) {
-		return result{fail, name, v.String() + " is too old, need 2.0 or newer", fix}
+	// compose.yaml uses post_start hooks, which 2.30 introduced.
+	if v.less(version{2, 30}) {
+		return result{fail, name, v.String() + " is too old, need 2.30 or newer", fix}
 	}
 	return result{ok, name, v.String(), ""}
 }

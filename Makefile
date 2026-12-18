@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-down dev-reset dev-logs tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -21,6 +21,30 @@ help: ## List the documented targets
 
 doctor: ## Check that this machine can run the local stack
 	@$(GO) run ./dev/doctor
+
+# dev-up starts the core profile; the other targets act on every profile, so
+# they also cover optional services that were started by hand.
+COMPOSE = docker compose -f dev/compose/compose.yaml
+
+dev-up: ## Start the local stack and wait until it is healthy
+	@$(COMPOSE) --profile core up --detach --wait --wait-timeout 180
+	@echo
+	@echo 'Forgejo staging     http://localhost:3000'
+	@echo 'Forgejo (GitHub)    http://localhost:3001'
+	@echo 'Temporal UI         http://localhost:8233'
+	@echo 'MinIO console       http://localhost:9001'
+
+dev-down: ## Stop the local stack and keep its data
+	@$(COMPOSE) --profile '*' down --remove-orphans
+
+dev-reset: ## Stop the local stack and delete its data (asks first)
+	@printf 'This deletes all data in the local stack: databases, Forgejo repositories and MinIO objects.\nContinue? [y/N] '; \
+		read -r answer || answer=; \
+		case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo 'Nothing deleted.'; exit 1;; esac
+	@$(COMPOSE) --profile '*' down --volumes --remove-orphans
+
+dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs SERVICE=temporal
+	@$(COMPOSE) --profile '*' logs --follow --tail 100 $(SERVICE)
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
 
