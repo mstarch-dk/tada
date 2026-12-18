@@ -21,7 +21,7 @@ Three repositories of the owner were measured: [pilot-candidates.md](../research
 
 | # | Condition | State on 2026-12-18 |
 | --- | --- | --- |
-| 1 | The tests pass on today's date | [Pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) is open. Without it they fail on most days |
+| 1 | The tests pass on today's date | Met: [pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) is merged. Before it, they failed on most days |
 | 2 | Tests that fail in 2027 are fixed, or recorded as known failures | Open. The main cause is that the app has no tax rules for 2027 |
 | 3 | The other conditions of ADR-0004: agreements on data processing with each provider used, and no production or customer data in the repository | The secret scan is clean. The owner still has to confirm the rest |
 | 4 | Tests run under gVisor | Not tested |

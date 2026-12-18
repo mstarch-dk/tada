@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T21:05:00Z'
+updated_date: '2026-12-18T21:12:00Z'
 labels:
   - decision
   - pilot
@@ -51,4 +51,6 @@ Phase 0.5 runs the pilot repo real backlog through an off-the-shelf agent to cre
 2026-12-18: the owner chose market-radar, with data level standard. ADR-0014 records it; the measurements are in docs/research/pilot-candidates.md, with a draft AGENTS.md beside it. 34 past changes were replayed as candidates for evaluation tasks; 18 are usable almost as they are.
 Finding: the tests of market-radar failed on today's date. Fixed in https://github.com/mstarch-dk/market-radar/pull/58 (open).
 AC 4: the ADR exists, but phase 0.5 cannot start yet. Open: merge pull request 58; tax rules for 2027; the owner confirms the remaining conditions of ADR-0004 and adds AGENTS.md; the list of open work; safety rules for the baseline (threat model O11); an API key with a spending limit.
+
+2026-12-18: market-radar pull request 58 is merged, so condition 1 of ADR-0014 is met.
 <!-- SECTION:NOTES:END -->
