@@ -1,0 +1,15 @@
+# Run through `make generate`, which puts the pinned plugins on PATH.
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: tada/internal/gen/proto
+plugins:
+  - local: protoc-gen-go
+    out: internal/gen/proto
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: internal/gen/proto
+    opt: paths=source_relative

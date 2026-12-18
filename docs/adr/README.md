@@ -6,6 +6,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 
 | ADR | Title | Status |
 | --- | --- | --- |
+| [0001](0001-use-goose-for-database-migrations.md) | Use goose for database migrations | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

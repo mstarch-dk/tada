@@ -1,0 +1,24 @@
+# Local development stack. TASK-1.7 adds the other core services.
+name: tada
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    profiles: [core]
+    environment:
+      POSTGRES_USER: tada
+      POSTGRES_PASSWORD: tada # local development only
+      POSTGRES_DB: tada
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the init phase only listens on the Unix socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tada", "-d", "tada"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

@@ -6,6 +6,7 @@ dev/.env*
 
 # Build output
 /bin/
+/.tools/
 /tada
 /dist/
 coverage.out

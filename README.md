@@ -9,7 +9,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 | `cmd/` | One directory per binary (`tada` CLI today; services later) |
 | `internal/` | Go packages shared by the binaries |
 | `proto/` | buf-managed API and runner protocol definitions |
-| `db/migrations/` | Postgres schema migrations |
+| `db/` | Postgres schema migrations and sqlc queries |
 | `web/` | React + TypeScript operator UI |
 | `definitions/` | Schemas and example agent, pipeline and gate definitions |
 | `images/` | Sandbox and env-builder container images |
@@ -31,6 +31,8 @@ make help    # list targets
 make build   # build binaries into bin/
 make test    # run unit tests
 ```
+
+`make generate` regenerates the code in `internal/gen/` after a change in `proto/` or `db/`; commit the result. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 
 ## plans/
 
