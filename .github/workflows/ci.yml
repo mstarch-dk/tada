@@ -1,132 +1,37 @@
-# Job names are the required status checks on main. When one changes, update the
-# branch protection rule and the CI section in README.md as well.
+# Kept to one job on pull requests, because private repositories on the free
+# GitHub plan have a limited number of minutes and every job is rounded up to a
+# full minute. The end-to-end tests are in e2e.yml and start by hand.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
-  lint:
+  check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # `make secrets` scans the whole history
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: tools-${{ github.job }}-helm-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
+          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
+      # Cheapest first; the job stops at the first failure.
+      - run: make secrets
+      - run: make generate-check
+      - run: make test
       - run: make lint
       - run: make helm-lint
-
-  test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: make test
-
-  generate:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
-      - run: make generate-check
-
-  secrets:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # scan the whole history
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
-      - run: make secrets
-
-  # The end-to-end test from a clean checkout, on compose and on kind.
-  e2e-compose:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
-      - run: make dev-up
-      - run: make dev-e2e
-      - if: failure()
-        run: docker compose -f dev/compose/compose.yaml --profile '*' logs --no-color --tail 200
-
-  e2e-kind:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('tools.mk', 'go.mod') }}
-      # MinIO refuses to write (status 507) when the disk is nearly full, and the
-      # runner comes with large toolchains that nothing here uses.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
-          df -h /
-      - run: make kind-up
-      - run: make kind-deps
-      - run: make kind-e2e
-      - if: always()
-        run: df -h /
-      - if: failure()
-        run: |
-          kubectl() { .tools/kubectl-*/kubectl --context kind-tada --namespace tada "$@"; }
-          kubectl get pods --output wide
-          kubectl get events --sort-by .lastTimestamp | tail -40
-          kubectl logs deployment/api --tail 100
-          kubectl logs deployment/orchestrator-worker --tail 100

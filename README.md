@@ -45,18 +45,25 @@ Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). Wha
 
 ## CI
 
-GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request and on every push to `main`. Each check is a make target, so a failure can be reproduced locally with the same tool version.
+GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one job, `check`, to save minutes on the free GitHub plan. Each step is a make target, so a failure can be reproduced locally with the same tool version. The job stops at the first step that fails.
 
-| Required check | Runs | Fails when |
-| --- | --- | --- |
-| `lint` | `make lint`, `make helm-lint` | golangci-lint reports a problem, a Go file is not formatted, or a Helm chart does not render |
-| `test` | `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history |
-| `generate` | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
-| `secrets` | `make secrets` | gitleaks finds a secret anywhere in the git history |
-| `e2e-compose` | `make dev-up`, `make dev-e2e` | the stack does not start from a clean checkout, or the hello path does not work on it |
-| `e2e-kind` | `make kind-up`, `make kind-deps`, `make kind-e2e` | the same, in the kind cluster |
+| Step | Fails when |
+| --- | --- |
+| `make secrets` | gitleaks finds a secret anywhere in the git history |
+| `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
+| `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history |
+| `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
+| `make helm-lint` | a Helm chart does not render |
 
-**These checks are not enforced yet.** Branch protection on a private repository needs a paid GitHub plan, so GitHub does not stop a merge or push to `main` when a check fails.
+**The end-to-end tests do not run by themselves.** Run them before you merge a change to the local stack, the charts or the services: locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
+
+```bash
+gh workflow run e2e.yml --ref <branch>
+```
+
+Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
+
+**The check is not enforced.** Branch protection on a private repository needs a paid GitHub plan, so GitHub does not stop a merge or push to `main` when the check fails.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 

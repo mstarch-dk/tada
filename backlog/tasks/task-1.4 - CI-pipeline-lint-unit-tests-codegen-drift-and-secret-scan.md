@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T15:43:00Z'
+updated_date: '2026-12-18T16:33:00Z'
 labels:
   - ci
 milestone: m-0
@@ -59,4 +59,6 @@ The four checks took 4 min 58 s with empty caches and 30 s with caches; in a lat
 Blocked: branch protection (AC 4). GitHub answers 403, "Upgrade to GitHub Pro or make this repository public". The names are in the README, which says that they are not enforced yet.
 
 AC 3 is met for the four checks of this task: they run in parallel and the slowest took 30 to 88 s with caches, in three runs. The whole workflow takes about 9.5 min with caches, because of e2e-kind from TASK-1.13.
+
+2026-12-18, owner's decision: CI is reduced for now, to save minutes on the free GitHub plan. One job (check) on pull requests runs secrets, generate-check, test, lint and helm-lint; nothing runs on main, so AC 1 no longer holds in full. The end-to-end jobs of TASK-1.13 moved to e2e.yml, which starts by hand. Before: 21 to 26 billed minutes per run, on the pull request and again on main.
 <!-- SECTION:NOTES:END -->
