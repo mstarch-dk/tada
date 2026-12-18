@@ -1,0 +1,49 @@
+diff --git a/src/invoice.ts b/src/invoice.ts
+index f9707eb..0135824 100644
+--- a/src/invoice.ts
++++ b/src/invoice.ts
+@@ -23,10 +23,13 @@ export function lineTotal(line: Line): number {
+   return line.quantity * line.unitCents;
+ }
+ 
+-/** Tax is calculated on the net total, so line roundings do not add up. */
++export function lineTax(line: Line, taxPercent: number): number {
++  return roundCents((lineTotal(line) * taxPercent) / 100);
++}
++
+ export function totals(invoice: Invoice): Totals {
+   const net = invoice.lines.reduce((sum, line) => sum + lineTotal(line), 0);
+-  const tax = roundCents((net * invoice.taxPercent) / 100);
++  const tax = invoice.lines.reduce((sum, line) => sum + lineTax(line, invoice.taxPercent), 0);
+   return { net, tax, gross: net + tax };
+ }
+ 
+diff --git a/test/invoice.test.ts b/test/invoice.test.ts
+index 415e1e1..582754f 100644
+--- a/test/invoice.test.ts
++++ b/test/invoice.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { type Invoice, largestFirst, render, totals } from "../src/invoice.ts";
++import { type Invoice, largestFirst, lineTax, render, totals } from "../src/invoice.ts";
+ 
+ const invoice: Invoice = {
+   number: "2026-0042",
+@@ -15,14 +15,8 @@ test("totals adds tax to the net amount", () => {
+   assert.deepEqual(totals(invoice), { net: 6100, tax: 1525, gross: 7625 });
+ });
+ 
+-test("totals rounds tax once per invoice", () => {
+-  const lines = Array.from({ length: 3 }, () => ({
+-    description: "Nut M8",
+-    quantity: 1,
+-    unitCents: 10,
+-  }));
+-  // 25% of 30 is 7.5; rounding each line first would give 3 * 3 = 9.
+-  assert.equal(totals({ number: "1", taxPercent: 25, lines }).tax, 8);
++test("lineTax calculates the tax of one line", () => {
++  assert.equal(lineTax({ description: "Delivery", quantity: 1, unitCents: 4900 }, 25), 1225);
+ });
+ 
+ test("largestFirst orders lines by amount", () => {

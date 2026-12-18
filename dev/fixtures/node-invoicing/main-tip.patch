@@ -1,0 +1,28 @@
+Show the tax percentage on invoices
+
+diff --git a/src/invoice.ts b/src/invoice.ts
+index 62c9412..f9707eb 100644
+--- a/src/invoice.ts
++++ b/src/invoice.ts
+@@ -43,7 +43,7 @@ export function render(invoice: Invoice): string {
+     `Invoice ${invoice.number}`,
+     ...largestFirst(invoice.lines).map((line) => row(line.description, lineTotal(line))),
+     row("Net", net),
+-    row("Tax", tax),
++    row(`Tax ${invoice.taxPercent}%`, tax),
+     row("Total", gross),
+   ].join("\n");
+ }
+diff --git a/test/invoice.test.ts b/test/invoice.test.ts
+index 4cc2169..415e1e1 100644
+--- a/test/invoice.test.ts
++++ b/test/invoice.test.ts
+@@ -40,7 +40,7 @@ test("render prints lines and totals", () => {
+       "Delivery                       49.00",
+       "Bolt M8                        12.00",
+       "Net                            61.00",
+-      "Tax                            15.25",
++      "Tax 25%                        15.25",
+       "Total                          76.25",
+     ].join("\n"),
+   );

@@ -1,0 +1,20 @@
+Test that the last page may be shorter
+
+diff --git a/internal/page/page_test.go b/internal/page/page_test.go
+index af2a25d..06dd93d 100644
+--- a/internal/page/page_test.go
++++ b/internal/page/page_test.go
+@@ -26,3 +26,13 @@ func TestSlice(t *testing.T) {
+ 		t.Errorf("Slice(page 3) = %v, want nil", got)
+ 	}
+ }
++
++func TestLastPageMayBeShorter(t *testing.T) {
++	entries := []string{"a", "b", "c", "d", "e"}
++	if got := Count(len(entries), 2); got != 3 {
++		t.Errorf("Count(5, 2) = %d, want 3", got)
++	}
++	if got, want := Slice(entries, 3, 2), []string{"e"}; !slices.Equal(got, want) {
++		t.Errorf("Slice(page 3) = %v, want %v", got, want)
++	}
++}

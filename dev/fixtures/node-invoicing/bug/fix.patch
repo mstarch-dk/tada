@@ -1,0 +1,20 @@
+Keep the sign of amounts between -1.00 and 0
+
+The sign came from the whole part, which is -0 for these amounts and is printed
+as "0". Take the sign from the amount itself.
+
+diff --git a/src/money.ts b/src/money.ts
+index ae4972f..c5c3e21 100644
+--- a/src/money.ts
++++ b/src/money.ts
+@@ -5,7 +5,8 @@ export function roundCents(amount: number): number {
+ 
+ /** Formats cents with two decimals: 1250 becomes "12.50". */
+ export function formatCents(cents: number): string {
+-  const whole = Math.trunc(cents / 100);
++  const sign = cents < 0 ? "-" : "";
++  const whole = Math.trunc(Math.abs(cents) / 100);
+   const fraction = Math.abs(cents % 100);
+-  return `${whole}.${String(fraction).padStart(2, "0")}`;
++  return `${sign}${whole}.${String(fraction).padStart(2, "0")}`;
+ }

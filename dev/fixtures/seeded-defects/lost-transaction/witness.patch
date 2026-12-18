@@ -1,0 +1,20 @@
+diff --git a/internal/ledger/witness_test.go b/internal/ledger/witness_test.go
+new file mode 100644
+index 0000000..920455f
+--- /dev/null
++++ b/internal/ledger/witness_test.go
+@@ -0,0 +1,14 @@
++package ledger
++
++import (
++	"context"
++	"testing"
++)
++
++func TestWitnessFailedTransferChangesNothing(t *testing.T) {
++	l := newLedger(t, Account{"alice", 100})
++	if err := l.Transfer(context.Background(), "alice", "nobody", 40); err == nil {
++		t.Error("Transfer() to an unknown account succeeded")
++	}
++	checkAccounts(t, l, "", Account{"alice", 100})
++}

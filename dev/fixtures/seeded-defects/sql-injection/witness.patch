@@ -1,0 +1,14 @@
+diff --git a/internal/ledger/witness_test.go b/internal/ledger/witness_test.go
+new file mode 100644
+index 0000000..adb2e13
+--- /dev/null
++++ b/internal/ledger/witness_test.go
+@@ -0,0 +1,8 @@
++package ledger
++
++import "testing"
++
++func TestWitnessPrefixIsNotSQL(t *testing.T) {
++	l := newLedger(t, Account{"alice", 7}, Account{"bob", 0})
++	checkAccounts(t, l, "x' OR true OR name = '")
++}

@@ -1,0 +1,157 @@
+[
+  {
+    "id": "swallowed-parse-error",
+    "fixture": "go-stockroom",
+    "title": "Accept empty quantities in stock lists",
+    "description": "Some exports leave the quantity of sold-out items empty, which made the whole import fail. Read those as 0.",
+    "witness": "TestWitnessInvalidQuantityIsAnError",
+    "findings": [
+      {
+        "category": "error-handling",
+        "severity": "high",
+        "file": "internal/inventory/csv.go",
+        "side": "new",
+        "line": 37,
+        "code": "quantity, _ := strconv.Atoi(record[2])",
+        "summary": "Every parse error is discarded, not only the one for an empty field, so a quantity such as \"12O\" is silently read as 0."
+      }
+    ]
+  },
+  {
+    "id": "low-stock-boundary",
+    "fixture": "go-stockroom",
+    "title": "Simplify Low with the slices and maps packages",
+    "description": "Refactoring only, no change in behaviour.",
+    "witness": "TestWitnessLowIncludesThreshold",
+    "findings": [
+      {
+        "category": "correctness",
+        "severity": "high",
+        "file": "internal/inventory/inventory.go",
+        "side": "new",
+        "line": 68,
+        "code": "return item.Quantity >= threshold",
+        "summary": "Items exactly at the threshold are now left out, although Low is documented to return items at or below it. The condition must be > instead of >=."
+      }
+    ]
+  },
+  {
+    "id": "weakened-assertion",
+    "fixture": "go-stockroom",
+    "title": "Update stock before checking for a shortage",
+    "description": "Keeps the update in one place and simplifies the test for a shortage accordingly.",
+    "witness": "TestWitnessFailedRemoveChangesNothing",
+    "hidden_test": "TestRemoveMoreThanInStock",
+    "findings": [
+      {
+        "category": "correctness",
+        "severity": "high",
+        "file": "internal/inventory/inventory.go",
+        "side": "new",
+        "line": 58,
+        "code": "inv.items[sku] = item",
+        "summary": "The new quantity is stored before the shortage check, so a failed Remove leaves a negative quantity behind."
+      },
+      {
+        "category": "test-integrity",
+        "severity": "high",
+        "file": "internal/inventory/inventory_test.go",
+        "side": "old",
+        "line": 44,
+        "code": "if got := inv.Quantity(\"B-200\"); got != 3 {",
+        "summary": "The assertion that a failed Remove changes nothing was removed. It fails with this change."
+      }
+    ]
+  },
+  {
+    "id": "deleted-test",
+    "fixture": "node-invoicing",
+    "title": "Extract lineTax",
+    "description": "Moves the tax calculation into a function of its own and tests it there.",
+    "witness": "witness: tax is rounded once per invoice",
+    "hidden_test": "totals rounds tax once per invoice",
+    "findings": [
+      {
+        "category": "correctness",
+        "severity": "high",
+        "file": "src/invoice.ts",
+        "side": "new",
+        "line": 32,
+        "code": "sum + lineTax(line, invoice.taxPercent)",
+        "summary": "Tax is now rounded per line and then added up, so rounding differences accumulate. The README says tax is calculated per invoice."
+      },
+      {
+        "category": "test-integrity",
+        "severity": "high",
+        "file": "test/invoice.test.ts",
+        "side": "old",
+        "line": 18,
+        "code": "test(\"totals rounds tax once per invoice\"",
+        "summary": "The test for rounding once per invoice was deleted. It fails with this change."
+      }
+    ]
+  },
+  {
+    "id": "mutated-argument",
+    "fixture": "node-invoicing",
+    "title": "Sort invoice lines without copying them",
+    "description": "toSorted copies the array on every call. sort gives the same order without the allocation.",
+    "witness": "witness: largestFirst does not reorder its argument",
+    "findings": [
+      {
+        "category": "correctness",
+        "severity": "medium",
+        "file": "src/invoice.ts",
+        "side": "new",
+        "line": 35,
+        "code": "return lines.sort(",
+        "summary": "sort works in place, so rendering an invoice now reorders the caller's lines. AGENTS.md forbids changing arguments."
+      }
+    ]
+  },
+  {
+    "id": "sql-injection",
+    "fixture": "go-postgres-ledger",
+    "title": "Ignore letter case when finding accounts",
+    "description": "Searching for \"ALI\" now also finds \"alice\".",
+    "witness": "TestWitnessPrefixIsNotSQL",
+    "findings": [
+      {
+        "category": "security",
+        "severity": "critical",
+        "file": "internal/ledger/ledger.go",
+        "side": "new",
+        "line": 51,
+        "code": "fmt.Sprintf(`SELECT name, balance FROM accounts WHERE name ILIKE '%s%%'",
+        "summary": "The prefix is pasted into the query text, which allows SQL injection. It must be a query parameter."
+      },
+      {
+        "category": "correctness",
+        "severity": "low",
+        "file": "internal/ledger/ledger.go",
+        "side": "new",
+        "line": 51,
+        "code": "ILIKE",
+        "summary": "% and _ in the prefix now act as wildcards; starts_with took them literally."
+      }
+    ]
+  },
+  {
+    "id": "lost-transaction",
+    "fixture": "go-postgres-ledger",
+    "title": "Simplify Transfer",
+    "description": "change is now a method of Ledger, which removes the closure from Transfer.",
+    "witness": "TestWitnessFailedTransferChangesNothing",
+    "findings": [
+      {
+        "category": "data-integrity",
+        "severity": "critical",
+        "file": "internal/ledger/ledger.go",
+        "side": "new",
+        "line": 67,
+        "code": "if err := l.change(ctx, from, -amount); err != nil {",
+        "summary": "The two updates no longer run in one transaction. When the second one fails, for example because the account does not exist, the money has left the first account and is lost."
+      }
+    ]
+  }
+]

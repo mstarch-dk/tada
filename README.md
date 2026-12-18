@@ -32,6 +32,7 @@ make doctor  # check that this machine can run the local stack
 make dev-up  # start the local stack
 make build   # build binaries into bin/
 make test    # run unit tests
+make fixtures-check  # check the fixture repositories in dev/fixtures
 ```
 
 Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md).

@@ -1,0 +1,15 @@
+diff --git a/internal/inventory/witness_test.go b/internal/inventory/witness_test.go
+new file mode 100644
+index 0000000..dabf8e0
+--- /dev/null
++++ b/internal/inventory/witness_test.go
+@@ -0,0 +1,9 @@
++package inventory
++
++import "testing"
++
++func TestWitnessLowIncludesThreshold(t *testing.T) {
++	if got := newInventory(t).Low(3); len(got) != 2 {
++		t.Errorf("Low(3) = %v, want B-200 (3 in stock) and N-100 (0 in stock)", got)
++	}
++}

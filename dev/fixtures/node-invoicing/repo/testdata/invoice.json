@@ -1,0 +1,8 @@
+{
+  "number": "2026-0042",
+  "taxPercent": 25,
+  "lines": [
+    { "description": "Bolt M8", "quantity": 100, "unitCents": 12 },
+    { "description": "Delivery", "quantity": 1, "unitCents": 4900 }
+  ]
+}

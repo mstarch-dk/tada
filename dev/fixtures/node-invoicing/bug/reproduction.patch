@@ -1,0 +1,15 @@
+Test the sign of small negative amounts
+
+diff --git a/test/money.test.ts b/test/money.test.ts
+index 48d82f2..2ef5dc8 100644
+--- a/test/money.test.ts
++++ b/test/money.test.ts
+@@ -17,3 +17,8 @@ test("roundCents rounds half a cent away from zero", () => {
+   assert.equal(roundCents(-12.5), -13);
+   assert.equal(roundCents(12.4), 12);
+ });
++
++test("formatCents keeps the sign of amounts between -1.00 and 0", () => {
++  assert.equal(formatCents(-50), "-0.50");
++  assert.equal(formatCents(-1), "-0.01");
++});

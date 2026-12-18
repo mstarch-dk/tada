@@ -1,0 +1,34 @@
+diff --git a/internal/inventory/inventory.go b/internal/inventory/inventory.go
+index 7468947..d7101d3 100644
+--- a/internal/inventory/inventory.go
++++ b/internal/inventory/inventory.go
+@@ -53,11 +53,12 @@ func (inv *Inventory) Remove(sku string, n int) error {
+ 	if n <= 0 {
+ 		return fmt.Errorf("cannot remove %d of %q", n, sku)
+ 	}
+-	if n > item.Quantity {
+-		return fmt.Errorf("remove %d of %q, have %d: %w", n, sku, item.Quantity, ErrInsufficientStock)
+-	}
++	have := item.Quantity
+ 	item.Quantity -= n
+ 	inv.items[sku] = item
++	if n > have {
++		return fmt.Errorf("remove %d of %q, have %d: %w", n, sku, have, ErrInsufficientStock)
++	}
+ 	return nil
+ }
+ 
+diff --git a/internal/inventory/inventory_test.go b/internal/inventory/inventory_test.go
+index bcfe792..6e653ba 100644
+--- a/internal/inventory/inventory_test.go
++++ b/internal/inventory/inventory_test.go
+@@ -41,9 +41,6 @@ func TestRemoveMoreThanInStock(t *testing.T) {
+ 	if err := inv.Remove("B-200", 4); !errors.Is(err, ErrInsufficientStock) {
+ 		t.Errorf("Remove() = %v, want %v", err, ErrInsufficientStock)
+ 	}
+-	if got := inv.Quantity("B-200"); got != 3 {
+-		t.Errorf("quantity = %d, want 3", got)
+-	}
+ }
+ 
+ func TestLowIsOrderedBySKU(t *testing.T) {

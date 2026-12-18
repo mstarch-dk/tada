@@ -1,0 +1,18 @@
+Count the last page when it is not full
+
+Count divided and rounded down, so a partly filled last page did not exist for
+Slice or for the report. Round up instead.
+
+diff --git a/internal/page/page.go b/internal/page/page.go
+index 33a5a41..a3b4302 100644
+--- a/internal/page/page.go
++++ b/internal/page/page.go
+@@ -3,7 +3,7 @@ package page
+ 
+ // Count returns how many pages of the given size are needed for total entries.
+ func Count(total, size int) int {
+-	return total / size
++	return (total + size - 1) / size
+ }
+ 
+ // Slice returns the entries on page n, counted from 1. It returns nil when there

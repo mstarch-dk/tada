@@ -1,0 +1,14 @@
+diff --git a/test/witness.test.ts b/test/witness.test.ts
+new file mode 100644
+index 0000000..c71a5e3
+--- /dev/null
++++ b/test/witness.test.ts
+@@ -0,0 +1,8 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { totals } from "../src/invoice.ts";
++
++test("witness: tax is rounded once per invoice", () => {
++  const line = { description: "Nut M8", quantity: 1, unitCents: 10 };
++  assert.equal(totals({ number: "1", taxPercent: 25, lines: [line, line, line] }).tax, 8);
++});

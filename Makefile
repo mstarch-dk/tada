@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-down dev-reset dev-logs tools generate generate-check lint lint-proto secrets build test vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-down dev-reset dev-logs tools generate generate-check lint lint-proto secrets build test fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -77,6 +77,9 @@ build: ## Build every binary in cmd/ into bin/
 
 test: ## Run unit tests
 	$(GO) test ./...
+
+fixtures-check: $(GOLANGCI_LINT) ## Check that the fixture repositories behave as documented
+	@GOLANGCI_LINT="$(GOLANGCI_LINT)" dev/fixtures/verify.sh
 
 vet: ## Run go vet
 	$(GO) vet ./...

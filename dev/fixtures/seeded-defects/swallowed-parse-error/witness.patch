@@ -1,0 +1,18 @@
+diff --git a/internal/inventory/witness_test.go b/internal/inventory/witness_test.go
+new file mode 100644
+index 0000000..d70f64c
+--- /dev/null
++++ b/internal/inventory/witness_test.go
+@@ -0,0 +1,12 @@
++package inventory
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestWitnessInvalidQuantityIsAnError(t *testing.T) {
++	if _, err := ReadCSV(strings.NewReader("sku,name,quantity\nB-200,Bolt M8,12O\n")); err == nil {
++		t.Error(`ReadCSV() accepted the quantity "12O"`)
++	}
++}

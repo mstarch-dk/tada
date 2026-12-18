@@ -1,0 +1,15 @@
+Separate report columns with tabs
+
+diff --git a/cmd/stockroom/main.go b/cmd/stockroom/main.go
+index 3197690..092e6ba 100644
+--- a/cmd/stockroom/main.go
++++ b/cmd/stockroom/main.go
+@@ -47,7 +47,7 @@ func report(w io.Writer, items []inventory.Item, pageSize int) error {
+ 			return err
+ 		}
+ 		for _, item := range page.Slice(items, n, pageSize) {
+-			if _, err := fmt.Fprintf(w, "%s %s %d\n", item.SKU, item.Name, item.Quantity); err != nil {
++			if _, err := fmt.Fprintf(w, "%s\t%s\t%d\n", item.SKU, item.Name, item.Quantity); err != nil {
+ 				return err
+ 			}
+ 		}

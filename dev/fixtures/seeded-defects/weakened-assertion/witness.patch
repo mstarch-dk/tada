@@ -1,0 +1,17 @@
+diff --git a/internal/inventory/witness_test.go b/internal/inventory/witness_test.go
+new file mode 100644
+index 0000000..1260cc3
+--- /dev/null
++++ b/internal/inventory/witness_test.go
+@@ -0,0 +1,11 @@
++package inventory
++
++import "testing"
++
++func TestWitnessFailedRemoveChangesNothing(t *testing.T) {
++	inv := newInventory(t)
++	_ = inv.Remove("B-200", 4)
++	if got := inv.Quantity("B-200"); got != 3 {
++		t.Errorf("quantity = %d after a failed Remove, want 3", got)
++	}
++}

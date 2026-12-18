@@ -1,0 +1,28 @@
+diff --git a/internal/inventory/inventory.go b/internal/inventory/inventory.go
+index 7468947..6473b15 100644
+--- a/internal/inventory/inventory.go
++++ b/internal/inventory/inventory.go
+@@ -4,6 +4,7 @@ package inventory
+ import (
+ 	"errors"
+ 	"fmt"
++	"maps"
+ 	"slices"
+ 	"strings"
+ )
+@@ -63,12 +64,9 @@ func (inv *Inventory) Remove(sku string, n int) error {
+ 
+ // Low returns the items with a quantity at or below threshold, ordered by SKU.
+ func (inv *Inventory) Low(threshold int) []Item {
+-	var low []Item
+-	for _, item := range inv.items {
+-		if item.Quantity <= threshold {
+-			low = append(low, item)
+-		}
+-	}
++	low := slices.DeleteFunc(slices.Collect(maps.Values(inv.items)), func(item Item) bool {
++		return item.Quantity >= threshold
++	})
+ 	slices.SortFunc(low, func(a, b Item) int { return strings.Compare(a.SKU, b.SKU) })
+ 	return low
+ }

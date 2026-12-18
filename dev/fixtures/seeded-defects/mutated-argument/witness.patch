@@ -1,0 +1,17 @@
+diff --git a/test/witness.test.ts b/test/witness.test.ts
+new file mode 100644
+index 0000000..f0b96aa
+--- /dev/null
++++ b/test/witness.test.ts
+@@ -0,0 +1,11 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { largestFirst } from "../src/invoice.ts";
++
++test("witness: largestFirst does not reorder its argument", () => {
++  const small = { description: "Nut M8", quantity: 1, unitCents: 10 };
++  const large = { description: "Delivery", quantity: 1, unitCents: 4900 };
++  const lines = [small, large];
++  largestFirst(lines);
++  assert.deepEqual(lines, [small, large]);
++});

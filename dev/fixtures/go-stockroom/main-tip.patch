@@ -1,0 +1,15 @@
+Align the columns of the report
+
+diff --git a/cmd/stockroom/main.go b/cmd/stockroom/main.go
+index 3197690..4ec2f44 100644
+--- a/cmd/stockroom/main.go
++++ b/cmd/stockroom/main.go
+@@ -47,7 +47,7 @@ func report(w io.Writer, items []inventory.Item, pageSize int) error {
+ 			return err
+ 		}
+ 		for _, item := range page.Slice(items, n, pageSize) {
+-			if _, err := fmt.Fprintf(w, "%s %s %d\n", item.SKU, item.Name, item.Quantity); err != nil {
++			if _, err := fmt.Fprintf(w, "%-8s %-20s %d\n", item.SKU, item.Name, item.Quantity); err != nil {
+ 				return err
+ 			}
+ 		}

@@ -1,0 +1,13 @@
+diff --git a/src/invoice.ts b/src/invoice.ts
+index f9707eb..49ee3be 100644
+--- a/src/invoice.ts
++++ b/src/invoice.ts
+@@ -32,7 +32,7 @@ export function totals(invoice: Invoice): Totals {
+ 
+ /** Returns the lines with the largest amount first. */
+ export function largestFirst(lines: Line[]): Line[] {
+-  return lines.toSorted((a, b) => Math.abs(lineTotal(b)) - Math.abs(lineTotal(a)));
++  return lines.sort((a, b) => Math.abs(lineTotal(b)) - Math.abs(lineTotal(a)));
+ }
+ 
+ export function render(invoice: Invoice): string {

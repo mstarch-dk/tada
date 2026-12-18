@@ -1,0 +1,32 @@
+diff --git a/internal/ledger/ledger.go b/internal/ledger/ledger.go
+index d2de058..007d3c7 100644
+--- a/internal/ledger/ledger.go
++++ b/internal/ledger/ledger.go
+@@ -45,10 +45,11 @@ func (l *Ledger) Open(ctx context.Context, name string, balance int64) error {
+ 	return nil
+ }
+ 
+-// Find returns the accounts whose name starts with prefix, ordered by name.
++// Find returns the accounts whose name starts with prefix in any letter case,
++// ordered by name.
+ func (l *Ledger) Find(ctx context.Context, prefix string) ([]Account, error) {
+-	rows, err := l.conn.Query(ctx,
+-		`SELECT name, balance FROM accounts WHERE starts_with(name, $1) ORDER BY name`, prefix)
++	query := fmt.Sprintf(`SELECT name, balance FROM accounts WHERE name ILIKE '%s%%' ORDER BY name`, prefix)
++	rows, err := l.conn.Query(ctx, query)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("find accounts: %w", err)
+ 	}
+diff --git a/internal/ledger/ledger_test.go b/internal/ledger/ledger_test.go
+index 04a74e6..98362ad 100644
+--- a/internal/ledger/ledger_test.go
++++ b/internal/ledger/ledger_test.go
+@@ -79,3 +79,8 @@ func TestTransferMoreThanBalance(t *testing.T) {
+ 	}
+ 	checkAccounts(t, l, "", Account{"alice", 100}, Account{"bob", 0})
+ }
++
++func TestFindIgnoresCase(t *testing.T) {
++	l := newLedger(t, Account{"alice", 7}, Account{"bob", 0})
++	checkAccounts(t, l, "ALI", Account{"alice", 7})
++}
