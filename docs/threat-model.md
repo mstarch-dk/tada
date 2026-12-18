@@ -255,7 +255,7 @@ Egress rules do not see what the provider does. A request can switch on tools th
 
 #### T10 Data leaves through the network
 
-Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches the attacker through the cluster's resolver. The package mirror: a Go proxy asked for `attacker.example/<data>` contacts that domain. Hetzner's metadata service at `169.254.169.254` may hand out the server's start-up configuration, with any secrets in it.
+Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches the attacker through the cluster's resolver. The package mirror: a Go proxy asked for `attacker.example/<data>` contacts that domain. Hetzner's metadata service at `169.254.169.254` hands out the server's start-up configuration, with any secrets in it, and the Cloud Firewall does not filter it.
 
 - **Mitigation:** Sandboxes can resolve only the names they may reach. The mirror serves only known upstream registries, refuses module paths on other hosts, and serves only versions that a lockfile on `main` or an approved dependency change names. The metadata address and the node's own addresses are blocked, also on the host, and start-up configuration contains no secrets.
 - **Test:** From a sandbox on every tier: look up a random name in a test domain, fetch a module on an unknown host, open `169.254.169.254`, the API server and an external IP address. All fail, and the test domain's name server sees no query.
@@ -494,7 +494,7 @@ Everything that is undecided, with the task that settles it.
 
 | ID | Open item | Needed by | Tracked in |
 | --- | --- | --- | --- |
-| O1 | The pilot's isolation and egress control: plan sections 7 and 14 disagree on gVisor and Cilium in phase 1 | Start of phase 1 | TASK-1.29 |
+| O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. Still to be built and tested | Start of phase 1 | TASK-1.29 |
 | O2 | What the package mirror serves, and how a new dependency is approved | Phase 1 | TASK-2 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
@@ -511,7 +511,7 @@ Everything that is undecided, with the task that settles it.
 
 Update it in the same change that adds an agent role, a tool server, an outbound address, a credential, a public endpoint or a trust boundary, and at the end of each phase. IDs are not reused. A threat that has its mitigation and test gets a link to that test.
 
-Facts about other products were checked on 2026-12-18 and need a test before we rely on them: tokens per repository in [Forgejo 15](https://forgejo.org/docs/v15.0/user/token-scope/), and [tools that run at the provider](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools). The behaviour of GitHub Actions secrets, the `workflows` permission and Hetzner's metadata service is taken from general knowledge, and not verified against their documentation.
+Facts about other products were checked on 2026-12-18 and need a test before we rely on them: tokens per repository in [Forgejo 15](https://forgejo.org/docs/v15.0/user/token-scope/), and [tools that run at the provider](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools). Hetzner's metadata service was checked against its documentation and the source of cloud-init (see [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md)). The behaviour of GitHub Actions secrets and the `workflows` permission is taken from general knowledge, and not verified against their documentation.
 
 ## Sign-off
 

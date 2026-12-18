@@ -177,7 +177,7 @@ After a PR opens (staging and product), the workflow handles CI failures, review
 ---
 
 ## 7. Execution, environments and sandboxing
-- **Sandboxes:** gVisor pods (production), Docker containers (local). Ephemeral, non-root, resource limits, Cilium default-deny egress, run-scoped short-lived tokens. No provider or GitHub credentials inside. The sandbox plus egress allowlist is the permission boundary; agents run without per-action confirmation inside it.
+- **Sandboxes:** gVisor pods (production), Docker containers (local). Ephemeral, non-root, resource limits, Cilium default-deny egress, run-scoped short-lived tokens. No provider or GitHub credentials inside. The sandbox plus egress allowlist is the permission boundary; agents run without per-action confirmation inside it. *(Note 2026-12-18, TASK-1.29: this holds from the first real run. The phase 1 pilot meets it without Kubernetes: gVisor in Docker on a separate server, with default-deny egress by Docker networks and firewalls instead of Cilium. See [ADR-0005](../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md).)*
 - **Reachable from a sandbox:** model-gateway, mcp-gateway, Forgejo, package mirrors, and anything in the agent's egress profile. Nothing else.
 - **Environment spec** per repo: devcontainer or Nix flake (or override in `platform-config`), plus **declared service sidecars** (Postgres, Redis, etc., as pod containers) for tests that need services. Docker-in-Docker is not supported under gVisor; repos that require it are marked unsupported unless an alternative runtime (Sysbox/Kata where available) is approved. Hetzner Cloud VMs do not reliably support nested virtualisation.
 - **Repo readiness assessment** at onboarding: builds headlessly, tests run green, duration, flaky rate, docs/AGENTS.md present. Produces a score and a supported/unsupported decision; low-readiness repos are visible instead of discovered through failed runs. An `env-builder` agent can draft the environment spec for human approval.
@@ -291,14 +291,14 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 ## 14. Infrastructure: MVP cut list and growth path
 
 **MVP (through the first real pilot):**
-- Local Docker Compose stack for development; a **single Hetzner server (or small k3s cluster) for the pilot**, Terraform-provisioned.
+- Local Docker Compose stack for development; a **single Hetzner server (or small k3s cluster) for the pilot**, Terraform-provisioned. *(Note 2026-12-18, TASK-1.29: the pilot has two servers, one for the platform and one that runs only sandboxes; see [ADR-0005](../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md). This also replaces "single-node deployment" in section 16.)*
 - Postgres as a simple operator-managed or StatefulSet instance with WAL archiving/backups to Object Storage; separate databases for tada, temporal, forgejo.
 - Temporal (Postgres-backed), Forgejo, MinIO or Hetzner Object Storage.
 - Auth: **Dex or Forgejo OIDC** (dev auth locally); no Keycloak.
 - Secrets: **SOPS (age) + External Secrets-compatible** layout; no OpenBao.
 - Observability: Prometheus, Loki, Grafana, OTel Collector. No Tempo, no VictoriaMetrics. *(Note 2026-12-18, TASK-1.9: the local `obs` profile does include Tempo, so that traces can be found in Grafana during development. This line still holds for deployments.)*
 - Registry: Forgejo packages; no Harbor.
-- gVisor sandbox node pool tainted for sandboxes once on Kubernetes.
+- gVisor sandbox node pool tainted for sandboxes once on Kubernetes. *(Note 2026-12-18, TASK-1.29: only the node pool waits for Kubernetes. gVisor and default-deny egress do not: the pilot has both from the first real run, and section 7 takes precedence. Cilium stays in the growth path.)*
 - GitOps via plain Helm and Make until Argo CD is justified.
 
 **Growth path (add when a concrete need appears):** Talos multi-node cluster, Cilium (needed once real egress policy matters; use it in kind from day one), Argo CD, CloudNativePG, Keycloak, OpenBao, Tempo, Harbor, separate staging cluster.
