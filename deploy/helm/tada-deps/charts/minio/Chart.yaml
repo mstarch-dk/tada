@@ -1,0 +1,5 @@
+apiVersion: v2
+name: minio
+description: MinIO, one instance, with tada's buckets.
+type: application
+version: 0.1.0

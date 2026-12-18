@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-dynamic-config
+data:
+  dynamic.yaml: {{ .Files.Get "files/dynamic.yaml" | toJson }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  # One instance, stopped before its successor starts, because the successor may
+  # upgrade the schema first.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: {{ .Chart.Name }}}
+  template:
+    metadata:
+      labels: {app: {{ .Chart.Name }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      initContainers:
+        - name: wait-for-databases
+          image: {{ .Values.postgresImage }}
+          command:
+            - bash
+            - -c
+            - |
+              for PGDATABASE in temporal temporal_visibility; do
+                export PGDATABASE
+                until psql --no-psqlrc --quiet --command 'SELECT' >/dev/null; do sleep 2; done
+              done
+          env:
+            - {name: PGHOST, value: {{ .Values.database.host | quote }}}
+            - {name: PGPORT, value: {{ .Values.database.port | quote }}}
+            - {name: PGUSER, value: {{ .Values.database.user | quote }}}
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+            - name: PGPASSWORD
+              valueFrom: &password
+                secretKeyRef: {name: {{ .Values.database.secretName }}, key: {{ .Values.database.user }}}
+          securityContext: &securityContext
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+        - name: schema
+          image: {{ .Values.adminToolsImage }}
+          command: ["sh", "-c", {{ .Files.Get "files/schema.sh" | toJson }}]
+          env:
+            - {name: SQL_PLUGIN, value: postgres12} # the plugin for Postgres 12 and newer
+            - {name: SQL_HOST, value: {{ .Values.database.host | quote }}}
+            - {name: SQL_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: SQL_USER, value: {{ .Values.database.user | quote }}}
+            - name: SQL_PASSWORD
+              valueFrom: *password
+          securityContext: *securityContext
+      containers:
+        - name: temporal
+          image: {{ .Values.image }}
+          env:
+            - {name: DB, value: postgres12}
+            - {name: DB_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: POSTGRES_SEEDS, value: {{ .Values.database.host | quote }}}
+            - {name: POSTGRES_USER, value: {{ .Values.database.user | quote }}}
+            - name: POSTGRES_PWD
+              valueFrom: *password
+            - {name: BIND_ON_IP, value: 0.0.0.0}
+            # The parts of the server find each other through addresses stored in the
+            # database. With the pod's own address, a new pod tries to join the
+            # dead one before it, and exits after 30 seconds. All parts are in this
+            # one pod; more replicas would need the pod's address here.
+            - {name: TEMPORAL_BROADCAST_ADDRESS, value: 127.0.0.1}
+            - {name: DYNAMIC_CONFIG_FILE_PATH, value: /etc/temporal/dynamic/dynamic.yaml}
+          ports:
+            - {name: grpc, containerPort: 7233}
+          readinessProbe:
+            grpc:
+              port: 7233
+              service: temporal.api.workflowservice.v1.WorkflowService
+            periodSeconds: 5
+            timeoutSeconds: 5
+          securityContext: *securityContext
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: dynamic-config, mountPath: /etc/temporal/dynamic, readOnly: true}
+      volumes:
+        - name: dynamic-config
+          configMap: {name: {{ .Chart.Name }}-dynamic-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  selector: {app: {{ .Chart.Name }}}
+  ports:
+    - {name: grpc, port: 7233, targetPort: grpc}

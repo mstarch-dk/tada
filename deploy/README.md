@@ -1,3 +1,3 @@
 # deploy/
 
-Deployment configuration. Helm charts are shared by every environment; differences live only in values files (`values-compose`, `values-kind`, `values-staging`, `values-prod`). Infrastructure code (Terraform, Talos) lands here when the hosted cluster is built.
+Deployment configuration. The Helm charts in [helm/](helm/README.md) are shared by kind, staging and prod; differences live only in values files. Compose does not use Helm. Infrastructure code (Terraform, Talos) lands here when the hosted cluster is built.

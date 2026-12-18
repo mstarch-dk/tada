@@ -1,0 +1,49 @@
+{{- define "postgres.databasesJobSpec" -}}
+backoffLimit: 10
+template:
+  metadata:
+    labels: {app: {{ .Chart.Name }}-databases}
+  spec:
+    restartPolicy: OnFailure
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 999
+      runAsGroup: 999
+      fsGroup: 999
+    containers:
+      - name: databases
+        image: {{ .Values.image }}
+        command: ["bash", "-c", {{ .Files.Get "files/databases.sh" | toJson }}]
+        env:
+          - name: DATABASES
+            value: "{{ range .Values.databases }}{{ .name }}:{{ .owner }} {{ end }}"
+          - {name: PGHOST, value: {{ .Chart.Name }}}
+          - {name: PGUSER, value: {{ .Values.auth.user | quote }}}
+          - {name: PGDATABASE, value: {{ .Values.auth.database | quote }}}
+          - name: PGPASSWORD
+            valueFrom:
+              secretKeyRef: {name: {{ .Values.auth.secretName }}, key: {{ .Values.auth.user }}}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        volumeMounts:
+          - {name: credentials, mountPath: /credentials, readOnly: true}
+    volumes:
+      - name: credentials
+        secret:
+          secretName: {{ .Values.auth.secretName }}
+          defaultMode: 0440
+{{- end }}
+{{- if .Values.databases }}
+{{- $spec := include "postgres.databasesJobSpec" . }}
+# A Job cannot be changed, so each version of it has its own name. Helm deletes
+# the previous one.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Chart.Name }}-databases-{{ $spec | sha256sum | trunc 8 }}
+spec:
+  {{- $spec | nindent 2 }}
+{{- end }}

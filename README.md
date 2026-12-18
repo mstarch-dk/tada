@@ -48,7 +48,7 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 
 | Required check | Runs | Fails when |
 | --- | --- | --- |
-| `lint` | `make lint` | golangci-lint reports a problem or a Go file is not formatted |
+| `lint` | `make lint`, `make helm-lint` | golangci-lint reports a problem, a Go file is not formatted, or a Helm chart does not render |
 | `test` | `make test` | a unit test fails or a package does not compile |
 | `generate` | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
 | `secrets` | `make secrets` | gitleaks finds a secret anywhere in the git history |

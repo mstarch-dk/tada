@@ -1,0 +1,23 @@
+image: pgvector/pgvector:1.0.0-pg18-trixie
+
+# Temporal and Forgejo share this server; the Postgres default is 100.
+maxConnections: 200
+
+auth:
+  # Superuser, and the database that is created with the server. Both are only
+  # used when the volume is empty.
+  user: tada
+  database: tada
+  # Secret with one key per role: the name of the role, with its password.
+  secretName: postgres-credentials
+
+# More databases, as {name, owner}. Missing ones are created on every install
+# and upgrade; nothing is ever deleted.
+databases: []
+
+persistence:
+  size: 10Gi
+  storageClassName: "" # empty: the default class of the cluster
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}

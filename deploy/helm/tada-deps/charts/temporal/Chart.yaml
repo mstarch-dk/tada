@@ -1,0 +1,5 @@
+apiVersion: v2
+name: temporal
+description: Temporal server and UI, with its schema and default namespace.
+type: application
+version: 0.1.0

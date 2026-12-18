@@ -1,0 +1,23 @@
+apiVersion: v2
+name: tada-deps
+description: The backing services of tada, without tada's own services.
+type: application
+version: 0.1.0
+# The subcharts are in charts/, so there is nothing to download.
+dependencies:
+  - name: postgres
+    version: 0.1.0
+    condition: postgres.enabled
+  - name: temporal
+    version: 0.1.0
+    condition: temporal.enabled
+  - name: forgejo # staging layer: where agents push their work
+    version: 0.1.0
+    condition: forgejo.enabled
+  - name: forgejo # product layer: stands in for GitHub
+    alias: github-standin
+    version: 0.1.0
+    condition: github-standin.enabled
+  - name: minio
+    version: 0.1.0
+    condition: minio.enabled

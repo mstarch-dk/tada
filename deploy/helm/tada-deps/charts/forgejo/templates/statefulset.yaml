@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  serviceName: {{ .Chart.Name }}
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ .Chart.Name }}}
+  template:
+    metadata:
+      labels: {app: {{ .Chart.Name }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: # the git user of the image
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        - name: wait-for-database
+          image: {{ .Values.postgresImage }}
+          command: ["bash", "-c", "until psql --no-psqlrc --quiet --command 'SELECT' >/dev/null; do sleep 2; done"]
+          env:
+            - {name: PGHOST, value: {{ .Values.database.host | quote }}}
+            - {name: PGPORT, value: {{ .Values.database.port | quote }}}
+            - {name: PGDATABASE, value: {{ .Values.database.name | quote }}}
+            - {name: PGUSER, value: {{ .Values.database.user | quote }}}
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+            - name: PGPASSWORD
+              valueFrom: &password
+                secretKeyRef: {name: {{ .Values.database.secretName }}, key: {{ .Values.database.user }}}
+          securityContext: &securityContext
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      containers:
+        - name: forgejo
+          image: {{ .Values.image }}
+          env:
+            - {name: FORGEJO__DEFAULT__APP_NAME, value: {{ .Values.appName | quote }}}
+            - {name: FORGEJO__security__INSTALL_LOCK, value: "true"} # skip the setup wizard; configuration is here
+            - {name: FORGEJO__service__DISABLE_REGISTRATION, value: "true"}
+            - {name: FORGEJO__webhook__ALLOWED_HOST_LIST, value: private} # tada's services, in this cluster
+            - {name: FORGEJO__database__DB_TYPE, value: postgres}
+            - {name: FORGEJO__database__HOST, value: "{{ .Values.database.host }}:{{ .Values.database.port }}"}
+            - {name: FORGEJO__database__NAME, value: {{ .Values.database.name | quote }}}
+            - {name: FORGEJO__database__USER, value: {{ .Values.database.user | quote }}}
+            - name: FORGEJO__database__PASSWD
+              valueFrom: *password
+            - {name: FORGEJO__server__HTTP_PORT, value: "3000"}
+            - {name: FORGEJO__server__ROOT_URL, value: {{ .Values.rootUrl | default (printf "http://%s:3000/" .Chart.Name) | quote }}}
+            - {name: FORGEJO__server__SSH_DOMAIN, value: {{ .Values.ssh.domain | default .Chart.Name | quote }}}
+            - {name: FORGEJO__server__SSH_PORT, value: {{ .Values.ssh.port | quote }}}
+            - {name: FORGEJO__server__SSH_LISTEN_PORT, value: "2222"}
+          ports:
+            - {name: http, containerPort: 3000}
+            - {name: ssh, containerPort: 2222}
+          readinessProbe:
+            httpGet: {path: /api/healthz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          securityContext: *securityContext
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/gitea}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}

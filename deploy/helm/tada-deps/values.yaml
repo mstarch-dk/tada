@@ -1,0 +1,32 @@
+# Defaults for every environment. What differs is in ../values-<environment>.yaml,
+# and the settings of each service are in charts/<service>/values.yaml.
+
+# Secrets to create, as name: {key: value}. For local development only: in
+# staging and prod the Secrets exist before the chart is installed.
+devSecrets: {}
+
+postgres:
+  enabled: true
+  # The database tada is created with the server; see auth in the subchart.
+  databases:
+    - {name: temporal, owner: temporal}
+    - {name: temporal_visibility, owner: temporal}
+    - {name: forgejo, owner: forgejo}
+
+temporal:
+  enabled: true
+
+forgejo:
+  enabled: true
+  appName: tada staging
+  database: {name: forgejo, user: forgejo}
+
+# Local only: staging and prod use GitHub itself.
+github-standin:
+  enabled: false
+  appName: tada github-standin
+  database: {name: github_standin, user: github_standin}
+
+# Staging and prod use Hetzner Object Storage instead.
+minio:
+  enabled: false

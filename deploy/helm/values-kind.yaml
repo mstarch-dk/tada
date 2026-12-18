@@ -1,0 +1,31 @@
+# The local kind cluster: `make kind-deps`. The names and credentials equal those
+# of the compose stack and are for local development only.
+
+devSecrets:
+  postgres-credentials: # role: password
+    tada: tada
+    temporal: temporal
+    forgejo: forgejo
+    github_standin: github_standin
+  minio-credentials:
+    user: tada
+    password: tada-minio
+
+postgres:
+  databases:
+    - {name: temporal, owner: temporal}
+    - {name: temporal_visibility, owner: temporal}
+    - {name: forgejo, owner: forgejo}
+    - {name: github_standin, owner: github_standin}
+  persistence: {size: 2Gi}
+
+forgejo:
+  persistence: {size: 2Gi}
+
+github-standin:
+  enabled: true
+  persistence: {size: 2Gi}
+
+minio:
+  enabled: true
+  persistence: {size: 2Gi}

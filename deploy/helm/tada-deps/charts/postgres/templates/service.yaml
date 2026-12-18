@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  selector: {app: {{ .Chart.Name }}}
+  ports:
+    - {name: postgres, port: 5432, targetPort: postgres}

@@ -1,0 +1,41 @@
+# deploy/helm/
+
+```text
+values-kind.yaml       one values file per environment, for all charts
+values-staging.yaml    placeholder
+values-prod.yaml       placeholder
+lint.sh                behind `make helm-lint`
+tada-deps/             the backing services, installed as one release
+  values.yaml          what is enabled, and the names of databases
+  templates/           Secrets for local development
+  charts/
+    postgres/          Postgres with pgvector, and a Job that creates databases
+    temporal/          server, schema, default namespace, UI
+    forgejo/           used twice: forgejo (staging layer) and github-standin
+    minio/             MinIO and tada's buckets
+```
+
+```bash
+make helm-lint        # lint every chart, with the values of every environment
+make kind-deps        # install tada-deps in the kind cluster
+make kind-deps-check  # use every service from a pod in the cluster
+```
+
+[docs/environments.md](../../docs/environments.md) lists what differs between environments.
+
+## Rules
+
+- **One release per namespace.** Resources have the name of their chart, not of the release, so that addresses equal those in compose: `postgres:5432`, `temporal:7233`, `forgejo:3000`, `github-standin:3000`, `minio:9000`.
+- **Values files are per environment, not per chart.** The chart for tada's own services gets the same files. Helm ignores keys that a chart does not know.
+- **Defaults belong in the `values.yaml` of a chart.** An environment file only has what differs.
+- **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
+- **Image versions equal compose.** `make helm-lint` fails when they do not.
+- **Scripts in `files/` are shared with compose,** which mounts them from here.
+
+## Databases
+
+`postgres.databases` is a list, so an environment file replaces it as a whole. A change to it runs the Job again, which creates what is missing and deletes nothing. A changed password alone does not run it: delete the Job and install again.
+
+## Limits
+
+Postgres, Temporal, Forgejo and MinIO each run as one instance, and there are no backups or network policies yet. Temporal cannot be scaled by raising `replicas`; `charts/temporal/templates/server.yaml` says why.

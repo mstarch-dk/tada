@@ -1,0 +1,33 @@
+# A pod with the clients that deps-check.sh needs, one container per client.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deps-check
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 0
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: postgres
+      image: pgvector/pgvector:1.0.0-pg18-trixie
+      command: ["sleep", "600"]
+      volumeMounts:
+        - {name: postgres-credentials, mountPath: /credentials, readOnly: true}
+    - name: temporal
+      image: temporalio/admin-tools:1.32.3
+      command: ["sleep", "600"]
+      env:
+        - {name: TEMPORAL_ADDRESS, value: "temporal:7233"}
+    - name: minio # also has curl
+      image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+      command: ["sleep", "600"]
+      env:
+        - name: MINIO_USER
+          valueFrom: {secretKeyRef: {name: minio-credentials, key: user}}
+        - name: MINIO_PASSWORD
+          valueFrom: {secretKeyRef: {name: minio-credentials, key: password}}
+        - {name: MC_HOST_minio, value: "http://$(MINIO_USER):$(MINIO_PASSWORD)@minio:9000"}
+  volumes:
+    - name: postgres-credentials
+      secret: {secretName: postgres-credentials}

@@ -1,0 +1,25 @@
+image: codeberg.org/forgejo/forgejo:15.0.14-rootless # 15 is the LTS release
+# Only its psql is used, to wait for the database.
+postgresImage: pgvector/pgvector:1.0.0-pg18-trixie
+
+appName: tada
+
+# The address that Forgejo puts in links and clone URLs. Empty: the address of
+# the Service, which only works inside the cluster.
+rootUrl: ""
+ssh: {domain: "", port: 2222} # empty domain: the Service
+
+# The database must exist, owned by the user.
+database:
+  host: postgres
+  port: 5432
+  name: forgejo
+  user: forgejo
+  secretName: postgres-credentials # key: the name of the user
+
+persistence:
+  size: 10Gi
+  storageClassName: "" # empty: the default class of the cluster
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}

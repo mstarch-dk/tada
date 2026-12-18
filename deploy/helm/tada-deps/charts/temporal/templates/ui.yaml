@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ .Chart.Name }}-ui}
+  template:
+    metadata:
+      labels: {app: {{ .Chart.Name }}-ui}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: ui
+          image: {{ .Values.uiImage }}
+          env:
+            - {name: TEMPORAL_ADDRESS, value: "{{ .Chart.Name }}:7233"}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}-ui
+spec:
+  selector: {app: {{ .Chart.Name }}-ui}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

@@ -1,0 +1,13 @@
+# Placeholder: there is no staging cluster yet. It renders, so that the charts are
+# checked against it, but hosts and sizes are to be decided.
+#
+# Create these Secrets before installing; the charts only refer to them:
+#   postgres-credentials  one key per role: tada, temporal, forgejo
+
+postgres:
+  persistence: {size: 50Gi, storageClassName: hcloud-volumes}
+
+forgejo:
+  rootUrl: https://git.staging.tada.example/
+  ssh: {domain: git.staging.tada.example, port: 22}
+  persistence: {size: 50Gi, storageClassName: hcloud-volumes}

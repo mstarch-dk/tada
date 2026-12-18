@@ -1,0 +1,13 @@
+# A maintained fork: MinIO no longer publishes images of its community edition.
+image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+
+# Secret with the keys user and password. The password may not contain
+# characters that have a meaning in a URL.
+secretName: minio-credentials
+
+persistence:
+  size: 10Gi
+  storageClassName: "" # empty: the default class of the cluster
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}

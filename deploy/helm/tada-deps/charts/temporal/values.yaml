@@ -1,0 +1,15 @@
+image: temporalio/server:1.32.3
+adminToolsImage: temporalio/admin-tools:1.32.3 # keep equal to the server version
+uiImage: temporalio/ui:2.61.0
+# Only its psql is used, to wait for the databases.
+postgresImage: pgvector/pgvector:1.0.0-pg18-trixie
+
+# The databases temporal and temporal_visibility must exist, owned by the user.
+database:
+  host: postgres
+  port: 5432
+  user: temporal
+  secretName: postgres-credentials # key: the name of the user
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}

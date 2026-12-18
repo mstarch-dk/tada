@@ -1,0 +1,32 @@
+{{- define "temporal.namespaceJobSpec" -}}
+backoffLimit: 10
+template:
+  metadata:
+    labels: {app: {{ .Chart.Name }}-namespace}
+  spec:
+    restartPolicy: OnFailure
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    containers:
+      - name: namespace
+        image: {{ .Values.adminToolsImage }}
+        command: ["sh", "-c", {{ .Files.Get "files/namespace.sh" | toJson }}]
+        env:
+          - {name: TEMPORAL_ADDRESS, value: "{{ .Chart.Name }}:7233"}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+{{- end }}
+{{- $spec := include "temporal.namespaceJobSpec" . }}
+# A Job cannot be changed, so each version of it has its own name. Helm deletes
+# the previous one.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Chart.Name }}-namespace-{{ $spec | sha256sum | trunc 8 }}
+spec:
+  {{- $spec | nindent 2 }}

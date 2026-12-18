@@ -184,6 +184,25 @@ Measured on the reference machine, 2026-12-18, with the compose core profile run
 
 Installing the tools the first time took about one more minute. The idle cluster uses about 2.2 GiB of memory: 1.05 GiB for the control-plane and 0.55 to 0.6 GiB per worker.
 
+### Backing services in the cluster
+
+```bash
+make kind-deps        # install or update them, and wait until they are ready
+make kind-deps-check  # use every service from a pod in the cluster
+```
+
+This installs Postgres, Temporal, both Forgejos and MinIO in the namespace `tada`, from the Helm charts that production will use; see [deploy/helm/](../deploy/helm/README.md). Names, ports and credentials equal those of the compose stack, but the data is separate. `make dev-seed` only fills the Forgejos in compose.
+
+Nothing is published on the host. To reach a service from there, forward a port that is free:
+
+```bash
+kubectl --context kind-tada --namespace tada port-forward service/temporal-ui 18233:8080
+```
+
+To delete the services with their data, run `kubectl --context kind-tada delete namespace tada`. `make kind-down` deletes them as well.
+
+On the reference machine, 2026-12-18, the first `make kind-deps` took 49 s including the download of the images, and 26 s in an empty namespace with the images present. Repeating it takes 1 s. With the services running, the three nodes use about 3.8 GiB of memory together, as reported by `docker stats`.
+
 ### Live update in the cluster
 
 ```bash

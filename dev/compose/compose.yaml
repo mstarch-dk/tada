@@ -64,7 +64,7 @@ services:
       SQL_USER: temporal
       SQL_PASSWORD: temporal
     volumes:
-      - ./init/temporal-schema.sh:/init.sh:ro
+      - ../../deploy/helm/tada-deps/charts/temporal/files/schema.sh:/init.sh:ro
     command: ["sh", "/init.sh"]
 
   temporal:
@@ -82,7 +82,7 @@ services:
       BIND_ON_IP: 0.0.0.0
       DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamic.yaml
     volumes:
-      - ./config/temporal-dynamic.yaml:/etc/temporal/dynamic.yaml:ro
+      - ../../deploy/helm/tada-deps/charts/temporal/files/dynamic.yaml:/etc/temporal/dynamic.yaml:ro
     ports:
       - "127.0.0.1:7233:7233"
     healthcheck:
@@ -98,7 +98,7 @@ services:
     environment:
       TEMPORAL_ADDRESS: temporal:7233
     volumes:
-      - ./init/temporal-namespace.sh:/init.sh:ro
+      - ../../deploy/helm/tada-deps/charts/temporal/files/namespace.sh:/init.sh:ro
     command: ["sh", "/init.sh"]
 
   temporal-ui:
@@ -166,7 +166,7 @@ services:
       - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
-      - ./init/minio-buckets.sh:/init.sh:ro
+      - ../../deploy/helm/tada-deps/charts/minio/files/buckets.sh:/init.sh:ro
     # Not a one-shot service: `up --wait` fails when a container that no other
     # service depends on exits, even with code 0.
     post_start:
