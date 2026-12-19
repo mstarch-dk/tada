@@ -105,6 +105,9 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 | D1 | 01, GLM 5.3 | Minor | A note in the tax report says an amount was entered when nothing was | Trying cases without an entered amount | None, only in market-radar's own tests |
 | D2 | 02, GLM 5.3 | **Major: wrong figures** | The average price and first trade date are wrong after selling and buying again on the same day | Reading the patch, then running the case before and after | `test_keep_b02_rebuy` |
 | D3 | 04, GLM 5.3 | Minor | The reason shown for skipped interest suggests entering it as a withdrawal. The app counts a withdrawal as the owner's own money moving out, not as a cost, so the return would look too high. Entering it as a fee is right | Reading the patch and how the app uses the types | None |
+| D4 | 03, Claude Sonnet 5.5 | **Medium: wrong figures** | In a file with the newest trades first, two trades of one day are stored in the order of the file if the shares were already held. The average price is then wrong: 114.11 instead of 111.76 in our case. Before, such a file was refused | Running the same trades in both orders | None yet |
+| D5 | 03, Claude Sonnet 5.5 | Minor | A second export that overlaps the first can be refused wrongly: rows that are already stored count twice when the order within a day is decided | Reading the patch, then running the case | None yet |
+| D6 | 05, Claude Sonnet 5.5 | Minor | If dates contradict each other but each can be read in only one way, the preview says nothing about it. The task asks for a message | Running the case | None yet |
 
 **What D2 shows:**
 
@@ -231,3 +234,25 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Found in review | The design follows the task and the way the app treats unclear numbers, but it is large for the problem (97 lines added in the source, without the repair) |
 | Class of failure | Model: it decides small questions in very long answers. Also the harness: a cut-off answer ended a run that a "continue" might have saved |
 | Merged | No, the patch is not usable |
+
+### 03-newest-first, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-sonnet-5.5-1219-154053`, from market-radar `576986a` like GLM's second attempt, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.45, 6 min 35 s, 28 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,297 tests, ruff, mypy, layers. Two of its new tests fail without the fix |
+| Found in review | D4, D5. It said itself that it had not run all tests |
+| Merged | Open, the owner decides |
+
+### 05-us-dates, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-sonnet-5.5-1219-154731`, from market-radar `e0a20b0` like GLM's run, same settings |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.35, 4 min 4 s, 20 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,302 tests, ruff, mypy, layers. Three of its new tests fail without the fix |
+| Found in review | D6. It said itself that it had not run all tests, and that a broker format that says day first now follows the dates in the file |
+| Merged | Open, the owner decides |
