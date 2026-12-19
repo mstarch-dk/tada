@@ -43,7 +43,7 @@ Conditions 4 and 5 are needed for phase 1 only. The [minimum controls](../threat
 
 ## Alternatives considered
 
-- **Sharpquill** (C# and Vue): a good second pilot, with faster tests and stricter CI. It needs Postgres, and much of its work is migrations, login or appearance, which ADR-0006 refuses. Its history is in an archived private repository.
+- **Sharpquill** (C# and Vue): a good second pilot, with faster tests and stricter CI. It needs Postgres, and much of its work is migrations, login or appearance, which ADR-0006 refuses.
 - **games-park** (JavaScript): no tests and no CI, and games are judged by eye.
 - **tada itself:** only after protected paths are enforced (plan, section 3.6).
 

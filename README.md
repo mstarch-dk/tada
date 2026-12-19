@@ -98,3 +98,9 @@ Backlog config decisions (reviewed once the repo existed, in TASK-1.1):
 
 - `auto_commit: false`: task changes are committed together with the code they describe, so one commit shows both the work and the task status that goes with it.
 - `check_active_branches: false`: there is one developer working on `main`, so there are no other branches whose task state needs merging. Revisit this when work runs in parallel on several branches or worktrees, because then task IDs and statuses can diverge between branches.
+
+## Licence
+
+No licence has been chosen yet, so all rights are reserved. Parts made by others keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Report a vulnerability as described in [SECURITY.md](SECURITY.md).
