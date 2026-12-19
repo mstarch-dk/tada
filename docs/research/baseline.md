@@ -216,3 +216,28 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Pull request | [market-radar 63](https://github.com/mstarch-dk/market-radar/pull/63): the agent's patch unchanged in the first commit, the corrections in the second |
 | Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
 | Merged, review minutes, time to merge | Open |
+
+## Mistral 5 Flash (TASK-8)
+
+A separate comparison, which does not count for the baseline or for tada's success criteria.
+
+**State: the runner is tested with a stand-in for Mistral. Nothing has been sent to Mistral yet.**
+
+| | |
+| --- | --- |
+| **Question** | Is Mistral 5 Flash a better choice than GLM 5.3 on Hetzner, and how close is it to Claude Sonnet 5.5? |
+| **Model** | `mistral-5-flash`, public preview of 2026-12-17. It can change during the test |
+| **Tasks** | First the trial of ADR-0003, three runs. If it passes, 01, 02, 03, 05, 07 and 08, each from the commit of the run with GLM |
+| **Settings** | As for GLM now: thinking level `high`, 32,000 tokens per answer, 60 minutes, 200 steps. €1 per run |
+| **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
+| **Key** | Not made yet. To be made only for this test, with a limit of €10 that does not reset |
+
+**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Mistral is not an approved provider of tada ([ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
+
+**What to keep in mind when reading the results:**
+
+- One run per task shows only large differences.
+- Only GLM's runs from the second attempt at 03 on have the same settings. The earlier ones had `max` and 16,384 tokens.
+- Report 02 separately, as for Claude: it was added after GLM failed on it.
+- Mistral may learn from these tasks. Do not use them to evaluate its later models.
+- With the token counts of GLM's first five runs, Mistral would have cost €0.72 instead of €4.39. Mistral may need more or fewer tokens, so this is not a forecast.

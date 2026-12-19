@@ -1,0 +1,66 @@
+---
+id: TASK-8
+title: Compare Mistral 5 Flash on the baseline tasks
+status: In Progress
+assignee:
+  - '@claude'
+created_date: '2026-12-19T13:54:00Z'
+updated_date: '2026-12-19T13:59:00Z'
+labels:
+  - phase-0.5
+dependencies:
+  - TASK-6
+references:
+  - docs/research/baseline.md
+  - docs/adr/0003-run-agents-with-the-openhands-agent-server.md
+  - >-
+    docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md
+priority: medium
+type: spike
+ordinal: 37000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The owner wants to know whether Mistral 5 Flash is a better coding agent than GLM 5.3 on Hetzner, and how it compares with Claude. In TASK-6, GLM 5.3 gave up one of its first four tasks and made a major regression in another, and the few independent benchmarks of Mistral 5 Flash do not cover OpenHands.
+
+It is separate from TASK-6 because the success criteria of tada must not wait for Mistral.
+
+Context:
+- Mistral 5 Flash is a public preview. Its terms let Mistral train on everything sent to preview models, whatever the opt-out or retention setting. The owner accepted this on 2026-12-19, only for market-radar, which is public, and the go-stockroom fixture.
+- Mistral is not an approved provider of tada (ADR-0004), and this test does not make it one.
+- Mistral's API does not accept the request format that the baseline proxy uses. The route for Mistral inside OpenHands removes earlier thinking, which Mistral says to send back.
+- Runs cost money: ask the owner before the trial, and again before the six tasks.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Mistral runs use the same agent, settings, limits and checks as GLM 5.3 and Claude, and tests without cost show that tool calls, thinking, usage and cut-off answers survive the translation in both directions
+- [ ] #2 The proxy refuses content that it cannot translate, instead of dropping it
+- [ ] #3 The key is made only for this test, with a spending limit at Mistral. The limit is recorded, and the key is revoked at the end
+- [ ] #4 The terms of Mistral and the exception of the owner are recorded, with the repositories it covers
+- [ ] #5 The trial of ADR-0003 is run three times with Mistral 5 Flash and its result is recorded. If it fails, no task of market-radar is run
+- [ ] #6 Tasks 01, 02, 03, 05, 07 and 08 are run from the same commits as the runs with GLM 5.3, and checked with the hidden tests
+- [ ] #7 A report compares the three models on tests, defects found in review, cost and duration, and says what so few runs cannot show
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Approved by the owner on 2026-12-19.
+
+1. Translate between Anthropic's Messages format and Mistral's chat completions in the proxy of dev/baseline, so that OpenHands and the checks of requests stay the same for every model.
+2. Test without cost: both directions, and a run of OpenHands against a stand-in for Mistral that refuses requests without the earlier thinking.
+3. Record the terms, the exception and the key in docs/research.
+4. Owner: make a key with a limit of 10 euros that does not reset. Ask before the trial.
+5. Trial of ADR-0003, three runs with a limit of 1 euro each. Stop if it fails.
+6. Ask again, then run the six tasks from the commits of GLM's runs, 1 euro each. 05, 07 and 08 wait for GLM. Nothing is pushed or merged.
+7. Compare and report. Revoke the key.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19: the proxy of dev/baseline translates to and from Mistral's format. Tested without cost: OpenHands 1.73.1 works against a stand-in for Mistral, sends earlier thinking back on every step, and no request was rejected. Nothing has been sent to Mistral itself, so its real behaviour is still open, for example whether it accepts text from the user directly after the result of a tool. Terms and the exception are in docs/research. The branch starts from task-6-baseline, which is not merged yet. Waiting for the owner: a key with a limit of 10 euros, and the go-ahead for the trial.
+<!-- SECTION:NOTES:END -->

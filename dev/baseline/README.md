@@ -12,7 +12,7 @@ Make a key only for the baseline, with a spending limit at the provider. Put it 
 mkdir -p ~/.config/tada-baseline && (umask 077; read -rs key && printf '%s\n' "$key" > ~/.config/tada-baseline/hetzner.key)
 ```
 
-For the Claude runs, do the same with `anthropic.key`.
+For the Claude runs, do the same with `anthropic.key`, and for the Mistral runs (TASK-8) with `mistral.key`. Mistral may train on everything that it gets from these runs, so use it only for the repositories named in [baseline.md](../../docs/research/baseline.md#mistral-5-flash-task-8).
 
 ## Commands
 
@@ -40,7 +40,7 @@ flowchart LR
     P["Proxy<br/>holds the key"]
   end
   A -- "run token" --> P
-  P -- "key" --> M["Hetzner or Anthropic"]
+  P -- "key" --> M["Hetzner, Anthropic or Mistral"]
   A -- "patch" --> C["Check on the host"] --> R["Person reads the patch"]
 ```
 
@@ -48,6 +48,12 @@ flowchart LR
 2. The agent works in a container without internet, DNS, GitHub access, mounts or the provider key. It can only reach the proxy.
 3. The proxy passes on requests for one model. It refuses tools that run at the provider, such as web search, and records tokens and cost. At the limit it refuses all further requests, so a run can exceed its limit by one request.
 4. The patch is applied to a clean clone. It is refused if it changes `.github/`, `.claude/`, `.mcp.json`, `AGENTS.md` or `CLAUDE.md`, or adds a link or submodule.
+
+## Mistral
+
+Mistral has no endpoint in Anthropic's format, so the proxy translates requests and answers ([mistral.go](mistral.go)). OpenHands does not notice, and has the same settings as with the other models. The proxy refuses what it cannot translate, such as images, with status 400.
+
+OpenHands could also talk to Mistral itself. But its LiteLLM 1.108.3 [removes the earlier thinking](https://github.com/BerriAI/litellm/blob/v1.108.3/litellm/llms/mistral/chat/transformation.py), which Mistral [says to send back](https://docs.mistral.ai/inference/conversations/reasoning). `make baseline-test` checks with a stand-in that it arrives.
 
 ## Results
 
