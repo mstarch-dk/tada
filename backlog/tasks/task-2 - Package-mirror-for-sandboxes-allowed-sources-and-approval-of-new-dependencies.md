@@ -4,8 +4,10 @@ title: 'Package mirror for sandboxes: allowed sources and approval of new depend
 status: To Do
 assignee: []
 created_date: '2026-12-18T13:21:00Z'
+updated_date: '2026-12-19T20:42:00Z'
 labels:
   - security
+milestone: m-1
 dependencies:
   - TASK-1.15
 references:

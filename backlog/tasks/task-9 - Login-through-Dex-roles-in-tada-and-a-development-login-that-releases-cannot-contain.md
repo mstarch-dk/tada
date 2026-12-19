@@ -6,10 +6,13 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:11:00Z'
+updated_date: '2026-12-19T20:42:00Z'
 labels:
   - phase-1
   - security
-dependencies: []
+milestone: m-1
+dependencies:
+  - TASK-12.2
 references:
   - docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md
   - docs/threat-model.md

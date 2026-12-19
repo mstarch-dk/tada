@@ -4,10 +4,12 @@ title: Record merges and reverts of promoted changes
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-19T20:36:00Z'
+updated_date: '2026-12-19T20:42:00Z'
 labels:
   - phase-1
-dependencies: []
+milestone: m-1
+dependencies:
+  - TASK-12.12
 references:
   - docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md
 priority: medium
