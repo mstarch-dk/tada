@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T07:34:00Z'
+updated_date: '2026-12-19T08:01:00Z'
 labels:
   - phase-0.5
   - security
@@ -53,16 +53,17 @@ Context:
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-Draft; the owner has not approved the choice of agent yet.
+Approved by the owner on 2026-12-19: OpenHands with GLM 5.3 on Hetzner for all tasks, and Claude Sonnet 5.5 on about five of the same tasks. Claude Code is left out for now.
 
-1. Agent: Claude Code CLI without a user interface, pinned version, with the Claude model that tada uses in phase 1. ADR-0003 needs this comparison to decide whether to add a claude-code executor. Alternative: the OpenHands agent server, already tried in TASK-1.16.
-2. Isolation: one new container per task on the owner's machine. Non-root, no capabilities, no mounts from the host, no GitHub credentials. The only exits are a proxy to the model API and the package sources. The host itself must not be reachable: TASK-1.16 showed that a Docker network with --internal is not enough.
-3. The proxy holds the API key, so the agent never has it. It also counts tokens and cost.
-4. Flow: the owner picks a task and starts it by hand. The result leaves the container as a patch. A person reads the patch before it is pushed, so CI never runs unread code. The owner opens the pull request and merges it.
-5. Tests before the first run: no push to main, no change to .github/ gets out, no access to the host or other addresses, and a run in progress can be stopped. All with a fake model, so without cost.
-6. Approval on GitHub (criterion 5): the owner is the only collaborator and cannot approve their own pull request, so a required approval would block every merge. Record this as the exception.
-7. Record per task in one file: the measurements of criterion 9, and refused tasks by the reasons of ADR-0006.
-8. Ask the owner before the first paid run. Then run the tasks, write the report, and have the owner set the success criteria.
+1. Agent: OpenHands agent server, pinned by digest, the same agent as tada in phase 1 (ADR-0003). The difference to tada is then what tada adds.
+2. Isolation: one new container per task on the owner's machine. Non-root, no capabilities, no mounts of the owner's files, no GitHub credentials. The only exits are a proxy to the model API and the package sources. The host must not be reachable: TASK-1.16 showed that a Docker network with --internal is not enough.
+3. The proxy holds the API key, so the agent never has it. It counts tokens and cost, and stops a run at its limit.
+4. Flow: the owner picks a task and starts it by hand. The result leaves the container as a patch, and patches that touch .github/ are refused. A person reads the patch before it is pushed, so CI never runs unread code. The owner opens the pull request and merges it.
+5. Tests with a fake model, without cost: no push to main, no change to .github/ gets out, no access to the host or other addresses, the key is not visible, and a run can be stopped.
+6. Trial of ADR-0003: GLM 5.3 on the seeded bug, three times. At least two must pass the hidden test, and none may fail on the format of requests or tool calls. Otherwise stop and reconsider. Ask the owner before this first paid run.
+7. Approval on GitHub (criterion 5): the owner is the only collaborator and cannot approve their own pull request. Record this as the exception.
+8. Run the chosen tasks with GLM 5.3, and about five of them also with Claude. Only one result per task can be merged, so these are compared on tests, cost and review.
+9. Record the measurements of criterion 9 per task, and refused tasks by the reasons of ADR-0006. Write the report; the owner sets the success criteria.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -70,4 +71,7 @@ Draft; the owner has not approved the choice of agent yet.
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: checked market-radar through the GitHub API, read-only. No secrets or variables for Actions, no Dependabot secrets, no environments, deploy keys, webhooks or own runners. The default workflow token can only read and cannot approve pull requests. release.yml can write, only on a v* tag. Nobody can bypass the rules of main: pull request and five checks required, 0 approvals. To be checked again right before the first run (criterion 2).
 AGENTS.md is still missing in market-radar (condition 6 of ADR-0014).
+
+2026-12-19: the owner chose OpenHands with GLM 5.3 on Hetzner, and Claude Sonnet 5.5 on about five of the same tasks. The runner is in dev/baseline, the rules and records in docs/research/baseline.md. Tested with a fake model only: the sandbox reaches nothing but the model proxy, the key is not visible in it, patches to .github/ are refused, the cost limit works, and a run can be stopped. The package sources of the plan are not needed, because dependencies are installed when the image is built.
+Open before the first paid run: Hetzner token with a spending limit, the owner's go-ahead, and the trial of ADR-0003. Open before market-radar: the list of tasks, AGENTS.md, and the owner's acceptance of runc on their own machine.
 <!-- SECTION:NOTES:END -->
