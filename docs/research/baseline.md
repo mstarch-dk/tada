@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. 03 and 05 are merged with Mistral's patches. The eight patches below from 06 on are open as market-radar pull requests 67 to 74. See [Comparison of the models](#comparison-of-the-models).
+**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. All other patches of Mistral that were proposed are merged too, four of them with corrections: 03, 05, 06 to 11, 13 and 15. That makes 13 of the 16 tasks. 12, 14 and 16 have not been run. See [Comparison of the models](#comparison-of-the-models).
 
 **Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
@@ -159,6 +159,29 @@ One run per task is little evidence, so this is a pause and not a final verdict.
 - **The three have one thing in common:** the asked behaviour works, and a neighbouring case that the task or the app already promises breaks. Its summaries do not mention these cases.
 - **Size:** 11 is by far the largest patch and cost €0.40, more than a third of the total. The other eleven cost €0.03 to €0.09 each.
 - **Limits of this result:** one run per task, so it does not show how much the same task varies. The tasks were found and written by Claude, and Claude Code reviewed the patches. "Nothing to correct" means that this review found nothing.
+
+### Merged patches of Mistral 5 Flash
+
+All ten proposed pull requests were merged by the owner on 2026-12-19, and all checks on GitHub passed. 01 and 02 were not proposed, because GLM's patches were merged before.
+
+| Task | Pull request | Type | Merged, time in UTC | From start of run to merge | Mistral's lines, code / tests | Claude's lines, code / tests | Class of failure |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 03 | [64](https://github.com/mstarch-dk/market-radar/pull/64) | Bug fix | `662a8df`, 18:33 | 209 min | 13 / 31 | 47 / 30 | Model: D7 |
+| 05 | [66](https://github.com/mstarch-dk/market-radar/pull/66) | Bug fix | `9029fcb`, 18:39 | 199 min | 65 / 38 | 25 / 10 | Model: D8, minor |
+| 06 | [67](https://github.com/mstarch-dk/market-radar/pull/67) | Bug fix | `d656657`, 19:05 | 152 min | 14 / 27 | 0 / 0 | None |
+| 07 | [68](https://github.com/mstarch-dk/market-radar/pull/68) | Bug fix | `66b81bf`, 19:06 | 144 min | 8 / 25 | 0 / 0 | None |
+| 08 | [69](https://github.com/mstarch-dk/market-radar/pull/69) | Bug fix | `4e08c2b`, 19:07 | 135 min | 5 / 7 | 0 / 0 | None |
+| 09 | [70](https://github.com/mstarch-dk/market-radar/pull/70) | Bug fix | `f8d170a`, 19:09 | 90 min | 26 / 13 | 12 / 6 | Model: D10 |
+| 10 | [71](https://github.com/mstarch-dk/market-radar/pull/71) | Bug fix | `3efc141`, 19:09 | 73 min | 16 / 25 | 0 / 0 | None |
+| 11 | [72](https://github.com/mstarch-dk/market-radar/pull/72) | Small feature | `61f6441`, 19:10 | 130 min | 199 / 136 | 47 / 37 | Model: D9 |
+| 13 | [73](https://github.com/mstarch-dk/market-radar/pull/73) | Refactoring | `161af8d`, 19:12 | 109 min | 380 / 0 | 0 / 0 | None |
+| 15 | [74](https://github.com/mstarch-dk/market-radar/pull/74) | Test addition | `c4f4d8b`, 19:30 | 84 min | 0 / 145 | 0 / 0 | None |
+
+- **Lines** are added plus removed, without documentation and generated code. No person edited code: the corrections were written by Claude Code and approved by the owner.
+- **Review minutes:** about 5 for each pull request, 50 in total, as the owner said. The owner relied on the analysis by Claude Code, whose own time and cost were not measured.
+- **The time to merge says little about the model.** Most of it is review by Claude Code, waiting for test suites, and waiting for each other.
+- **Reverted:** none so far. Check again on 2027-01-18, after 30 days.
+- 66 replaces 65, which GitHub closed when the branch below it was deleted.
 
 ## Findings about the setup
 

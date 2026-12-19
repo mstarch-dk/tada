@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T19:02:00Z'
+updated_date: '2026-12-19T19:31:00Z'
 labels:
   - phase-0.5
   - security
@@ -169,4 +169,7 @@ Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/
 2026-12-19: the owner approved Mistral as a provider of tada for private code too, at the levels standard and eu. ADR-0017 is accepted and renamed. At eu only through api.eu.mistral.ai. Not checked yet: whether that endpoint has Mistral 5 Flash.
 
 2026-12-19: 66 (task 05) is merged. Opened market-radar 67 to 74 for tasks 06, 07, 08, 09, 10, 11, 13 and 15, each directly to main, with Mistral's patch unchanged in the first commit. Claude corrected D10 (70) and D9 (72). All of them together with 66 pass all tests locally; the owner stopped the separate full runs per branch, so 07, 08, 10, 13 and 15 had none on their own branch. Still open: review minutes of the owner for 03, 05 and 67 to 74.
+
+2026-12-19: market-radar 64 and 66 to 74 are merged, the last at 19:30 UTC. The main branch is identical to the combination that passed all tests locally. Review: about 5 minutes for each of the ten, 50 in total. 13 of 16 tasks are merged; 12, 14 and 16 have not been run.
+Still needed for TASK-6: the owner decides about 12, 14 and 16 and sets the success criteria, the owner revokes the keys, a check for reverts on 2027-01-18.
 <!-- SECTION:NOTES:END -->
