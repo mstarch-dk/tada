@@ -9,6 +9,9 @@ spec:
   template:
     metadata:
       labels: {app: orchestrator-worker}
+      {{- with .Values.forgejo.tokenVersion }}
+      annotations: {tada/forgejo-token-version: {{ . | quote }}}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

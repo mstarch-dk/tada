@@ -18,3 +18,4 @@ objectStorage:
 forgejo:
   url: http://forgejo:3000
   tokenSecret: forgejo-bot # key: token
+  tokenVersion: "" # changes when the token does, which gives new pods; empty: no restart
