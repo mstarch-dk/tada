@@ -116,3 +116,16 @@ The limits, tokens and cost of each run are in its `result.json`, on the owner's
 | Review minutes | Open, the owner has the number |
 
 Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 together). Cache reads were 57 % of the cost, output 38 %.
+
+### 02-edit-same-day, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `02-edit-same-day-glm-5.3-1219-114344`, from market-radar `8954371` |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | €0.92, 17 minutes, 76 calls, none cut off |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's new test fails without the fix |
+| Found in review | **A regression that no test catches.** The fix counts every day's purchases before its sales, for all positions and not only for the check of an edit. Buy 10 at 100, then on a later day sell 10 at 150 and buy 10 at 200: the average price of the holding changes from 200 to 150 and its first trade from the day of the repurchase to the first purchase. The tax report keeps the stored order, so the two disagree. The agent's summary says "no number moved" |
+| Done without being asked | Changelog, guide, data conventions, all tests and linters |
+| Class of failure | Model: the fix is too broad, and a claim in the summary is wrong |
+| Merged, edits after the run, review minutes, time to merge | Open |
