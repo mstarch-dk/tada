@@ -4,7 +4,7 @@ What an existing agent achieves on market-radar without tada (Think, Architect, 
 
 **State on 2026-12-19:** tasks 01 to 05 have been run with GLM 5.3, and some of them with Claude Sonnet 5.5 and Mistral 5 Flash. 01, 02 and 04 are merged in market-radar, with corrections. See [Comparison of the models](#comparison-of-the-models).
 
-**Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on more tasks, and Claude reviews the results. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
+**Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
 ## What we want to learn
 
@@ -122,7 +122,7 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 
 ## Comparison of the models
 
-State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs belong to TASK-8 and do not count for the baseline. Mistral's column also needs the [exception about training](#mistral-5-flash-task-8).
+State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs were made in TASK-8, and count for the baseline since the owner's decision of the same day. Mistral's column also needs the [exception about training](#mistral-5-flash-task-8).
 
 | | Mistral 5 Flash | GLM 5.3 | Claude Sonnet 5.5 |
 | --- | --- | --- | --- |
@@ -282,7 +282,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 ## Mistral 5 Flash (TASK-8)
 
-A separate comparison, which does not count for the baseline or for tada's success criteria. The owner made it the focus of the next runs on 2026-12-19; whether it then counts for the baseline is still open.
+Started as a separate comparison. On 2026-12-19 the owner made Mistral 5 Flash the focus of the next runs, and decided that its runs count for the baseline.
 
 **State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 are open.
 
@@ -295,7 +295,7 @@ A separate comparison, which does not count for the baseline or for tada's succe
 | **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
 | **Key** | Made by the owner on 2026-12-19. The owner reported a spending cap of **€30** at Mistral on the same day, instead of the planned €10. Whether it covers only this key, and whether it resets, is not recorded |
 
-**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Mistral is not an approved provider of tada ([ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
+**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. The owner wants Mistral as an approved provider of tada; [ADR-0017](../adr/0017-approve-mistral-and-add-a-data-level-for-public-code.md) proposes this for public code.
 
 **What to keep in mind when reading the results:**
 

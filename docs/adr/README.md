@@ -22,6 +22,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0014](0014-market-radar-is-the-pilot-repository.md) | market-radar is the pilot repository | Accepted |
 | [0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md) | Use agentgateway with a tada policy service for MCP tools | Accepted |
 | [0016](0016-protected-paths-and-dogfooding-rules.md) | Protected paths and dogfooding rules | Accepted |
+| [0017](0017-approve-mistral-and-add-a-data-level-for-public-code.md) | Approve Mistral and add a data level for public code | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

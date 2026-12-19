@@ -90,7 +90,7 @@ Gemini CLI was replaced by Antigravity CLI for unpaid users in June 2026. Its te
 
 ## Mistral
 
-Not an approved provider. Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
+Approval for public code is proposed in [ADR-0017](../adr/0017-approve-mistral-and-add-a-data-level-for-public-code.md). Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
 
 | Topic | What it says |
 | --- | --- |

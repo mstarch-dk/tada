@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T16:02:00Z'
+updated_date: '2026-12-19T16:37:00Z'
 labels:
   - phase-0.5
   - security
@@ -156,4 +156,7 @@ How to run and review:
 - Push nothing to market-radar before the owner has decided. Pull requests: the agent's patch unchanged as the first commit, corrections as the second.
 
 Left over: task 01 has no changelog entry, and market-radar's guide still says that carried amounts count from the first year of the account. At the end: the owner revokes the Hetzner, Anthropic and Mistral keys, and compares the costs with the providers' own figures. The tada branch task-6-baseline is not pushed. It contains main up to ceec283.
+
+2026-12-19, decisions of the owner after the handover: Mistral 5 Flash runs five to eight more tasks, depending on how many fail, to measure how stable it is. Its runs count for the baseline. Reviewed by Claude means as until now: Claude Code in the session. For 03 and 05, Mistral's patches go to market-radar, with Claude's corrections as a separate commit that names the discrepancy. Mistral should be an approved provider of tada: ADR-0017 proposes it for public code only, because Mistral may train on what a preview model gets. The owner has not accepted ADR-0017 yet.
+06, 07, 08, 11 and 13 started with Mistral from e0a20b0, up to 1 euro each: three bugs, a feature and a refactoring. If results are mixed, 09, 10 and 15 follow.
 <!-- SECTION:NOTES:END -->
