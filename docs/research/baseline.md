@@ -103,6 +103,7 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 | --- | --- | --- | --- | --- | --- |
 | D1 | 01, GLM 5.3 | Minor | A note in the tax report says an amount was entered when nothing was | Trying cases without an entered amount | None, only in market-radar's own tests |
 | D2 | 02, GLM 5.3 | **Major: wrong figures** | The average price and first trade date are wrong after selling and buying again on the same day | Reading the patch, then running the case before and after | `test_keep_b02_rebuy` |
+| D3 | 04, GLM 5.3 | Minor | The reason shown for skipped interest suggests entering it as a withdrawal. The app counts a withdrawal as the owner's own money moving out, not as a cost, so the return would look too high. Entering it as a fee is right | Reading the patch and how the app uses the types | None |
 
 **What D2 shows:**
 
@@ -117,6 +118,7 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 
 - **A thinking model needs its own settings.** The defaults of OpenHands for unknown models (16,384 tokens per answer, no thinking level) cost GLM 5.3 one run and part of another.
 - **Settings can be dropped without an error.** OpenHands did not send the thinking level, and Hetzner lowers a token limit that is too high. Check what arrives at the provider.
+- **GLM 5.3 can talk itself to a stop.** In run 04 its last answer was 48,000 characters of text that repeated "final message, emit, go, stop" and listed the steps still to do, without calling a tool. OpenHands took it for the end of the work. The fix was there, the documentation and the last checks were not. In the second attempt at 03 the thinking also came as normal text.
 - **"Finished" is not a result.** OpenHands reported `finished` for a run whose last answer was cut off and that changed no file. tada must check for a patch, and treat a cut-off last answer as a failure.
 - **The review minutes do not show the work of the review.** The owner is not a Python developer and relied on the analysis by Claude Code, which tested the patches, found D1 and D2, and wrote the corrections. Its time and cost were not measured. Without it, D2 would probably have been merged, because all tests passed. So do not read "5 minutes" as the cost of reviewing an agent's patch.
 - **The reviewer is not independent in the comparison.** Claude Code reviews the patches of GLM and also those of Claude Sonnet. Use the same checks for both, and count the results of the tests separately from the findings in review.
@@ -198,3 +200,17 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Merged | No. The owner gave up task 03 for GLM on 2026-12-19, after two failed attempts. The bug is still open. Sonnet gets the task from `576986a` |
 
 With `high`, the run cost less than half of the first attempt, but the thinking was still long. One answer cannot be longer at Hetzner (300 seconds per request).
+
+### 04-negative-interest, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `04-negative-interest-glm-5.3-1219-140608`, from market-radar `576986a`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The agent, but not by choice: its last answer announced the next steps without taking them |
+| Cost, duration, calls | €0.86, 11 minutes, 79 calls, none cut off. One call failed because the connection was reset |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's 2 new tests fail without the fix |
+| Behaviour | Negative interest, dividends and deposits are skipped with a reason. Withdrawals work as before, with or without a minus. Compared before and after for every cash type |
+| Found in review | D3. Also code for fees that an import never reaches |
+| Not done | Changelog, guide, all tests and linters |
+| Class of failure | Model: ended early, and one misleading text. The fix itself is right |
+| Merged, edits after the run, review minutes, time to merge | Open |
