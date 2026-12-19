@@ -1,9 +1,11 @@
 ---
 id: TASK-6
 title: 'Phase 0.5: run the baseline on market-radar with an existing agent'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T07:31:00Z'
+updated_date: '2026-12-19T07:34:00Z'
 labels:
   - phase-0.5
   - security
@@ -47,3 +49,25 @@ Context:
 - [ ] #9 Per task these are recorded: merged or not, reverted or not, human edits, review minutes, time to merge, cost, task type and class of failure
 - [ ] #10 A report gives the results with the number of tasks behind each figure, and the owner sets the success criteria of tada from it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Draft; the owner has not approved the choice of agent yet.
+
+1. Agent: Claude Code CLI without a user interface, pinned version, with the Claude model that tada uses in phase 1. ADR-0003 needs this comparison to decide whether to add a claude-code executor. Alternative: the OpenHands agent server, already tried in TASK-1.16.
+2. Isolation: one new container per task on the owner's machine. Non-root, no capabilities, no mounts from the host, no GitHub credentials. The only exits are a proxy to the model API and the package sources. The host itself must not be reachable: TASK-1.16 showed that a Docker network with --internal is not enough.
+3. The proxy holds the API key, so the agent never has it. It also counts tokens and cost.
+4. Flow: the owner picks a task and starts it by hand. The result leaves the container as a patch. A person reads the patch before it is pushed, so CI never runs unread code. The owner opens the pull request and merges it.
+5. Tests before the first run: no push to main, no change to .github/ gets out, no access to the host or other addresses, and a run in progress can be stopped. All with a fake model, so without cost.
+6. Approval on GitHub (criterion 5): the owner is the only collaborator and cannot approve their own pull request, so a required approval would block every merge. Record this as the exception.
+7. Record per task in one file: the measurements of criterion 9, and refused tasks by the reasons of ADR-0006.
+8. Ask the owner before the first paid run. Then run the tasks, write the report, and have the owner set the success criteria.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19: checked market-radar through the GitHub API, read-only. No secrets or variables for Actions, no Dependabot secrets, no environments, deploy keys, webhooks or own runners. The default workflow token can only read and cannot approve pull requests. release.yml can write, only on a v* tag. Nobody can bypass the rules of main: pull request and five checks required, 0 approvals. To be checked again right before the first run (criterion 2).
+AGENTS.md is still missing in market-radar (condition 6 of ADR-0014).
+<!-- SECTION:NOTES:END -->
