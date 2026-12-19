@@ -20,7 +20,7 @@ For the Claude runs, do the same with `anthropic.key`.
 | --- | --- |
 | `make baseline-test` | Test the isolation, the limits and stopping, with a fake model. Costs nothing |
 | `dev/baseline/trial.sh` | The trial of ADR-0003: GLM 5.3 fixes a seeded bug three times. **Costs money**, at most about €1 per run |
-| `go run ./dev/baseline run ...` | One task. **Costs money**, up to `-limit` (1.20 by default) |
+| `go run ./dev/baseline run ...` | One task. **Costs money**, up to `-limit` (3 by default) |
 | `go run ./dev/baseline stop [run]` | Stop one run, or all of them |
 
 A run on market-radar:
