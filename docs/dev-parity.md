@@ -9,7 +9,7 @@ A green local run is not proof that something works in production. This document
 | T2 | kind | `make kind-up`, `make kind-test`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-So far, T1 and T2 test only the hello path: one request, one workflow, one activity that uses Postgres, MinIO and Forgejo. There are no sandboxes, agents, model calls or GitHub integration yet. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. There are no sandboxes, agents, model calls or GitHub integration yet. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -46,6 +46,7 @@ So far, T1 and T2 test only the hello path: one request, one workflow, one activ
 | A request leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
 | Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
 | The stack starts from a clean checkout | Upgrades of existing data |
+| Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
 | *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production. The planned proxy only approximates the allowlist |

@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -58,6 +58,9 @@ dev-seed: ## Give both Forgejos their users, tokens, repositories and webhooks
 dev-seed-check: ## Check that both Forgejos are in the freshly seeded state
 	@dev/seed/check.sh
 
+dev-protected-paths: ## Show that an agent's token cannot change a protected path, on the seeded Forgejos
+	@dev/seed/protected-paths-test.sh
+
 dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs SERVICE=temporal
 	@$(COMPOSE) --profile '*' logs --follow --tail 100 $(SERVICE)
 
@@ -70,6 +73,7 @@ dev-app-up: dev-up ## Start tada's own services too, with hot reload; seeds and 
 
 dev-e2e: dev-app-up ## Run the end-to-end test against compose; starts what is not running
 	@dev/e2e/run.sh
+	@dev/seed/protected-paths-test.sh
 
 KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
 
