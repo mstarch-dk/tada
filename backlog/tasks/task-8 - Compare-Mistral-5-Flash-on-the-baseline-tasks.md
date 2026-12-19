@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T13:59:00Z'
+updated_date: '2026-12-19T14:09:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -63,4 +63,6 @@ Approved by the owner on 2026-12-19.
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: the proxy of dev/baseline translates to and from Mistral's format. Tested without cost: OpenHands 1.73.1 works against a stand-in for Mistral, sends earlier thinking back on every step, and no request was rejected. Nothing has been sent to Mistral itself, so its real behaviour is still open, for example whether it accepts text from the user directly after the result of a tool. Terms and the exception are in docs/research. The branch starts from task-6-baseline, which is not merged yet. Waiting for the owner: a key with a limit of 10 euros, and the go-ahead for the trial.
+
+2026-12-19: the owner made a key and approved the trial. The first run ended at its first request: Mistral answered 403, the model is not available in the subscription tier (code 1910). No cost, and not counted as a trial run. Waiting for the owner to get access to the model at Mistral.
 <!-- SECTION:NOTES:END -->

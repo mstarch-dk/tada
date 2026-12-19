@@ -221,7 +221,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 A separate comparison, which does not count for the baseline or for tada's success criteria.
 
-**State: the runner is tested with a stand-in for Mistral. Nothing has been sent to Mistral yet.**
+**State: waiting for access to the model.** The runner is tested with a stand-in for Mistral. The first trial run on 2026-12-19 ended at its first request: Mistral refused it with status 403, "This model is not available in your subscription tier" (code 1910). It cost nothing and does not count as one of the three runs. The list of models for the key has no Mistral 5 model. Mistral's documentation does not say which tier is needed.
 
 | | |
 | --- | --- |
@@ -230,7 +230,7 @@ A separate comparison, which does not count for the baseline or for tada's succe
 | **Tasks** | First the trial of ADR-0003, three runs. If it passes, 01, 02, 03, 05, 07 and 08, each from the commit of the run with GLM |
 | **Settings** | As for GLM now: thinking level `high`, 32,000 tokens per answer, 60 minutes, 200 steps. €1 per run |
 | **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
-| **Key** | Not made yet. To be made only for this test, with a limit of €10 that does not reset |
+| **Key** | Made by the owner on 2026-12-19. It should be only for this test, with a limit of €10 that does not reset; the owner has not confirmed the limit yet |
 
 **Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Mistral is not an approved provider of tada ([ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
 
