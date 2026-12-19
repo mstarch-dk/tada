@@ -94,3 +94,21 @@ Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. T
 | Class of failure: model, agent, task text, environment, or none | Whoever examines the run |
 
 No runs on market-radar yet.
+
+## Results
+
+The limits, tokens and cost of each run are in its `result.json`, on the owner's machine.
+
+### 01-carried-loss, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `01-carried-loss-glm-5.3-1219-101521`, from market-radar `1df9145` |
+| Stopped by | Cost limit (€1.20), after the fix and its tests were written, while the agent checked how the web page shows notes |
+| Cost, duration, calls | €1.21, 27 minutes, 71 calls |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's 2 new tests fail without the fix |
+| Found in review | A person without trades and without an entered amount now gets the note "no trade in 2026: what is carried into 2026 is counted as entered", which is false. The figures are right |
+| Not done | The agent did not run all tests or the linters, and wrote no summary |
+| Merged, human edits, review minutes, time to merge | Open |
+
+Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 together). Cache reads were 57 % of the cost, output 38 %.

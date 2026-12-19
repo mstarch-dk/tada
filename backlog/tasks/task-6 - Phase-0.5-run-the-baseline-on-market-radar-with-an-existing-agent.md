@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T09:23:00Z'
+updated_date: '2026-12-19T10:00:00Z'
 labels:
   - phase-0.5
   - security
@@ -86,4 +86,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: AGENTS.md is proposed in https://github.com/mstarch-dk/market-radar/pull/60. Task 01 starts after the owner has merged it.
 
 2026-12-19: the owner raised the limit per run to 3 euros. Task 01 was already running with 1.20 and keeps it.
+
+2026-12-19: task 01 ran with GLM 5.3. It stopped at the cost limit (1.21 euros, 27 minutes) but left a complete fix: hidden tests and all checks of the repository pass. Review found one wrong note in the tax report. Waiting for the owner's review; nothing is pushed to market-radar.
 <!-- SECTION:NOTES:END -->

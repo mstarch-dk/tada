@@ -59,3 +59,7 @@ In `~/tada-baseline/runs/<run>/`, outside the repository:
 | `patch.diff` | The change. Named `patch.refused` if it must not be used |
 | `calls.jsonl` | Every model call, recorded by the proxy |
 | `events.json` | What the agent did. The agent could change this, so it is not evidence |
+
+## Check a patch
+
+`dev/baseline/check.sh <run directory> [hidden tests]` applies the patch of a market-radar run in a container without internet and runs the repository's checks, and the hidden tests if you name them (such as `b01`). The output is also saved as `check.log` in the run directory.
