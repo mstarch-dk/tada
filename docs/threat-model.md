@@ -504,7 +504,7 @@ Everything that is undecided, with the task that settles it.
 | O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | Choice of pilot | TASK-1.27 |
 | O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
 | O10 | Whether an adopted runtime keeps these boundaries | Runtime decision | TASK-1.18 |
-| O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-1.28, criterion 6 |
+| O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-6, criteria 1 to 6 |
 | O12 | Bringing the minimum controls and the additions to plan v3 into the plan and the phase 1 tasks | End of phase 0 | TASK-1.28, criteria 5 and 6 |
 
 ## Keeping this document current

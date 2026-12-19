@@ -22,7 +22,7 @@ Three repositories of the owner were measured: [pilot-candidates.md](../research
 | # | Condition | State on 2026-12-18 |
 | --- | --- | --- |
 | 1 | The tests pass on today's date | Met: [pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) is merged. Before it, they failed on most days |
-| 2 | Tests that fail in 2027 are fixed, or recorded as known failures | Fixed on a branch in market-radar, not merged yet. The owner decided to assume the tax rules of 2026 for 2027. 2028 will need the same |
+| 2 | Tests that fail in 2027 are fixed, or recorded as known failures | Met: [pull request 59](https://github.com/mstarch-dk/market-radar/pull/59) is merged. The owner decided to assume the tax rules of 2026 for 2027. 2028 will need the same |
 | 3 | The other conditions of ADR-0004: agreements on data processing with each provider used, and no production or customer data in the repository | Met: the secret scan is clean, and Martin Starch confirmed the rest on 2026-12-18 |
 | 4 | Tests run under gVisor | Not tested |
 | 5 | GitHub requires an approval for `main` | Not yet: a pull request and five checks are required, but no approval |
@@ -32,7 +32,7 @@ Conditions 4 and 5 are needed for phase 1 only. The [minimum controls](../threat
 
 ## Consequences
 
-- **Phase 0.5 can start** when conditions 1 to 3 and 6 are met, the baseline has its own safety rules (open item O11 of the threat model), and the owner provides an API key with a spending limit.
+- **Phase 0.5 can start** when conditions 1 to 3 and 6 are met, the baseline has its own safety rules (criteria 1 to 6 of TASK-6, from open item O11 of the threat model), and the owner provides an API key with a spending limit.
 - **An evaluation set is within reach.** 34 past changes were replayed: their tests fail before the change and pass after it. 18 can be used almost as they are. The others test names that only the solution introduced, so their checks must be rewritten.
 - **The clock must be part of a run.** Old versions only pass on their own date. The environment needs a fixed date for evaluation tasks, and the run manifest must record it.
 - **The sandbox needs** Python 3.14 with uv, Node 22 with pnpm, an init process, and packages from PyPI and npm (TASK-2). It needs no service sidecars, so the pilot does not test those.

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T07:09:00Z'
+updated_date: '2026-12-19T07:31:00Z'
 labels:
   - decision
   - pilot
@@ -55,4 +55,6 @@ AC 4: the ADR exists, but phase 0.5 cannot start yet. Open: merge pull request 5
 2026-12-18: market-radar pull request 58 is merged, so condition 1 of ADR-0014 is met.
 
 2026-12-18: the owner confirmed the data conditions of ADR-0004 (condition 3 of ADR-0014 is met) and decided that the tax rules of 2026 are assumed for 2027. That change and the fixes for tests that fail in 2027 are committed on branch tax-rules-2027 of market-radar, not merged yet. The four proposal tests that tried to reach the network failed only because of the faked clock.
+
+2026-12-19: market-radar pull request 59 is merged, so condition 2 of ADR-0014 is met. The safety rules for the baseline are criteria 1 to 6 of TASK-6. Still open for criterion 4: AGENTS.md, the list of open work and an API key with a spending limit.
 <!-- SECTION:NOTES:END -->
