@@ -118,6 +118,9 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 - **A thinking model needs its own settings.** The defaults of OpenHands for unknown models (16,384 tokens per answer, no thinking level) cost GLM 5.3 one run and part of another.
 - **Settings can be dropped without an error.** OpenHands did not send the thinking level, and Hetzner lowers a token limit that is too high. Check what arrives at the provider.
 - **"Finished" is not a result.** OpenHands reported `finished` for a run whose last answer was cut off and that changed no file. tada must check for a patch, and treat a cut-off last answer as a failure.
+- **The review minutes do not show the work of the review.** The owner is not a Python developer and relied on the analysis by Claude Code, which tested the patches, found D1 and D2, and wrote the corrections. Its time and cost were not measured. Without it, D2 would probably have been merged, because all tests passed. So do not read "5 minutes" as the cost of reviewing an agent's patch.
+- **The reviewer is not independent in the comparison.** Claude Code reviews the patches of GLM and also those of Claude Sonnet. Use the same checks for both, and count the results of the tests separately from the findings in review.
+- **For tada:** the person who approves may not know the language. The review must therefore explain the effect in terms of the product, with an example of before and after, and say what was not checked.
 
 ## Results
 
@@ -137,7 +140,7 @@ The limits, tokens and cost of each run are in its `result.json`, on the owner's
 | Edits after the run | 4 lines changed in `src/`, 22 lines of tests added. Written by Claude Code on the owner's request, not by a person |
 | Left out by the agent | Changelog entry, and the sentence in the guide about where the count starts |
 | Merged | 2026-12-19 10:43 UTC, as `8954371`, 88 minutes after the start of the run |
-| Review minutes | Open, the owner has the number |
+| Review minutes | About 5 for the owner (one figure given for 01 and 02, not clear if each or together), relying on the analysis by Claude Code |
 
 Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 together). Cache reads were 57 % of the cost, output 38 %.
 
@@ -155,7 +158,7 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Pull request | [market-radar 62](https://github.com/mstarch-dk/market-radar/pull/62): the agent's patch unchanged in the first commit, a narrower fix that replaces it in the second |
 | Edits after the run | The fix itself was replaced (`checks.py` instead of `trades.py`), the changelog and guide texts corrected, the text in the data conventions removed, one test added. Written by Claude Code on the owner's request, not by a person |
 | Merged | 2026-12-19 11:20 UTC, as `576986a`, 36 minutes after the start of the run. One smoke test on Ubuntu failed on two timing-dependent tests in `tests/test_progress.py`, which the change does not touch |
-| Review minutes | Open, the owner has the number |
+| Review minutes | About 5 for the owner (one figure given for 01 and 02, not clear if each or together), relying on the analysis by Claude Code |
 
 ### 03-newest-first, GLM 5.3, first attempt
 
