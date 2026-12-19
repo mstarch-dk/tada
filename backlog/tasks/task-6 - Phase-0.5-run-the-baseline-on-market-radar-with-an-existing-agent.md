@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T11:17:00Z'
+updated_date: '2026-12-19T11:24:00Z'
 labels:
   - phase-0.5
   - security
@@ -96,4 +96,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: task 02 ran with GLM 5.3 (0.92 euros, 17 minutes, finished by itself). All tests pass, also the hidden ones, but review found a regression: the average price is wrong after selling and buying again on the same day. Nothing is pushed; waiting for the owner's decision.
 
 2026-12-19: task 02 is in https://github.com/mstarch-dk/market-radar/pull/62 with a narrower fix that replaces the agent's. The regression is recorded as D2 under 'Defects found in review' in docs/research/baseline.md, with a guard test for comparing models.
+
+2026-12-19: the owner merged task 02 (market-radar 576986a) and added it to the comparison with Claude, which now has six tasks. Task 03 started with GLM 5.3.
 <!-- SECTION:NOTES:END -->

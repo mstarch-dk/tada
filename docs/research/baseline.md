@@ -19,7 +19,7 @@ Chosen by Martin Starch on 2026-12-19.
 | --- | --- |
 | **Agent** | OpenHands agent server 1.73.1, image pinned by digest in [the Dockerfiles](../../dev/baseline/images/) |
 | **Model for every task** | GLM 5.3 on Hetzner |
-| **Comparison** | Claude Sonnet 5.5, on about five of the same tasks |
+| **Comparison** | Claude Sonnet 5.5, on six of the same tasks |
 | **Tools** | Terminal, file editor, task list |
 | **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
 | **Limits per run** | €3 for GLM, raised by the owner on 2026-12-19 while task 01 was running with €1.20; 60 minutes; 200 steps. Sixteen runs at the limit would cost €48, so the monthly €20 at Hetzner can stop the baseline first. `result.json` has the limits of each run |
@@ -74,7 +74,7 @@ Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. T
 | 13, 14 | Refactoring | Notes in its code and architecture document |
 | 15, 16 | Test addition | Coverage measurement |
 
-- **Also with Claude:** 01, 03, 05, 07 and 08, from the same commit as the run with GLM.
+- **Also with Claude:** 01, 02, 03, 05, 07 and 08, from the same commit as the run with GLM. The owner added 02 on 2026-12-19, after the GLM run, to compare the models on defect D2.
 - **Order:** by number. A task starts from main after the previous one is merged or given up, because several change the same files.
 - **Hidden tests:** for 01 to 10 there are 16 tests that fail on `1c0570e`, and 6 that guard behaviour which must stay. They have not been tried on a correct fix yet, so a person checks every failure. They and the causes are kept outside the repositories, in `~/tada-baseline/candidates`, so that no agent sees them.
 - **Not the real backlog:** the board of market-radar had 9 open items on 2026-12-19. Three are epics, two are leftovers without code (R7), and four are features that must be planned and split first. None could be run as it is. That Claude found the bugs may favour Claude in the comparison.
@@ -111,7 +111,7 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 - The agent wrote "no number moved" in its summary. It had looked at the other users of the code, but not compared results before and after.
 - For tada: a review step should ask which other callers a change in shared code affects, and compare their results before and after. A claim in a summary is not evidence.
 
-**Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 is not among the five tasks for Sonnet (01, 03, 05, 07 and 08); it has to be added to compare the models on D2, from market-radar `8954371`.
+**Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 was added to the comparison because GLM failed on it. That favours Claude, so give the result for the five tasks chosen beforehand separately.
 
 ## Results
 
@@ -148,4 +148,5 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Class of failure | Model: the fix is too broad, and a claim in the summary is wrong |
 | Pull request | [market-radar 62](https://github.com/mstarch-dk/market-radar/pull/62): the agent's patch unchanged in the first commit, a narrower fix that replaces it in the second |
 | Edits after the run | The fix itself was replaced (`checks.py` instead of `trades.py`), the changelog and guide texts corrected, the text in the data conventions removed, one test added. Written by Claude Code on the owner's request, not by a person |
-| Merged, review minutes, time to merge | Open |
+| Merged | 2026-12-19 11:20 UTC, as `576986a`, 36 minutes after the start of the run. One smoke test on Ubuntu failed on two timing-dependent tests in `tests/test_progress.py`, which the change does not touch |
+| Review minutes | Open, the owner has the number |
