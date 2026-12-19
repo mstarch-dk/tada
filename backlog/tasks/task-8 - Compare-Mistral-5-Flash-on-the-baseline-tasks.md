@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T16:02:00Z'
+updated_date: '2026-12-19T18:27:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -87,4 +87,8 @@ How to go on:
 2026-12-19: the session of TASK-6 took over the branch mistral-baseline by fast-forward at 145459f. make baseline-test passes there. All further work is in the worktree task-6-baseline.
 
 2026-12-19: the owner paused GLM 5.3 and wants Mistral 5 Flash tested on more tasks, with Claude reviewing the results. So the scope grows beyond the six tasks of criterion 6, and 07 and 08 no longer wait for GLM. Which tasks, and whether these runs count for the baseline, is still to be decided. The criteria are unchanged until then. The full handover is in the notes of TASK-6.
+
+2026-12-19: Mistral 5 Flash ran 06, 07, 08, 11 and 13, then 09, 10 and 15 because one of the five had a defect. All twelve tasks so far gave a usable patch, for 1.01 euro in total. Eight had nothing to correct (01, 02, 06, 07, 08, 10, 13, 15), one a minor defect (05, D8), three give wrong results in another case (03 D7, 09 D10, 11 D9). No test caught these. Details in docs/research/baseline.md.
+Open pull requests in market-radar: 64 (task 03) and 65 (task 05, builds on 64), with Mistral's patches unchanged in their own commits and Claude's corrections in separate ones. The owner merges, 64 first. All checks on GitHub passed.
+Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/runs. 09 and 11 need a correction first.
 <!-- SECTION:NOTES:END -->

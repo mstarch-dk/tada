@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State on 2026-12-19:** tasks 01 to 05 have been run with GLM 5.3, and some of them with Claude Sonnet 5.5 and Mistral 5 Flash. 01, 02 and 04 are merged in market-radar, with corrections. See [Comparison of the models](#comparison-of-the-models).
+**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. 03 and 05 are open pull requests with Mistral's patches. See [Comparison of the models](#comparison-of-the-models).
 
 **Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
@@ -110,6 +110,8 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 | D6 | 05, Claude Sonnet 5.5 | Minor | If dates contradict each other but each can be read in only one way, the preview says nothing about it. The task asks for a message | Running the case | None yet |
 | D7 | 03, Mistral 5 Flash | **Major: wrong figures** | Purchases of a day are always stored before its sales. After selling everything and buying again on one day, the average price and the taxed gain are wrong, also for files that were imported correctly before | Running the same trades before and after | None yet |
 | D8 | 05, Mistral 5 Flash | Minor | A contradicting date in a row that is not imported blocks the whole import, and the reason for skipping the row is not shown | Running the case | None yet |
+| D9 | 11, Mistral 5 Flash | **Medium: wrong date** | If the calendar shows only some of the portfolios that a rule covers, it ignores sales in the others. It says "buying is allowed from 20 Dec" while `rules check` still refuses it on that day. With the default selection and the default scope the two agree | Reading the patch, then running the case | None yet |
+| D10 | 09, Mistral 5 Flash | **Medium: wrong amount** | For a sale, a fraction with three decimals is read as an amount. `0.125` was an eighth of the position and is now 125 DKK, and `0.001` is the whole position. No message. The task asks that fractions keep working | Reading the patch, then running 35 ways to write an amount before and after | None yet |
 
 **What D2 shows:**
 
@@ -130,7 +132,8 @@ State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs were 
 | 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
 | 03 | Asked behaviour works, regression (D7), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
 | 05 | Right, minor D8, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
-| 07, 08 | Not run yet | Not run yet | Not run yet |
+| 07 | Right, €0.04 | Not run | Not run |
+| 08 | Right, €0.04 | Not run | Not run |
 
 **GLM 5.3 is paused** (Martin Starch, 2026-12-19). Reasons:
 
@@ -140,6 +143,22 @@ State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs were 
 - The five tasks cost €5.77 with GLM. Mistral cost €0.30 for four of them, GLM €4.91 for the same four.
 
 One run per task is little evidence, so this is a pause and not a final verdict.
+
+### How stable is Mistral 5 Flash?
+
+**Twelve tasks, twelve usable patches, €1.01 in total.** Every patch passes the hidden tests, where the task has them, and all other checks. No run was stopped by a limit, and no answer was cut off.
+
+| Result of the review | Tasks | Number |
+| --- | --- | --- |
+| Nothing to correct | 01, 02, 06, 07, 08, 10, 13, 15 | 8 |
+| Works as asked, minor defect | 05 (D8) | 1 |
+| Works as asked, but gives wrong results in another case | 03 (D7), 09 (D10), 11 (D9) | 3 |
+| Not usable | None | 0 |
+
+- **It is stable in finishing, not in being right.** One patch in four gives wrong results somewhere, and no test catches any of them. All were found by reading the patch and running cases before and after.
+- **The three have one thing in common:** the asked behaviour works, and a neighbouring case that the task or the app already promises breaks. Its summaries do not mention these cases.
+- **Size:** 11 is by far the largest patch and cost €0.40, more than a third of the total. The other eleven cost €0.03 to €0.09 each.
+- **Limits of this result:** one run per task, so it does not show how much the same task varies. The tasks were found and written by Claude, and Claude Code reviewed the patches. "Nothing to correct" means that this review found nothing.
 
 ## Findings about the setup
 
@@ -284,7 +303,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 Started as a separate comparison. On 2026-12-19 the owner made Mistral 5 Flash the focus of the next runs, and decided that its runs count for the baseline.
 
-**State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 are open.
+**State: the trial passed, and twelve tasks have been run, on 2026-12-19.** All six tasks planned for TASK-8 are among them.
 
 | | |
 | --- | --- |
@@ -368,3 +387,37 @@ Run and checked on 2026-12-19, each from the commit and with the text of GLM's r
 **D8, minor:** if the date that contradicts the others is in a row that is not imported, such as a transfer, the whole import is still blocked, and the reason for skipping that row is no longer shown. The user must correct the file. No figure is wrong.
 
 **The same eleven cases for Mistral and Claude:** both read the dates of a column in one order. If two dates contradict each other, Mistral blocks the import with a message, as the task allows. Claude warns only about dates that can be read in two ways, so it says nothing if there is none (D6).
+
+### 06 to 11, 13 and 15, Mistral 5 Flash
+
+Run on 2026-12-19 from market-radar `e0a20b0`, with the same settings. Every run was ended by the agent. First 06, 07, 08, 11 and 13. Then 09, 10 and 15, because one of the five had a defect. Nothing was pushed.
+
+| | 06 | 07 | 08 | 09 |
+| --- | --- | --- | --- | --- |
+| Run, after the task's name and `mistral-5-flash-` | `1219-173339` | `1219-174250` | `1219-175304` | `1219-183920` |
+| Cost | €0.044 | €0.045 | €0.037 | €0.039 |
+| Calls | 27 | 28 | 23 | 27 |
+| Output tokens | 8,682 | 8,524 | 6,273 | 9,437 |
+| Duration, of which waiting for the model | 9 min, 1.3 min | 10 min, 1.2 min | 7 min, 0.7 min | 17 min, 1 min |
+| Hidden tests | 1 of 1 | 1 of 1 | 1 of 1 | 4 of 4 |
+| All tests, ruff, mypy, layers | Pass | Pass | Pass | Pass |
+| New tests fail without the fix | Yes | Yes | Yes | Yes |
+| Found in review | Nothing wrong | Nothing wrong | Nothing wrong | **D10** |
+
+| | 10 | 11 | 13 | 15 |
+| --- | --- | --- | --- | --- |
+| Run, after the task's name and `mistral-5-flash-` | `1219-185624` | `1219-180018` | `1219-182303` | `1219-190618` |
+| Cost | €0.037 | €0.397 | €0.046 | €0.070 |
+| Calls | 30 | 102 | 24 | 29 |
+| Output tokens | 12,021 | 54,097 | 24,553 | 29,877 |
+| Duration, of which waiting for the model | 10 min, 1.3 min | 23 min, 8 min | 11 min, 2 min | 15 min, 3.2 min |
+| Hidden tests | 3 of 3 | None exist | None exist | None exist |
+| All tests, ruff, mypy, layers | Pass | Pass, also the web tests and build | Pass | Pass |
+| Found in review | Nothing wrong, see below | **D9** | Nothing wrong, see below | Nothing wrong |
+
+None of the bug fixes has a changelog entry.
+
+- **10:** text in Excel cells now stays text. An ID such as `0012` was stored as `12` before. If such a file is imported again, the preview warns about the same trade instead of calling it a duplicate. It is still not stored twice, unless the stored trade was edited.
+- **11:** to make its dates testable, `rules check` now accepts a date in the future, which it refused before. The agent says so in its summary. The owner should decide whether that is wanted.
+- **13:** the old and the new function give the same result on 8,000 random reports. The comparison with a share's own history was not reached by these reports; it was only read. The split is coarse: one of the new functions still has about 100 lines and a complexity of 20, with a limit of 30.
+- **15:** statement coverage of `xray.py` rose from 92 % to 100 %. We put 17 small faults into the code: the old tests catch 3, the new ones all 17.

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T16:37:00Z'
+updated_date: '2026-12-19T18:27:00Z'
 labels:
   - phase-0.5
   - security
@@ -159,4 +159,8 @@ Left over: task 01 has no changelog entry, and market-radar's guide still says t
 
 2026-12-19, decisions of the owner after the handover: Mistral 5 Flash runs five to eight more tasks, depending on how many fail, to measure how stable it is. Its runs count for the baseline. Reviewed by Claude means as until now: Claude Code in the session. For 03 and 05, Mistral's patches go to market-radar, with Claude's corrections as a separate commit that names the discrepancy. Mistral should be an approved provider of tada: ADR-0017 proposes it for public code only, because Mistral may train on what a preview model gets. The owner has not accepted ADR-0017 yet.
 06, 07, 08, 11 and 13 started with Mistral from e0a20b0, up to 1 euro each: three bugs, a feature and a refactoring. If results are mixed, 09, 10 and 15 follow.
+
+2026-12-19: Mistral 5 Flash ran 06, 07, 08, 11 and 13, then 09, 10 and 15 because one of the five had a defect. All twelve tasks so far gave a usable patch, for 1.01 euro in total. Eight had nothing to correct (01, 02, 06, 07, 08, 10, 13, 15), one a minor defect (05, D8), three give wrong results in another case (03 D7, 09 D10, 11 D9). No test caught these. Details in docs/research/baseline.md.
+Open pull requests in market-radar: 64 (task 03) and 65 (task 05, builds on 64), with Mistral's patches unchanged in their own commits and Claude's corrections in separate ones. The owner merges, 64 first. All checks on GitHub passed.
+Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/runs. 09 and 11 need a correction first.
 <!-- SECTION:NOTES:END -->

@@ -6,7 +6,7 @@
 
 ## Context
 
-[ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) approves Anthropic and Hetzner. On 2026-12-19 Martin Starch decided that Mistral should be an approved provider too. The reason is the [baseline](../research/baseline.md#comparison-of-the-models): Mistral 5 Flash gave usable patches for the first four tasks it ran, for €0.30 in total. GLM 5.3 on Hetzner needed €4.91 for the same four, failed two of them, and is paused.
+[ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) approves Anthropic and Hetzner. On 2026-12-19 Martin Starch decided that Mistral should be an approved provider too. The reason is the [baseline](../research/baseline.md#comparison-of-the-models): Mistral 5 Flash gave a usable patch for all twelve tasks it ran, for €1.01 in total. Four of them needed a correction, and three of those gave wrong results in some case. GLM 5.3 on Hetzner needed €4.91 for four of these tasks, failed two of them, and is paused.
 
 One term stands in the way of simply adding Mistral to the list. Mistral 5 Flash is a public preview, and Mistral may train on everything sent to a preview, whatever the opt-out or the retention setting ([provider-terms.md](../research/provider-terms.md#mistral)). The level `standard` of ADR-0004 also covers private code, and its conditions say nothing about training, because neither approved provider trains on the data. With Mistral in that level, private code could end up in a model, which cannot be undone.
 
