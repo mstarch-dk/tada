@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T21:09:00Z'
+updated_date: '2026-12-19T21:11:00Z'
 labels:
   - phase-0.5
   - security
@@ -180,4 +180,6 @@ Still needed for TASK-6: the owner decides about 12, 14 and 16 and sets the succ
 2026-12-19: the owner had Mistral 5 Flash run the three tasks that were left out, 12, 14 and 16, from market-radar c4f4d8b, for 0.24 euros. All three patches are usable. 14 and 16 have nothing to correct; 12 has D11 (an earnings date that moves leaves the old event in the calendar) and D12. Score of Mistral now: 15 usable patches of 15, 4 of them with wrong results in some case, 1.25 euros. market-radar 75 (12, with a correction by Claude), 76 (14) and 77 (16) are merged, so all 16 tasks are merged. Main (432f1a4) is identical to the combination that passed all tests locally. The success criteria still rest on the first twelve tasks and were not changed. Still needed: review minutes of the owner for 75 to 77, the import of the .ics file into a real calendar, the keys revoked, and the check for reverts on 2027-01-18.
 
 2026-12-19: the fault test of task 16 (~/tada-baseline/probes/probe16.py) was stopped by the owner before it had a result.
+
+2026-12-19: review minutes of the owner for market-radar 75 to 77: about 5 each, mostly spent on the changes made after Mistral's patch. So criterion 9 now lacks only the check for reverts on 2027-01-18.
 <!-- SECTION:NOTES:END -->

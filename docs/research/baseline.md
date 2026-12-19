@@ -184,7 +184,7 @@ All thirteen proposed pull requests were merged by the owner on 2026-12-19. All 
 | 16 | [77](https://github.com/mstarch-dk/market-radar/pull/77) | Test addition | `fa08032`, 21:05 | 48 min | 0 / 97 | 0 / 0 | None |
 
 - **Lines** are added plus removed, without documentation and generated code. No person edited code: the corrections were written by Claude Code and approved by the owner.
-- **Review minutes:** about 5 for each of the first ten pull requests, 50 in total, as the owner said. Not recorded yet for 75 to 77, which were open for 5 minutes. The owner relied on the analysis by Claude Code, whose own time and cost were not measured.
+- **Review minutes:** about 5 for each of the thirteen pull requests, 65 in total, as the owner said. For 75 to 77 the owner mostly looked at what was changed after Mistral's patch, so these minutes are not a review of the patch itself. The owner relied on the analysis by Claude Code, whose own time and cost were not measured.
 - **The time to merge says little about the model.** Most of it is review by Claude Code, waiting for test suites, and waiting for each other.
 - **Reverted:** none so far. Check again on 2027-01-18, after 30 days.
 - 66 replaces 65, which GitHub closed when the branch below it was deleted.
