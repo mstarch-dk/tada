@@ -1,4 +1,4 @@
-# Starts only by hand, because one run costs 15 to 20 minutes of the GitHub plan:
+# Starts only by hand, because one run takes 15 to 20 minutes:
 #   gh workflow run e2e.yml --ref <branch>
 name: E2E
 

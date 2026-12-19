@@ -49,7 +49,7 @@ Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). Wha
 
 ## CI
 
-GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one short job, `check`, to save minutes on the free GitHub plan:
+GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one short job, `check`, to keep it quick:
 
 | Step | Fails when |
 | --- | --- |
@@ -77,7 +77,7 @@ gh workflow run e2e.yml --ref <branch>
 
 Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
 
-**The check is not enforced.** Branch protection on a private repository needs a paid GitHub plan, so GitHub does not stop a merge or push to `main` when the check fails.
+**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request with an approval, the check `check`, signed commits, no force push and no deletion. The owner can bypass all of it, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 

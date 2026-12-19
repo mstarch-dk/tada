@@ -25,7 +25,7 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 
 ## Before you open a pull request
 
-CI runs only the secret scan and the unit tests, to save GitHub minutes. Run the checks locally, on the committed state of the branch, before you open a pull request and before you push more commits to one:
+CI runs only the secret scan and the unit tests. Run the checks locally, on the committed state of the branch, before you open a pull request and before you push more commits to one:
 
 ```bash
 make test generate-check lint helm-lint

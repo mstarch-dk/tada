@@ -55,7 +55,7 @@ make dev-up   # start the backing services
 make dev-e2e  # seed, migrate, start tada's own services, and test them
 ```
 
-The repository is private, so the clone needs an SSH key that GitHub knows.
+This address needs an SSH key that GitHub knows. Without one, clone `https://github.com/mstarch-dk/tada.git`.
 
 It worked when the last command ends with `--- PASS: TestHelloPath` and `ok  	tada/dev/e2e`. The test sends a request to `api` and finds the row, the object and the branch that `orchestrator-worker` made; see [End-to-end test](#end-to-end-test). If a step fails, see [Troubleshooting](#troubleshooting).
 
