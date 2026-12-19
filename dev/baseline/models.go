@@ -7,12 +7,16 @@ type price struct {
 	Input, CacheRead, CacheWrite, CacheWrite1h, Output float64
 }
 
+// formatMistral is chat completions as Mistral has them, see mistral.go.
+const formatMistral = "mistral"
+
 // model is a route to a provider that takes requests in Anthropic's Messages
-// format.
+// format, or in the one named by Format.
 type model struct {
 	ID       string // name at the provider
 	Provider string // also the name of the key file: <provider>.key
 	Upstream string
+	Format   string // empty for Anthropic's
 	Currency string
 	Price    price
 	// Defaults, which -answer and -effort override. Empty means that the
@@ -22,8 +26,9 @@ type model struct {
 }
 
 // Prices were read on 2026-12-19 from
-// https://www.hetzner.com/ai/inference-api and
-// https://platform.claude.com/docs/en/about-claude/pricing.
+// https://www.hetzner.com/ai/inference-api,
+// https://platform.claude.com/docs/en/about-claude/pricing and
+// https://docs.mistral.ai/models/mistral-5-flash.
 // Hetzner caches by itself and has no price for writing to the cache.
 var models = map[string]model{
 	"glm-5.3": {
@@ -42,10 +47,23 @@ var models = map[string]model{
 		// our timeout of 10 minutes.
 		Answer: 32000, Effort: "high",
 	},
+	// A preview: Mistral may train on everything that it gets. Only for the
+	// repositories named in docs/research/baseline.md.
+	"mistral-5-flash": {
+		ID: "mistral-5-flash", Provider: "mistral", Upstream: "https://api.mistral.ai", Format: formatMistral, Currency: "EUR",
+		Price: price{Input: 0.1785, CacheRead: 0.0213, CacheWrite: 0.1785, CacheWrite1h: 0.1785, Output: 0.51},
+		// The same as for GLM 5.3, to compare them. Mistral would allow 256K.
+		Answer: 32000, Effort: "high",
+	},
 	// Answers from a script, for tests without cost. One token costs one unit.
 	"fake": {
 		ID: "fake-model", Provider: "fake", Upstream: "http://fake:8080", Currency: "FAKE",
 		Price: price{Input: 1e6, CacheRead: 1e6, CacheWrite: 1e6, CacheWrite1h: 1e6, Output: 1e6},
+	},
+	"fake-mistral": {
+		ID: "fake-model", Provider: "fake", Upstream: "http://fake:8080", Format: formatMistral, Currency: "FAKE",
+		Price:  price{Input: 1e6, CacheRead: 1e6, CacheWrite: 1e6, CacheWrite1h: 1e6, Output: 1e6},
+		Answer: 32000, Effort: "high",
 	},
 }
 

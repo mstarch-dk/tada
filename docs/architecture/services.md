@@ -103,7 +103,7 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
 | `env-builder` | planned | 1 | Builds and snapshots the environment of each repository | Not decided | Plan 7 |
-| `model-gateway` | planned | 1 | The only way to models: keys, budgets, recording, data level | Provider keys | ADR-0003, 0004 |
+| `model-gateway` | planned | 1 | The only way to models: keys, budgets, recording, data level | Provider keys | ADR-0003, 0004, 0017 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (TASK-4) | ADR-0015 |
 | `agent-runner` | planned | 1 | Prepares the workspace in the sandbox and follows the agent | Run tokens | ADR-0003 |

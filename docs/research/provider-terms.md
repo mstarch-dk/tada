@@ -1,6 +1,6 @@
 # Provider terms and data handling
 
-Evidence for TASK-1.21 and [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md). All pages were read on 2026-12-18, only from the providers themselves.
+Evidence for TASK-1.21 and [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md). All pages were read on 2026-12-18, those of Mistral on 2026-12-19, only from the providers themselves.
 
 **This is an engineer's reading, not legal advice.** Terms change; check the linked page before relying on a clause. Clauses marked **✓** were checked a second time against the page. The others were read once.
 
@@ -87,6 +87,24 @@ Planned for phase 3. Two different services: the Developer API ([terms](https://
 | Region ✓ | Cloud has an [`eu` endpoint](https://docs.cloud.google.com/gemini/platform/resources/data-residency) that stays within EU member states. None was found for the Developer API |
 
 Gemini CLI was replaced by Antigravity CLI for unpaid users in June 2026. Its terms were not read.
+
+## Mistral
+
+Approved for the levels `standard` and `eu` in [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md), including private code. Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
+
+| Topic | What it says |
+| --- | --- |
+| Preview models ✓ | Mistral may train on data and outputs of "Labs or Preview Models". Opt-outs, also through zero retention, do not apply: "If you do not want your data or outputs used for training, do not use Labs or Preview Models" (4.3). **Mistral 5 Flash is a [public preview](https://docs.mistral.ai/models/mistral-5-flash)** |
+| Training, other models | Only in listed cases, among them not having opted out where that is needed (4.2). The [opt-out for the API](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) is a switch in the admin panel. Its default for paid API use was not found |
+| Zero retention ✓ | On request, and Mistral can refuse it. [Not for preview models](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention) |
+| Storage by default | Not found |
+| Region | The default endpoint [does not commit to a location](https://docs.mistral.ai/inference/regional-inference). `api.eu.mistral.ai` stays in the EU and EFTA for 10 % more; the [price list](https://docs.mistral.ai/inference/pricing) has a regional price for Mistral 5 Flash, but no list of models per region was found |
+| Third parties | No access for third parties without written authorization (2.2) |
+| Outputs | The customer owns them (3.1). No general clause against competing products was found |
+| Data processing agreement | Part of the terms |
+| Spending limit | [Per key, workspace or organization](https://docs.mistral.ai/llms/admin/billing-usage/limits/llms.txt). Requests then fail with status 402 |
+
+Mistral 5 Flash does not meet the level `eu` as ADR-0004 defined it, because content may be stored. The owner accepted this and the training on 2026-12-19, in ADR-0017, which limits `eu` to the EU endpoint.
 
 ## Not examined
 

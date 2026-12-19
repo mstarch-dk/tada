@@ -138,6 +138,19 @@ func TestProtectedPathIsRefused(t *testing.T) {
 	}
 }
 
+// OpenHands must keep the thinking and send it back, although it does not know
+// the model. The fake rejects a request without it.
+func TestMistral(t *testing.T) {
+	o := setup(t, "mistral", "echo 1 > one", "cat one missing", "echo 2 > two")
+	o.Model = "fake-mistral"
+	res, dir, err := run(t.Context(), o)
+	must(t, err)
+	if res.StoppedBy != "agent" || res.Calls != 4 || res.FailedCalls != 0 || len(res.Files) != 2 || res.Usage.CacheReadTokens != 4 {
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls.jsonl"))
+		t.Errorf("unexpected result: %+v\n%s", res, calls)
+	}
+}
+
 func TestCostLimit(t *testing.T) {
 	o := setup(t, "limit", "echo 1 > one", "echo 2 > two", "echo 3 > three", "echo 4 > four")
 	o.Limit = 3
