@@ -3,7 +3,7 @@
 ## Context
 You want a platform that manages, orchestrates, reviews, monitors, improves and adapts autonomous AI agents. The agents design, build, test, improve and bug-fix software. It runs as Kubernetes services on Hetzner, uses Postgres for its data model, and has a UI and telemetry. It connects to the frontier models (Anthropic, OpenAI, Google) and to GitHub. Agent work moves up through layers of git repositories, and only work that passes every gate reaches the product repos. Agent types and pipelines are declared as definitions you can extend.
 
-`/home/mstarch/tada` is empty, so this is a greenfield build.
+The repository is empty, so this is a greenfield build.
 
 **Decisions so far:**
 - **Language:** Go for the control plane; TypeScript/React for the UI.

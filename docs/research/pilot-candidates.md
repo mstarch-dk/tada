@@ -2,7 +2,7 @@
 
 Study for TASK-1.27, 2026-12-18. The decision is in [ADR-0014](../adr/0014-market-radar-is-the-pilot-repository.md).
 
-The owner has 16 repositories on GitHub. The three public ones were examined. All of them changed within the last month.
+The owner's three public repositories on GitHub were examined. All of them changed within the last month.
 
 **How it was measured:** in containers with 4 CPUs and 8 GB, about the size of the planned sandbox server. Dependencies were installed with internet access, and tests ran without it. The containers used runc, **not gVisor**.
 
@@ -16,9 +16,9 @@ The owner has 16 repositories on GitHub. The three public ones were examined. Al
 | **CI** | **2.** Required for a merge | **2.** Required for a merge | **0.** None |
 | **Languages** | **2.** Python 3.14; React and TypeScript | **2.** C# (.NET 10); Vue and TypeScript | **1.** JavaScript without a build |
 | **Services for tests** | **2.** None | **1.** Postgres | **2.** None |
-| **Past tasks** | **2.** 80 changes of suitable size with tests | **1.** 16, in the archived predecessor | **0.** None with tests |
+| **Past tasks** | **2.** 80 changes of suitable size with tests | **1.** 16, in its predecessor | **0.** None with tests |
 | **Size** | **2.** 39,000 lines of Python, 24,000 of interface | **1.** 81,000 lines, three applications | **2.** Small |
-| **Sensitivity** | **2.** Public, no secrets found | **1.** Public, no secrets found; but the history is private, and much code concerns login | **2.** Public, no secrets found |
+| **Sensitivity** | **2.** Public, no secrets found | **1.** Public, no secrets found; but much code concerns login | **2.** Public, no secrets found |
 | **Sum** | **14** | **10** | **7** |
 
 - **Past tasks** counts commits that change application code and tests, with at most 400 changed lines of application code. It is an automatic count and includes refactorings. None of the repositories uses GitHub issues, so commits and pull requests take their place.
@@ -88,5 +88,5 @@ Before they are used:
 
 - Whether the tests pass under gVisor, and how much slower they are.
 - Memory use.
-- The owner's other repositories: the private ones, and those unchanged for several months.
+- The owner's other repositories.
 - The open work of market-radar. Its task board was removed from the repository in October 2026.
