@@ -1,55 +1,81 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Nothing here is built yet, so every box is dashed. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Nothing here is built yet, so every box in the flowcharts is dashed. [How to read the diagrams](README.md#how-to-read-them).
 
-## Bug fix
+## Bug fix: intake
 
 ```mermaid
-flowchart TB
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
   issue["Work item"]
-  triage{"Triage:<br/>supported type?"}
-  declined["Declined,<br/>with a fixed message"]
-  info["needs_info<br/>no sandbox held"]
-  criteria[/"Person confirms<br/>acceptance criteria"/]
+  triage{"Triage"}
+  criteria["Person confirms<br/>criteria"]
+  build["Build and deliver"]
+  info["needs_info"]
+  declined["Declined"]
+
+  issue --> triage
+  triage -->|"supported"| criteria
+  criteria --> build
+  triage -->|"unclear"| info
+  info -->|"answer"| triage
+  triage -->|"refused"| declined
+  info -->|"no answer"| declined
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class criteria person
+  class triage,build,info service
+  class issue,declined external
+  class issue,triage,criteria,build,info,declined planned
+```
+
+`needs_info` holds no sandbox. A refusal sends one of the fixed messages of ADR-0006.
+
+## Bug fix: build and deliver
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
   reproduce["reproducer<br/>writes a failing test"]
   fix["implementer<br/>fixes the bug"]
   gates{"Gates"}
-  review{"reviewer<br/>other model family"}
-  approve[/"Person approves"/]
-  promote["Promote:<br/>pull request on GitHub"]
-  ci{"GitHub CI<br/>and review"}
-  followup["PR follow-up"]
+  review["reviewer<br/>other model family"]
+  approve["Person approves"]
+  promote["Promotion<br/>pull request"]
+  ci{"GitHub CI"}
   merged["Merged"]
-  person[/"Person takes over"/]
+  person["Person takes over"]
 
-  issue --> triage
-  triage -->|"no"| declined
-  triage -->|"unclear"| info
-  info -->|"answer"| triage
-  info -->|"no answer in time"| declined
-  triage -->|"yes"| criteria
-  criteria --> reproduce
   reproduce -->|"test is frozen"| fix
   fix --> gates
-  gates -->|"failed, tries left"| fix
-  gates -->|"refused files in the diff"| person
-  gates -->|"no tries left"| person
+  gates -->|"try again"| fix
   gates -->|"passed"| review
-  review -->|"blocking finding"| fix
-  review -->|"no blocking finding"| approve
-  approve -->|"rejected, with a reason"| person
+  review -->|"finding"| fix
+  review -->|"no finding"| approve
   approve --> promote
   promote --> ci
-  ci -->|"failure, comment, conflict"| followup
-  followup -->|"change: gates again"| gates
-  followup -->|"no tries left"| person
-  ci -->|"green and merged"| merged
+  ci -->|"failed: follow-up"| fix
+  ci -->|"green"| merged
+  gates -->|"give up"| person
 
-  classDef planned stroke-dasharray:5 5
-  class issue,triage,declined,info,criteria,reproduce,fix,gates,review,approve,promote,ci,followup,merged,person planned
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class approve,person person
+  class gates,promote service
+  class reproduce,fix,review sandbox
+  class ci,merged external
+  class reproduce,fix,gates,review,approve,promote,ci,merged,person planned
 ```
 
-Slanted boxes are people. tada's responsibility ends at the merge: release and deployment stay with the product.
+Yellow boxes are people, red ones are agents in a sandbox. Every loop back to `implementer` has a limited number of tries.
+
+**A person takes over** when no tries are left, when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
 
 | Step | Phase 1 | From phase 2 |
 | --- | --- | --- |
@@ -61,20 +87,22 @@ Slanted boxes are people. tada's responsibility ends at the merge: release and d
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**Not decided yet:** which gates phase 1 runs, how many tries each loop gets, and where a rejected approval goes. The diagram sends it to a person.
+**Not decided yet:** which gates phase 1 runs, how many tries each loop gets, and where a rejected approval goes. Sending it to a person is an assumption.
 
 ## Work item states
 
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 stateDiagram-v2
+  direction LR
   [*] --> draft
-  draft --> needs_info: information is missing
-  needs_info --> draft: requester answers
-  needs_info --> declined: no answer in time
-  draft --> declined: type not supported
+  draft --> needs_info: unclear
+  needs_info --> draft: answer
+  needs_info --> declined: no answer
+  draft --> declined: refused
   draft --> ready: criteria confirmed
-  ready --> later: a run starts
-  later: States during and after a run (not designed yet)
+  ready --> later: run starts
+  later: not designed yet
   declined --> [*]
 ```
 

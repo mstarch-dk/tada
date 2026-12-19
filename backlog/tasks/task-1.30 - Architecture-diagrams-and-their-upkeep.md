@@ -1,11 +1,11 @@
 ---
 id: TASK-1.30
 title: Architecture diagrams and their upkeep
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:17:00Z'
-updated_date: '2026-12-19T07:22:00Z'
+updated_date: '2026-12-19T07:39:00Z'
 labels:
   - docs
 milestone: m-0
@@ -24,10 +24,10 @@ The architecture is spread over plan v3, 15 ADRs and the threat model, and the o
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `docs/architecture/` has diagrams for system context, services, pipeline, agent run, promotion and deployment, each showing what is built and what is planned
-- [ ] #2 Every diagram names its sources and matches the accepted ADRs
+- [x] #1 `docs/architecture/` has diagrams for system context, services, pipeline, agent run, promotion and deployment, each showing what is built and what is planned
+- [x] #2 Every diagram names its sources and matches the accepted ADRs
 - [x] #3 `make test` fails when a service in `cmd/` or compose is missing from the service table, or is marked built without existing
-- [ ] #4 `make diagrams-check` renders every Mermaid block in `docs/` and fails on a syntax error
+- [x] #4 `make diagrams-check` renders every Mermaid block in `docs/` and fails on a syntax error
 - [x] #5 CLAUDE.md, the ADR rules and the ADR template say when diagrams must be updated
 - [x] #6 The threat model shows agentgateway and `mcp-gateway` separately, as ADR-0015 decided
 <!-- AC:END -->
@@ -48,4 +48,12 @@ The architecture is spread over plan v3, 15 ADRs and the threat model, and the o
 
 <!-- SECTION:NOTES:BEGIN -->
 Six files in docs/architecture. The test was tried with an extra directory in cmd/, a planned service marked built, and a file missing from the index; each made it fail. Open: the Mermaid diagrams and make diagrams-check have not been run yet, because the Mermaid CLI image could not be downloaded in the session.
+
+After the owner found the first version usable but not pretty, all diagrams got one colour scheme by role, and services, pipeline and agent run were split in two. Every diagram was rendered and viewed at GitHub page width, in light and dark mode, or in one of them. make diagrams-check was tried with a broken diagram and failed as it should. This replaces the open point in the first note.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+docs/architecture shows the current architecture in six files and marks what is built and planned. make test compares the service table with cmd/ and compose; make diagrams-check renders all Mermaid diagrams in docs/. CLAUDE.md, the ADR rules and the ADR template say when to update them, and TASK-1.28 reviews them at the end of phase 0. Neither check sees a wrong arrow. The rendering on GitHub itself has not been looked at.
+<!-- SECTION:FINAL_SUMMARY:END -->

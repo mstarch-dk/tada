@@ -2,50 +2,61 @@
 
 **How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Nothing here is built yet. [How to read the diagrams](README.md#how-to-read-them).
 
+## From start to end
+
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 sequenceDiagram
   autonumber
+  participant S as Stores
   participant W as orchestrator-worker
-  participant S as Store (Postgres, objects)
-  box Sandbox, one per run
-    participant R as agent-runner
-    participant O as OpenHands
-  end
+  participant R as Sandbox
   participant F as forgejo
+
+  W->>R: create and prepare
+  R->>F: fetch the repository
+  W->>R: start (run id)
+  loop while the agent works
+    W->>R: read new events
+    R-->>W: events
+    W->>S: events and position
+  end
+  opt a person steers
+    W->>R: message or interrupt
+  end
+  R->>F: push the run's branch
+  W->>R: ask for the result
+  R-->>W: reason, artifacts, versions
+  W->>S: artifacts, manifest
+  W->>R: remove
+```
+
+Inside the sandbox, `agent-runner` prepares the workspace and starts OpenHands. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
+
+## While the agent works
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant O as OpenHands
   participant M as model-gateway
   participant T as agentgateway
   participant P as mcp-gateway
 
-  W->>R: create sandbox, prepare (files, run tokens, gateway addresses)
-  R->>F: fetch the repository
-  W->>R: start (run id)
-  R->>O: start the agent
-  loop until finished, interrupted, over a limit or failed
-    O->>M: model call with model token
-    M->>M: check token, budget and data level, add provider key
-    M->>S: record call and cost
-    M-->>O: answer
-    opt tool call, from phase 2
-      O->>T: tool call with tool token
-      T->>P: allowed? (no answer means no)
-      P->>S: record decision
-      P-->>T: yes or no
-      T-->>O: result, checked by mcp-gateway
-    end
-    W->>R: read events from the last position
-    R-->>W: events
-    W->>S: store events and position in one transaction
-  end
-  opt a person steers
-    W->>R: send a message or an interrupt
-  end
-  O->>F: push to the branch of the run
-  W->>R: ask for the result
-  R-->>W: why it stopped, artifacts, versions
-  W->>S: store artifacts and run manifest
-  W->>R: remove sandbox
-  Note over W: gates decide whether the work is right
+  O->>M: model call
+  Note over M: checks token, budget, data level
+  M-->>O: answer
+  O->>T: tool call (phase 2)
+  T->>P: allowed?
+  P-->>T: yes or no
+  Note over T: calls the MCP server
+  T->>P: result
+  P-->>T: checked result
+  T-->>O: result
 ```
+
+`model-gateway` adds the provider key, and records the call and its cost. `mcp-gateway` records its decision before the call is passed on.
 
 ## What to know
 

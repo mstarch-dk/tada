@@ -5,43 +5,48 @@
 ## Pilot: two Hetzner servers
 
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
-  internet["GitHub,<br/>model providers"]
-  backup[("Hetzner<br/>Object Storage")]
-
-  subgraph platform["Platform server: holds all credentials"]
-    services["api, orchestrator-worker,<br/>integrations, env-builder"]
-    data["postgres, temporal"]
-    modelgw["model-gateway"]
-    forgejo["forgejo"]
-    mirror["Package mirror"]
-    agentgw["agentgateway<br/>phase 2"]
-    policy["mcp-gateway,<br/>MCP servers<br/>phase 2"]
-  end
-
   subgraph sandboxes["Sandbox server: no platform credentials"]
-    subgraph net["Isolated network, one per run"]
-      sandbox["Sandbox<br/>gVisor"]
-      forwarder["Forwarder<br/>fixed addresses only"]
-    end
+    sandbox["Sandbox<br/>gVisor"]
+    forwarder["Forwarder"]
   end
+  subgraph platform["Platform server: holds all credentials"]
+    modelgw["model-gateway"]
+    agentgw["agentgateway"]
+    forgejo[("forgejo")]
+    mirror["Package mirror"]
+    services["tada's other services"]
+    data[("postgres")]
+  end
+  outside["Model providers"]
+  github["GitHub"]
 
-  services -->|"Docker over SSH"| sandboxes
   sandbox --> forwarder
   forwarder --> modelgw
+  forwarder --> agentgw
   forwarder --> forgejo
   forwarder --> mirror
-  forwarder --> agentgw
-  agentgw --> policy
+  modelgw --> outside
   services --> data
-  services --> internet
-  modelgw --> internet
-  data -->|"backups"| backup
+  services --> github
 
-  classDef planned stroke-dasharray:5 5
-  class internet,backup,services,data,modelgw,forgejo,mirror,agentgw,policy,sandbox,forwarder planned
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class modelgw,agentgw,mirror,services,forwarder service
+  class forgejo,data store
+  class outside,github external
+  class sandbox sandbox
+  class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,sandbox planned
 ```
 
+- "tada's other services" are `api`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
+- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
+- Backups of `postgres` go to Hetzner Object Storage.
+- Each run has its own isolated network with its own forwarder, which leads only to fixed addresses.
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
@@ -51,27 +56,34 @@ flowchart LR
 ## Local: compose and kind
 
 ```mermaid
-flowchart LR
-  subgraph compose["Docker Compose: make dev-up, make dev-app-up"]
-    capp["api, orchestrator-worker"]
-    cdeps["postgres, temporal, minio,<br/>forgejo, github-standin"]
-    cobs["otel-collector, tempo,<br/>prometheus, loki, grafana"]
-    csandbox["Sandboxes as containers<br/>runc, same networks as the pilot"]
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
+  subgraph kind["kind with Cilium"]
+    kapp["api<br/>orchestrator-worker"]
+    kdeps[("Backing<br/>services")]
+    kbox["Sandboxes<br/>as pods"]
   end
-  subgraph kind["kind with Cilium: make kind-up, make kind-app"]
-    kapp["api, orchestrator-worker"]
-    kdeps["postgres, temporal, minio,<br/>forgejo, github-standin"]
-    ksandbox["Sandboxes as pods<br/>network policies"]
+  subgraph compose["Docker Compose"]
+    capp["api<br/>orchestrator-worker"]
+    cdeps[("Backing<br/>services")]
+    cbox["Sandboxes<br/>as containers"]
+    cobs["Telemetry<br/>profile obs"]
   end
 
   capp --> cdeps
+  capp -.-> cbox
   capp -.-> cobs
-  capp -.-> csandbox
   kapp --> kdeps
-  kapp -.-> ksandbox
+  kapp -.-> kbox
 
-  classDef planned stroke-dasharray:5 5
-  class csandbox,ksandbox planned
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class capp,kapp,cobs service
+  class cdeps,kdeps store
+  class cbox,kbox sandbox
+  class cbox,kbox planned
 ```
 
 ## Environments side by side
@@ -79,6 +91,7 @@ flowchart LR
 | | Compose | kind | Pilot | Production |
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Planned, phase 1 | Later |
+| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin` | As compose | `postgres`, `temporal`, `forgejo` | As the pilot |
 | **Sandboxes** | Docker, runc | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |

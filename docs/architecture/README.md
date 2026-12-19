@@ -7,37 +7,38 @@ The current picture of tada: what it consists of, how work flows through it, and
 **Who and what does tada talk to?**
 
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
   requester["Requester"]
-  reviewer["Reviewer, agent engineer, owner"]
-  developer["Developer of the product"]
+  team["Reviewer, owner,<br/>agent engineer"]
+  developer["Product developer"]
 
   tada["<b>tada</b><br/>Think, Architect,<br/>Develop, Assure"]
 
-  github["GitHub<br/>product repositories, CI"]
-  anthropic["Anthropic<br/>Claude models"]
-  hetzner["Hetzner Inference API<br/>open-weight models"]
-  later["OpenAI, Google<br/>phase 3"]
-  tools["MCP servers<br/>phase 2"]
+  github["GitHub<br/>product code, CI"]
+  models["Model providers<br/>Anthropic, Hetzner"]
+  tools["MCP servers"]
   packages["Package registries"]
 
-  requester -->|"issues"| github
-  requester -.->|"work items, answers"| tada
-  reviewer -.->|"approvals, steering, definitions"| tada
-  developer -->|"commits, merges"| github
-  github -.->|"webhooks"| tada
-  tada -.->|"pull requests"| github
-  tada -.->|"code and prompts"| anthropic
-  tada -.->|"code and prompts"| hetzner
-  tada -.-> later
+  requester -.->|"work items"| tada
+  team -.->|"approvals, steering"| tada
+  tada <-.->|"issues, pull requests"| github
+  tada -.->|"code, prompts"| models
   tada -.->|"tool calls"| tools
-  tada -.->|"through a mirror"| packages
+  tada -.->|"via a mirror"| packages
+  developer -->|"commits, merges"| github
 
-  classDef planned stroke-dasharray:5 5
-  class github,anthropic,hetzner,later,tools,packages planned
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class requester,team,developer person
+  class tada service
+  class github,models,tools,packages external
+  class github,models,tools,packages planned
 ```
 
-None of these connections exists yet. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`.
+None of tada's connections exists yet. Requesters can also open an issue on GitHub. MCP servers follow in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`.
 
 Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) and 9, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md).
 
@@ -56,6 +57,7 @@ Trust boundaries and threats are in the [threat model](../threat-model.md#data-f
 ## How to read them
 
 - The diagrams show the **target**. A **solid border** means that the part exists today; a **dashed** one means that it is planned. Where a diagram mixes both, dotted arrows are planned connections.
+- **Colours** show the role: blue for tada's services, green for data stores, red for the untrusted sandbox, yellow for people, grey for everything outside tada.
 - "Phase" refers to the [roadmap](../../plans/01-platform-plan-v3.md#16-roadmap). A part can exist without being complete: `api` and `orchestrator-worker` only run the hello path today.
 - A diagram in an ADR shows the decision on its date and is not updated. These files are.
 
@@ -88,6 +90,8 @@ Two checks help:
 ### Style
 
 - One question per file, and about 15 boxes per diagram. Split a diagram that grows beyond that.
+- Start each diagram with the same `init` line and `classDef` lines as the others, so that they look alike in light and dark mode.
+- Keep arrow labels to about three words, and put details in the text.
 - Use the names from `cmd/` and compose, and name the sources.
 - Write the full name, "tada (Think, Architect, Develop, Assure)", at the first mention in each file.
 - If something is not decided yet, say so instead of drawing a guess.

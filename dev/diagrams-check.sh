@@ -25,7 +25,7 @@ for file in "${files[@]}"; do
   # No network: the diagrams need nothing from outside.
   if log=$(docker run --rm --network none --user "$(id -u):$(id -g)" --env HOME=/tmp \
     --volume "$PWD/docs:/data/docs:ro" --volume "$out:/out" \
-    "$IMAGE" --input "/data/$file" --output "/out/${name%.md}.svg" 2>&1); then
+    "$IMAGE" --backgroundColor transparent --input "/data/$file" --output "/out/${name%.md}.svg" 2>&1); then
     echo "ok    $file"
   else
     printf 'FAIL  %s\n%s\n' "$file" "$log" >&2

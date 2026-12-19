@@ -5,55 +5,61 @@
 ## The layers
 
 ```mermaid
-flowchart LR
-  subgraph forgejo["forgejo: work in progress"]
-    scratch["Scratch branch<br/>one per run"]
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
+  subgraph staging_layer["forgejo: work in progress"]
+    scratch["Scratch branch"]
     staging["staging/main"]
   end
-  subgraph github["GitHub: product"]
+  subgraph product_layer["GitHub: product"]
     pr["Promotion<br/>pull request"]
-    main["main<br/>source of truth"]
+    main["main"]
   end
 
-  scratch -->|"merge queue,<br/>gates on the rebased tip"| staging
-  staging -->|"promote: same tree<br/>as the one tested"| pr
-  pr -->|"GitHub CI decides"| main
-  main -->|"reset, then replay what<br/>is not promoted yet"| staging
+  scratch -->|"gates"| staging
+  staging -->|"same tree"| pr
+  pr -->|"GitHub CI"| main
+  main -->|"reset, replay"| staging
 
-  classDef planned stroke-dasharray:5 5
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class scratch,staging store
+  class pr,main external
   class scratch,staging,pr,main planned
 ```
+
+A run's branch enters staging through the merge queue, where the gates run on the rebased tip. Only the tree that was tested is promoted. After a promotion, staging is reset to GitHub's `main`, the source of truth, and what is not promoted yet is replayed on top.
 
 Gates in staging decide **whether to promote**. CI on GitHub decides **whether the change is good for the product**. When they disagree, tada records a `ci_divergence`.
 
 ## A person commits at a bad moment
 
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 sequenceDiagram
   autonumber
-  actor H as Person
-  participant W as orchestrator-worker
   participant F as forgejo
+  participant W as orchestrator-worker
   participant G as GitHub
+  actor H as Person
 
-  W->>F: run gates on the staging commit
-  Note over W,F: results are bound to the hash of the tree
+  W->>F: run gates
+  Note over F,W: results belong to this tree
   H->>G: commit to main
   G-->>W: webhook
-  W->>F: reset staging to main, replay changes not promoted yet
-  Note over W,F: the tree changed, so the gate results are stale
+  W->>F: reset and replay
+  Note over F,W: tree changed, results are stale
   W->>F: run gates again
-  W->>W: compare tested tree with tree to promote
-  alt same tree
-    W->>G: open the promotion pull request
-    G->>G: run CI
-    H->>G: merge
-    G-->>W: webhook
-    W->>F: reset staging to main, replay the rest
-  else different tree
-    W->>F: run gates again, do not promote
-  end
+  Note over W: tested tree = tree to promote?
+  W->>G: open pull request
+  G->>G: run CI
+  H->>G: merge
+  G-->>W: webhook
+  W->>F: reset and replay the rest
 ```
+
+If the two trees differ at the comparison, nothing is promoted and the gates run again.
 
 All calls to GitHub and webhooks from it go through `integrations`, which is left out here. The plan calls the part that resets staging the *sync controller*. Drawing it inside `orchestrator-worker` is an assumption until phase 1 decides.
 

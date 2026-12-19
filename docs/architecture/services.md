@@ -2,66 +2,88 @@
 
 **Which services exist, and who calls whom?** Solid borders exist today, dashed ones are planned. [How to read the diagrams](README.md#how-to-read-them).
 
+## The platform
+
 ```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart TB
-  web["web<br/>operator UI"]
+  web["web"]
   github["GitHub"]
-  llm["Model providers"]
-
-  subgraph control["Control plane"]
-    api["api"]
-    temporal["temporal"]
-    worker["orchestrator-worker<br/>pipelines, gates, promotion"]
-    integrations["integrations"]
-    envbuilder["env-builder"]
-  end
-
-  subgraph stores["Data stores"]
-    postgres[("postgres")]
-    minio[("Object storage<br/>locally: minio")]
-    forgejo[("forgejo<br/>scratch, staging")]
-  end
-
-  subgraph sandbox["Sandbox: one per run, untrusted"]
-    runner["agent-runner"]
-    openhands["OpenHands<br/>agent server"]
-  end
-
-  subgraph gateways["The only ways out of a sandbox, besides forgejo"]
-    modelgw["model-gateway"]
-    agentgw["agentgateway"]
-    mirror["Package mirror"]
-  end
-
-  mcpgw["mcp-gateway<br/>policy, audit"]
-  mcp["MCP servers"]
+  api["api"]
+  integrations["integrations"]
+  temporal["temporal"]
+  worker["orchestrator-worker"]
+  envbuilder["env-builder"]
+  sandbox["Sandbox<br/>next diagram"]
+  postgres[("postgres")]
+  objects[("Object storage<br/>locally: minio")]
+  forgejo[("forgejo")]
 
   web -.-> api
-  api -->|"starts, signals"| temporal
-  api -.-> postgres
-  worker -->|"takes work"| temporal
+  github <-.-> integrations
+  api -->|"start, signal"| temporal
+  integrations -.->|"start, signal"| temporal
+  temporal <-->|"work"| worker
   temporal --> postgres
   worker --> postgres
-  worker --> minio
-  worker -->|"branches"| forgejo
-  worker -.->|"starts, follows"| runner
-  runner -.-> openhands
-  openhands -.->|"model calls"| modelgw
-  openhands -.->|"tool calls"| agentgw
-  openhands -.->|"packages"| mirror
-  openhands -.->|"fetch, push"| forgejo
-  modelgw -.-> llm
-  agentgw -.->|"asks on every call"| mcpgw
-  agentgw -.-> mcp
-  github <-.->|"webhooks, pull requests"| integrations
-  integrations -.->|"starts, signals"| temporal
-  envbuilder -.->|"snapshots"| minio
+  worker --> objects
+  worker --> forgejo
+  worker -.->|"runs"| sandbox
+  envbuilder -.->|"snapshots"| objects
 
-  classDef planned stroke-dasharray:5 5
-  class web,github,llm,integrations,envbuilder,runner,openhands,modelgw,agentgw,mirror,mcpgw,mcp planned
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class web,api,integrations,temporal,worker,envbuilder service
+  class postgres,objects,forgejo store
+  class github external
+  class sandbox sandbox
+  class web,github,integrations,envbuilder,sandbox planned
 ```
 
-Left out to keep it readable: the gateways also write to `postgres` (`llm_calls`, `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+## What a sandbox can reach
+
+The four services below the sandbox are its only ways out. agentgateway asks `mcp-gateway` about every tool call.
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
+  subgraph box["Sandbox: one per run"]
+    runner["agent-runner"]
+    openhands["OpenHands"]
+  end
+  modelgw["model-gateway"]
+  agentgw["agentgateway"]
+  forgejo[("forgejo")]
+  mirror["Package mirror"]
+  llm["Model providers"]
+  mcpgw["mcp-gateway"]
+  mcp["MCP servers"]
+
+  runner -.-> openhands
+  openhands -.->|"models"| modelgw
+  openhands -.->|"tools"| agentgw
+  openhands -.->|"git"| forgejo
+  openhands -.->|"packages"| mirror
+  modelgw -.-> llm
+  agentgw -.->|"allowed?"| mcpgw
+  agentgw -.-> mcp
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class modelgw,agentgw,mcpgw,mirror service
+  class forgejo store
+  class llm,mcp external
+  class runner,openhands sandbox
+  class runner,openhands,modelgw,agentgw,mirror,llm,mcpgw,mcp planned
+```
+
+Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, the gateways also write to `postgres` (`llm_calls`, `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
