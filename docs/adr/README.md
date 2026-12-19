@@ -20,6 +20,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0012](0012-mvp-infrastructure-cut-list-and-growth-path.md) | MVP infrastructure cut list and growth path | Accepted |
 | [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md) | Four test tiers with the inner loop on one machine | Accepted |
 | [0014](0014-market-radar-is-the-pilot-repository.md) | market-radar is the pilot repository | Accepted |
+| [0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md) | Use agentgateway with a tada policy service for MCP tools | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
