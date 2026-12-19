@@ -1,0 +1,111 @@
+# Pipeline of tada (Think, Architect, Develop, Assure)
+
+**What happens between an issue and a merged pull request, and where do people decide?** Nothing here is built yet, so every box in the flowcharts is dashed. [How to read the diagrams](README.md#how-to-read-them).
+
+## Bug fix: intake
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  issue["Work item"]
+  triage{"Triage"}
+  criteria["Person confirms<br/>criteria"]
+  build["Build and deliver"]
+  info["needs_info"]
+  declined["Declined"]
+
+  issue --> triage
+  triage -->|"supported"| criteria
+  criteria --> build
+  triage -->|"unclear"| info
+  info -->|"answer"| triage
+  triage -->|"refused"| declined
+  info -->|"no answer"| declined
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class criteria person
+  class triage,build,info service
+  class issue,declined external
+  class issue,triage,criteria,build,info,declined planned
+```
+
+`needs_info` holds no sandbox. A refusal sends one of the fixed messages of ADR-0006.
+
+## Bug fix: build and deliver
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
+  reproduce["reproducer<br/>writes a failing test"]
+  fix["implementer<br/>fixes the bug"]
+  gates{"Gates"}
+  review["reviewer<br/>other model family"]
+  approve["Person approves"]
+  promote["Promotion<br/>pull request"]
+  ci{"GitHub CI"}
+  merged["Merged"]
+  person["Person takes over"]
+
+  reproduce -->|"test is frozen"| fix
+  fix --> gates
+  gates -->|"try again"| fix
+  gates -->|"passed"| review
+  review -->|"finding"| fix
+  review -->|"no finding"| approve
+  approve --> promote
+  promote --> ci
+  ci -->|"failed: follow-up"| fix
+  ci -->|"green"| merged
+  gates -->|"give up"| person
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class approve,person person
+  class gates,promote service
+  class reproduce,fix,review sandbox
+  class ci,merged external
+  class reproduce,fix,gates,review,approve,promote,ci,merged,person planned
+```
+
+Yellow boxes are people, red ones are agents in a sandbox. Every loop back to `implementer` has a limited number of tries.
+
+**A person takes over** when no tries are left, when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
+
+| Step | Phase 1 | From phase 2 |
+| --- | --- | --- |
+| Triage | The maintainer who starts the run picks the type by hand | `requirements-analyst` proposes, fixed rules decide |
+| Clarification, acceptance criteria | By hand | In the pipeline |
+| Failing test first | Required for a bug fix | Also enforced by a gate |
+| Gates | Basic checks; the approver looks for refused files | The full set, including the check of changed files |
+| Independent reviewer | – | Yes |
+| Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
+| PR follow-up | – | Yes |
+
+**Not decided yet:** which gates phase 1 runs, how many tries each loop gets, and where a rejected approval goes. Sending it to a person is an assumption.
+
+## Work item states
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+stateDiagram-v2
+  direction LR
+  [*] --> draft
+  draft --> needs_info: unclear
+  needs_info --> draft: answer
+  needs_info --> declined: no answer
+  draft --> declined: refused
+  draft --> ready: criteria confirmed
+  ready --> later: run starts
+  later: not designed yet
+  declined --> [*]
+```
+
+The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. Replace the box `later` when the schema of `work_items` is written.
+
+Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md). How code moves between the repositories is in [promotion.md](promotion.md).

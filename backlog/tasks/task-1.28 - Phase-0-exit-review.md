@@ -4,7 +4,7 @@ title: Phase 0 exit review
 status: To Do
 assignee: []
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T13:21:00Z'
+updated_date: '2026-12-19T07:17:00Z'
 labels:
   - phase-0
   - review
@@ -60,4 +60,5 @@ Phase 0 exists to remove unknowns before platform code is written. The exit revi
 - [ ] #5 Plan v3 is updated (or a v3.1 note added) for every decision that changed it
 - [ ] #6 Draft task outlines for phase 0.5 and phase 1 exist in the backlog
 - [ ] #7 The owner records a go or no-go decision for phase 1
+- [ ] #8 The diagrams in docs/architecture match the accepted ADRs, and what they mark as built or planned is correct
 <!-- AC:END -->

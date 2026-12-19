@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test fixtures-check vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -134,6 +134,9 @@ build: ## Build every binary in cmd/ into bin/
 
 test: ## Run unit tests
 	$(GO) test ./...
+
+diagrams-check: ## Render the Mermaid diagrams in docs/; OUT=directory keeps the images
+	@dev/diagrams-check.sh "$(OUT)"
 
 fixtures-check: $(GOLANGCI_LINT) ## Check that the fixture repositories behave as documented
 	@GOLANGCI_LINT="$(GOLANGCI_LINT)" dev/fixtures/verify.sh

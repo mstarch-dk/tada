@@ -32,7 +32,14 @@ make test generate-check lint helm-lint
 ```
 
 - All of them must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
-- Skip them only when nothing but `docs/`, `backlog/`, `plans/` or Markdown files changed.
+- When a Mermaid diagram changed, also run `make diagrams-check`, even if only documents changed.
+- Skip the others only when nothing but `docs/`, `backlog/`, `plans/` or Markdown files changed.
 - When the local stack, the charts or the services changed, also run `make dev-e2e` and `make kind-e2e`.
 - Say in the pull request description which checks you ran and their results.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
+
+## Architecture diagrams
+
+[docs/architecture/](docs/architecture/README.md) shows the current architecture. When you change a service, a data store, a pipeline step, a gate, the agent runtime, promotion, a server or an external system, update the matching diagram in the same change. Its README says which file belongs to which change.
+
+In overview documentation, write the full name "tada (Think, Architect, Develop, Assure)" at the first mention.

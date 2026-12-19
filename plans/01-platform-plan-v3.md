@@ -45,6 +45,7 @@ The market is crowded. Sandboxed agents, issue→PR flow, wrapped CLIs and Tempo
 ---
 
 ## 1. Architecture
+*(Note 2026-12-19, TASK-1.30: this sketch is kept as it was planned. The current architecture, with the decisions of the ADRs, is in [docs/architecture/](../docs/architecture/README.md).)*
 
 ```
 UI (React/TS, Connect-RPC) ── OIDC (Dex or Forgejo OIDC; dev auth locally)
