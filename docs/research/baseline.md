@@ -63,6 +63,23 @@ ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times
 - Hetzner's list of models points to files named `glm-53-nvfp4`, so the model is probably served with reduced precision (4 bits). Results for GLM 5.3 elsewhere may differ.
 - The trial ran under runc. ADR-0005 also asks for it under gVisor before phase 1.
 
+## Tasks
+
+Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. The texts that the agent gets are in [baseline-tasks/](baseline-tasks/).
+
+| Tasks | Type | Source |
+| --- | --- | --- |
+| 01 to 10 | Bug fix | Found by Claude in the code, and reproduced |
+| 11, 12 | Small feature | Plans F12 and F5 of market-radar |
+| 13, 14 | Refactoring | Notes in its code and architecture document |
+| 15, 16 | Test addition | Coverage measurement |
+
+- **Also with Claude:** 01, 03, 05, 07 and 08, from the same commit as the run with GLM.
+- **Order:** by number. A task starts from main after the previous one is merged or given up, because several change the same files.
+- **Hidden tests:** for 01 to 10 there are 16 tests that fail on `1c0570e`, and 6 that guard behaviour which must stay. They have not been tried on a correct fix yet, so a person checks every failure. They and the causes are kept outside the repositories, in `~/tada-baseline/candidates`, so that no agent sees them.
+- **Not the real backlog:** the board of market-radar had 9 open items on 2026-12-19. Three are epics, two are leftovers without code (R7), and four are features that must be planned and split first. None could be run as it is. That Claude found the bugs may favour Claude in the comparison.
+- **Left out:** three more bugs, because the owner must first decide what is right.
+
 ## Record per task
 
 | Field | Source |
@@ -76,4 +93,4 @@ ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times
 | Time from start of the run to merge | `result.json` and GitHub |
 | Class of failure: model, agent, task text, environment, or none | Whoever examines the run |
 
-No tasks yet.
+No runs on market-radar yet.
