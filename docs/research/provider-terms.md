@@ -90,7 +90,7 @@ Gemini CLI was replaced by Antigravity CLI for unpaid users in June 2026. Its te
 
 ## Mistral
 
-Approval for public code is proposed in [ADR-0017](../adr/0017-approve-mistral-and-add-a-data-level-for-public-code.md). Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
+Approved for the levels `standard` and `eu` in [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md), including private code. Examined on 2026-12-19 for the test in TASK-8: [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service) (25 September 2026), [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum) (27 July 2026), [Usage Policy](https://legal.mistral.ai/terms/usage-policy) (11 June 2026).
 
 | Topic | What it says |
 | --- | --- |
@@ -98,13 +98,13 @@ Approval for public code is proposed in [ADR-0017](../adr/0017-approve-mistral-a
 | Training, other models | Only in listed cases, among them not having opted out where that is needed (4.2). The [opt-out for the API](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training) is a switch in the admin panel. Its default for paid API use was not found |
 | Zero retention ✓ | On request, and Mistral can refuse it. [Not for preview models](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention) |
 | Storage by default | Not found |
-| Region | The default endpoint [does not commit to a location](https://docs.mistral.ai/inference/regional-inference). `api.eu.mistral.ai` stays in the EU and EFTA for 10 % more; whether it has Mistral 5 Flash was not found |
+| Region | The default endpoint [does not commit to a location](https://docs.mistral.ai/inference/regional-inference). `api.eu.mistral.ai` stays in the EU and EFTA for 10 % more; the [price list](https://docs.mistral.ai/inference/pricing) has a regional price for Mistral 5 Flash, but no list of models per region was found |
 | Third parties | No access for third parties without written authorization (2.2) |
 | Outputs | The customer owns them (3.1). No general clause against competing products was found |
 | Data processing agreement | Part of the terms |
 | Spending limit | [Per key, workspace or organization](https://docs.mistral.ai/llms/admin/billing-usage/limits/llms.txt). Requests then fail with status 402 |
 
-As a preview, Mistral 5 Flash cannot get the level `eu` of ADR-0004, and not `standard` either without an exception for training.
+Mistral 5 Flash does not meet the level `eu` as ADR-0004 defined it, because content may be stored. The owner accepted this and the training on 2026-12-19, in ADR-0017, which limits `eu` to the EU endpoint.
 
 ## Not examined
 

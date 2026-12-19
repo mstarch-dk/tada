@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T18:34:00Z'
+updated_date: '2026-12-19T18:36:00Z'
 labels:
   - phase-0.5
   - security
@@ -165,4 +165,6 @@ Open pull requests in market-radar: 64 (task 03) and 65 (task 05, builds on 64),
 Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/runs. 09 and 11 need a correction first.
 
 2026-12-19: market-radar 64 (task 03) was merged 18:33 UTC as 662a8df. GitHub closed 65 (task 05) when the branch of 64 was deleted, because 65 was built on that branch. 66 replaces it: same commits, directly to main. For later: do not stack pull requests there, or change the base to main before the branch below is deleted.
+
+2026-12-19: the owner approved Mistral as a provider of tada for private code too, at the levels standard and eu. ADR-0017 is accepted and renamed. At eu only through api.eu.mistral.ai. Not checked yet: whether that endpoint has Mistral 5 Flash.
 <!-- SECTION:NOTES:END -->

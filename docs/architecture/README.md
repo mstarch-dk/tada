@@ -16,7 +16,7 @@ flowchart LR
   tada["<b>tada</b><br/>Think, Architect,<br/>Develop, Assure"]
 
   github["GitHub<br/>product code, CI"]
-  models["Model providers<br/>Anthropic, Hetzner"]
+  models["Model providers<br/>Anthropic, Hetzner, Mistral"]
   tools["MCP servers"]
   packages["Package registries"]
 
@@ -38,9 +38,9 @@ flowchart LR
   class github,models,tools,packages planned
 ```
 
-None of tada's connections exists yet. Requesters can also open an issue on GitHub. MCP servers follow in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`.
+None of tada's connections exists yet. Requesters can also open an issue on GitHub. MCP servers follow in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`. At `eu` and `standard`, Mistral may train on the code that it gets.
 
-Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) and 9, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md).
+Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) and 9, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md).
 
 ## The other diagrams
 

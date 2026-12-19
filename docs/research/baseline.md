@@ -314,7 +314,7 @@ Started as a separate comparison. On 2026-12-19 the owner made Mistral 5 Flash t
 | **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
 | **Key** | Made by the owner on 2026-12-19. The owner reported a spending cap of **€30** at Mistral on the same day, instead of the planned €10. Whether it covers only this key, and whether it resets, is not recorded |
 
-**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. The owner wants Mistral as an approved provider of tada; [ADR-0017](../adr/0017-approve-mistral-and-add-a-data-level-for-public-code.md) proposes this for public code.
+**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Later on the same day, [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md) approved Mistral as a provider of tada, for repositories at the levels `standard` and `eu`, also private ones.
 
 **What to keep in mind when reading the results:**
 
