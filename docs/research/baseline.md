@@ -2,7 +2,9 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State: the runner is tested, and GLM 5.3 passed the trial on 2026-12-19. No task of market-radar has been run yet.**
+**State on 2026-12-19:** tasks 01 to 05 have been run with GLM 5.3, and some of them with Claude Sonnet 5.5 and Mistral 5 Flash. 01, 02 and 04 are merged in market-radar, with corrections. See [Comparison of the models](#comparison-of-the-models).
+
+**Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on more tasks, and Claude reviews the results. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
 ## What we want to learn
 
@@ -18,7 +20,7 @@ Chosen by Martin Starch on 2026-12-19.
 | | |
 | --- | --- |
 | **Agent** | OpenHands agent server 1.73.1, image pinned by digest in [the Dockerfiles](../../dev/baseline/images/) |
-| **Model for every task** | GLM 5.3 on Hetzner |
+| **Model for every task** | GLM 5.3 on Hetzner until task 05, then paused. Mistral 5 Flash next |
 | **Comparison** | Claude Sonnet 5.5, on six of the same tasks |
 | **Tools** | Terminal, file editor, task list |
 | **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
@@ -94,8 +96,6 @@ Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. T
 | Time from start of the run to merge | `result.json` and GitHub |
 | Class of failure: model, agent, task text, environment, or none | Whoever examines the run |
 
-No runs on market-radar yet.
-
 ## Defects found in review
 
 Defects in a patch that passed all tests at the time, for the analysis and for the comparison between models. "Guard test" is the hidden test that now checks for it. To compare a model, run the same task from the same commit and run `dev/baseline/check.sh` on its patch.
@@ -131,6 +131,15 @@ State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs belon
 | 03 | Asked behaviour works, regression (D7), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
 | 05 | Right, minor D8, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
 | 07, 08 | Not run yet | Not run yet | Not run yet |
+
+**GLM 5.3 is paused** (Martin Starch, 2026-12-19). Reasons:
+
+- Three usable patches from five tasks, and none could be merged unchanged. 03 failed twice and 05 once.
+- Claude and Mistral finished 03 and 05 with the same tools, text and limits, so GLM is the likely cause. 01, 02 and the first attempt at 03 ran with other settings for GLM.
+- It finds the cause of a bug, then gets lost in choosing a solution: answers reach 32,000 tokens and are cut off. The longest answer of Claude in 03 and 05 had 2,766.
+- The five tasks cost €5.77 with GLM. Mistral cost €0.30 for four of them, GLM €4.91 for the same four.
+
+One run per task is little evidence, so this is a pause and not a final verdict.
 
 ## Findings about the setup
 
@@ -273,7 +282,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 ## Mistral 5 Flash (TASK-8)
 
-A separate comparison, which does not count for the baseline or for tada's success criteria.
+A separate comparison, which does not count for the baseline or for tada's success criteria. The owner made it the focus of the next runs on 2026-12-19; whether it then counts for the baseline is still open.
 
 **State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 are open.
 

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T15:49:00Z'
+updated_date: '2026-12-19T16:02:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -83,4 +83,8 @@ How to go on:
 - 01 and 02 with Claude are still open in TASK-6. Use probe1.py for 01.
 - The patches of Mistral are in ~/tada-baseline/runs and are only for the comparison. Nothing was pushed to market-radar.
 - At the end: compare the calculated costs with the admin panel of Mistral, and the owner revokes the key.
+
+2026-12-19: the session of TASK-6 took over the branch mistral-baseline by fast-forward at 145459f. make baseline-test passes there. All further work is in the worktree task-6-baseline.
+
+2026-12-19: the owner paused GLM 5.3 and wants Mistral 5 Flash tested on more tasks, with Claude reviewing the results. So the scope grows beyond the six tasks of criterion 6, and 07 and 08 no longer wait for GLM. Which tasks, and whether these runs count for the baseline, is still to be decided. The criteria are unchanged until then. The full handover is in the notes of TASK-6.
 <!-- SECTION:NOTES:END -->

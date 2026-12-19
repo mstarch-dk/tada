@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T15:08:00Z'
+updated_date: '2026-12-19T16:02:00Z'
 labels:
   - phase-0.5
   - security
@@ -120,4 +120,40 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: task 05 failed with GLM 5.3 (1.38 euros, 36 minutes). It was cut off before it repaired a mistake that breaks every import. Suggested to the owner: run Claude on tasks 03 and 05 before more tasks with GLM.
 
 2026-12-19: Claude Sonnet 5.5 finished tasks 03 and 05, where GLM 5.3 failed, for 0.80 dollars together. All tests pass. Review found D4 (wrong average price, task 03), D5 and D6. The owner decides about corrections and pull requests.
+
+HANDOVER 2026-12-19, for a session that starts without context. Start here, then read TASK-8 and docs/research/baseline.md.
+
+Decided by the owner on 2026-12-19:
+- GLM 5.3 is paused. No more runs with it unless the owner says so.
+- The focus is Mistral 5 Flash, on more tasks than the six of TASK-8. Claude reviews the results.
+- All three models are run and reported from this worktree. The separate Mistral session has handed over and stopped.
+
+Findings so far:
+- Score: GLM 3 usable patches from 5 tasks (5.77 euros), Claude Sonnet 5.5 2 of 2 (0.80 dollars), Mistral 4 of 4 (0.30 euros). Usable means that the hidden tests and all checks pass; it does not mean free of defects.
+- Passing tests do not make a patch right. Five patches passed everything and still had a defect that gives wrong figures or a misleading message: D1, D2, D3, D4 and D7. Reading the patch and comparing results before and after found them.
+- Task 03 is the hardest so far. All three models had trouble with trades on the same day: GLM failed, Claude gets newest-first files wrong (D4), Mistral gets selling all and buying again wrong (D7).
+- GLM finds causes but gets lost while choosing a solution, and is cut off. OpenHands still reports "finished".
+- The reviews are by Claude Code, also for Claude Sonnet's patches, so the review is not independent there. The review of Mistral's patches 01, 02, 03 and 05 was done in the other session and has not been repeated.
+- The owner is not a Python developer and relies on that review. Explain a patch by its effect in the app, with before and after.
+
+State of market-radar: 01, 02 and 04 are merged (main had e0a20b0 when task 05 ran). The bugs of 03 and 05 are still open there. No pull request is open from this work.
+
+Open questions for the owner:
+1. Which patches to correct and propose for 03 and 05. Suggested before the change of direction: Claude's, with D4, D5 and D6 corrected. For 05 Mistral's patch is also right, with only D8. A correction of 03 must handle both D4 and D7: a file with the newest trades first needs its order within a day reversed, and buying again after selling all on one day must keep its order.
+2. Which tasks Mistral runs next. 07 and 08 are approved up to 1 euro each, but were to follow GLM, which is now paused. 04, 06 and 09 to 16 have no approval yet.
+3. Whether Mistral's runs now count for the baseline. Until now they do not (TASK-8), and Mistral is not an approved provider of tada (ADR-0004).
+4. Whether Claude still runs 01, 02, 07 and 08.
+5. What "reviewed by Claude" means: as until now, a review by Claude Code in the session, or a separate automatic review step with Claude. Until the owner says otherwise, do the first.
+
+Suggested for the next runs: all from the same commit, e0a20b0, without waiting for merges, so that Mistral can run several tasks in a row. Use 576986a for 04, as GLM did. Patches that are to be merged must then be checked again on the current main.
+
+How to run and review:
+- go run ./dev/baseline run -model mistral-5-flash -limit 1 -task <task> -text docs/research/baseline-tasks/<task>.md -repo https://github.com/mstarch-dk/market-radar -base <commit> -image market-radar
+- Then dev/baseline/check.sh <run directory> bNN (about 8 minutes, in the background). Hidden tests exist for 01 to 10 only.
+- Then read the patch, and compare behaviour before and after with own cases. Examples: ~/tada-baseline/probes. Run them in the sandbox image without network, never on the host.
+- Record the run and new defects (the next is D9) in docs/research/baseline.md.
+- Never show ~/tada-baseline/candidates or probes to an agent. Check before a run that market-radar's CI still has no secrets.
+- Push nothing to market-radar before the owner has decided. Pull requests: the agent's patch unchanged as the first commit, corrections as the second.
+
+Left over: task 01 has no changelog entry, and market-radar's guide still says that carried amounts count from the first year of the account. At the end: the owner revokes the Hetzner, Anthropic and Mistral keys, and compares the costs with the providers' own figures. The tada branch task-6-baseline is not pushed. It contains main up to ceec283.
 <!-- SECTION:NOTES:END -->
