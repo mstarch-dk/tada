@@ -57,6 +57,7 @@ ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times
 | *Claude Sonnet 5.5, TASK-1.16* | *6* | *1,235* | *61,466* | *33 s* | *$0.055* |
 
 - **GLM 5.3 was not cheaper here.** It cost about twice as much as the one run with Claude. Its tokens are cheaper, but it took four to six times as many calls. More than 60 % of its cost is text read from the cache, which costs more at Hetzner (€0.158 per million) than at Anthropic ($0.10).
+- **Claude Sonnet 5.5 in this runner, 2026-12-19:** one run, passed, 6 calls, 58 s, $0.060, no request rejected. It uses the same thinking level (`high`) and limit per answer (32,000 tokens) as GLM. Its thinking is not shown in the events.
 - **That comparison is weak:** one run of Claude, on one easy bug, with a shorter instruction and no condenser. The runs with Claude in this runner will show whether it holds.
 - **GLM was more thorough:** it reproduced the bug and wrote more tests, in two runs also for the command-line program.
 - Costs are calculated from list prices and not yet compared with Hetzner's own figures. Hetzner also reports tokens written to the cache, for which it lists no price; they are counted as normal input.

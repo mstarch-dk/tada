@@ -37,6 +37,10 @@ var models = map[string]model{
 	"sonnet-5.5": {
 		ID: "claude-sonnet-5-5", Provider: "anthropic", Upstream: "https://api.anthropic.com", Currency: "USD",
 		Price: price{Input: 2, CacheRead: 0.10, CacheWrite: 2.50, CacheWrite1h: 4, Output: 10},
+		// The same as GLM 5.3, so that the two can be compared. The model allows
+		// 128,000 tokens, but a request without streaming could then run into
+		// our timeout of 10 minutes.
+		Answer: 32000, Effort: "high",
 	},
 	// Answers from a script, for tests without cost. One token costs one unit.
 	"fake": {
