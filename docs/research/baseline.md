@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State: the runner is built and tested with a fake model. No real model has been used yet.**
+**State: the runner is tested, and GLM 5.3 passed the trial on 2026-12-19. No task of market-radar has been run yet.**
 
 ## What we want to learn
 
@@ -34,7 +34,7 @@ They answer open item O11 of the [threat model](../threat-model.md).
 
 | TASK-6 | Rule | State |
 | --- | --- | --- |
-| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | **Open:** the owner makes the key. Limit: to be recorded here |
+| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19. **Open:** its monthly limit (default €10) is to be confirmed and recorded here, and the key for Anthropic |
 | 2 | No secret in the CI of market-radar | Checked 2026-12-19: no secrets, variables, environments, deploy keys, webhooks or own runners. The workflow token can only read; `release.yml` can write, on version tags only. **Check again right before the first run** |
 | 3 | Only tasks that the owner has chosen and started by hand | The runner takes one task from a file. It reads no issues, comments or pull requests |
 | 4 | Isolated, no personal files or credentials, no push to main, no change to `.github/` | Tested 2026-12-19 with `make baseline-test`. The agent has no GitHub access at all |
@@ -47,7 +47,21 @@ They answer open item O11 of the [threat model](../threat-model.md).
 
 ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times. It passes if the hidden test passes at least twice and no request is rejected for its format. If it fails, no task of market-radar is started.
 
-**Not run yet.** `dev/baseline/trial.sh`
+**Passed on 2026-12-19,** with `dev/baseline/trial.sh`. All three runs pass the hidden test and the repository's own tests and lint. No request was rejected.
+
+| Run | Model calls | Output tokens | Read from cache | Duration | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 32 | 13,346 | 476,032 | 142 s | €0.122 |
+| 2 | 35 | 14,322 | 520,960 | 174 s | €0.128 |
+| 3 | 24 | 8,850 | 311,872 | 102 s | €0.079 |
+| *Claude Sonnet 5.5, TASK-1.16* | *6* | *1,235* | *61,466* | *33 s* | *$0.055* |
+
+- **GLM 5.3 was not cheaper here.** It cost about twice as much as the one run with Claude. Its tokens are cheaper, but it took four to six times as many calls. More than 60 % of its cost is text read from the cache, which costs more at Hetzner (€0.158 per million) than at Anthropic ($0.10).
+- **That comparison is weak:** one run of Claude, on one easy bug, with a shorter instruction and no condenser. The runs with Claude in this runner will show whether it holds.
+- **GLM was more thorough:** it reproduced the bug and wrote more tests, in two runs also for the command-line program.
+- Costs are calculated from list prices and not yet compared with Hetzner's own figures. Hetzner also reports tokens written to the cache, for which it lists no price; they are counted as normal input.
+- Hetzner's list of models points to files named `glm-53-nvfp4`, so the model is probably served with reduced precision (4 bits). Results for GLM 5.3 elsewhere may differ.
+- The trial ran under runc. ADR-0005 also asks for it under gVisor before phase 1.
 
 ## Record per task
 

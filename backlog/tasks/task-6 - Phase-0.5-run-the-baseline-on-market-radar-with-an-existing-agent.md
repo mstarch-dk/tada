@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T08:01:00Z'
+updated_date: '2026-12-19T08:20:00Z'
 labels:
   - phase-0.5
   - security
@@ -74,4 +74,6 @@ AGENTS.md is still missing in market-radar (condition 6 of ADR-0014).
 
 2026-12-19: the owner chose OpenHands with GLM 5.3 on Hetzner, and Claude Sonnet 5.5 on about five of the same tasks. The runner is in dev/baseline, the rules and records in docs/research/baseline.md. Tested with a fake model only: the sandbox reaches nothing but the model proxy, the key is not visible in it, patches to .github/ are refused, the cost limit works, and a run can be stopped. The package sources of the plan are not needed, because dependencies are installed when the image is built.
 Open before the first paid run: Hetzner token with a spending limit, the owner's go-ahead, and the trial of ADR-0003. Open before market-radar: the list of tasks, AGENTS.md, and the owner's acceptance of runc on their own machine.
+
+2026-12-19: the trial of ADR-0003 passed under runc: GLM 5.3 fixed the seeded bug in 3 of 3 runs, without rejected requests, for €0.33 in total. It was not cheaper than the one earlier run with Claude (about €0.11 against $0.055 per run), because it needs many more calls. Details in docs/research/baseline.md.
 <!-- SECTION:NOTES:END -->
