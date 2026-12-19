@@ -1,11 +1,11 @@
 ---
 id: TASK-1.4
 title: 'CI pipeline: lint, unit tests, codegen drift and secret scan'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T09:57:00Z'
+updated_date: '2026-12-19T20:40:00Z'
 labels:
   - ci
 milestone: m-0
@@ -66,3 +66,9 @@ AC 3 is met for the four checks of this task: they run in parallel and the slowe
 
 2026-12-19: tada is public, and a ruleset on main requires the check named check from GitHub Actions (TASK-7). The README names it. The owner can bypass it, as ADR-0016 decided.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+CI runs on every pull request, and the ruleset on main requires its check. Each check was shown to fail on a bad change in https://github.com/mstarch-dk/tada/pull/1, and a run takes about a minute. Criterion 1 was met when it was checked, but no longer holds in full, by the owner's decision of 2026-12-18 to save minutes: CI runs the secret scan and the unit tests, and nothing runs on main. generate-check, lint and helm-lint run locally before each pull request (CLAUDE.md); the end-to-end tests are in e2e.yml and start by hand. The exit review still needs them green on GitHub (TASK-1.28, criterion 3).
+<!-- SECTION:FINAL_SUMMARY:END -->
