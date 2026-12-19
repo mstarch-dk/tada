@@ -217,3 +217,16 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
 | Merged | 2026-12-19 13:48 UTC, as `e0a20b0`, 42 minutes after the start of the run. All checks on GitHub passed |
 | Review minutes | About 3 for the owner, relying on the analysis by Claude Code |
+
+### 05-us-dates, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-glm-5.3-1219-145351`, from market-radar `e0a20b0`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The limit per answer, the third time in this run. OpenHands said "finished" |
+| Cost, duration, calls | €1.38, 36 minutes, 73 calls, 3 cut off (€0.27) |
+| Checks, run by us | **Failed:** hidden tests 0 of 3; 21 of all tests fail; ruff and mypy fail |
+| Cause | The preview uses a name that does not exist there, so every preview of an import ends in an error. The agent had seen this: its last answer starts with it, and was cut off while it compared ways to repair it |
+| Found in review | The design follows the task and the way the app treats unclear numbers, but it is large for the problem (97 lines added in the source, without the repair) |
+| Class of failure | Model: it decides small questions in very long answers. Also the harness: a cut-off answer ended a run that a "continue" might have saved |
+| Merged | No, the patch is not usable |
