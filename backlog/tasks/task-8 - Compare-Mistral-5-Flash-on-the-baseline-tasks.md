@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T14:09:00Z'
+updated_date: '2026-12-19T14:20:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -65,4 +65,6 @@ Approved by the owner on 2026-12-19.
 2026-12-19: the proxy of dev/baseline translates to and from Mistral's format. Tested without cost: OpenHands 1.73.1 works against a stand-in for Mistral, sends earlier thinking back on every step, and no request was rejected. Nothing has been sent to Mistral itself, so its real behaviour is still open, for example whether it accepts text from the user directly after the result of a tool. Terms and the exception are in docs/research. The branch starts from task-6-baseline, which is not merged yet. Waiting for the owner: a key with a limit of 10 euros, and the go-ahead for the trial.
 
 2026-12-19: the owner made a key and approved the trial. The first run ended at its first request: Mistral answered 403, the model is not available in the subscription tier (code 1910). No cost, and not counted as a trial run. Waiting for the owner to get access to the model at Mistral.
+
+2026-12-19: the owner got access to the model, and the trial of ADR-0003 passed: 3 of 3 runs pass the hidden test and the repository's checks, no request was rejected, 0.023 euros in total. Results are in docs/research/baseline.md. Waiting for the owner's go-ahead for the six tasks. 01, 02 and 03 can run now; 05, 07 and 08 wait for GLM.
 <!-- SECTION:NOTES:END -->

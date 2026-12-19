@@ -221,7 +221,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 A separate comparison, which does not count for the baseline or for tada's success criteria.
 
-**State: waiting for access to the model.** The runner is tested with a stand-in for Mistral. The first trial run on 2026-12-19 ended at its first request: Mistral refused it with status 403, "This model is not available in your subscription tier" (code 1910). It cost nothing and does not count as one of the three runs. The list of models for the key has no Mistral 5 model. Mistral's documentation does not say which tier is needed.
+**State: the trial passed on 2026-12-19.** The six tasks wait for the owner's go-ahead.
 
 | | |
 | --- | --- |
@@ -241,3 +241,20 @@ A separate comparison, which does not count for the baseline or for tada's succe
 - Report 02 separately, as for Claude: it was added after GLM failed on it.
 - Mistral may learn from these tasks. Do not use them to evaluate its later models.
 - With the token counts of GLM's first five runs, Mistral would have cost €0.72 instead of €4.39. Mistral may need more or fewer tokens, so this is not a forecast.
+
+### Trial
+
+**Passed on 2026-12-19,** with `dev/baseline/trial.sh mistral-5-flash`. All three runs pass the hidden test and the repository's own tests and lint. No request was rejected, and no answer was cut off.
+
+| Run | Model calls | Output tokens | Read from cache | Duration | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 13 | 3,652 | 133,632 | 60 s | €0.0075 |
+| 2 | 12 | 3,864 | 126,464 | 57 s | €0.0065 |
+| 3 | 19 | 4,805 | 215,552 | 68 s | €0.0093 |
+| *GLM 5.3, three runs* | *24 to 35* | *8,850 to 14,322* | *311,872 to 520,960* | *102 to 174 s* | *€0.079 to €0.128* |
+
+- **About 14 times cheaper than GLM 5.3 on this bug:** €0.023 against €0.330 for three runs. Part of it is the lower price, part the fewer calls and shorter answers.
+- **The settings differ.** GLM ran its trial before the thinking level was set, so with `max`. Mistral had `high`.
+- **One easy bug says little about quality.** All models have solved it in every run. All three patches have the same fix, and each adds tests for a last page that is not full.
+- The costs are calculated from list prices and not yet compared with Mistral's admin panel.
+- The key is the owner's. An earlier attempt on the same day ended at its first request with status 403, because the account had no access to the model. It cost nothing and is not counted.
