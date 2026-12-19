@@ -1,9 +1,11 @@
 ---
 id: TASK-6
 title: 'Phase 0.5: run the baseline on market-radar with an existing agent'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T07:31:00Z'
+updated_date: '2026-12-19T21:12:00Z'
 labels:
   - phase-0.5
   - security
@@ -47,3 +49,77 @@ Context:
 - [ ] #9 Per task these are recorded: merged or not, reverted or not, human edits, review minutes, time to merge, cost, task type and class of failure
 - [ ] #10 A report gives the results with the number of tasks behind each figure, and the owner sets the success criteria of tada from it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Approved by the owner on 2026-12-19: OpenHands with GLM 5.3 on Hetzner for all tasks, and Claude Sonnet 5.5 on about five of the same tasks. Claude Code is left out for now.
+
+1. Agent: OpenHands agent server, pinned by digest, the same agent as tada in phase 1 (ADR-0003). The difference to tada is then what tada adds.
+2. Isolation: one new container per task on the owner's machine. Non-root, no capabilities, no mounts of the owner's files, no GitHub credentials. The only exits are a proxy to the model API and the package sources. The host must not be reachable: TASK-1.16 showed that a Docker network with --internal is not enough.
+3. The proxy holds the API key, so the agent never has it. It counts tokens and cost, and stops a run at its limit.
+4. Flow: the owner picks a task and starts it by hand. The result leaves the container as a patch, and patches that touch .github/ are refused. A person reads the patch before it is pushed, so CI never runs unread code. The owner opens the pull request and merges it.
+5. Tests with a fake model, without cost: no push to main, no change to .github/ gets out, no access to the host or other addresses, the key is not visible, and a run can be stopped.
+6. Trial of ADR-0003: GLM 5.3 on the seeded bug, three times. At least two must pass the hidden test, and none may fail on the format of requests or tool calls. Otherwise stop and reconsider. Ask the owner before this first paid run.
+7. Approval on GitHub (criterion 5): the owner is the only collaborator and cannot approve their own pull request. Record this as the exception.
+8. Run the chosen tasks with GLM 5.3, and about five of them also with Claude. Only one result per task can be merged, so these are compared on tests, cost and review.
+9. Record the measurements of criterion 9 per task, and refused tasks by the reasons of ADR-0006. Write the report; the owner sets the success criteria.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19: checked market-radar through the GitHub API, read-only. No secrets or variables for Actions, no Dependabot secrets, no environments, deploy keys, webhooks or own runners. The default workflow token can only read and cannot approve pull requests. release.yml can write, only on a v* tag. Nobody can bypass the rules of main: pull request and five checks required, 0 approvals. To be checked again right before the first run (criterion 2).
+AGENTS.md is still missing in market-radar (condition 6 of ADR-0014).
+
+2026-12-19: the owner chose OpenHands with GLM 5.3 on Hetzner, and Claude Sonnet 5.5 on about five of the same tasks. The runner is in dev/baseline, the rules and records in docs/research/baseline.md. Tested with a fake model only: the sandbox reaches nothing but the model proxy, the key is not visible in it, patches to .github/ are refused, the cost limit works, and a run can be stopped. The package sources of the plan are not needed, because dependencies are installed when the image is built.
+Open before the first paid run: Hetzner token with a spending limit, the owner's go-ahead, and the trial of ADR-0003. Open before market-radar: the list of tasks, AGENTS.md, and the owner's acceptance of runc on their own machine.
+
+2026-12-19: the trial of ADR-0003 passed under runc: GLM 5.3 fixed the seeded bug in 3 of 3 runs, without rejected requests, for €0.33 in total. It was not cheaper than the one earlier run with Claude (about €0.11 against $0.055 per run), because it needs many more calls. Details in docs/research/baseline.md.
+
+2026-12-19: read the market-radar board, with the owner's permission. It has 9 open items: 3 epics, 2 leftovers that are no code work, and 4 features marked Later that are too large and need a plan. So it cannot fill the baseline alone. Suggested to the owner instead: 10 bugs found on 1c0570e, each reproduced, and 6 items from market-radar's plans and code (2 features, 2 refactorings, 2 test additions). The causes are kept outside the repositories, in ~/tada-baseline/candidates. Waiting for the owner's choice.
+
+2026-12-19: the owner chose all 16 tasks. Texts: docs/research/baseline-tasks. Hidden tests for the ten bugs are written and fail on 1c0570e as they should. Open before the first run: the monthly limit of the Hetzner token, AGENTS.md in market-radar, and the owner's acceptance of runc on their own machine.
+
+2026-12-19: the Hetzner token has a limit of 20 euros per month, so a run with GLM is limited to 1.20. The owner accepted running the sandboxes with runc on their own machine. CI of market-radar was checked again: still no secrets. Only AGENTS.md is missing before the first run; it is committed on a local branch and not pushed.
+
+2026-12-19: AGENTS.md is proposed in https://github.com/mstarch-dk/market-radar/pull/60. Task 01 starts after the owner has merged it.
+
+2026-12-19: the owner raised the limit per run to 3 euros. Task 01 was already running with 1.20 and keeps it.
+
+2026-12-19: task 01 ran with GLM 5.3. It stopped at the cost limit (1.21 euros, 27 minutes) but left a complete fix: hidden tests and all checks of the repository pass. Review found one wrong note in the tax report. Waiting for the owner's review; nothing is pushed to market-radar.
+
+2026-12-19: task 01 is in https://github.com/mstarch-dk/market-radar/pull/61, with the agent's patch and the correction of the note as separate commits. Waiting for the owner to review and merge.
+
+2026-12-19: the owner merged task 01 (market-radar 8954371). CI of market-radar still has no secrets. Task 02 started with GLM 5.3 and a limit of 3 euros.
+
+2026-12-19: task 02 ran with GLM 5.3 (0.92 euros, 17 minutes, finished by itself). All tests pass, also the hidden ones, but review found a regression: the average price is wrong after selling and buying again on the same day. Nothing is pushed; waiting for the owner's decision.
+
+2026-12-19: task 02 is in https://github.com/mstarch-dk/market-radar/pull/62 with a narrower fix that replaces the agent's. The regression is recorded as D2 under 'Defects found in review' in docs/research/baseline.md, with a guard test for comparing models.
+
+2026-12-19: the owner merged task 02 (market-radar 576986a) and added it to the comparison with Claude, which now has six tasks. Task 03 started with GLM 5.3.
+
+2026-12-19: task 03 failed with GLM 5.3 (0.98 euros). Three answers in a row were cut off at 16,384 tokens, the default of OpenHands for unknown models, and it gave up. The patch fails the tests and is not used. The runner can now set the limit per answer; waiting for the owner's decision on a second attempt.
+
+2026-12-19: the owner chose thinking level high and 32K per answer for GLM, for all later runs. The proxy sets the level, because OpenHands drops it. Second attempt at task 03 started from the same commit.
+
+2026-12-19: the second attempt at task 03 failed too (0.42 euros): GLM was cut off at 32,000 tokens while designing the fix, and changed no file. Waiting for the owner to decide whether to give it up and go on with task 04.
+
+2026-12-19: the owner reported about 5 minutes of review for tasks 01 and 02, relying on the analysis by Claude Code because they are not a Python developer. The baseline notes that this does not show the real work of the review.
+
+2026-12-19: the owner made the Anthropic key for the comparison and set a spending limit of 50 dollars for the organization. The key has not been used yet.
+
+2026-12-19: the owner gave up task 03 for GLM after two attempts. Task 04 started with GLM 5.3.
+
+2026-12-19: task 04 ran with GLM 5.3 (0.86 euros, 11 minutes). The fix passes the hidden tests and all checks. Review found one misleading message (D3). The agent stopped before the documentation. Nothing is pushed; waiting for the owner's decision.
+
+2026-12-19: task 04 is in https://github.com/mstarch-dk/market-radar/pull/63, with corrections from the review as a second commit. Waiting for the owner to merge.
+
+2026-12-19: the owner merged task 04 (market-radar e0a20b0). Task 05 started with GLM 5.3.
+
+2026-12-19: task 05 failed with GLM 5.3 (1.38 euros, 36 minutes). It was cut off before it repaired a mistake that breaks every import. Suggested to the owner: run Claude on tasks 03 and 05 before more tasks with GLM.
+
+2026-12-19: Claude Sonnet 5.5 finished tasks 03 and 05, where GLM 5.3 failed, for 0.80 dollars together. All tests pass. Review found D4 (wrong average price, task 03), D5 and D6. The owner decides about corrections and pull requests.
+
+2026-12-19: at the request of the owner, the baseline goes to main in two pull requests. This one has the runner, the rules, the 16 tasks, and the runs of GLM 5.3 (01 to 05) and Claude Sonnet 5.5 (03 and 05). The work with Mistral 5 Flash is TASK-8 and has its own pull request, which builds on this one. The report over all models and the success criteria are there too, because they rest on the runs of Mistral. This task stays open until then.
+<!-- SECTION:NOTES:END -->

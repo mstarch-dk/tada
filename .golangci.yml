@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  build-tags: [e2e] # dev/e2e
+  build-tags: [e2e, baseline] # dev/e2e, dev/baseline
 
 formatters:
   enable:

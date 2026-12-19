@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check baseline-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -144,6 +144,9 @@ diagrams-check: ## Render the Mermaid diagrams in docs/; OUT=directory keeps the
 
 fixtures-check: $(GOLANGCI_LINT) ## Check that the fixture repositories behave as documented
 	@GOLANGCI_LINT="$(GOLANGCI_LINT)" dev/fixtures/verify.sh
+
+baseline-test: ## Test the isolation of the baseline runner, with a fake model
+	$(GO) test -tags baseline -count=1 -v ./dev/baseline
 
 codeowners: ## Write .github/CODEOWNERS from definitions/protected-paths
 	$(GO) test ./definitions/protected-paths -run TestCodeowners -update

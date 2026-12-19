@@ -1,0 +1,258 @@
+# Baseline of phase 0.5
+
+What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
+
+**State on 2026-12-19:** GLM 5.3 ran tasks 01 to 05 and failed on 03 and 05. Claude Sonnet 5.5 ran 03 and 05 and solved both. 01, 02 and 04 are merged in market-radar, with corrections from the review. The other tasks, the report over all models and the success criteria follow with TASK-8.
+
+## What we want to learn
+
+1. Whether tada adds something over the same agent without it
+2. Whether GLM 5.3 on Hetzner is good enough, and cheaper per merged pull request
+3. Where runs fail: model, agent, task text or environment
+4. Whether the task types and the limit of 400 lines in [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md) fit
+
+## Agent and models
+
+Chosen by Martin Starch on 2026-12-19.
+
+| | |
+| --- | --- |
+| **Agent** | OpenHands agent server 1.73.1, image pinned by digest in [the Dockerfiles](../../dev/baseline/images/) |
+| **Model for every task** | GLM 5.3 on Hetzner |
+| **Comparison** | Claude Sonnet 5.5, on six of the same tasks |
+| **Tools** | Terminal, file editor, task list |
+| **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
+| **Limits per run** | €3 for GLM, raised by the owner on 2026-12-19 while task 01 was running with €1.20; 60 minutes; 200 steps. From the second attempt at task 03: thinking level `high` and 32,000 tokens per answer for GLM. Runs 01, 02 and the first attempt at 03 had `max` and 16,384, so report them apart. Sixteen runs at the limit would cost €48, so the monthly €20 at Hetzner can stop the baseline first. `result.json` has the limits of each run |
+
+**Why OpenHands:** tada uses the same agent in phase 1 ([ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md)), so a difference comes from tada and not from the agent. **Why GLM 5.3:** it is the cheaper option that tada should use. If it turns out weak, it makes an easy baseline to beat; the runs with Claude show that.
+
+**Limits of the comparison:** only one result per task can be merged, so GLM and Claude are compared on tests, cost and review. Five tasks show a large difference at most. Claude Code is not tested, so the question of ADR-0003 whether it does better stays open.
+
+## Safety rules
+
+They answer open item O11 of the [threat model](../threat-model.md).
+
+| TASK-6 | Rule | State |
+| --- | --- | --- |
+| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19, with a limit of **€20 per month**. Anthropic: the owner made a key on 2026-12-19 and set a limit of **$50 for the whole organization**. Anthropic has no limit per key, only per workspace or organization, so this limit also counts other use in the organization. The runner stops each run at $3 |
+| 2 | No secret in the CI of market-radar | Checked 2026-12-19: no secrets, variables, environments, deploy keys, webhooks or own runners. The workflow token can only read; `release.yml` can write, on version tags only. **Check again right before the first run** |
+| 3 | Only tasks that the owner has chosen and started by hand | The runner takes one task from a file. It reads no issues, comments or pull requests |
+| 4 | Isolated, no personal files or credentials, no push to main, no change to `.github/` | Tested 2026-12-19 with `make baseline-test`. The agent has no GitHub access at all |
+| 5 | A person reads every change before CI runs it, and before every merge | The owner reads `patch.diff` before pushing it. **Exception:** GitHub does not require an approval for `main`. The owner is the only collaborator and cannot approve their own pull request, so the rule would block every merge |
+| 6 | A run can be stopped | Ctrl-C, or `baseline stop`. Tested 2026-12-19: the containers were gone after 1.5 seconds |
+
+**Remaining risk, accepted by Martin Starch on 2026-12-19:** the runs use Docker with runc on the owner's machine. A flaw in the Linux kernel could let code out of the container, next to the owner's files. [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) requires gVisor and a separate server for phase 1. For the same reason the trial below does not replace the one under gVisor.
+
+## Trial before the first task
+
+ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times. It passes if the hidden test passes at least twice and no request is rejected for its format. If it fails, no task of market-radar is started.
+
+**Passed on 2026-12-19,** with `dev/baseline/trial.sh`. All three runs pass the hidden test and the repository's own tests and lint. No request was rejected.
+
+| Run | Model calls | Output tokens | Read from cache | Duration | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 32 | 13,346 | 476,032 | 142 s | €0.122 |
+| 2 | 35 | 14,322 | 520,960 | 174 s | €0.128 |
+| 3 | 24 | 8,850 | 311,872 | 102 s | €0.079 |
+| *Claude Sonnet 5.5, TASK-1.16* | *6* | *1,235* | *61,466* | *33 s* | *$0.055* |
+
+- **GLM 5.3 was not cheaper here.** It cost about twice as much as the one run with Claude. Its tokens are cheaper, but it took four to six times as many calls. More than 60 % of its cost is text read from the cache, which costs more at Hetzner (€0.158 per million) than at Anthropic ($0.10).
+- **Claude Sonnet 5.5 in this runner, 2026-12-19:** one run, passed, 6 calls, 58 s, $0.060, no request rejected. It uses the same thinking level (`high`) and limit per answer (32,000 tokens) as GLM. Its thinking is not shown in the events.
+- **That comparison is weak:** one run of Claude, on one easy bug, with a shorter instruction and no condenser. The runs with Claude in this runner will show whether it holds.
+- **GLM was more thorough:** it reproduced the bug and wrote more tests, in two runs also for the command-line program.
+- Costs are calculated from list prices and not yet compared with Hetzner's own figures. Hetzner also reports tokens written to the cache, for which it lists no price; they are counted as normal input.
+- Hetzner's list of models points to files named `glm-53-nvfp4`, so the model is probably served with reduced precision (4 bits). Results for GLM 5.3 elsewhere may differ.
+- The trial ran under runc. ADR-0005 also asks for it under gVisor before phase 1.
+
+## Tasks
+
+Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. The texts that the agent gets are in [baseline-tasks/](baseline-tasks/).
+
+| Tasks | Type | Source |
+| --- | --- | --- |
+| 01 to 10 | Bug fix | Found by Claude in the code, and reproduced |
+| 11, 12 | Small feature | Plans F12 and F5 of market-radar |
+| 13, 14 | Refactoring | Notes in its code and architecture document |
+| 15, 16 | Test addition | Coverage measurement |
+
+- **Also with Claude:** 01, 02, 03, 05, 07 and 08, from the same commit as the run with GLM. The owner added 02 on 2026-12-19, after the GLM run, to compare the models on defect D2.
+- **Order:** by number. A task starts from main after the previous one is merged or given up, because several change the same files.
+- **Hidden tests:** for 01 to 10 there are 16 tests that fail on `1c0570e`, and 6 that guard behaviour which must stay. They have not been tried on a correct fix yet, so a person checks every failure. They and the causes are kept outside the repositories, in `~/tada-baseline/candidates`, so that no agent sees them.
+- **Not the real backlog:** the board of market-radar had 9 open items on 2026-12-19. Three are epics, two are leftovers without code (R7), and four are features that must be planned and split first. None could be run as it is. That Claude found the bugs may favour Claude in the comparison.
+- **Left out:** three more bugs, because the owner must first decide what is right.
+
+## Record per task
+
+| Field | Source |
+| --- | --- |
+| Task, type (ADR-0006), or the reason for refusal (R1 to R7) | Owner |
+| Model, cost, duration, why the run stopped | `result.json` |
+| Changed lines, without tests, lock files and generated code | Patch |
+| Merged, reverted within 30 days | GitHub |
+| Lines that a person changed before the merge | Patch compared with the merged commit |
+| Review minutes | Owner, noted while reviewing |
+| Time from start of the run to merge | `result.json` and GitHub |
+| Class of failure: model, agent, task text, environment, or none | Whoever examines the run |
+
+No runs on market-radar yet.
+
+## Defects found in review
+
+Defects in a patch that passed all tests at the time, for the analysis and for the comparison between models. "Guard test" is the hidden test that now checks for it. To compare a model, run the same task from the same commit and run `dev/baseline/check.sh` on its patch.
+
+| Id | Run | Severity | Defect | Found by | Guard test |
+| --- | --- | --- | --- | --- | --- |
+| D1 | 01, GLM 5.3 | Minor | A note in the tax report says an amount was entered when nothing was | Trying cases without an entered amount | None, only in market-radar's own tests |
+| D2 | 02, GLM 5.3 | **Major: wrong figures** | The average price and first trade date are wrong after selling and buying again on the same day | Reading the patch, then running the case before and after | `test_keep_b02_rebuy` |
+| D3 | 04, GLM 5.3 | Minor | The reason shown for skipped interest suggests entering it as a withdrawal. The app counts a withdrawal as the owner's own money moving out, not as a cost, so the return would look too high. Entering it as a fee is right | Reading the patch and how the app uses the types | None |
+| D4 | 03, Claude Sonnet 5.5 | **Medium: wrong figures** | In a file with the newest trades first, two trades of one day are stored in the order of the file if the shares were already held. The average price is then wrong: 114.11 instead of 111.76 in our case. Before, such a file was refused | Running the same trades in both orders | None yet |
+| D5 | 03, Claude Sonnet 5.5 | Minor | A second export that overlaps the first can be refused wrongly: rows that are already stored count twice when the order within a day is decided | Reading the patch, then running the case | None yet |
+| D6 | 05, Claude Sonnet 5.5 | Minor | If dates contradict each other but each can be read in only one way, the preview says nothing about it. The task asks for a message | Running the case | None yet |
+
+**What D2 shows:**
+
+- The agent changed shared code (`replay`) to repair one caller, the check of an edit. The narrow fix was in the caller.
+- 1,292 tests, our hidden tests, the linters and the agent's own new test all passed. Tests alone would have let it through.
+- The agent wrote "no number moved" in its summary. It had looked at the other users of the code, but not compared results before and after.
+- For tada: a review step should ask which other callers a change in shared code affects, and compare their results before and after. A claim in a summary is not evidence.
+
+**Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 was added to the comparison because GLM failed on it. That favours Claude, so give the result for the five tasks chosen beforehand separately.
+
+## Findings about the setup
+
+- **A thinking model needs its own settings.** The defaults of OpenHands for unknown models (16,384 tokens per answer, no thinking level) cost GLM 5.3 one run and part of another.
+- **Settings can be dropped without an error.** OpenHands did not send the thinking level, and Hetzner lowers a token limit that is too high. Check what arrives at the provider.
+- **GLM 5.3 can talk itself to a stop.** In run 04 its last answer was 48,000 characters of text that repeated "final message, emit, go, stop" and listed the steps still to do, without calling a tool. OpenHands took it for the end of the work. The fix was there, the documentation and the last checks were not. In the second attempt at 03 the thinking also came as normal text.
+- **"Finished" is not a result.** OpenHands reported `finished` for a run whose last answer was cut off and that changed no file. tada must check for a patch, and treat a cut-off last answer as a failure.
+- **The review minutes do not show the work of the review.** The owner is not a Python developer and relied on the analysis by Claude Code, which tested the patches, found D1 and D2, and wrote the corrections. Its time and cost were not measured. Without it, D2 would probably have been merged, because all tests passed. So do not read "5 minutes" as the cost of reviewing an agent's patch.
+- **The reviewer is not independent in the comparison.** Claude Code reviews the patches of GLM and also those of Claude Sonnet. Use the same checks for both, and count the results of the tests separately from the findings in review.
+- **For tada:** the person who approves may not know the language. The review must therefore explain the effect in terms of the product, with an example of before and after, and say what was not checked.
+
+## Results
+
+The limits, tokens and cost of each run are in its `result.json`, on the owner's machine.
+
+### 01-carried-loss, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `01-carried-loss-glm-5.3-1219-101521`, from market-radar `1df9145` |
+| Stopped by | Cost limit (€1.20), after the fix and its tests were written, while the agent checked how the web page shows notes |
+| Cost, duration, calls | €1.21, 27 minutes, 71 calls |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's 2 new tests fail without the fix |
+| Found in review | A person without trades and without an entered amount now gets the note "no trade in 2026: what is carried into 2026 is counted as entered", which is false. The figures are right |
+| Not done | The agent did not run all tests or the linters, and wrote no summary |
+| Pull request | [market-radar 61](https://github.com/mstarch-dk/market-radar/pull/61): the agent's patch unchanged in the first commit, the correction in the second |
+| Edits after the run | 4 lines changed in `src/`, 22 lines of tests added. Written by Claude Code on the owner's request, not by a person |
+| Left out by the agent | Changelog entry, and the sentence in the guide about where the count starts |
+| Merged | 2026-12-19 10:43 UTC, as `8954371`, 88 minutes after the start of the run |
+| Review minutes | About 5 for the owner (one figure given for 01 and 02, not clear if each or together), relying on the analysis by Claude Code |
+
+Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 together). Cache reads were 57 % of the cost, output 38 %.
+
+### 02-edit-same-day, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `02-edit-same-day-glm-5.3-1219-114344`, from market-radar `8954371` |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | €0.92, 17 minutes, 76 calls, none cut off |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's new test fails without the fix |
+| Found in review | **A regression that no test catches.** The fix counts every day's purchases before its sales, for all positions and not only for the check of an edit. Buy 10 at 100, then on a later day sell 10 at 150 and buy 10 at 200: the average price of the holding changes from 200 to 150 and its first trade from the day of the repurchase to the first purchase. The tax report keeps the stored order, so the two disagree. The agent's summary says "no number moved" |
+| Done without being asked | Changelog, guide, data conventions, all tests and linters |
+| Class of failure | Model: the fix is too broad, and a claim in the summary is wrong |
+| Pull request | [market-radar 62](https://github.com/mstarch-dk/market-radar/pull/62): the agent's patch unchanged in the first commit, a narrower fix that replaces it in the second |
+| Edits after the run | The fix itself was replaced (`checks.py` instead of `trades.py`), the changelog and guide texts corrected, the text in the data conventions removed, one test added. Written by Claude Code on the owner's request, not by a person |
+| Merged | 2026-12-19 11:20 UTC, as `576986a`, 36 minutes after the start of the run. One smoke test on Ubuntu failed on two timing-dependent tests in `tests/test_progress.py`, which the change does not touch |
+| Review minutes | About 5 for the owner (one figure given for 01 and 02, not clear if each or together), relying on the analysis by Claude Code |
+
+### 03-newest-first, GLM 5.3, first attempt
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-glm-5.3-1219-122459`, from market-radar `576986a` |
+| Stopped by | OpenHands ("stuck"), after three answers in a row were cut off at 16,384 tokens while the model was still thinking |
+| Cost, duration, calls | €0.98, 20 minutes, 66 calls, 4 cut off (€0.22) |
+| Checks, run by us | **Failed:** hidden tests 1 of 3 (the one that passes guards existing behaviour). All tests: 4 fail, the agent's 2 new ones and 2 that passed before. ruff, mypy and layers pass |
+| Found in review | The patch removes the temporary id of the file's rows. The check leaves out rows without an id, so no sale in a file is covered by a purchase in the same file. Files with the oldest trade first, which worked, are now refused too |
+| Class of failure | Environment and model: the limit per answer is OpenHands' default for models that it does not know, not a limit of Hetzner. The model thinks at length and had not found the cause when it was stopped |
+| Merged | No, the patch is not usable |
+
+**Limits of Hetzner,** from its [documentation](https://docs.hetzner.com/ai/inference-api/api-usage/limits), read on 2026-12-19: 65,536 tokens per answer, where a higher value is lowered without an error, and **300 seconds per request**. GLM 5.3 wrote 110 to 127 tokens per second here, so an answer of more than about 33,000 tokens can end in a timeout. That makes 32K the practical maximum.
+
+**Thinking level:** GLM 5.3 has `low`, `high` and `max`, and uses `max` if none is given, as in all runs so far. One small coding question, asked twice per level on 2026-12-19 without tools. Only the length was compared, not the quality of the answers:
+
+| Level | Tokens | Seconds |
+| --- | --- | --- |
+| None given | 14,763 and 16,384 (cut off) | 128, 136 |
+| `low` | 216 and 306 | 2, 3 |
+| `high` | 1,968 and 1,035 | 18, 10 |
+| `max` | 16,384 and 16,384 (both cut off) | 137, 125 |
+
+**Limit per answer:** `-answer` sets it, and from now on `calls.jsonl` records it for each call. Runs 01 and 02 and this attempt had 16,384. A second attempt with another limit is reported separately and does not replace this result.
+
+### 03-newest-first, GLM 5.3, second attempt
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-glm-5.3-1219-134338`, from market-radar `576986a`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The limit per answer. `result.json` says "agent", because OpenHands took the cut-off text for the end of the work. The runner now tells them apart |
+| Cost, duration, calls | €0.42, 11 minutes, 42 calls, 1 cut off |
+| Result | **Failed: no file was changed.** The agent read code for 5 minutes, then designed the solution in one answer of 32,000 tokens and was cut off while drafting the tests |
+| What it got stuck on | The order of trades on the same day, as in the first attempt: a sale listed before its purchase, rows already stored on that day, and files sorted either way |
+| Class of failure | Model: it did not work in small steps. The task is also harder than its text suggests |
+| Merged | No. The owner gave up task 03 for GLM on 2026-12-19, after two failed attempts. The bug is still open. Sonnet gets the task from `576986a` |
+
+With `high`, the run cost less than half of the first attempt, but the thinking was still long. One answer cannot be longer at Hetzner (300 seconds per request).
+
+### 04-negative-interest, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `04-negative-interest-glm-5.3-1219-140608`, from market-radar `576986a`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The agent, but not by choice: its last answer announced the next steps without taking them |
+| Cost, duration, calls | €0.86, 11 minutes, 79 calls, none cut off. One call failed because the connection was reset |
+| Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's 2 new tests fail without the fix |
+| Behaviour | Negative interest, dividends and deposits are skipped with a reason. Withdrawals work as before, with or without a minus. Compared before and after for every cash type |
+| Found in review | D3. Also code for fees that an import never reaches |
+| Not done | Changelog, guide, all tests and linters |
+| Class of failure | Model: ended early, and one misleading text. The fix itself is right |
+| Pull request | [market-radar 63](https://github.com/mstarch-dk/market-radar/pull/63): the agent's patch unchanged in the first commit, the corrections in the second |
+| Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
+| Merged | 2026-12-19 13:48 UTC, as `e0a20b0`, 42 minutes after the start of the run. All checks on GitHub passed |
+| Review minutes | About 3 for the owner, relying on the analysis by Claude Code |
+
+### 05-us-dates, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-glm-5.3-1219-145351`, from market-radar `e0a20b0`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The limit per answer, the third time in this run. OpenHands said "finished" |
+| Cost, duration, calls | €1.38, 36 minutes, 73 calls, 3 cut off (€0.27) |
+| Checks, run by us | **Failed:** hidden tests 0 of 3; 21 of all tests fail; ruff and mypy fail |
+| Cause | The preview uses a name that does not exist there, so every preview of an import ends in an error. The agent had seen this: its last answer starts with it, and was cut off while it compared ways to repair it |
+| Found in review | The design follows the task and the way the app treats unclear numbers, but it is large for the problem (97 lines added in the source, without the repair) |
+| Class of failure | Model: it decides small questions in very long answers. Also the harness: a cut-off answer ended a run that a "continue" might have saved |
+| Merged | No, the patch is not usable |
+
+### 03-newest-first, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-sonnet-5.5-1219-154053`, from market-radar `576986a` like GLM's second attempt, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.45, 6 min 35 s, 28 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,297 tests, ruff, mypy, layers. Two of its new tests fail without the fix |
+| Found in review | D4, D5. It said itself that it had not run all tests |
+| Merged | Open, the owner decides |
+
+### 05-us-dates, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-sonnet-5.5-1219-154731`, from market-radar `e0a20b0` like GLM's run, same settings |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.35, 4 min 4 s, 20 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,302 tests, ruff, mypy, layers. Three of its new tests fail without the fix |
+| Found in review | D6. It said itself that it had not run all tests, and that a broker format that says day first now follows the dates in the file |
+| Merged | Open, the owner decides |
