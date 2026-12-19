@@ -109,6 +109,9 @@ The limits, tokens and cost of each run are in its `result.json`, on the owner's
 | Checks, run by us | Hidden tests 2 of 2; all tests, ruff, mypy and layers pass; the agent's 2 new tests fail without the fix |
 | Found in review | A person without trades and without an entered amount now gets the note "no trade in 2026: what is carried into 2026 is counted as entered", which is false. The figures are right |
 | Not done | The agent did not run all tests or the linters, and wrote no summary |
-| Merged, human edits, review minutes, time to merge | Open |
+| Pull request | [market-radar 61](https://github.com/mstarch-dk/market-radar/pull/61): the agent's patch unchanged in the first commit, the correction in the second |
+| Edits after the run | 4 lines changed in `src/`, 22 lines of tests added. Written by Claude Code on the owner's request, not by a person |
+| Left out by the agent | Changelog entry, and the sentence in the guide about where the count starts |
+| Merged, review minutes, time to merge | Open |
 
 Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 together). Cache reads were 57 % of the cost, output 38 %.
