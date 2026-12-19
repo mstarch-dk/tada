@@ -9,7 +9,7 @@ Local development environment (plan v3 section 15):
 - `live/`: development images that restart a Go service after an edit, with air in compose and with Tilt in kind; see [Hot reload](../docs/dev-setup.md#hot-reload) and [Live update in the cluster](../docs/dev-setup.md#live-update-in-the-cluster).
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
-- `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
+- `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: fake model provider and other test doubles.
 

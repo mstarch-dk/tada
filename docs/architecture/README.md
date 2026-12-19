@@ -71,7 +71,7 @@ Update the diagram **in the same change** as the thing it shows:
 | A service, a data store, or a call between them | [services.md](services.md) |
 | A pipeline step, a gate, a human decision or a work item state | [pipeline.md](pipeline.md) |
 | The executor, sandbox, gateways or run tokens | [agent-run.md](agent-run.md) |
-| Promotion, synchronisation or the merge queue | [promotion.md](promotion.md) |
+| Promotion, synchronisation, the merge queue, or who may write to a branch | [promotion.md](promotion.md) |
 | A server, a network rule or an environment | [deployment.md](deployment.md) |
 
 - When a planned part is built, remove it from the `planned` class and change its state in the table of `services.md`.

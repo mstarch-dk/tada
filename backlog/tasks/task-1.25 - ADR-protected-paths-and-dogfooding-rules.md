@@ -1,9 +1,11 @@
 ---
 id: TASK-1.25
 title: 'ADR: protected paths and dogfooding rules'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:33:00Z'
+updated_date: '2026-12-19T08:12:00Z'
 labels:
   - adr
   - security
@@ -32,3 +34,14 @@ Agents must never modify what judges them (gates, definitions, eval cases, CI co
 - [ ] #4 Rules for using tada on its own repo are stated
 - [ ] #5 Status is Accepted with the owner as decider
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Read Forgejo 15.0.14's source and GitHub's documentation, and try the rules on throwaway Forgejos (not the shared stack).
+2. Machine-readable list: definitions/protected-paths/common.txt (every repository) and tada.txt (additions for tada itself).
+3. Extend dev/seed: user tada-agent with its own token on staging; on staging one rule for all branches (only tada's services push and merge) and one rule per run branch (only the agent, protected files refused); protected files also on main of the product. Turn off git's rename detection in both Forgejos (compose and chart), because it hides a moved protected file.
+4. dev/seed/protected-paths-test.sh (make dev-protected-paths), also run by dev-e2e and kind-e2e: one probe per pattern, move, delete, other branches, tags, API, with allowed pushes as control.
+5. ADR-0016 as Proposed with the list, enforcement per host, differences, dogfooding rules; index, threat model, architecture diagrams, dev-setup, dev-parity.
+6. Run all checks on the committed state, with compose and kind isolated from the shared stacks where possible. Ask the owner for the decision.
+<!-- SECTION:PLAN:END -->

@@ -1,4 +1,4 @@
-# Shared by seed.sh and check.sh; not run by itself.
+# Shared by the scripts in this directory; not run by itself.
 # shellcheck shell=bash
 # shellcheck disable=SC2034 # the variables are used by those scripts
 
@@ -7,7 +7,9 @@
 ORG=acme
 ADMIN=tada-admin
 ADMIN_PASSWORD=tada-admin # local development only, like the logins in compose.yaml
-BOT=tada-bot
+BOT=tada-bot # tada's own services
+# Agents in a sandbox. Only on staging, because they never reach GitHub.
+AGENT=tada-agent
 TOKEN_NAME=tada-seed
 # dev/kind/app.sh sets these to seed the cluster instead of compose.
 ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}
@@ -90,4 +92,92 @@ token_works() {
   request GET /user
   as_admin
   [[ $STATUS == 200 && $(jq -r .login <<<"$BODY") == "$2" ]]
+}
+
+# push <repo> <branch>
+push() {
+  local basic
+  basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64)
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
+    git -C "$work/repos/$1" push --quiet "$URL/$ORG/$1.git" "refs/heads/$2:refs/heads/$2" \
+    2>"$work/log" || die "$INSTANCE: cannot push $1 $2: $(<"$work/log")"
+}
+
+seed_repo() {
+  local repo=$1 branch branches=main
+  if ! exists "/repos/$ORG/$repo"; then
+    api POST "/orgs/$ORG/repos" "$(jq -n --arg name "$repo" '{$name, private: true, default_branch: "main"}')"
+    echo "  created repository $ORG/$repo"
+  fi
+  # Agent branches live on staging; the product has only what was promoted.
+  # main goes first, because Forgejo makes the first branch the default.
+  if [[ $LAYER == staging ]]; then
+    branches+=" $(git -C "$work/repos/$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -vx main || true)"
+  fi
+  for branch in $branches; do
+    if ! exists "/repos/$ORG/$repo/branches/$(jq -rn --arg b "$branch" '$b | @uri')"; then
+      push "$repo" "$branch"
+      echo "  pushed $ORG/$repo $branch"
+    fi
+  done
+}
+
+# The files in definitions/protected-paths/common.txt as Forgejo wants them:
+# separated by semicolons, where * stops at a dot or a slash and ** does not,
+# and **/name does not match a name in the root.
+protected_patterns() {
+  sed -e 's/ *$//' -e '/^#/d' -e '/^$/d' -e 's/\*/**/g' "$ROOT/definitions/protected-paths/common.txt" |
+    while IFS= read -r pattern; do
+      case $pattern in
+        /*) printf '%s;%s/**\n' "${pattern#/}" "${pattern#/}" ;;
+        *) printf '%s;%s/**;**/%s;**/%s/**\n' "$pattern" "$pattern" "$pattern" "$pattern" ;;
+      esac
+    done | paste -sd ';'
+}
+
+# set_rule <repo> <rule as json> : create or change a branch protection rule
+set_rule() {
+  local name path="/repos/$ORG/$1/branch_protections"
+  name=$(jq -r '.rule_name | @uri' <<<"$2")
+  if exists "$path/$name"; then
+    api PATCH "$path/$name" "$2"
+  else
+    api POST "$path" "$2"
+  fi
+}
+
+# Product: nobody pushes to main, and a pull request that changes a protected
+# file cannot be merged with the bot's rights, not even after approval. No
+# required status checks yet: without an Actions runner they never report, and
+# nothing could be merged.
+protect_product() {
+  set_rule "$1" "$(jq -n --arg files "$(protected_patterns)" --arg admin "$ADMIN" '{
+    rule_name: "main", enable_push: false, protected_file_patterns: $files,
+    required_approvals: 1, enable_approvals_whitelist: true, approvals_whitelist_username: [$admin],
+    block_on_rejected_reviews: true, dismiss_stale_approvals: true}')"
+}
+
+# Staging: only tada's services write to branches and tags. It cannot also name
+# the protected files, because the bot has to bring in what people changed on
+# the product, and Forgejo then refuses even an administrator.
+protect_staging() {
+  set_rule "$1" "$(jq -n --arg admin "$ADMIN" --arg bot "$BOT" '{
+    rule_name: "**", enable_push: true, enable_push_whitelist: true, push_whitelist_usernames: [$admin, $bot],
+    enable_merge_whitelist: true, merge_whitelist_usernames: [$bot]}')"
+  api GET "/repos/$ORG/$1/tag_protections"
+  if [[ $(jq length <<<"$BODY") == 0 ]]; then
+    api POST "/repos/$ORG/$1/tag_protections" \
+      "$(jq -n --arg admin "$ADMIN" --arg bot "$BOT" '{name_pattern: "*", whitelist_usernames: [$admin, $bot]}')"
+  fi
+}
+
+# protect_run <repo> <branch> : open one existing branch to the agent, without
+# the protected files. A rule with an exact name wins over "**". The branch
+# comes first: Forgejo compares a new branch with nothing, so with this rule
+# every protected file that already exists would count as a change.
+protect_run() {
+  set_rule "$1" "$(jq -n --arg name "$2" --arg files "$(protected_patterns)" --arg agent "$AGENT" '{
+    rule_name: $name, enable_push: true, enable_push_whitelist: true, push_whitelist_usernames: [$agent],
+    enable_merge_whitelist: true, protected_file_patterns: $files}')"
 }

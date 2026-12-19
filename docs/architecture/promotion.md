@@ -33,6 +33,18 @@ A run's branch enters staging through the merge queue, where the gates run on th
 
 Gates in staging decide **whether to promote**. CI on GitHub decides **whether the change is good for the product**. When they disagree, tada records a `ci_divergence`.
 
+## Who may write where
+
+Proposed in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The local Forgejos already work this way.
+
+| Branch | Who writes | Protected paths |
+| --- | --- | --- |
+| Scratch branch of a run | Only the agent of that run | The push is refused by Forgejo |
+| `staging/main` and all others | Only tada's services | Come only from GitHub's `main`, when a person changed them |
+| GitHub, `main` | Nobody directly; a pull request with approval | The owner must approve |
+
+Forgejo refuses a force push to any of these branches, so "reset" means a new commit with the product's tree, or a rule that is lifted for a moment. Phase 1 decides.
+
 ## A person commits at a bad moment
 
 ```mermaid
@@ -73,4 +85,4 @@ All calls to GitHub and webhooks from it go through `integrations`, which is lef
 | A conflict | Back to the agent a limited number of times, then to a person |
 | A squash merge on GitHub | Commit hashes differ; the `promotions` table keeps the link between both sides |
 
-Sources: plan section [5](../../plans/01-platform-plan-v3.md#5-git-layering-promotion-and-reconciliation), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md). The merge queue and the full sync controller follow in phase 3.
+Sources: plan section [5](../../plans/01-platform-plan-v3.md#5-git-layering-promotion-and-reconciliation), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), ADR-0016. The merge queue and the full sync controller follow in phase 3.

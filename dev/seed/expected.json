@@ -6,6 +6,10 @@
         "is_admin": true
       },
       {
+        "login": "tada-agent",
+        "is_admin": false
+      },
+      {
         "login": "tada-bot",
         "is_admin": false
       }
@@ -35,6 +39,17 @@
         ]
       },
       {
+        "name": "agents",
+        "permission": "write",
+        "includes_all_repositories": true,
+        "units_map": {
+          "repo.code": "write"
+        },
+        "members": [
+          "tada-agent"
+        ]
+      },
+      {
         "name": "services",
         "permission": "read",
         "includes_all_repositories": true,
@@ -54,19 +69,97 @@
         "full_name": "acme/go-postgres-ledger",
         "private": true,
         "default_branch": "main",
-        "protection": []
+        "protection": [
+          {
+            "rule_name": "**",
+            "enable_push": true,
+            "push_whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ],
+            "merge_whitelist_usernames": [
+              "tada-bot"
+            ],
+            "required_approvals": 0,
+            "approvals_whitelist_username": [],
+            "block_on_rejected_reviews": false,
+            "dismiss_stale_approvals": false,
+            "apply_to_admins": false
+          }
+        ],
+        "tag_protection": [
+          {
+            "name_pattern": "*",
+            "whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ]
+          }
+        ]
       },
       {
         "full_name": "acme/go-stockroom",
         "private": true,
         "default_branch": "main",
-        "protection": []
+        "protection": [
+          {
+            "rule_name": "**",
+            "enable_push": true,
+            "push_whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ],
+            "merge_whitelist_usernames": [
+              "tada-bot"
+            ],
+            "required_approvals": 0,
+            "approvals_whitelist_username": [],
+            "block_on_rejected_reviews": false,
+            "dismiss_stale_approvals": false,
+            "apply_to_admins": false
+          }
+        ],
+        "tag_protection": [
+          {
+            "name_pattern": "*",
+            "whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ]
+          }
+        ]
       },
       {
         "full_name": "acme/node-invoicing",
         "private": true,
         "default_branch": "main",
-        "protection": []
+        "protection": [
+          {
+            "rule_name": "**",
+            "enable_push": true,
+            "push_whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ],
+            "merge_whitelist_usernames": [
+              "tada-bot"
+            ],
+            "required_approvals": 0,
+            "approvals_whitelist_username": [],
+            "block_on_rejected_reviews": false,
+            "dismiss_stale_approvals": false,
+            "apply_to_admins": false
+          }
+        ],
+        "tag_protection": [
+          {
+            "name_pattern": "*",
+            "whitelist_usernames": [
+              "tada-admin",
+              "tada-bot"
+            ]
+          }
+        ]
       }
     ],
     "hooks": [
@@ -109,6 +202,14 @@
         ]
       },
       {
+        "user": "tada-agent",
+        "name": "tada-seed",
+        "scopes": [
+          "read:user",
+          "write:repository"
+        ]
+      },
+      {
         "user": "tada-bot",
         "name": "tada-seed",
         "scopes": [
@@ -121,7 +222,8 @@
     ],
     "env_file": {
       "admin": "tada-admin",
-      "bot": "tada-bot"
+      "bot": "tada-bot",
+      "agent": "tada-agent"
     }
   },
   "product": {
@@ -183,12 +285,18 @@
           {
             "rule_name": "main",
             "enable_push": false,
+            "push_whitelist_usernames": [],
+            "merge_whitelist_usernames": [],
             "required_approvals": 1,
+            "approvals_whitelist_username": [
+              "tada-admin"
+            ],
             "block_on_rejected_reviews": true,
             "dismiss_stale_approvals": true,
             "apply_to_admins": false
           }
-        ]
+        ],
+        "tag_protection": []
       },
       {
         "full_name": "acme/go-stockroom",
@@ -198,12 +306,18 @@
           {
             "rule_name": "main",
             "enable_push": false,
+            "push_whitelist_usernames": [],
+            "merge_whitelist_usernames": [],
             "required_approvals": 1,
+            "approvals_whitelist_username": [
+              "tada-admin"
+            ],
             "block_on_rejected_reviews": true,
             "dismiss_stale_approvals": true,
             "apply_to_admins": false
           }
-        ]
+        ],
+        "tag_protection": []
       },
       {
         "full_name": "acme/node-invoicing",
@@ -213,12 +327,18 @@
           {
             "rule_name": "main",
             "enable_push": false,
+            "push_whitelist_usernames": [],
+            "merge_whitelist_usernames": [],
             "required_approvals": 1,
+            "approvals_whitelist_username": [
+              "tada-admin"
+            ],
             "block_on_rejected_reviews": true,
             "dismiss_stale_approvals": true,
             "apply_to_admins": false
           }
-        ]
+        ],
+        "tag_protection": []
       }
     ],
     "hooks": [
@@ -273,7 +393,8 @@
     ],
     "env_file": {
       "admin": "tada-admin",
-      "bot": "tada-bot"
+      "bot": "tada-bot",
+      "agent": null
     }
   }
 }

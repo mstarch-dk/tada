@@ -33,13 +33,14 @@ seed_admin() {
   echo "  created admin $ADMIN"
 }
 
-# The bot only uses its token, so nobody needs to know its password.
-seed_bot() {
-  ! exists "/users/$BOT" || return 0
-  api POST /admin/users "$(jq -n --arg name "$BOT" --arg password "$(random_hex)" '{
+# seed_user <name>
+# Services only use their token, so nobody needs to know the password.
+seed_user() {
+  ! exists "/users/$1" || return 0
+  api POST /admin/users "$(jq -n --arg name "$1" --arg password "$(random_hex)" '{
     username: $name, email: "\($name)@example.com", password: $password,
     must_change_password: false}')"
-  echo "  created user $BOT"
+  echo "  created user $1"
 }
 
 # seed_token <user> <variable> <scopes as json>
@@ -58,58 +59,22 @@ seed_org() {
     api POST /orgs "$(jq -n --arg username "$ORG" '{$username, visibility: "private"}')"
     echo "  created organisation $ORG"
   fi
-  # Write access to every repository, but no administration: the bot must not be
-  # able to change the branch protection that limits it.
-  api GET "/orgs/$ORG/teams"
+}
+
+# seed_team <name> <member> <rights as json>
+# Write access to every repository, but no administration: a service must not be
+# able to change the branch protection that limits it.
+seed_team() {
   local id
-  id=$(jq -r '.[] | select(.name == "services") | .id' <<<"$BODY")
+  api GET "/orgs/$ORG/teams"
+  id=$(jq -r --arg name "$1" '.[] | select(.name == $name) | .id' <<<"$BODY")
   if [[ -z $id ]]; then
-    api POST "/orgs/$ORG/teams" '{"name": "services",
-      "includes_all_repositories": true,
-      "units_map": {"repo.code": "write", "repo.issues": "write", "repo.pulls": "write", "repo.actions": "read"}}'
+    api POST "/orgs/$ORG/teams" "$(jq -n --arg name "$1" --argjson units_map "$3" \
+      '{$name, includes_all_repositories: true, $units_map}')"
     id=$(jq -r .id <<<"$BODY")
-    echo '  created team services'
+    echo "  created team $1"
   fi
-  api PUT "/teams/$id/members/$BOT"
-}
-
-# push <repo> <branch>
-push() {
-  local basic
-  basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64)
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
-    GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
-    git -C "$work/repos/$1" push --quiet "$URL/$ORG/$1.git" "refs/heads/$2:refs/heads/$2" \
-    2>"$work/log" || die "$INSTANCE: cannot push $1 $2: $(<"$work/log")"
-}
-
-seed_repo() {
-  local repo=$1 branch branches=main
-  if ! exists "/repos/$ORG/$repo"; then
-    api POST "/orgs/$ORG/repos" "$(jq -n --arg name "$repo" '{$name, private: true, default_branch: "main"}')"
-    echo "  created repository $ORG/$repo"
-  fi
-  # Agent branches live on staging; the product has only what was promoted.
-  # main goes first, because Forgejo makes the first branch the default.
-  if [[ $LAYER == staging ]]; then
-    branches+=" $(git -C "$work/repos/$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -vx main || true)"
-  fi
-  for branch in $branches; do
-    if ! exists "/repos/$ORG/$repo/branches/$(jq -rn --arg b "$branch" '$b | @uri')"; then
-      push "$repo" "$branch"
-      echo "  pushed $ORG/$repo $branch"
-    fi
-  done
-}
-
-# No required status checks yet: without an Actions runner they never report,
-# and nothing could be merged.
-seed_protection() {
-  if ! exists "/repos/$ORG/$1/branch_protections/main"; then
-    api POST "/repos/$ORG/$1/branch_protections" '{"rule_name": "main", "enable_push": false,
-      "required_approvals": 1, "block_on_rejected_reviews": true, "dismiss_stale_approvals": true}'
-    echo "  protected main of $ORG/$1"
-  fi
+  api PUT "/teams/$id/members/$2"
 }
 
 # One webhook on the organisation covers all its repositories, also later ones.
@@ -143,15 +108,21 @@ for instance in forgejo github-standin; do
   use "$instance"
   echo "$instance ($LAYER, $URL)"
   seed_admin
-  seed_bot
+  seed_user "$BOT"
   env_set "${PREFIX}_URL" "$URL"
   seed_token "$ADMIN" "${PREFIX}_ADMIN_TOKEN" '["all"]'
   seed_token "$BOT" "${PREFIX}_BOT_TOKEN" '["write:repository", "write:issue", "read:organization", "read:user"]'
   seed_org
+  seed_team services "$BOT" '{"repo.code": "write", "repo.issues": "write", "repo.pulls": "write", "repo.actions": "read"}'
+  if [[ $LAYER == staging ]]; then
+    seed_user "$AGENT"
+    seed_token "$AGENT" "${PREFIX}_AGENT_TOKEN" '["write:repository", "read:user"]'
+    seed_team agents "$AGENT" '{"repo.code": "write"}'
+  fi
   for dir in "$work"/repos/*/; do
     repo=$(basename "$dir")
     seed_repo "$repo"
-    if [[ $LAYER == product ]]; then seed_protection "$repo"; fi
+    "protect_$LAYER" "$repo"
   done
   seed_webhook
 done

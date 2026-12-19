@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the end-to-end test against the services in the kind cluster.
+# Run the end-to-end test and the test of the protected paths against the services in the kind cluster.
 # Usage: dev/kind/e2e.sh   (normally run as: make kind-e2e)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -10,7 +10,11 @@ api=$(forward api 8080)
 postgres=$(forward postgres 5432)
 minio=$(forward minio 9000)
 forgejo=$(forward forgejo 3000)
+standin=$(forward github-standin 3000)
 
 API_URL=http://localhost:$api S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
   DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
   FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE ../e2e/run.sh
+
+SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localhost:$standin \
+  SEED_ENV_FILE=$PWD/../../$FORGEJO_ENV_FILE ../seed/protected-paths-test.sh
