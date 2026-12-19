@@ -21,6 +21,9 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0013](0013-four-test-tiers-with-the-inner-loop-on-one-machine.md) | Four test tiers with the inner loop on one machine | Accepted |
 | [0014](0014-market-radar-is-the-pilot-repository.md) | market-radar is the pilot repository | Accepted |
 | [0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md) | Use agentgateway with a tada policy service for MCP tools | Accepted |
+| [0016](0016-protected-paths-and-dogfooding-rules.md) | Protected paths and dogfooding rules | Accepted |
+| [0018](0018-tada-ends-at-the-merged-product-pull-request.md) | tada ends at the merged product pull request | Accepted |
+| [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
@@ -43,6 +46,7 @@ This creates the next numbered file from [0000-template.md](0000-template.md) wi
 ## Rules
 
 - **Keep the plan in step.** An accepted ADR that changes the plan must be reflected in a new plan version or in a dated note in the current plan, in the same commit that accepts the ADR.
+- **Keep the diagrams in step.** An accepted ADR that changes the architecture also updates the diagrams in [docs/architecture/](../architecture/README.md#keeping-them-current), in the same commit. A diagram inside an ADR shows the decision on its date and stays as it is.
 - When the status changes, update the ADR's status and date and its index row together.
 - Do not rewrite an accepted decision. Write a new ADR, then mark the old one `Superseded by ADR-NNNN`.
 - Numbers are never reused, including those of rejected ADRs.

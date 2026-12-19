@@ -1,0 +1,73 @@
+# Files that no agent may change, in any repository. Why, and how the git hosts
+# enforce it: docs/adr/0016-protected-paths-and-dogfooding-rules.md
+#
+# One pattern per line. It covers a file or directory with that name and
+# everything below it. /name: only in the root. name: in any directory.
+# * stands for any characters. CODEOWNERS on GitHub reads the same patterns;
+# protected_patterns in dev/seed/lib.sh translates them for Forgejo.
+
+# CI configuration
+/.github
+/.forgejo
+/.gitea
+.gitlab-ci.yml
+
+# Who must review
+CODEOWNERS
+
+# This list, and the definitions of a repository
+/.tada
+/platform-config
+
+# Instructions and settings that an agent loads by itself
+AGENTS.md
+AGENTS.override.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.agents
+.claude
+.codex
+.cursor
+.gemini
+.openhands
+.mcp.json
+
+# The environment in which agents and gates run
+.devcontainer
+flake.nix
+flake.lock
+.envrc
+.tool-versions
+mise.toml
+
+# Where packages come from. Not package.json or go.mod: a dependency upgrade
+# changes those, and the dependency gate checks them (threat T15).
+.npmrc
+.yarnrc.yml
+.pnpmfile.cjs
+pip.conf
+uv.toml
+.cargo
+
+# Configuration of tests, linters and scanners
+pytest.ini
+tox.ini
+conftest.py
+.coveragerc
+jest.config.*
+vitest.config.*
+playwright.config.*
+.eslintrc*
+eslint.config.*
+.golangci.*
+ruff.toml
+.ruff.toml
+.pre-commit-config.yaml
+.gitleaks.toml
+.gitleaksignore
+.semgrepignore
+
+# Git settings that change what a diff or a checkout shows
+.gitattributes
+.gitmodules

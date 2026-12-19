@@ -45,6 +45,7 @@ The market is crowded. Sandboxed agents, issue→PR flow, wrapped CLIs and Tempo
 ---
 
 ## 1. Architecture
+*(Note 2026-12-19, TASK-1.30: this sketch is kept as it was planned. The current architecture, with the decisions of the ADRs, is in [docs/architecture/](../docs/architecture/README.md).)*
 
 ```
 UI (React/TS, Connect-RPC) ── OIDC (Dex or Forgejo OIDC; dev auth locally)
@@ -103,13 +104,13 @@ If the agent needs information it emits structured questions and the run moves t
 MVP supports: bug fix, small feature, test addition, refactor (behaviour-preserving), dependency upgrade. **Refused at MVP, with a clear message:** DB migrations affecting production data, infrastructure-as-code apply, multi-repo coordinated changes, UI work needing visual verification (added later with screenshot gates), security-sensitive changes (auth, crypto) without mandatory human design review. *(Note 2026-12-18, TASK-1.23: the MVP is stricter in three places. It refuses every database migration, changes to infrastructure files and not only applying them, and security-sensitive changes even with a design review. Any type not listed as supported is refused too. See [ADR-0006](../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md).)*
 
 ### 3.4 Trigger model
-Pipelines start from: a work item, a **schedule** (dependency upgrades, vulnerability triage, flaky-test quarantine, docs drift, stale-branch cleanup, tech-debt sweeps), a **webhook** (issue label, CI failure, production alert), or a **metric rule**. Each trigger has its own budget, concurrency cap and kill switch.
+Pipelines start from: a work item, a **schedule** (dependency upgrades, vulnerability triage, flaky-test quarantine, docs drift, stale-branch cleanup, tech-debt sweeps), a **webhook** (issue label, CI failure, production alert), or a **metric rule**. Each trigger has its own budget, concurrency cap and kill switch. *(Note 2026-12-19, TASK-1.22: a production alert starts no run before phase 6. See [ADR-0018](../docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md).)*
 
 ### 3.5 Release, deploy and incident scope (decision recorded in an ADR in phase 0)
-Default for v3: **tada's responsibility ends at a merged product PR.** Release, deploy and rollback stay in the product repos' existing pipelines. tada ingests **production signals** (reverts, incident labels, alert webhooks) and links them to the originating run so revert and rework metrics are real. Adding `release` and `incident` pipelines is a phase 6 option, not an MVP item.
+Default for v3: **tada's responsibility ends at a merged product PR.** Release, deploy and rollback stay in the product repos' existing pipelines. tada ingests **production signals** (reverts, incident labels, alert webhooks) and links them to the originating run so revert and rework metrics are real. Adding `release` and `incident` pipelines is a phase 6 option, not an MVP item. *(Note 2026-12-19, TASK-1.22: decided in [ADR-0018](../docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md). Reverts are recorded from phase 1, incident labels and alerts from phase 4. Only links that are certain count in a metric.)*
 
 ### 3.6 Pilot and dogfooding policy
-Pilot first on a non-critical repo with real tests and CI. Using tada's own repo as a pilot is allowed only after **protected paths** (gates, definitions, eval cases, `platform-config`, CI config) are enforced by Forgejo and GitHub branch protection so that no agent run can modify what judges it.
+Pilot first on a non-critical repo with real tests and CI. Using tada's own repo as a pilot is allowed only after **protected paths** (gates, definitions, eval cases, `platform-config`, CI config) are enforced by Forgejo and GitHub branch protection so that no agent run can modify what judges it. *(Note 2026-12-19, TASK-1.25: the list, the enforcement on both hosts and the further conditions for tada's own repo are in [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md). Not before phase 2.)*
 
 ---
 
@@ -135,7 +136,7 @@ YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgre
 **Promotion integrity:** gate evidence is bound to the staging commit and its **tree hash**. Before opening the promotion PR, `promote` verifies that the tree being promoted equals the tree that passed gates; any difference (rebase, human edit) invalidates evidence and re-runs gates.
 
 **Reconciliation rules (designed and prototyped in phase 1):**
-- Humans may commit to GitHub, edit the promotion PR, or force-push. A **sync controller** watches GitHub `main` and the promotion PR; staging resets to product `main` after each promotion and **replays unpromoted staging commits** on top; in-flight agent branches are rebased and their evidence marked stale.
+- Humans may commit to GitHub, edit the promotion PR, or force-push. A **sync controller** watches GitHub `main` and the promotion PR; staging resets to product `main` after each promotion and **replays unpromoted staging commits** on top; in-flight agent branches are rebased and their evidence marked stale. *(Note 2026-12-19, TASK-1.25: Forgejo refuses a force push to a protected branch. A reset is a new commit with the product's tree, or lifts the rule for a moment; a rebased run gets a new branch. See [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md).)*
 - Squash merges produce different SHAs in the two tiers; the promotions table records the mapping (staging SHA range ↔ product SHA).
 - Human edits on a promotion PR are captured as `human_edits` (feedback signal) and cause gate re-run.
 
@@ -294,7 +295,7 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 - Local Docker Compose stack for development; a **single Hetzner server (or small k3s cluster) for the pilot**, Terraform-provisioned. *(Note 2026-12-18, TASK-1.29: the pilot has two servers, one for the platform and one that runs only sandboxes; see [ADR-0005](../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md). This also replaces "single-node deployment" in section 16.)*
 - Postgres as a simple operator-managed or StatefulSet instance with WAL archiving/backups to Object Storage; separate databases for tada, temporal, forgejo.
 - Temporal (Postgres-backed), Forgejo, MinIO or Hetzner Object Storage.
-- Auth: **Dex or Forgejo OIDC** (dev auth locally); no Keycloak.
+- Auth: **Dex or Forgejo OIDC** (dev auth locally); no Keycloak. *(Note 2026-12-19, TASK-1.24: Dex, with login through GitHub, from phase 1. Roles are kept in tada. `orchestrator-worker` issues the run tokens, and each run has its own Forgejo user. See [ADR-0019](../docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md).)*
 - Secrets: **SOPS (age) + External Secrets-compatible** layout; no OpenBao.
 - Observability: Prometheus, Loki, Grafana, OTel Collector. No Tempo, no VictoriaMetrics. *(Note 2026-12-18, TASK-1.9: the local `obs` profile does include Tempo, so that traces can be found in Grafana during development. This line still holds for deployments.)*
 - Registry: Forgejo packages; no Harbor.

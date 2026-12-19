@@ -28,6 +28,8 @@ Plan v3: [section 14, Infrastructure: MVP cut list and growth path](../../plans/
 | Deployment | Helm and Make | Argo CD | There is more than one cluster, or the cluster drifts from the repository |
 | Environments | Development and pilot | A separate staging cluster | Before the first production use |
 
+*Note 2026-12-19, TASK-1.24: the login is Dex. Keycloak is added with more than 10 people, a customer who brings their own login, or roles that must be managed outside tada ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)).*
+
 The conditions in the last column were written with this ADR; the plan says only "when a concrete need appears". How the platform server runs tada's services is still open (ADR-0005).
 
 ## Consequences

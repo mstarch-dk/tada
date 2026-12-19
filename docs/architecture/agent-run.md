@@ -1,0 +1,83 @@
+# An agent run in tada (Think, Architect, Develop, Assure)
+
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Nothing here is built yet. [How to read the diagrams](README.md#how-to-read-them).
+
+## From start to end
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant S as Stores
+  participant W as orchestrator-worker
+  participant R as Sandbox
+  participant F as forgejo
+
+  W->>F: make the run's user and token
+  W->>R: create and prepare, with run tokens
+  R->>F: fetch the repository
+  W->>R: start (run id)
+  loop while the agent works
+    W->>R: read new events
+    R-->>W: events
+    W->>S: events and position
+  end
+  opt a person steers
+    W->>R: message or interrupt
+  end
+  R->>F: push the run's branch
+  W->>R: ask for the result
+  R-->>W: reason, artifacts, versions
+  W->>S: artifacts, manifest
+  W->>R: remove
+  W->>F: block the run's user
+```
+
+Inside the sandbox, `agent-runner` prepares the workspace and starts OpenHands. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
+
+## While the agent works
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant O as OpenHands
+  participant M as model-gateway
+  participant T as agentgateway
+  participant P as mcp-gateway
+
+  O->>M: model call
+  Note over M: checks token, budget, data level
+  M-->>O: answer
+  O->>T: tool call (phase 2)
+  T->>P: allowed?
+  P-->>T: yes or no
+  Note over T: calls the MCP server
+  T->>P: result
+  P-->>T: checked result
+  T-->>O: result
+```
+
+`model-gateway` adds the provider key, and records the call and its cost. `mcp-gateway` records its decision before the call is passed on.
+
+## What to know
+
+- **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker and one for Kubernetes.
+- **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts, packages and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
+- **They end with the run.** Services refuse the tokens of a run that is not active, and the run's Forgejo user is blocked. A check every 5 minutes blocks users that a crash left behind ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+- **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
+
+## When something fails
+
+| What happens | What tada does |
+| --- | --- |
+| The worker stops or a step is retried | Starting the same run id again attaches to the running agent |
+| The connection is lost | Reading continues from the last stored position |
+| The sandbox is lost | A new attempt in a new sandbox, from the last pushed commit |
+| `mcp-gateway` does not answer | The tool call is refused |
+| The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |
+
+**Not decided yet:** how the worker reaches the agent server in its isolated network (ADR-0005), and how a request and its result are matched in `tool_calls` (ADR-0015).
+
+Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).

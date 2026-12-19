@@ -1,0 +1,26 @@
+# Files that no agent may change in tada's own repository, on top of common.txt,
+# which explains the format. Code that judges agents is added here in the change
+# that creates it: gates, policy, promotion and protected-path checks.
+
+# Definitions, gates and eval cases, and this list
+/definitions
+/evals
+
+# Decisions, threats and acceptance criteria
+/backlog
+/plans
+/docs/adr
+/docs/threat-model.md
+
+# How tada is checked: commands, pinned tools, fixtures with their answers,
+# the seed that sets up branch protection, and the end-to-end tests
+/Makefile
+/tools.mk
+/dev
+/docs/architecture/architecture_test.go
+
+# What tada runs in and with which rights
+/deploy
+/images
+/db/migrations
+/Tiltfile

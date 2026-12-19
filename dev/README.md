@@ -10,10 +10,18 @@ Local development environment (plan v3 section 15):
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
 - `baseline/`: runs an existing agent on one task in isolation, for phase 0.5; see [baseline/README.md](baseline/README.md).
-- `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
+- `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: fake model provider and other test doubles.
 
 `new-adr.sh` is the script behind `make adr`.
+
+`inspect-agent.sh` shows what an agent in an OpenHands container does or did: state, timeline, changes and cost. It only reads. It is made for the runs of the baseline (TASK-6), and can be removed when tada shows its runs itself. `--help` lists all commands; the most useful are:
+
+```bash
+dev/inspect-agent.sh -w events      # follow the newest run
+dev/inspect-agent.sh status 12      # limits, cost, task list and changed files of run 12
+dev/inspect-agent.sh show 12 184    # event 184 of the timeline in full
+```
 
 Local secrets go in `dev/.env` (gitignored); `dev/.env.example` documents the variables.

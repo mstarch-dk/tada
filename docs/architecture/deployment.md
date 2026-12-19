@@ -1,0 +1,106 @@
+# Deployment of tada (Think, Architect, Develop, Assure)
+
+**Which machine holds what, and what can reach it?** Solid borders exist today, dashed ones are planned. [How to read the diagrams](README.md#how-to-read-them).
+
+## Pilot: two Hetzner servers
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  subgraph sandboxes["Sandbox server: no platform credentials"]
+    sandbox["Sandbox<br/>gVisor"]
+    forwarder["Forwarder"]
+  end
+  subgraph platform["Platform server: holds all credentials"]
+    modelgw["model-gateway"]
+    agentgw["agentgateway"]
+    forgejo[("forgejo")]
+    mirror["Package mirror"]
+    services["tada's other services"]
+    data[("postgres")]
+  end
+  outside["Model providers"]
+  github["GitHub"]
+
+  sandbox --> forwarder
+  forwarder --> modelgw
+  forwarder --> agentgw
+  forwarder --> forgejo
+  forwarder --> mirror
+  modelgw --> outside
+  services --> data
+  services --> github
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class modelgw,agentgw,mirror,services,forwarder service
+  class forgejo,data store
+  class outside,github external
+  class sandbox sandbox
+  class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,sandbox planned
+```
+
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
+- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
+- **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
+- Backups of `postgres` go to Hetzner Object Storage.
+- Each run has its own isolated network with its own forwarder, which leads only to fixed addresses.
+- The sandbox server **never opens a connection** to the platform, except through the forwarder.
+- A sandbox has no DNS, no route to the internet and no route to another run.
+- The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
+
+**Not decided yet:** how the platform server runs tada's services (ADR-0005).
+
+## Local: compose and kind
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart TB
+  subgraph kind["kind with Cilium"]
+    kapp["api<br/>orchestrator-worker"]
+    kdeps[("Backing<br/>services")]
+    kbox["Sandboxes<br/>as pods"]
+  end
+  subgraph compose["Docker Compose"]
+    capp["api<br/>orchestrator-worker"]
+    cdeps[("Backing<br/>services")]
+    cbox["Sandboxes<br/>as containers"]
+    cobs["Telemetry<br/>profile obs"]
+  end
+
+  capp --> cdeps
+  capp -.-> cbox
+  capp -.-> cobs
+  kapp --> kdeps
+  kapp -.-> kbox
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class capp,kapp,cobs service
+  class cdeps,kdeps store
+  class cbox,kbox sandbox
+  class cbox,kbox planned
+```
+
+## Environments side by side
+
+| | Compose | kind | Pilot | Production |
+| --- | --- | --- | --- | --- |
+| **State** | Exists | Exists | Planned, phase 1 | Later |
+| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin` | As compose | `postgres`, `temporal`, `forgejo` | As the pilot |
+| **Sandboxes** | Docker, runc | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
+| **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
+| **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |
+| **Object storage** | `minio` | `minio` | Hetzner Object Storage or MinIO | Hetzner Object Storage |
+| **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana | The same, with Tempo when needed |
+
+No environment has sandboxes yet, so the rows about sandboxes and egress show the plan.
+
+Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
+
+Sources: [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0012](../adr/0012-mvp-infrastructure-cut-list-and-growth-path.md), [ADR-0013](../adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md), plan section [14](../../plans/01-platform-plan-v3.md#14-infrastructure-mvp-cut-list-and-growth-path).

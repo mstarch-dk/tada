@@ -4,10 +4,13 @@ title: 'Recorded data: access, retention and checked redaction'
 status: To Do
 assignee: []
 created_date: '2026-12-18T13:21:00Z'
+updated_date: '2026-12-19T20:42:00Z'
 labels:
   - security
+milestone: m-1
 dependencies:
   - TASK-1.15
+  - TASK-12.2
 references:
   - docs/threat-model.md
   - plans/01-platform-plan-v3.md

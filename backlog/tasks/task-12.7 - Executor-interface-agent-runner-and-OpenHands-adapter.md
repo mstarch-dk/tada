@@ -1,0 +1,38 @@
+---
+id: TASK-12.7
+title: Executor interface, agent-runner and OpenHands adapter
+status: To Do
+assignee: []
+created_date: '2026-12-19T20:42:00Z'
+labels:
+  - phase-1
+  - runtime
+milestone: m-1
+dependencies:
+  - TASK-12.3
+  - TASK-12.5
+references:
+  - docs/adr/0003-run-agents-with-the-openhands-agent-server.md
+  - docs/threat-model.md
+parent_task_id: TASK-12
+priority: high
+type: feature
+ordinal: 48000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The agent loop is adopted and changes several times a week; everything behind it must not notice. ADR-0003 lists ten rules for the interface. The baseline adds one: OpenHands reports finished even when the last answer was cut off or no file was changed.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A fake agent and OpenHands pass the same contract test, which covers the ten rules of ADR-0003
+- [ ] #2 Starting the same run twice gives one agent, and a worker that restarts continues from the last stored event
+- [ ] #3 Settings, hooks and context files in the repository have no effect; AGENTS.md comes from main of the product
+- [ ] #4 A run without a patch, or with a cut-off last answer, is a failure and not finished
+- [ ] #5 A person can send a message to a running agent and interrupt it
+- [ ] #6 The manifest records the versions of the agent, its tools, the image and the model
+- [ ] #7 OpenHands is pinned by digest, and its image contains no command-line tools of other vendors
+<!-- AC:END -->
