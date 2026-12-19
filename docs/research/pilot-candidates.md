@@ -54,11 +54,13 @@ Sharpquill's 8 failures are image tests. The graphics library SkiaSharp did not 
 | --- | --- | --- |
 | 4 in `test_fundamentals_study.py` | From 30 November to about 11 March | Fixed in [pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) |
 | 2 in `test_discovery_scan.py` | 2 or 40 days ago was a weekend | Fixed in the same pull request |
-| About 11, most in `test_tax.py` | From 1 January 2027: the app has no tax rules for 2027 | Open |
-| `test_quality_and_value_scores` | On the dates tried in January and February | Open |
-| 4 proposal tests that try to reach the network | On the dates tried in 2027 | Open, cause not examined |
+| About 11, most in `test_tax.py` | From 1 January 2027: the app has no tax rules for 2027, and the tests need several trading days in the new year | Fixed on a branch, with the rules of 2026 assumed for 2027 |
+| `test_quality_and_value_scores` | From January to about the end of February | Fixed on the same branch |
+| 4 proposal tests that try to reach the network | Only with a faked clock: new files keep their real timestamp, so cached data looks too old | No fault in market-radar |
 
-Of 80 dates in 13 months, the two files of the first two rows failed on 55 before the fix and on none after it. The full suite with the fix passes on 2026-12-18, and has failures on the three dates tried in 2027.
+Of 80 dates in 13 months, the two files of the first two rows failed on 55 before the fix and on none after it. The full suite with the fix passes on 2026-12-18, and had failures on the three dates tried in 2027. With the second branch it passes on 2026-12-18 and 2027-01-04. On 2027-06-28 only the four errors of the faked clock remain.
+
+**For evaluation tasks:** a faked clock must also cover file timestamps, or stay within 30 days of the real date of the files. Otherwise these four tests fail.
 
 One more test failed only because the container had no init process. A sandbox needs one (`docker run --init`).
 

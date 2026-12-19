@@ -22,8 +22,8 @@ Three repositories of the owner were measured: [pilot-candidates.md](../research
 | # | Condition | State on 2026-12-18 |
 | --- | --- | --- |
 | 1 | The tests pass on today's date | Met: [pull request 58](https://github.com/mstarch-dk/market-radar/pull/58) is merged. Before it, they failed on most days |
-| 2 | Tests that fail in 2027 are fixed, or recorded as known failures | Open. The main cause is that the app has no tax rules for 2027 |
-| 3 | The other conditions of ADR-0004: agreements on data processing with each provider used, and no production or customer data in the repository | The secret scan is clean. The owner still has to confirm the rest |
+| 2 | Tests that fail in 2027 are fixed, or recorded as known failures | Fixed on a branch in market-radar, not merged yet. The owner decided to assume the tax rules of 2026 for 2027. 2028 will need the same |
+| 3 | The other conditions of ADR-0004: agreements on data processing with each provider used, and no production or customer data in the repository | Met: the secret scan is clean, and Martin Starch confirmed the rest on 2026-12-18 |
 | 4 | Tests run under gVisor | Not tested |
 | 5 | GitHub requires an approval for `main` | Not yet: a pull request and five checks are required, but no approval |
 | 6 | `AGENTS.md` is in the repository | [Draft](../research/market-radar-AGENTS.md) |

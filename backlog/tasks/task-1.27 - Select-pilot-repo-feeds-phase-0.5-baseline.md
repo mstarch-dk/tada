@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-18T21:12:00Z'
+updated_date: '2026-12-19T07:09:00Z'
 labels:
   - decision
   - pilot
@@ -53,4 +53,6 @@ Finding: the tests of market-radar failed on today's date. Fixed in https://gith
 AC 4: the ADR exists, but phase 0.5 cannot start yet. Open: merge pull request 58; tax rules for 2027; the owner confirms the remaining conditions of ADR-0004 and adds AGENTS.md; the list of open work; safety rules for the baseline (threat model O11); an API key with a spending limit.
 
 2026-12-18: market-radar pull request 58 is merged, so condition 1 of ADR-0014 is met.
+
+2026-12-18: the owner confirmed the data conditions of ADR-0004 (condition 3 of ADR-0014 is met) and decided that the tax rules of 2026 are assumed for 2027. That change and the fixes for tests that fail in 2027 are committed on branch tax-rules-2027 of market-radar, not merged yet. The four proposal tests that tried to reach the network failed only because of the faked clock.
 <!-- SECTION:NOTES:END -->
