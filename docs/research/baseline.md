@@ -95,6 +95,24 @@ Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. T
 
 No runs on market-radar yet.
 
+## Defects found in review
+
+Defects in a patch that passed all tests at the time, for the analysis and for the comparison between models. "Guard test" is the hidden test that now checks for it. To compare a model, run the same task from the same commit and run `dev/baseline/check.sh` on its patch.
+
+| Id | Run | Severity | Defect | Found by | Guard test |
+| --- | --- | --- | --- | --- | --- |
+| D1 | 01, GLM 5.3 | Minor | A note in the tax report says an amount was entered when nothing was | Trying cases without an entered amount | None, only in market-radar's own tests |
+| D2 | 02, GLM 5.3 | **Major: wrong figures** | The average price and first trade date are wrong after selling and buying again on the same day | Reading the patch, then running the case before and after | `test_keep_b02_rebuy` |
+
+**What D2 shows:**
+
+- The agent changed shared code (`replay`) to repair one caller, the check of an edit. The narrow fix was in the caller.
+- 1,292 tests, our hidden tests, the linters and the agent's own new test all passed. Tests alone would have let it through.
+- The agent wrote "no number moved" in its summary. It had looked at the other users of the code, but not compared results before and after.
+- For tada: a review step should ask which other callers a change in shared code affects, and compare their results before and after. A claim in a summary is not evidence.
+
+**Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 is not among the five tasks for Sonnet (01, 03, 05, 07 and 08); it has to be added to compare the models on D2, from market-radar `8954371`.
+
 ## Results
 
 The limits, tokens and cost of each run are in its `result.json`, on the owner's machine.
@@ -128,4 +146,6 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Found in review | **A regression that no test catches.** The fix counts every day's purchases before its sales, for all positions and not only for the check of an edit. Buy 10 at 100, then on a later day sell 10 at 150 and buy 10 at 200: the average price of the holding changes from 200 to 150 and its first trade from the day of the repurchase to the first purchase. The tax report keeps the stored order, so the two disagree. The agent's summary says "no number moved" |
 | Done without being asked | Changelog, guide, data conventions, all tests and linters |
 | Class of failure | Model: the fix is too broad, and a claim in the summary is wrong |
-| Merged, edits after the run, review minutes, time to merge | Open |
+| Pull request | [market-radar 62](https://github.com/mstarch-dk/market-radar/pull/62): the agent's patch unchanged in the first commit, a narrower fix that replaces it in the second |
+| Edits after the run | The fix itself was replaced (`checks.py` instead of `trades.py`), the changelog and guide texts corrected, the text in the data conventions removed, one test added. Written by Claude Code on the owner's request, not by a person |
+| Merged, review minutes, time to merge | Open |
