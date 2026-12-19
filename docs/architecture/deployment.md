@@ -43,8 +43,9 @@ flowchart LR
   class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,sandbox planned
 ```
 
-- "tada's other services" are `api`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
+- **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
 - Backups of `postgres` go to Hetzner Object Storage.
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses.
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.

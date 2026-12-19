@@ -13,7 +13,8 @@ sequenceDiagram
   participant R as Sandbox
   participant F as forgejo
 
-  W->>R: create and prepare
+  W->>F: make the run's user and token
+  W->>R: create and prepare, with run tokens
   R->>F: fetch the repository
   W->>R: start (run id)
   loop while the agent works
@@ -29,6 +30,7 @@ sequenceDiagram
   R-->>W: reason, artifacts, versions
   W->>S: artifacts, manifest
   W->>R: remove
+  W->>F: block the run's user
 ```
 
 Inside the sandbox, `agent-runner` prepares the workspace and starts OpenHands. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
@@ -62,7 +64,8 @@ sequenceDiagram
 
 - **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker and one for Kubernetes.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
-- **The sandbox holds only run tokens:** one for models and, from phase 2, a separate one for tools. It never opens a pull request.
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts, packages and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
+- **They end with the run.** Services refuse the tokens of a run that is not active, and the run's Forgejo user is blocked. A check every 5 minutes blocks users that a crash left behind ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
 
 ## When something fails
@@ -75,6 +78,6 @@ sequenceDiagram
 | `mcp-gateway` does not answer | The tool call is refused |
 | The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |
 
-**Not decided yet:** how the worker reaches the agent server in its isolated network (ADR-0005), who issues run tokens (TASK-1.24), and how a request and its result are matched in `tool_calls` (ADR-0015).
+**Not decided yet:** how the worker reaches the agent server in its isolated network (ADR-0005), and how a request and its result are matched in `tool_calls` (ADR-0015).
 
 Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).
