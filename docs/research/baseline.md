@@ -221,7 +221,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 A separate comparison, which does not count for the baseline or for tada's success criteria.
 
-**State: the trial passed on 2026-12-19.** The six tasks wait for the owner's go-ahead.
+**State: the trial passed, and 01, 02 and 03 have been run, on 2026-12-19.** 05, 07 and 08 run as soon as GLM has run them.
 
 | | |
 | --- | --- |
@@ -230,7 +230,7 @@ A separate comparison, which does not count for the baseline or for tada's succe
 | **Tasks** | First the trial of ADR-0003, three runs. If it passes, 01, 02, 03, 05, 07 and 08, each from the commit of the run with GLM |
 | **Settings** | As for GLM now: thinking level `high`, 32,000 tokens per answer, 60 minutes, 200 steps. €1 per run |
 | **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
-| **Key** | Made by the owner on 2026-12-19. It should be only for this test, with a limit of €10 that does not reset; the owner has not confirmed the limit yet |
+| **Key** | Made by the owner on 2026-12-19. The owner reported a spending cap of **€30** at Mistral on the same day, instead of the planned €10. Whether it covers only this key, and whether it resets, is not recorded |
 
 **Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Mistral is not an approved provider of tada ([ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)).
 
@@ -258,3 +258,41 @@ A separate comparison, which does not count for the baseline or for tada's succe
 - **One easy bug says little about quality.** All models have solved it in every run. All three patches have the same fix, and each adds tests for a last page that is not full.
 - The costs are calculated from list prices and not yet compared with Mistral's admin panel.
 - The key is the owner's. An earlier attempt on the same day ended at its first request with status 403, because the account had no access to the model. It cost nothing and is not counted.
+
+### 01, 02 and 03
+
+Run and checked on 2026-12-19, each from the commit and with the text of GLM's run. Nothing was pushed or merged.
+
+| | 01-carried-loss | 02-edit-same-day | 03-newest-first |
+| --- | --- | --- | --- |
+| Run, after the task's name | `mistral-5-flash-1219-152225` | `mistral-5-flash-1219-154544` | `mistral-5-flash-1219-160350` |
+| Stopped by | The agent | The agent | The agent |
+| Cost | €0.094 | €0.029 | €0.081 |
+| Calls, cut off | 43, none | 29, none | 37, none |
+| Output tokens | 21,142 | 6,993 | 17,214 |
+| Duration, of which waiting for the model | 17 min, 3 min | 10 min, 1 min | 11 min, 2.5 min |
+| Hidden and guard tests | 2 of 2 | 3 of 3, also the guard for D2 | 3 of 3 |
+| All tests, ruff, mypy, layers | Pass | Pass | Pass |
+| The agent's new tests fail without the fix | Yes | Yes | Yes |
+| Found in review | Nothing wrong | Nothing wrong | **M1** |
+| Not done | Changelog | Changelog | Changelog; mypy and layers not run by the agent |
+
+**M1, major: wrong figures.** Patch 03 always stores the purchases of a day before its sales. Take a file with the oldest trades first that was imported correctly before: buy 10 at 109.41, later sell all 10 at 114.11 and buy 10 again on the same day. The average price of the holding becomes 111.76 instead of 114.11, and the gain on the sale in the tax report 153 kr. instead of 306 kr. No test catches it. It is the same kind of defect as D2 of GLM, in stored data. The agent's summary names the new order, but not this effect.
+
+**The same cases for all models,** run before and after each patch (`~/tada-baseline/probes`):
+
+- 03: the patch of Claude Sonnet 5.5 is right in the case of M1. It has another defect with trades of the same day, D4 in the records of TASK-6. GLM has no usable patch.
+- 01: the patches of Mistral and GLM give the same figures in every case tried. Mistral's does not have the wrong note of GLM (D1).
+- 01, both: if a loss is entered for a year for which the app has no tax rules, such as 2024, the report for 2026 now says that the tax is unknown and what to enter. Before, it ignored the loss. This follows from the task and is not counted as a defect.
+
+**Next to the other models:**
+
+| | Mistral 5 Flash | GLM 5.3 | Claude Sonnet 5.5 |
+| --- | --- | --- | --- |
+| 01 | Right, €0.09 | Right figures, wrong note (D1), €1.21 | Not run yet |
+| 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
+| 03 | Asked behaviour works, regression (M1), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
+
+- **The total duration is no measure of the models.** Most of it is the repository's test suite, which takes 5 to 7 minutes, with other runs on the same machine.
+- One request of 01 failed because the name of Mistral's server could not be looked up. OpenHands tried again.
+- The review was done by Claude Code, which also reviews the patches of Claude. It is not independent.
