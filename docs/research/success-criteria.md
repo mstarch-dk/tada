@@ -25,7 +25,7 @@ An existing agent with Mistral 5 Flash, without tada, on twelve tasks of market-
 | --- | --- |
 | Rate of merged pull requests not lower | The baseline is at its maximum, so tada can only be equal or worse |
 | At least 50 % of low-risk pull requests merged without code edits | The baseline has 6 of 10 already |
-| Reviewer minutes lower | The 5 minutes rely on hours of analysis outside the process, which nobody measured |
+| Reviewer minutes lower | The 5 minutes rely on an analysis by Claude Code outside the process, whose time and cost nobody measured |
 | Seeded defects caught above a threshold | Right idea, but without a number |
 
 ## Proposed criteria
@@ -34,7 +34,7 @@ To be measured on market-radar by the end of phase 4, except where a phase is na
 
 | # | Criterion | Baseline | Target |
 | --- | --- | --- | --- |
-| **1** | **Review in tada finds faults that tests miss** (replay set below, end of phase 2) | Tests find 0 of 5 | **At least 4 of 5** patches with wrong results stopped, and **at most 2 of 8** right patches stopped |
+| **1** | **Review in tada finds faults that tests miss** (replay set below, end of phase 2) | Tests find none of the 5, which is how they were chosen | **At least 4 of 5** patches with wrong results stopped, and **at most 2 of 8** right patches stopped |
 | **2** | **Patches with wrong results that reach the owner as "ready to merge"** | 3 of 12 | **At most 1 in 10,** over at least 30 tasks |
 | 3 | Usable patches | 12 of 12 | At least 9 in 10 |
 | 4 | Reverted within 30 days | 0 of 10 so far | Less than 5 %, over at least 30 merged |
