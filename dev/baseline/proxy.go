@@ -23,6 +23,7 @@ type call struct {
 	Seconds    float64   `json:"seconds"`
 	Status     int       `json:"status"`
 	MaxTokens  int64     `json:"max_tokens,omitempty"`
+	Effort     string    `json:"effort,omitempty"`
 	StopReason string    `json:"stop_reason,omitempty"`
 	Usage      usage     `json:"usage"`
 	Cost       float64   `json:"cost"`
@@ -39,6 +40,7 @@ type proxy struct {
 	key    string
 	token  string // what the sandbox must send
 	limit  float64
+	effort string // how much the model thinks, empty for what the agent asks
 	client *http.Client
 
 	mu    sync.Mutex // one request at a time, so the limit is checked against the real sum
@@ -59,7 +61,7 @@ var allowedFields = map[string]bool{
 
 // checkRequest returns the request to send. It is encoded again, so that the
 // provider cannot read the JSON differently from this check.
-func checkRequest(body []byte, modelID string) ([]byte, error) {
+func checkRequest(body []byte, modelID, effort string) ([]byte, error) {
 	var req map[string]any
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
@@ -94,6 +96,15 @@ func checkRequest(body []byte, modelID string) ([]byte, error) {
 		if err := checkContent(req[field]); err != nil {
 			return nil, err
 		}
+	}
+	// OpenHands drops the effort for models that it does not know.
+	if effort != "" {
+		config, _ := req["output_config"].(map[string]any)
+		if config == nil {
+			config = map[string]any{}
+		}
+		config["effort"] = effort
+		req["output_config"] = config
 	}
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
@@ -146,13 +157,16 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c := call{Time: time.Now().UTC()}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<20))
 	if err == nil {
-		body, err = checkRequest(body, p.model.ID)
+		body, err = checkRequest(body, p.model.ID, p.effort)
 	}
 	var asked struct {
-		MaxTokens int64 `json:"max_tokens"`
+		MaxTokens    int64 `json:"max_tokens"`
+		OutputConfig struct {
+			Effort string `json:"effort"`
+		} `json:"output_config"`
 	}
 	if err == nil && json.Unmarshal(body, &asked) == nil {
-		c.MaxTokens = asked.MaxTokens
+		c.MaxTokens, c.Effort = asked.MaxTokens, asked.OutputConfig.Effort
 	}
 	switch {
 	case err != nil:
@@ -243,6 +257,7 @@ func proxyCommand(args []string) error {
 	flags := flag.NewFlagSet("proxy", flag.ExitOnError)
 	name := flags.String("model", "", "model to allow")
 	limit := flags.Float64("limit", 0, "cost limit in the currency of the model")
+	effort := flags.String("effort", "", "how much the model thinks")
 	lifetime := flags.Duration("lifetime", time.Hour, "exit after this time, also if the runner is gone")
 	keyFile := flags.String("key", "/key", "file with the provider key")
 	logFile := flags.String("log", "/run-data/calls.jsonl", "file to record calls in")
@@ -266,7 +281,7 @@ func proxyCommand(args []string) error {
 	}
 	time.AfterFunc(*lifetime, func() { log.Fatal("lifetime is over") })
 	return http.ListenAndServe(":8080", &proxy{
-		model: m, key: strings.TrimSpace(string(key)), token: token, limit: *limit, log: file,
+		model: m, key: strings.TrimSpace(string(key)), token: token, limit: *limit, effort: *effort, log: file,
 		client: &http.Client{
 			Timeout: 10 * time.Minute,
 			// A redirect would send the key to another address.

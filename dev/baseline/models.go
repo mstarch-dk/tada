@@ -15,6 +15,10 @@ type model struct {
 	Upstream string
 	Currency string
 	Price    price
+	// Defaults, which -answer and -effort override. Empty means that the
+	// default of OpenHands or of the provider applies.
+	Answer int    // limit on the tokens of one answer, with thinking
+	Effort string // how much the model thinks
 }
 
 // Prices were read on 2026-12-19 from
@@ -25,6 +29,10 @@ var models = map[string]model{
 	"glm-5.3": {
 		ID: "zai-org/GLM-5.3", Provider: "hetzner", Upstream: "https://inference.hetzner.com", Currency: "EUR",
 		Price: price{Input: 0.63, CacheRead: 0.158, CacheWrite: 0.63, CacheWrite1h: 0.63, Output: 2.52},
+		// Hetzner ends a request after 300 seconds, and the model writes 110 to
+		// 127 tokens per second. Without an effort it uses max, and then thinks
+		// until the limit cuts it off.
+		Answer: 32000, Effort: "high",
 	},
 	"sonnet-5.5": {
 		ID: "claude-sonnet-5-5", Provider: "anthropic", Upstream: "https://api.anthropic.com", Currency: "USD",

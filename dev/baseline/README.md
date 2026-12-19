@@ -60,9 +60,12 @@ In `~/tada-baseline/runs/<run>/`, outside the repository:
 | `calls.jsonl` | Every model call, recorded by the proxy |
 | `events.json` | What the agent did. The agent could change this, so it is not evidence |
 
-## Limit per answer
+## Limit per answer and thinking level
 
-OpenHands stops an answer at 16,384 tokens if it does not know the model, such as GLM 5.3, and thinking counts. After three such answers in a row it gives up ("stuck"). `-answer 32768` sets another limit.
+Both have a default per model in `models.go`, because the right value depends on the model and the provider. `-answer` and `-effort` override them for one run. `result.json` has the values used and the number of answers that were cut off, `calls.jsonl` has the values of each call.
+
+- **Limit per answer:** thinking counts. OpenHands uses 16,384 tokens for models that it does not know, and gives up ("stuck") after three answers in a row that were cut off.
+- **Thinking level:** the proxy sets it, because OpenHands drops it for models that it does not know.
 
 ## Check a patch
 

@@ -22,7 +22,7 @@ Chosen by Martin Starch on 2026-12-19.
 | **Comparison** | Claude Sonnet 5.5, on six of the same tasks |
 | **Tools** | Terminal, file editor, task list |
 | **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
-| **Limits per run** | €3 for GLM, raised by the owner on 2026-12-19 while task 01 was running with €1.20; 60 minutes; 200 steps. Sixteen runs at the limit would cost €48, so the monthly €20 at Hetzner can stop the baseline first. `result.json` has the limits of each run |
+| **Limits per run** | €3 for GLM, raised by the owner on 2026-12-19 while task 01 was running with €1.20; 60 minutes; 200 steps. From the second attempt at task 03: thinking level `high` and 32,000 tokens per answer for GLM. Runs 01, 02 and the first attempt at 03 had `max` and 16,384, so report them apart. Sixteen runs at the limit would cost €48, so the monthly €20 at Hetzner can stop the baseline first. `result.json` has the limits of each run |
 
 **Why OpenHands:** tada uses the same agent in phase 1 ([ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md)), so a difference comes from tada and not from the agent. **Why GLM 5.3:** it is the cheaper option that tada should use. If it turns out weak, it makes an easy baseline to beat; the runs with Claude show that.
 

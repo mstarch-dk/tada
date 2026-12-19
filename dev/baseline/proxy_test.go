@@ -27,8 +27,13 @@ func TestCost(t *testing.T) {
 
 func TestCheckRequest(t *testing.T) {
 	ok := `{"model":"m","max_tokens":5,"stream":false,"messages":[{"role":"user","content":[{"type":"text","text":"a<b"}]}],"tools":[{"name":"terminal","input_schema":{}}]}`
-	if out, err := checkRequest([]byte(ok), "m"); err != nil || !strings.Contains(string(out), "a<b") {
+	if out, err := checkRequest([]byte(ok), "m", ""); err != nil || !strings.Contains(string(out), "a<b") {
 		t.Errorf("normal request: %s, %v", out, err)
+	}
+	for _, body := range []string{`{"model":"m"}`, `{"model":"m","output_config":{"effort":"max"}}`} {
+		if out, err := checkRequest([]byte(body), "m", "high"); err != nil || !strings.Contains(string(out), `"output_config":{"effort":"high"}`) {
+			t.Errorf("effort: %s, %v", out, err)
+		}
 	}
 	for name, body := range map[string]string{
 		"other model":     `{"model":"expensive"}`,
@@ -41,7 +46,7 @@ func TestCheckRequest(t *testing.T) {
 		"URL in a result": `{"model":"m","messages":[{"content":[{"type":"tool_result","content":[{"type":"image","source":{"type":"url"}}]}]}]}`,
 		"not an object":   `[]`,
 	} {
-		if _, err := checkRequest([]byte(body), "m"); err == nil {
+		if _, err := checkRequest([]byte(body), "m", ""); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

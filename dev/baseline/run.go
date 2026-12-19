@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -37,7 +38,8 @@ type options struct {
 	Out      string
 	KeyDir   string
 	Script   string // for the fake model
-	Answer   int    // tokens per answer, 0 for the default of OpenHands
+	Answer   int    // tokens per answer, 0 for the default of the model
+	Effort   string // empty for the default of the model
 }
 
 // result is written to result.json. What happens after the run (review, merge)
@@ -54,10 +56,13 @@ type result struct {
 	LimitCost     float64   `json:"limit_cost"`
 	LimitMinutes  int       `json:"limit_minutes"`
 	LimitSteps    int       `json:"limit_steps"`
+	LimitAnswer   int       `json:"limit_answer,omitempty"` // tokens
+	Effort        string    `json:"effort,omitempty"`
 	AgentStatus   string    `json:"agent_status"`
 	StoppedBy     string    `json:"stopped_by"` // agent, cost limit, time limit, person, error
 	Calls         int       `json:"calls"`
 	FailedCalls   int       `json:"failed_calls"`
+	CutOff        int       `json:"cut_off"` // answers that reached the limit
 	Usage         usage     `json:"usage"`
 	Cost          float64   `json:"cost"`
 	Currency      string    `json:"currency"`
@@ -83,7 +88,8 @@ func runCommand(ctx context.Context, args []string) error {
 	flags.Float64Var(&o.Limit, "limit", 3, "cost limit in the currency of the provider")
 	flags.IntVar(&o.Minutes, "minutes", 60, "time limit")
 	flags.IntVar(&o.Steps, "steps", 200, "limit on the steps of the agent")
-	flags.IntVar(&o.Answer, "answer", 0, "limit on the tokens of one answer (0: the default of OpenHands)")
+	flags.IntVar(&o.Answer, "answer", 0, "limit on the tokens of one answer (default: that of the model)")
+	flags.StringVar(&o.Effort, "effort", "", "how much the model thinks, such as high (default: that of the model)")
 	flags.StringVar(&o.Out, "out", filepath.Join(home, "tada-baseline", "runs"), "directory for the results")
 	flags.StringVar(&o.KeyDir, "keys", filepath.Join(home, ".config", "tada-baseline"), "directory with <provider>.key")
 	flags.StringVar(&o.Script, "script", "", "script for the fake model")
@@ -94,6 +100,9 @@ func runCommand(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("\nrun         %s\nstopped by  %s (agent: %s)\ncost        %.4f %s in %d calls, %.0f s\nfiles       %s\nresults     %s\n",
 		res.Run, res.StoppedBy, res.AgentStatus, res.Cost, res.Currency, res.Calls, res.Seconds, strings.Join(res.Files, ", "), dir)
+	if res.CutOff > 0 {
+		fmt.Printf("WARNING     %d answers were cut off at the limit of tokens per answer\n", res.CutOff)
+	}
 	if res.PatchRefused != "" {
 		return fmt.Errorf("the patch is REFUSED, do not use it: %s", res.PatchRefused)
 	}
@@ -112,6 +121,7 @@ func run(ctx context.Context, o options) (*result, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	o.Answer, o.Effort = cmp.Or(o.Answer, m.Answer), cmp.Or(o.Effort, m.Effort)
 	switch {
 	case !taskName.MatchString(o.Task):
 		return nil, "", errors.New("-task must be a short name in lower case")
@@ -138,7 +148,7 @@ func run(ctx context.Context, o options) (*result, string, error) {
 	res := &result{
 		Run:  fmt.Sprintf("%s-%s-%s", o.Task, o.Model, started.Format("0102-150405")),
 		Task: o.Task, Repo: o.Repo, Model: m.ID, Currency: m.Currency, Started: started.UTC(),
-		LimitCost: o.Limit, LimitMinutes: o.Minutes, LimitSteps: o.Steps,
+		LimitCost: o.Limit, LimitMinutes: o.Minutes, LimitSteps: o.Steps, LimitAnswer: o.Answer, Effort: o.Effort,
 	}
 	dir := filepath.Join(o.Out, res.Run)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -255,6 +265,9 @@ func readCalls(path string, res *result) (refused string) {
 		if c.Status != 200 {
 			res.FailedCalls++
 		}
+		if c.StopReason == "max_tokens" {
+			res.CutOff++
+		}
 		res.Cost += c.Cost
 		res.Usage.InputTokens += c.Usage.InputTokens
 		res.Usage.CacheReadTokens += c.Usage.CacheReadTokens
@@ -311,7 +324,7 @@ func (s *sandbox) start(ctx context.Context) error {
 	if err := create("--name", s.name("proxy"), "--network", s.name("out"), "--user", user, "--read-only", "--env", "RUN_TOKEN",
 		"--mount", "type=bind,readonly,source="+s.key+",target=/key",
 		"--mount", "type=bind,source="+s.dir+",target=/run-data",
-		s.proxyImage, "proxy", "-model", s.opts.Model, "-limit", fmt.Sprint(s.opts.Limit),
+		s.proxyImage, "proxy", "-model", s.opts.Model, "-limit", fmt.Sprint(s.opts.Limit), "-effort", s.opts.Effort,
 		"-lifetime", (time.Duration(s.opts.Minutes+10) * time.Minute).String()); err != nil {
 		return err
 	}
