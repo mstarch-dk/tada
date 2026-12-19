@@ -113,6 +113,12 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 
 **Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 was added to the comparison because GLM failed on it. That favours Claude, so give the result for the five tasks chosen beforehand separately.
 
+## Findings about the setup
+
+- **A thinking model needs its own settings.** The defaults of OpenHands for unknown models (16,384 tokens per answer, no thinking level) cost GLM 5.3 one run and part of another.
+- **Settings can be dropped without an error.** OpenHands did not send the thinking level, and Hetzner lowers a token limit that is too high. Check what arrives at the provider.
+- **"Finished" is not a result.** OpenHands reported `finished` for a run whose last answer was cut off and that changed no file. tada must check for a patch, and treat a cut-off last answer as a failure.
+
 ## Results
 
 The limits, tokens and cost of each run are in its `result.json`, on the owner's machine.
@@ -175,3 +181,17 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | `max` | 16,384 and 16,384 (both cut off) | 137, 125 |
 
 **Limit per answer:** `-answer` sets it, and from now on `calls.jsonl` records it for each call. Runs 01 and 02 and this attempt had 16,384. A second attempt with another limit is reported separately and does not replace this result.
+
+### 03-newest-first, GLM 5.3, second attempt
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-glm-5.3-1219-134338`, from market-radar `576986a`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The limit per answer. `result.json` says "agent", because OpenHands took the cut-off text for the end of the work. The runner now tells them apart |
+| Cost, duration, calls | €0.42, 11 minutes, 42 calls, 1 cut off |
+| Result | **Failed: no file was changed.** The agent read code for 5 minutes, then designed the solution in one answer of 32,000 tokens and was cut off while drafting the tests |
+| What it got stuck on | The order of trades on the same day, as in the first attempt: a sale listed before its purchase, rows already stored on that day, and files sorted either way |
+| Class of failure | Model: it did not work in small steps. The task is also harder than its text suggests |
+| Merged | No. Two failed attempts, so GLM has failed task 03. The bug is still open |
+
+With `high`, the run cost less than half of the first attempt, but the thinking was still long. One answer cannot be longer at Hetzner (300 seconds per request).

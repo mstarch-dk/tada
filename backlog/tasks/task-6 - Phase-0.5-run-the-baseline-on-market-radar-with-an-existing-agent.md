@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T12:43:00Z'
+updated_date: '2026-12-19T12:54:00Z'
 labels:
   - phase-0.5
   - security
@@ -102,4 +102,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: task 03 failed with GLM 5.3 (0.98 euros). Three answers in a row were cut off at 16,384 tokens, the default of OpenHands for unknown models, and it gave up. The patch fails the tests and is not used. The runner can now set the limit per answer; waiting for the owner's decision on a second attempt.
 
 2026-12-19: the owner chose thinking level high and 32K per answer for GLM, for all later runs. The proxy sets the level, because OpenHands drops it. Second attempt at task 03 started from the same commit.
+
+2026-12-19: the second attempt at task 03 failed too (0.42 euros): GLM was cut off at 32,000 tokens while designing the fix, and changed no file. Waiting for the owner to decide whether to give it up and go on with task 04.
 <!-- SECTION:NOTES:END -->

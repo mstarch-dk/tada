@@ -59,7 +59,7 @@ type result struct {
 	LimitAnswer   int       `json:"limit_answer,omitempty"` // tokens
 	Effort        string    `json:"effort,omitempty"`
 	AgentStatus   string    `json:"agent_status"`
-	StoppedBy     string    `json:"stopped_by"` // agent, cost limit, time limit, person, error
+	StoppedBy     string    `json:"stopped_by"` // agent, answer limit, cost limit, time limit, person, error
 	Calls         int       `json:"calls"`
 	FailedCalls   int       `json:"failed_calls"`
 	CutOff        int       `json:"cut_off"` // answers that reached the limit
@@ -70,6 +70,8 @@ type result struct {
 	PatchRefused  string    `json:"patch_refused,omitempty"`
 	Error         string    `json:"error,omitempty"`
 	SettingsAgent any       `json:"agent_settings"`
+
+	lastCutOff bool
 }
 
 func runCommand(ctx context.Context, args []string) error {
@@ -210,6 +212,11 @@ func run(ctx context.Context, o options) (*result, string, error) {
 		res.StoppedBy = "error"
 	default:
 		res.StoppedBy = "agent"
+		if res.lastCutOff {
+			// OpenHands takes text without a tool call for the end of the work,
+			// also when the limit per answer cut it off.
+			res.StoppedBy = "answer limit"
+		}
 	}
 	if runErr != nil {
 		res.Error = runErr.Error()
@@ -265,7 +272,8 @@ func readCalls(path string, res *result) (refused string) {
 		if c.Status != 200 {
 			res.FailedCalls++
 		}
-		if c.StopReason == "max_tokens" {
+		res.lastCutOff = c.StopReason == "max_tokens"
+		if res.lastCutOff {
 			res.CutOff++
 		}
 		res.Cost += c.Cost

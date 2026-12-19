@@ -73,3 +73,17 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+func TestReadCalls(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "calls.jsonl")
+	lines := `{"status":200,"stop_reason":"tool_use","cost":1}
+{"status":200,"stop_reason":"max_tokens","cost":2}
+`
+	if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var res result
+	if refused := readCalls(path, &res); refused != "" || res.Calls != 2 || res.CutOff != 1 || !res.lastCutOff || res.Cost != 3 {
+		t.Errorf("refused %q, result %+v", refused, res)
+	}
+}
