@@ -22,7 +22,7 @@ Chosen by Martin Starch on 2026-12-19.
 | **Comparison** | Claude Sonnet 5.5, on about five of the same tasks |
 | **Tools** | Terminal, file editor, task list |
 | **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
-| **Limits per run** | 2 in the provider's currency, 60 minutes, 200 steps, unless `result.json` says otherwise |
+| **Limits per run** | €1.20 for GLM, so that 16 runs and the trial stay within the monthly €20; 60 minutes; 200 steps. `result.json` has the limits of each run |
 
 **Why OpenHands:** tada uses the same agent in phase 1 ([ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md)), so a difference comes from tada and not from the agent. **Why GLM 5.3:** it is the cheaper option that tada should use. If it turns out weak, it makes an easy baseline to beat; the runs with Claude show that.
 
@@ -34,14 +34,14 @@ They answer open item O11 of the [threat model](../threat-model.md).
 
 | TASK-6 | Rule | State |
 | --- | --- | --- |
-| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19. **Open:** its monthly limit (default €10) is to be confirmed and recorded here, and the key for Anthropic |
+| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19, with a limit of **€20 per month**. **Open:** the key for Anthropic, needed for the comparison only |
 | 2 | No secret in the CI of market-radar | Checked 2026-12-19: no secrets, variables, environments, deploy keys, webhooks or own runners. The workflow token can only read; `release.yml` can write, on version tags only. **Check again right before the first run** |
 | 3 | Only tasks that the owner has chosen and started by hand | The runner takes one task from a file. It reads no issues, comments or pull requests |
 | 4 | Isolated, no personal files or credentials, no push to main, no change to `.github/` | Tested 2026-12-19 with `make baseline-test`. The agent has no GitHub access at all |
 | 5 | A person reads every change before CI runs it, and before every merge | The owner reads `patch.diff` before pushing it. **Exception:** GitHub does not require an approval for `main`. The owner is the only collaborator and cannot approve their own pull request, so the rule would block every merge |
 | 6 | A run can be stopped | Ctrl-C, or `baseline stop`. Tested 2026-12-19: the containers were gone after 1.5 seconds |
 
-**Remaining risk:** the runs use Docker with runc on the owner's machine. A flaw in the Linux kernel could let code out of the container, next to the owner's files. [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) requires gVisor and a separate server for phase 1. For the same reason the trial below does not replace the one under gVisor.
+**Remaining risk, accepted by Martin Starch on 2026-12-19:** the runs use Docker with runc on the owner's machine. A flaw in the Linux kernel could let code out of the container, next to the owner's files. [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) requires gVisor and a separate server for phase 1. For the same reason the trial below does not replace the one under gVisor.
 
 ## Trial before the first task
 

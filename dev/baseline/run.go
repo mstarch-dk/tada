@@ -79,7 +79,7 @@ func runCommand(ctx context.Context, args []string) error {
 	flags.StringVar(&o.Base, "base", "origin/HEAD", "commit to start from")
 	flags.StringVar(&o.Image, "image", "", "Dockerfile in images/ for the sandbox, such as market-radar")
 	flags.StringVar(&o.Model, "model", "glm-5.3", "glm-5.3, sonnet-5.5 or fake")
-	flags.Float64Var(&o.Limit, "limit", 2, "cost limit in the currency of the provider")
+	flags.Float64Var(&o.Limit, "limit", 1.2, "cost limit in the currency of the provider")
 	flags.IntVar(&o.Minutes, "minutes", 60, "time limit")
 	flags.IntVar(&o.Steps, "steps", 200, "limit on the steps of the agent")
 	flags.StringVar(&o.Out, "out", filepath.Join(home, "tada-baseline", "runs"), "directory for the results")

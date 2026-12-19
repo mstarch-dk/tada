@@ -20,13 +20,13 @@ For the Claude runs, do the same with `anthropic.key`.
 | --- | --- |
 | `make baseline-test` | Test the isolation, the limits and stopping, with a fake model. Costs nothing |
 | `dev/baseline/trial.sh` | The trial of ADR-0003: GLM 5.3 fixes a seeded bug three times. **Costs money**, at most about €1 per run |
-| `go run ./dev/baseline run ...` | One task. **Costs money**, up to `-limit` |
+| `go run ./dev/baseline run ...` | One task. **Costs money**, up to `-limit` (1.20 by default) |
 | `go run ./dev/baseline stop [run]` | Stop one run, or all of them |
 
 A run on market-radar:
 
 ```bash
-go run ./dev/baseline run -task fix-fees -text task.md -repo https://github.com/mstarch-dk/market-radar -image market-radar -model glm-5.3 -limit 2
+go run ./dev/baseline run -task 01-carried-loss -text docs/research/baseline-tasks/01-carried-loss.md -repo https://github.com/mstarch-dk/market-radar -image market-radar
 ```
 
 Ctrl-C also stops a run, and still collects what the agent has done. `stop` removes the containers at once, so the patch and the events are lost. If the runner was killed, use `stop`; the proxy ends by itself ten minutes after the time limit.
