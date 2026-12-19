@@ -42,6 +42,8 @@ type proxy struct {
 	limit  float64
 	effort string // how much the model thinks, empty for what the agent asks
 	client *http.Client
+	// Mistral finds cached text better with a key. One per run.
+	cacheKey string
 
 	mu    sync.Mutex // one request at a time, so the limit is checked against the real sum
 	spent float64
@@ -106,10 +108,14 @@ func checkRequest(body []byte, modelID, effort string) ([]byte, error) {
 		config["effort"] = effort
 		req["output_config"] = config
 	}
+	return encode(req)
+}
+
+func encode(v any) ([]byte, error) {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(req); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
@@ -168,6 +174,9 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err == nil && json.Unmarshal(body, &asked) == nil {
 		c.MaxTokens, c.Effort = asked.MaxTokens, asked.OutputConfig.Effort
 	}
+	if err == nil && p.model.Format == formatMistral {
+		body, err = toMistral(body, p.cacheKey)
+	}
 	switch {
 	case err != nil:
 		c.Status, c.Refused = http.StatusBadRequest, err.Error()
@@ -190,6 +199,14 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, c.Status, "the provider did not answer")
 		return
 	}
+	var unusable error
+	if status == http.StatusOK && p.model.Format == formatMistral {
+		var translated messagesAnswer
+		translated, unusable = fromMistral(answer)
+		if answer, err = encode(translated); err != nil {
+			unusable = err
+		}
+	}
 	if status == http.StatusOK {
 		var msg struct {
 			StopReason string `json:"stop_reason"`
@@ -207,6 +224,13 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		c.Error = string(answer[:min(len(answer), 2000)])
 	}
+	if unusable != nil {
+		// Paid for, but the agent must ask again.
+		c.Status, c.Error = http.StatusBadGateway, strings.TrimPrefix(c.Error+"; "+unusable.Error(), "; ")
+		p.record(c)
+		writeError(w, c.Status, "the answer of the provider cannot be used")
+		return
+	}
 	p.record(c)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -214,14 +238,20 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *proxy) send(r *http.Request, body []byte) (int, []byte, error) {
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.model.Upstream+"/v1/messages", bytes.NewReader(body))
+	path := "/v1/messages"
+	if p.model.Format == formatMistral {
+		path = "/v1/chat/completions"
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, p.model.Upstream+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("anthropic-version", "2023-06-01")
-	if beta := r.Header.Get("anthropic-beta"); beta != "" {
-		req.Header.Set("anthropic-beta", beta)
+	if p.model.Format != formatMistral {
+		req.Header.Set("anthropic-version", "2023-06-01")
+		if beta := r.Header.Get("anthropic-beta"); beta != "" {
+			req.Header.Set("anthropic-beta", beta)
+		}
 	}
 	if p.model.Provider == "anthropic" {
 		req.Header.Set("x-api-key", p.key)
@@ -281,7 +311,7 @@ func proxyCommand(args []string) error {
 	}
 	time.AfterFunc(*lifetime, func() { log.Fatal("lifetime is over") })
 	return http.ListenAndServe(":8080", &proxy{
-		model: m, key: strings.TrimSpace(string(key)), token: token, limit: *limit, effort: *effort, log: file,
+		model: m, key: strings.TrimSpace(string(key)), token: token, limit: *limit, effort: *effort, log: file, cacheKey: randomHex(),
 		client: &http.Client{
 			Timeout: 10 * time.Minute,
 			// A redirect would send the key to another address.

@@ -260,7 +260,7 @@ Both hold credentials and act for agents, so an agent can make them use those cr
 
 Egress rules do not see what the provider does. A request can switch on tools that run *at the provider*: web search, web fetch, code execution, remote MCP servers, or an image by URL. Each can send private code to an address of the attacker's choice. Code in a sandbox can also send the attacker's *own* provider key, so that the data ends up in the attacker's account.
 
-- **Mitigation:** The gateway allows known request fields and tool types, and refuses the rest, including ones that providers add later. It removes credentials sent by the client. It reaches only the endpoints that are needed, not file upload. Repositories carry a flag that says whether their code may go to a provider at all; what providers keep is settled in TASK-1.21.
+- **Mitigation:** The gateway allows known request fields and tool types, and refuses the rest, including ones that providers add later. It removes credentials sent by the client. It reaches only the endpoints that are needed, not file upload. Repositories carry a flag that says whether their code may go to a provider at all; what providers keep is settled in ADR-0004 and [ADR-0017](adr/0017-approve-mistral-for-public-and-private-code.md). Mistral may train on code sent to its preview models. The owner accepts this, so it is not a threat here.
 - **Test:** For each provider, send a request with each server-side tool, a remote MCP server, an image URL, an unknown field and a foreign key: refused, with nothing sent on.
 
 #### T10 Data leaves through the network

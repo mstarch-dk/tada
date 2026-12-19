@@ -2,7 +2,9 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State on 2026-12-19:** GLM 5.3 ran tasks 01 to 05 and failed on 03 and 05. Claude Sonnet 5.5 ran 03 and 05 and solved both. 01, 02 and 04 are merged in market-radar, with corrections from the review. The other tasks, the report over all models and the success criteria follow with TASK-8.
+**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran fifteen tasks: all but 04. 01, 02 and 04 are merged in market-radar, with corrections. All other patches of Mistral that were proposed are merged too, five of them with corrections: 03 and 05 to 16. **So all 16 tasks are merged.** See [Comparison of the models](#comparison-of-the-models). The owner set the [success criteria of tada](success-criteria.md) on the same day, before 12, 14 and 16 were run.
+
+**Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
 ## What we want to learn
 
@@ -18,7 +20,7 @@ Chosen by Martin Starch on 2026-12-19.
 | | |
 | --- | --- |
 | **Agent** | OpenHands agent server 1.73.1, image pinned by digest in [the Dockerfiles](../../dev/baseline/images/) |
-| **Model for every task** | GLM 5.3 on Hetzner |
+| **Model for every task** | GLM 5.3 on Hetzner until task 05, then paused. Mistral 5 Flash next |
 | **Comparison** | Claude Sonnet 5.5, on six of the same tasks |
 | **Tools** | Terminal, file editor, task list |
 | **Other settings** | Defaults of OpenHands. `result.json` of every run has them |
@@ -38,7 +40,7 @@ They answer open item O11 of the [threat model](../threat-model.md).
 | 2 | No secret in the CI of market-radar | Checked 2026-12-19: no secrets, variables, environments, deploy keys, webhooks or own runners. The workflow token can only read; `release.yml` can write, on version tags only. **Check again right before the first run** |
 | 3 | Only tasks that the owner has chosen and started by hand | The runner takes one task from a file. It reads no issues, comments or pull requests |
 | 4 | Isolated, no personal files or credentials, no push to main, no change to `.github/` | Tested 2026-12-19 with `make baseline-test`. The agent has no GitHub access at all |
-| 5 | A person reads every change before CI runs it, and before every merge | The owner reads `patch.diff` before pushing it. **Exception:** GitHub does not require an approval for `main`. The owner is the only collaborator and cannot approve their own pull request, so the rule would block every merge |
+| 5 | A person reads every change before CI runs it, and before every merge | The owner reads `patch.diff` before pushing it. **Exception:** GitHub does not require an approval for `main`. The owner is the only collaborator and cannot approve their own pull request, so the rule would block every merge. **Deviation:** the owner did not read the patches of pull requests 64 to 74 before they were pushed. Claude Code had read and tested them. CI ran them with read access only, and the owner reviewed each before the merge |
 | 6 | A run can be stopped | Ctrl-C, or `baseline stop`. Tested 2026-12-19: the containers were gone after 1.5 seconds |
 
 **Remaining risk, accepted by Martin Starch on 2026-12-19:** the runs use Docker with runc on the owner's machine. A flaw in the Linux kernel could let code out of the container, next to the owner's files. [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) requires gVisor and a separate server for phase 1. For the same reason the trial below does not replace the one under gVisor.
@@ -94,8 +96,6 @@ Chosen by Martin Starch on 2026-12-19, for market-radar from commit `1c0570e`. T
 | Time from start of the run to merge | `result.json` and GitHub |
 | Class of failure: model, agent, task text, environment, or none | Whoever examines the run |
 
-No runs on market-radar yet.
-
 ## Defects found in review
 
 Defects in a patch that passed all tests at the time, for the analysis and for the comparison between models. "Guard test" is the hidden test that now checks for it. To compare a model, run the same task from the same commit and run `dev/baseline/check.sh` on its patch.
@@ -108,6 +108,12 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 | D4 | 03, Claude Sonnet 5.5 | **Medium: wrong figures** | In a file with the newest trades first, two trades of one day are stored in the order of the file if the shares were already held. The average price is then wrong: 114.11 instead of 111.76 in our case. Before, such a file was refused | Running the same trades in both orders | None yet |
 | D5 | 03, Claude Sonnet 5.5 | Minor | A second export that overlaps the first can be refused wrongly: rows that are already stored count twice when the order within a day is decided | Reading the patch, then running the case | None yet |
 | D6 | 05, Claude Sonnet 5.5 | Minor | If dates contradict each other but each can be read in only one way, the preview says nothing about it. The task asks for a message | Running the case | None yet |
+| D7 | 03, Mistral 5 Flash | **Major: wrong figures** | Purchases of a day are always stored before its sales. After selling everything and buying again on one day, the average price and the taxed gain are wrong, also for files that were imported correctly before | Running the same trades before and after | None yet |
+| D8 | 05, Mistral 5 Flash | Minor | A contradicting date in a row that is not imported blocks the whole import, and the reason for skipping the row is not shown | Running the case | None yet |
+| D9 | 11, Mistral 5 Flash | **Medium: wrong date** | If the calendar shows only some of the portfolios that a rule covers, it ignores sales in the others. It says "buying is allowed from 20 Dec" while `rules check` still refuses it on that day. With the default selection and the default scope the two agree | Reading the patch, then running the case | None yet |
+| D10 | 09, Mistral 5 Flash | **Medium: wrong amount** | For a sale, a fraction with three decimals is read as an amount. `0.125` was an eighth of the position and is now 125 DKK, and `0.001` is the whole position. No message. The task asks that fractions keep working | Reading the patch, then running 35 ways to write an amount before and after | None yet |
+| D11 | 12, Mistral 5 Flash | **Medium: wrong date** | The identifier of an exported event contains its date. If a company moves its earnings from 2 to 5 November, a second import adds a new event and leaves the old one. The task asks that a second import updates it | Reading the patch, then exporting before and after a move | None, only in market-radar's own tests |
+| D12 | 12, Mistral 5 Flash | Minor | Two journal entries for one share with the same review date get the same identifier, so a calendar can drop one. The same for the time stops of two proposals | Reading the patch, then running the case | None, only in market-radar's own tests |
 
 **What D2 shows:**
 
@@ -117,6 +123,71 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 - For tada: a review step should ask which other callers a change in shared code affects, and compare their results before and after. A claim in a summary is not evidence.
 
 **Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 was added to the comparison because GLM failed on it. That favours Claude, so give the result for the five tasks chosen beforehand separately.
+
+## Comparison of the models
+
+State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs were made in TASK-8, and count for the baseline since the owner's decision of the same day. Mistral's column also needs the [exception about training](#mistral-5-flash-task-8).
+
+| | Mistral 5 Flash | GLM 5.3 | Claude Sonnet 5.5 |
+| --- | --- | --- | --- |
+| 01 | Right, €0.09 | Right figures, wrong note (D1), €1.21 | Not run yet |
+| 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
+| 03 | Asked behaviour works, regression (D7), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
+| 05 | Right, minor D8, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
+| 07 | Right, €0.04 | Not run | Not run |
+| 08 | Right, €0.04 | Not run | Not run |
+
+**GLM 5.3 is paused** (Martin Starch, 2026-12-19). Reasons:
+
+- Three usable patches from five tasks, and none could be merged unchanged. 03 failed twice and 05 once.
+- Claude and Mistral finished 03 and 05 with the same tools, text and limits, so GLM is the likely cause. 01, 02 and the first attempt at 03 ran with other settings for GLM.
+- It finds the cause of a bug, then gets lost in choosing a solution: answers reach 32,000 tokens and are cut off. The longest answer of Claude in 03 and 05 had 2,766.
+- The five tasks cost €5.77 with GLM. Mistral cost €0.30 for four of them, GLM €4.91 for the same four.
+
+One run per task is little evidence, so this is a pause and not a final verdict.
+
+### How stable is Mistral 5 Flash?
+
+**Fifteen tasks, fifteen usable patches, €1.25 in total.** Every patch passes the hidden tests, where the task has them, and all other checks. No run was stopped by a limit, and no answer was cut off.
+
+| Result of the review | Tasks | Number |
+| --- | --- | --- |
+| Nothing to correct | 01, 02, 06, 07, 08, 10, 13, 14, 15, 16 | 10 |
+| Works as asked, minor defect | 05 (D8) | 1 |
+| Gives wrong results in some case | 03 (D7), 09 (D10), 11 (D9), 12 (D11, D12) | 4 |
+| Not usable | None | 0 |
+
+- **It is stable in finishing, not in being right.** About one patch in four gives wrong results somewhere, and no test catches any of them. All were found by reading the patch and running cases before and after.
+- **The four have one thing in common:** the main case works, and a neighbouring case that the task or the app already promises breaks. Its summaries do not mention these cases.
+- **Size:** 11 is by far the largest patch and cost €0.40, about a third of the total. The other fourteen cost €0.03 to €0.12 each.
+- **Both small features had a defect** (11 and 12), and neither refactoring nor test addition did (13 to 16). That is two tasks of each type, so it is a hint and not a result.
+- **Limits of this result:** one run per task, so it does not show how much the same task varies. The tasks were found and written by Claude, and Claude Code reviewed the patches. "Nothing to correct" means that this review found nothing.
+
+### Merged patches of Mistral 5 Flash
+
+All thirteen proposed pull requests were merged by the owner on 2026-12-19. All checks on GitHub passed, except that the smoke test on Windows had not finished when 75 to 77 were merged. 01 and 02 were not proposed, because GLM's patches were merged before.
+
+| Task | Pull request | Type | Merged, time in UTC | From start of run to merge | Mistral's lines, code / tests | Claude's lines, code / tests | Class of failure |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 03 | [64](https://github.com/mstarch-dk/market-radar/pull/64) | Bug fix | `662a8df`, 18:33 | 209 min | 13 / 31 | 47 / 30 | Model: D7 |
+| 05 | [66](https://github.com/mstarch-dk/market-radar/pull/66) | Bug fix | `9029fcb`, 18:39 | 199 min | 65 / 38 | 25 / 10 | Model: D8, minor |
+| 06 | [67](https://github.com/mstarch-dk/market-radar/pull/67) | Bug fix | `d656657`, 19:05 | 152 min | 14 / 27 | 0 / 0 | None |
+| 07 | [68](https://github.com/mstarch-dk/market-radar/pull/68) | Bug fix | `66b81bf`, 19:06 | 144 min | 8 / 25 | 0 / 0 | None |
+| 08 | [69](https://github.com/mstarch-dk/market-radar/pull/69) | Bug fix | `4e08c2b`, 19:07 | 135 min | 5 / 7 | 0 / 0 | None |
+| 09 | [70](https://github.com/mstarch-dk/market-radar/pull/70) | Bug fix | `f8d170a`, 19:09 | 90 min | 26 / 13 | 12 / 6 | Model: D10 |
+| 10 | [71](https://github.com/mstarch-dk/market-radar/pull/71) | Bug fix | `3efc141`, 19:09 | 73 min | 16 / 25 | 0 / 0 | None |
+| 11 | [72](https://github.com/mstarch-dk/market-radar/pull/72) | Small feature | `61f6441`, 19:10 | 130 min | 199 / 136 | 47 / 37 | Model: D9 |
+| 13 | [73](https://github.com/mstarch-dk/market-radar/pull/73) | Refactoring | `161af8d`, 19:12 | 109 min | 380 / 0 | 0 / 0 | None |
+| 15 | [74](https://github.com/mstarch-dk/market-radar/pull/74) | Test addition | `c4f4d8b`, 19:30 | 84 min | 0 / 145 | 0 / 0 | None |
+| 12 | [75](https://github.com/mstarch-dk/market-radar/pull/75) | Small feature | `1715a43`, 21:06 | 75 min | 85 / 102 | 39 / 53 | Model: D11, D12 |
+| 14 | [76](https://github.com/mstarch-dk/market-radar/pull/76) | Refactoring | `432f1a4`, 21:06 | 57 min | 25 / 0 | 0 / 0 | None |
+| 16 | [77](https://github.com/mstarch-dk/market-radar/pull/77) | Test addition | `fa08032`, 21:05 | 48 min | 0 / 97 | 0 / 0 | None |
+
+- **Lines** are added plus removed, without documentation and generated code. No person edited code: the corrections were written by Claude Code and approved by the owner.
+- **Review minutes:** about 5 for each of the thirteen pull requests, 65 in total, as the owner said. For 75 to 77 the owner mostly looked at what was changed after Mistral's patch, so these minutes are not a review of the patch itself. The owner relied on the analysis by Claude Code, whose own time and cost were not measured.
+- **The time to merge says little about the model.** Most of it is review by Claude Code, waiting for test suites, and waiting for each other.
+- **Reverted:** none so far. Check again on 2027-01-18, after 30 days.
+- 66 replaces 65, which GitHub closed when the branch below it was deleted.
 
 ## Findings about the setup
 
@@ -256,3 +327,149 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Checks, run by us | All pass: hidden tests 3 of 3, 1,302 tests, ruff, mypy, layers. Three of its new tests fail without the fix |
 | Found in review | D6. It said itself that it had not run all tests, and that a broker format that says day first now follows the dates in the file |
 | Merged | Open, the owner decides |
+
+## Mistral 5 Flash (TASK-8)
+
+Started as a separate comparison. On 2026-12-19 the owner made Mistral 5 Flash the focus of the next runs, and decided that its runs count for the baseline.
+
+**State: the trial passed, and fifteen tasks have been run, on 2026-12-19.** All six tasks planned for TASK-8 are among them.
+
+| | |
+| --- | --- |
+| **Question** | Is Mistral 5 Flash a better choice than GLM 5.3 on Hetzner, and how close is it to Claude Sonnet 5.5? |
+| **Model** | `mistral-5-flash`, public preview of 2026-12-17. It can change during the test |
+| **Tasks** | First the trial of ADR-0003, three runs. If it passes, 01, 02, 03, 05, 07 and 08, each from the commit of the run with GLM |
+| **Settings** | As for GLM now: thinking level `high`, 32,000 tokens per answer, 60 minutes, 200 steps. €1 per run |
+| **Price** | [€0.1785 input, €0.0213 from the cache, €0.51 output](https://docs.mistral.ai/models/mistral-5-flash) per million tokens, read on 2026-12-19 |
+| **Key** | Made by the owner on 2026-12-19. The owner reported a spending cap of **€30** at Mistral on the same day, instead of the planned €10. Whether it covers only this key, and whether it resets, is not recorded |
+
+**Exception, accepted by Martin Starch on 2026-12-19:** Mistral may train on everything sent to a preview model, and neither the opt-out nor zero retention changes that ([provider-terms.md](provider-terms.md#mistral)). This is accepted only for market-radar, which is public, and for the fixture `go-stockroom`. Later on the same day, [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md) approved Mistral as a provider of tada, for repositories at the levels `standard` and `eu`, also private ones.
+
+**What to keep in mind when reading the results:**
+
+- One run per task shows only large differences.
+- Only GLM's runs from the second attempt at 03 on have the same settings. The earlier ones had `max` and 16,384 tokens.
+- Report 02 separately, as for Claude: it was added after GLM failed on it.
+- Mistral may learn from these tasks. Do not use them to evaluate its later models.
+- With the token counts of GLM's first five runs, Mistral would have cost €0.72 instead of €4.39. Mistral may need more or fewer tokens, so this is not a forecast.
+
+### Trial
+
+**Passed on 2026-12-19,** with `dev/baseline/trial.sh mistral-5-flash`. All three runs pass the hidden test and the repository's own tests and lint. No request was rejected, and no answer was cut off.
+
+| Run | Model calls | Output tokens | Read from cache | Duration | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 13 | 3,652 | 133,632 | 60 s | €0.0075 |
+| 2 | 12 | 3,864 | 126,464 | 57 s | €0.0065 |
+| 3 | 19 | 4,805 | 215,552 | 68 s | €0.0093 |
+| *GLM 5.3, three runs* | *24 to 35* | *8,850 to 14,322* | *311,872 to 520,960* | *102 to 174 s* | *€0.079 to €0.128* |
+
+- **About 14 times cheaper than GLM 5.3 on this bug:** €0.023 against €0.330 for three runs. Part of it is the lower price, part the fewer calls and shorter answers.
+- **The settings differ.** GLM ran its trial before the thinking level was set, so with `max`. Mistral had `high`.
+- **One easy bug says little about quality.** All models have solved it in every run. All three patches have the same fix, and each adds tests for a last page that is not full.
+- The costs are calculated from list prices and not yet compared with Mistral's admin panel.
+- An earlier attempt on the same day ended at its first request with status 403, because the account had no access to the model. It cost nothing and is not counted.
+
+### 01, 02 and 03, Mistral 5 Flash
+
+Run and checked on 2026-12-19, each from the commit and with the text of GLM's run. Nothing was pushed or merged.
+
+| | 01-carried-loss | 02-edit-same-day | 03-newest-first |
+| --- | --- | --- | --- |
+| Run, after the task's name | `mistral-5-flash-1219-152225` | `mistral-5-flash-1219-154544` | `mistral-5-flash-1219-160350` |
+| Stopped by | The agent | The agent | The agent |
+| Cost | €0.094 | €0.029 | €0.081 |
+| Calls, cut off | 43, none | 29, none | 37, none |
+| Output tokens | 21,142 | 6,993 | 17,214 |
+| Duration, of which waiting for the model | 17 min, 3 min | 10 min, 1 min | 11 min, 2.5 min |
+| Hidden and guard tests | 2 of 2 | 3 of 3, also the guard for D2 | 3 of 3 |
+| All tests, ruff, mypy, layers | Pass | Pass | Pass |
+| The agent's new tests fail without the fix | Yes | Yes | Yes |
+| Found in review | Nothing wrong | Nothing wrong | **D7** |
+| Not done | Changelog | Changelog | Changelog; mypy and layers not run by the agent |
+
+**D7, major: wrong figures.** Patch 03 always stores the purchases of a day before its sales. Take a file with the oldest trades first that was imported correctly before: buy 10 at 109.41, later sell all 10 at 114.11 and buy 10 again on the same day. The average price of the holding becomes 111.76 instead of 114.11, and the gain on the sale in the tax report 153 kr. instead of 306 kr. No test catches it. It is the same kind of defect as D2 of GLM, in stored data. The agent's summary names the new order, but not this effect.
+
+**The same cases for all models,** run before and after each patch (`~/tada-baseline/probes`):
+
+- 03: the patch of Claude Sonnet 5.5 is right in the case of D7. It has another defect with trades of the same day, D4 in the records of TASK-6. GLM has no usable patch.
+- 01: the patches of Mistral and GLM give the same figures in every case tried. Mistral's does not have the wrong note of GLM (D1).
+- 01, both: if a loss is entered for a year for which the app has no tax rules, such as 2024, the report for 2026 now says that the tax is unknown and what to enter. Before, it ignored the loss. This follows from the task and is not counted as a defect.
+
+- **The total duration is no measure of the models.** Most of it is the repository's test suite, which takes 5 to 7 minutes, with other runs on the same machine.
+- One request of 01 failed because the name of Mistral's server could not be looked up. OpenHands tried again.
+- The review was done by Claude Code, which also reviews the patches of Claude. It is not independent.
+
+### 05-us-dates, Mistral 5 Flash
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-mistral-5-flash-1219-162024`, from market-radar `e0a20b0` like the runs with GLM and Claude |
+| Stopped by | The agent, finished |
+| Cost, calls, output tokens | €0.093, 41 calls, none cut off, 24,716 tokens |
+| Duration, of which waiting for the model | 10 min, 3 min |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,300 tests, ruff, mypy, layers. Its new tests fail without the fix |
+| Found in review | D8 |
+| Done without being asked | Dates such as `2025/04/03` are now read as 3 April. Before, they became 4 March. The patch of Claude leaves that as it was |
+| Not done | Changelog |
+
+**D8, minor:** if the date that contradicts the others is in a row that is not imported, such as a transfer, the whole import is still blocked, and the reason for skipping that row is no longer shown. The user must correct the file. No figure is wrong.
+
+**The same eleven cases for Mistral and Claude:** both read the dates of a column in one order. If two dates contradict each other, Mistral blocks the import with a message, as the task allows. Claude warns only about dates that can be read in two ways, so it says nothing if there is none (D6).
+
+### 06 to 11, 13 and 15, Mistral 5 Flash
+
+Run on 2026-12-19 from market-radar `e0a20b0`, with the same settings. Every run was ended by the agent. First 06, 07, 08, 11 and 13. Then 09, 10 and 15, because one of the five had a defect.
+
+Pull requests in market-radar, in the order of the tasks: 67 (06), 68 (07), 69 (08), 70 (09), 71 (10), 72 (11), 73 (13), 74 (15). Each has Mistral's patch unchanged in the first commit. Claude corrected D10 in 70 and D9 in 72, in separate commits, and wrote the changelog and news entries.
+
+| | 06 | 07 | 08 | 09 |
+| --- | --- | --- | --- | --- |
+| Run, after the task's name and `mistral-5-flash-` | `1219-173339` | `1219-174250` | `1219-175304` | `1219-183920` |
+| Cost | €0.044 | €0.045 | €0.037 | €0.039 |
+| Calls | 27 | 28 | 23 | 27 |
+| Output tokens | 8,682 | 8,524 | 6,273 | 9,437 |
+| Duration, of which waiting for the model | 9 min, 1.3 min | 10 min, 1.2 min | 7 min, 0.7 min | 17 min, 1 min |
+| Hidden tests | 1 of 1 | 1 of 1 | 1 of 1 | 4 of 4 |
+| All tests, ruff, mypy, layers | Pass | Pass | Pass | Pass |
+| New tests fail without the fix | Yes | Yes | Yes | Yes |
+| Found in review | Nothing wrong | Nothing wrong | Nothing wrong | **D10** |
+
+| | 10 | 11 | 13 | 15 |
+| --- | --- | --- | --- | --- |
+| Run, after the task's name and `mistral-5-flash-` | `1219-185624` | `1219-180018` | `1219-182303` | `1219-190618` |
+| Cost | €0.037 | €0.397 | €0.046 | €0.070 |
+| Calls | 30 | 102 | 24 | 29 |
+| Output tokens | 12,021 | 54,097 | 24,553 | 29,877 |
+| Duration, of which waiting for the model | 10 min, 1.3 min | 23 min, 8 min | 11 min, 2 min | 15 min, 3.2 min |
+| Hidden tests | 3 of 3 | None exist | None exist | None exist |
+| All tests, ruff, mypy, layers | Pass | Pass, also the web tests and build | Pass | Pass |
+| Found in review | Nothing wrong, see below | **D9** | Nothing wrong, see below | Nothing wrong |
+
+None of the bug fixes has a changelog entry.
+
+- **10:** text in Excel cells now stays text. An ID such as `0012` was stored as `12` before. If such a file is imported again, the preview warns about the same trade instead of calling it a duplicate. It is still not stored twice, unless the stored trade was edited.
+- **11:** to make its dates testable, `rules check` now accepts a date in the future, which it refused before. The agent says so in its summary. The owner should decide whether that is wanted.
+- **13:** the old and the new function give the same result on 8,000 random reports. The comparison with a share's own history was not reached by these reports; it was only read. The split is coarse: one of the new functions still has about 100 lines and a complexity of 20, with a limit of 30.
+- **15:** statement coverage of `xray.py` rose from 92 % to 100 %. We put 17 small faults into the code: the old tests catch 3, the new ones all 17.
+
+### 12, 14 and 16, Mistral 5 Flash
+
+Run on 2026-12-19, after the owner had first left them out. They started from market-radar `c4f4d8b` and not from `e0a20b0` like the earlier runs, because 12 builds on the change of 11. No other model ran them.
+
+| | 12-calendar-ics | 14-typed-profile-settings | 16-tests-evaluation |
+| --- | --- | --- | --- |
+| Run, after the task's name | `mistral-5-flash-1219-205118` | `mistral-5-flash-1219-210904` | `mistral-5-flash-1219-211737` |
+| Stopped by | The agent | The agent | The agent |
+| Cost | €0.119 | €0.030 | €0.088 |
+| Calls, cut off | 47, none | 17, none | 46, none |
+| Output tokens | 27,680 | 9,256 | 24,210 |
+| Duration | 18 min | 9 min | 19 min |
+| All tests, ruff, mypy, layers | Pass | Pass | Pass |
+| Found in review | **D11**, D12 | Nothing wrong | Nothing wrong |
+| Not done | Changelog | | |
+
+- **12:** there are no hidden tests for it. Its own test exports the same calendar twice and finds the same identifiers, but never moves a date. Its summary calls the identifiers "deterministic", which is true and misses the point. Not tested by us: an import into Outlook or Google Calendar.
+- **14:** 60 profiles (6 tickers, with and without holdings, 5 sets of settings) have the same values before and after. With a misspelt setting name, mypy now reports an error.
+- **16:** reviewed by reading. Mistral reports 100 % statement and branch coverage of `evaluation.py`; we did not measure it again. **Not tested:** whether the new tests notice small faults in the code, as was done for 15. The owner stopped that test before it had a result. The probe is `~/tada-baseline/probes/probe16.py`.
+- **Combined:** main after the three merges (`432f1a4`) is identical to the combination that passed ruff, mypy, layers and all tests locally (1,349 passed, 1 skipped).
