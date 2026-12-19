@@ -10,6 +10,7 @@ flowchart TB
   web["web"]
   github["GitHub"]
   api["api"]
+  dex["dex"]
   integrations["integrations"]
   temporal["temporal"]
   worker["orchestrator-worker"]
@@ -20,6 +21,8 @@ flowchart TB
   forgejo[("forgejo")]
 
   web -.-> api
+  api -.->|"login"| dex
+  dex -.->|"who is it?"| github
   github <-.-> integrations
   api -->|"start, signal"| temporal
   integrations -.->|"start, signal"| temporal
@@ -36,11 +39,11 @@ flowchart TB
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class web,api,integrations,temporal,worker,envbuilder service
+  class web,api,dex,integrations,temporal,worker,envbuilder service
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
-  class web,github,integrations,envbuilder,sandbox planned
+  class web,dex,github,integrations,envbuilder,sandbox planned
 ```
 
 ## What a sandbox can reach
@@ -83,7 +86,7 @@ flowchart TB
   class runner,openhands,modelgw,agentgw,mirror,llm,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, the gateways also write to `postgres` (`llm_calls`, `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, the gateways also write to `postgres` (`llm_calls`, `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
@@ -93,11 +96,12 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
-| `api` | built | 0 | The API for UI and CLI. Today only the hello path | None | Plan 1 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today only the hello path | Database, object storage, Forgejo; later the key to the sandbox server | Plan 1, ADR-0005 |
+| `api` | built | 0 | The API for UI and CLI. Today only the hello path; later also sessions and roles | None; later its client secret for Dex | Plan 1, ADR-0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today only the hello path | Database, object storage, Forgejo; later the key to the sandbox server, the signing key for run tokens and an administrator token for Forgejo | Plan 1, ADR-0005, 0019 |
 | `tada` | built | 0 | Command-line client. Today it only prints its version | None | Plan 1 |
+| `dex` | planned | 1 | Login of people with GitHub. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
-| `integrations` | planned | 1 | The only service that talks to GitHub; receives webhooks. Phase 3 adds the GitHub App | Access to GitHub | Plan 1, 5 |
+| `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
 | `env-builder` | planned | 1 | Builds and snapshots the environment of each repository | Not decided | Plan 7 |
 | `model-gateway` | planned | 1 | The only way to models: keys, budgets, recording, data level | Provider keys | ADR-0003, 0004 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
