@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. All other patches of Mistral that were proposed are merged too, four of them with corrections: 03, 05, 06 to 11, 13 and 15. That makes 13 of the 16 tasks. 12, 14 and 16 have not been run. See [Comparison of the models](#comparison-of-the-models).
+**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. All other patches of Mistral that were proposed are merged too, four of them with corrections: 03, 05, 06 to 11, 13 and 15. That makes 13 of the 16 tasks. 12, 14 and 16 have not been run. See [Comparison of the models](#comparison-of-the-models). The success criteria that follow from it are a [draft](success-criteria.md).
 
 **Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 

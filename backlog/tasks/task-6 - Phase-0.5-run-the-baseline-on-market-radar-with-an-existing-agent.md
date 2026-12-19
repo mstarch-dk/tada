@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T19:31:00Z'
+updated_date: '2026-12-19T19:34:00Z'
 labels:
   - phase-0.5
   - security
@@ -172,4 +172,6 @@ Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/
 
 2026-12-19: market-radar 64 and 66 to 74 are merged, the last at 19:30 UTC. The main branch is identical to the combination that passed all tests locally. Review: about 5 minutes for each of the ten, 50 in total. 13 of 16 tasks are merged; 12, 14 and 16 have not been run.
 Still needed for TASK-6: the owner decides about 12, 14 and 16 and sets the success criteria, the owner revokes the keys, a check for reverts on 2027-01-18.
+
+2026-12-19: the success criteria are drafted in docs/research/success-criteria.md. The owner has not decided yet. Two criteria decide: the review in tada stops patches with wrong results that pass all tests (replay set of 17 patches from the baseline), and at most 1 in 10 such patches reaches the owner.
 <!-- SECTION:NOTES:END -->
