@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T21:09:00Z'
+updated_date: '2026-12-19T21:13:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -15,6 +15,7 @@ references:
   - docs/adr/0003-run-agents-with-the-openhands-agent-server.md
   - >-
     docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md
+  - docs/adr/0017-approve-mistral-for-public-and-private-code.md
 priority: medium
 type: spike
 ordinal: 37000
@@ -43,6 +44,8 @@ Context:
 - [x] #5 The trial of ADR-0003 is run three times with Mistral 5 Flash and its result is recorded. If it fails, no task of market-radar is run
 - [x] #6 Tasks 01, 02, 03, 05, 07 and 08 are run from the same commits as the runs with GLM 5.3, and checked with the hidden tests
 - [x] #7 A report compares the three models on tests, defects found in review, cost and duration, and says what so few runs cannot show
+- [x] #8 An accepted ADR says whether tada may use Mistral as a provider, at which data levels, and the plan, the threat model and the architecture documents follow it
+- [x] #9 The other tasks of the baseline that the owner chose for Mistral are run and reviewed, and it is recorded per task whether the patch was merged and what was corrected
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -97,4 +100,6 @@ Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/
 2026-12-19: the owner had Mistral 5 Flash run the three tasks that were left out, 12, 14 and 16, from market-radar c4f4d8b, for 0.24 euros. All three patches are usable. 14 and 16 have nothing to correct; 12 has D11 (an earnings date that moves leaves the old event in the calendar) and D12. Score of Mistral now: 15 usable patches of 15, 4 of them with wrong results in some case, 1.25 euros. market-radar 75 (12, with a correction by Claude), 76 (14) and 77 (16) are merged, so all 16 tasks are merged. Main (432f1a4) is identical to the combination that passed all tests locally. The success criteria still rest on the first twelve tasks and were not changed. Still needed: review minutes of the owner for 75 to 77, the import of the .ics file into a real calendar, the keys revoked, and the check for reverts on 2027-01-18.
 
 2026-12-19: the fault test of task 16 (~/tada-baseline/probes/probe16.py) was stopped by the owner before it had a result.
+
+2026-12-19: at the request of the owner, all work with Mistral 5 Flash is now this task, with its own pull request. It builds on the pull request of TASK-6, which has the runner and the runs of GLM 5.3 and Claude. Criteria 8 and 9 were added for work that was noted only in TASK-6 until now: the approval of Mistral (ADR-0017), and the nine tasks beyond criterion 6 (06, 09 to 16). The older commits about them still say TASK-6. The pull request also has the report over all models and the success criteria of TASK-6, because they rest on these runs. Open here: the owner revokes the key at Mistral (criterion 3).
 <!-- SECTION:NOTES:END -->

@@ -362,7 +362,7 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 
 *(Note 2026-12-18, TASK-1.18: in phase 1, an `openhands` executor replaces the `claude-code` CLI executor, and the model-gateway supports Hetzner as well as Anthropic. Phase 1 starts with a trial run on Hetzner. See [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
 
-*(Note 2026-12-19, TASK-6: the model-gateway supports Mistral as a third provider in phase 1. See [ADR-0017](../docs/adr/0017-approve-mistral-for-public-and-private-code.md).)*
+*(Note 2026-12-19, TASK-8: the model-gateway supports Mistral as a third provider in phase 1. See [ADR-0017](../docs/adr/0017-approve-mistral-for-public-and-private-code.md).)*
 
 **MVP:** end of phase 3. **First real value:** phase 1 (about week 4–5). **Gate for continuing past phase 1:** the pilot shows at least baseline-level outcomes at comparable or lower human review time; otherwise reconsider build vs adopt.
 

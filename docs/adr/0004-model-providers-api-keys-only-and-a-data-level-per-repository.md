@@ -46,7 +46,7 @@ The evidence, with quotes and dates, is in [provider-terms.md](../research/provi
 | Anthropic, direct API | Approved for `standard` | Not for `eu`: the direct API has no EU region |
 | OpenAI, Google | Not approved yet | Checked again before phase 3 |
 
-*Note 2026-12-19, TASK-6: [ADR-0017](0017-approve-mistral-for-public-and-private-code.md) adds Mistral, approved for `standard` and, through its EU endpoint, for `eu`. Mistral may train on code sent to its preview models and may store it, so both levels now include that.*
+*Note 2026-12-19, TASK-8: [ADR-0017](0017-approve-mistral-for-public-and-private-code.md) adds Mistral, approved for `standard` and, through its EU endpoint, for `eu`. Mistral may train on code sent to its preview models and may store it, so both levels now include that.*
 
 Claude in the EU is possible through Amazon Bedrock or Google Cloud. It is not part of phase 1. It becomes interesting when an `eu` repository needs Claude.
 
