@@ -26,6 +26,8 @@ GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
 kubectl --namespace "$DEPS_NAMESPACE" create secret generic forgejo-bot --dry-run=client --output yaml \
   --from-file=token=<(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n') |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+# Pods read the token only when they start, so a new token must give a new pod.
+token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot --output jsonpath='{.metadata.resourceVersion}')
 
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
@@ -36,6 +38,7 @@ docker tag tada:kind "$image"
 docker push --quiet "$image" >/dev/null
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
+  --set-string "forgejo.tokenVersion=$token_version" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "tada's services did not become ready"
