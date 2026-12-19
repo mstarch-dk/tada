@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T10:36:00Z'
+updated_date: '2026-12-19T10:43:00Z'
 labels:
   - phase-0.5
   - security
@@ -90,4 +90,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: task 01 ran with GLM 5.3. It stopped at the cost limit (1.21 euros, 27 minutes) but left a complete fix: hidden tests and all checks of the repository pass. Review found one wrong note in the tax report. Waiting for the owner's review; nothing is pushed to market-radar.
 
 2026-12-19: task 01 is in https://github.com/mstarch-dk/market-radar/pull/61, with the agent's patch and the correction of the note as separate commits. Waiting for the owner to review and merge.
+
+2026-12-19: the owner merged task 01 (market-radar 8954371). CI of market-radar still has no secrets. Task 02 started with GLM 5.3 and a limit of 3 euros.
 <!-- SECTION:NOTES:END -->
