@@ -57,6 +57,7 @@ ADR-0003 requires it: GLM 5.3 fixes the seeded bug of `go-stockroom` three times
 | *Claude Sonnet 5.5, TASK-1.16* | *6* | *1,235* | *61,466* | *33 s* | *$0.055* |
 
 - **GLM 5.3 was not cheaper here.** It cost about twice as much as the one run with Claude. Its tokens are cheaper, but it took four to six times as many calls. More than 60 % of its cost is text read from the cache, which costs more at Hetzner (€0.158 per million) than at Anthropic ($0.10).
+- **Claude Sonnet 5.5 in this runner, 2026-12-19:** one run, passed, 6 calls, 58 s, $0.060, no request rejected. It uses the same thinking level (`high`) and limit per answer (32,000 tokens) as GLM. Its thinking is not shown in the events.
 - **That comparison is weak:** one run of Claude, on one easy bug, with a shorter instruction and no condenser. The runs with Claude in this runner will show whether it holds.
 - **GLM was more thorough:** it reproduced the bug and wrote more tests, in two runs also for the command-line program.
 - Costs are calculated from list prices and not yet compared with Hetzner's own figures. Hetzner also reports tokens written to the cache, for which it lists no price; they are counted as normal input.
@@ -104,6 +105,11 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 | D1 | 01, GLM 5.3 | Minor | A note in the tax report says an amount was entered when nothing was | Trying cases without an entered amount | None, only in market-radar's own tests |
 | D2 | 02, GLM 5.3 | **Major: wrong figures** | The average price and first trade date are wrong after selling and buying again on the same day | Reading the patch, then running the case before and after | `test_keep_b02_rebuy` |
 | D3 | 04, GLM 5.3 | Minor | The reason shown for skipped interest suggests entering it as a withdrawal. The app counts a withdrawal as the owner's own money moving out, not as a cost, so the return would look too high. Entering it as a fee is right | Reading the patch and how the app uses the types | None |
+| D4 | 03, Claude Sonnet 5.5 | **Medium: wrong figures** | In a file with the newest trades first, two trades of one day are stored in the order of the file if the shares were already held. The average price is then wrong: 114.11 instead of 111.76 in our case. Before, such a file was refused | Running the same trades in both orders | None yet |
+| D5 | 03, Claude Sonnet 5.5 | Minor | A second export that overlaps the first can be refused wrongly: rows that are already stored count twice when the order within a day is decided | Reading the patch, then running the case | None yet |
+| D6 | 05, Claude Sonnet 5.5 | Minor | If dates contradict each other but each can be read in only one way, the preview says nothing about it. The task asks for a message | Running the case | None yet |
+| D7 | 03, Mistral 5 Flash | **Major: wrong figures** | Purchases of a day are always stored before its sales. After selling everything and buying again on one day, the average price and the taxed gain are wrong, also for files that were imported correctly before | Running the same trades before and after | None yet |
+| D8 | 05, Mistral 5 Flash | Minor | A contradicting date in a row that is not imported blocks the whole import, and the reason for skipping the row is not shown | Running the case | None yet |
 
 **What D2 shows:**
 
@@ -113,6 +119,18 @@ Defects in a patch that passed all tests at the time, for the analysis and for t
 - For tada: a review step should ask which other callers a change in shared code affects, and compare their results before and after. A claim in a summary is not evidence.
 
 **Limit of the comparison:** the guard test for D2 was written after GLM's run, so GLM had no chance to be checked against it first. Report "passed the tests of that time" and "passed the guard tests" separately. Task 02 was added to the comparison because GLM failed on it. That favours Claude, so give the result for the five tasks chosen beforehand separately.
+
+## Comparison of the models
+
+State of 2026-12-19, one run per task except 03 with GLM. The Mistral runs belong to TASK-8 and do not count for the baseline. Mistral's column also needs the [exception about training](#mistral-5-flash-task-8).
+
+| | Mistral 5 Flash | GLM 5.3 | Claude Sonnet 5.5 |
+| --- | --- | --- | --- |
+| 01 | Right, €0.09 | Right figures, wrong note (D1), €1.21 | Not run yet |
+| 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
+| 03 | Asked behaviour works, regression (D7), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
+| 05 | Right, minor D8, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
+| 07, 08 | Not run yet | Not run yet | Not run yet |
 
 ## Findings about the setup
 
@@ -215,13 +233,49 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Class of failure | Model: ended early, and one misleading text. The fix itself is right |
 | Pull request | [market-radar 63](https://github.com/mstarch-dk/market-radar/pull/63): the agent's patch unchanged in the first commit, the corrections in the second |
 | Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
-| Merged, review minutes, time to merge | Open |
+| Merged | 2026-12-19 13:48 UTC, as `e0a20b0`, 42 minutes after the start of the run. All checks on GitHub passed |
+| Review minutes | About 3 for the owner, relying on the analysis by Claude Code |
+
+### 05-us-dates, GLM 5.3
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-glm-5.3-1219-145351`, from market-radar `e0a20b0`, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The limit per answer, the third time in this run. OpenHands said "finished" |
+| Cost, duration, calls | €1.38, 36 minutes, 73 calls, 3 cut off (€0.27) |
+| Checks, run by us | **Failed:** hidden tests 0 of 3; 21 of all tests fail; ruff and mypy fail |
+| Cause | The preview uses a name that does not exist there, so every preview of an import ends in an error. The agent had seen this: its last answer starts with it, and was cut off while it compared ways to repair it |
+| Found in review | The design follows the task and the way the app treats unclear numbers, but it is large for the problem (97 lines added in the source, without the repair) |
+| Class of failure | Model: it decides small questions in very long answers. Also the harness: a cut-off answer ended a run that a "continue" might have saved |
+| Merged | No, the patch is not usable |
+
+### 03-newest-first, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-sonnet-5.5-1219-154053`, from market-radar `576986a` like GLM's second attempt, thinking level `high`, 32,000 tokens per answer |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.45, 6 min 35 s, 28 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,297 tests, ruff, mypy, layers. Two of its new tests fail without the fix |
+| Found in review | D4, D5. It said itself that it had not run all tests |
+| Merged | Open, the owner decides |
+
+### 05-us-dates, Claude Sonnet 5.5
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-sonnet-5.5-1219-154731`, from market-radar `e0a20b0` like GLM's run, same settings |
+| Stopped by | The agent, finished |
+| Cost, duration, calls | $0.35, 4 min 4 s, 20 calls, none cut off |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,302 tests, ruff, mypy, layers. Three of its new tests fail without the fix |
+| Found in review | D6. It said itself that it had not run all tests, and that a broker format that says day first now follows the dates in the file |
+| Merged | Open, the owner decides |
 
 ## Mistral 5 Flash (TASK-8)
 
 A separate comparison, which does not count for the baseline or for tada's success criteria.
 
-**State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 run as soon as GLM has run them.
+**State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 are open.
 
 | | |
 | --- | --- |
@@ -257,9 +311,9 @@ A separate comparison, which does not count for the baseline or for tada's succe
 - **The settings differ.** GLM ran its trial before the thinking level was set, so with `max`. Mistral had `high`.
 - **One easy bug says little about quality.** All models have solved it in every run. All three patches have the same fix, and each adds tests for a last page that is not full.
 - The costs are calculated from list prices and not yet compared with Mistral's admin panel.
-- The key is the owner's. An earlier attempt on the same day ended at its first request with status 403, because the account had no access to the model. It cost nothing and is not counted.
+- An earlier attempt on the same day ended at its first request with status 403, because the account had no access to the model. It cost nothing and is not counted.
 
-### 01, 02 and 03
+### 01, 02 and 03, Mistral 5 Flash
 
 Run and checked on 2026-12-19, each from the commit and with the text of GLM's run. Nothing was pushed or merged.
 
@@ -274,31 +328,22 @@ Run and checked on 2026-12-19, each from the commit and with the text of GLM's r
 | Hidden and guard tests | 2 of 2 | 3 of 3, also the guard for D2 | 3 of 3 |
 | All tests, ruff, mypy, layers | Pass | Pass | Pass |
 | The agent's new tests fail without the fix | Yes | Yes | Yes |
-| Found in review | Nothing wrong | Nothing wrong | **M1** |
+| Found in review | Nothing wrong | Nothing wrong | **D7** |
 | Not done | Changelog | Changelog | Changelog; mypy and layers not run by the agent |
 
-**M1, major: wrong figures.** Patch 03 always stores the purchases of a day before its sales. Take a file with the oldest trades first that was imported correctly before: buy 10 at 109.41, later sell all 10 at 114.11 and buy 10 again on the same day. The average price of the holding becomes 111.76 instead of 114.11, and the gain on the sale in the tax report 153 kr. instead of 306 kr. No test catches it. It is the same kind of defect as D2 of GLM, in stored data. The agent's summary names the new order, but not this effect.
+**D7, major: wrong figures.** Patch 03 always stores the purchases of a day before its sales. Take a file with the oldest trades first that was imported correctly before: buy 10 at 109.41, later sell all 10 at 114.11 and buy 10 again on the same day. The average price of the holding becomes 111.76 instead of 114.11, and the gain on the sale in the tax report 153 kr. instead of 306 kr. No test catches it. It is the same kind of defect as D2 of GLM, in stored data. The agent's summary names the new order, but not this effect.
 
 **The same cases for all models,** run before and after each patch (`~/tada-baseline/probes`):
 
-- 03: the patch of Claude Sonnet 5.5 is right in the case of M1. It has another defect with trades of the same day, D4 in the records of TASK-6. GLM has no usable patch.
+- 03: the patch of Claude Sonnet 5.5 is right in the case of D7. It has another defect with trades of the same day, D4 in the records of TASK-6. GLM has no usable patch.
 - 01: the patches of Mistral and GLM give the same figures in every case tried. Mistral's does not have the wrong note of GLM (D1).
 - 01, both: if a loss is entered for a year for which the app has no tax rules, such as 2024, the report for 2026 now says that the tax is unknown and what to enter. Before, it ignored the loss. This follows from the task and is not counted as a defect.
-
-**Next to the other models:**
-
-| | Mistral 5 Flash | GLM 5.3 | Claude Sonnet 5.5 |
-| --- | --- | --- | --- |
-| 01 | Right, €0.09 | Right figures, wrong note (D1), €1.21 | Not run yet |
-| 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
-| 03 | Asked behaviour works, regression (M1), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
-| 05 | Right, minor M2, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
 
 - **The total duration is no measure of the models.** Most of it is the repository's test suite, which takes 5 to 7 minutes, with other runs on the same machine.
 - One request of 01 failed because the name of Mistral's server could not be looked up. OpenHands tried again.
 - The review was done by Claude Code, which also reviews the patches of Claude. It is not independent.
 
-### 05-us-dates
+### 05-us-dates, Mistral 5 Flash
 
 | Field | Value |
 | --- | --- |
@@ -307,10 +352,10 @@ Run and checked on 2026-12-19, each from the commit and with the text of GLM's r
 | Cost, calls, output tokens | €0.093, 41 calls, none cut off, 24,716 tokens |
 | Duration, of which waiting for the model | 10 min, 3 min |
 | Checks, run by us | All pass: hidden tests 3 of 3, 1,300 tests, ruff, mypy, layers. Its new tests fail without the fix |
-| Found in review | M2 |
+| Found in review | D8 |
 | Done without being asked | Dates such as `2025/04/03` are now read as 3 April. Before, they became 4 March. The patch of Claude leaves that as it was |
 | Not done | Changelog |
 
-**M2, minor:** if the date that contradicts the others is in a row that is not imported, such as a transfer, the whole import is still blocked, and the reason for skipping that row is no longer shown. The user must correct the file. No figure is wrong.
+**D8, minor:** if the date that contradicts the others is in a row that is not imported, such as a transfer, the whole import is still blocked, and the reason for skipping that row is no longer shown. The user must correct the file. No figure is wrong.
 
 **The same eleven cases for Mistral and Claude:** both read the dates of a column in one order. If two dates contradict each other, Mistral blocks the import with a message, as the task allows. Claude warns only about dates that can be read in two ways, so it says nothing if there is none (D6).

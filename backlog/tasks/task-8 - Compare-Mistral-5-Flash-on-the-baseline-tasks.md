@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T15:36:00Z'
+updated_date: '2026-12-19T15:49:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -71,4 +71,16 @@ Approved by the owner on 2026-12-19.
 2026-12-19: 01, 02 and 03 ran with Mistral 5 Flash for 0.20 euros in total. All hidden tests and checks pass, also the guard test for D2. Review found one major regression, M1 in patch 03: purchases of a day are always stored before its sales, so the average price and the taxed gain are wrong after selling everything and buying again on one day. Details in docs/research/baseline.md. 05 is running; 07 and 08 are queued behind GLM.
 
 2026-12-19: 05 ran with Mistral 5 Flash for 0.09 euros. All checks pass; one minor defect in review, M2. GLM failed this task. 07 and 08 wait for GLM.
+
+2026-12-19: handed over to the session that works on TASK-6, at the owner's request, so that all three models are run, reviewed and reported together.
+
+State: the trial and 01, 02, 03 and 05 are done with Mistral 5 Flash. 07 and 08 are open. The branch mistral-baseline contains all of task-6-baseline as of 3714da3, so that branch can be fast-forwarded to it. The models share one table and one list of defects (D1 to D8) in docs/research/baseline.md.
+
+How to go on:
+- Run Mistral with: go run ./dev/baseline run -model mistral-5-flash -limit 1 -task <task> -text docs/research/baseline-tasks/<task>.md -repo https://github.com/mstarch-dk/market-radar -base <commit> -image market-radar. Use the same commit for every model. Then dev/baseline/check.sh <run> b07 or b08.
+- The owner approved the Mistral runs of 07 and 08 on 2026-12-19, up to 1 euro each, to start when GLM has run them. If GLM will not run them, ask the owner whether Mistral should run them anyway.
+- ~/tada-baseline/probes has the cases of the review for 01, 03 and 05. Run the same cases on the patches of every model. Copy the file to tests/test_probe.py in the sandbox image, apply the patch, and compare the printed values with and without the patch.
+- 01 and 02 with Claude are still open in TASK-6. Use probe1.py for 01.
+- The patches of Mistral are in ~/tada-baseline/runs and are only for the comparison. Nothing was pushed to market-radar.
+- At the end: compare the calculated costs with the admin panel of Mistral, and the owner revokes the key.
 <!-- SECTION:NOTES:END -->
