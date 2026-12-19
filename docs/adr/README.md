@@ -43,6 +43,7 @@ This creates the next numbered file from [0000-template.md](0000-template.md) wi
 ## Rules
 
 - **Keep the plan in step.** An accepted ADR that changes the plan must be reflected in a new plan version or in a dated note in the current plan, in the same commit that accepts the ADR.
+- **Keep the diagrams in step.** An accepted ADR that changes the architecture also updates the diagrams in [docs/architecture/](../architecture/README.md#keeping-them-current), in the same commit. A diagram inside an ADR shows the decision on its date and stays as it is.
 - When the status changes, update the ADR's status and date and its index row together.
 - Do not rewrite an accepted decision. Write a new ADR, then mark the old one `Superseded by ADR-NNNN`.
 - Numbers are never reused, including those of rejected ADRs.

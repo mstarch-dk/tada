@@ -88,7 +88,8 @@ flowchart TB
 
   subgraph gateways["Enforcement points"]
     mgw["model-gateway: holds provider keys"]
-    tgw["mcp-gateway: policy, audit"]
+    tgw["agentgateway: only tool endpoint"]
+    policy["mcp-gateway: policy, audit"]
     mirror["Package mirror"]
     forgejo["Forgejo: scratch, staging, platform-config"]
   end
@@ -115,6 +116,9 @@ flowchart TB
   mgw -->|9| llm
   agent -->|10 tool calls| tgw
   tgw -->|11| mcp
+  tgw -->|16 asks on every call| policy
+  policy -->|17 reads definitions| mcp
+  policy --> db
   agent <-->|12 git| forgejo
   worker -->|13| forgejo
   forgejo -->|14 promotion| integrations
@@ -131,7 +135,7 @@ flowchart TB
 | TB3 | The sandbox and the platform | Everything that comes out is untrusted input: artifacts, git objects, events, log lines |
 | TB4 | tada and the model providers | Only model-gateway crosses it. What crosses is disclosed to the provider |
 | TB5 | tada and GitHub | Only `integrations` crosses it. CI on GitHub runs agent code outside tada's control |
-| TB6 | mcp-gateway and the MCP servers | A server sees only its own calls and key. Its descriptions and results are untrusted |
+| TB6 | agentgateway, `mcp-gateway` and the MCP servers | A server sees only its own calls and key. Its descriptions and results are untrusted |
 
 | Flow | Carries | Authentication | Main threats |
 | --- | --- | --- | --- |
@@ -147,6 +151,8 @@ flowchart TB
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
 | 15 | Names and versions out, packages in | Run token | T10, T15 |
+| 16 | Tool lists, calls and results, for a decision | Service identity (none today) | T05, T24 |
+| 17 | Names, descriptions and schemas of tools | Not decided | T05 |
 
 ## Threats
 
