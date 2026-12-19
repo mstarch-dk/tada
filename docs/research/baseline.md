@@ -213,4 +213,6 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Found in review | D3. Also code for fees that an import never reaches |
 | Not done | Changelog, guide, all tests and linters |
 | Class of failure | Model: ended early, and one misleading text. The fix itself is right |
-| Merged, edits after the run, review minutes, time to merge | Open |
+| Pull request | [market-radar 63](https://github.com/mstarch-dk/market-radar/pull/63): the agent's patch unchanged in the first commit, the corrections in the second |
+| Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
+| Merged, review minutes, time to merge | Open |

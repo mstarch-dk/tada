@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T13:23:00Z'
+updated_date: '2026-12-19T13:35:00Z'
 labels:
   - phase-0.5
   - security
@@ -112,4 +112,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: the owner gave up task 03 for GLM after two attempts. Task 04 started with GLM 5.3.
 
 2026-12-19: task 04 ran with GLM 5.3 (0.86 euros, 11 minutes). The fix passes the hidden tests and all checks. Review found one misleading message (D3). The agent stopped before the documentation. Nothing is pushed; waiting for the owner's decision.
+
+2026-12-19: task 04 is in https://github.com/mstarch-dk/market-radar/pull/63, with corrections from the review as a second commit. Waiting for the owner to merge.
 <!-- SECTION:NOTES:END -->
