@@ -1,6 +1,6 @@
 # ADR-0016: Protected paths and dogfooding rules
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** Martin Starch
 
@@ -81,7 +81,7 @@ A ruleset on `main`, for each product repository:
 
 **tada's GitHub App** has write access to contents and pull requests, and *not* to workflows or administration. Without the workflows permission, GitHub should also refuse every push that changes `.github/workflows`, on any branch. That still has to be shown with the real app.
 
-**The plan:** market-radar needs nothing new. For tada, **GitHub Pro** makes all of this possible on a private repository.
+**The plan:** market-radar needs nothing new. For tada, **GitHub Pro** makes all of this possible on a private repository. The owner chose it with this decision; it must be active, with the ruleset, before the first run on tada.
 
 ### Signed commits
 

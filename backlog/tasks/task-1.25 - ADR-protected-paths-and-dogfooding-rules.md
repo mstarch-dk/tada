@@ -1,11 +1,11 @@
 ---
 id: TASK-1.25
 title: 'ADR: protected paths and dogfooding rules'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T08:28:00Z'
+updated_date: '2026-12-19T09:38:00Z'
 labels:
   - adr
   - security
@@ -32,7 +32,7 @@ Agents must never modify what judges them (gates, definitions, eval cases, CI co
 - [x] #2 Enforcement is specified for both Forgejo and GitHub (branch protection, CODEOWNERS with required reviews, signed commits)
 - [x] #3 On the seeded fixture setup, a push by the agent service token that touches a protected path is shown to be rejected
 - [x] #4 Rules for using tada on its own repo are stated
-- [ ] #5 Status is Accepted with the owner as decider
+- [x] #5 Status is Accepted with the owner as decider
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -60,4 +60,16 @@ Evidence, 2026-12-19, commit of this note's parent state:
 Checks passed: make test generate-check lint helm-lint diagrams-check secrets. make dev-e2e passed in a separate compose project on other ports, with go run instead of air, and make kind-deps kind-e2e passed in a separate namespace of the running cluster. The shared stacks were not changed. Reason: the machine's limit of 128 inotify instances is used up, so neither air nor a second kind cluster starts next to them.
 
 On acceptance: set status and date in the ADR and index, remove 'proposed' in threat-model.md (T17, O6, O7) and architecture/promotion.md, and add a note to plan v3 sections 3.6 and 5.
+
+The owner accepted ADR-0016 on 2026-12-19, including GitHub Pro for mstarch-dk/tada. The steps listed under 'On acceptance' are done.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+ADR-0016 (accepted) defines the protected paths, how Forgejo and GitHub enforce them, where the hosts differ, and the rules for using tada on its own repository. The list is machine-readable in definitions/protected-paths/.
+
+The seed now enforces it on the local Forgejos: an own user for agents, one rule for all branches, one rule per run branch, and diff.renames=false in compose and the chart, because a moved protected file passed Forgejo's check. make dev-protected-paths proves it with the agent's token, and runs in dev-e2e and kind-e2e.
+
+Open: nothing is tested against GitHub or changed there. The owner activates GitHub Pro; the rulesets and CODEOWNERS on tada and market-radar follow. TASK-1.24 must provide one Forgejo user per concurrent run and a separate administrator credential. Phase 1 decides how staging is reset without a force push, and adds a check for drift between the hosts and the list. Existing local stacks need make dev-up and make dev-seed (kind: make kind-deps).
+<!-- SECTION:FINAL_SUMMARY:END -->

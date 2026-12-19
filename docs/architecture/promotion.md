@@ -35,7 +35,7 @@ Gates in staging decide **whether to promote**. CI on GitHub decides **whether t
 
 ## Who may write where
 
-Proposed in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The local Forgejos already work this way.
+Decided in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The local Forgejos already work this way.
 
 | Branch | Who writes | Protected paths |
 | --- | --- | --- |
