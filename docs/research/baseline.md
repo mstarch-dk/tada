@@ -195,6 +195,6 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Result | **Failed: no file was changed.** The agent read code for 5 minutes, then designed the solution in one answer of 32,000 tokens and was cut off while drafting the tests |
 | What it got stuck on | The order of trades on the same day, as in the first attempt: a sale listed before its purchase, rows already stored on that day, and files sorted either way |
 | Class of failure | Model: it did not work in small steps. The task is also harder than its text suggests |
-| Merged | No. Two failed attempts, so GLM has failed task 03. The bug is still open |
+| Merged | No. The owner gave up task 03 for GLM on 2026-12-19, after two failed attempts. The bug is still open. Sonnet gets the task from `576986a` |
 
 With `high`, the run cost less than half of the first attempt, but the thinking was still long. One answer cannot be longer at Hetzner (300 seconds per request).

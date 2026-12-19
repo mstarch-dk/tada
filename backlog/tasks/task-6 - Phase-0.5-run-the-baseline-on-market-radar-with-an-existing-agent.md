@@ -108,4 +108,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: the owner reported about 5 minutes of review for tasks 01 and 02, relying on the analysis by Claude Code because they are not a Python developer. The baseline notes that this does not show the real work of the review.
 
 2026-12-19: the owner made the Anthropic key for the comparison and set a spending limit of 50 dollars for the organization. The key has not been used yet.
+
+2026-12-19: the owner gave up task 03 for GLM after two attempts. Task 04 started with GLM 5.3.
 <!-- SECTION:NOTES:END -->
