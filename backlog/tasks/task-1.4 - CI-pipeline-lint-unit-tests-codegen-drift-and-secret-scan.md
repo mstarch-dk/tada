@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T09:48:00Z'
+updated_date: '2026-12-19T09:57:00Z'
 labels:
   - ci
 milestone: m-0
@@ -31,7 +31,7 @@ Without CI from the first commit, the gates the platform will enforce on agents 
 - [x] #1 Workflow runs on every pull request and on main: golangci-lint, go test ./..., make generate followed by a git diff check, and gitleaks
 - [x] #2 Each check is shown to fail on a deliberately bad change (documented in the pull request that introduces the workflow)
 - [x] #3 Median run time is under 5 minutes with caching
-- [ ] #4 Required status checks are named in the README and enabled as branch protection on main
+- [x] #4 Required status checks are named in the README and enabled as branch protection on main
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -63,4 +63,6 @@ AC 3 is met for the four checks of this task: they run in parallel and the slowe
 2026-12-18, owner's decision: CI is reduced for now, to save minutes on the free GitHub plan. One job (check) on pull requests runs secrets, generate-check, test, lint and helm-lint; nothing runs on main, so AC 1 no longer holds in full. The end-to-end jobs of TASK-1.13 moved to e2e.yml, which starts by hand. Before: 21 to 26 billed minutes per run, on the pull request and again on main.
 
 2026-12-18, owner's decision: CI is cut further, to as few minutes as possible. The check job runs only secrets, and test unless only documents changed. generate-check, lint and helm-lint run locally before a push. Reason: without runs on main no tool cache is shared between pull requests, so building the tools took the first run (https://github.com/mstarch-dk/tada/actions/runs/50339491559) to 10 minutes.
+
+2026-12-19: tada is public, and a ruleset on main requires the check named check from GitHub Actions (TASK-7). The README names it. The owner can bypass it, as ADR-0016 decided.
 <!-- SECTION:NOTES:END -->

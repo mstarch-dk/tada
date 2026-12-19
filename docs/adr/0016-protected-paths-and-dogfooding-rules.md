@@ -83,6 +83,8 @@ A ruleset on `main`, for each product repository:
 
 **The plan:** market-radar needs nothing new. For tada, **GitHub Pro** makes all of this possible on a private repository. The owner chose it with this decision; it must be active, with the ruleset, before the first run on tada.
 
+*Note 2026-12-19, TASK-7: the owner made tada public instead, so GitHub Pro is not needed for these rules. The ruleset above is active on `main` of tada. `.github/CODEOWNERS` does not exist yet, so the review from code owners has no effect until it does. Nothing was tried with the app's token, because there is no app yet. The seeded defects in `dev/fixtures/` are now public, which makes rule 6 below more important.*
+
 ### Signed commits
 
 A signature shows who made a commit, not whether it is good. So it is required where identity decides something:

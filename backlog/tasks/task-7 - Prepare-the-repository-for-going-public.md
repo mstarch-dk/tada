@@ -1,11 +1,11 @@
 ---
 id: TASK-7
 title: Prepare the repository for going public
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T09:48:00Z'
-updated_date: '2026-12-19T09:48:00Z'
+updated_date: '2026-12-19T09:57:00Z'
 labels: []
 dependencies: []
 references:
@@ -29,7 +29,7 @@ The owner is considering making tada public. A scan on 2026-12-19 of the files, 
 - [x] #3 SECURITY.md says how to report a vulnerability and which known findings are intended
 - [x] #4 README says which licence applies, or that none has been chosen
 - [x] #5 The secret scan passes for every branch and pull request on GitHub
-- [ ] #6 After the switch: branch protection, secret scanning with push protection, private vulnerability reporting, and approval of CI runs from outside contributors are on
+- [x] #6 After the switch: branch protection, secret scanning with push protection, private vulnerability reporting, and approval of CI runs from outside contributors are on
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -49,4 +49,14 @@ The owner is considering making tada public. A scan on 2026-12-19 of the files, 
 Earlier versions in the git history still contain the removed details, and so do the old pull requests. Deleting merged branches does not change that, because GitHub keeps the commits of every pull request.
 
 Left for the owner: the visibility itself, a licence, U1 of ADR-0004, and whether to tell the Optio project about the isolation finding in docs/research/optio.md. A public repository does not need the GitHub Pro plan that ADR-0016 chose for branch rules. Criterion 6 can only be done after the switch.
+
+2026-12-19: the owner merged the preparation and made the repository public. Read back from the API after the change: secret scanning and push protection on, with 0 alerts; private vulnerability reporting on; CI runs of all external contributors need approval; a ruleset on main with the settings of ADR-0016, and the owner as the only exception. No refusal was tried, because the only account is the owner's, which may bypass every rule.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada is public. Private details are gone from the current documents, third-party files are credited, and SECURITY.md says how to report a vulnerability. GitHub scans for secrets and blocks pushes that contain them, and protects main with the ruleset of ADR-0016. The documents no longer call tada private.
+
+Open, outside this task: .github/CODEOWNERS from the list of protected paths, a licence, U1 of ADR-0004, and whether to tell the Optio project about the isolation finding.
+<!-- SECTION:FINAL_SUMMARY:END -->
