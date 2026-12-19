@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T12:58:00Z'
+updated_date: '2026-12-19T13:05:00Z'
 labels:
   - phase-0.5
   - security
@@ -106,4 +106,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: the second attempt at task 03 failed too (0.42 euros): GLM was cut off at 32,000 tokens while designing the fix, and changed no file. Waiting for the owner to decide whether to give it up and go on with task 04.
 
 2026-12-19: the owner reported about 5 minutes of review for tasks 01 and 02, relying on the analysis by Claude Code because they are not a Python developer. The baseline notes that this does not show the real work of the review.
+
+2026-12-19: the owner made the Anthropic key for the comparison and set a spending limit of 50 dollars for the organization. The key has not been used yet.
 <!-- SECTION:NOTES:END -->

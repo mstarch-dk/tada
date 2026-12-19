@@ -34,7 +34,7 @@ They answer open item O11 of the [threat model](../threat-model.md).
 
 | TASK-6 | Rule | State |
 | --- | --- | --- |
-| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19, with a limit of **€20 per month**. **Open:** the key for Anthropic, needed for the comparison only |
+| 1 | A key only for the baseline, with a spending limit at the provider. It is revoked at the end | Hetzner: the owner made a token on 2026-12-19, with a limit of **€20 per month**. Anthropic: the owner made a key on 2026-12-19 and set a limit of **$50 for the whole organization**. Anthropic has no limit per key, only per workspace or organization, so this limit also counts other use in the organization. The runner stops each run at $3 |
 | 2 | No secret in the CI of market-radar | Checked 2026-12-19: no secrets, variables, environments, deploy keys, webhooks or own runners. The workflow token can only read; `release.yml` can write, on version tags only. **Check again right before the first run** |
 | 3 | Only tasks that the owner has chosen and started by hand | The runner takes one task from a file. It reads no issues, comments or pull requests |
 | 4 | Isolated, no personal files or credentials, no push to main, no change to `.github/` | Tested 2026-12-19 with `make baseline-test`. The agent has no GitHub access at all |
