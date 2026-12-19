@@ -30,6 +30,10 @@ x-forgejo-env: &forgejo-env
   FORGEJO__database__HOST: postgres:5432
   FORGEJO__server__HTTP_PORT: "3000"
   FORGEJO__server__SSH_LISTEN_PORT: "2222"
+  # Git would report a moved file only under its new name, and a protected file
+  # could be moved away unnoticed. Merges still follow renames. 0X2E is a dot.
+  FORGEJO__git_0X2E_config__diff_0X2E_renames: "false"
+  FORGEJO__git_0X2E_config__merge_0X2E_renames: "true"
 
 # tada's own services: air compiles and restarts them after every change.
 x-service: &service

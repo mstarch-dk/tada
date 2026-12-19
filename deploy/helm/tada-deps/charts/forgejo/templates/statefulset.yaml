@@ -53,6 +53,10 @@ spec:
             - {name: FORGEJO__server__SSH_DOMAIN, value: {{ .Values.ssh.domain | default .Chart.Name | quote }}}
             - {name: FORGEJO__server__SSH_PORT, value: {{ .Values.ssh.port | quote }}}
             - {name: FORGEJO__server__SSH_LISTEN_PORT, value: "2222"}
+            # Git would report a moved file only under its new name, and a
+            # protected file could be moved away unnoticed (ADR-0016). 0X2E is a dot.
+            - {name: FORGEJO__git_0X2E_config__diff_0X2E_renames, value: "false"}
+            - {name: FORGEJO__git_0X2E_config__merge_0X2E_renames, value: "true"}
           ports:
             - {name: http, containerPort: 3000}
             - {name: ssh, containerPort: 2222}

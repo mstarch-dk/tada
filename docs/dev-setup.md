@@ -55,7 +55,7 @@ make dev-up   # start the backing services
 make dev-e2e  # seed, migrate, start tada's own services, and test them
 ```
 
-The repository is private, so the clone needs an SSH key that GitHub knows.
+This address needs an SSH key that GitHub knows. Without one, clone `https://github.com/mstarch-dk/tada.git`.
 
 It worked when the last command ends with `--- PASS: TestHelloPath` and `ok  	tada/dev/e2e`. The test sends a request to `api` and finds the row, the object and the branch that `orchestrator-worker` made; see [End-to-end test](#end-to-end-test). If a step fails, see [Troubleshooting](#troubleshooting).
 
@@ -128,17 +128,26 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 
 | | Staging | Stands in for GitHub |
 | --- | --- | --- |
-| Users | `tada-admin`, and `tada-bot` for tada's services | same |
-| Organisation | `acme`; the bot can write to its repositories but not administer them | same |
+| Users | `tada-admin`, `tada-bot` for tada's services, and `tada-agent` for agents | `tada-admin` and `tada-bot` |
+| Organisation | `acme`; the other users can write to its repositories but not administer them | same |
 | Repositories, private | the [fixtures](../dev/fixtures/README.md) with all branches | the fixtures with only `main` |
-| `main` | not protected | no direct push; a pull request needs one approval |
+| Branches | only the bot and the admin push, only the bot merges; an agent needs a rule for its branch | `main`: no direct push; a pull request needs the approval of the admin, and the bot cannot merge one that changes a [protected path](adr/0016-protected-paths-and-dogfooding-rules.md) |
+| Tags | only the bot and the admin | not protected |
 | Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
 
 Nothing listens on the webhook addresses until the integrations service exists, so deliveries fail until then.
 
-The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git ignores. If that file is lost, `make dev-seed` replaces them. The bot has no known password; use its token.
+The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git ignores. If that file is lost, `make dev-seed` replaces them. The bot and the agent have no known password; use their tokens.
 
 `make dev-seed` never overwrites a branch. To go back to the starting state, or to load changed fixtures, run `make dev-reset`, `make dev-up` and `make dev-seed`. `make dev-seed-check` also fails when something was added, so it is meant for a stack that has not been used yet. After an intended change to the seed, update `dev/seed/expected.json` with the output of `dev/seed/check.sh --print`.
+
+### Protected paths
+
+```bash
+make dev-protected-paths  # about 1 minute; needs a seeded stack
+```
+
+It shows that the token of `tada-agent` can push ordinary files to the branch of its run, but none of the files in [common.txt](../definitions/protected-paths/common.txt), and that the bot cannot merge such a change on the product. It removes what it makes. `make dev-e2e` and `make kind-e2e` run it too. If "move" fails, Forgejo runs without the setting `diff.renames`: run `make dev-up` to apply the current configuration, or `make kind-deps` in the cluster.
 
 ### Hot reload
 

@@ -45,6 +45,7 @@ The market is crowded. Sandboxed agents, issue→PR flow, wrapped CLIs and Tempo
 ---
 
 ## 1. Architecture
+*(Note 2026-12-19, TASK-1.30: this sketch is kept as it was planned. The current architecture, with the decisions of the ADRs, is in [docs/architecture/](../docs/architecture/README.md).)*
 
 ```
 UI (React/TS, Connect-RPC) ── OIDC (Dex or Forgejo OIDC; dev auth locally)
@@ -109,7 +110,7 @@ Pipelines start from: a work item, a **schedule** (dependency upgrades, vulnerab
 Default for v3: **tada's responsibility ends at a merged product PR.** Release, deploy and rollback stay in the product repos' existing pipelines. tada ingests **production signals** (reverts, incident labels, alert webhooks) and links them to the originating run so revert and rework metrics are real. Adding `release` and `incident` pipelines is a phase 6 option, not an MVP item.
 
 ### 3.6 Pilot and dogfooding policy
-Pilot first on a non-critical repo with real tests and CI. Using tada's own repo as a pilot is allowed only after **protected paths** (gates, definitions, eval cases, `platform-config`, CI config) are enforced by Forgejo and GitHub branch protection so that no agent run can modify what judges it.
+Pilot first on a non-critical repo with real tests and CI. Using tada's own repo as a pilot is allowed only after **protected paths** (gates, definitions, eval cases, `platform-config`, CI config) are enforced by Forgejo and GitHub branch protection so that no agent run can modify what judges it. *(Note 2026-12-19, TASK-1.25: the list, the enforcement on both hosts and the further conditions for tada's own repo are in [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md). Not before phase 2.)*
 
 ---
 
@@ -135,7 +136,7 @@ YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgre
 **Promotion integrity:** gate evidence is bound to the staging commit and its **tree hash**. Before opening the promotion PR, `promote` verifies that the tree being promoted equals the tree that passed gates; any difference (rebase, human edit) invalidates evidence and re-runs gates.
 
 **Reconciliation rules (designed and prototyped in phase 1):**
-- Humans may commit to GitHub, edit the promotion PR, or force-push. A **sync controller** watches GitHub `main` and the promotion PR; staging resets to product `main` after each promotion and **replays unpromoted staging commits** on top; in-flight agent branches are rebased and their evidence marked stale.
+- Humans may commit to GitHub, edit the promotion PR, or force-push. A **sync controller** watches GitHub `main` and the promotion PR; staging resets to product `main` after each promotion and **replays unpromoted staging commits** on top; in-flight agent branches are rebased and their evidence marked stale. *(Note 2026-12-19, TASK-1.25: Forgejo refuses a force push to a protected branch. A reset is a new commit with the product's tree, or lifts the rule for a moment; a rebased run gets a new branch. See [ADR-0016](../docs/adr/0016-protected-paths-and-dogfooding-rules.md).)*
 - Squash merges produce different SHAs in the two tiers; the promotions table records the mapping (staging SHA range ↔ product SHA).
 - Human edits on a promotion PR are captured as `human_edits` (feedback signal) and cause gate re-run.
 

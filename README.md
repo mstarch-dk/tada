@@ -3,7 +3,7 @@
 Think, Architect, Develop, Assure\
 The Agentic Development Automat
 
-An agentic software-delivery platform: agents work on tasks in sandboxes, verification gates check their output, and changes are promoted through a two-tier git model. The design is in [plans/01-platform-plan-v3.md](plans/01-platform-plan-v3.md). What can attack it, and what must stop that, is in [docs/threat-model.md](docs/threat-model.md).
+An agentic software-delivery platform: agents work on tasks in sandboxes, verification gates check their output, and changes are promoted through a two-tier git model. The design is in [plans/01-platform-plan-v3.md](plans/01-platform-plan-v3.md). Diagrams of the current architecture are in [docs/architecture/](docs/architecture/README.md). What can attack it, and what must stop that, is in [docs/threat-model.md](docs/threat-model.md).
 
 ## Repository layout
 
@@ -19,6 +19,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 | `deploy/` | Helm charts, values files and infrastructure code |
 | `evals/` | Evaluation suites and golden tasks |
 | `dev/` | Local development environment (compose, kind, seed data, fakes) |
+| `docs/architecture/` | Diagrams of the current architecture, and how to keep them current |
 | `docs/adr/` | Architecture decision records |
 | `plans/` | Design documents (see below) |
 | `backlog/` | Task tracking with Backlog.md (see below) |
@@ -48,7 +49,7 @@ Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). Wha
 
 ## CI
 
-GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one short job, `check`, to save minutes on the free GitHub plan:
+GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on every pull request. It is one short job, `check`, to keep it quick:
 
 | Step | Fails when |
 | --- | --- |
@@ -66,6 +67,7 @@ make generate-check lint helm-lint
 | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
+| `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
 
 **The end-to-end tests do not run by themselves.** Run them before you merge a change to the local stack, the charts or the services: locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
 
@@ -75,7 +77,7 @@ gh workflow run e2e.yml --ref <branch>
 
 Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
 
-**The check is not enforced.** Branch protection on a private repository needs a paid GitHub plan, so GitHub does not stop a merge or push to `main` when the check fails.
+**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request with an approval, the check `check`, signed commits, no force push and no deletion. The owner can bypass all of it, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 
@@ -96,3 +98,9 @@ Backlog config decisions (reviewed once the repo existed, in TASK-1.1):
 
 - `auto_commit: false`: task changes are committed together with the code they describe, so one commit shows both the work and the task status that goes with it.
 - `check_active_branches: false`: there is one developer working on `main`, so there are no other branches whose task state needs merging. Revisit this when work runs in parallel on several branches or worktrees, because then task IDs and statuses can diverge between branches.
+
+## Licence
+
+No licence has been chosen yet, so all rights are reserved. Parts made by others keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Report a vulnerability as described in [SECURITY.md](SECURITY.md).

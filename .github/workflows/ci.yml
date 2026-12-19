@@ -1,7 +1,6 @@
-# Kept as small as possible, because private repositories on the free GitHub
-# plan have a limited number of minutes and a job is rounded up to a full
-# minute. The other checks run locally, see the README; the end-to-end tests are
-# in e2e.yml and start by hand.
+# Kept small on purpose. It was cut down while the repository was private and
+# had few GitHub minutes. The other checks run locally, see the README; the
+# end-to-end tests are in e2e.yml and start by hand.
 name: CI
 
 on:

@@ -3,7 +3,7 @@
 # what a fresh seed gives: expected.json, and the commits of dev/fixtures.
 # It fails when something is missing and also when something was added.
 # Usage: dev/seed/check.sh [--print]   (normally run as: make dev-seed-check)
-#   --print  show the state instead, without commits, in the format of expected.json
+#   --print  show the state instead, without commits and file patterns, in the format of expected.json
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -20,13 +20,16 @@ get() {
 branches() { jq -Rnc '[inputs | split(" ") | {(.[0]): .[1]}] | add // {}'; }
 
 repo_state() {
-  local info rules heads
+  local info rules tags heads
   info=$(get "/repos/$1" '{full_name, private, default_branch}')
-  rules=$(get "/repos/$1/branch_protections" 'map({rule_name, enable_push, required_approvals,
-    block_on_rejected_reviews, dismiss_stale_approvals, apply_to_admins})')
+  rules=$(get "/repos/$1/branch_protections" 'map({rule_name, enable_push, push_whitelist_usernames,
+    merge_whitelist_usernames, required_approvals, approvals_whitelist_username, block_on_rejected_reviews,
+    dismiss_stale_approvals, apply_to_admins, protected_file_patterns}
+    | .push_whitelist_usernames |= sort)')
+  tags=$(get "/repos/$1/tag_protections" 'map({name_pattern, whitelist_usernames: (.whitelist_usernames | sort)})')
   heads=$(get "/repos/$1/branches?limit=50" 'map({(.name): .commit.id}) | add // {}')
-  jq -nc --argjson info "$info" --argjson rules "$rules" --argjson heads "$heads" \
-    '$info + {protection: $rules, branches: $heads}'
+  jq -nc --argjson info "$info" --argjson rules "$rules" --argjson tags "$tags" --argjson heads "$heads" \
+    '$info + {protection: $rules, tag_protection: $tags, branches: $heads}'
 }
 
 team_state() {
@@ -53,7 +56,7 @@ state() {
   done | jq -sc add)
 
   # Who the tokens in ENV_FILE belong to; null when a token does not work.
-  for name in ADMIN BOT; do
+  for name in ADMIN BOT AGENT; do
     as_token "$(env_get "${PREFIX}_${name}_TOKEN")"
     request GET /user
     logins+=("$(jq -c '.login // null' <<<"$BODY")")
@@ -62,8 +65,8 @@ state() {
 
   jq -n --argjson users "$users" --argjson orgs "$orgs" --argjson teams "$teams" \
     --argjson repos "$repos" --argjson hooks "$hooks" --argjson tokens "$tokens" \
-    --argjson admin "${logins[0]}" --argjson bot "${logins[1]}" \
-    '{$users, $orgs, $teams, $repos, $hooks, $tokens, env_file: {$admin, $bot}}'
+    --argjson admin "${logins[0]}" --argjson bot "${logins[1]}" --argjson agent "${logins[2]}" \
+    '{$users, $orgs, $teams, $repos, $hooks, $tokens, env_file: {$admin, $bot, $agent}}'
 }
 
 for instance in forgejo github-standin; do
@@ -74,19 +77,22 @@ jq -n --slurpfile staging "$work/forgejo.json" --slurpfile product "$work/github
   '{staging: $staging[0], product: $product[0]}' >"$work/state.json"
 
 if [[ ${1-} == --print ]]; then
-  jq 'del(.[].repos[].branches)' "$work/state.json"
+  jq 'del(.[].repos[] | .branches, .protection[].protected_file_patterns)' "$work/state.json"
   exit
 fi
 
-# expected.json has no commits, because those follow from dev/fixtures.
+# expected.json has no commits and file patterns, because those follow from
+# dev/fixtures and definitions/protected-paths.
 "$ROOT/dev/fixtures/build.sh" "$work/repos" >/dev/null
 for dir in "$work"/repos/*/; do
   git -C "$dir" for-each-ref --format='%(refname:short) %(objectname)' refs/heads | branches |
     jq -c --arg repo "$ORG/$(basename "$dir")" '{($repo): .}'
 done | jq -s add >"$work/branches.json"
-jq --slurpfile built "$work/branches.json" '
+jq --slurpfile built "$work/branches.json" --arg files "$(protected_patterns)" '
   .staging.repos[] |= . + {branches: $built[0][.full_name]}
-  | .product.repos[] |= . + {branches: ($built[0][.full_name] | {main})}' \
+  | .product.repos[] |= . + {branches: ($built[0][.full_name] | {main})}
+  | .staging.repos[].protection[].protected_file_patterns = ""
+  | .product.repos[].protection[].protected_file_patterns = $files' \
   "$ROOT/dev/seed/expected.json" >"$work/expected.json"
 
 if ! diff --unified --label expected --label actual \

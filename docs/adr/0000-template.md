@@ -14,7 +14,7 @@ What we will do, stated in one or two sentences first, then any detail needed to
 
 ## Consequences
 
-What becomes easier, what becomes harder, and what work follows from this.
+What becomes easier, what becomes harder, and what work follows from this. Name the diagrams in `docs/architecture/` that change, if any.
 
 ## Alternatives considered
 

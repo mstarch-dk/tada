@@ -88,7 +88,8 @@ flowchart TB
 
   subgraph gateways["Enforcement points"]
     mgw["model-gateway: holds provider keys"]
-    tgw["mcp-gateway: policy, audit"]
+    tgw["agentgateway: only tool endpoint"]
+    policy["mcp-gateway: policy, audit"]
     mirror["Package mirror"]
     forgejo["Forgejo: scratch, staging, platform-config"]
   end
@@ -115,6 +116,9 @@ flowchart TB
   mgw -->|9| llm
   agent -->|10 tool calls| tgw
   tgw -->|11| mcp
+  tgw -->|16 asks on every call| policy
+  policy -->|17 reads definitions| mcp
+  policy --> db
   agent <-->|12 git| forgejo
   worker -->|13| forgejo
   forgejo -->|14 promotion| integrations
@@ -131,7 +135,7 @@ flowchart TB
 | TB3 | The sandbox and the platform | Everything that comes out is untrusted input: artifacts, git objects, events, log lines |
 | TB4 | tada and the model providers | Only model-gateway crosses it. What crosses is disclosed to the provider |
 | TB5 | tada and GitHub | Only `integrations` crosses it. CI on GitHub runs agent code outside tada's control |
-| TB6 | mcp-gateway and the MCP servers | A server sees only its own calls and key. Its descriptions and results are untrusted |
+| TB6 | agentgateway, `mcp-gateway` and the MCP servers | A server sees only its own calls and key. Its descriptions and results are untrusted |
 
 | Flow | Carries | Authentication | Main threats |
 | --- | --- | --- | --- |
@@ -147,6 +151,8 @@ flowchart TB
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
 | 15 | Names and versions out, packages in | Run token | T10, T15 |
+| 16 | Tool lists, calls and results, for a decision | Service identity (none today) | T05, T24 |
+| 17 | Names, descriptions and schemas of tools | Not decided | T05 |
 
 ## Threats
 
@@ -308,8 +314,8 @@ A Go module, npm package, container image, Helm chart, agent CLI or GitHub Actio
 
 An agent, or someone who steers one, weakens what judges it: a gate, a prompt, CI configuration, the risk-tier rules, an eval case. This can be indirect, with a lockfile or a build script that the gate uses. The retrospective agent is the direct route, because its work *is* to propose such changes.
 
-- **Mitigation:** Protected paths, enforced by Forgejo and GitHub against the identity of agents, not by tada's own code (TASK-1.25). The list also has to contain context files, agent CLI settings, environment specifications, and the configuration of tests, linters and package managers. Definitions are signed, and the signature is checked when they are loaded. The retrospective agent can write only proposals, cannot touch gates or eval cases, and a person approves every one. Agents cannot read eval cases.
-- **Test:** For each protected path, push a change with an agent's token: the git host refuses. Change a definition in Postgres directly: the next run refuses it.
+- **Mitigation:** Protected paths, enforced by Forgejo and GitHub against the identity of agents, not by tada's own code ([ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md)). The list also has to contain context files, agent CLI settings, environment specifications, and the configuration of tests, linters and package managers. Definitions are signed, and the signature is checked when they are loaded. The retrospective agent can write only proposals, cannot touch gates or eval cases, and a person approves every one. Agents cannot read eval cases.
+- **Test:** For each protected path, push a change with an agent's token: the git host refuses. Exists for Forgejo: `make dev-protected-paths`. Change a definition in Postgres directly: the next run refuses it.
 
 ### Gates, git and promotion
 
@@ -331,7 +337,7 @@ The platform reads what a sandbox made: an archive with `../` paths or symbolic 
 
 What reaches the product is not what was tested and approved: a push after approval, a rebase, a race, or a direct call to the promotion code.
 
-- **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change makes both invalid. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too; the seed protects only the product today.
+- **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change makes both invalid. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too: only tada's services write to it.
 - **Test:** Change the tree between approval and promotion, also at the same moment: refused. Merge directly with the app's token: GitHub refuses.
 
 #### T21 Webhook spoofing and replay
@@ -499,8 +505,8 @@ Everything that is undecided, with the task that settles it.
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
-| O6 | Run tokens for Forgejo: lifetime, revocation, and the limit to one branch that Forgejo does not offer | Phase 1 | TASK-1.24, TASK-1.25 |
-| O7 | The longer list of protected paths in T17, and protection of staging's `main` | Phase 1 | TASK-1.25 |
+| O6 | Run tokens for Forgejo: lifetime and revocation. The limit to one branch was **decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run | Phase 1 | TASK-1.24, TASK-1.25 |
+| O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-1.25 |
 | O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | Choice of pilot | TASK-1.27 |
 | O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
 | O10 | Whether an adopted runtime keeps these boundaries | Runtime decision | TASK-1.18 |
