@@ -368,6 +368,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 
 **Success criteria (relative to baseline, adjust after baseline data):** by end of phase 4 on the pilot repo, versus the phase 0.5 baseline: merged-PR rate not lower, revert rate lower or equal and under 5%, human edits per merged PR lower, reviewer minutes per PR lower, cost per merged PR within the agreed per-type budget, seeded-defect catch rate (reviewers combined) above an agreed threshold, and ≥ 50% of low-tier PRs merged without human code edits.
 
+*(Note 2026-12-19, TASK-6: the baseline is done, and the owner replaced these criteria with [success-criteria.md](../docs/research/success-criteria.md). Two decide: the review in tada stops patches that give wrong results although all tests pass, and at most 1 in 10 such patches reaches the owner. It also makes the gate after phase 1 concrete, and adds one after phase 2: tada must beat the same agent followed by a single review with a second model.)*
+
 ---
 
 ## 17. Verification of the platform

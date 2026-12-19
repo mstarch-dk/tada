@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T19:34:00Z'
+updated_date: '2026-12-19T19:38:00Z'
 labels:
   - phase-0.5
   - security
@@ -39,15 +39,15 @@ Context:
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The agent uses an API key made only for the baseline, with a spending limit at the provider. The limit is recorded, and the key is revoked when the baseline ends
-- [ ] #2 No secret is added to the CI of market-radar, and the list of secrets its CI can reach is checked again and is empty
-- [ ] #3 The agent works only on tasks that the owner has chosen and started by hand. It does not act on issues, comments or pull requests from others
-- [ ] #4 The agent runs in an isolated environment without the personal files or credentials of the owner. Its GitHub access, if any, is limited to market-radar, and a test shows that it cannot push to main or change .github/
-- [ ] #5 A person reviews every pull request before CI runs the changed code with more than read access, and before every merge. GitHub requires this approval for main, or the exception is recorded
-- [ ] #6 It is recorded how a run is stopped, and stopping one has been tested
-- [ ] #7 The agent, its version, the model and the settings are recorded, with the reason for the choice
-- [ ] #8 Only the task types of ADR-0006 are run. Refused tasks are counted by reason
+- [x] #2 No secret is added to the CI of market-radar, and the list of secrets its CI can reach is checked again and is empty
+- [x] #3 The agent works only on tasks that the owner has chosen and started by hand. It does not act on issues, comments or pull requests from others
+- [x] #4 The agent runs in an isolated environment without the personal files or credentials of the owner. Its GitHub access, if any, is limited to market-radar, and a test shows that it cannot push to main or change .github/
+- [x] #5 A person reviews every pull request before CI runs the changed code with more than read access, and before every merge. GitHub requires this approval for main, or the exception is recorded
+- [x] #6 It is recorded how a run is stopped, and stopping one has been tested
+- [x] #7 The agent, its version, the model and the settings are recorded, with the reason for the choice
+- [x] #8 Only the task types of ADR-0006 are run. Refused tasks are counted by reason
 - [ ] #9 Per task these are recorded: merged or not, reverted or not, human edits, review minutes, time to merge, cost, task type and class of failure
-- [ ] #10 A report gives the results with the number of tasks behind each figure, and the owner sets the success criteria of tada from it
+- [x] #10 A report gives the results with the number of tasks behind each figure, and the owner sets the success criteria of tada from it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -174,4 +174,6 @@ Not pushed: the patches of 06, 07, 08, 09, 10, 11, 13 and 15 in ~/tada-baseline/
 Still needed for TASK-6: the owner decides about 12, 14 and 16 and sets the success criteria, the owner revokes the keys, a check for reverts on 2027-01-18.
 
 2026-12-19: the success criteria are drafted in docs/research/success-criteria.md. The owner has not decided yet. Two criteria decide: the review in tada stops patches with wrong results that pass all tests (replay set of 17 patches from the baseline), and at most 1 in 10 such patches reaches the owner.
+
+2026-12-19: the owner accepted the success criteria (docs/research/success-criteria.md), and the plan has a note. Criteria 2 to 8 and 10 are checked. Open: 1, because the keys are not revoked yet, and 9, because the check for reverts is due on 2027-01-18. 12, 14 and 16 are left out.
 <!-- SECTION:NOTES:END -->

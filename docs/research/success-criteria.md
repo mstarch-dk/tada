@@ -1,6 +1,6 @@
 # Success criteria for tada (Think, Architect, Develop, Assure)
 
-**Status: draft of 2026-12-19, for a decision by Martin Starch.** Nothing here is in force. Until then, the criteria in [plan v3, section 16](../../plans/01-platform-plan-v3.md#16-roadmap) hold. Work of TASK-6, from the results in [baseline.md](baseline.md).
+**Status: accepted by Martin Starch on 2026-12-19.** They replace the criteria in [plan v3, section 16](../../plans/01-platform-plan-v3.md#16-roadmap), which has a note about it. Work of TASK-6, from the results in [baseline.md](baseline.md).
 
 ## What the baseline says
 
@@ -19,7 +19,7 @@ An existing agent with Mistral 5 Flash, without tada, on twelve tasks of market-
 
 **So the agent already finishes, and is cheap. What it lacks is a check that finds faults which tests miss.** In the baseline, Claude Code did that by hand, outside the process. tada is worth building if it does this reliably and by itself.
 
-## Why the criteria of the plan do not work
+## Why the first criteria of the plan do not work
 
 | Criterion in the plan | Problem |
 | --- | --- |
@@ -28,7 +28,7 @@ An existing agent with Mistral 5 Flash, without tada, on twelve tasks of market-
 | Reviewer minutes lower | The 5 minutes rely on an analysis by Claude Code outside the process, whose time and cost nobody measured |
 | Seeded defects caught above a threshold | Right idea, but without a number |
 
-## Proposed criteria
+## The criteria
 
 To be measured on market-radar by the end of phase 4, except where a phase is named.
 
@@ -59,10 +59,3 @@ To be measured on market-radar by the end of phase 4, except where a phase is na
 - **The answers are not secret.** The defects are described in this public repository, and the corrections are in the history of market-radar. Reviews must run without internet and on the old version. Mistral may have been trained on them later. New faults should be kept out of public documents until they are no longer used for measuring.
 - **Ten of the 13 merged tasks are bug fixes.** For features, refactorings and tests there is one task each.
 - The targets are judgements, not results of a calculation.
-
-## To decide
-
-1. Are criteria 1 and 2 the right ones to decide on?
-2. Are the limits right for you, above all 10 minutes of your time and €1?
-
-On acceptance, the plan gets a dated note that replaces its criteria and makes the decision after phase 1 concrete.
