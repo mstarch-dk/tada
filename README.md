@@ -77,7 +77,7 @@ gh workflow run e2e.yml --ref <branch>
 
 Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
 
-**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request with an approval, the check `check`, signed commits, no force push and no deletion. The owner can bypass all of it, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
+**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request, the check `check`, no force push and no deletion. An approval and signed commits are off since 2026-12-19, and must be on again before anybody or anything else gets write access. The owner can bypass the rules, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 

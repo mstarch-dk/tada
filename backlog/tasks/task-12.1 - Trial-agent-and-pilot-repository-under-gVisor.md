@@ -4,7 +4,7 @@ title: 'Trial: agent and pilot repository under gVisor'
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-19T21:32:00Z'
 labels:
   - phase-1
   - sandbox
@@ -39,4 +39,6 @@ ADR-0005 requires gVisor and has no fallback, but neither the OpenHands image no
 
 <!-- SECTION:NOTES:BEGIN -->
 Does not depend on TASK-6 as a whole, which stays open until the check for reverts on 2027-01-18. It only needs the runner in dev/baseline, which is on the branch task-6-baseline.
+
+2026-12-19: the runner in dev/baseline is now on main.
 <!-- SECTION:NOTES:END -->
