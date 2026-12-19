@@ -85,6 +85,12 @@ A ruleset on `main`, for each product repository:
 
 *Note 2026-12-19, TASK-7: the owner made tada public instead, so GitHub Pro is not needed for these rules. The ruleset above is active on `main` of tada. `.github/CODEOWNERS` does not exist yet, so the review from code owners has no effect until it does. Nothing was tried with the app's token, because there is no app yet. The seeded defects in `dev/fixtures/` are now public, which makes rule 6 below more important.*
 
+*Note 2026-12-19, later the same day: the owner relaxed the ruleset on `main` of tada. The table above stays the target for every product repository, but on tada these are **off for now**: the 1 approval, the review from code owners, the approval of the last push by somebody else, and signed commits. A pull request and the status check `check` are still required, force push and deletion are still refused, and the owner's exception is unchanged.*
+
+*The reason: nobody can approve their own pull request, so the owner could merge only with the exception, which skips the status check too. Auto-merge never uses the exception, so it could not work. Unsigned commits on a branch also block a squash merge. Today only the owner has write access, so these rules restrained nobody else.*
+
+***Both the approval rules and signed commits must be on again before anybody or anything else gets write access to tada, tada's GitHub App included.** Until then, `CODEOWNERS` has no effect there. With them on, the owner's own pull requests need the exception again, so the status check must then be read before merging.*
+
 ### Signed commits
 
 A signature shows who made a commit, not whether it is good. So it is required where identity decides something:
@@ -107,7 +113,7 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 
 ### Rules for tada on its own repository
 
-1. **Not yet.** First, all of these hold: GitHub enforces the ruleset on `mstarch-dk/tada` and an attempt with the app's token was refused; the staging test passes in the real environment; the minimum controls of the threat model are met; the gate on changed files exists (phase 2); and the pilot on market-radar has delivered a merged pull request.
+1. **Not yet.** First, all of these hold: GitHub enforces the full ruleset on `mstarch-dk/tada`, with the approval rules and signed commits that are off since 2026-12-19, and an attempt with the app's token was refused; the staging test passes in the real environment; the minimum controls of the threat model are met; the gate on changed files exists (phase 2); and the pilot on market-radar has delivered a merged pull request.
 2. **The judge is never the version being judged.** Runs use a deployed release of tada, with gates and definitions from `platform-config`. A change to tada has an effect on runs only after a person merged *and* deployed it.
 3. **tada changes only ordinary code and its tests,** within the types of ADR-0006. Protected paths, migrations, charts and CI are changed by people.
 4. **A run never uses a person's credentials.** The rules bind tada's app and agents, not the owner. A coding assistant that a person steers on their own machine, with their login, can do what that person can. Its work counts as that person's, who answers for a change to a protected path.
@@ -142,5 +148,5 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 
 - Forgejo is updated to a new major version, or its rules change. The test must pass before the update.
 - An agent needs a protected path for a supported task more than three times in a month.
-- A second person gets access. Then the exception for the owner ends, and somebody else approves.
+- A second person gets access. Then the exception for the owner ends, the relaxed rules on tada are on again, and somebody else approves.
 - A protected change gets past either host.
