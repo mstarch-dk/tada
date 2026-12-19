@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T08:20:00Z'
+updated_date: '2026-12-19T09:01:00Z'
 labels:
   - phase-0.5
   - security
@@ -76,4 +76,6 @@ AGENTS.md is still missing in market-radar (condition 6 of ADR-0014).
 Open before the first paid run: Hetzner token with a spending limit, the owner's go-ahead, and the trial of ADR-0003. Open before market-radar: the list of tasks, AGENTS.md, and the owner's acceptance of runc on their own machine.
 
 2026-12-19: the trial of ADR-0003 passed under runc: GLM 5.3 fixed the seeded bug in 3 of 3 runs, without rejected requests, for €0.33 in total. It was not cheaper than the one earlier run with Claude (about €0.11 against $0.055 per run), because it needs many more calls. Details in docs/research/baseline.md.
+
+2026-12-19: read the market-radar board, with the owner's permission. It has 9 open items: 3 epics, 2 leftovers that are no code work, and 4 features marked Later that are too large and need a plan. So it cannot fill the baseline alone. Suggested to the owner instead: 10 bugs found on 1c0570e, each reproduced, and 6 items from market-radar's plans and code (2 features, 2 refactorings, 2 test additions). The causes are kept outside the repositories, in ~/tada-baseline/candidates. Waiting for the owner's choice.
 <!-- SECTION:NOTES:END -->
