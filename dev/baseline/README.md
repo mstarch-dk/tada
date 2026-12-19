@@ -60,6 +60,10 @@ In `~/tada-baseline/runs/<run>/`, outside the repository:
 | `calls.jsonl` | Every model call, recorded by the proxy |
 | `events.json` | What the agent did. The agent could change this, so it is not evidence |
 
+## Limit per answer
+
+OpenHands stops an answer at 16,384 tokens if it does not know the model, such as GLM 5.3, and thinking counts. After three such answers in a row it gives up ("stuck"). `-answer 32768` sets another limit.
+
 ## Check a patch
 
 `dev/baseline/check.sh <run directory> [hidden tests]` applies the patch of a market-radar run in a container without internet and runs the repository's checks, and the hidden tests if you name them (such as `b01`). The output is also saved as `check.log` in the run directory.

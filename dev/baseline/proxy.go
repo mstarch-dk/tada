@@ -22,6 +22,7 @@ type call struct {
 	Time       time.Time `json:"time"`
 	Seconds    float64   `json:"seconds"`
 	Status     int       `json:"status"`
+	MaxTokens  int64     `json:"max_tokens,omitempty"`
 	StopReason string    `json:"stop_reason,omitempty"`
 	Usage      usage     `json:"usage"`
 	Cost       float64   `json:"cost"`
@@ -146,6 +147,12 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<20))
 	if err == nil {
 		body, err = checkRequest(body, p.model.ID)
+	}
+	var asked struct {
+		MaxTokens int64 `json:"max_tokens"`
+	}
+	if err == nil && json.Unmarshal(body, &asked) == nil {
+		c.MaxTokens = asked.MaxTokens
 	}
 	switch {
 	case err != nil:

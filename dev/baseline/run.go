@@ -37,6 +37,7 @@ type options struct {
 	Out      string
 	KeyDir   string
 	Script   string // for the fake model
+	Answer   int    // tokens per answer, 0 for the default of OpenHands
 }
 
 // result is written to result.json. What happens after the run (review, merge)
@@ -82,6 +83,7 @@ func runCommand(ctx context.Context, args []string) error {
 	flags.Float64Var(&o.Limit, "limit", 3, "cost limit in the currency of the provider")
 	flags.IntVar(&o.Minutes, "minutes", 60, "time limit")
 	flags.IntVar(&o.Steps, "steps", 200, "limit on the steps of the agent")
+	flags.IntVar(&o.Answer, "answer", 0, "limit on the tokens of one answer (0: the default of OpenHands)")
 	flags.StringVar(&o.Out, "out", filepath.Join(home, "tada-baseline", "runs"), "directory for the results")
 	flags.StringVar(&o.KeyDir, "keys", filepath.Join(home, ".config", "tada-baseline"), "directory with <provider>.key")
 	flags.StringVar(&o.Script, "script", "", "script for the fake model")
@@ -357,10 +359,15 @@ const instructions = `You work in the git repository in %s. Do the task below.
 // follow starts the agent, waits for it and collects the results.
 func (s *sandbox) follow(ctx context.Context, res *result, task string) error {
 	llm := func(purpose string) map[string]any {
-		return map[string]any{
+		settings := map[string]any{
 			"model": "anthropic/" + s.model.ID, "base_url": "http://model:8080", "api_key": s.token,
 			"usage_id": purpose, "stream": false,
 		}
+		if s.opts.Answer > 0 {
+			settings["max_output_tokens"] = s.opts.Answer
+			settings["timeout"] = 600 // seconds; a long answer takes minutes
+		}
+		return settings
 	}
 	agent := map[string]any{
 		"kind": "Agent", "llm": llm("agent"),

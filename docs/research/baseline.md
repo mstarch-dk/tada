@@ -150,3 +150,17 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Edits after the run | The fix itself was replaced (`checks.py` instead of `trades.py`), the changelog and guide texts corrected, the text in the data conventions removed, one test added. Written by Claude Code on the owner's request, not by a person |
 | Merged | 2026-12-19 11:20 UTC, as `576986a`, 36 minutes after the start of the run. One smoke test on Ubuntu failed on two timing-dependent tests in `tests/test_progress.py`, which the change does not touch |
 | Review minutes | Open, the owner has the number |
+
+### 03-newest-first, GLM 5.3, first attempt
+
+| Field | Value |
+| --- | --- |
+| Run | `03-newest-first-glm-5.3-1219-122459`, from market-radar `576986a` |
+| Stopped by | OpenHands ("stuck"), after three answers in a row were cut off at 16,384 tokens while the model was still thinking |
+| Cost, duration, calls | €0.98, 20 minutes, 66 calls, 4 cut off (€0.22) |
+| Checks, run by us | **Failed:** hidden tests 1 of 3 (the one that passes guards existing behaviour). All tests: 4 fail, the agent's 2 new ones and 2 that passed before. ruff, mypy and layers pass |
+| Found in review | The patch removes the temporary id of the file's rows. The check leaves out rows without an id, so no sale in a file is covered by a purchase in the same file. Files with the oldest trade first, which worked, are now refused too |
+| Class of failure | Environment and model: the limit per answer is OpenHands' default for models that it does not know, not a limit of Hetzner, which accepted 131,072. The model thinks at length and had not found the cause when it was stopped |
+| Merged | No, the patch is not usable |
+
+**Limit per answer:** `-answer` sets it, and from now on `calls.jsonl` records it for each call. Runs 01 and 02 and this attempt had 16,384. A second attempt with another limit is reported separately and does not replace this result.
