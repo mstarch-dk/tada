@@ -160,7 +160,18 @@ Four of the 71 calls reached the limit of 16,384 tokens for one answer (€0.21 
 | Cost, duration, calls | €0.98, 20 minutes, 66 calls, 4 cut off (€0.22) |
 | Checks, run by us | **Failed:** hidden tests 1 of 3 (the one that passes guards existing behaviour). All tests: 4 fail, the agent's 2 new ones and 2 that passed before. ruff, mypy and layers pass |
 | Found in review | The patch removes the temporary id of the file's rows. The check leaves out rows without an id, so no sale in a file is covered by a purchase in the same file. Files with the oldest trade first, which worked, are now refused too |
-| Class of failure | Environment and model: the limit per answer is OpenHands' default for models that it does not know, not a limit of Hetzner, which accepted 131,072. The model thinks at length and had not found the cause when it was stopped |
+| Class of failure | Environment and model: the limit per answer is OpenHands' default for models that it does not know, not a limit of Hetzner. The model thinks at length and had not found the cause when it was stopped |
 | Merged | No, the patch is not usable |
+
+**Limits of Hetzner,** from its [documentation](https://docs.hetzner.com/ai/inference-api/api-usage/limits), read on 2026-12-19: 65,536 tokens per answer, where a higher value is lowered without an error, and **300 seconds per request**. GLM 5.3 wrote 110 to 127 tokens per second here, so an answer of more than about 33,000 tokens can end in a timeout. That makes 32K the practical maximum.
+
+**Thinking level:** GLM 5.3 has `low`, `high` and `max`, and uses `max` if none is given, as in all runs so far. One small coding question, asked twice per level on 2026-12-19 without tools. Only the length was compared, not the quality of the answers:
+
+| Level | Tokens | Seconds |
+| --- | --- | --- |
+| None given | 14,763 and 16,384 (cut off) | 128, 136 |
+| `low` | 216 and 306 | 2, 3 |
+| `high` | 1,968 and 1,035 | 18, 10 |
+| `max` | 16,384 and 16,384 (both cut off) | 137, 125 |
 
 **Limit per answer:** `-answer` sets it, and from now on `calls.jsonl` records it for each call. Runs 01 and 02 and this attempt had 16,384. A second attempt with another limit is reported separately and does not replace this result.
