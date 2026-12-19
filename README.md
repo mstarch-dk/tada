@@ -87,7 +87,7 @@ The design documents that tada is built from. `01-platform-plan-v3.md` is the cu
 
 ## backlog/
 
-Work is tracked with [Backlog.md](https://github.com/MrLesk/Backlog.md). Tasks, milestones and decisions live as markdown files under `backlog/`, but they are changed only through the `backlog` CLI, never by hand. Phase 0 is milestone `m-0` with epic `TASK-1`.
+Work is tracked with [Backlog.md](https://github.com/MrLesk/Backlog.md). Tasks, milestones and decisions live as markdown files under `backlog/`, but they are changed only through the `backlog` CLI, never by hand. Phase 0 is milestone `m-0` with epic `TASK-1`, and phase 1 is `m-1` with `TASK-12`.
 
 ```bash
 backlog task list --plain

@@ -1,10 +1,11 @@
 ---
 id: TASK-1.28
 title: Phase 0 exit review
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-19T20:57:00Z'
 labels:
   - phase-0
   - review
@@ -53,18 +54,35 @@ Phase 0 exists to remove unknowns before platform code is written. The exit revi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every child task is Done and each task acceptance criteria are checked
-- [ ] #2 All ADRs listed in plan v3 section 16 phase 0 are Accepted
+- [x] #1 Every child task is Done and each task acceptance criteria are checked
+- [x] #2 All ADRs listed in plan v3 section 16 phase 0 are Accepted
 - [ ] #3 The hello-path test is green in CI on a clean runner for compose and kind
-- [ ] #4 Threat model open items are triaged into tasks or explicitly accepted
-- [ ] #5 Plan v3 is updated (or a v3.1 note added) for every decision that changed it
-- [ ] #6 Draft task outlines for phase 0.5 and phase 1 exist in the backlog
+- [x] #4 Threat model open items are triaged into tasks or explicitly accepted
+- [x] #5 Plan v3 is updated (or a v3.1 note added) for every decision that changed it
+- [x] #6 Draft task outlines for phase 0.5 and phase 1 exist in the backlog
 - [ ] #7 The owner records a go or no-go decision for phase 1
-- [ ] #8 The diagrams in docs/architecture match the accepted ADRs, and what they mark as built or planned is correct
+- [x] #8 The diagrams in docs/architecture match the accepted ADRs, and what they mark as built or planned is correct
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Check that all child tasks are done with their criteria. 2. Check the ADRs of plan section 16. 3. Compare plan v3 with every accepted ADR and add missing notes. 4. Triage the open items and the untracked phase 1 threats. 5. Compare the diagrams with the ADRs, cmd/ and compose. 6. Run the local end-to-end tests; the run on GitHub needs the owner's request. 7. Give the owner a summary for the go or no-go.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: phase 1 is outlined for criterion 6: milestone m-1 with the epic TASK-12, its 19 subtasks, and TASK-2, 3, 4, 9, 10 and 11. The owner has not reviewed the outlines yet. TASK-5 is not in the milestone, because the threat model needs it before staging; decide in this review whether the pilot needs it.
+
+2026-12-19: the owner approved the outlines of phase 1.
+
+2026-12-19, review:
+Tasks: the other 29 child tasks are done with all criteria checked. CI runs less than criterion 1 of TASK-1.4 says, by the owner's decision.
+ADRs: all listed in plan section 16 are accepted. ADR-0017 (Mistral) is on the branch task-6-baseline, not on main.
+Plan: notes added for goose, the minimum controls, Dex in the local stack and the reduced CI.
+Threat model: every minimum control and open item names the task that builds it. O11 closes with TASK-6. Phase 2 and later threats have no tasks yet.
+Diagrams: compared with the ADRs, cmd/ and compose. pipeline.md names the tasks for its open points; the data flows of the threat model now show the login.
+Found and fixed: make kind-e2e failed, because the worker kept an old Forgejo token after a new seed. Local end-to-end tests pass on compose and kind.
+Open: criterion 3, a run of e2e.yml on GitHub, which the owner must ask for; the last green one was on 2026-12-18, before several changes. Criterion 7, the go or no-go of the owner.
 <!-- SECTION:NOTES:END -->

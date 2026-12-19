@@ -87,7 +87,7 @@ Yellow boxes are people, red ones are agents in a sandbox. Every loop back to `i
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**Not decided yet:** which gates phase 1 runs, how many tries each loop gets, and where a rejected approval goes. Sending it to a person is an assumption.
+**Not decided yet:** which gates phase 1 runs and how many tries each loop gets (TASK-12.9), and where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12).
 
 ## Work item states
 

@@ -69,7 +69,7 @@ Services (one Go monorepo, one binary per `cmd/`):
 ---
 
 ## 2. Data model (Postgres)
-Tooling: goose/atlas, sqlc, pgvector. Blobs in S3-compatible storage (MinIO locally, Hetzner Object Storage in production). Append-only `events` as the audit log.
+Tooling: goose/atlas, sqlc, pgvector. Blobs in S3-compatible storage (MinIO locally, Hetzner Object Storage in production). Append-only `events` as the audit log. *(Note 2026-12-19, TASK-1.28: goose, see [ADR-0001](../docs/adr/0001-use-goose-for-database-migrations.md).)*
 
 - **Org/tenancy:** orgs, users, teams, role_bindings, projects.
 - **Repos:** repositories (`layer ∈ {scratch, staging, product}`, provider, upstream link, **supported/readiness status and score**), repo_credentials (references only), `repo_environments` (spec, service sidecars, snapshot id, deps hash, built_at, status), `repo_context_files` (AGENTS.md/CLAUDE.md content + hash), `protected_paths`.
@@ -285,7 +285,7 @@ Run manifest (§2) stored for every run. Full prompts, tool outputs and response
 - Signed definitions; protected `platform-config`; platform dependency scanning and SBOM from the first release.
 - Audit log for every credential use, tool call, promotion and approval; commit attribution and signing for agent commits; licence scanning of generated code.
 - Compliance notes: GDPR for any personal data in repos or issues; Cyber Resilience Act implications if products are sold in the EU.
-- Security review gate before the first run against a real repo; leak-canary and prompt-injection fixtures in tests.
+- Security review gate before the first run against a real repo; leak-canary and prompt-injection fixtures in tests. *(Note 2026-12-19, TASK-1.28: the review checks the [minimum controls](../docs/threat-model.md#before-the-first-run-on-a-real-repository) of the threat model. They bring parts of later phases into phase 1: protected paths, credentials per run, login, a package mirror, budgets and a stop switch. The tasks are in milestone `m-1`.)*
 
 ---
 
@@ -323,7 +323,7 @@ Environments: `dev` (compose/kind), `staging`, `prod`, in an EU region.
 Every feature must work at T1. T2 is required for Kubernetes-touching features. T3 covers the rest.
 
 ### 15.2 Compose stack (`dev/compose/`)
-Profiles: **core** (Postgres+pgvector, Temporal + UI, Forgejo ×2 with the second standing in for GitHub, MinIO, api, orchestrator-worker, model-gateway, mcp-gateway, integrations, web); **obs** (OTel Collector + Grafana/Loki/Prometheus); **auth** (Dex or Keycloak realm; default is dev-auth); **ci** (Forgejo Actions runner). Hot reload for Go (air/Tilt) and Vite HMR; services can also run on the host (`make dev-host`). Docker sandbox provider uses a **socket proxy limited to create/start/stop/remove**; never mount the socket into agents; egress proxy sidecar approximates the allowlist. Targets: `dev-up`, `dev-down`, `dev-reset`, `dev-seed`, `dev-logs`, `dev-e2e`, `doctor` (checks Docker, memory ≥ 8 GB core / 12 GB with obs, WSL2 settings).
+Profiles: **core** (Postgres+pgvector, Temporal + UI, Forgejo ×2 with the second standing in for GitHub, MinIO, api, orchestrator-worker, model-gateway, mcp-gateway, integrations, web); **obs** (OTel Collector + Grafana/Loki/Prometheus); **auth** (Dex or Keycloak realm; default is dev-auth) *(Note 2026-12-19, TASK-1.28: Dex with fixed users, see ADR-0019)*; **ci** (Forgejo Actions runner). Hot reload for Go (air/Tilt) and Vite HMR; services can also run on the host (`make dev-host`). Docker sandbox provider uses a **socket proxy limited to create/start/stop/remove**; never mount the socket into agents; egress proxy sidecar approximates the allowlist. Targets: `dev-up`, `dev-down`, `dev-reset`, `dev-seed`, `dev-logs`, `dev-e2e`, `doctor` (checks Docker, memory ≥ 8 GB core / 12 GB with obs, WSL2 settings).
 
 ### 15.3 Faking expensive and external parts
 - **Model gateway modes:** `replay` (default in tests), `record`, `fake` (scripted), `live` (real keys from local `.env`, budget-capped, off by default).
@@ -340,7 +340,7 @@ Profiles: **core** (Postgres+pgvector, Temporal + UI, Forgejo ×2 with the secon
 Provider interfaces with ≥ 2 implementations selected by config: `SandboxProvider` (docker | k8s), `GitProvider`, `Model` (replay | fake | anthropic | openai | google), `ObjectStore`, `Auth` (dev | OIDC), `Clock` (real | fake). One config schema; differences live in values files (`values-compose`, `values-kind`, `values-staging`, `values-prod`). `docs/dev-parity.md` lists what each tier does **not** prove (gVisor, Hetzner CSI/LB, GitHub rate limits). Security invariants are enforced locally too (no keys in sandboxes, run-scoped tokens, gateway-only access); leak-canary tests run at T1 and T2.
 
 ### 15.6 Inner-loop workflows
-Change a service → hot reload → `make dev-e2e SCENARIO=bugfix` (fake model, 1–2 min). Change a definition → validate → apply locally → run on a fixture in replay mode → compare outcome metrics. Change prompts → run the eval suite locally in replay or capped live mode. Debug a run → `tada run replay <id>` from recorded activities. Pre-push `make verify` = T0 + T1 E2E subset; CI runs T0, T1 and T2; T3 on release.
+Change a service → hot reload → `make dev-e2e SCENARIO=bugfix` (fake model, 1–2 min). Change a definition → validate → apply locally → run on a fixture in replay mode → compare outcome metrics. Change prompts → run the eval suite locally in replay or capped live mode. Debug a run → `tada run replay <id>` from recorded activities. Pre-push `make verify` = T0 + T1 E2E subset; CI runs T0, T1 and T2; T3 on release. *(Note 2026-12-19, TASK-1.28: the owner reduced CI on 2026-12-18. It runs the secret scan and T0 on pull requests. T1 and T2 run locally, and on GitHub only when started by hand. See the [README](../README.md#ci).)*
 
 ### 15.7 Local-dev risks
 WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); compose/Helm drift (run E2E at T1 and T2 in CI); replay complacency (scheduled live smoke and evals remain mandatory).

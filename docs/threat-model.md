@@ -12,7 +12,7 @@ It describes the design in [plan v3](../plans/01-platform-plan-v3.md). **Almost 
 2. **Every starter agent reads private data and untrusted text.** Only the third part of the lethal trifecta, the outbound channel, can be withheld. No starter agent may get web access, or write to GitHub by itself. See [Lethal trifecta per agent role](#lethal-trifecta-per-agent-role).
 3. **There are ways out that an egress policy on the sandbox does not see:** tools that run at the model provider (T09), a package mirror that fetches any address (T10), CI on GitHub (T11), and text that a person's browser renders (T12).
 4. **A gate that runs the agent's code cannot trust what that code prints.** The result must be decided outside the sandbox, with tests and configuration from a trusted commit (T18).
-5. **The plan leaves a gap in phase 1.** The pilot processes a real repository on one server, while section 14 of the plan postpones Cilium and gVisor, and section 16 puts protected paths in phase 2. The [minimum controls](#before-the-first-run-on-a-real-repository) must hold anyway.
+5. **The plan leaves a gap in phase 1.** The pilot processes a real repository on one server, while section 14 of the plan postpones Cilium and gVisor, and section 16 puts protected paths in phase 2. The [minimum controls](#before-the-first-run-on-a-real-repository) must hold anyway. *(Note 2026-12-19, TASK-1.28: closed on paper. ADR-0005, ADR-0016 and ADR-0019 decide these points, the plan has notes, and the tasks of milestone `m-1` build them.)*
 
 ## Scope and ratings
 
@@ -72,6 +72,7 @@ flowchart TB
 
   subgraph edge["TB1 Platform edge"]
     api["api"]
+    dex["Dex: login"]
     integrations["integrations: holds the GitHub App key"]
   end
 
@@ -99,6 +100,8 @@ flowchart TB
   end
 
   browser -->|1| api
+  browser -->|18 login| dex
+  dex -->|18| gh
   people -->|2| gh
   people -->|2| mirror
   gh -->|3 webhooks| integrations
@@ -139,7 +142,7 @@ flowchart TB
 
 | Flow | Carries | Authentication | Main threats |
 | --- | --- | --- | --- |
-| 1 | Work items, approvals, steering; transcripts to the browser | OIDC session | T12, T26, T27 |
+| 1 | Work items, approvals, steering; transcripts to the browser | Session of `api`, after a login through Dex (ADR-0019) | T12, T26, T27 |
 | 2 | Issue text, pull requests, packages | None that tada can rely on | T01, T02, T15 |
 | 3 | Events, with text from anyone | HMAC signature | T01, T21, T22 |
 | 4 | Promotion branches, pull requests, check runs | Installation token for one repository | T08, T11 |
@@ -153,6 +156,7 @@ flowchart TB
 | 15 | Names and versions out, packages in | Run token | T10, T15 |
 | 16 | Tool lists, calls and results, for a decision | Service identity (none today) | T05, T24 |
 | 17 | Names, descriptions and schemas of tools | Not decided | T05 |
+| 18 | Login of people; Dex asks GitHub who they are | GitHub account with a second factor | T27 |
 
 ## Threats
 
@@ -448,19 +452,19 @@ Rules that follow, for the validator and for every new role:
 
 ## Before the first run on a real repository
 
-Plan v3 wants a security review at this point. These are the minimum controls for the phase 1 pilot, which has one server, one repository, one agent flow and no MCP tools. If one is missing, the pilot uses fixture repositories only.
+Plan v3 wants a security review at this point. These are the minimum controls for the phase 1 pilot, which has two servers (ADR-0005), one repository, one agent flow and no MCP tools. If one is missing, the pilot uses fixture repositories only. The task that builds each control is named at its end; TASK-12.17 checks them all together.
 
-- [ ] The sandbox runs under gVisor, on a machine or node that holds no platform credentials, or the exception is recorded as an accepted risk (T06, T24)
-- [ ] Egress is denied by default and tested on the pilot machine itself, including DNS and the metadata address (T10)
-- [ ] The model gateway refuses provider-side tools, remote URLs and foreign keys (T09)
-- [ ] The leak test with canary credentials passes, also for recorded data (T07, T13)
-- [ ] The run token is limited to one repository and cannot reach `main` or other branches that matter (T14)
-- [ ] Secrets that CI on the pilot repository can reach have been listed and removed (T11)
-- [ ] Context files come from `main`, and the CLI ignores project settings (T02)
-- [ ] Gates run in a new sandbox; a person approves every promotion; the tree hash is checked (T18, T20)
-- [ ] Only maintainers start runs, by hand; no webhook starts one (T22)
-- [ ] Protected paths are enforced by branch protection on GitHub (T17)
-- [ ] There is a budget, a spending limit at the provider and a tested stop switch (T29)
+- [ ] The sandbox runs under gVisor, on a machine or node that holds no platform credentials, or the exception is recorded as an accepted risk (T06, T24). TASK-12.5, TASK-12.15
+- [ ] Egress is denied by default and tested on the pilot machine itself, including DNS and the metadata address (T10). TASK-12.15
+- [ ] The model gateway refuses provider-side tools, remote URLs and foreign keys (T09). TASK-12.3
+- [ ] The leak test with canary credentials passes, also for recorded data (T07, T13). TASK-3
+- [ ] The run token is limited to one repository and cannot reach `main` or other branches that matter (T14). TASK-10
+- [ ] Secrets that CI on the pilot repository can reach have been listed and removed (T11). TASK-12.8, TASK-12.17
+- [ ] Context files come from `main`, and the CLI ignores project settings (T02). TASK-12.7
+- [ ] Gates run in a new sandbox; a person approves every promotion; the tree hash is checked (T18, T20). TASK-12.9, TASK-12.12
+- [ ] Only maintainers start runs, by hand; no webhook starts one (T22). TASK-9, TASK-12.10
+- [ ] Protected paths are enforced by branch protection on GitHub (T17). TASK-12.16
+- [ ] There is a budget, a spending limit at the provider and a tested stop switch (T29). TASK-12.3, TASK-12.14
 
 ## Assumptions
 
@@ -487,7 +491,7 @@ Accepted by the owner when this document is signed, and looked at again on the d
 
 | Risk | Why | Look again |
 | --- | --- | --- |
-| Providers see the code of repositories that are allowed to use them | The product cannot work without it; each repository has a flag | TASK-1.21, or when terms change |
+| Providers see the code of repositories that are allowed to use them | The product cannot work without it; each repository has a flag | When terms change. Looked at on 2026-12-18 for [ADR-0004](adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md): the flag has three levels, and the default is none |
 | A new flaw in gVisor lets code escape | Cannot be excluded; the node holds little of value | Security review in phase 6 |
 | Local runs use runc and share the developer's kernel | gVisor is fragile on WSL2 | When untrusted repositories should run locally |
 | An agent can hide a subtle defect that passes gates, reviewer and person | Remaining risk of all review; seeded defects measure it | Catch rate in phase 4 |
@@ -500,18 +504,18 @@ Everything that is undecided, with the task that settles it.
 
 | ID | Open item | Needed by | Tracked in |
 | --- | --- | --- | --- |
-| O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. Still to be built and tested | Start of phase 1 | TASK-1.29 |
+| O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. Still to be built and tested | First real run | TASK-12.1, TASK-12.5, TASK-12.15 |
 | O2 | What the package mirror serves, and how a new dependency is approved | Phase 1 | TASK-2 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
 | O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by blocking that user. Still to be built and tested | Phase 1 | TASK-10 |
-| O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-1.25 |
-| O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | Choice of pilot | TASK-1.27 |
+| O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-12.16 |
+| O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | First real run | TASK-12.8, TASK-12.17 |
 | O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
-| O10 | Whether an adopted runtime keeps these boundaries | Runtime decision | TASK-1.18 |
+| O10 | **Answered 2026-12-18** in [ADR-0003](adr/0003-run-agents-with-the-openhands-agent-server.md): tada adopts only the agent loop, inside its own sandbox and behind its own gateway. The contract test must still prove that settings in the repository have no effect | Phase 1 | TASK-12.7 |
 | O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-6, criteria 1 to 6 |
-| O12 | Bringing the minimum controls and the additions to plan v3 into the plan and the phase 1 tasks | End of phase 0 | TASK-1.28, criteria 5 and 6 |
+| O12 | **Done 2026-12-19:** every minimum control names its task, and the plan has notes | End of phase 0 | TASK-1.28 |
 
 ## Keeping this document current
 
