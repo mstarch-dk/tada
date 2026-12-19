@@ -216,4 +216,4 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 | Pull request | [market-radar 63](https://github.com/mstarch-dk/market-radar/pull/63): the agent's patch unchanged in the first commit, the corrections in the second |
 | Edits after the run | The message and comments corrected, the code for fees removed, changelog and guide written, one test added. Written by Claude Code on the owner's request. While doing so it found that the agent's message also called amounts in other currencies DKK, and rounded large amounts |
 | Merged | 2026-12-19 13:48 UTC, as `e0a20b0`, 42 minutes after the start of the run. All checks on GitHub passed |
-| Review minutes | Open, the owner has the number |
+| Review minutes | About 3 for the owner, relying on the analysis by Claude Code |
