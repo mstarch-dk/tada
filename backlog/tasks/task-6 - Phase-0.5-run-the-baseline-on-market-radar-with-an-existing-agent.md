@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T21:11:00Z'
+updated_date: '2026-12-19T21:12:00Z'
 labels:
   - phase-0.5
   - security
@@ -182,4 +182,6 @@ Still needed for TASK-6: the owner decides about 12, 14 and 16 and sets the succ
 2026-12-19: the fault test of task 16 (~/tada-baseline/probes/probe16.py) was stopped by the owner before it had a result.
 
 2026-12-19: review minutes of the owner for market-radar 75 to 77: about 5 each, mostly spent on the changes made after Mistral's patch. So criterion 9 now lacks only the check for reverts on 2027-01-18.
+
+2026-12-19: at the request of the owner, the baseline goes to main in two pull requests. This one has the runner, the rules, the 16 tasks, and the runs of GLM 5.3 (01 to 05) and Claude Sonnet 5.5 (03 and 05). The work with Mistral 5 Flash is TASK-8 and has its own pull request, which builds on this one. The report over all models and the success criteria are there too, because they rest on the runs of Mistral. This task stays open until then.
 <!-- SECTION:NOTES:END -->

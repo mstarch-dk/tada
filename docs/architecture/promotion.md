@@ -73,6 +73,8 @@ sequenceDiagram
 
 If the two trees differ at the comparison, nothing is promoted and the gates run again.
 
+Webhooks come with the GitHub App in phase 3. Until then, tada asks GitHub at intervals.
+
 All calls to GitHub and webhooks from it go through `integrations`, which is left out here. The plan calls the part that resets staging the *sync controller*. Drawing it inside `orchestrator-worker` is an assumption until phase 1 decides.
 
 ## What makes gate results stale
@@ -84,5 +86,16 @@ All calls to GitHub and webhooks from it go through `integrations`, which is lef
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict | Back to the agent a limited number of times, then to a person |
 | A squash merge on GitHub | Commit hashes differ; the `promotions` table keeps the link between both sides |
+
+## After the merge
+
+tada's job ends here: it does not release, deploy or roll back. For 30 days it watches whether the change was bad, and links what it finds to the run ([ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md)). A signal never starts a run.
+
+| Signal | From phase | Link to the run |
+| --- | --- | --- |
+| A revert on GitHub's `main` | 1 | Exact, through the `promotions` table |
+| `Caused-by: #<number>`, written by somebody with write access | 1 in pull requests, 4 in issues | Exact, through the same table |
+| An issue with the label `incident` | 4 | Through `Caused-by`; otherwise a person is asked |
+| An alert from the product | 4 | Candidates only; a person confirms |
 
 Sources: plan section [5](../../plans/01-platform-plan-v3.md#5-git-layering-promotion-and-reconciliation), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), ADR-0016. The merge queue and the full sync controller follow in phase 3.

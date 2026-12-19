@@ -23,6 +23,8 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0015](0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md) | Use agentgateway with a tada policy service for MCP tools | Accepted |
 | [0016](0016-protected-paths-and-dogfooding-rules.md) | Protected paths and dogfooding rules | Accepted |
 | [0017](0017-approve-mistral-for-public-and-private-code.md) | Approve Mistral for public and private code | Accepted |
+| [0018](0018-tada-ends-at-the-merged-product-pull-request.md) | tada ends at the merged product pull request | Accepted |
+| [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
