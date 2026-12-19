@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T09:07:00Z'
+updated_date: '2026-12-19T09:09:00Z'
 labels:
   - phase-0.5
   - security
@@ -82,4 +82,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: the owner chose all 16 tasks. Texts: docs/research/baseline-tasks. Hidden tests for the ten bugs are written and fail on 1c0570e as they should. Open before the first run: the monthly limit of the Hetzner token, AGENTS.md in market-radar, and the owner's acceptance of runc on their own machine.
 
 2026-12-19: the Hetzner token has a limit of 20 euros per month, so a run with GLM is limited to 1.20. The owner accepted running the sandboxes with runc on their own machine. CI of market-radar was checked again: still no secrets. Only AGENTS.md is missing before the first run; it is committed on a local branch and not pushed.
+
+2026-12-19: AGENTS.md is proposed in https://github.com/mstarch-dk/market-radar/pull/60. Task 01 starts after the owner has merged it.
 <!-- SECTION:NOTES:END -->
