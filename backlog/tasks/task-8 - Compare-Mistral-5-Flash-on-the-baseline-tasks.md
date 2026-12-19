@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T13:54:00Z'
-updated_date: '2026-12-19T15:23:00Z'
+updated_date: '2026-12-19T15:36:00Z'
 labels:
   - phase-0.5
 dependencies:
@@ -69,4 +69,6 @@ Approved by the owner on 2026-12-19.
 2026-12-19: the owner got access to the model, and the trial of ADR-0003 passed: 3 of 3 runs pass the hidden test and the repository's checks, no request was rejected, 0.023 euros in total. Results are in docs/research/baseline.md. Waiting for the owner's go-ahead for the six tasks. 01, 02 and 03 can run now; 05, 07 and 08 wait for GLM.
 
 2026-12-19: 01, 02 and 03 ran with Mistral 5 Flash for 0.20 euros in total. All hidden tests and checks pass, also the guard test for D2. Review found one major regression, M1 in patch 03: purchases of a day are always stored before its sales, so the average price and the taxed gain are wrong after selling everything and buying again on one day. Details in docs/research/baseline.md. 05 is running; 07 and 08 are queued behind GLM.
+
+2026-12-19: 05 ran with Mistral 5 Flash for 0.09 euros. All checks pass; one minor defect in review, M2. GLM failed this task. 07 and 08 wait for GLM.
 <!-- SECTION:NOTES:END -->

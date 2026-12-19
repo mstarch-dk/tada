@@ -221,7 +221,7 @@ With `high`, the run cost less than half of the first attempt, but the thinking 
 
 A separate comparison, which does not count for the baseline or for tada's success criteria.
 
-**State: the trial passed, and 01, 02 and 03 have been run, on 2026-12-19.** 05, 07 and 08 run as soon as GLM has run them.
+**State: the trial passed, and 01, 02, 03 and 05 have been run, on 2026-12-19.** 07 and 08 run as soon as GLM has run them.
 
 | | |
 | --- | --- |
@@ -292,7 +292,25 @@ Run and checked on 2026-12-19, each from the commit and with the text of GLM's r
 | 01 | Right, €0.09 | Right figures, wrong note (D1), €1.21 | Not run yet |
 | 02 | Right, €0.03 | Regression (D2), €0.92 | Not run yet |
 | 03 | Asked behaviour works, regression (M1), €0.08 | Failed twice, €0.98 and €0.42 | Asked behaviour works, defects D4 and D5, $0.45 |
+| 05 | Right, minor M2, €0.09 | Failed, €1.38 | Asked behaviour works, minor D6, $0.35 |
 
 - **The total duration is no measure of the models.** Most of it is the repository's test suite, which takes 5 to 7 minutes, with other runs on the same machine.
 - One request of 01 failed because the name of Mistral's server could not be looked up. OpenHands tried again.
 - The review was done by Claude Code, which also reviews the patches of Claude. It is not independent.
+
+### 05-us-dates
+
+| Field | Value |
+| --- | --- |
+| Run | `05-us-dates-mistral-5-flash-1219-162024`, from market-radar `e0a20b0` like the runs with GLM and Claude |
+| Stopped by | The agent, finished |
+| Cost, calls, output tokens | €0.093, 41 calls, none cut off, 24,716 tokens |
+| Duration, of which waiting for the model | 10 min, 3 min |
+| Checks, run by us | All pass: hidden tests 3 of 3, 1,300 tests, ruff, mypy, layers. Its new tests fail without the fix |
+| Found in review | M2 |
+| Done without being asked | Dates such as `2025/04/03` are now read as 3 April. Before, they became 4 March. The patch of Claude leaves that as it was |
+| Not done | Changelog |
+
+**M2, minor:** if the date that contradicts the others is in a row that is not imported, such as a transfer, the whole import is still blocked, and the reason for skipping that row is no longer shown. The user must correct the file. No figure is wrong.
+
+**The same eleven cases for Mistral and Claude:** both read the dates of a column in one order. If two dates contradict each other, Mistral blocks the import with a message, as the task allows. Claude warns only about dates that can be read in two ways, so it says nothing if there is none (D6).
