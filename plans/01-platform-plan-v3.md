@@ -199,7 +199,7 @@ The only tool endpoint reachable from sandboxes. Provides:
 - **Tool-definition pinning:** names, descriptions and schemas hashed at registration; changes blocked until re-approved (guards against rug-pulls and description injection). Hashes go in the run manifest.
 - **Limits:** rate, output size, timeouts; flagging of instruction-like content in outputs from untrusted sources.
 - **Isolation:** third-party and high-risk MCP servers run in their own containers.
-- **Choice:** evaluate open-source gateways (IBM ContextForge, Docker MCP Gateway, agentgateway) in phase 0. Verify auth defaults (one benchmark found some serving tools unauthenticated) and per-run scoping from the repos' docs. ADR records the decision. Model-gateway and MCP gateway share auth/metering libraries but stay separate services.
+- **Choice:** evaluate open-source gateways (IBM ContextForge, Docker MCP Gateway, agentgateway) in phase 0. Verify auth defaults (one benchmark found some serving tools unauthenticated) and per-run scoping from the repos' docs. ADR records the decision. Model-gateway and MCP gateway share auth/metering libraries but stay separate services. *(Note 2026-12-19, TASK-1.20: agentgateway, with tada's `mcp-gateway` as a policy service behind its hook, see [ADR-0015](../docs/adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).)*
 
 ### 8.2 Context and state between agents
 1. **Typed immutable artifacts** (`plan`, `reproduction-test`, `diff`, `review-findings`, `gate-results`) with schema versions are the primary handoff. Steps read declared inputs only.
