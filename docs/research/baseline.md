@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State: the runner is tested, and GLM 5.3 passed the trial on 2026-12-19. No task of market-radar has been run yet.**
+**State on 2026-12-19:** GLM 5.3 ran tasks 01 to 05 and failed on 03 and 05. Claude Sonnet 5.5 ran 03 and 05 and solved both. 01, 02 and 04 are merged in market-radar, with corrections from the review. The other tasks, the report over all models and the success criteria follow with TASK-8.
 
 ## What we want to learn
 

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T07:31:00Z'
-updated_date: '2026-12-19T15:08:00Z'
+updated_date: '2026-12-19T21:12:00Z'
 labels:
   - phase-0.5
   - security
@@ -120,4 +120,6 @@ Open before the first paid run: Hetzner token with a spending limit, the owner's
 2026-12-19: task 05 failed with GLM 5.3 (1.38 euros, 36 minutes). It was cut off before it repaired a mistake that breaks every import. Suggested to the owner: run Claude on tasks 03 and 05 before more tasks with GLM.
 
 2026-12-19: Claude Sonnet 5.5 finished tasks 03 and 05, where GLM 5.3 failed, for 0.80 dollars together. All tests pass. Review found D4 (wrong average price, task 03), D5 and D6. The owner decides about corrections and pull requests.
+
+2026-12-19: at the request of the owner, the baseline goes to main in two pull requests. This one has the runner, the rules, the 16 tasks, and the runs of GLM 5.3 (01 to 05) and Claude Sonnet 5.5 (03 and 05). The work with Mistral 5 Flash is TASK-8 and has its own pull request, which builds on this one. The report over all models and the success criteria are there too, because they rest on the runs of Mistral. This task stays open until then.
 <!-- SECTION:NOTES:END -->
