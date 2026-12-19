@@ -2,7 +2,7 @@
 
 What an existing agent achieves on market-radar without tada (Think, Architect, Develop, Assure), so that tada's success criteria have something to compare with. Work of TASK-6, started 2026-12-19.
 
-**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. 03 and 05 are open pull requests with Mistral's patches. See [Comparison of the models](#comparison-of-the-models).
+**State on 2026-12-19:** GLM 5.3 ran 01 to 05, Claude Sonnet 5.5 ran 03 and 05, and Mistral 5 Flash ran twelve tasks: all but 04, 12, 14 and 16. 01, 02 and 04 are merged in market-radar, with corrections. 03 and 05 are merged with Mistral's patches. The eight patches below from 06 on are open as market-radar pull requests 67 to 74. See [Comparison of the models](#comparison-of-the-models).
 
 **Change of direction by Martin Starch on 2026-12-19:** GLM 5.3 is paused. The next runs use Mistral 5 Flash on five to eight more tasks, depending on how many fail, to see how stable it is. Its runs now count for the baseline. Claude Code reviews every patch in the session, as before. For 03 and 05, Mistral's patches go to market-radar. The tables below still describe the first plan where they name GLM 5.3 as the model for every task.
 
@@ -390,7 +390,9 @@ Run and checked on 2026-12-19, each from the commit and with the text of GLM's r
 
 ### 06 to 11, 13 and 15, Mistral 5 Flash
 
-Run on 2026-12-19 from market-radar `e0a20b0`, with the same settings. Every run was ended by the agent. First 06, 07, 08, 11 and 13. Then 09, 10 and 15, because one of the five had a defect. Nothing was pushed.
+Run on 2026-12-19 from market-radar `e0a20b0`, with the same settings. Every run was ended by the agent. First 06, 07, 08, 11 and 13. Then 09, 10 and 15, because one of the five had a defect.
+
+Pull requests in market-radar, in the order of the tasks: 67 (06), 68 (07), 69 (08), 70 (09), 71 (10), 72 (11), 73 (13), 74 (15). Each has Mistral's patch unchanged in the first commit. Claude corrected D10 in 70 and D9 in 72, in separate commits, and wrote the changelog and news entries.
 
 | | 06 | 07 | 08 | 09 |
 | --- | --- | --- | --- | --- |
