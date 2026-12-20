@@ -1,11 +1,11 @@
 ---
 id: TASK-12.3
 title: 'model-gateway: providers, keys, budgets and data level'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:34:00Z'
+updated_date: '2026-12-20T09:07:00Z'
 labels:
   - phase-1
   - gateway
@@ -32,7 +32,7 @@ The gateway is the only holder of provider keys and the only place where a budge
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The same agent run works with Hetzner, Anthropic and Mistral by changing only the model
+- [x] #1 The same agent run works with Hetzner, Anthropic and Mistral by changing only the model
 - [x] #2 A request is refused when its run token, model, data level or budget does not allow it, before anything is sent to a provider
 - [x] #3 Tools that run at the provider, remote addresses in a request and keys sent by the caller are refused
 - [x] #4 A provider key appears in no answer, error or log, shown with a canary key
@@ -62,4 +62,18 @@ Evidence, all without a key or cost (2026-12-20). 2: TestRefusedToken, TestRefus
 1 is open: OpenHands 1.73.1 finished the same scripted run through the real binary with all three adapters, changing only the model, but the providers were stand-ins. A run with the real ones costs money and needs the owner's approval.
 Choices: the highest cost of a call is reserved before it is sent, so a call can be refused near the end of a budget; a call goes on when the agent hangs up; the run token also names the step (note in ADR-0019); the key of a call is read from a file each time; a setting that a provider does not have is refused. Images are refused for now.
 Known limits: whether Mistral's EU endpoint has Mistral 5 Flash is not checked; the dollar rate is fixed in anthropic.go (ECB, 2026-12-18); a timed-out attempt may be charged by the provider but not here; run tokens are signed only by tests until TASK-10; there is no way to choose the thinking level per run except by the agent's request.
+
+Criterion 1, with real providers, approved by the owner on 2026-12-20: OpenHands 1.73.1 fixed the seeded bug of go-stockroom through the gateway, one run per model, with the same instructions and only the model changed. The hidden test passes with the code of each patch on a clean copy, and fails without a fix.
+- mistral-5-flash: 19 calls, EUR 0.0095
+- claude-sonnet-5-5: 5 calls, EUR 0.0463
+- zai-org/GLM-5.3: 14 calls, EUR 0.0303
+No call failed, was refused or was retried. None of the three keys was in the log of the gateway or in the database. The costs are from tada's price table and were not compared with the bills of the providers. LiteLLM sent the field thinking in only some of Claude's calls; the settings in model_calls show it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+model-gateway is the only way from a run to a model (PR 29). Before a call is sent, it checks run token, active run and step, model, data level and budget, and reserves the highest cost. It refuses provider-side tools, remote content, foreign keys and unknown fields, and records each call with tokens, cost and the settings as sent. Hetzner, Anthropic and Mistral are one file each. It runs in compose and in the chart.
+Verified on 2026-12-20: make test generate-check lint helm-lint diagrams-check gateway-test secrets dev-e2e kind-e2e, and one real run per provider for EUR 0.086 in total.
+Open: Mistral's EU endpoint was not tried; run tokens are issued from TASK-10 on.
+<!-- SECTION:FINAL_SUMMARY:END -->
