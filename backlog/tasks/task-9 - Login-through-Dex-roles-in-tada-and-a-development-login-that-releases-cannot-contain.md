@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-20T11:32:00Z'
+updated_date: '2026-12-20T11:55:00Z'
 labels:
   - phase-1
   - security
@@ -31,13 +31,13 @@ From the first real run, it must be clear who started and who approved it. Today
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A person logs in with GitHub through Dex on the command line, tried with the real GitHub
-- [ ] #2 A GitHub account without a role in tada is refused, and removing a role takes effect at the next request
-- [ ] #3 Each role can do what ADR-0019 lists and nothing more, shown by a test per role
-- [ ] #4 Sessions end after 12 hours or 1 hour without use, and an approval needs a login that is less than 1 hour old
-- [ ] #5 Approving a run that the same person steered is marked as an exception
-- [ ] #6 A release build exits at the start with auth: dev or without a value, and the release check fails on an image that contains the development login
-- [ ] #7 The auth profile of the local stack runs Dex with fixed users, and a test logs in through it
-- [ ] #8 An administrator can stop all runs on the server without a login
+- [x] #2 A GitHub account without a role in tada is refused, and removing a role takes effect at the next request
+- [x] #3 Each role can do what ADR-0019 lists and nothing more, shown by a test per role
+- [x] #4 Sessions end after 12 hours or 1 hour without use, and an approval needs a login that is less than 1 hour old
+- [x] #5 Approving a run that the same person steered is marked as an exception
+- [x] #6 A release build exits at the start with auth: dev or without a value, and the release check fails on an image that contains the development login
+- [x] #7 The auth profile of the local stack runs Dex with fixed users, and a test logs in through it
+- [x] #8 An administrator can stop all runs on the server without a login
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -52,3 +52,13 @@ From the first real run, it must be clear who started and who approved it. Today
 7. Docs: services, schema, deployment, environments, supply chain, dev setup, a note in ADR-0019, a runbook to stop all runs.
 8. Merge main, renumber the migration, run all checks, then ask the owner for the login with the real GitHub.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence, 2026-12-20. make dev-e2e passed on 7031c12 and make kind-e2e on the commit before it, which differs only in the compose command and the runbook.
+#2 TestWithoutRole, and TestLogin through Dex. #3 TestRoles has the full list for each role; TestRulesAreComplete and TestNothingWithoutLogin cover every RPC. #4 TestSessionsEnd, TestApprovals. #5 TestApprovals. #6 deploy/release-check.sh: passes the release image in dev-e2e, and must fail on the kind image in kind-e2e. #7 TestLogin. #8 TestStopAllRuns, and TestCredentialsEnd in both suites.
+#1 is open: the owner has to log in with make github-login-test.
+
+For later tasks: TASK-12.10 checks that a run has not ended before it changes its status, and ends the sandbox of a run that stop-all-runs stopped; no run has a sandbox yet. Whoever lets a person steer or take over a run writes the event auth.RunSteered or auth.RunTakenOver. TASK-12.12 calls auth.Decide in its transaction. A new RPC needs a line in rules in internal/auth/check.go. A stream is checked only when it starts (TASK-12.13). TASK-12.15 deploys Dex and runs make release-check on the image.
+<!-- SECTION:NOTES:END -->
