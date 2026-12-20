@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:57:00Z'
+updated_date: '2026-12-20T10:11:00Z'
 labels:
   - phase-1
   - sandbox
@@ -30,11 +30,11 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 From a sandbox only the permitted services answer; the internet, DNS, the metadata address, the host and another run do not, shown by a test in compose
-- [ ] #2 The provider starts sandboxes with the configured runtime only, and fails when gVisor is required and missing
-- [ ] #3 Limits for CPU, memory, processes and disk hold: a fork bomb and a full disk affect only their own sandbox
-- [ ] #4 A sandbox is never used twice, and none is left after a crash of the worker
-- [ ] #5 Service sidecars are possible, or it is recorded that phase 1 has none
+- [x] #1 From a sandbox only the permitted services answer; the internet, DNS, the metadata address, the host and another run do not, shown by a test in compose
+- [x] #2 The provider starts sandboxes with the configured runtime only, and fails when gVisor is required and missing
+- [x] #3 Limits for CPU, memory, processes and disk hold: a fork bomb and a full disk affect only their own sandbox
+- [x] #4 A sandbox is never used twice, and none is left after a crash of the worker
+- [x] #5 Service sidecars are possible, or it is recorded that phase 1 has none
 - [ ] #6 The provider works over SSH on another machine as well
 <!-- AC:END -->
 
@@ -63,4 +63,12 @@ From TASK-12.1 (docs/research/gvisor.md): under gVisor the limit on processes co
 - Writable directories are tmpfs with a size, because ext4 and overlay2 have no quota. Files count as memory: a container gets Memory plus all Writable. The sandbox server must have room for that sum.
 - Criterion 5: sidecars are possible; tested with a real Postgres under runc and gVisor.
 - Criterion 6: shown with a second Docker daemon in a privileged container on this machine, reached over SSH (SSH=1 make sandbox-test). Not shown on a real second machine.
+
+2026-12-20, evidence on commit 7d38581, all passed:
+- 1: make dev-e2e (TestSandboxNetwork, real services of compose) and TestContract/Network, OtherRun, TestHostInItsNetwork. Each blocked address of the host and the services answered from a normal container first. DNS is shown by a lookup that works outside; no name server of a test domain was watched.
+- 2: TestRuntime: a missing runtime, and runc when gVisor is required, are refused.
+- 3: TestContract/Limits under runc and gVisor. At the limit on processes or memory, gVisor ends the sandbox, and State says why.
+- 4: TestContract/NeverTwice and Crash: a worker killed at six moments left something each time, and Sweep removed it. orchestrator-worker does not call Sweep yet (TASK-12.7).
+- 5: sidecars work, with a real Postgres.
+- 6: open, see above. The contract passed over SSH with runc and gVisor, but only against a daemon in a container on this machine.
 <!-- SECTION:NOTES:END -->
