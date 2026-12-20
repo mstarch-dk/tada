@@ -1,0 +1,26 @@
+repository: fixture:go-postgres-ledger
+toolchain: go
+date: real # Go does not ask the C library for the time, so it cannot be fixed
+env:
+  # Only for the database that lives and dies with the sandbox.
+  DATABASE_URL: postgres://postgres:ledger@postgres:5432/postgres?sslmode=disable
+install:
+  - go mod download
+  # Fills the build cache, so that a run does not compile the standard library.
+  - go vet ./... && go test -run '^$' ./...
+build: [make build]
+lint: [make lint GOLANGCI_LINT=golangci-lint]
+tests:
+  - run: go test -count=1 -json ./... | tee "$RESULTS"
+    results: go
+services:
+  - name: postgres
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    port: 5432
+    user: 70
+    env: {POSTGRES_PASSWORD: ledger}
+    writable: {/var/lib/postgresql: 300, /var/run/postgresql: 1}
+    limits: {cpu: 1, memory_mb: 256, processes: 200}
+limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
+rounds: 4
+timeout_minutes: 5

@@ -1,0 +1,94 @@
+package environment
+
+import (
+	"os"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+)
+
+// Every specification must be valid, and have a report.
+func TestSpecifications(t *testing.T) {
+	require.Subset(t, Names(), []string{"market-radar", "go-stockroom", "node-invoicing", "go-postgres-ledger"})
+	for _, name := range Names() {
+		_, err := Load(name)
+		require.NoError(t, err)
+		require.FileExists(t, "../../docs/readiness/"+name+".md")
+	}
+	fixtures, err := os.ReadDir("../../dev/fixtures")
+	require.NoError(t, err)
+	for _, fixture := range fixtures {
+		if _, err := os.Stat("../../dev/fixtures/" + fixture.Name() + "/repo"); err == nil {
+			require.Contains(t, Names(), fixture.Name())
+		}
+	}
+	_, err = Load("../../go")
+	require.ErrorContains(t, err, "no environment with the name")
+}
+
+const valid = `
+repository: https://example.com/x
+toolchain: go
+date: 2026-12-18
+install: [a]
+keep: [web/node_modules]
+build: [b]
+lint: [c]
+tests: [{run: d >$RESULTS, results: go}]
+services: [{name: db, image: "postgres:18@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5", port: 5432, user: 70, limits: {cpu: 1, memory_mb: 64, processes: 10}}]
+limits: {cpu: 1, memory_mb: 64, processes: 10, disk_mb: 10}
+rounds: 1
+timeout_minutes: 1
+`
+
+func TestRefusedSpecifications(t *testing.T) {
+	_, err := parse("x", []byte(valid))
+	require.NoError(t, err)
+	for name, change := range map[string][2]string{
+		"unknown field":          {"toolchain: go", "toolchain: go\nsecrets: [x]"},
+		"plain address":          {"https://", "http://"},
+		"unknown toolchain":      {"toolchain: go", "toolchain: ../deploy/x"},
+		"no date":                {"date: 2026-12-18", ""},
+		"wrong date":             {"2026-12-18", "18-12-2026"},
+		"no lint":                {"lint: [c]", ""},
+		"outside the checkout":   {"web/node_modules", "../home"},
+		"option as directory":    {"web/node_modules", "/etc"},
+		"no results":             {"d >$RESULTS", "d"},
+		"unknown results":        {"results: go", "results: tap"},
+		"service without digest": {"@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5", ""},
+		"service as root":        {"user: 70", "user: 0"},
+		"no limit on disk":       {", disk_mb: 10", ""},
+		"no rounds":              {"rounds: 1", ""},
+		"no timeout":             {"timeout_minutes: 1", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Contains(t, valid, change[0])
+			_, err := parse("x", []byte(replaceOnce(valid, change)))
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestClock(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for date, want := range map[string]string{"2026-12-18": "-172800", "commit": "-86400", "real": ""} {
+		clock, err := Snapshot{Specification: Specification{Date: date}, Day: "2026-12-19"}.Clock(now)
+		require.NoError(t, err)
+		require.Equal(t, want, clock["FAKETIME"])
+	}
+}
+
+// Without the right to pull, nothing may wait for a mirror that is not there.
+func TestSandbox(t *testing.T) {
+	spec, err := Load("go-postgres-ledger")
+	require.NoError(t, err)
+	snapshot := Snapshot{Specification: spec, Image: "sha256:x"}
+	with, without := snapshot.Sandbox(time.Hour, true), snapshot.Sandbox(time.Hour, false)
+	require.True(t, with.PullPackages)
+	require.Equal(t, "http://package-mirror:8080/go", with.Env["GOPROXY"])
+	require.False(t, without.PullPackages)
+	require.Equal(t, "off", without.Env["GOPROXY"])
+	require.Equal(t, "postgres", without.Sidecars[0].Name)
+	require.Empty(t, without.Services)
+}

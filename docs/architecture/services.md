@@ -35,7 +35,8 @@ flowchart TB
   worker --> objects
   worker --> forgejo
   worker -.->|"runs"| sandbox
-  envbuilder -.->|"snapshots"| objects
+  github -->|"default branch"| envbuilder
+  envbuilder -->|"installs in"| sandbox
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
@@ -46,7 +47,7 @@ flowchart TB
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
-  class web,github,integrations,envbuilder planned
+  class web,integrations planned
 ```
 
 ## What a sandbox can reach
@@ -90,6 +91,8 @@ flowchart TB
   class runner,openhands sandbox
   class agentgw,mcpgw,mcp planned
 ```
+
+Snapshots are images in the Docker of the sandboxes.
 
 Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
@@ -139,7 +142,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
-| `env-builder` | planned | 1 | Builds and snapshots the environment of each repository | Not decided | Plan 7 |
+| `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. No run uses them yet | None for a snapshot; for a report, a GitHub token that may see the names of secrets | ADR-0022 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (phase 2) | ADR-0015 |
