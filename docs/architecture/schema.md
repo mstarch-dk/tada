@@ -23,11 +23,13 @@ erDiagram
   promotions
   events
   outcome_metrics
+  sessions
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
   people ||--o{ approvals : "decided_by"
   people |o--o{ events : "person_id"
+  people ||--o{ sessions : "person_id"
   repositories ||--o{ work_items : "repository_id"
   repositories |o--o{ events : "repository_id"
   work_items ||--o{ runs : "work_item_id"
@@ -66,6 +68,7 @@ erDiagram
 | `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at |
 | `events` | The audit log. Only appended to; TASK-5 makes the database enforce that | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id → work_items, run_id → runs, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
+| `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

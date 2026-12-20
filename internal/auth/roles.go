@@ -1,0 +1,104 @@
+// Package auth decides who may do what in tada (ADR-0019): login, sessions,
+// roles, and the rules on approvals.
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+)
+
+// Role is what a person has in tada. Each role includes the ones before it.
+type Role string
+
+// The roles, from the one that may least.
+const (
+	Viewer   Role = "viewer"
+	Operator Role = "operator"
+	Approver Role = "approver"
+	Admin    Role = "admin"
+)
+
+var roles = []Role{Viewer, Operator, Approver, Admin}
+
+// Action is something that needs a role.
+type Action string
+
+// The actions of ADR-0019.
+const (
+	See                Action = "see work items, runs and results"
+	StartRun           Action = "start a run"
+	SteerRun           Action = "steer a run"
+	TakeOverRun        Action = "take over a run"
+	StopRun            Action = "stop a run"
+	Approve            Action = "approve a promotion" // also needs a login less than 1 hour old
+	AnswerGate         Action = "answer a gate"
+	ChangePeople       Action = "change people and their roles"
+	ChangeBudgets      Action = "change budgets"
+	ChangeRepositories Action = "change repositories"
+)
+
+// needs has the lowest role for each action.
+var needs = map[Action]Role{
+	See:                Viewer,
+	StartRun:           Operator,
+	SteerRun:           Operator,
+	TakeOverRun:        Operator,
+	StopRun:            Operator,
+	Approve:            Approver,
+	AnswerGate:         Approver,
+	ChangePeople:       Admin,
+	ChangeBudgets:      Admin,
+	ChangeRepositories: Admin,
+}
+
+// Caller is the person who sent a request, as the database knew them when it
+// arrived.
+type Caller struct {
+	ID    uuid.UUID
+	Login string // only for display
+	Roles []Role
+	Fresh bool // logged in less than 1 hour ago
+}
+
+// May returns nil if the caller may do this, and otherwise an error for the
+// response. The check in front of every RPC calls it already; call it again for
+// an action that depends on the contents of a request.
+func (c Caller) May(action Action) error {
+	if len(c.Roles) == 0 {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("you have no role in tada any more; ask an administrator"))
+	}
+	least, known := needs[action]
+	if !known {
+		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("nobody may %q", action))
+	}
+	if !slices.ContainsFunc(c.Roles, func(r Role) bool { return slices.Index(roles, r) >= slices.Index(roles, least) }) {
+		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("to %s you need the role %s; you have: %s", action, least, join(c.Roles)))
+	}
+	if action == Approve && !c.Fresh {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("an approval needs a login that is less than 1 hour old: log in again"))
+	}
+	return nil
+}
+
+func join(roles []Role) string {
+	names := make([]string, len(roles))
+	for i, r := range roles {
+		names[i] = string(r)
+	}
+	return strings.Join(names, ", ")
+}
+
+type callerKey struct{}
+
+// CallerFrom returns who sent the request that a handler works on. There is
+// always one, except in the RPCs to log in and out.
+func CallerFrom(ctx context.Context) (Caller, bool) {
+	c, ok := ctx.Value(callerKey{}).(Caller)
+	return c, ok
+}

@@ -1,0 +1,20 @@
+# Dex with the real GitHub, for `make github-login-test`.
+issuer: http://localhost:5557/dex
+storage: {type: memory}
+web: {http: 0.0.0.0:5556}
+oauth2:
+  grantTypes: [authorization_code, "urn:ietf:params:oauth:grant-type:device_code"]
+staticClients:
+  - id: tada
+    name: tada
+    secret: tada-dev
+    redirectURIs: [/dex/device/callback]
+connectors:
+  # Lets every GitHub account in; the roles in tada are the barrier (ADR-0019).
+  - type: github
+    id: github
+    name: GitHub
+    config:
+      clientID: $GITHUB_CLIENT_ID
+      clientSecret: $GITHUB_CLIENT_SECRET
+      redirectURI: http://localhost:5557/dex/callback

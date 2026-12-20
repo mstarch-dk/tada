@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test migrations-test gateway-test agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -83,7 +83,10 @@ app-up-locked: dev-up
 dev-e2e: ## Run the end-to-end test against compose; starts what is not running
 	@$(COMPOSE_LOCK) $(MAKE) --no-print-directory dev-e2e-locked
 
-dev-e2e-locked: app-up-locked
+dev-auth-up: ## Start Dex with fixed users, to log in as with GitHub; see docs/dev-setup.md
+	@$(COMPOSE_LOCK) $(COMPOSE) --profile auth up --detach --wait dex
+
+dev-e2e-locked: app-up-locked dev-auth-up
 	@dev/e2e/run.sh
 	@dev/seed/protected-paths-test.sh
 
@@ -211,6 +214,15 @@ credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on
 
 gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'
+
+auth-test: $(GOOSE) ## Test sessions, roles and the rules on approvals, on a throwaway Postgres
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres,devauth -count=1 -race ./internal/auth'
+
+github-login-test: $(GOOSE) ## Log in with your GitHub account, on a throwaway database; see dev/auth/README.md
+	@dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && dev/auth/github-login.sh'
+
+release-check: ## Build the image as for a release and check that it has no development login; IMAGE=name checks another
+	@image="$(IMAGE)"; deploy/release-check.sh "$${image:-$$(docker build --quiet --file deploy/Dockerfile .)}"
 
 agentrun-test: $(GOOSE) ## Test an agent run in the modes fake, record and replay, without internet; needs about 3 GB of images
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m ./dev/agentrun'
