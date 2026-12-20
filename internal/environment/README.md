@@ -17,7 +17,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 [env-builder](../../cmd/env-builder/main.go) is the job. It needs Docker, git, a package mirror and the internet:
 
 ```bash
-make environment NAME=market-radar    # snapshot and report; GITHUB_TOKEN=$(gh auth token) lists the secrets of CI
+make environment NAME=go-stockroom    # snapshot and report; GITHUB_TOKEN=$(gh auth token) lists the secrets of CI
 make environment-test                 # about 4 minutes, with the fixtures
 ```
 
