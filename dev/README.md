@@ -11,6 +11,7 @@ Local development environment (plan v3 section 15):
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
 - `baseline/`: runs an existing agent on one task in isolation, for phase 0.5; see [baseline/README.md](baseline/README.md).
 - `mirror/`: the test behind `make mirror-test`, which checks the package mirror with throwaway containers; see [docs/dev-setup.md](../docs/dev-setup.md#package-mirror).
+- `sandbox/`: the script behind `make sandbox-test`, which tests the Docker sandboxes, also over SSH; see [internal/sandbox](../internal/sandbox/README.md#tests).
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test`, from the same compose file and seed as the local stack, which is not touched.

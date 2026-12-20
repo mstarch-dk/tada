@@ -4,7 +4,7 @@ title: The two pilot servers
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:14:00Z'
+updated_date: '2026-12-20T09:57:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -45,4 +45,6 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.1: repeat the trial on the sandbox server, with dev/baseline/compare-runtimes.sh and BASELINE_RUNTIME=runsc make baseline-test.
+
+From TASK-12.5: SANDBOX_HOST=ssh://... SANDBOX_IMAGE=... SANDBOX_RUNTIME=runsc go test -tags sandbox ./internal/sandbox/docker runs the contract on the sandbox server. It starts containers in the network of the host and needs alpine and postgres images there. ssh should share one connection (ControlMaster), which makes a call more than twice as fast. Files of a run are kept in memory, so plan memory for them. The provider needs an existing Docker network from which the platform server is reachable.
 <!-- SECTION:NOTES:END -->

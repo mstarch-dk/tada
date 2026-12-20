@@ -9,7 +9,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/` | One directory per binary (`api`, `model-gateway`, `orchestrator-worker` and the `tada` CLI today) |
+| `cmd/` | One directory per binary (`api`, `forwarder`, `model-gateway`, `orchestrator-worker` and the `tada` CLI today) |
 | `internal/` | Go packages shared by the binaries |
 | `proto/` | buf-managed API and runner protocol definitions |
 | `db/` | Postgres schema migrations and sqlc queries |
@@ -68,6 +68,7 @@ make generate-check lint helm-lint supply-chain-due
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
+| `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make supply-chain-due` | nobody did the weekly round of scan and updates for 14 days; see [docs/supply-chain.md](docs/supply-chain.md) |

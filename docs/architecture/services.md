@@ -43,7 +43,7 @@ flowchart TB
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
-  class web,dex,github,integrations,envbuilder,sandbox planned
+  class web,dex,github,integrations,envbuilder planned
 ```
 
 ## What a sandbox can reach
@@ -88,7 +88,7 @@ flowchart TB
   class runner,openhands,agentgw,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
@@ -111,7 +111,7 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 | `agent-runner` | planned | 1 | Prepares the workspace in the sandbox and follows the agent | Run tokens | ADR-0003 |
 | `openhands` | planned | 1 | The agent itself. Adopted | Run tokens | ADR-0003 |
 | `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
-| `forwarder` | planned | 1 | Passes connections from a sandbox to fixed addresses | None | ADR-0005 |
+| `forwarder` | built | 1 | Passes connections from a sandbox to fixed addresses; one for each run. No run uses it yet | None | ADR-0005 |
 | `postgres` | built | 0 | The only database, also for Temporal and Forgejo | – | ADR-0009 |
 | `temporal` | built | 0 | Workflow engine: state, retries, timers, waiting | Database | ADR-0008 |
 | `temporal-schema` | built | 0 | Set-up job: creates the tables of Temporal | Database | Compose |

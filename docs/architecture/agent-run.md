@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Of this, only `model-gateway` is built. [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Of this, `model-gateway` and the sandboxes for Docker are built, but not connected. [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -65,7 +65,8 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 
 ## What to know
 
-- **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker and one for Kubernetes.
+- **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, which is [built](../../internal/sandbox/README.md), and one for Kubernetes, which is planned. A run names the services it needs, and cannot choose an address.
+- **The worker reaches the agent through `SandboxProvider`,** which runs a command in the sandbox: `curl` to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
 - **They end with the run.** Services refuse the tokens of a run that is not active, and the run's Forgejo user is blocked. A check every 5 minutes blocks users that a crash left behind ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
@@ -78,12 +79,14 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | The worker stops or a step is retried | Starting the same run id again attaches to the running agent |
 | The connection is lost | Reading continues from the last stored position |
 | The sandbox is lost | A new attempt in a new sandbox, from the last pushed commit |
+| The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
+| The worker stops and never comes back to a run | A check every few minutes removes sandboxes of runs that are not active or past their lifetime |
 | The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |
 | The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |
 
-**Not decided yet:** how the worker reaches the agent server in its isolated network (ADR-0005), and how a request and its result are matched in `tool_calls` (ADR-0015).
+**Not decided yet:** how a request and its result are matched in `tool_calls` (ADR-0015).
 
 Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).

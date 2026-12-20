@@ -116,6 +116,8 @@ Costs are without VAT. C and D assume one extra server of type CPX32 (4 vCPU, 8 
 
 *Note 2026-12-20, TASK-12.1: the trial [passed](../research/gvisor.md). The OpenHands image and the checks of market-radar work under gVisor, in WSL2; the pilot server must confirm it. The adapter uses `docker exec` in phase 1. At the limit on processes, gVisor ends the whole sandbox, unlike runc.*
 
+*Note 2026-12-20, TASK-12.5: the provider and the forwarder are [built](../../internal/sandbox/README.md), and the network design holds under runc and gVisor in WSL2. Writable directories are kept in memory, so the sandbox server needs memory for the files of a run too. The forwarder uses the normal runtime of Docker, because it is our own code. Service sidecars use gVisor, as decided.*
+
 ## Alternatives considered
 
 - **A, one server with plain Docker:** fails the minimum controls of the threat model. Acceptable only for the fixture repositories.

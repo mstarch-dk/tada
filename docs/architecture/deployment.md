@@ -49,7 +49,7 @@ flowchart LR
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
 - **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
 - Backups of `postgres` go to Hetzner Object Storage.
-- Each run has its own isolated network with its own forwarder, which leads only to fixed addresses.
+- Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
 - **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.
 - A sandbox has no DNS, no route to the internet and no route to another run.
@@ -87,7 +87,7 @@ flowchart TB
   class capp,kapp,cobs service
   class cdeps,kdeps store
   class cbox,kbox sandbox
-  class cbox,kbox planned
+  class kbox planned
 ```
 
 ## Environments side by side
@@ -96,13 +96,13 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Planned, phase 1 | Later |
 | **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
-| **Sandboxes** | Docker, runc | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
+| **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |
 | **Object storage** | `minio` | `minio` | Hetzner Object Storage or MinIO | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana | The same, with Tempo when needed |
 
-No environment has sandboxes yet, so the rows about sandboxes and egress show the plan.
+Sandboxes in compose exist, but only tests start them. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 

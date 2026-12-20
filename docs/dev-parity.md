@@ -9,7 +9,7 @@ A green local run is not proof that something works in production. This document
 | T2 | kind | `make kind-up`, `make kind-test`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. There are no sandboxes, agents in a flow, or GitHub integration yet. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. Sandboxes have a test of their own at T1, but no run uses them yet. There are no agents in a flow and no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -21,8 +21,8 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | tada's services work with real Postgres, Temporal, Forgejo and S3 storage | No | Yes, for the hello path | Yes, for the hello path | Planned |
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
 | Network policies are enforced | No | No | Yes, with a test policy | Planned |
-| Sandbox lifecycle and limits | No | Planned, with Docker containers | Planned, with pods | Planned |
-| **gVisor** runs the workload and isolates it | No | No | No | Planned |
+| Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
+| **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc make sandbox-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
 | **Hetzner load balancers**, public DNS and TLS | No | No | No | Planned |
 | **GitHub rate limits** and GitHub's own behaviour | No | No | No | Planned |
@@ -45,13 +45,15 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | --- | --- |
 | A request leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
 | Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
-| `make mirror-test`: the package mirror refuses a Go module on an unknown host without contacting it, installs the dependencies of the fixtures, and cannot be changed by a run | The same through the forwarder of a real sandbox, and on the pilot servers |
+| `make mirror-test`: the package mirror refuses a Go module on an unknown host without contacting it, installs the dependencies of the fixtures, and cannot be changed by a run | The same on the pilot servers, and from a sandbox with its forwarder. There, only the health page of the mirror is tested |
+| `make sandbox-test` and `make dev-e2e`: from a sandbox only the permitted services answer, and not the internet, DNS, the metadata address, the host or another run. A fork bomb, a full disk and too much memory stay in their sandbox. Nothing is left after a worker was killed | The firewalls of both servers, and the real metadata address of Hetzner, which does not exist here. An attack on the kernel, Docker or gVisor itself |
+| `SSH=1 make sandbox-test`: the same with another Docker daemon, over SSH | The delay and failures of a real network, and the kernel of another machine. The daemon runs in a container on this one |
 | The stack starts from a clean checkout | Upgrades of existing data |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
 | `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
-| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. A [trial by hand](research/gvisor.md) passed under gVisor in WSL2 on 2026-12-20, but no test repeats it |
+| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` uses gVisor only when asked to, and whether an agent works there was shown [by hand](research/gvisor.md) |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
-| *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production. The planned proxy only approximates the allowlist |
+| *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |
 | | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |
 | | **Real model behaviour.** Replayed and scripted answers are always the same; see [below](#real-models) |
 | | **Docker-in-Docker.** It can work here with a privileged container, and still fail in production |

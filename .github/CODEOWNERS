@@ -58,6 +58,9 @@ ruff.toml @mstarch-dk
 /cmd/model-gateway @mstarch-dk
 /internal/modelgateway @mstarch-dk
 /internal/runtoken @mstarch-dk
+/cmd/forwarder @mstarch-dk
+/internal/forwarder @mstarch-dk
+/internal/sandbox @mstarch-dk
 /backlog @mstarch-dk
 /plans @mstarch-dk
 /docs/adr @mstarch-dk

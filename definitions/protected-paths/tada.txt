@@ -11,6 +11,11 @@
 /internal/modelgateway
 /internal/runtoken
 
+# What keeps hostile code in its sandbox, and its only way out
+/cmd/forwarder
+/internal/forwarder
+/internal/sandbox
+
 # Decisions, threats and acceptance criteria
 /backlog
 /plans

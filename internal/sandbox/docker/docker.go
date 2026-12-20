@@ -1,0 +1,471 @@
+// Package docker runs sandboxes as Docker containers, on this machine or over
+// SSH on another one (ADR-0005). See ../README.md for how it isolates them.
+//
+// It uses the docker command, and for another machine also ssh, so both must
+// be installed where it runs.
+package docker
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"tada/internal/sandbox"
+)
+
+const (
+	labelNamespace = "tada.sandbox.namespace"
+	labelID        = "tada.sandbox.id"
+	labelExpires   = "tada.sandbox.expires" // seconds since 1970
+)
+
+// Config is decided by tada and not by a run.
+type Config struct {
+	// Host is the Docker daemon, such as ssh://tada@10.0.0.3. Empty means that
+	// of this machine. For SSH, the configuration of ssh decides about keys and
+	// known hosts; connections that are kept open make every call faster.
+	Host string
+	// Namespace separates the sandboxes of environments that share a daemon.
+	// List, and so Sweep, sees only those of its own.
+	Namespace string
+	// Runtime is the Docker runtime of every sandbox and sidecar, such as
+	// runsc. There is no default and no fallback.
+	Runtime string
+	// RequireGVisor refuses a runtime that is not gVisor, whatever its name.
+	RequireGVisor bool
+	// Image has the command forwarder: the image of tada's services.
+	Image string
+	// Network is an existing Docker network from which the addresses in
+	// Services can be reached. Only the forwarders join it, never a sandbox.
+	Network string
+	// Services are what a sandbox may reach, by the name that it uses.
+	Services map[string]Service
+}
+
+// Service is a permitted way out of a sandbox.
+type Service struct {
+	Port   int    // in the sandbox; each service needs another one
+	Target string // host:port, as the forwarder reaches it
+}
+
+// Provider implements sandbox.Provider.
+type Provider struct {
+	config Config
+	env    []string // of the docker command
+}
+
+var _ sandbox.Provider = (*Provider)(nil)
+
+// New checks the configuration and the daemon. It fails if the runtime is
+// missing, if gVisor is required and the runtime is something else, or if the
+// daemon would ignore a limit.
+func New(ctx context.Context, config Config) (*Provider, error) {
+	if err := config.check(); err != nil {
+		return nil, fmt.Errorf("sandboxes with Docker: %w", err)
+	}
+	p := &Provider{config: config}
+	// Not the whole environment: the credentials of the worker are none of
+	// docker's business.
+	for _, name := range []string{"PATH", "HOME", "SSH_AUTH_SOCK", "DOCKER_CONFIG", "DOCKER_HOST"} {
+		if value := os.Getenv(name); value != "" && (name != "DOCKER_HOST" || config.Host == "") {
+			p.env = append(p.env, name+"="+value)
+		}
+	}
+	if config.Host != "" {
+		p.env = append(p.env, "DOCKER_HOST="+config.Host)
+	}
+
+	out, err := p.docker(ctx, nil, "info", "--format", "{{json .}}")
+	if err != nil {
+		return nil, err
+	}
+	var info struct {
+		Runtimes                                       map[string]any
+		MemoryLimit, SwapLimit, CPUCfsQuota, PidsLimit bool
+	}
+	if err := json.Unmarshal([]byte(out), &info); err != nil {
+		return nil, fmt.Errorf("docker info: %w", err)
+	}
+	if _, ok := info.Runtimes[config.Runtime]; !ok {
+		return nil, fmt.Errorf("docker has no runtime %q", config.Runtime)
+	}
+	// Docker only warns about a limit that the kernel does not support.
+	if !info.MemoryLimit || !info.SwapLimit || !info.CPUCfsQuota || !info.PidsLimit {
+		return nil, errors.New("docker cannot limit memory, swap, CPU and processes on this machine")
+	}
+	if config.RequireGVisor {
+		// The name of a runtime proves nothing, so ask its kernel.
+		kernel, err := p.docker(ctx, nil, "run", "--rm", "--runtime", config.Runtime, "--network", "none", "--read-only", "--cap-drop", "ALL",
+			"--label", labelNamespace+"="+config.Namespace, "--entrypoint", "forwarder", config.Image, "-kernel")
+		if err != nil {
+			return nil, err
+		}
+		if !strings.Contains(strings.ToLower(kernel), "gvisor") {
+			return nil, fmt.Errorf("gVisor is required, but the runtime %q is not gVisor", config.Runtime)
+		}
+	}
+	return p, nil
+}
+
+func (c Config) check() error {
+	if err := sandbox.CheckName(c.Namespace); err != nil {
+		return fmt.Errorf("namespace: %w", err)
+	}
+	if c.Runtime == "" || c.Image == "" || c.Network == "" {
+		return errors.New("runtime, image and network are required")
+	}
+	names := map[int]string{}
+	for name, service := range c.Services {
+		if err := sandbox.CheckName(name); err != nil {
+			return err
+		}
+		if _, _, err := net.SplitHostPort(service.Target); err != nil {
+			return fmt.Errorf("service %s: %w", name, err)
+		}
+		// The forwarder has one address, so only the port tells services apart.
+		if other := names[service.Port]; other != "" || service.Port < 1024 || service.Port > 65535 {
+			return fmt.Errorf("service %s: port %d is used twice or not between 1024 and 65535", name, service.Port)
+		}
+		names[service.Port] = name
+	}
+	return nil
+}
+
+// Create implements sandbox.Provider.
+func (p *Provider) Create(ctx context.Context, id string, spec sandbox.Spec) (err error) {
+	if err := errors.Join(sandbox.CheckID(id), spec.Check()); err != nil {
+		return err
+	}
+	services := slices.Clone(spec.Services)
+	if spec.PullPackages {
+		services = append(services, sandbox.PackageMirror)
+	}
+	for _, name := range services {
+		if _, ok := p.config.Services[name]; !ok {
+			return fmt.Errorf("the service %q is not configured", name)
+		}
+	}
+	labels := []string{
+		"--label", labelNamespace + "=" + p.config.Namespace, "--label", labelID + "=" + id,
+		"--label", labelExpires + "=" + strconv.FormatInt(time.Now().Add(spec.Lifetime).Unix(), 10),
+	}
+
+	// The network comes first, because Docker makes only one with a name: of
+	// two calls for the same id, one ends here and touches nothing.
+	if _, err := p.docker(ctx, nil, slices.Concat([]string{"network", "create"}, labels, networkArgs, []string{p.name(id, "net")})...); err != nil {
+		if all, listErr := p.List(ctx); listErr == nil && slices.ContainsFunc(all, func(i sandbox.Info) bool { return i.ID == id }) {
+			return fmt.Errorf("%s: %w", id, sandbox.ErrExists)
+		}
+		return err
+	}
+	defer func() {
+		if err != nil {
+			// Also when the caller gave up.
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer cancel()
+			err = errors.Join(err, p.Remove(ctx, id))
+		}
+	}()
+
+	var hosts []string
+	if len(services) > 0 {
+		forwarder := p.name(id, "forwarder")
+		if _, err := p.docker(ctx, nil, slices.Concat([]string{"run", "--detach", "--name", forwarder}, labels, p.forwarderArgs(id, spec.Lifetime, services))...); err != nil {
+			return err
+		}
+		address, err := p.address(ctx, id, forwarder)
+		if err != nil {
+			return err
+		}
+		for _, name := range services {
+			hosts = append(hosts, name+":"+address)
+		}
+	}
+	for _, sidecar := range spec.Sidecars {
+		name := p.name(id, "sidecar-"+sidecar.Name)
+		if err := p.start(ctx, id, name, labels, sidecar.Container, nil); err != nil {
+			return fmt.Errorf("sidecar %s: %w", sidecar.Name, err)
+		}
+		address, err := p.address(ctx, id, name)
+		if err != nil {
+			return fmt.Errorf("sidecar %s: %w", sidecar.Name, err)
+		}
+		hosts = append(hosts, sidecar.Name+":"+address)
+	}
+	return p.start(ctx, id, p.name(id, "sandbox"), labels, spec.Container, hosts)
+}
+
+// networkArgs: "internal" alone has no route out, but the host still has an
+// address in the network. With "isolated" it has none (ADR-0005).
+var networkArgs = []string{
+	"--internal", "--ipv6=false",
+	"--opt", "com.docker.network.bridge.gateway_mode_ipv4=isolated",
+	"--opt", "com.docker.network.bridge.gateway_mode_ipv6=isolated",
+}
+
+// hardening is the same for every container. A log on the disk of the host has
+// a limit too.
+var hardening = []string{
+	"--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--restart", "no", "--no-healthcheck",
+	"--log-driver", "local", "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
+}
+
+// forwarderArgs: the forwarder is tada's own code, so it uses the normal
+// runtime of Docker. Under gVisor it could not use Docker's names.
+func (p *Provider) forwarderArgs(id string, lifetime time.Duration, services []string) []string {
+	args := slices.Concat(hardening, []string{
+		"--network", p.name(id, "net"), "--network", p.config.Network,
+		"--user", "65532:65532", "--cpus", "1", "--memory", "128m", "--memory-swap", "128m", "--pids-limit", "256",
+		"--entrypoint", "forwarder", p.config.Image, "-lifetime", lifetime.String(),
+	})
+	for _, name := range services {
+		service := p.config.Services[name]
+		args = append(args, fmt.Sprintf("%d=%s", service.Port, service.Target))
+	}
+	return args
+}
+
+// containerArgs are those of a sandbox or a sidecar. The variables are not
+// among them, because others can read the arguments of a command.
+func (p *Provider) containerArgs(id string, c sandbox.Container, hosts []string) []string {
+	user := strconv.Itoa(c.User)
+	// A tmpfs is the only kind of directory with a limit that works on every
+	// file system of the host. Its files count as memory, so the limit on
+	// memory grows with them.
+	memory := c.Limits.Memory
+	var writable []string
+	for _, dir := range c.Writable {
+		memory += dir.Size
+		writable = append(writable, "--tmpfs", fmt.Sprintf("%s:rw,exec,nosuid,nodev,size=%d,mode=0700,uid=%s,gid=%s", dir.Path, dir.Size, user, user))
+	}
+	limit := strconv.FormatInt(memory, 10)
+	args := slices.Concat(hardening, writable, []string{
+		"--runtime", p.config.Runtime, "--user", user + ":" + user,
+		"--cpus", strconv.FormatFloat(c.Limits.CPU, 'f', 2, 64), "--memory", limit, "--memory-swap", limit, "--pids-limit", strconv.Itoa(c.Limits.Processes),
+		// No name server: what a sandbox may reach is in its /etc/hosts.
+		"--network", p.name(id, "net"), "--hostname", "sandbox", "--dns", "0.0.0.0", "--dns-search", ".",
+		"--env-file", "/dev/stdin",
+	})
+	for _, host := range hosts {
+		args = append(args, "--add-host", host)
+	}
+	if len(c.Command) == 0 {
+		return append(args, c.Image)
+	}
+	return slices.Concat(args, []string{"--entrypoint", c.Command[0], c.Image}, c.Command[1:])
+}
+
+func (p *Provider) start(ctx context.Context, id, name string, labels []string, c sandbox.Container, hosts []string) error {
+	var env strings.Builder
+	for key, value := range c.Env {
+		fmt.Fprintf(&env, "%s=%s\n", key, value)
+	}
+	if _, err := p.docker(ctx, strings.NewReader(env.String()), slices.Concat([]string{"create", "--name", name}, labels, p.containerArgs(id, c, hosts))...); err != nil {
+		return err
+	}
+	// A volume in the image would be a directory on the disk of the host,
+	// writable and without a limit.
+	mounts, err := p.docker(ctx, nil, "inspect", "--format", "{{range .Mounts}}{{.Destination}} {{end}}", name)
+	if err != nil {
+		return err
+	}
+	if mounts != "" {
+		return fmt.Errorf("the image %s declares volumes; make them writable directories with a size: %s", c.Image, mounts)
+	}
+	_, err = p.docker(ctx, nil, "start", name)
+	return err
+}
+
+// address of a container in the network of the sandbox.
+func (p *Provider) address(ctx context.Context, id, name string) (string, error) {
+	address, err := p.docker(ctx, nil, "inspect", "--format", `{{(index .NetworkSettings.Networks "`+p.name(id, "net")+`").IPAddress}}`, name)
+	if err == nil && net.ParseIP(address) == nil {
+		err = fmt.Errorf("%s ended when it started", name)
+	}
+	return address, err
+}
+
+// Exec implements sandbox.Provider.
+func (p *Provider) Exec(ctx context.Context, id string, command sandbox.Command) (int, error) {
+	if err := sandbox.CheckID(id); err != nil {
+		return 0, err
+	}
+	if len(command.Args) == 0 {
+		return 0, errors.New("no command")
+	}
+	args := []string{"exec"}
+	if command.Stdin != nil {
+		args = append(args, "--interactive")
+	}
+	cmd := p.command(ctx, slices.Concat(args, []string{p.name(id, "sandbox")}, command.Args)...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = command.Stdin, command.Stdout, command.Stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return 0, nil
+	case ctx.Err() != nil:
+		return 0, ctx.Err()
+	case !errors.As(err, &exit) || exit.ExitCode() < 0:
+		return 0, fmt.Errorf("docker exec: %w", err)
+	}
+	// The code of docker looks like that of the command, so ask whether the
+	// sandbox still runs. Docker needs a moment to notice that gVisor ended;
+	// exec gives 128 then.
+	for attempt := 0; ; attempt++ {
+		state, err := p.State(ctx, id)
+		switch {
+		case err != nil:
+			return 0, err
+		case !state.Running:
+			return 0, fmt.Errorf("%w: %s, exit code %d", sandbox.ErrStopped, state.Reason, state.ExitCode)
+		case exit.ExitCode() != 128 || attempt == 4:
+			return exit.ExitCode(), nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// State implements sandbox.Provider.
+func (p *Provider) State(ctx context.Context, id string) (sandbox.State, error) {
+	if err := sandbox.CheckID(id); err != nil {
+		return sandbox.State{}, err
+	}
+	out, err := p.docker(ctx, nil, append([]string{"ps", "--all", "--no-trunc", "--quiet", "--filter", "name=^" + strings.ReplaceAll(p.name(id, "sandbox"), ".", `\.`) + "$"}, p.filter("")...)...)
+	if err != nil {
+		return sandbox.State{}, err
+	}
+	if out == "" {
+		return sandbox.State{}, fmt.Errorf("%s: %w", id, sandbox.ErrNotFound)
+	}
+	out, err = p.docker(ctx, nil, "inspect", "--format", "{{json .State}}", out)
+	if err != nil {
+		return sandbox.State{}, err
+	}
+	var state struct {
+		Status    string
+		OOMKilled bool
+		ExitCode  int
+	}
+	if err := json.Unmarshal([]byte(out), &state); err != nil {
+		return sandbox.State{}, fmt.Errorf("docker inspect: %w", err)
+	}
+	if state.Status == "running" {
+		return sandbox.State{Running: true}, nil
+	}
+	reason := sandbox.Exited
+	switch {
+	case state.OOMKilled && state.ExitCode == 137:
+		reason = sandbox.OutOfMemory
+	case p.config.RequireGVisor && state.ExitCode == 2:
+		reason = sandbox.TooManyProcesses
+	}
+	return sandbox.State{ExitCode: state.ExitCode, Reason: reason}, nil
+}
+
+// Remove implements sandbox.Provider.
+func (p *Provider) Remove(ctx context.Context, id string) error {
+	if err := sandbox.CheckID(id); err != nil {
+		return err
+	}
+	var failed error
+	for range 5 {
+		containers, err := p.docker(ctx, nil, append([]string{"ps", "--all", "--quiet"}, p.filter(id)...)...)
+		if err != nil {
+			return err
+		}
+		networks, err := p.docker(ctx, nil, append([]string{"network", "ls", "--quiet"}, p.filter(id)...)...)
+		if err != nil {
+			return err
+		}
+		if containers == "" && networks == "" {
+			return nil
+		}
+		failed = nil
+		if containers != "" {
+			_, err := p.docker(ctx, nil, append([]string{"rm", "--force", "--volumes"}, strings.Fields(containers)...)...)
+			failed = errors.Join(failed, err)
+		}
+		if networks != "" {
+			_, err := p.docker(ctx, nil, append([]string{"network", "rm"}, strings.Fields(networks)...)...)
+			failed = errors.Join(failed, err)
+		}
+		if failed == nil {
+			return nil
+		}
+		// Something else removes it too, or Docker is still creating a part.
+		select {
+		case <-ctx.Done():
+			return errors.Join(ctx.Err(), failed)
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	return failed
+}
+
+// List implements sandbox.Provider.
+func (p *Provider) List(ctx context.Context) ([]sandbox.Info, error) {
+	format := []string{"--format", `{{.Label "` + labelID + `"}} {{.Label "` + labelExpires + `"}}`}
+	containers, err := p.docker(ctx, nil, slices.Concat([]string{"ps", "--all"}, p.filter(""), format)...)
+	if err != nil {
+		return nil, err
+	}
+	networks, err := p.docker(ctx, nil, slices.Concat([]string{"network", "ls"}, p.filter(""), format)...)
+	if err != nil {
+		return nil, err
+	}
+	var all []sandbox.Info
+	for line := range strings.Lines(containers + "\n" + networks) {
+		id, expires, _ := strings.Cut(strings.TrimSpace(line), " ")
+		// The check of the runtime in New has no id.
+		if id == "" || slices.ContainsFunc(all, func(i sandbox.Info) bool { return i.ID == id }) {
+			continue
+		}
+		seconds, _ := strconv.ParseInt(expires, 10, 64)
+		all = append(all, sandbox.Info{ID: id, Expires: time.Unix(seconds, 0)})
+	}
+	slices.SortFunc(all, func(a, b sandbox.Info) int { return cmp.Compare(a.ID, b.ID) })
+	return all, nil
+}
+
+// filter selects what this provider made, for one sandbox or for all.
+func (p *Provider) filter(id string) []string {
+	args := []string{"--filter", "label=" + labelNamespace + "=" + p.config.Namespace}
+	if id != "" {
+		args = append(args, "--filter", "label="+labelID+"="+id)
+	}
+	return args
+}
+
+// name of a part of a sandbox. Neither a namespace nor an id has a dot.
+func (p *Provider) name(id, part string) string {
+	return strings.Join([]string{"tada", p.config.Namespace, id, part}, ".")
+}
+
+func (p *Provider) command(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Env = p.env
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
+func (p *Provider) docker(ctx context.Context, stdin io.Reader, args ...string) (string, error) {
+	var stdout, stderr bytes.Buffer
+	cmd := p.command(ctx, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("docker %s: %w: %s", args[0], cmp.Or(ctx.Err(), err), strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}

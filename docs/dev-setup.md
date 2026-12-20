@@ -188,7 +188,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. A third starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 `make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
@@ -215,6 +215,12 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 - **Remove everything that it keeps:** remove the container and the volume `tada_package-mirror-data`.
 
 `make mirror-test` checks it in about a minute, with a mirror of its own, so the stack need not run. It needs the internet, because it uses the real registries. `SANDBOX_RUNTIME=runsc make mirror-test` does the same from sandboxes under gVisor.
+
+### Sandboxes
+
+`make sandbox-test` tests the isolated places in which agents will run, in about 3 minutes, with containers of its own. It needs the internet. It tries a fork bomb, a full disk and too much memory, always within limits that it has checked first. `SANDBOX_RUNTIME=runsc` uses [gVisor](#gvisor), and `SSH=1` a second Docker daemon over SSH, in a privileged container. Your own keys and SSH configuration are not used. How it works is in [internal/sandbox](../internal/sandbox/README.md).
+
+If a test is killed, its containers can stay. Their names start with `tada.t`, for example `tada.tk4slzs3o.runtime.sandbox`.
 
 ### Telemetry
 
