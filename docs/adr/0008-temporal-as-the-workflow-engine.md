@@ -29,7 +29,7 @@ These rules come with it, because a workflow's history is limited in size:
 - The hello path already uses it: `make test` replays a recorded history, and the end-to-end tests run a workflow against a real server.
 - Workflow code must be deterministic. This is a rule that every developer must learn, and a careless change can break running workflows.
 - Temporal is one more service to operate, with its own databases and upgrades.
-- Temporal accepts every caller today, so access to it must be closed before real use (threat T24, TASK-4).
+- Temporal accepts every caller today, so access to it must be closed before real use (threat T24, TASK-4). *Note 2026-12-20: it now refuses callers without a [client certificate](../runbooks/change-temporal-certificates.md).*
 - Generic pipelines, defined in YAML, will be interpreted by one workflow. Changing this interpreter is the riskiest kind of change under rule 4.
 
 ## Alternatives considered

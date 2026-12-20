@@ -18,6 +18,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
+	"tada/internal/temporalclient"
 )
 
 func main() {
@@ -26,7 +27,7 @@ func main() {
 	}
 }
 
-// run reads TEMPORAL_ADDRESS, DATABASE_URL and the settings of the login, and
+// run reads the settings of Temporal, the database and the login, and
 // serves on LISTEN, or port 8080, until it is told to stop.
 func run() error {
 	// First, so that a wrong setting is noticed before anything else.
@@ -46,7 +47,7 @@ func run() error {
 	}
 	defer pool.Close()
 	// Lazy: without Temporal no run starts, but logging in still works.
-	temporal, err := client.NewLazyClient(client.Options{HostPort: os.Getenv("TEMPORAL_ADDRESS")})
+	temporal, err := temporalclient.NewLazy()
 	if err != nil {
 		return err
 	}

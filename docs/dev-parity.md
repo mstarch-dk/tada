@@ -6,7 +6,7 @@ A green local run is not proof that something works in production. This document
 | --- | --- | --- | --- |
 | T0 | `go test` | `make test` | exists |
 | T1 | Docker Compose | `make dev-up`, `make dev-e2e` | exists |
-| T2 | kind | `make kind-up`, `make kind-test`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
+| T2 | kind | `make kind-up`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
 So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. Sandboxes have a test of their own at T1, but no run uses them yet. There are no agents in a flow and no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
@@ -20,7 +20,8 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | Workflow logic, and replay of a recorded history | Yes | No: it runs workflows, but does not replay old ones | No: as T1 | No: as T1 |
 | tada's services work with real Postgres, Temporal, Forgejo and S3 storage | No | Yes, for the hello path | Yes, for the hello path | Planned |
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
-| Network policies are enforced | No | No | Yes, with a test policy | Planned |
+| Network policies are enforced | No | No | Yes | Planned |
+| Temporal refuses callers without a certificate, and each service has only its own rights in object storage and Forgejo | No | Yes | Yes | Planned |
 | Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
 | **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
@@ -61,13 +62,26 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | | **Real model behaviour.** Replayed and scripted answers are always the same; see [below](#real-models) |
 | | **Docker-in-Docker.** It can work here with a privileged container, and still fail in production |
 
+### What compose does not enforce between services
+
+The sandbox is kept away from these services in compose too, by its own network and forwarder. But between the services themselves, compose is open:
+
+| In a cluster | In compose |
+| --- | --- |
+| Network policies deny every connection that is not on the [list](architecture/services.md#allowed-connections), in both directions | **All services share one network and reach each other,** every port, and the internet. A connection that is missing from the list works in compose and fails in kind |
+| A service sees only its own Secrets | tada's services mount the whole checkout at `/src`, with the certificates of all services, the key for run tokens and `dev/.env.forgejo`. `model-gateway` could read them |
+| Nothing is published on the host | Every port is published on `127.0.0.1`, so each process on the machine reaches Postgres, MinIO and Forgejo, with passwords that are in this repository |
+| Containers run without root, with a read-only file system | tada's services run as root in a development image |
+
+What compose does enforce, because the service itself does it: Temporal refuses a caller without a certificate, and MinIO and Forgejo refuse what the credentials of a service do not allow. The pilot servers run Docker too, so there these are what protects Temporal, together with the separate server for sandboxes. The first two rows must not be copied to them (TASK-12.15).
+
 ## T2: kind
 
 | Proven | Not proven |
 | --- | --- |
 | The charts that staging and prod will use install with `values-kind.yaml`, and every backing service answers in the cluster | The values for staging and prod. `make helm-lint` only checks that they render |
 | The hello path works with the production image, as non-root with a read-only file system | An install without the seed: `make kind-app` migrates and creates a Secret from the host |
-| Cilium enforces an egress policy on the sandbox node: one pod is allowed, another pod and an external address are blocked | That tada's own policies are right. None exist yet, so every pod can reach every other |
+| `make kind-policies`: a pod in the place of a sandbox, on the sandbox node, reaches no port of any service, nor the Kubernetes API, a node or the internet. Each service reaches only what is on the list. Temporal refuses a caller without a certificate on each of its ports | The policies of real sandbox pods, which will need a way to `model-gateway` and `forgejo` (TASK-12.6). Filtering by host name: `model-gateway` may reach every public address on port 443 |
 | A pod with the right selector and toleration runs on the tainted sandbox node | **gVisor.** It is not installed; pods use runc. Why is in [dev-setup.md](dev-setup.md#gvisor). A workload that passes here may fail under gVisor, or be slower |
 | *Planned:* lifecycle, limits and cleanup of sandbox pods, service sidecars, node drain during a run | **Hetzner volumes** (`hcloud-volumes`): attaching to another server when a pod moves, resizing, limits on size and number, speed. kind uses a directory on the node and does not enforce sizes |
 | | **Hetzner Object Storage.** MinIO accepts the same S3 calls that tada makes, but that says nothing about the differences in features, consistency, limits and speed |

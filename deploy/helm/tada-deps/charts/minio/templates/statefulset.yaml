@@ -29,6 +29,11 @@ spec:
             - name: MINIO_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ .Values.secretName }}, key: password}
+            # The users of the services, whose rights are in buckets.sh.
+            - name: ORCHESTRATOR_WORKER_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.userSecretPrefix }}orchestrator-worker, key: password}}
+            - name: MODEL_GATEWAY_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.userSecretPrefix }}model-gateway, key: password}}
             # For the mc client in buckets.sh.
             - {name: MC_HOST_local, value: "http://$(MINIO_ROOT_USER):$(MINIO_ROOT_PASSWORD)@127.0.0.1:9000"}
             - {name: MC_CONFIG_DIR, value: /tmp/mc}

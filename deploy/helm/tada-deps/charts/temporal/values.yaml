@@ -11,5 +11,12 @@ database:
   user: temporal
   secretName: postgres-credentials # key: the name of the user
 
+# Secrets with the keys ca.crt, tls.crt and tls.key, from deploy/temporal-certs.sh:
+# one for the server, one for the UI and one for the Job that makes the
+# namespace. Their names are this prefix with temporal, temporal-ui and
+# temporal-namespace. Temporal refuses every caller without such a certificate.
+certificateSecretPrefix: temporal-certificate-
+certificatesVersion: "" # changes when the certificates do, which gives new pods; empty: no restart
+
 resources:
   requests: {cpu: 100m, memory: 256Mi}

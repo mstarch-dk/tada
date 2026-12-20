@@ -6,8 +6,8 @@ values-staging.yaml    placeholder
 values-prod.yaml       placeholder
 lint.sh                behind `make helm-lint`
 tada-deps/             the backing services, installed as one release
-  values.yaml          what is enabled, and the names of databases
-  templates/           Secrets for local development
+  values.yaml          what is enabled, the names of databases, and who may connect to whom
+  templates/           network policies, and Secrets for local development
   charts/
     postgres/          Postgres with pgvector, and a Job that creates databases
     temporal/          server, schema, default namespace, UI
@@ -20,6 +20,7 @@ tada/                  tada's own services: api, model-gateway and orchestrator-
 make helm-lint        # lint every chart, with the values of every environment
 make kind-deps        # install tada-deps in the kind cluster
 make kind-deps-check  # use every service from a pod in the cluster
+make kind-policies    # check what a sandbox and each service can reach
 make kind-app         # install tada, after seeding and migrating
 ```
 
@@ -31,6 +32,8 @@ make kind-app         # install tada, after seeding and migrating
 - **Values files are per environment, not per chart.** `tada-deps` and `tada` get the same files. Helm ignores keys that a chart does not know.
 - **Defaults belong in the `values.yaml` of a chart.** An environment file only has what differs.
 - **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
+- **Nothing connects unless it is listed.** `network` in `tada-deps/values.yaml` has the connections of both charts, and everything else is denied. A new service or connection needs a line there and in [services.md](../../docs/architecture/services.md#allowed-connections).
+- **Each service has its own Secrets,** named after it: `object-storage-<service>` and `temporal-certificate-<service>`.
 - **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own image is set at install time, and the chart refuses one without a digest. See [docs/supply-chain.md](../../docs/supply-chain.md).
 - **Scripts in `files/` are shared with compose,** which mounts them from here.
 
@@ -40,4 +43,4 @@ make kind-app         # install tada, after seeding and migrating
 
 ## Limits
 
-Postgres, Temporal, Forgejo and MinIO each run as one instance, and there are no backups or network policies yet. Temporal cannot be scaled by raising `replicas`; `charts/temporal/templates/server.yaml` says why.
+Postgres, Temporal, Forgejo and MinIO each run as one instance, and there are no backups yet. Temporal cannot be scaled by raising `replicas`; `charts/temporal/templates/server.yaml` says why.

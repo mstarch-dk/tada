@@ -1,0 +1,68 @@
+# From network in values.yaml. A pod that the list does not name, such as a
+# sandbox, gets only the first policy: nothing in and nothing out, not even DNS.
+# Kubernetes always lets a node reach its own pods, for probes and port forwards.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- $clients := dict }}{{/* server: the clients it accepts, by port */}}
+{{- range $client, $servers := .Values.network.connections }}
+{{- range $server, $port := $servers }}
+{{- $_ := set $clients $server (append (get $clients $server | default list) (dict "name" $client "port" $port)) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $client }}-out
+spec:
+  podSelector: {matchLabels: {app: {{ $client }}}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- range $server, $port := $servers }}
+    - to: [{podSelector: {matchLabels: {app: {{ $server }}}}}]
+      ports: [{protocol: TCP, port: {{ $port }}}]
+    {{- end }}
+{{- end }}
+{{- range $server, $from := $clients }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $server }}-in
+spec:
+  podSelector: {matchLabels: {app: {{ $server }}}}
+  policyTypes: [Ingress]
+  ingress:
+    {{- range $from }}
+    - from: [{podSelector: {matchLabels: {app: {{ .name }}}}}]
+      ports: [{protocol: TCP, port: {{ .port }}}]
+    {{- end }}
+{{- end }}
+{{- range $client, $allowed := .Values.network.outside }}
+{{- if $allowed }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $client }}-outside
+spec:
+  podSelector: {matchLabels: {app: {{ $client }}}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            # Private, shared and link-local addresses, where the cluster and the
+            # metadata service of the provider are.
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports: [{protocol: TCP, port: 443}]
+{{- end }}
+{{- end }}

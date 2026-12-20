@@ -23,12 +23,13 @@ stop() {
 trap stop EXIT
 
 go build -o "$dir/" ./cmd/api ./cmd/tada
+dev/temporal-certs.sh # api does not start without one
 image=$(sed -n 's/^ *image: *\(ghcr.io\/dexidp\/dex[^ ]*\).*/\1/p' dev/compose/compose.yaml)
 dex=$(docker run --detach --publish 127.0.0.1:5557:5556 --env-file "$settings" \
   --volume "$PWD/dev/auth/github.yaml:/etc/dex/github.yaml:ro" "$image" dex serve /etc/dex/github.yaml)
 AUTH=oidc OIDC_ISSUER=http://localhost:5557/dex OIDC_URL=http://localhost:5557/dex \
   OIDC_CLIENT_ID=tada OIDC_CLIENT_SECRET=tada-dev FIRST_ADMIN=github:$(setting GITHUB_USER_ID) \
-  LISTEN=127.0.0.1:8086 TEMPORAL_ADDRESS=localhost:1 "$dir/api" 2>"$dir/api.log" &
+  LISTEN=127.0.0.1:8086 TEMPORAL_ADDRESS=localhost:1 TEMPORAL_TLS=dev/.temporal-tls/api "$dir/api" 2>"$dir/api.log" &
 api=$!
 export TADA_API=http://127.0.0.1:8086 XDG_CONFIG_HOME=$dir/home # not your own sessions
 for url in "$TADA_API/healthz" http://localhost:5557/dex/healthz; do

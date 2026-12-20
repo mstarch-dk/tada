@@ -10,7 +10,8 @@ CLUSTER=tada          # also the name in cluster.yaml
 CONTEXT=kind-$CLUSTER # always passed, so another current context is never used
 REGISTRY=tada-registry
 REGISTRY_PORT=5001 # from dev/doctor/ports.go
-DEPS_NAMESPACE=tada # the backing services and tada's own
+# The backing services and tada's own. Set another one for a trial next to them.
+DEPS_NAMESPACE=${DEPS_NAMESPACE:-tada}
 FORGEJO_ENV_FILE=dev/.env.forgejo-kind # tokens, like dev/.env.forgejo for compose
 
 die() {
@@ -19,6 +20,13 @@ die() {
 }
 
 kubectl() { "$KUBECTL" --context "$CONTEXT" "$@"; }
+
+# certificates_version : changes when a certificate for Temporal does. Pods get it
+# as an annotation, because not all of them read a new file.
+certificates_version() {
+  kubectl --namespace "$DEPS_NAMESPACE" get secret --selector tada/certificate=temporal \
+    --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}'
+}
 
 cluster_exists() {
   local clusters

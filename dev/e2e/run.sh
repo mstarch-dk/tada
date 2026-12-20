@@ -15,7 +15,10 @@ export MODEL_GATEWAY_URL=${MODEL_GATEWAY_URL:-http://localhost:8081}
 export RUN_TOKEN_KEY=${RUN_TOKEN_KEY:-$PWD/dev/.run-token/private.pem}
 export DATABASE_URL=${DATABASE_URL:-postgres://tada:tada@localhost:5432/tada?sslmode=disable}
 export S3_ENDPOINT=${S3_ENDPOINT:-http://localhost:9000}
+# The administrator. The services have users of their own.
 export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-minio}
+export TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-localhost:7233}
+export TEMPORAL_CERTIFICATES=${TEMPORAL_CERTIFICATES:-$PWD/dev/.temporal-tls}
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 
 # As an administrator on the server does it: without api and without a login.

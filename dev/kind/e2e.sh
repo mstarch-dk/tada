@@ -15,13 +15,14 @@ api=$(forward api 8080)
 gateway=$(forward model-gateway 8080)
 postgres=$(forward postgres 5432)
 minio=$(forward minio 9000)
+temporal=$(forward temporal 7233)
 forgejo=$(forward forgejo 3000)
 standin=$(forward github-standin 3000)
 
 API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
   DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
   STOP_ALL_RUNS="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker stop-all-runs" \
-  FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
+  TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
 
 SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localhost:$standin \
   SEED_ENV_FILE=$PWD/../../$FORGEJO_ENV_FILE ../seed/protected-paths-test.sh

@@ -1,9 +1,12 @@
 # A maintained fork: MinIO no longer publishes images of its community edition.
 image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
 
-# Secret with the keys user and password. The password may not contain
-# characters that have a meaning in a URL.
+# The administrator, which no service uses: a Secret with the keys user and
+# password. The password may not contain characters that have a meaning in a URL.
 secretName: minio-credentials
+# One Secret for each service, with the same keys: this prefix and the name of
+# the service, which is also the user.
+userSecretPrefix: object-storage-
 
 persistence:
   size: 10Gi
