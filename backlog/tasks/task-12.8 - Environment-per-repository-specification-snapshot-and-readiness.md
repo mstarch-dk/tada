@@ -1,11 +1,11 @@
 ---
 id: TASK-12.8
 title: 'Environment per repository: specification, snapshot and readiness'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T10:40:00Z'
+updated_date: '2026-12-20T13:15:00Z'
 labels:
   - phase-1
   - environment
@@ -31,11 +31,11 @@ An agent without working tests guesses. Building the environment inside each run
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A specification per repository says the image, the commands for build, tests and lint, the services and the fixed date
-- [ ] #2 A snapshot is built only from reviewed code on the default branch, by a job without secrets, and its hash is in the manifest
-- [ ] #3 Caches are read-only in a run, shown by a test
-- [ ] #4 A readiness report says whether the repository builds and tests without help, how long it takes, which tests fail or are flaky, whether AGENTS.md exists, and which secrets its CI can reach; a secret that is found blocks the repository
-- [ ] #5 market-radar and each fixture repository have a specification and a report
+- [x] #1 A specification per repository says the image, the commands for build, tests and lint, the services and the fixed date
+- [x] #2 A snapshot is built only from reviewed code on the default branch, by a job without secrets, and its hash is in the manifest
+- [x] #3 Caches are read-only in a run, shown by a test
+- [x] #4 A readiness report says whether the repository builds and tests without help, how long it takes, which tests fail or are flaky, whether AGENTS.md exists, and which secrets its CI can reach; a secret that is found blocks the repository
+- [x] #5 market-radar and each fixture repository have a specification and a report
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -55,4 +55,16 @@ An agent without working tests guesses. Building the environment inside each run
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.5: writable directories of a sandbox start empty and hide what the image has there, so the checkout must be copied in when a run starts. Images that declare a volume are refused unless it is a writable directory. Services of a repository are sandbox.Sidecar.
+
+Evidence (2026-12-20). 1: definitions/environments, TestSpecifications. 2: TestSnapshot (a commit outside the default branch is refused, canaries of the job are not visible, only the mirror answers) and TestEnvironment in dev/agentrun (a fake agent works in a snapshot, and run_manifests has its hash). 3: TestCachesAreReadOnly. 4: TestReadiness, with planted secrets that block. 5: docs/readiness.
+
+market-radar: its tests are heavy and were not repeated, as the user asked. Its report is put together by hand from a trial of two rounds with runc, before a correction to the fixed date; flaky tests are judged from these two rounds only, and no complete run has confirmed the correction. A run under gVisor was stopped and its results are lost. From now on a report of market-radar runs everything once.
+
+Limits: only public GitHub repositories can be cloned. That the branch protection of GitHub asks for a review is not checked; "reviewed" means "on the default branch". No workflow builds or uses a snapshot yet (TASK-12.9, TASK-12.10). env-builder needs Docker directly, not through docker-proxy.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Each repository has a specification in definitions/environments. env-builder installs its dependencies in a sandbox that reaches only the package mirror, and makes an image of them whose ID is the hash for the manifest of a run. Each run unpacks its own copy, so it cannot change what a later run gets. env-builder also writes a readiness report: build, tests, durations, flaky tests, AGENTS.md and the secrets that CI can reach. internal/environment is the Go interface for the gates (Start, Run, Test) and for the agent (Sandbox, Prepare). ADR-0022 has the decision.
+<!-- SECTION:FINAL_SUMMARY:END -->

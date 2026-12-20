@@ -10,7 +10,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
 
-**No run uses it yet.** The gates (TASK-12.9) and the flow (TASK-12.10) will.
+**No workflow uses it yet.** The gates (TASK-12.9) and the flow (TASK-12.10) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
 
 ## Build a snapshot or a report
 
@@ -18,7 +18,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 
 ```bash
 make environment NAME=go-stockroom    # snapshot and report; GITHUB_TOKEN=$(gh auth token) lists the secrets of CI
-make environment-test                 # about 4 minutes, with the fixtures
+make environment-test                 # about 5 minutes, with the fixtures and the fake agent
 ```
 
 Both use a package mirror of their own and do not touch the local stack. The first uses gVisor, the test does not; `SANDBOX_RUNTIME=runc` or `runsc` changes that.

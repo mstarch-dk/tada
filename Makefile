@@ -200,8 +200,9 @@ environment: $(GITLEAKS) ## Build the environment of a repository and write its 
 	@test -n "$(NAME)" || { echo 'usage: make environment NAME=go-stockroom' >&2; exit 2; }
 	dev/environment/with-mirror.sh sh -c '$(GO) run ./cmd/env-builder report -fixtures "$$FIXTURES" -gitleaks "$(GITLEAKS)" -out "docs/readiness/$(NAME).md" "$(NAME)"'
 
-environment-test: $(GITLEAKS) ## Test snapshots, read-only caches and readiness reports on the fixtures
+environment-test: $(GITLEAKS) $(GOOSE) ## Test snapshots, read-only caches and readiness reports on the fixtures, and an agent in a snapshot
 	GITLEAKS="$(GITLEAKS)" dev/environment/with-mirror.sh $(GO) test -tags environment -count=1 -timeout 30m -v ./internal/environment
+	dev/environment/with-mirror.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m -run "^TestEnvironment$$" ./dev/agentrun'
 
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema
