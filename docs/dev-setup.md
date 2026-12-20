@@ -13,7 +13,7 @@ Linux on x86-64, either directly or in WSL2 on Windows. The steps were tested on
 | `git`, `make`, `curl`, `jq` | everything | any |
 | `openssl` | tada's own services, the tools for kind, `make dev-obs-smoke` | any |
 
-`make` installs all other tools at the versions pinned in `tools.mk` into `.tools/`, the first time a target needs them. That needs an internet connection, as does the first start of the stack.
+`make` installs all other tools at the versions pinned in `tools.mk` into `.tools/`, the first time a target needs them. Worktrees of git use the `.tools/` of the main checkout. That needs an internet connection, as does the first start of the stack.
 
 On Debian or Ubuntu:
 
@@ -191,6 +191,8 @@ make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. A third starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 `make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
+
+**Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
 
 Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s on both tiers; the rest is building and starting.
 

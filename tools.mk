@@ -24,7 +24,10 @@ GOVULNCHECK_VERSION           := v1.11.0
 SYFT_VERSION                  := v1.58.0
 GRYPE_VERSION                 := v0.124.0
 
-TOOLS_DIR := $(CURDIR)/.tools
+# All worktrees use the .tools/ of the main checkout, so that a new one does not
+# build every tool again. Without git, or with an older one, it is here.
+GIT_COMMON_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+TOOLS_DIR := $(if $(filter %/.git,$(GIT_COMMON_DIR)),$(patsubst %/.git,%,$(GIT_COMMON_DIR)),$(CURDIR))/.tools
 
 BUF                   := $(TOOLS_DIR)/buf-$(BUF_VERSION)/buf
 PROTOC_GEN_GO         := $(TOOLS_DIR)/protoc-gen-go-$(PROTOC_GEN_GO_VERSION)/protoc-gen-go
