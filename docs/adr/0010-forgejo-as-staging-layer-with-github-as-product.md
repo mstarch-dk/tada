@@ -24,6 +24,8 @@ Plan v3: [section 5, Git layering, promotion and reconciliation](../../plans/01-
 
 *Added on 2026-12-20, TASK-12.11. `internal/stagingsync` and its tests are the evidence: `make staging-test` runs them on two real Forgejos with the rules of ADR-0016.*
 
+**The owner decided on 2026-12-20 to go on with the two layers,** knowing the four rules and the gaps below.
+
 **The two layers can be kept in step.** Nothing in the tests lost a commit, and only a real conflict needed a person.
 
 | Question | Result |

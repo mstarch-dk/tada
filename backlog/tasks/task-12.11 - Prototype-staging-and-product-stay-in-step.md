@@ -1,11 +1,11 @@
 ---
 id: TASK-12.11
 title: 'Prototype: staging and product stay in step'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:35:00Z'
+updated_date: '2026-12-20T09:08:00Z'
 labels:
   - phase-1
   - promotion
@@ -35,7 +35,7 @@ The two layers are the most distinctive idea of the plan and its most fragile (A
 - [x] #3 A conflict goes to a person, and the state of both sides stays readable
 - [x] #4 It is recorded how staging is reset: a new commit, or lifting the rule for a moment
 - [x] #5 A damaged staging branch can be repaired by following a written procedure, tried once
-- [ ] #6 The result is compared with the revisit triggers of ADR-0010, and the owner decides whether to go on
+- [x] #6 The result is compared with the revisit triggers of ADR-0010, and the owner decides whether to go on
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -66,6 +66,8 @@ Evidence, all from `make staging-test` on two throwaway Forgejos with the seeded
 
 For TASK-12.12 and TASK-12.16: promotion is in order, one change at a time for each repository; GitHub must require that a branch is up to date before the merge; nothing was tried on the real GitHub. The image of the service that runs this needs git 2.41 or newer.
 For TASK-12.10: a caller that crashed after the push gets an empty result at the repeat, and must compare its list of changes with staging.
+
+#6: the comparison with the revisit triggers is in ADR-0010. The owner decided on 2026-12-20 to go on with the two layers.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -80,3 +82,17 @@ Criterion 6 is open: the owner decides whether to go on with the two layers. The
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Staging on Forgejo and the product on GitHub can be kept in step; the owner decided to go on with ADR-0010.
+
+The prototype internal/stagingsync calculates staging from the product's main and the changes that wait. A reset is a new commit, and no branch rule is lifted. A person's commit is kept and makes old gate results and approvals invalid. Merge commit, squash and rebase lead to a correct staging. A conflict leaves staging on a branch with both sides. docs/runbooks/repair-staging.md repairs a damaged branch.
+
+Verified with make staging-test (two throwaway Forgejos and a Postgres), make test generate-check lint helm-lint, diagrams-check and secrets.
+
+Not shown: the real GitHub, the flow in a service, large repositories, and a person following the repair by hand.
+
+For later tasks: one promotion at a time for each repository; GitHub must require up-to-date branches before a merge (TASK-12.12, TASK-12.16); a person is told about a conflict only when TASK-12.10 is built.
+<!-- SECTION:FINAL_SUMMARY:END -->
