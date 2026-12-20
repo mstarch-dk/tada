@@ -1,0 +1,24 @@
+# The images that run on the pilot, besides tada's own, which is built from
+# deploy/Dockerfile. `make sbom` and `make scan` read this list. Add an image in
+# the change that deploys it. What the words mean: docs/supply-chain.md
+#
+# platform: runs next to credentials.
+# sandbox:  runs with an agent and holds no credentials.
+
+# Installed by the chart tada-deps
+platform pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+platform temporalio/server:1.32.3@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3
+platform temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+platform temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
+platform codeberg.org/forgejo/forgejo:15.0.14-rootless@sha256:76676e68161612c8e55fea0e85a6e7977ffd8896b997702e48b523f7a0eb4c51
+
+# Not installed by anything yet: login (TASK-9)
+platform ghcr.io/dexidp/dex:v2.46.1-distroless@sha256:db30f7d5bcc837e8b903209a3783c751f38f480309833ec906010918ff6c4002
+
+# Metrics and logs of the servers (TASK-12.15)
+platform prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+platform grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+platform grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+
+# The agent (TASK-12.7); dev/baseline uses it already
+sandbox ghcr.io/openhands/agent-server:1.73.1-python@sha256:b3cd97e8080844fa57492c3e4d4c6468514a5aabaa02d92cba5cb3fa661f6667

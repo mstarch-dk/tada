@@ -18,6 +18,11 @@ HELM_VERSION                  := v4.3.3
 # Same version as the node image in dev/kind/cluster.yaml.
 KUBECTL_VERSION               := v1.36.4
 TILT_VERSION                  := v0.38.0
+# The supply chain checks, see docs/supply-chain.md.
+CRANE_VERSION                 := v0.22.1
+GOVULNCHECK_VERSION           := v1.11.0
+SYFT_VERSION                  := v1.58.0
+GRYPE_VERSION                 := v0.124.0
 
 TOOLS_DIR := $(CURDIR)/.tools
 
@@ -32,6 +37,10 @@ KIND                  := $(TOOLS_DIR)/kind-$(KIND_VERSION)/kind
 HELM                  := $(TOOLS_DIR)/helm-$(HELM_VERSION)/helm
 KUBECTL               := $(TOOLS_DIR)/kubectl-$(KUBECTL_VERSION)/kubectl
 TILT                  := $(TOOLS_DIR)/tilt-$(TILT_VERSION)/tilt
+CRANE                 := $(TOOLS_DIR)/crane-$(CRANE_VERSION)/crane
+GOVULNCHECK           := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
+SYFT                  := $(TOOLS_DIR)/syft-$(SYFT_VERSION)/syft
+GRYPE                 := $(TOOLS_DIR)/grype-$(GRYPE_VERSION)/grype
 
 $(BUF):                   TOOL_PKG := github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 $(PROTOC_GEN_GO):         TOOL_PKG := google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
@@ -42,9 +51,13 @@ $(GOLANGCI_LINT):         TOOL_PKG := github.com/golangci/golangci-lint/v2/cmd/g
 $(GITLEAKS):              TOOL_PKG := github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
 $(KIND):                  TOOL_PKG := sigs.k8s.io/kind@$(KIND_VERSION)
 $(HELM):                  TOOL_PKG := helm.sh/helm/v4/cmd/helm@$(HELM_VERSION)
+$(CRANE):                 TOOL_PKG := github.com/google/go-containerregistry/cmd/crane@$(CRANE_VERSION)
+$(GOVULNCHECK):           TOOL_PKG := golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
+$(SYFT):                  TOOL_PKG := github.com/anchore/syft/cmd/syft@$(SYFT_VERSION)
+$(GRYPE):                 TOOL_PKG := github.com/anchore/grype/cmd/grype@$(GRYPE_VERSION)
 
 GO_TOOLS := $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) \
-	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM)
+	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM) $(CRANE) $(GOVULNCHECK) $(SYFT) $(GRYPE)
 TOOLS := $(GO_TOOLS) $(KUBECTL) $(TILT)
 
 $(GO_TOOLS):

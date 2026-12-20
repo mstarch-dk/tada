@@ -1,0 +1,122 @@
+# Supply chain of tada (Think, Architect, Develop, Assure)
+
+How tada looks after what it is built from and runs on: container images, Go modules, tools and GitHub Actions. This is the answer to [threat T16](threat-model.md#t16-malicious-dependencies-of-tada). Dependencies of the repositories that agents work on are another matter (T15).
+
+## In short
+
+| Control | Command | When |
+| --- | --- | --- |
+| Every image has a digest | `make test` | With every change |
+| tada's own image has a digest when it is installed | The chart itself; `make helm-lint` tests it | With every install |
+| Known vulnerabilities in modules and images | `make scan` | In the weekly round, and before a merge that changes a dependency |
+| Newer versions | `make updates` | In the weekly round |
+| The round was not forgotten | `make supply-chain-due` | Before every pull request; fails after 14 days |
+| A list of contents (SBOM) for each image of the pilot | `make sbom` | In the weekly round, and with every deployment |
+| The scan really finds something | `make scan-test` | When a scanner or `dev/supplychain/` changes |
+
+Nothing here runs by itself: no bot has access to the repository, and CI only runs the first line, as part of the unit tests.
+
+## The weekly round
+
+**The owner does it, once a week:**
+
+```bash
+make supply-chain  # a few minutes: scan, propose updates, record the date
+```
+
+1. The scan fails: [act on it](#when-the-scan-finds-something). The round only counts when it passes.
+2. Updates are proposed: [take them](#updates).
+3. Commit `dev/supplychain/last-round.txt` together with what changed.
+
+Anybody, also an agent, can run the commands and prepare the pull request. Only the owner merges it.
+
+## Images
+
+Write an image as `name:tag@sha256:digest`. The digest decides what is pulled; the tag says what it is, and `make updates` needs it. Get the digest with:
+
+```bash
+docker buildx imagetools inspect alpine:3.24
+```
+
+The check reads compose, the charts, all other YAML files, Dockerfiles, and constants named `IMAGE` in scripts. It also fails when two files use different versions of one image. Not checked:
+
+- `dev/fixtures/` and `docs/`: examples and records of studies, which are not part of tada.
+- `dev/baseline/`, for now: TASK-12.1 changes it. Its golang, distroless, node and golangci-lint images have no digest yet. Remove the exception in `dev/supplychain/images.go` when they do.
+
+[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. Dex and OpenHands are on it already, although nothing installs them yet.
+
+## The scan
+
+`govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own image and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
+
+Adopted images always contain known vulnerabilities: on 2026-12-20, 200 to 500 in some of them, most without a fix or not reachable. So the scan fails only on what somebody can and should act on:
+
+| Image | Fails on | Why |
+| --- | --- | --- |
+| tada's own, and its modules | Everything that has a fix | We can update it ourselves |
+| `platform` | Critical with a fix | It runs next to credentials |
+| `sandbox` | Nothing more than the line below | It runs whatever an agent wants anyway, and holds no credentials |
+| Every image | Everything that is [known to be exploited](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | |
+
+The number of other findings is printed. For the details of one image:
+
+```bash
+.tools/grype-*/grype sbom:sbom/<file>
+```
+
+### When the scan finds something
+
+The owner acts on it: **within 2 days** when it is known to be exploited, **within a week** otherwise.
+
+1. **Update,** if there is a version with the fix. An urgent fix does not have to be 7 days old. For a module: `go get <module>@<version> && go mod tidy`.
+2. **Otherwise look whether it matters here:** is the affected code in use, and who can reach it?
+3. **If it does not matter or can wait,** add a line to [accepted-vulnerabilities.txt](../deploy/accepted-vulnerabilities.txt) with the reason and a date, at most three months ahead. The owner accepts it by merging. After the date, the scan fails again.
+4. **If it matters and there is no fix,** switch the service off or cut off who can reach it, until there is one.
+
+On a server that is running, an update counts only when it is deployed.
+
+## Updates
+
+```bash
+make updates          # show what is newer
+make updates APPLY=1  # write the small updates into the files
+```
+
+It looks at all images, including Dex and OpenHands, the Go modules that tada imports, the tools in `tools.mk`, GitHub Actions, Tilt and Cilium.
+
+- **Only versions that are at least 7 days old** are proposed, so that others can notice a compromised release first. GitHub tags and some images have no date; look at the release yourself.
+- **`MAJOR`** changes the first number or, for example, the version of Postgres. It is never written automatically: read the release notes and plan it. Forgejo stays on its LTS release, 15.
+- **`rebuilt`** means that the same tag has new contents, usually fixes in the base image.
+- Not shown: kubectl and the node image, which follow from the version of kind, and modules that tada uses only indirectly. The scan reports the latter when it matters.
+
+**Test an update before it is merged.** Put it on a branch, and run:
+
+| What changed | Tests, besides those for every pull request |
+| --- | --- |
+| A Go module | `make scan dev-e2e kind-e2e` |
+| Postgres, Temporal, Forgejo or MinIO | `make scan dev-e2e`, then `make kind-deps kind-deps-check kind-e2e` |
+| Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
+| kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
+| Dex | `make scan`, and the login test of the `auth` profile. **It does not exist yet:** TASK-9 adds it |
+| OpenHands | `make scan`, and the contract test of the adapter. **It does not exist yet:** TASK-12.7 adds it. Until then, `make baseline-test` covers only the isolation around it |
+| A scanner or `dev/supplychain/` | `make scan scan-test` |
+
+Until those two tests exist, an update of Dex or OpenHands changes only a line that nothing runs.
+
+## SBOMs
+
+`make sbom` writes one file in SPDX format per image of the pilot to `sbom/`, tada's own included. Git ignores the directory, because the files are up to 17 MB large and can be made again at any time: the digest in the name fixes the contents, and the old digests are in the git history. The SBOM of tada's own image belongs to one build, so whoever deploys it keeps the file with the deployment (TASK-12.15).
+
+To find out whether a package is in use somewhere:
+
+```bash
+jq -r --arg name zlib '.packages[] | select(.name == $name) | input_filename + "  " + .versionInfo' sbom/*.json
+```
+
+## Signed images
+
+The pilot does without them; they come with the first Kubernetes cluster. Why: [ADR-0020](adr/0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md), **proposed**.
+
+## Why no bot
+
+Renovate and Dependabot do the same work as `make updates`, and open the pull requests themselves. Both need access to the repository, and Dependabot does not know `tools.mk` or the list of the pilot. The price of our own tool is that somebody must start it, which `make supply-chain-due` watches. Change this when rounds are late more than twice in a quarter.

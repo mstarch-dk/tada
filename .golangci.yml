@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  build-tags: [e2e, baseline] # dev/e2e, dev/baseline
+  build-tags: [e2e, baseline, scan] # dev/e2e, dev/baseline, dev/supplychain
 
 formatters:
   enable:

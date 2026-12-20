@@ -54,12 +54,12 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 | Step | Fails when |
 | --- | --- |
 | `make secrets` | gitleaks finds a secret anywhere in the git history, in every fetched branch. A proven false positive goes in [.gitleaksignore](.gitleaksignore), with the reason |
-| `make test` | a unit test fails, a package does not compile, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
+| `make test` | a unit test fails, a package does not compile, an image has no digest, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
 
 **Run the other checks yourself before you push.** CI does not run them:
 
 ```bash
-make generate-check lint helm-lint
+make generate-check lint helm-lint supply-chain-due
 ```
 
 | Check | Fails when |
@@ -67,6 +67,8 @@ make generate-check lint helm-lint
 | `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
+| `make supply-chain-due` | nobody did the weekly round of scan and updates for 14 days; see [docs/supply-chain.md](docs/supply-chain.md) |
+| `make scan` | a Go module or an image of the pilot has a vulnerability to act on. Only needed when a dependency changed |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
 
 **The end-to-end tests do not run by themselves.** Run them before you merge a change to the local stack, the charts or the services: locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
