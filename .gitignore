@@ -3,6 +3,7 @@ dev/.env*
 !dev/.env.example
 *.pem
 dev/.run-token/
+dev/.temporal-tls/
 *.key
 
 # Build output

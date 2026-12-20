@@ -1,3 +1,5 @@
-# Temporal dynamic config. The server does not start without this file. It
-# overrides nothing yet; add settings here when a service needs them.
-{}
+# Temporal dynamic config. The server does not start without this file.
+
+# The parts of the server also find each other with certificates only.
+system.enableRingpopTLS:
+  - value: true

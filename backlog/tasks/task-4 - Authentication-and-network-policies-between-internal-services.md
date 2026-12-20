@@ -1,10 +1,11 @@
 ---
 id: TASK-4
 title: Authentication and network policies between internal services
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T11:30:00Z'
 labels:
   - security
 milestone: m-1
@@ -32,3 +33,14 @@ Temporal has no authentication in our set-up, so whoever reaches it can start wo
 - [ ] #4 Each service has its own credentials for object storage and Forgejo, with only the rights it needs
 - [ ] #5 What compose does not enforce is listed in docs/dev-parity.md
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Temporal: require a client certificate (mTLS) on every port, in compose and the charts. deploy/temporal-certs.sh makes the CA and one certificate per service that needs Temporal (api, orchestrator-worker, temporal-ui, temporal-namespace); the pilot on Docker uses the same. internal/temporalclient makes the services refuse to start without one.
+2. Network policies: one list of connections in tada-deps/values.yaml. A template makes from it a policy per service, for both directions, on top of a default deny. A unit test compares the list with the table in the docs.
+3. Test in kind (make kind-policies): a pod in the place of a sandbox, and one pod per service, try every port and the Kubernetes API; a pod that the network lets through is refused by Temporal without a certificate.
+4. Object storage: one MinIO user per service, with rights on its own bucket only. Forgejo: scopes reduced to what the worker uses; shown by tests that are refused.
+5. Document it: threat model, services, deployment, environments, dev-parity, setup, a runbook for the certificates.
+6. After TASK-12.7 is merged: merge main, allow its connections, run the final checks, open the pull request.
+<!-- SECTION:PLAN:END -->

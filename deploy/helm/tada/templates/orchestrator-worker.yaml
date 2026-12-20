@@ -9,9 +9,9 @@ spec:
   template:
     metadata:
       labels: {app: orchestrator-worker}
-      {{- with .Values.forgejo.tokenVersion }}
-      annotations: {tada/forgejo-token-version: {{ . | quote }}}
-      {{- end }}
+      annotations:
+        tada/forgejo-token-version: {{ .Values.forgejo.tokenVersion | quote }}
+        tada/certificates-version: {{ .Values.temporal.certificatesVersion | quote }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -23,6 +23,7 @@ spec:
           command: [orchestrator-worker]
           env:
             - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
+            - {name: TEMPORAL_TLS, value: /run/temporal-certificate}
             - name: POSTGRES_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
             # A password with characters that are special in a URL does not work.
@@ -30,9 +31,9 @@ spec:
               value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
             - {name: S3_ENDPOINT, value: {{ .Values.objectStorage.endpoint | quote }}}
             - name: S3_ACCESS_KEY
-              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: user}}
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}orchestrator-worker, key: user}}
             - name: S3_SECRET_KEY
-              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: password}}
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}orchestrator-worker, key: password}}
             - {name: FORGEJO_URL, value: {{ .Values.forgejo.url | quote }}}
             - name: FORGEJO_TOKEN
               valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}
@@ -42,6 +43,7 @@ spec:
           # A file and not a variable: it follows a change without a restart.
           volumeMounts:
             - {name: signing-key, mountPath: /run/run-token-signing-key, readOnly: true}
+            - {name: temporal-certificate, mountPath: /run/temporal-certificate, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -50,3 +52,5 @@ spec:
       volumes:
         - name: signing-key
           secret: {secretName: {{ .Values.runTokens.signingKeySecret }}}
+        - name: temporal-certificate
+          secret: {secretName: {{ .Values.temporal.certificateSecretPrefix }}orchestrator-worker}

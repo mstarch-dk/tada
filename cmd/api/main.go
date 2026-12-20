@@ -11,10 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"go.temporal.io/sdk/client"
-
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
+	"tada/internal/temporalclient"
 )
 
 func main() {
@@ -23,12 +22,12 @@ func main() {
 	}
 }
 
-// run reads TEMPORAL_ADDRESS and serves on port 8080 until it is told to stop.
+// run connects to Temporal and serves on port 8080 until it is told to stop.
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	temporal, err := client.DialContext(ctx, client.Options{HostPort: os.Getenv("TEMPORAL_ADDRESS")})
+	temporal, err := temporalclient.Dial(ctx)
 	if err != nil {
 		return err
 	}

@@ -7,9 +7,15 @@ devSecrets:
     temporal: temporal
     forgejo: forgejo
     github_standin: github_standin
-  minio-credentials:
+  minio-credentials: # the administrator
     user: tada
     password: tada-minio
+  object-storage-orchestrator-worker:
+    user: orchestrator-worker
+    password: orchestrator-worker-minio
+  object-storage-model-gateway:
+    user: model-gateway
+    password: model-gateway-minio
 
 modelGateway:
   modes: live,record,fake,replay

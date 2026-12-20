@@ -9,6 +9,9 @@ spec:
   template:
     metadata:
       labels: {app: {{ .Chart.Name }}-ui}
+      {{- with .Values.certificatesVersion }}
+      annotations: {tada/certificates-version: {{ . | quote }}}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -17,6 +20,12 @@ spec:
           image: {{ .Values.uiImage }}
           env:
             - {name: TEMPORAL_ADDRESS, value: "{{ .Chart.Name }}:7233"}
+            - {name: TEMPORAL_TLS_CA, value: /tls/ca.crt}
+            - {name: TEMPORAL_TLS_CERT, value: /tls/tls.crt}
+            - {name: TEMPORAL_TLS_KEY, value: /tls/tls.key}
+            - {name: TEMPORAL_TLS_SERVER_NAME, value: temporal}
+            - {name: TEMPORAL_TLS_ENABLE_HOST_VERIFICATION, value: "true"}
+            - {name: TEMPORAL_DISABLE_WRITE_ACTIONS, value: "true"} # it has no login, so it only shows
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:
@@ -25,6 +34,11 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: certificate, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: certificate
+          secret: {secretName: {{ .Values.certificateSecretPrefix }}temporal-ui}
 ---
 apiVersion: v1
 kind: Service

@@ -12,6 +12,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up; no run uses it yet. `make credentials-test` runs it on a real Forgejo.
 
+`temporalclient` connects a service to Temporal with the certificate of that service.
+
 `sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one. No run uses them yet.
 
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

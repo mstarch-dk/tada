@@ -1,0 +1,34 @@
+# Pods for policies-test.sh. A sandbox would run like the first one; the second
+# one is in a namespace without policies. policies-test.sh adds one pod for each
+# service.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: policies-test-sandbox
+  labels: {tada/test: policies}
+spec:
+  nodeSelector: {tada/pool: sandbox}
+  tolerations:
+    - {key: tada/pool, operator: Equal, value: sandbox, effect: NoSchedule}
+  terminationGracePeriodSeconds: 0
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: agnhost
+      image: registry.k8s.io/e2e-test-images/agnhost:2.68.0@sha256:bca0907778bb7505ffc553c3cc7ff58d0d532ba5529797546e080e931b25d062
+      args: [pause]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: policies-test-outsider
+  namespace: tada-policies-test
+  labels: {tada/test: policies}
+spec:
+  terminationGracePeriodSeconds: 0
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: agnhost
+      image: registry.k8s.io/e2e-test-images/agnhost:2.68.0@sha256:bca0907778bb7505ffc553c3cc7ff58d0d532ba5529797546e080e931b25d062
+      args: [pause]

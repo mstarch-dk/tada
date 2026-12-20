@@ -19,6 +19,9 @@ spec:
   template:
     metadata:
       labels: {app: {{ .Chart.Name }}}
+      {{- with .Values.certificatesVersion }}
+      annotations: {tada/certificates-version: {{ . | quote }}}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -76,21 +79,34 @@ spec:
             # one pod; more replicas would need the pod's address here.
             - {name: TEMPORAL_BROADCAST_ADDRESS, value: 127.0.0.1}
             - {name: DYNAMIC_CONFIG_FILE_PATH, value: /etc/temporal/dynamic/dynamic.yaml}
+            # Every port wants a certificate of deploy/temporal-certs.sh; keep
+            # equal to compose.
+            - {name: TEMPORAL_TLS_REQUIRE_CLIENT_AUTH, value: "true"}
+            - {name: TEMPORAL_TLS_FRONTEND_CERT, value: /etc/temporal/tls/tls.crt}
+            - {name: TEMPORAL_TLS_FRONTEND_KEY, value: /etc/temporal/tls/tls.key}
+            - {name: TEMPORAL_TLS_CLIENT1_CA_CERT, value: /etc/temporal/tls/ca.crt}
+            - {name: TEMPORAL_TLS_SERVER_CERT, value: /etc/temporal/tls/tls.crt}
+            - {name: TEMPORAL_TLS_SERVER_KEY, value: /etc/temporal/tls/tls.key}
+            - {name: TEMPORAL_TLS_SERVER_CA_CERT, value: /etc/temporal/tls/ca.crt}
+            - {name: TEMPORAL_TLS_INTERNODE_SERVER_NAME, value: temporal}
+            - {name: TEMPORAL_TLS_FRONTEND_SERVER_NAME, value: temporal}
+            - {name: TEMPORAL_TLS_REFRESH_INTERVAL, value: 1m}
           ports:
             - {name: grpc, containerPort: 7233}
-          readinessProbe:
-            grpc:
-              port: 7233
-              service: temporal.api.workflowservice.v1.WorkflowService
+          readinessProbe: # Kubernetes has no certificate, so it cannot ask more
+            tcpSocket: {port: grpc}
             periodSeconds: 5
             timeoutSeconds: 5
           securityContext: *securityContext
           resources: {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - {name: dynamic-config, mountPath: /etc/temporal/dynamic, readOnly: true}
+            - {name: certificate, mountPath: /etc/temporal/tls, readOnly: true}
       volumes:
         - name: dynamic-config
           configMap: {name: {{ .Chart.Name }}-dynamic-config}
+        - name: certificate
+          secret: {secretName: {{ .Values.certificateSecretPrefix }}temporal}
 ---
 apiVersion: v1
 kind: Service

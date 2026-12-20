@@ -23,6 +23,10 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `forgejo.runAdminTokenSecret` | `dev/.env.forgejo`, from the seed | made from the seed by `make kind-app` | Secret with the token of `tada-run-admin`, see below | as staging |
 | `modelGateway.modes` | all four | all four | `live`, the default | `live`, the default |
 | `modelGateway.fakeScriptsConfigMap` | `dev/fakes/model` | made from the same directory by `make kind-app` | not used | not used |
+| `temporal.certificateSecretPrefix` (both charts) | `dev/.temporal-tls/`, made by `make dev-up` | made from the same files by `make kind-deps` | Secrets from `deploy/temporal-certs.sh`; [how to change them](runbooks/change-temporal-certificates.md) | as staging |
+| `objectStorage.secretPrefix`, `minio.userSecretPrefix` | a user for each service, in `compose.yaml` | same users, in the values file | a Secret for each service, see below | as staging |
+| `network.connections` | not enforced | the default | the default | the default |
+| `network.outside` | not enforced | `model-gateway`, the default | also `orchestrator-worker`, for the object storage | as staging |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
 
 Kind's local disk does not enforce the volume sizes.
@@ -44,6 +48,18 @@ forgejo admin user create --admin --username tada-run-admin --email tada-run-adm
 ```bash
 forgejo admin user generate-access-token --username tada-run-admin --token-name tada --scopes write:admin,write:repository --raw
 ```
+
+## Credentials of each service
+
+No two services share one, except for the role in Postgres (TASK-5).
+
+| Service | Temporal | Object storage | Forgejo, staging |
+| --- | --- | --- | --- |
+| `api` | certificate `api` | – | – |
+| `orchestrator-worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: write to `artifacts` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
+| `model-gateway` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
+
+The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can list or delete. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
 
 ## To decide before staging
 

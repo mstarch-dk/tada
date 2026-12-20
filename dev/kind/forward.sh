@@ -4,10 +4,14 @@
 FORWARD_DIR=$(mktemp -d)
 
 # forward <service> <port> : print a free local port that leads to the service
-forward() {
-  local log=$FORWARD_DIR/$1 port
+forward() { forward_to "service/$1" "$2"; }
+# forward_pod <pod> <port> : the same for a pod, also for ports that no Service has
+forward_pod() { forward_to "pod/$1" "$2"; }
+
+forward_to() {
+  local log=$FORWARD_DIR/${1//\//-}-$2 port
   "$KUBECTL" --context "$CONTEXT" --namespace "$DEPS_NAMESPACE" \
-    port-forward "service/$1" ":$2" >"$log" 2>&1 &
+    port-forward "$1" ":$2" >"$log" 2>&1 &
   echo $! >"$log.pid"
   for _ in {1..100}; do
     port=$(sed -nE 's/^Forwarding from 127\.0\.0\.1:([0-9]+) .*/\1/p' "$log")
@@ -17,7 +21,7 @@ forward() {
     fi
     sleep 0.1
   done
-  die "cannot reach service $1: $(<"$log")"
+  die "cannot reach $1: $(<"$log")"
 }
 
 stop_forwards() {

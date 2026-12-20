@@ -6,6 +6,10 @@ image: ""
 
 temporal:
   address: temporal:7233
+  # One Secret for each service that uses Temporal: this prefix and the name of
+  # the service. Keys: ca.crt, tls.crt and tls.key, from deploy/temporal-certs.sh.
+  certificateSecretPrefix: temporal-certificate-
+  certificatesVersion: "" # changes when the certificates do, which gives new pods; empty: no restart
 
 database:
   host: postgres
@@ -14,7 +18,9 @@ database:
 
 objectStorage:
   endpoint: http://minio:9000
-  credentialsSecret: minio-credentials # keys: user, password
+  # One Secret for each service that uses it: this prefix and the name of the
+  # service. Keys: user, password.
+  secretPrefix: object-storage-
 
 modelGateway:
   # Keys: <provider>.key, such as mistral.key. A provider without one is refused,

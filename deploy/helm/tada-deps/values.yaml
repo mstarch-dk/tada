@@ -5,6 +5,26 @@
 # staging and prod the Secrets exist before the chart is installed.
 devSecrets: {}
 
+# The only connections between pods in this namespace, as client: {server: port}.
+# A name is the label "app" of a pod. templates/network-policies.yaml allows
+# each one on both sides and denies everything else, in both directions. Also
+# for tada's own services, because one list is easier to check than two. Equal
+# to the table in docs/architecture/services.md; `make test` compares them.
+network:
+  connections:
+    api: {temporal: 7233}
+    orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000}
+    model-gateway: {postgres: 5432, minio: 9000}
+    temporal: {postgres: 5432}
+    temporal-ui: {temporal: 7233}
+    temporal-namespace: {temporal: 7233}
+    postgres-databases: {postgres: 5432}
+    forgejo: {postgres: 5432}
+    github-standin: {postgres: 5432}
+  # Who may open HTTPS connections to public addresses.
+  outside:
+    model-gateway: true # the providers
+
 postgres:
   enabled: true
   # The database tada is created with the server; see auth in the subchart.

@@ -11,11 +11,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/temporalclient"
 )
 
 func main() {
@@ -28,7 +28,7 @@ func run() error {
 	// Without these the worker would start and every activity would fail.
 	env := map[string]string{}
 	for _, name := range []string{
-		"TEMPORAL_ADDRESS", "DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY",
+		"DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY",
 		"FORGEJO_URL", "FORGEJO_TOKEN",
 	} {
 		if env[name] = os.Getenv(name); env[name] == "" {
@@ -53,7 +53,7 @@ func run() error {
 		UsePathStyle: true, // the bucket is not part of the host name
 	})
 
-	temporal, err := client.Dial(client.Options{HostPort: env["TEMPORAL_ADDRESS"]})
+	temporal, err := temporalclient.Dial(ctx)
 	if err != nil {
 		return err
 	}

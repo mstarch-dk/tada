@@ -217,9 +217,7 @@
         "user": "tada-bot",
         "name": "tada-seed",
         "scopes": [
-          "read:organization",
           "read:user",
-          "write:issue",
           "write:repository"
         ]
       },

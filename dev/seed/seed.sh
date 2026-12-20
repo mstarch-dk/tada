@@ -21,6 +21,13 @@ env_set() {
   )
 }
 
+# On staging the token is that of orchestrator-worker, which works on branches. On
+# the product it plays the access of `integrations`, which also answers issues.
+declare -A BOT_SCOPES=(
+  [staging]='["write:repository", "read:user"]'
+  [product]='["write:repository", "write:issue", "read:organization", "read:user"]'
+)
+
 random_hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 
 # The first user cannot come from the API, which needs a user to log in.
@@ -45,7 +52,11 @@ seed_user() {
 
 # seed_token <user> <variable> <scopes as json>
 seed_token() {
-  ! token_works "$(env_get "$2")" "$1" || return 0
+  if token_works "$(env_get "$2")" "$1"; then
+    api GET "/users/$1/tokens"
+    ! jq -e --arg name "$TOKEN_NAME" --argjson scopes "$3" \
+      'any(.name == $name and (.scopes | sort) == ($scopes | sort))' <<<"$BODY" >/dev/null || return 0
+  fi
   # A token can only be read when it is created, so a lost one is replaced.
   request DELETE "/users/$1/tokens/$TOKEN_NAME"
   [[ $STATUS == 204 || $STATUS == 404 ]] || die "$INSTANCE: cannot delete the old token of $1: $BODY"
@@ -111,7 +122,7 @@ for instance in forgejo github-standin; do
   seed_user "$BOT"
   env_set "${PREFIX}_URL" "$URL"
   seed_token "$ADMIN" "${PREFIX}_ADMIN_TOKEN" '["all"]'
-  seed_token "$BOT" "${PREFIX}_BOT_TOKEN" '["write:repository", "write:issue", "read:organization", "read:user"]'
+  seed_token "$BOT" "${PREFIX}_BOT_TOKEN" "${BOT_SCOPES[$LAYER]}"
   seed_org
   seed_team services "$BOT" '{"repo.code": "write", "repo.issues": "write", "repo.pulls": "write", "repo.actions": "read"}'
   if [[ $LAYER == staging ]]; then

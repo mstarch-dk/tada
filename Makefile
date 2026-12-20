@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test migrations-test gateway-test agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test migrations-test gateway-test agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -32,6 +32,7 @@ COMPOSE_LOCK = dev/lock.sh compose
 KIND_LOCK = dev/lock.sh kind
 
 dev-up: ## Start the local stack and wait until it is healthy
+	@dev/temporal-certs.sh
 	@$(COMPOSE_LOCK) $(COMPOSE) --profile core up --detach --wait --wait-timeout 180
 	@echo
 	@echo 'Forgejo staging     http://localhost:3000'
@@ -95,6 +96,9 @@ kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with 
 kind-down: $(KIND) ## Delete the cluster and its registry
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/down.sh
 
+kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/policies-test.sh
+
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
 
@@ -104,13 +108,14 @@ kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the clu
 kind-deps-check: $(KIND) $(KUBECTL) ## Check that a pod can use every backing service in the cluster
 	@$(KIND_ENV) dev/kind/deps-check.sh
 
-kind-app: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## Build tada's own services and install them in the cluster; seeds and migrates first
+kind-app: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## Build tada's own services and install them in the cluster; updates the backing services, seeds and migrates first
 	@$(KIND_ENV) GOOSE="$(GOOSE)" $(KIND_LOCK) dev/kind/app.sh
 
 kind-e2e: ## Run the end-to-end test against the cluster
 	@$(KIND_LOCK) $(MAKE) --no-print-directory kind-e2e-locked
 
 kind-e2e-locked: kind-app
+	@$(KIND_ENV) dev/kind/policies-test.sh
 	@$(KIND_ENV) dev/kind/e2e.sh
 
 kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C

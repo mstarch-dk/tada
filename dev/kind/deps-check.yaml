@@ -1,8 +1,29 @@
-# A pod with the clients that deps-check.sh needs, one container per client.
+# A pod with the clients that deps-check.sh needs, one container per client, and
+# policies that let it reach every service. They go when the check ends.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deps-check-out
+spec:
+  podSelector: {matchLabels: {app: deps-check}}
+  policyTypes: [Egress]
+  egress: [{}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deps-check-in
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: deps-check}}}]
+---
 apiVersion: v1
 kind: Pod
 metadata:
   name: deps-check
+  labels: {app: deps-check}
 spec:
   restartPolicy: Never
   terminationGracePeriodSeconds: 0
@@ -19,6 +40,11 @@ spec:
       command: ["sleep", "600"]
       env:
         - {name: TEMPORAL_ADDRESS, value: "temporal:7233"}
+        - {name: TEMPORAL_TLS_CLIENT_CERT_PATH, value: /tls/tls.crt}
+        - {name: TEMPORAL_TLS_CLIENT_KEY_PATH, value: /tls/tls.key}
+        - {name: TEMPORAL_TLS_SERVER_CA_CERT_PATH, value: /tls/ca.crt}
+      volumeMounts:
+        - {name: temporal-certificate, mountPath: /tls, readOnly: true}
     - name: minio # also has curl
       image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
       command: ["sleep", "600"]
@@ -31,3 +57,5 @@ spec:
   volumes:
     - name: postgres-credentials
       secret: {secretName: postgres-credentials}
+    - name: temporal-certificate
+      secret: {secretName: temporal-certificate-temporal-namespace}
