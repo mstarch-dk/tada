@@ -41,6 +41,10 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
 
 kubectl --namespace "$DEPS_NAMESPACE" create configmap fake-scripts --dry-run=client --output yaml --from-file=dev/fakes/model |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+# A running pod sees a changed ConfigMap only after up to a minute, and every
+# worktree has its own key, so a change must give a new pod.
+config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-keys fake-scripts \
+  --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}')
 
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
@@ -54,6 +58,7 @@ image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set-string "forgejo.tokenVersion=$token_version" \
+  --set-string "modelGateway.configVersion=$config_version" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "tada's services did not become ready"
