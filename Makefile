@@ -196,8 +196,8 @@ mirror-test: ## Test the package mirror with throwaway containers; needs the int
 sandbox-test: ## Test the Docker sandboxes with throwaway containers; SSH=1 uses another daemon over SSH
 	@dev/sandbox/test.sh $(if $(SSH),--ssh)
 
-environment: $(GITLEAKS) ## Build the environment of a repository and write its report: make environment NAME=market-radar
-	@test -n "$(NAME)" || { echo 'usage: make environment NAME=market-radar' >&2; exit 2; }
+environment: $(GITLEAKS) ## Build the environment of a repository and write its report: make environment NAME=go-stockroom
+	@test -n "$(NAME)" || { echo 'usage: make environment NAME=go-stockroom' >&2; exit 2; }
 	dev/environment/with-mirror.sh sh -c '$(GO) run ./cmd/env-builder report -fixtures "$$FIXTURES" -gitleaks "$(GITLEAKS)" -out "docs/readiness/$(NAME).md" "$(NAME)"'
 
 environment-test: $(GITLEAKS) ## Test snapshots, read-only caches and readiness reports on the fixtures
