@@ -365,7 +365,8 @@ The webhook is real, but the person has no rights: on a public repository anyone
 A run leaves something in a package cache, snapshot, warm sandbox or build cache that a later run executes. One bad run then affects all runs of the repository.
 
 - **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. The package mirror takes nothing from a run but a package name and version, and keeps only files of fixed versions. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
-- **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Change the environment specification on a scratch branch: no snapshot is built.
+- **Built:** all of this for the Docker sandboxes ([ADR-0022](adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)), except that no run writes a manifest yet. "Reviewed" means that the code is on the default branch of the product; whether the git host requires a review is checked in TASK-12.16.
+- **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Build a snapshot of a commit on a scratch branch: refused. Exists: `make environment-test`. The specification is not in the repository, so a branch cannot change it.
 
 #### T24 Misuse of internal services
 
@@ -521,7 +522,7 @@ Everything that is undecided, with the task that settles it.
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
 | O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by ending that user. Built and tested in `internal/runcreds`, except for artifacts | Phase 1 | TASK-10 |
 | O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-12.16 |
-| O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | First real run | TASK-12.8, TASK-12.17 |
+| O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Checked again on 2026-12-20 with [env-builder](readiness/market-radar.md), still none. Check once more before the first run | First real run | TASK-12.8, TASK-12.17 |
 | O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
 | O10 | **Answered 2026-12-18** in [ADR-0003](adr/0003-run-agents-with-the-openhands-agent-server.md): tada adopts only the agent loop, inside its own sandbox and behind its own gateway. The contract test must still prove that settings in the repository have no effect | Phase 1 | TASK-12.7 |
 | O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-6, criteria 1 to 6 |
