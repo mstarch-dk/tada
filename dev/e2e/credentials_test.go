@@ -29,7 +29,7 @@ import (
 // with the credentials of the run. Everything else about them is in
 // `make credentials-test`.
 func TestCredentialsEnd(t *testing.T) {
-	forgejo, admin := env(t, "FORGEJO_URL"), env(t, "FORGEJO_RUN_ADMIN_TOKEN")
+	forgejo, admin := env(t, "FORGEJO_URL"), env(t, "FORGEJO_ADMIN_TOKEN") // tada-admin, only to prepare and to look
 	status := func(token, method, path, body string) int {
 		t.Helper()
 		req, err := http.NewRequestWithContext(context.Background(), method, forgejo+"/api/v1"+path, strings.NewReader(body))
@@ -76,7 +76,7 @@ func TestCredentialsEnd(t *testing.T) {
 
 	keeper := runcreds.Keeper{
 		Queries: db.New(pool), SigningKey: env(t, "RUN_TOKEN_KEY"),
-		Admin: runcreds.Forgejo{URL: forgejo, Token: admin},
+		Admin: runcreds.Forgejo{URL: forgejo, Token: env(t, "FORGEJO_RUN_ADMIN_TOKEN")},
 		Bot:   runcreds.Forgejo{URL: forgejo, Token: env(t, "FORGEJO_TOKEN")},
 	}
 	c, err := keeper.Issue(t.Context(), runtoken.Claims{RunID: id, StepID: id}, time.Minute)
