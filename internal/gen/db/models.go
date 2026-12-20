@@ -187,6 +187,14 @@ type RunManifest struct {
 	CreatedAt         pgtype.Timestamptz
 }
 
+// Who is logged in. Ends 12 hours after the login or 1 hour after the last use
+type Session struct {
+	TokenSha256 []byte
+	PersonID    pgtype.UUID
+	LoggedInAt  pgtype.Timestamptz
+	LastUsedAt  pgtype.Timestamptz
+}
+
 // One attempt at one step of a run. Each new sandbox is a new attempt
 type Step struct {
 	ID        pgtype.UUID

@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package tada.v1;
+
+// LoginService logs a person in through Dex, for a client without a browser of
+// its own (RFC 8628). It does not exist where the development login is used.
+//
+// Every other service needs the session token of a login, in the header
+// "Authorization: Bearer <token>".
+service LoginService {
+  // StartLogin returns the address that the person opens in a browser.
+  rpc StartLogin(StartLoginRequest) returns (StartLoginResponse) {}
+  // FinishLogin says whether the person has logged in there. Call it again
+  // after the interval until it is no longer pending.
+  rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse) {}
+}
+
+message StartLoginRequest {}
+
+message StartLoginResponse {
+  // Identifies this login in FinishLogin. Whoever has it gets the session.
+  string device_code = 1;
+  // The page must show this code. Otherwise it belongs to another login.
+  string user_code = 2;
+  // Already contains the code.
+  string verification_url = 3;
+  int32 interval_seconds = 4;
+  int32 expires_in_seconds = 5;
+}
+
+message FinishLoginRequest {
+  string device_code = 1;
+}
+
+message FinishLoginResponse {
+  bool pending = 1;
+  // Empty while the login is pending.
+  string session_token = 2;
+}
+
+// DevLoginService logs in without a password. Only builds with the tag devauth
+// contain it.
+service DevLoginService {
+  rpc DevLogin(DevLoginRequest) returns (DevLoginResponse) {}
+}
+
+message DevLoginRequest {
+  // One of the fixed users: viewer, operator, approver or admin. Each has the
+  // role of the same name.
+  string user = 1;
+}
+
+message DevLoginResponse {
+  string session_token = 1;
+}
+
+// SessionService is about the session of the caller.
+service SessionService {
+  rpc GetCaller(GetCallerRequest) returns (GetCallerResponse) {}
+  // Logout ends the session. It also succeeds when the session has ended.
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {}
+}
+
+message GetCallerRequest {}
+
+message GetCallerResponse {
+  Person person = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+// PeopleService decides what each person may do. A person appears here after
+// their first try to log in, which is refused.
+service PeopleService {
+  rpc ListPeople(ListPeopleRequest) returns (ListPeopleResponse) {}
+  rpc GrantRole(GrantRoleRequest) returns (GrantRoleResponse) {}
+  // RevokeRole takes effect at the next request of the person.
+  rpc RevokeRole(RevokeRoleRequest) returns (RevokeRoleResponse) {}
+}
+
+message Person {
+  string id = 1;
+  // The name at GitHub, only for display: it can change its owner.
+  string login = 2;
+  // viewer, operator, approver or admin. Each includes the ones before it.
+  repeated string roles = 3;
+}
+
+message ListPeopleRequest {}
+
+message ListPeopleResponse {
+  repeated Person people = 1;
+}
+
+message GrantRoleRequest {
+  string person_id = 1;
+  string role = 2;
+}
+
+message GrantRoleResponse {}
+
+message RevokeRoleRequest {
+  string person_id = 1;
+  string role = 2;
+}
+
+message RevokeRoleResponse {}

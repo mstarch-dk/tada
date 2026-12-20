@@ -62,6 +62,16 @@ flowchart LR
 
 Dex and login belong to phase 1, with the first real run. The UI follows in phase 2.
 
+*Note 2026-12-20, TASK-9: built in `internal/auth` and `cmd/tada`, for the command line. The session cookie and PKCE come with the UI. What differs from the text above, or makes it more exact:*
+
+- *`api` does the device login with Dex for the command line, which gets only a session token. Dex's client secret and identity token stay on the server, and the command line needs to know only the address of `api`.*
+- *Each role includes the ones before it.*
+- *A person who is refused is recorded without a role, so that an administrator can give them one. Sessions belong to one issuer: after a change of `AUTH` or of the address of Dex, everybody logs in again.*
+- *The first administrator gets the role with each login while the configuration names them. Removing the role only in tada does not last.*
+- *Having **started** a run marks an approval as an exception, but does not prevent it. Having **steered** it or taken it over prevents it as soon as somebody else could approve.*
+- *The limit of 1 hour counts from the login in tada. While the browser is still logged in at GitHub, a new login needs no password there.*
+- *Somebody can start a login and send another person the link. If that person confirms it, the sender has their session. So the command line shows the code and the page asks for confirmation, and `api` is reachable only through the VPN. Only confirm a login that you started.*
+
 ### Development login
 
 `Auth` has two implementations: `oidc` and `dev`. With `dev`, a person picks one of four fixed users, one per role, without a password. Three barriers keep it out of staging and production:
@@ -70,7 +80,7 @@ Dex and login belong to phase 1, with the first real run. The UI follows in phas
 | --- | --- |
 | **Build tag `devauth`** | The code is not in the release binary at all. Compose and kind build with the tag, releases without |
 | **Check at start** | `auth: dev` in a build without it is an unknown value, and `api` exits. A build with it exits unless the environment is `dev`. There is no default: a missing value exits too |
-| **Check of the release** | CI looks for the tag in the build information of the release image and fails when it is there. `values-staging` and `values-prod` are tested to have `oidc` |
+| **Check of the release** | CI looks for the tag in the build information of the release image and fails when it is there *(2026-12-20: `make release-check`, by hand and in `make dev-e2e`, because nothing publishes images yet)*. `values-staging` and `values-prod` are tested to have `oidc` |
 
 The `auth` profile of the local stack runs Dex with fixed users, so that the real login is tested without GitHub.
 

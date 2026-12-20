@@ -18,11 +18,17 @@ export S3_ENDPOINT=${S3_ENDPOINT:-http://localhost:9000}
 export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-minio}
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 
+# As an administrator on the server does it: without api and without a login.
+export STOP_ALL_RUNS=${STOP_ALL_RUNS:-docker compose --file $PWD/dev/compose/compose.yaml --profile app exec --no-TTY orchestrator-worker /tmp/air/service stop-all-runs}
+export GO=${GO:-go}
+export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
+
 # The sandboxes join this network. The cluster has none of them yet (TASK-12.6).
 export SANDBOX_NETWORK=${SANDBOX_NETWORK-tada_default}
 if [[ -n $SANDBOX_NETWORK ]]; then
   SANDBOX_IMAGE=$(docker build --quiet --file deploy/Dockerfile .)
   export SANDBOX_IMAGE
+  deploy/release-check.sh "$SANDBOX_IMAGE"
 fi
 
-exec "${GO:-go}" test -tags e2e -count 1 -v ./dev/e2e
+exec "$GO" test -tags e2e -count 1 -v ./dev/e2e

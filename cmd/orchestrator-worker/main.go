@@ -25,6 +25,12 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 {
+		if os.Args[1] != "stop-all-runs" {
+			return fmt.Errorf("unknown command %q", os.Args[1])
+		}
+		return stopAllRuns(os.Args[2:])
+	}
 	// Without these the worker would start and every activity would fail.
 	env := map[string]string{}
 	for _, name := range []string{

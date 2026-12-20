@@ -30,7 +30,9 @@ var ports = []port{
 	{3100, "obs", "Loki"},
 	{3002, "obs", "Grafana"},
 
-	{5556, "auth", "OIDC provider"},
+	{5556, "auth", "Dex"},
+
+	{5557, "github-login-test", "Dex with GitHub"},
 
 	{8084, "sample", "sample service"},
 

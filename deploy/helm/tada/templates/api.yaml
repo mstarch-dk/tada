@@ -18,6 +18,21 @@ spec:
           command: [api]
           env:
             - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: ENVIRONMENT, value: {{ required "environment is not set: dev, staging or prod" .Values.environment | quote }}}
+            - {name: AUTH, value: {{ required "login.auth is not set: oidc, or dev for development" .Values.login.auth | quote }}}
+            {{- if eq .Values.login.auth "oidc" }}
+            - {name: OIDC_ISSUER, value: {{ required "login.issuer is not set" .Values.login.issuer | quote }}}
+            - {name: OIDC_URL, value: {{ .Values.login.url | quote }}}
+            - {name: OIDC_CLIENT_ID, value: {{ .Values.login.clientID | quote }}}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ .Values.login.clientSecret }}, key: secret}}
+            - {name: FIRST_ADMIN, value: {{ required "login.firstAdmin is not set: github:<id>" .Values.login.firstAdmin | quote }}}
+            {{- end }}
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:

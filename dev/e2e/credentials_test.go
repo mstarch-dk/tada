@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	osexec "os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ import (
 
 // TestCredentialsEnd shows that the running orchestrator-worker blocks the
 // Forgejo user of a run whose own worker never came back, and deletes it when
-// the run is deleted. Before that, it looks for tada's own secrets in a sandbox
+// the run is deleted. The run ends with stop-all-runs. Before that, it looks for tada's own secrets in a sandbox
 // with the credentials of the run. Everything else about them is in
 // `make credentials-test`.
 func TestCredentialsEnd(t *testing.T) {
@@ -60,7 +61,7 @@ func TestCredentialsEnd(t *testing.T) {
 
 	remove := func() {
 		for _, sql := range []string{
-			"DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1", "DELETE FROM work_items WHERE id = $1",
+			"DELETE FROM events WHERE run_id = $1", "DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1", "DELETE FROM work_items WHERE id = $1",
 			"DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
 		} {
 			exec(sql)
@@ -86,8 +87,15 @@ func TestCredentialsEnd(t *testing.T) {
 	require.Equal(t, 200, own())
 	t.Run("Sandbox", func(t *testing.T) { searchSandbox(t, c) })
 
-	exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1")
+	// Without a login, as an administrator on the server.
+	stop := strings.Fields(env(t, "STOP_ALL_RUNS"))
 	start := time.Now()
+	out, err := osexec.Command(stop[0], append(stop[1:], "end-to-end test")...).CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Contains(t, string(out), id.String())
+	var ended string
+	require.NoError(t, pool.QueryRow(t.Context(), "SELECT status FROM runs WHERE id = $1", id).Scan(&ended))
+	require.Equal(t, "stopped", ended)
 	require.Eventually(t, func() bool { return own() == 403 }, 5*time.Minute, time.Second, "the user is not blocked")
 	t.Logf("blocked %s after the end of the run", time.Since(start).Round(time.Second))
 	remove()
