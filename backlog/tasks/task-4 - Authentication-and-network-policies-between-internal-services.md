@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-20T11:54:00Z'
+updated_date: '2026-12-20T12:06:00Z'
 labels:
   - security
 milestone: m-1
@@ -53,4 +53,6 @@ Built and tried in a namespace of its own in kind (tada-task4, removed again): m
 From TASK-9, to add by whoever merges second: api -> postgres:5432; where AUTH=oidc also api -> dex:5556 and dex -> outside:443 (later dex -> postgres:5432). People reach api:8080 and dex:5556 through the VPN, which needs an ingress rule. kind has no Dex. Nothing from a sandbox and no other service may reach api or dex.
 
 Also from TASK-9: api uses client.NewLazyClient there, so that it starts while Temporal is down. Whoever merges second gives internal/temporalclient a lazy variant for api. New for api in the chart: the Secret dex-client and DATABASE_URL (role tada, from postgres-credentials).
+
+TASK-9 has pull request https://github.com/mstarch-dk/tada/pull/37. If it merges first: add api -> postgres:5432 in network.connections, the table and ALLOWED, and the lazy client. TestLogin (dev/e2e/login_test.go) starts api without Temporal and without a certificate: give the test the certificate of api in TEMPORAL_TLS, and keep the rule that a service does not start without one.
 <!-- SECTION:NOTES:END -->
