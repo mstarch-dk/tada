@@ -12,6 +12,7 @@ GO-2026-6604 pgvector/pgvector 2027-03-15 # only on Windows
 # The flaw is in contrib/infback9 of zlib, which is not part of the library.
 CVE-2026-4738 codeberg.org/forgejo/forgejo 2027-03-15 # the affected code is not built
 CVE-2026-4738 grafana/grafana 2027-03-15 # the affected code is not built
+CVE-2026-4738 nginxinc/nginx-unprivileged 2027-03-15 # the affected code is not built
 
 # The program does not say its own version, so old flaws of Dex are reported.
 GHSA-2x32-jm95-2cpx ghcr.io/dexidp/dex 2027-03-15 # fixed in Dex 2.27, in use is 2.46

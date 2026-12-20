@@ -238,13 +238,14 @@ func inYAML(file, content string) ([]reference, error) {
 	}
 }
 
-var scriptImage = regexp.MustCompile(`^\s*(?:readonly |export )?(?:[A-Z_]+_)?IMAGE=["']?([^\s"']+)`)
+var scriptImage = regexp.MustCompile(`^\s*(?:readonly |export )?(?:\w+_)?(?:IMAGE|image)=["']?([^\s"'(]+)`)
 
-// inScript finds constants such as IMAGE=... and REGISTRY_IMAGE=...
+// inScript finds constants such as REGISTRY_IMAGE=... and node_image=...; a value
+// with a $ is computed, from something that is checked itself.
 func inScript(file, content string) []reference {
 	var refs []reference
 	for i, line := range strings.Split(content, "\n") {
-		if m := scriptImage.FindStringSubmatch(line); m != nil {
+		if m := scriptImage.FindStringSubmatch(line); m != nil && !strings.Contains(m[1], "$") {
 			refs = append(refs, reference{file, i + 1, m[1]})
 		}
 	}

@@ -79,7 +79,7 @@ func TestFindsUnpinnedImages(t *testing.T) {
 		"copy":              {"a.Dockerfile", "FROM a:1" + digest + "\nCOPY --from=b:1 /x /x\nCOPY --from=0 /y /y", []string{"b:1"}},
 		"mount":             {"a.Dockerfile", "FROM scratch\nRUN --mount=type=bind,from=b:1,target=/b true", []string{"b:1"}},
 		"syntax":            {"a.Dockerfile", "# syntax=docker/dockerfile:1\nFROM scratch", []string{"docker/dockerfile:1"}},
-		"script":            {"a.sh", "REGISTRY_IMAGE=registry:3\nimage=$1", []string{"registry:3"}},
+		"script":            {"a.sh", "REGISTRY_IMAGE=registry:3\n  node_image=node:22\nimage=$1", []string{"registry:3", "node:22"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			refs, err := inFile(test.file, test.content)

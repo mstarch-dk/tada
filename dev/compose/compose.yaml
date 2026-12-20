@@ -196,7 +196,7 @@ services:
   # Packages for sandboxes, fetched on demand from fixed registries. No port on
   # the host: a sandbox reaches it through its forwarder. `make mirror-test`.
   package-mirror:
-    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
     profiles: [core]
     read_only: true
     cap_drop: [ALL]

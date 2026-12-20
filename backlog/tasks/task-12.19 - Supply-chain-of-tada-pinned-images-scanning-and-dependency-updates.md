@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:20:00Z'
+updated_date: '2026-12-20T09:34:00Z'
 labels:
   - phase-1
   - security
@@ -58,4 +58,6 @@ Verified 2026-12-20:
 2026-12-20: the owner accepted ADR-0020, so #5 is done: the pilot runs without signed images. Plan v3 does not mention signed images and needs no note; no diagram changes.
 
 2026-12-20: the owner asked to pin the images of dev/baseline here as well, after TASK-12.1 was merged. The exception in the check is gone, so #1 is done. Variants of one image, such as golang with and without alpine, may differ.
+
+2026-12-20: after the merge of TASK-2, make scan found 22 findings in the nginx image of the package mirror, two of them known to be exploited (brotli, libxslt). Solved with nginx-unprivileged 1.31.7-alpine-slim, which has neither. The official nginx has newer versions, but would need an image of our own to run without root. make mirror-test passes; it now uses a curl image as client.
 <!-- SECTION:NOTES:END -->
