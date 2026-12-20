@@ -67,7 +67,7 @@ func TestHelloPath(t *testing.T) {
 	start := time.Now()
 	name := fmt.Sprintf("e2e %d", start.UnixNano()) // so that old data cannot pass
 	resp, err := tadav1connect.NewHelloServiceClient(http.DefaultClient, env(t, "API_URL")).
-		StartHello(ctx, connect.NewRequest(&tadav1.StartHelloRequest{Name: name, Repository: repository}))
+		StartHello(ctx, devLogin(t, "operator", connect.NewRequest(&tadav1.StartHelloRequest{Name: name, Repository: repository})))
 	if err != nil {
 		t.Fatal(err)
 	}

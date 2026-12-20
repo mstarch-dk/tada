@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Lint every chart with its own defaults and each environment's chart with each
-# values file, check that kind runs the same images as compose, and that the chart
-# of tada refuses an image without a digest.
+# values file, check that kind runs the same images as compose, that the chart
+# of tada refuses an image without a digest, and that only kind has the
+# development login.
 # Usage: deploy/helm/lint.sh   (normally run as: make helm-lint)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -39,3 +40,14 @@ for image in "" localhost:5001/tada:dev; do
   [[ $error == *digest* ]] || { echo "$error" >&2; exit 1; }
 done
 echo "ok    tada refuses an image without a digest"
+
+for environment in staging prod; do
+  api=$("$HELM" template tada tada --values "values-$environment.yaml" "${own_image[@]}" --show-only templates/api.yaml)
+  grep -qF '{name: AUTH, value: "oidc"}' <<<"$api" && grep -qF "{name: ENVIRONMENT, value: \"$environment\"}" <<<"$api" ||
+    { echo "values-$environment.yaml does not log people in through Dex" >&2; exit 1; }
+done
+if "$HELM" template tada tada --values values-staging.yaml "${own_image[@]}" --set login.auth= >/dev/null 2>&1; then
+  echo "the chart tada accepts an empty login.auth" >&2
+  exit 1
+fi
+echo "ok    staging and prod log people in through Dex"

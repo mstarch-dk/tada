@@ -11,6 +11,9 @@ devSecrets:
     user: tada
     password: tada-minio
 
+environment: dev
+login: {auth: dev}
+
 modelGateway:
   modes: live,record,fake,replay
 

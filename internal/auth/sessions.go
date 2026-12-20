@@ -1,0 +1,163 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"unicode"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"tada/internal/gen/db"
+)
+
+// Sessions knows who is logged in. The limits of 12 hours, and of 1 hour
+// without use, are in db/queries/auth.sql.
+type Sessions struct {
+	Pool   *pgxpool.Pool
+	Issuer string // of the logins that count
+}
+
+// identity is a person as a login describes them.
+type identity struct {
+	subject string // never changes, unlike the name
+	login   string
+	role    Role // from the configuration, or empty
+}
+
+// begin records a login and returns the token of a new session. A person
+// without a role gets none, but is recorded, so that somebody can give them one.
+func (s *Sessions) begin(ctx context.Context, who identity) (token string, err error) {
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw) // never fails
+	token = base64.RawURLEncoding.EncodeToString(raw)
+
+	var refused error
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		person, err := q.SavePerson(ctx, db.SavePersonParams{Issuer: s.Issuer, Subject: who.subject, Login: printable(who.login)})
+		if err != nil {
+			return err
+		}
+		if who.role != "" {
+			added, err := q.GrantRole(ctx, db.GrantRoleParams{PersonID: person, Issuer: s.Issuer, Role: string(who.role)})
+			if err != nil {
+				return err
+			}
+			if added > 0 {
+				if err := writeEvent(ctx, q, "role.granted", pgtype.UUID{}, roleChange(person.Bytes, who.role)); err != nil {
+					return err
+				}
+			}
+		}
+		count, err := q.CountRoles(ctx, person)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			refused = connect.NewError(connect.CodePermissionDenied, fmt.Errorf(
+				"%s has no role in tada; an administrator can give you one. You are person %s", printable(who.login), uuid.UUID(person.Bytes)))
+			return writeEvent(ctx, q, "person.login_refused", person, nil)
+		}
+		if err := q.DeleteEndedSessions(ctx); err != nil {
+			return err
+		}
+		if err := writeEvent(ctx, q, "person.logged_in", person, nil); err != nil {
+			return err
+		}
+		return q.CreateSession(ctx, db.CreateSessionParams{TokenSha256: hash(token), PersonID: person})
+	})
+	if err != nil {
+		return "", internal("record the login", err)
+	}
+	if refused != nil {
+		return "", refused
+	}
+	return token, nil
+}
+
+// caller returns who has the session of a request.
+func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, error) {
+	token, found := bearer(header)
+	if !found {
+		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("you are not logged in"))
+	}
+	row, err := db.New(s.Pool).UseSession(ctx, db.UseSessionParams{TokenSha256: hash(token), Issuer: s.Issuer})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("your session has ended: log in again"))
+	}
+	if err != nil {
+		return Caller{}, internal("look up the session", err)
+	}
+	c := Caller{ID: row.PersonID.Bytes, Login: row.Login, Fresh: row.Fresh}
+	for _, r := range row.Roles {
+		c.Roles = append(c.Roles, Role(r))
+	}
+	return c, nil
+}
+
+func (s *Sessions) end(ctx context.Context, header http.Header) error {
+	token, found := bearer(header)
+	if !found {
+		return nil
+	}
+	if err := db.New(s.Pool).DeleteSession(ctx, hash(token)); err != nil {
+		return internal("end the session", err)
+	}
+	return nil
+}
+
+func bearer(header http.Header) (string, bool) {
+	token, found := strings.CutPrefix(header.Get("Authorization"), "Bearer ")
+	return token, found && token != ""
+}
+
+func hash(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// printable makes a name safe to show in a terminal.
+func printable(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, name)
+	if r := []rune(name); len(r) > 100 {
+		name = string(r[:100])
+	}
+	if name == "" {
+		return "unnamed"
+	}
+	return name
+}
+
+// writeEvent adds an entry to the audit log.
+func writeEvent(ctx context.Context, q *db.Queries, event string, person pgtype.UUID, data map[string]string) error {
+	if data == nil {
+		data = map[string]string{}
+	}
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return q.WriteEvent(ctx, db.WriteEventParams{Type: event, Service: "api", PersonID: person, Data: encoded})
+}
+
+func roleChange(person uuid.UUID, role Role) map[string]string {
+	return map[string]string{"person": person.String(), "role": string(role)}
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

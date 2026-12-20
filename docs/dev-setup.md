@@ -161,6 +161,33 @@ It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`
 
 air only watches the directories listed in `dev/live/air.toml`.
 
+### Log in
+
+`api` refuses every request without a login. The local stack has the development login: you pick one of four users, `viewer`, `operator`, `approver` or `admin`, and need no password. Each has the role of the same name, and each role includes the ones before it ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)).
+
+```bash
+make build
+bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
+```
+
+The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server.
+
+**The real login,** through Dex with fixed users instead of GitHub:
+
+```bash
+make dev-auth-up
+TADA_AUTH=oidc make dev-app-up
+bin/tada login
+```
+
+The users are `admin`, `approver`, `operator`, `viewer` and `stranger`, with `@tada.example` behind the name and the password `tada`. Only `admin` has a role at first; the others are refused until `admin` gives them one with `tada role grant`. `make dev-app-up` goes back to the development login.
+
+`make dev-e2e` tests this login with the release build of `api`. `make auth-test` tests sessions, roles and the rules on approvals on a throwaway Postgres. `make github-login-test` uses your real GitHub account; see [dev/auth/](../dev/auth/README.md).
+
+A release must not contain the development login. It is compiled only with the build tag `devauth`, and `make release-check` finds it in an image.
+
+To stop all runs without a login, see the [runbook](runbooks/stop-all-runs.md).
+
 ### Keys for model providers
 
 The local stack has none, so `model-gateway` answers only in the modes `fake` and `replay` ([below](#agent-runs-without-a-provider)). The tests do not need any. To call real models, which costs money, put `<provider>.key` files in a directory outside the repository that only you can read, and name it when starting the services:
@@ -188,7 +215,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. A third starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. A third starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 `make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 

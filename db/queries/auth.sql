@@ -1,0 +1,85 @@
+-- name: SavePerson :one
+INSERT INTO people (issuer, subject, login) VALUES ($1, $2, $3)
+ON CONFLICT (issuer, subject) DO UPDATE SET login = excluded.login
+RETURNING id;
+
+-- name: ListPeople :many
+-- Only those of one issuer: the others cannot log in.
+SELECT p.id, p.login,
+       ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
+FROM people p
+WHERE p.issuer = $1
+ORDER BY p.login, p.id;
+
+-- name: CountRoles :one
+SELECT count(*) FROM role_bindings WHERE person_id = $1;
+
+-- name: GrantRole :execrows
+-- granted_by is NULL for a role from the configuration.
+INSERT INTO role_bindings (person_id, role, granted_by)
+SELECT p.id, @role, sqlc.narg(granted_by) FROM people p WHERE p.id = @person_id AND p.issuer = @issuer
+ON CONFLICT DO NOTHING;
+
+-- name: RevokeRole :execrows
+DELETE FROM role_bindings b USING people p
+WHERE p.id = b.person_id AND p.issuer = @issuer AND b.person_id = @person_id AND b.role = @role;
+
+-- name: CreateSession :exec
+INSERT INTO sessions (token_sha256, person_id) VALUES ($1, $2);
+
+-- name: UseSession :one
+-- Finds a session that has not ended, and counts this as its last use. Roles
+-- are read each time, so that removing one takes effect at once. A session of
+-- another issuer does not count: after a change from the development login to
+-- Dex, the old ones are worth nothing. DeleteEndedSessions has the same limits.
+UPDATE sessions s SET last_used_at = now()
+FROM people p
+WHERE s.token_sha256 = @token_sha256 AND p.id = s.person_id AND p.issuer = @issuer
+  AND s.logged_in_at > now() - interval '12 hours' AND s.last_used_at > now() - interval '1 hour'
+RETURNING p.id AS person_id, p.login,
+          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles,
+          (s.logged_in_at > now() - interval '1 hour')::boolean AS fresh;
+
+-- name: DeleteSession :exec
+DELETE FROM sessions WHERE token_sha256 = $1;
+
+-- name: DeleteEndedSessions :exec
+DELETE FROM sessions
+WHERE logged_in_at <= now() - interval '12 hours' OR last_used_at <= now() - interval '1 hour';
+
+-- name: WriteEvent :exec
+INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)
+VALUES (@type, @service, sqlc.narg(person_id), sqlc.narg(repository_id), sqlc.narg(work_item_id), sqlc.narg(run_id), @data);
+
+-- name: GetTiesToRun :one
+-- What a person had to do with a run that they want to approve, and whether
+-- somebody else could approve it.
+SELECT (r.started_by = @person_id)::boolean AS started,
+       EXISTS (SELECT FROM events e WHERE e.run_id = r.id AND e.person_id = @person_id
+                  AND e.type = ANY(@steering::text[])) AS steered,
+       EXISTS (SELECT FROM role_bindings b JOIN people other ON other.id = b.person_id
+                WHERE b.role IN ('approver', 'admin') AND other.id <> @person_id
+                  AND other.issuer = (SELECT me.issuer FROM people me WHERE me.id = @person_id)) AS others
+FROM runs r
+WHERE r.id = @run_id;
+
+-- name: CreateApproval :one
+INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id;
+
+-- name: StopAllRuns :many
+-- One statement, so that no run is stopped without its entry in the audit log.
+WITH stopped AS (
+    UPDATE runs SET status = 'stopped', ended_at = now(), end_reason = @reason::text
+    WHERE ended_at IS NULL
+    RETURNING id
+), ended AS (
+    UPDATE steps SET status = 'stopped', ended_at = now(), end_reason = @reason::text
+    WHERE status = 'running' AND run_id IN (SELECT id FROM stopped)
+), logged AS (
+    INSERT INTO events (type, service, run_id, data)
+    SELECT 'run.stopped', 'orchestrator-worker', id, jsonb_build_object('reason', @reason::text, 'command', 'stop-all-runs')
+    FROM stopped
+)
+SELECT id FROM stopped;

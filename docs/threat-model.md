@@ -394,7 +394,7 @@ With many pull requests, approval becomes a habit. An attacker can also hide the
 
 Someone with an account approves their own work, changes a definition, or uses takeover to get a shell in a sandbox. Development login without a password reaches production by mistake.
 
-- **Mitigation:** Short sessions, second factor at the identity provider, roles, and no approval by the person who steered or took over the run, as soon as there are two people. Takeover gives the sandbox's rights and no more. Development login is not compiled into release builds, and `api` does not start when it is configured there. People log in with GitHub through Dex, and roles are kept in tada ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Service accounts cannot approve.
+- **Mitigation:** Short sessions, second factor at the identity provider, roles, and no approval by the person who steered or took over the run, as soon as there are two people. Takeover gives the sandbox's rights and no more. Development login is not compiled into release builds, and `api` does not start when it is configured there. People log in with GitHub through Dex, and roles are kept in tada ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Service accounts cannot approve. Built in `internal/auth` (TASK-9).
 - **Test:** Start the production configuration with development login: it exits. Approve a run that the same user took over: refused, or recorded as an exception in a one-person team.
 
 #### T28 Tampering with the audit log

@@ -20,5 +20,5 @@ GHSA-m9hp-7r99-94h5 ghcr.io/dexidp/dex 2027-03-15 # fixed in Dex 2.27, in use is
 GHSA-vh7g-p26c-j2cw ghcr.io/dexidp/dex 2027-03-15 # fixed in Dex 2.35, in use is 2.46
 GO-2026-6604 ghcr.io/dexidp/dex 2027-03-15 # only on Windows
 # A client can make the HTTP/2 server use more memory. No release of Dex has the
-# fix yet. Nothing runs Dex today, and on the pilot only the VPN reaches it.
+# fix yet. Today only the local stack runs Dex, and on the pilot only the VPN reaches it.
 GO-2026-6612 ghcr.io/dexidp/dex 2027-01-31 # waits for a release of Dex
