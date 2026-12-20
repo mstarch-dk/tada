@@ -42,6 +42,7 @@ func devLogin[T any](t *testing.T, user string, req *connect.Request[T]) *connec
 // TestLogin logs people in through the Dex of the profile auth, with the
 // command line and the api as they are in a release.
 func TestLogin(t *testing.T) {
+	t.Parallel()
 	dex := os.Getenv("DEX_URL")
 	if dex == "" {
 		t.Skip("no Dex here") // kind has the development login

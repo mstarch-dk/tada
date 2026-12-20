@@ -147,11 +147,18 @@ func Network(t *testing.T, target Target) {
 	spec.Services, spec.PullPackages = nil, false
 	closed := create(t, p, spec)
 
-	for name, command := range target.Reachable {
-		require.Eventually(t, func() bool { return succeeds(t, p, with, command) }, 20*time.Second, 200*time.Millisecond, "%s does not answer", name)
-		assert.Equal(t, name != sandbox.PackageMirror, succeeds(t, p, without, command), "%s in a run that may not pull packages", name)
-		assert.False(t, succeeds(t, p, closed, command), "%s answers in a sandbox without services", name)
-	}
+	// All at the same time, because most of them wait for a time limit. Run
+	// returns when they are done.
+	t.Run("Reachable", func(t *testing.T) {
+		for name, command := range target.Reachable {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				require.Eventually(t, func() bool { return succeeds(t, p, with, command) }, 20*time.Second, 200*time.Millisecond, "%s does not answer", name)
+				assert.Equal(t, name != sandbox.PackageMirror, succeeds(t, p, without, command), "%s in a run that may not pull packages", name)
+				assert.False(t, succeeds(t, p, closed, command), "%s answers in a sandbox without services", name)
+			})
+		}
+	})
 	blocked := map[string]string{
 		"address on the internet": "nc -z -w 3 1.1.1.1 443",
 		"name server":             "nslookup example.com 1.1.1.1",
@@ -163,9 +170,14 @@ func Network(t *testing.T, target Target) {
 	for name, command := range target.Blocked {
 		blocked[name] = command
 	}
-	for name, command := range blocked {
-		assert.False(t, succeeds(t, p, with, "timeout 10 "+command), "reached from a sandbox: %s", name)
-	}
+	t.Run("Blocked", func(t *testing.T) {
+		for name, command := range blocked {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				assert.False(t, succeeds(t, p, with, "timeout 10 "+command), "reached from a sandbox: %s", name)
+			})
+		}
+	})
 }
 
 func otherRun(t *testing.T, p sandbox.Provider, target Target) {

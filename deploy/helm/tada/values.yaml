@@ -47,6 +47,11 @@ modelGateway:
   # For fake: <script>.json, from dev/fakes/model.
   fakeScriptsConfigMap: fake-scripts
 
+orchestratorWorker:
+  # How often it looks for what runs left behind, at most 30s. Empty: 30s for
+  # credentials and 1m for sandboxes. Only for development, where tests wait for it.
+  cleanUpInterval: ""
+
 runTokens:
   # Key: private.pem, with which orchestrator-worker signs run tokens. Required.
   # docs/runbooks/change-run-token-key.md says how to change it.
