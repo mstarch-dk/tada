@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-20T15:11:00Z'
+updated_date: '2026-12-20T15:21:00Z'
 labels:
   - security
 dependencies:
@@ -44,3 +44,9 @@ The role tada is a superuser of Postgres in every environment, because the first
 6. Documentation: environments, threat model, services, schema, dev-setup, ADR-0009, a runbook for the audit log with how strong the guarantee is.
 7. Wait for 12.10, merge main, renumber, make check, pull request.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built: roles.sh, migration 00008, audit-copier with verify, tests and documentation. Tried on throwaway stacks: a compose volume from before the roles is updated without loss, and a branch without this change still works on it afterwards. Nothing was started on the shared stacks yet: migration 00008 must not be there before 00007 of 12.10 [Fixed bug-fix flow]. Left: merge main after 12.10, renumber if needed, make check, pull request.
+<!-- SECTION:NOTES:END -->

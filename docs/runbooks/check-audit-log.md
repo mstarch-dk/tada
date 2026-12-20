@@ -22,7 +22,7 @@ It ends with an error when something differs, and names each event that was chan
 
 **After a real incident, do not run it on the server that may be compromised.** Start the same image elsewhere, with the variables `DATABASE_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` of `audit-copier`.
 
-Also look at the log of `audit-copier`. "The audit log is not copied" means that new entries exist only in the database. There is no alert for it yet.
+Also look at the log of `audit-copier`. `the audit log is not copied` means that new entries exist only in the database. There is no alert for it yet.
 
 ## After the database was restored from a backup
 

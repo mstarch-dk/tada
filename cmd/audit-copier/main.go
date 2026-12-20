@@ -56,12 +56,17 @@ func run(ctx context.Context, args []string) error {
 	if len(args) == 1 {
 		return verify(ctx, &copier)
 	}
+	worked := time.Now()
 	for ctx.Err() == nil {
 		// An error does not end it: the events stay in the database, and the
 		// next round copies them.
-		if copied, err := copier.Copy(ctx); err != nil && !auditlog.IsBusy(err) && ctx.Err() == nil {
+		copied, err := copier.Copy(ctx)
+		if err == nil {
+			worked = time.Now()
+		} else if ctx.Err() == nil && (!auditlog.IsBusy(err) || time.Since(worked) > time.Minute) {
 			log.Printf("the audit log is not copied: %v", err)
-		} else if copied > 0 {
+		}
+		if copied > 0 {
 			log.Printf("copied %d events", copied)
 		}
 		select {
