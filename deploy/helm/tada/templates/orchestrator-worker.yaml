@@ -39,6 +39,9 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}
             - name: FORGEJO_RUN_ADMIN_TOKEN
               valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.runAdminTokenSecret }}, key: token}}
+            {{- with .Values.orchestratorWorker.cleanUpInterval }}
+            - {name: CLEAN_UP_INTERVAL, value: {{ . | quote }}}
+            {{- end }}
             - {name: RUN_TOKEN_SIGNING_KEY, value: /run/run-token-signing-key/private.pem}
           # A file and not a variable: it follows a change without a restart.
           volumeMounts:

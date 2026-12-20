@@ -23,6 +23,9 @@ login: {auth: dev}
 modelGateway:
   modes: live,record,fake,replay
 
+orchestratorWorker:
+  cleanUpInterval: 2s
+
 postgres:
   databases:
     - {name: temporal, owner: temporal}
