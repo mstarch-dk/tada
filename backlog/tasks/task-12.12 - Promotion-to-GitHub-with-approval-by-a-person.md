@@ -4,6 +4,7 @@ title: Promotion to GitHub with approval by a person
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T09:52:00Z'
 labels:
   - phase-1
   - promotion
@@ -41,3 +42,9 @@ This is the step with an effect outside tada: after it, code is in the product. 
 - [ ] #7 No branch of a private repository reaches GitHub before the approval
 - [ ] #8 Only integrations holds the credential
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-12.4: refuse to promote a run that has model_calls with the provider fake or replay, or no model calls. Only a check here stops it.
+<!-- SECTION:NOTES:END -->

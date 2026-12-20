@@ -22,6 +22,11 @@ modelGateway:
   providerKeysSecret: model-provider-keys
   # Key: public.pem, with the public keys of orchestrator-worker. Required.
   runTokenKeysConfigMap: run-token-keys
+  # What runs may use, with commas: live, record, fake, replay. With fake or
+  # replay, a run can end without a model having worked on it.
+  modes: live
+  # For fake: <script>.json, from dev/fakes/model.
+  fakeScriptsConfigMap: fake-scripts
 
 forgejo:
   url: http://forgejo:3000

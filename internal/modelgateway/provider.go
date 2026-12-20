@@ -5,6 +5,8 @@ import (
 	"math"
 	"net/http"
 	"slices"
+
+	"tada/internal/runtoken"
 )
 
 // Provider is everything that the gateway knows about one provider. Each has
@@ -78,8 +80,11 @@ func (p Price) cost(u Usage) int64 {
 // estimate: Anthropic counts about 2.5 characters per token.
 func (p Price) highest(body []byte, maxTokens int64) int64 {
 	input := max(p.Input, p.CacheWrite)
-	return Price{Input: input, Output: p.Output}.cost(Usage{Input: int64(len(body))*2/5 + 1, Output: maxTokens})
+	return Price{Input: input, Output: p.Output}.cost(Usage{Input: tokens(body), Output: maxTokens})
 }
+
+// tokens is an estimate.
+func tokens(text []byte) int64 { return int64(len(text))*2/5 + 1 }
 
 // Answer is an answer in Anthropic's Messages format. Agents get it made from
 // these fields, and nothing else that a provider sent.
@@ -105,6 +110,9 @@ var targets = map[string]target{}
 // register adds a provider. It panics on a mistake, which the first start or
 // test shows. The result only allows calling it in a variable declaration.
 func register(p Provider) bool {
+	if p.Name == runtoken.Fake || p.Name == runtoken.Replay {
+		panic("provider " + p.Name + ": model_calls uses this name for calls that no provider answered")
+	}
 	for _, m := range p.Models {
 		if _, twice := targets[m.Name]; twice || m.Name == "" || m.MaxTokens <= 0 || len(m.Routes) == 0 {
 			panic(fmt.Sprintf("provider %s: model %q is incomplete or exists twice", p.Name, m.Name))

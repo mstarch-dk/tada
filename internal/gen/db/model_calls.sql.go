@@ -45,6 +45,34 @@ func (q *Queries) CreateModelCall(ctx context.Context, arg CreateModelCallParams
 	return id, err
 }
 
+const createRecordedActivity = `-- name: CreateRecordedActivity :exec
+INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes, match_sha256)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type CreateRecordedActivityParams struct {
+	StepID      pgtype.UUID
+	ModelCallID pgtype.UUID
+	Kind        string
+	ObjectKey   string
+	Sha256      string
+	SizeBytes   int64
+	MatchSha256 pgtype.Text
+}
+
+func (q *Queries) CreateRecordedActivity(ctx context.Context, arg CreateRecordedActivityParams) error {
+	_, err := q.db.Exec(ctx, createRecordedActivity,
+		arg.StepID,
+		arg.ModelCallID,
+		arg.Kind,
+		arg.ObjectKey,
+		arg.Sha256,
+		arg.SizeBytes,
+		arg.MatchSha256,
+	)
+	return err
+}
+
 const finishModelCall = `-- name: FinishModelCall :execrows
 UPDATE model_calls
 SET status = $2, error = $3, retries = $4, input_tokens = $5, output_tokens = $6, cache_read_tokens = $7,
@@ -80,6 +108,41 @@ func (q *Queries) FinishModelCall(ctx context.Context, arg FinishModelCallParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getRecordedAnswer = `-- name: GetRecordedAnswer :one
+SELECT answer.object_key, answer.sha256
+FROM recorded_activities request
+JOIN recorded_activities answer ON answer.model_call_id = request.model_call_id AND answer.kind = 'model_response'
+JOIN model_calls c ON c.id = request.model_call_id AND c.status = 'succeeded'
+JOIN steps s ON s.id = request.step_id
+JOIN runs r ON r.id = s.run_id
+JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = $1 AND request.match_sha256 = $2::text
+  AND w.repository_id = (
+      SELECT own_item.repository_id FROM runs own JOIN work_items own_item ON own_item.id = own.work_item_id WHERE own.id = $3)
+ORDER BY c.started_at DESC, c.id DESC
+LIMIT 1
+`
+
+type GetRecordedAnswerParams struct {
+	RecordedRunID pgtype.UUID
+	MatchSha256   string
+	RunID         pgtype.UUID
+}
+
+type GetRecordedAnswerRow struct {
+	ObjectKey string
+	Sha256    string
+}
+
+// The answer to a request in an earlier run of the same repository. If the run
+// asked the same twice, it went on with the last answer.
+func (q *Queries) GetRecordedAnswer(ctx context.Context, arg GetRecordedAnswerParams) (GetRecordedAnswerRow, error) {
+	row := q.db.QueryRow(ctx, getRecordedAnswer, arg.RecordedRunID, arg.MatchSha256, arg.RunID)
+	var i GetRecordedAnswerRow
+	err := row.Scan(&i.ObjectKey, &i.Sha256)
+	return i, err
 }
 
 const getSpentByRun = `-- name: GetSpentByRun :one

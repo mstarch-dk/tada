@@ -11,6 +11,9 @@ devSecrets:
     user: tada
     password: tada-minio
 
+modelGateway:
+  modes: live,record,fake,replay
+
 postgres:
   databases:
     - {name: temporal, owner: temporal}
