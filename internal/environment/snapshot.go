@@ -27,7 +27,7 @@ const (
 
 	home    = Workspace + "/home"
 	results = Workspace + "/results"
-	// User of the images, which is that of the OpenHands image.
+	// user of the toolchains and of the image of the agent.
 	user = 10001
 	// OpenHands unpacks 320 MB in /tmp when it starts.
 	tmpMB = 1024

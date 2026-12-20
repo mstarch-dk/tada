@@ -37,6 +37,10 @@ var imagePattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 type Images struct {
 	// Host is the daemon, as in docker.Config. Empty means this machine.
 	Host string
+	// Agent is the image with the agent in /opt/tada, which each snapshot then
+	// also has: a name with a tag, because a build cannot start from an ID. Empty
+	// for none, which is enough for gates and reports.
+	Agent string
 }
 
 // Open returns a snapshot by its image, which is sha256: and the hash that the
@@ -116,7 +120,11 @@ func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapsho
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
-	dockerfile := "FROM " + toolchain + "\nCOPY --chown=0:0 --chmod=0444 dependencies.tar " + dependencies + "\n"
+	dockerfile := "FROM " + toolchain + "\n"
+	if i.Agent != "" {
+		dockerfile += "COPY --from=" + i.Agent + " /opt/tada /opt/tada\n"
+	}
+	dockerfile += "COPY --chown=0:0 --chmod=0444 dependencies.tar " + dependencies + "\n"
 	reader, writer := io.Pipe()
 	defer func() { _ = reader.Close() }() // ends the writer, also when docker fails
 	go func() {

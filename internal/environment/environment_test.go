@@ -22,6 +22,8 @@ import (
 	"tada/internal/sandbox/docker"
 )
 
+const alpine = "alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+
 func newProvider(t *testing.T) sandbox.Provider {
 	t.Helper()
 	runtime := cmp.Or(os.Getenv("SANDBOX_RUNTIME"), "runc")
@@ -106,6 +108,19 @@ func TestSnapshot(t *testing.T) {
 	_, err = Images{}.Latest(t.Context(), "never-built")
 	require.ErrorIs(t, err, ErrNoSnapshot)
 
+	// The agent comes along on request, and a run cannot change it.
+	image := "tada-environment-test:agent-" + os.Getenv("SANDBOX_NAMESPACE")
+	agent := exec.Command("docker", "build", "--quiet", "--tag", image, "-")
+	agent.Stdin = strings.NewReader("FROM " + alpine + "\nRUN mkdir -p /opt/tada && echo agent >/opt/tada/x && chmod -R 777 /opt/tada\n")
+	out, err := agent.CombinedOutput()
+	require.NoError(t, err, string(out))
+	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", image).Run() })
+	with, err := Builder{Provider: provider, Images: Images{Agent: image}}.Build(t.Context(), snapshot.Specification, source, "")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", with.Image).Run() })
+	e := start(t, provider, "agent", with, source, false)
+	require.True(t, succeeds(t, e, "grep agent /opt/tada/x && ! touch /opt/tada/x && ! rm /opt/tada/x"))
+
 	// The files of a commit wait for a sandbox that starts slowly.
 	files, stop := source.reader(t.Context(), snapshot.Commit)
 	defer stop()
@@ -127,7 +142,7 @@ func TestSnapshot(t *testing.T) {
 	require.Equal(t, changed, latest)
 
 	// A commit on a scratch branch, even one that was made from main.
-	out, err := exec.Command("git", "-C", filepath.Join(os.Getenv("FIXTURES"), "go-stockroom"), "rev-parse", "feature/tab-separated-report").Output()
+	out, err = exec.Command("git", "-C", filepath.Join(os.Getenv("FIXTURES"), "go-stockroom"), "rev-parse", "feature/tab-separated-report").Output()
 	require.NoError(t, err)
 	_, err = Builder{Provider: provider}.Build(t.Context(), spec, source, strings.TrimSpace(string(out)))
 	require.ErrorContains(t, err, "not on the default branch")

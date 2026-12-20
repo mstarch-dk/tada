@@ -16,8 +16,8 @@ Two things narrow the choice. Sandboxes have a read-only root, and writable dire
 
 1. **Specifications are in tada,** in `definitions/environments`, and are built into the binary. They are a protected path.
 2. **The job `env-builder` installs inside a sandbox,** through `sandbox.Provider`, with the package mirror as the only way out and no credentials. It clones only the default branch of the product.
-3. **The ID of the image is the hash in the manifest.** It covers the toolchain, the dependencies, the commit and the specification, which is in a label. Asking for an image by its ID cannot give another one.
-4. **Agent and gates use the same snapshot,** in different sandboxes. So the toolchains start from the image of the agent.
+3. **The ID of the image is the hash in the manifest.** It covers the toolchain, the dependencies, the commit, the agent and the specification, which is in a label. Asking for an image by its ID cannot give another one.
+4. **Agent and gates use the same snapshot,** in different sandboxes. The agent is one directory, `/opt/tada`, that `env-builder` copies into the snapshot on request.
 5. **Snapshots stay on the sandbox server,** in its Docker. There is no table and no registry yet.
 
 ## Consequences
@@ -26,7 +26,7 @@ Two things narrow the choice. Sandboxes have a read-only root, and writable dire
 - **Package managers behave as usual:** a run may change its copy, so `go get` and `uv add` work for a run that may pull.
 - **It costs memory and a few seconds per run,** because the copy is in memory. The numbers are in the [reports](../readiness/). Plan the sandbox server for it.
 - **A snapshot takes as much disk as its dependencies,** and nothing removes old ones yet. A run that is repeated later needs its snapshot, or an equal one made from the same commit.
-- **The gates get an image with the agent in it.** It does not run there.
+- **The gates may get an image with the agent in it.** It does not run there. A new version of the agent needs new snapshots.
 - Object storage holds no snapshots, unlike the plan and ADR-0009 expected. Changed: [services.md](../architecture/services.md), [agent-run.md](../architecture/agent-run.md) and [deployment.md](../architecture/deployment.md).
 
 ## Alternatives considered

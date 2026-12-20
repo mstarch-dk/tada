@@ -44,6 +44,7 @@ func run(ctx context.Context, args []string) (err error) {
 	rounds := flags.Int("rounds", 4, "how often the report runs everything")
 	out := flags.String("out", "", "file for the report; empty for the standard output")
 	gitleaks := flags.String("gitleaks", "gitleaks", "the command gitleaks, for the report")
+	agent := flags.String("agent", "", "name and tag of the image of the agent, to put /opt/tada in the snapshot; empty for none")
 	flags.Usage = func() {
 		_, _ = fmt.Fprint(flags.Output(), usage)
 		flags.PrintDefaults()
@@ -98,7 +99,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	started := time.Now()
-	builder := environment.Builder{Provider: provider, Images: environment.Images{Host: config.Host}}
+	builder := environment.Builder{Provider: provider, Images: environment.Images{Host: config.Host, Agent: *agent}}
 	snapshot, err := builder.Build(ctx, spec, source, *commit)
 	if err != nil {
 		return err

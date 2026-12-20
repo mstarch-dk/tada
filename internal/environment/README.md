@@ -5,7 +5,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | Word | Meaning |
 | --- | --- |
 | **Specification** | What a repository needs: a file in [definitions/environments](../../definitions/environments/), built into the binary |
-| **Toolchain** | The image to start from, in [images](../../images/README.md): languages and package managers, and the agent |
+| **Toolchain** | The image to start from, in [images](../../images/README.md): languages, package managers and linters |
 | **Snapshot** | The toolchain with the dependencies of one commit installed. An image that cannot change |
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
@@ -28,9 +28,9 @@ How a snapshot is made:
 1. The default branch is cloned, and nothing else of the repository. A commit that is not on it is refused.
 2. The commands under `install` run in a sandbox that reaches only the package mirror. The job passes it no credentials.
 3. The home directory, with the caches, and the directories under `keep` come out as one tar.
-4. The tar goes into an image as it is. Nothing unpacks it outside a sandbox.
+4. The tar goes into an image as it is. Nothing unpacks it outside a sandbox. With `-agent`, the image also gets `/opt/tada` from the image of the agent (TASK-12.7).
 
-The ID of that image covers the toolchain, the dependencies, the specification and the commit. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
+The ID of that image covers the toolchain, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
 
 Remove the image to withdraw a snapshot; `run_manifests` shows which runs used it.
 
