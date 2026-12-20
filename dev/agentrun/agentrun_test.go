@@ -48,10 +48,12 @@ type lab struct {
 	db             *pgx.Conn
 	key            *rsa.PrivateKey
 	gateway, agent string // images
+	repo           string // a checkout of the fixture go-stockroom
 }
 
 func TestAgentRun(t *testing.T) {
 	l := newLab(t)
+	l.agent = l.docker("build", "--quiet", "--file", root+"/dev/baseline/images/stockroom.Dockerfile", l.repo)
 
 	// Fake: a repository at the level none, no key, no internet.
 	l.startGateway("fake", "fake", false)
@@ -165,12 +167,26 @@ func newLab(t *testing.T) *lab {
 	l.write("no-keys/README", nil)
 	l.write("tls/README", nil) // otherwise Docker makes the directory, as root
 
+	for _, dir := range []string{root + "/dev/fakes/model", "testdata/model"} {
+		scripts, err := filepath.Glob(dir + "/*.json")
+		if err != nil || len(scripts) == 0 {
+			t.Fatalf("no scripts in %s: %v", dir, err)
+		}
+		for _, script := range scripts {
+			data, err := os.ReadFile(script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			l.write("scripts/"+filepath.Base(script), data)
+		}
+	}
+
 	l.gateway = l.docker("build", "--quiet", "--file", root+"/deploy/Dockerfile", root)
-	repo, err := command(t.Context(), nil, root+"/dev/fixtures/build.sh", filepath.Join(l.dir, "fixtures"), "go-stockroom")
+	built, err := command(t.Context(), nil, root+"/dev/fixtures/build.sh", filepath.Join(l.dir, "fixtures"), "go-stockroom")
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.agent = l.docker("build", "--quiet", "--file", root+"/dev/baseline/images/stockroom.Dockerfile", strings.TrimSpace(repo))
+	l.repo = strings.TrimSpace(built)
 
 	// None of the networks leads to the internet or to the host.
 	for _, network := range []string{"data", "run", "provider"} {
@@ -189,9 +205,11 @@ func newLab(t *testing.T) *lab {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.docker("run", "--detach", "--name", l.name+"-minio", "--network", l.name+"-data", "--network-alias", "minio",
+	// On a normal network as well, so that this test can read it.
+	l.docker("run", "--detach", "--name", l.name+"-minio", "--publish", "127.0.0.1::9000",
 		"--env", "MINIO_ROOT_USER=tada", "--env", "MINIO_ROOT_PASSWORD="+minioSecret, "--env", "MC_HOST_local=http://tada:"+minioSecret+"@127.0.0.1:9000",
 		"--volume", buckets+":/init.sh:ro", string(image[1]), "server", "/data")
+	l.docker("network", "connect", "--alias", "minio", l.name+"-data", l.name+"-minio")
 	l.docker("exec", l.name+"-minio", "sh", "/init.sh")
 	return l
 }
@@ -214,10 +232,6 @@ func postgres(t *testing.T) string {
 func (l *lab) startGateway(name, modes string, provider bool) {
 	l.t.Helper()
 	_, _ = command(l.t.Context(), nil, "docker", "rm", "--force", l.name+"-gateway")
-	scripts, err := filepath.Abs(root + "/dev/fakes/model")
-	if err != nil {
-		l.t.Fatal(err)
-	}
 	keys := "no-keys"
 	if provider {
 		keys = "keys"
@@ -227,7 +241,7 @@ func (l *lab) startGateway(name, modes string, provider bool) {
 		"--env", "RUN_TOKEN_KEYS=/tokens/public.pem", "--env", "PROVIDER_KEYS=/keys", "--env", "GATEWAY_MODES="+modes, "--env", "FAKE_SCRIPTS=/scripts",
 		"--env", "S3_ENDPOINT=http://minio:9000", "--env", "S3_ACCESS_KEY=tada", "--env", "S3_SECRET_KEY="+minioSecret,
 		"--env", "SSL_CERT_FILE=/tls/cert.pem",
-		"--volume", l.dir+"/tokens:/tokens:ro", "--volume", l.dir+"/"+keys+":/keys:ro", "--volume", l.dir+"/tls:/tls:ro", "--volume", scripts+":/scripts:ro",
+		"--volume", l.dir+"/tokens:/tokens:ro", "--volume", l.dir+"/"+keys+":/keys:ro", "--volume", l.dir+"/tls:/tls:ro", "--volume", l.dir+"/scripts:/scripts:ro",
 		l.gateway, "model-gateway")
 	l.docker("network", "connect", "--alias", "model", l.name+"-run", l.name+"-gateway")
 	if provider {

@@ -1,0 +1,4 @@
+[
+  {"run": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"},
+  {"ask": true}
+]

@@ -1,10 +1,11 @@
 ---
 id: TASK-12.7
 title: Executor interface, agent-runner and OpenHands adapter
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:57:00Z'
+updated_date: '2026-12-20T10:42:00Z'
 labels:
   - phase-1
   - runtime
@@ -37,6 +38,19 @@ The agent loop is adopted and changes several times a week; everything behind it
 - [ ] #6 The manifest records the versions of the agent, its tools, the image and the model
 - [ ] #7 OpenHands is pinned by digest, and its image contains no command-line tools of other vendors
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Interface in internal/executor with the five operations of ADR-0003, events in tada's own schema, and the reasons why an agent stops. Run id = step id = sandbox id, because a step is one attempt with one sandbox.
+2. cmd/agent-runner, a static binary in every agent image: main process of the sandbox, prepares the workspace, passes calls to the agent server, and has the scripted fake agent. Context files of the workspace are made equal to those of the product's main before the agent starts.
+3. Two executors: openhands (HTTP server) and fake (a process that writes a file, as a CLI would).
+4. internal/agentrun runs one attempt and can be repeated after a crash: sandbox, prepare, start, events with their position in one transaction, result, manifest. It decides that no patch or a cut-off last answer is a failure; model-gateway records why an answer ended. Credentials come through an interface (TASK-10), the environment as a value (TASK-12.8).
+5. images/agent/Dockerfile: the OpenHands binary from the pinned image, unchanged, without the rest of that image.
+6. Docker access in compose: cmd/docker-proxy holds the socket, has no network, and checks the body of each request (T06). orchestrator-worker sweeps sandboxes at the start and every minute.
+7. Contract test for both executors with the real model-gateway in the mode fake, under runc and gVisor.
+8. Documents, diagrams, checks of CLAUDE.md, pull request.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

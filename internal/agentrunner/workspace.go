@@ -1,0 +1,311 @@
+package agentrunner
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"net/url"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+
+	"tada/internal/executor"
+)
+
+// maxPatch is far above what a person can review.
+const maxPatch = 20 << 20
+
+type workspace struct{ repo, state, home string }
+
+// prepared is remembered, so that a second call changes nothing.
+type prepared struct {
+	Base     string // the commit that a patch is made against
+	Versions map[string]string
+}
+
+var commitHash = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// prepare makes the workspace, once.
+func prepare(w workspace, source executor.Source, version string) (map[string]string, error) {
+	// A worker that was cut off can call again while the first call still runs.
+	held, err := lock(w.state, "prepare.lock", syscall.LOCK_EX)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = held.Close() }()
+	if done, err := w.prepared(); err == nil {
+		return done.Versions, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+
+	if err := empty(w.repo); err != nil {
+		return nil, err
+	}
+	if source.Copy != "" {
+		if err := w.run(nil, "cp", "-a", "--no-preserve=ownership", "--", source.Copy+"/.", w.repo); err != nil {
+			return nil, err
+		}
+	}
+	if source.Repository != "" {
+		if err := w.checkout(source); err != nil {
+			return nil, err
+		}
+	}
+	// For commits of the agent.
+	config := "[user]\n\tname = tada agent\n\temail = agent@tada.invalid\n[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n"
+	if err := os.WriteFile(filepath.Join(w.home, ".gitconfig"), []byte(config), 0o600); err != nil {
+		return nil, err
+	}
+	if err := w.replaceContext(source.Context); err != nil {
+		return nil, fmt.Errorf("context files: %w", err)
+	}
+	done := prepared{Versions: map[string]string{"agent-runner": version}}
+	if done.Base, err = w.git(nil, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+		return nil, err
+	}
+	git, err := w.git(nil, "version")
+	if err != nil {
+		return nil, err
+	}
+	done.Versions["git"] = strings.TrimPrefix(git, "git version ")
+	data, err := json.Marshal(done)
+	if err != nil {
+		return nil, err
+	}
+	file := filepath.Join(w.state, "prepared.json")
+	if err := os.WriteFile(file+".new", data, 0o600); err != nil {
+		return nil, err
+	}
+	return done.Versions, os.Rename(file+".new", file)
+}
+
+func (w workspace) prepared() (prepared, error) {
+	var done prepared
+	data, err := os.ReadFile(filepath.Join(w.state, "prepared.json"))
+	if err == nil {
+		err = json.Unmarshal(data, &done)
+	}
+	return done, err
+}
+
+func empty(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkout gets the commit. Files that git ignores stay, because they are what
+// the image has installed.
+func (w workspace) checkout(source executor.Source) error {
+	address, err := url.Parse(source.Repository)
+	if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.User != nil {
+		return errors.New("the repository must be an http address without a password")
+	}
+	if !commitHash.MatchString(source.Commit) {
+		return fmt.Errorf("%q is not a commit", source.Commit)
+	}
+	// Settings and hooks of the copy do not count.
+	for _, name := range []string{"hooks", "config", "info"} {
+		if err := os.RemoveAll(filepath.Join(w.repo, ".git", name)); err != nil {
+			return err
+		}
+	}
+	if _, err := w.git(nil, "init", "--quiet"); err != nil {
+		return err
+	}
+	// The token is neither an argument nor stored.
+	var env []string
+	if source.Token != "" {
+		basic := base64.StdEncoding.EncodeToString([]byte(source.User + ":" + source.Token))
+		env = []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic " + basic}
+	}
+	if _, err := w.git(env, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", source.Repository, source.Commit); err != nil {
+		return err
+	}
+	branch := source.Branch
+	if branch == "" {
+		branch = "work"
+	}
+	if _, err := w.git(nil, "check-ref-format", "--branch", branch); err != nil {
+		return err
+	}
+	if _, err := w.git(nil, "checkout", "--quiet", "--force", "-B", branch, source.Commit); err != nil {
+		return err
+	}
+	_, err = w.git(nil, "clean", "--quiet", "-ffd")
+	return err
+}
+
+// Files with which a repository instructs or configures agents. They are from
+// several agents, so that a repository has no influence on the next one either.
+var (
+	contextFiles = []string{
+		"AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".mcp.json", ".cursorrules",
+		".windsurfrules", ".clinerules", "copilot-instructions.md",
+	}
+	contextDirs = []string{".claude", ".openhands", ".openhands_instructions", ".agents", ".codex", ".gemini", ".cursor", ".opencode"}
+)
+
+// isContext ignores upper and lower case only at the top, because a file such
+// as docs/agents.md is normal documentation.
+func isContext(file string) bool {
+	parts := strings.Split(file, "/")
+	for _, part := range parts {
+		if slices.Contains(contextDirs, strings.ToLower(part)) {
+			return true
+		}
+	}
+	name := parts[len(parts)-1]
+	return slices.ContainsFunc(contextFiles, func(known string) bool {
+		return name == known || len(parts) == 1 && strings.EqualFold(name, known)
+	})
+}
+
+// replaceContext makes the context files equal to the given ones. A difference
+// becomes a commit, so that it is not part of the agent's patch.
+func (w workspace) replaceContext(want map[string]string) error {
+	for file := range want {
+		if !isContext(file) || !filepath.IsLocal(file) || path.Clean(file) != file {
+			return fmt.Errorf("%q is not a context file", file)
+		}
+	}
+	var found []string
+	err := filepath.WalkDir(w.repo, func(full string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		file, err := filepath.Rel(w.repo, full)
+		switch {
+		case err != nil:
+			return err
+		case file == ".git":
+			return filepath.SkipDir
+		case file == "." || !isContext(file):
+			return nil
+		}
+		found = append(found, file)
+		if entry.IsDir() {
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, file := range found {
+		if err := os.RemoveAll(filepath.Join(w.repo, file)); err != nil {
+			return err
+		}
+	}
+	root, err := os.OpenRoot(w.repo) // does not follow links out of it
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	for _, file := range slices.Sorted(maps.Keys(want)) {
+		if err := root.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return err
+		}
+		if err := root.WriteFile(file, []byte(want[file]), 0o644); err != nil {
+			return err
+		}
+	}
+	// Only these paths, so that nothing else of the checkout gets in.
+	changed := append(found, slices.Collect(maps.Keys(want))...)
+	if len(changed) == 0 {
+		return nil
+	}
+	for _, file := range changed {
+		// --force, because the repository can ignore them.
+		if _, err := w.git(nil, "add", "--force", "--all", "--", file); err != nil && !strings.Contains(err.Error(), "did not match any files") {
+			return err
+		}
+	}
+	if _, err := w.git(nil, "diff", "--cached", "--quiet", "HEAD"); err == nil {
+		return nil
+	}
+	date, err := w.git(nil, "show", "--no-patch", "--format=%cI", "HEAD")
+	if err != nil {
+		return err
+	}
+	// With the date of its parent, so that the same run gives the same hash.
+	_, err = w.git([]string{"GIT_AUTHOR_DATE=" + date, "GIT_COMMITTER_DATE=" + date},
+		"commit", "--quiet", "--no-verify", "--message", "Context files for agents as on main of the product")
+	return err
+}
+
+// patch returns what differs from the prepared workspace, committed or not. It
+// leaves the index of the agent alone.
+func patch(w workspace) ([]byte, error) {
+	done, err := w.prepared()
+	if err != nil {
+		return nil, err
+	}
+	index, err := os.CreateTemp(w.state, "index-")
+	if err != nil {
+		return nil, err
+	}
+	_ = index.Close()
+	defer func() { _ = os.Remove(index.Name()) }()
+	env := []string{"GIT_INDEX_FILE=" + index.Name()}
+	if _, err := w.git(env, "read-tree", done.Base); err != nil {
+		return nil, err
+	}
+	if _, err := w.git(env, "add", "--all"); err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	err = w.command(env, &out, "git", w.gitArgs("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color",
+		"--src-prefix=a/", "--dst-prefix=b/", done.Base)...)
+	if err == nil && out.Len() > maxPatch {
+		err = fmt.Errorf("the change has %d MB", out.Len()>>20)
+	}
+	return out.Bytes(), err
+}
+
+func (w workspace) gitArgs(args ...string) []string {
+	return append([]string{"-C", w.repo, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)
+}
+
+func (w workspace) git(env []string, args ...string) (string, error) {
+	var out bytes.Buffer
+	err := w.command(env, &out, "git", w.gitArgs(args...)...)
+	return strings.TrimSpace(out.String()), err
+}
+
+func (w workspace) run(env []string, name string, args ...string) error {
+	return w.command(env, nil, name, args...)
+}
+
+func (w workspace) command(env []string, out *bytes.Buffer, name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Env = append([]string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1",
+	}, env...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if out != nil {
+		cmd.Stdout = out
+	}
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s %s: %w: %.1000s", name, args[min(len(args)-1, 6)], err, strings.TrimSpace(stderr.String()))
+	}
+	return nil
+}

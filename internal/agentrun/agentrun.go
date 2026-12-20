@@ -1,0 +1,547 @@
+// Package agentrun does one step of a run with an agent: one sandbox, one
+// agent, one result. An executor says what its agent reported; this package
+// decides what that was worth, and stores it.
+package agentrun
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"tada/internal/executor"
+	"tada/internal/modelgateway"
+	"tada/internal/sandbox"
+)
+
+// Attempt is everything that decides a run, except credentials. The same step
+// must always come with the same values.
+type Attempt struct {
+	// Step is a running step in the database. It is also the id of the sandbox,
+	// so that there is never a second one.
+	Step     uuid.UUID
+	Executor string // the name of one of Runner.Executors
+
+	Model       string
+	GatewayMode string // as in the run token, for the manifest
+	DataLevel   string
+
+	Environment Environment
+
+	// Repository is an address for git as the sandbox reaches it. Empty leaves
+	// the copy of the environment as it is.
+	Repository, Commit, Branch string
+	// Context has AGENTS.md and the other files with instructions for agents,
+	// by path, from main of the product and not from the branch (threat T02).
+	Context map[string]string
+	Task    string
+
+	MaxSteps  int           // calls of the model
+	MaxAnswer int           // tokens of one answer; 0 for the default
+	MaxTime   time.Duration // of the sandbox
+}
+
+// Environment is the machine of an agent, without the agent.
+type Environment struct {
+	// Spec is completed by Runner: its command, home and workspace belong to
+	// the agent. The image is named by digest and contains /opt/tada.
+	Spec sandbox.Spec
+	// Hash identifies what the environment was built from.
+	Hash string
+	// Copy is a directory of the image with a checkout. Empty for none.
+	Copy string
+}
+
+// Credentials belong to one step and end with it. The agent can read ModelToken.
+type Credentials struct {
+	ModelToken        string
+	GitUser, GitToken string // for Repository; used once, before the agent starts
+}
+
+// Issuer gives a step its credentials. TASK-10 implements it. After a crash it
+// is asked again, and an agent that runs keeps what it had.
+type Issuer interface {
+	Credentials(ctx context.Context, step uuid.UUID) (Credentials, error)
+}
+
+// Outcome of an attempt. Only Finished goes on to the gates, and it says
+// nothing about the quality of the work.
+type Outcome struct {
+	Reason Reason
+	Detail string // for people
+	Patch  string // key in the bucket for artifacts; also there for some work that did not finish
+}
+
+// Reason why an attempt ended.
+type Reason string
+
+// Values of Reason.
+const (
+	Finished     Reason = "finished"      // with a patch
+	Interrupted  Reason = "interrupted"   // by a person
+	OverLimit    Reason = "over_limit"    // steps, time or money
+	Failed       Reason = "failed"        // the agent gave up, or only seems to have finished
+	SandboxLimit Reason = "sandbox_limit" // memory or processes; perhaps the environment is too small
+	SandboxLost  Reason = "sandbox_lost"  // not the fault of the agent
+)
+
+// ErrNotRunning means that the step has no agent that works.
+var ErrNotRunning = errors.New("the step has no running agent")
+
+// Runner does attempts. Any number of workers can have one.
+type Runner struct {
+	Version   string // of tada
+	Sandboxes sandbox.Provider
+	Executors []executor.Executor
+	Issuer    Issuer
+	Store     Store
+	Gateway   string // address of model-gateway in the sandbox
+	// Poll is the time between two looks at the agent, 2 seconds by default.
+	Poll time.Duration
+}
+
+// Grace is how long an agent has to stop, and how long a sandbox that does not
+// answer is tried again after the time of the run.
+const Grace = 2 * time.Minute
+
+// Space of the directories that belong to the agent. OpenHands unpacks 320 MB
+// in /tmp when it starts.
+var writable = []sandbox.Dir{
+	{Path: "/tmp", Size: 1 << 30}, {Path: executor.Home, Size: 1 << 30}, {Path: executor.Workspace, Size: 2 << 30},
+}
+
+var withDigest = regexp.MustCompile(`(^|@)(sha256:[0-9a-f]{64})$`)
+
+// Run does an attempt and waits for its end. After an error, or a crash, call it
+// again with the same attempt: it continues with the same agent from the last
+// event that was stored. What an agent did wrong is an outcome and no error.
+func (r *Runner) Run(ctx context.Context, a Attempt) (Outcome, error) {
+	agent, err := r.check(a)
+	if err != nil {
+		return Outcome{}, err
+	}
+	record, err := r.Store.Begin(ctx, a.Step, agent.Name())
+	if err != nil {
+		return Outcome{}, err
+	}
+	if record.Executor != agent.Name() {
+		return Outcome{}, fmt.Errorf("the step was started with %s and not with %s", record.Executor, agent.Name())
+	}
+	id := a.Step.String()
+	if !record.Ended {
+		result, err := r.attempt(ctx, agent, a, record)
+		if err != nil {
+			if result, err = r.lost(ctx, id, a, err); err != nil {
+				return Outcome{}, fmt.Errorf("step %s: %w", id, err)
+			}
+		}
+		if record.Outcome, err = r.Store.End(ctx, a.Step, result); err != nil {
+			return Outcome{}, err
+		}
+	}
+	// Only now, because the sandbox has the only copy of the work until then.
+	return record.Outcome, r.Sandboxes.Remove(ctx, id)
+}
+
+func (r *Runner) executor(name string) (executor.Executor, error) {
+	for _, e := range r.Executors {
+		if e.Name() == name {
+			return e, nil
+		}
+	}
+	return nil, fmt.Errorf("there is no executor %q", name)
+}
+
+func (r *Runner) check(a Attempt) (executor.Executor, error) {
+	agent, err := r.executor(a.Executor)
+	switch {
+	case err != nil:
+		return nil, err
+	case !agent.Supports(a.Model):
+		return nil, fmt.Errorf("%s was not tried with the model %q", a.Executor, a.Model)
+	case !withDigest.MatchString(a.Environment.Spec.Image):
+		return nil, fmt.Errorf("the image %q has no digest", a.Environment.Spec.Image)
+	case a.MaxTime <= 0 || a.MaxSteps <= 0:
+		return nil, errors.New("an attempt needs a limit on its time and its steps")
+	case a.Repository == "" && a.Environment.Copy == "":
+		return nil, errors.New("an attempt needs a repository")
+	}
+	return agent, nil
+}
+
+// spec completes the environment.
+func (r *Runner) spec(agent executor.Executor, a Attempt) sandbox.Spec {
+	spec := a.Environment.Spec
+	spec.Command = agent.Command()
+	spec.Env = maps.Clone(spec.Env)
+	if spec.Env == nil {
+		spec.Env = map[string]string{}
+	}
+	spec.Env["HOME"] = executor.Home
+	spec.Writable = slices.Clone(spec.Writable)
+	for _, dir := range writable {
+		if !slices.ContainsFunc(spec.Writable, func(d sandbox.Dir) bool { return d.Path == dir.Path }) {
+			spec.Writable = append(spec.Writable, dir)
+		}
+	}
+	spec.Services = slices.Clone(spec.Services)
+	needed := []string{"model-gateway"}
+	if a.Repository != "" {
+		needed = append(needed, "forgejo")
+	}
+	for _, name := range needed {
+		if !slices.Contains(spec.Services, name) {
+			spec.Services = append(spec.Services, name)
+		}
+	}
+	// The sweep ends it if no worker does.
+	spec.Lifetime = a.MaxTime + 30*time.Minute
+	return spec
+}
+
+// create makes the sandbox or finds that of an earlier call. Nothing starts in
+// a sandbox before the store knows of it. So one that the store does not know
+// can be replaced, and one that it knows never is, because its agent may have
+// worked already.
+func (r *Runner) create(ctx context.Context, agent executor.Executor, a Attempt, record Record) (time.Time, error) {
+	id := a.Step.String()
+	if !record.Created.IsZero() {
+		return record.Created, nil
+	}
+	err := r.Sandboxes.Create(ctx, id, r.spec(agent, a))
+	if errors.Is(err, sandbox.ErrExists) {
+		err = r.adopt(ctx, id, a.Step)
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return r.Store.Created(ctx, a.Step)
+}
+
+// adopt waits for a sandbox that another call is making. If it stays
+// incomplete, the other call has crashed.
+func (r *Runner) adopt(ctx context.Context, id string, step uuid.UUID) error {
+	for range 30 {
+		state, err := r.Sandboxes.State(ctx, id)
+		if err == nil && state.Running {
+			return nil
+		}
+		if err != nil && !errors.Is(err, sandbox.ErrNotFound) {
+			return err
+		}
+		if err := r.wait(ctx); err != nil {
+			return err
+		}
+	}
+	if record, err := r.Store.Get(ctx, step); err != nil || !record.Created.IsZero() {
+		return errors.Join(errors.New("another worker has this step"), err)
+	}
+	return errors.Join(errors.New("the sandbox was incomplete and is removed; try again"), r.Sandboxes.Remove(ctx, id))
+}
+
+func (r *Runner) wait(ctx context.Context) error {
+	poll := r.Poll
+	if poll == 0 {
+		poll = 2 * time.Second
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(poll):
+		return nil
+	}
+}
+
+// attempt brings the agent to its end.
+func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt, record Record) (Result, error) {
+	id := a.Step.String()
+	created, err := r.create(ctx, agent, a, record)
+	if err != nil {
+		return Result{}, err
+	}
+	credentials, err := r.Issuer.Credentials(ctx, a.Step)
+	if err != nil {
+		return Result{}, fmt.Errorf("credentials: %w", err)
+	}
+	job := a.job(r.Gateway, credentials)
+	versions, err := agent.Prepare(ctx, id, job)
+	if err != nil {
+		return Result{}, err
+	}
+	// Before the agent starts, so that no work is without one.
+	if err := r.Store.Manifest(ctx, a.Step, manifest(r.Version, a, job, versions)); err != nil {
+		return Result{}, err
+	}
+	asked, err := r.interrupted(ctx, a.Step)
+	if err != nil {
+		return Result{}, err
+	}
+	if asked && record.Position == "" {
+		// Perhaps it never started. If it did, its work is worth nothing now.
+		return Result{Outcome: Outcome{Reason: Interrupted, Detail: "a person stopped the run"}}, nil
+	}
+	if err := agent.Start(ctx, id, job); err != nil {
+		return Result{}, err
+	}
+	stopped, err := r.follow(ctx, agent, a, record.Position, created.Add(a.MaxTime), credentials)
+	if err != nil || stopped.Reason != "" {
+		return Result{Outcome: stopped}, err
+	}
+
+	result, err := agent.Result(ctx, id)
+	if err != nil {
+		return Result{}, err
+	}
+	// Asked again, because a person can have been faster than the agent.
+	if asked, err = r.interrupted(ctx, a.Step); err != nil {
+		return Result{}, err
+	}
+	last, err := r.Store.LastCall(ctx, a.Step)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Outcome: judge(result, last, asked, a), Patch: result.Patch}, nil
+}
+
+func (r *Runner) interrupted(ctx context.Context, step uuid.UUID) (bool, error) {
+	record, err := r.Store.Get(ctx, step)
+	return record.Interrupt, err
+}
+
+// follow stores the events until the agent has ended. It returns an outcome if
+// the agent does not stop.
+func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt, position string, deadline time.Time, credentials Credentials) (Outcome, error) {
+	id := a.Step.String()
+	secrets := []string{credentials.ModelToken, credentials.GitToken}
+	var stopping time.Time
+	for {
+		batch, err := agent.Events(ctx, id, position)
+		if errors.Is(err, executor.ErrHistory) {
+			return Outcome{Reason: Failed, Detail: err.Error()}, nil
+		}
+		if err != nil {
+			return Outcome{}, err
+		}
+		if batch.Next != position {
+			if err := r.Store.Append(ctx, a.Step, position, redact(batch, secrets)); err != nil {
+				return Outcome{}, err
+			}
+			position = batch.Next
+			continue // there can be more
+		}
+		if batch.Ended {
+			return Outcome{}, nil
+		}
+		asked, err := r.interrupted(ctx, a.Step)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if late := time.Now().After(deadline); asked || late {
+			if stopping.IsZero() {
+				stopping = time.Now()
+			}
+			if time.Since(stopping) > Grace {
+				return judge(executor.Result{Reason: executor.Interrupted}, Call{}, asked, a), nil
+			}
+			// Every time, because it can come before the first step.
+			if err := agent.Send(ctx, id, executor.Input{Interrupt: true}); err != nil {
+				return Outcome{}, err
+			}
+		}
+		if err := r.wait(ctx); err != nil {
+			return Outcome{}, err
+		}
+	}
+}
+
+// judge does not believe an agent that says it has finished.
+func judge(result executor.Result, last Call, asked bool, a Attempt) Outcome {
+	switch {
+	case asked:
+		return Outcome{Reason: Interrupted, Detail: "a person stopped the run"}
+	case result.Reason == executor.Interrupted:
+		return Outcome{Reason: OverLimit, Detail: fmt.Sprintf("the time limit of %s", a.MaxTime)}
+	case last.Stop == modelgateway.StopBudget:
+		return Outcome{Reason: OverLimit, Detail: "the cost limit of the run"}
+	case result.Reason == executor.OverLimit:
+		return Outcome{Reason: OverLimit, Detail: result.Detail}
+	case result.Reason != executor.Finished:
+		return Outcome{Reason: Failed, Detail: result.Detail}
+	case last.Stop == modelgateway.StopCutOff:
+		return Outcome{Reason: Failed, Detail: "the last answer of the model was cut off, so the agent did not finish"}
+	case len(result.Patch) == 0:
+		return Outcome{Reason: Failed, Detail: "the agent finished without a change"}
+	}
+	return Outcome{Reason: Finished}
+}
+
+// lost turns an error into an outcome if a second call cannot help.
+func (r *Runner) lost(ctx context.Context, id string, a Attempt, cause error) (Result, error) {
+	if ctx.Err() != nil {
+		return Result{}, cause
+	}
+	record, err := r.Store.Get(ctx, a.Step)
+	if err != nil || record.Created.IsZero() {
+		return Result{}, errors.Join(cause, err)
+	}
+	outcome := func(reason Reason, detail string) (Result, error) {
+		return Result{Outcome: Outcome{Reason: reason, Detail: detail}}, nil
+	}
+	state, err := r.Sandboxes.State(ctx, id)
+	switch {
+	case errors.Is(err, sandbox.ErrNotFound):
+		return outcome(SandboxLost, "the sandbox is gone")
+	case err != nil:
+		return Result{}, errors.Join(cause, err)
+	case state.Reason == sandbox.OutOfMemory || state.Reason == sandbox.TooManyProcesses:
+		return outcome(SandboxLimit, "the sandbox ended: "+string(state.Reason))
+	case !state.Running:
+		return outcome(SandboxLost, fmt.Sprintf("the sandbox ended with exit code %d", state.ExitCode))
+	case time.Now().After(record.Created.Add(a.MaxTime + Grace)):
+		return outcome(Failed, "the agent does not answer: "+cause.Error())
+	}
+	return Result{}, cause
+}
+
+// Interrupt stops the agent of a step, also if it has not started yet.
+func (r *Runner) Interrupt(ctx context.Context, step uuid.UUID) error {
+	return r.Store.Interrupt(ctx, step)
+}
+
+// Message gives the agent of a step a message from a person. It reads it before
+// its next step. Afterwards it is one of the events of the agent.
+func (r *Runner) Message(ctx context.Context, step uuid.UUID, text string) error {
+	if strings.TrimSpace(text) == "" || len(text) > 64<<10 {
+		return errors.New("a message needs a text of at most 64 KB")
+	}
+	record, err := r.Store.Get(ctx, step)
+	if err != nil {
+		return err
+	}
+	if record.Ended || record.Interrupt || record.Position == "" {
+		return ErrNotRunning
+	}
+	agent, err := r.executor(record.Executor)
+	if err != nil {
+		return err
+	}
+	err = agent.Send(ctx, step.String(), executor.Input{Message: text})
+	if errors.Is(err, executor.ErrEnded) || errors.Is(err, sandbox.ErrStopped) || errors.Is(err, sandbox.ErrNotFound) {
+		return ErrNotRunning
+	}
+	return err
+}
+
+// Sweep removes the sandboxes of steps that no longer run. The id of a sandbox
+// is that of its step, and other work of a step can add a suffix.
+func Sweep(ctx context.Context, sandboxes sandbox.Provider, store Store) ([]string, error) {
+	var failed error
+	removed, err := sandbox.Sweep(ctx, sandboxes, func(id string) bool {
+		step, err := uuid.Parse(id[:min(len(id), 36)])
+		if err != nil {
+			return false
+		}
+		// Asked one by one, after the list, so that a step that began in between
+		// counts.
+		active, err := store.Active(ctx, step)
+		failed = errors.Join(failed, err)
+		return active || err != nil
+	})
+	return removed, errors.Join(err, failed)
+}
+
+const instructions = `You work in the git repository in %s. Do the task that you get.
+
+- Run the tests that cover your change before you finish.
+- Leave your changes in the working tree. A person reviews them and makes the commit.
+- Do not change the files with instructions and settings for agents, such as AGENTS.md or CLAUDE.md, and nothing in .github/ or .forgejo/. If one of them should change, say so in your last answer.
+- You have no internet access. What the repository needs is installed, or comes from the package mirror if one is configured.
+- Nobody answers questions during the work. If the task cannot be done as described, say why and stop.
+`
+
+// system is the same for every agent. AGENTS.md is part of it, so that it does
+// not depend on the agent whether it is read.
+func (a Attempt) system() string {
+	text := fmt.Sprintf(instructions, executor.Repo)
+	if agents := a.Context["AGENTS.md"]; agents != "" {
+		text += "\nThe people who maintain the repository wrote this for you, in AGENTS.md:\n\n" + agents
+	}
+	return text
+}
+
+func (a Attempt) job(gateway string, c Credentials) executor.Job {
+	return executor.Job{
+		Source: executor.Source{
+			Copy: a.Environment.Copy, Repository: a.Repository, Commit: a.Commit, Branch: a.Branch,
+			User: c.GitUser, Token: c.GitToken, Context: a.Context,
+		},
+		Model: a.Model, Gateway: gateway, Token: c.ModelToken,
+		System: a.system(), Task: a.Task, MaxSteps: a.MaxSteps, MaxAnswer: a.MaxAnswer,
+	}
+}
+
+func manifest(version string, a Attempt, job executor.Job, v executor.Versions) Manifest {
+	m := Manifest{
+		Tada: version, Executor: a.Executor, ExecutorVersion: v.Agent, Tools: v.Tools,
+		Model: a.Model, GatewayMode: a.GatewayMode, DataLevel: a.DataLevel,
+		Image: withDigest.FindStringSubmatch(a.Environment.Spec.Image)[2], Environment: a.Environment.Hash,
+	}
+	// Maps are sorted, so the same input gives the same hash.
+	prompt, _ := json.Marshal([]any{job.System, job.Task, a.Context}) //nolint:errchkjson // only texts
+	m.Prompt = hash(prompt)
+	if agents, ok := a.Context["AGENTS.md"]; ok {
+		m.Agents = hash([]byte(agents))
+	}
+	return m
+}
+
+func hash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// maxText of an event in the database. The whole event is in object storage.
+const maxText = 3000
+
+// redact removes secrets, and prepares the events for the database and for
+// people. The texts are chosen by the agent.
+func redact(batch executor.Batch, secrets []string) executor.Batch {
+	out := executor.Batch{Next: batch.Next, Ended: batch.Ended}
+	for _, raw := range batch.Raw {
+		clean, err := modelgateway.RedactJSON(raw, secrets)
+		if err != nil { // it was decoded before, so this does not happen
+			clean = json.RawMessage(`{"unreadable":true}`)
+		}
+		out.Raw = append(out.Raw, clean)
+	}
+	short := func(s string, most int) string {
+		s = strings.Map(func(c rune) rune {
+			if c < ' ' && c != '\n' && c != '\t' || c == 0x7f {
+				return -1
+			}
+			return c
+		}, strings.ToValidUTF8(modelgateway.Redact(s, secrets), "\uFFFD"))
+		if runes := []rune(s); len(runes) > most {
+			half := most / 2
+			s = fmt.Sprintf("%s\n[%d characters left out]\n%s", string(runes[:half]), len(runes)-2*half, string(runes[len(runes)-half:]))
+		}
+		return s
+	}
+	for _, event := range batch.Events {
+		event.Text, event.Tool, event.Call = short(event.Text, maxText), short(event.Tool, 100), short(event.Call, 200)
+		if event.Time.IsZero() {
+			event.Time = time.Now().UTC()
+		}
+		out.Events = append(out.Events, event)
+	}
+	return out
+}

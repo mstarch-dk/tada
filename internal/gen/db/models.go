@@ -8,6 +8,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// What an agent said and did, shortened. Claims of the agent, not evidence
+type AgentEvent struct {
+	StepID     pgtype.UUID
+	Number     int64
+	Type       string
+	OccurredAt pgtype.Timestamptz
+	Data       []byte
+}
+
+// How far the agent of a step was followed, and why it stopped
+type AgentRun struct {
+	StepID               pgtype.UUID
+	Executor             string
+	Position             string
+	EventCount           int64
+	SandboxCreatedAt     pgtype.Timestamptz
+	InterruptRequestedAt pgtype.Timestamptz
+	Reason               pgtype.Text
+	Detail               pgtype.Text
+	PatchArtifactID      pgtype.UUID
+	EndedAt              pgtype.Timestamptz
+}
+
 // A person's decision about one tree of a run
 type Approval struct {
 	ID          pgtype.UUID
@@ -83,6 +106,7 @@ type ModelCall struct {
 	Settings         []byte
 	StartedAt        pgtype.Timestamptz
 	EndedAt          pgtype.Timestamptz
+	StopReason       pgtype.Text
 }
 
 // What became of a merged change. Only certain links count (ADR-0018)
