@@ -11,7 +11,7 @@ COPY deploy/package-mirror deploy/package-mirror
 COPY images images
 # Empty for a release. dev/kind/app.sh sets devauth, the development login.
 ARG TAGS=""
-RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/docker-proxy ./cmd/forwarder ./cmd/model-gateway ./cmd/orchestrator-worker ./cmd/sandbox-launcher
+RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/audit-copier ./cmd/docker-proxy ./cmd/forwarder ./cmd/model-gateway ./cmd/orchestrator-worker ./cmd/sandbox-launcher
 
 # For orchestrator-worker, which reads and writes repositories with git. The
 # other services need no program but their own, so they do not get it.

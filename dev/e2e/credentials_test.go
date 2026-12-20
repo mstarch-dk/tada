@@ -46,10 +46,13 @@ func TestCredentialsEnd(t *testing.T) {
 	pool, err := pgxpool.New(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer pool.Close()
+	cleaner, err := pgxpool.New(t.Context(), env(t, "ADMIN_DATABASE_URL")) // a service cannot delete events
+	require.NoError(t, err)
+	defer cleaner.Close()
 	id := uuid.New() // of every row
 	exec := func(sql string) {
 		t.Helper()
-		_, err := pool.Exec(context.Background(), sql, id)
+		_, err := cleaner.Exec(context.Background(), sql, id)
 		require.NoError(t, err, sql)
 	}
 

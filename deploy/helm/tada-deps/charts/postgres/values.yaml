@@ -4,11 +4,13 @@ image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39
 maxConnections: 200
 
 auth:
-  # Superuser, and the database that is created with the server. Both are only
-  # used when the volume is empty.
+  # The administrator, a superuser that no service uses, and the database that is
+  # created with the server. Both are only used when the volume is empty. The
+  # roles of the services are made by files/roles.sh, on every install.
   user: tada
   database: tada
-  # Secret with one key per role: the name of the role, with its password.
+  # Secret with one key per role: the name of the role, with its password. Also
+  # for tada_migrator, tada_service and tada_audit.
   secretName: postgres-credentials
 
 # More databases, as {name, owner}. Missing ones are created on every install

@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -19,8 +20,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/client"
 
+	"tada/internal/auditlog"
 	"tada/internal/hello"
 	"tada/internal/modelgateway"
 	"tada/internal/temporalclient"
@@ -81,7 +86,7 @@ func TestObjectStorageRights(t *testing.T) {
 	run := "e2e-rights-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	key := aws.String(run + "/step/model_request.json")
 	administrator := storage(env(t, "S3_ACCESS_KEY"), env(t, "S3_SECRET_KEY"))
-	buckets := []string{hello.Bucket, modelgateway.Bucket, "transcripts", "snapshots"}
+	buckets := []string{hello.Bucket, modelgateway.Bucket, auditlog.Bucket, "transcripts", "snapshots"}
 	for _, bucket := range buckets {
 		if _, err := administrator.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: key, Body: strings.NewReader("x")}); err != nil {
 			t.Fatal(err)
@@ -103,6 +108,7 @@ func TestObjectStorageRights(t *testing.T) {
 	for service, allowed := range map[string]map[string]bool{
 		"orchestrator-worker": {"write " + hello.Bucket: true, "read " + hello.Bucket: true},
 		"model-gateway":       {"write " + modelgateway.Bucket: true, "read " + modelgateway.Bucket: true},
+		"audit-copier":        {"write " + auditlog.Bucket: true, "read " + auditlog.Bucket: true},
 	} {
 		objects := storage(service, service+"-minio")
 		for _, name := range buckets {
@@ -133,6 +139,82 @@ func TestObjectStorageRights(t *testing.T) {
 				denied := errors.As(err, &answer) && answer.ErrorCode() == "AccessDenied"
 				if want := allowed[action+" "+name]; want && err != nil || !want && !denied {
 					t.Errorf("%s, %s %s: %v, want allowed %t", service, action, name, err, want)
+				}
+			}
+		}
+	}
+}
+
+// TestDatabaseRights connects with the role of the services. make migrations-test
+// tries much more, on a database of its own; this shows that the environment has
+// the same roles.
+func TestDatabaseRights(t *testing.T) {
+	service, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = service.Close(context.Background()) }()
+	var super bool
+	require.NoError(t, service.QueryRow(t.Context(), "SELECT rolsuper FROM pg_roles WHERE rolname = current_user").Scan(&super))
+	require.False(t, super)
+	denied := func(what string, err error) {
+		t.Helper()
+		var answer *pgconn.PgError
+		if !errors.As(err, &answer) || answer.Code != "42501" {
+			t.Errorf("%s: %v, want a refusal for lack of rights", what, err)
+		}
+	}
+	for _, table := range []string{"events", "approvals", "gate_results", "run_manifests"} {
+		for _, sql := range []string{"DELETE FROM " + table + " WHERE false", "TRUNCATE " + table} {
+			_, err := service.Exec(t.Context(), sql)
+			denied(sql, err)
+		}
+	}
+	_, err = service.Exec(t.Context(), "UPDATE events SET data = '{}' WHERE false")
+	denied("UPDATE events", err)
+	for _, database := range []string{"temporal", "temporal_visibility", "forgejo", "github_standin", "postgres"} {
+		config := service.Config().Copy()
+		config.Database = database
+		other, err := pgx.ConnectConfig(t.Context(), config)
+		if err == nil {
+			_ = other.Close(t.Context())
+		}
+		denied("the database "+database, err)
+	}
+}
+
+// TestAuditLogIsCopied waits until the running audit-copier has stored an event
+// where nobody can change it.
+func TestAuditLogIsCopied(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute) // it may still be compiling
+	defer cancel()
+	service, err := pgx.Connect(ctx, env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = service.Close(context.Background()) }()
+	mark := "e2e-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	_, err = service.Exec(ctx, "INSERT INTO events (type, service, data) VALUES ('test.event', 'api', jsonb_build_object('mark', $1::text))", mark)
+	require.NoError(t, err)
+
+	objects := s3.New(s3.Options{
+		BaseEndpoint: aws.String(env(t, "S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider(env(t, "S3_ACCESS_KEY"), env(t, "S3_SECRET_KEY"), ""),
+	})
+	start := time.Now().Add(-time.Minute)
+	for ; ; time.Sleep(time.Second) {
+		pages := s3.NewListObjectsV2Paginator(objects, &s3.ListObjectsV2Input{Bucket: aws.String(auditlog.Bucket), Prefix: aws.String("events/")})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			require.NoError(t, err, "no copy of the event")
+			for _, object := range page.Contents {
+				if object.LastModified.Before(start) {
+					continue
+				}
+				out, err := objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(auditlog.Bucket), Key: object.Key})
+				require.NoError(t, err)
+				content, err := io.ReadAll(out.Body)
+				_ = out.Body.Close()
+				require.NoError(t, err)
+				if strings.Contains(string(content), mark) {
+					require.True(t, out.ObjectLockRetainUntilDate != nil && out.ObjectLockRetainUntilDate.After(time.Now().Add(24*time.Hour)), "the copy can be deleted")
+					return
 				}
 			}
 		}

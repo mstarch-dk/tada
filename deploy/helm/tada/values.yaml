@@ -29,7 +29,8 @@ temporal:
 
 database:
   host: postgres
-  user: tada # also the key in the Secret postgres-credentials
+  user: tada_service # also the key in the Secret postgres-credentials
+  auditUser: tada_audit # the same for audit-copier
   name: tada
 
 objectStorage:

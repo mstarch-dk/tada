@@ -1,7 +1,9 @@
 -- Runs once, when the Postgres volume is empty. After a change here, run
 -- `make dev-reset` and `make dev-up`.
 --
--- The tada database and role come from the POSTGRES_* variables in compose.yaml.
+-- The database tada and the administrator, also tada, come from the POSTGRES_*
+-- variables in compose.yaml. roles.sh makes the roles of the services, at every
+-- start.
 -- Passwords are for local development only.
 
 CREATE ROLE temporal LOGIN PASSWORD 'temporal';

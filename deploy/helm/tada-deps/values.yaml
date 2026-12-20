@@ -15,6 +15,7 @@ network:
     api: {temporal: 7233, postgres: 5432}
     orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000}
     model-gateway: {postgres: 5432, minio: 9000}
+    audit-copier: {postgres: 5432, minio: 9000}
     temporal: {postgres: 5432}
     temporal-ui: {temporal: 7233}
     temporal-namespace: {temporal: 7233}
@@ -32,7 +33,8 @@ network:
 
 postgres:
   enabled: true
-  # The database tada is created with the server; see auth in the subchart.
+  # The database tada is created with the server, and its roles on every install;
+  # see auth in the subchart.
   databases:
     - {name: temporal, owner: temporal}
     - {name: temporal_visibility, owner: temporal}

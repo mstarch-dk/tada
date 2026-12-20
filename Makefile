@@ -5,14 +5,14 @@ BIN_DIR := bin
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-# Local development database (dev/compose); override to target another one.
-DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
+# The role for migrations on the local database (dev/compose); override to target another one.
+MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/tada?sslmode=disable
 
 .DEFAULT_GOAL := help
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test audit-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -255,6 +255,9 @@ gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand
 auth-test: $(GOOSE) ## Test sessions, roles and the rules on approvals, on a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres,devauth -count=1 -race ./internal/auth'
 
+audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
+	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'
+
 github-login-test: $(GOOSE) ## Log in with your GitHub account, on a throwaway database; see dev/auth/README.md
 	@dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && dev/auth/github-login.sh'
 
@@ -276,15 +279,15 @@ fmt: ## Format Go code
 tidy: ## Tidy go.mod and go.sum
 	$(GO) mod tidy
 
-MIGRATE = GOOSE_DRIVER=postgres GOOSE_DBSTRING="$(DATABASE_URL)" GOOSE_MIGRATION_DIR=db/migrations $(GOOSE)
+MIGRATE = GOOSE_DRIVER=postgres GOOSE_DBSTRING="$(MIGRATE_DATABASE_URL)" GOOSE_MIGRATION_DIR=db/migrations $(GOOSE)
 
-migrate-up: $(GOOSE) ## Apply all pending migrations to DATABASE_URL
+migrate-up: $(GOOSE) ## Apply all pending migrations to MIGRATE_DATABASE_URL
 	@$(MIGRATE) up
 
-migrate-down: $(GOOSE) ## Roll back the latest migration on DATABASE_URL
+migrate-down: $(GOOSE) ## Roll back the latest migration on MIGRATE_DATABASE_URL
 	@$(MIGRATE) down
 
-migrate-status: $(GOOSE) ## Show which migrations are applied to DATABASE_URL
+migrate-status: $(GOOSE) ## Show which migrations are applied to MIGRATE_DATABASE_URL
 	@$(MIGRATE) status
 
 migrate-new: $(GOOSE) ## Create the next migration: make migrate-new NEW=add_runs
