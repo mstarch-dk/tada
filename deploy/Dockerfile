@@ -7,6 +7,8 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY definitions definitions
+COPY deploy/package-mirror deploy/package-mirror
+COPY images images
 # Empty for a release. dev/kind/app.sh sets devauth, the development login.
 ARG TAGS=""
 RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/docker-proxy ./cmd/forwarder ./cmd/model-gateway ./cmd/orchestrator-worker

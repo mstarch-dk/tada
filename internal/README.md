@@ -6,22 +6,24 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `hello` is the hello path: a workflow that uses every backing service, to prove that an environment works. `make dev-e2e` and `make kind-e2e` run it.
 
-`stagingsync` keeps staging on Forgejo in step with the product on GitHub. It is a prototype that no service uses yet; `make staging-test` runs it on real Forgejos.
+`stagingsync` keeps staging on Forgejo in step with the product on GitHub. The bug-fix flow puts changes in staging with it; nothing runs the synchronisation yet. `make staging-test` runs it on real Forgejos.
+
+`bugfix` leads a work item to a change in staging; see [its README](bugfix/README.md). `tracing` gives each run one trace through all services.
 
 `modelgateway` is the only way from a run to a model; see [its README](modelgateway/README.md). `runtoken` has the signed tokens with which a run identifies itself to tada's services (ADR-0019).
 
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
 
-`runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up; no run uses it yet. `make credentials-test` runs it on a real Forgejo.
+`runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up. `make credentials-test` runs it on a real Forgejo.
 
 `temporalclient` connects a service to Temporal with the certificate of that service.
 
 `sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one, and `dockerproxy` keeps the Docker socket away from the worker; see [its README](dockerproxy/README.md).
 
-`agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. No workflow uses them yet.
+`agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. The bug-fix flow uses them.
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
-`gates` decides whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md). No workflow uses it yet.
+`gates` decides whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
 
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

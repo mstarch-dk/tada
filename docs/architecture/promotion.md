@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** The synchronisation exists as a prototype, `internal/stagingsync`, which no service uses yet (TASK-12.11). Everything else here is planned. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. Its synchronisation with the product works in tests, and no service runs it yet (TASK-12.12 [Promotion to GitHub]). Everything else here is planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 

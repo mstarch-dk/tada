@@ -1,10 +1,11 @@
 ---
 id: TASK-12.10
 title: Fixed bug-fix flow, from work item to staging
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:52:00Z'
+updated_date: '2026-12-20T13:50:00Z'
 labels:
   - phase-1
   - pipeline
@@ -42,6 +43,20 @@ This joins the parts for the first time: a maintainer starts a run by hand, and 
 - [ ] #8 Replay tests against recorded histories run in CI
 - [ ] #9 A run has one trace through all services
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/gitclone: one safe clone for all services, moved out of internal/stagingsync, with limits, a check of changed entries and the hostile fixtures of T19.
+2. Migration: runs.base_commit is filled after the start, and runs gets its settings and the staging commit.
+3. internal/bugfix: RPCs CreateWorkItem, StartRun and GetRun for operators; accepted text; prompt that marks untrusted text as data and removes invisible characters.
+4. Workflow: begin, baseline, implement, commit, gates (back to the agent up to the limit), deliver to staging/main; every step can be repeated after a killed worker. Gates behind an interface with a fake, then TASK-12.9.
+5. The run id is the trace id, so api, orchestrator-worker and model-gateway write into one trace without trusting a header from the sandbox.
+6. Runs stopped in the database (stop-all-runs) end their workflow and sandbox.
+7. tada run on the command line, images with git, local stack, chart, rights in object storage.
+8. Tests: replay in make test, make bugfix-test on a throwaway stack (kill the worker at each step, malicious issue), end to end on compose and kind.
+9. Diagrams and documentation, then the checks of CLAUDE.md.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

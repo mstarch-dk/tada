@@ -2,7 +2,7 @@
 
 Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
 
-**No workflow uses it yet.** The flow (TASK-12.10 [Fixed bug-fix flow]) will.
+The [bug-fix flow](../bugfix/README.md) uses it.
 
 ## Use it
 

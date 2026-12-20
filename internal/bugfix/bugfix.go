@@ -1,0 +1,109 @@
+// Package bugfix leads a work item to a change in staging: a person starts a
+// run on the accepted text, an agent works in a sandbox, tada commits, the gates
+// judge, and what passes goes to staging. The order is fixed in workflow.go. See
+// README.md.
+package bugfix
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"tada/internal/gates"
+	"tada/internal/runtoken"
+)
+
+// TaskQueue is where api puts runs and the worker takes them from.
+const TaskQueue = "orchestrator"
+
+// Limits of a run. TASK-12.14 makes them settings.
+const (
+	costLimit = 5_000_000 // microeuro, of all attempts together
+	maxSteps  = 200       // calls of the model in one attempt
+	maxTime   = time.Hour // of one attempt
+
+	maxTries   = gates.MaxTries // of the agent: the first one, and those with the results of the gates
+	maxLost    = 2              // sandboxes that were lost without a fault of the agent
+	maxUpdates = 3              // times that another change was faster in staging
+)
+
+// StagingBranch has the product and the changes that wait for their promotion.
+const StagingBranch = "staging/main"
+
+// Settings are what a person chose for a run. They are in runs.settings.
+type Settings struct {
+	Executor    string     `json:"executor"`
+	Model       string     `json:"model"`
+	GatewayMode string     `json:"gateway_mode"`
+	FakeScript  string     `json:"fake_script,omitempty"`
+	RecordedRun *uuid.UUID `json:"recorded_run,omitempty"`
+}
+
+var (
+	executorName = regexp.MustCompile(`^(openhands|fake:[a-z0-9][a-z0-9-]{0,63})$`)
+	modelName    = regexp.MustCompile(`^[a-z0-9][a-zA-Z0-9._/-]{0,99}$`)
+	scriptName   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+)
+
+// check refuses settings that cannot work, or that would send the code of a
+// repository to a model although nobody has allowed it (ADR-0004). model-gateway
+// refuses that too.
+func (s Settings) check(dataLevel string) error {
+	switch {
+	case !executorName.MatchString(s.Executor):
+		return fmt.Errorf("the executor must be openhands or fake:<script>, and not %q", s.Executor)
+	case !modelName.MatchString(s.Model):
+		return errors.New("which model?")
+	case (s.GatewayMode == runtoken.Fake) != (s.FakeScript != "") || s.FakeScript != "" && !scriptName.MatchString(s.FakeScript):
+		return errors.New("a script for the model belongs to the mode fake")
+	case (s.GatewayMode == runtoken.Replay) != (s.RecordedRun != nil):
+		return errors.New("a recorded run belongs to the mode replay")
+	}
+	switch s.GatewayMode {
+	case runtoken.Fake, runtoken.Replay:
+		return nil
+	case runtoken.Live, runtoken.Record:
+		if dataLevel == "none" {
+			return errors.New("no model may see this repository yet: its data level is none (docs/adr/0004)")
+		}
+		return nil
+	}
+	return fmt.Errorf("there is no mode %q; there are live, record, fake and replay", s.GatewayMode)
+}
+
+func (s Settings) claims(run, step uuid.UUID) runtoken.Claims {
+	claims := runtoken.Claims{RunID: run, StepID: step, Models: []string{s.Model}, Mode: s.GatewayMode, Script: s.FakeScript}
+	if s.RecordedRun != nil {
+		claims.RecordedRun = *s.RecordedRun
+	}
+	return claims
+}
+
+func parseSettings(data []byte) (Settings, error) {
+	var s Settings
+	err := json.Unmarshal(data, &s)
+	return s, err
+}
+
+// WorkflowID of a run. There is never a second workflow for it.
+func WorkflowID(run uuid.UUID) string { return "run-" + run.String() }
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func pgText(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+// shorten fits a text into a column, and removes what Postgres or a terminal
+// would not like.
+func shorten(s string, most int) string {
+	s, _ = clean(strings.ToValidUTF8(s, "\uFFFD"))
+	if runes := []rune(s); len(runes) > most {
+		s = string(runes[:most-1]) + "…"
+	}
+	return s
+}

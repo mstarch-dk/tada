@@ -1,0 +1,192 @@
+package gitclone
+
+import (
+	"context"
+	"fmt"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Limits on what one change of a run may bring. They are far above what a
+// person can review.
+const (
+	MaxFiles    = 2000
+	MaxFileSize = 10 << 20
+)
+
+// Modes of files in git.
+const (
+	modeNone      = "000000"
+	modeFile      = "100644"
+	modeProgram   = "100755"
+	modeLink      = "120000"
+	modeSubmodule = "160000"
+)
+
+// File is a file that differs between two commits, or a file of a commit.
+type File struct {
+	Path             string
+	OldMode, NewMode string // 000000 if it does not exist
+	Old, New         string // hashes of the contents
+}
+
+// Deleted says that the file is gone.
+func (f File) Deleted() bool { return f.NewMode == modeNone }
+
+// Added says that the file is new.
+func (f File) Added() bool { return f.OldMode == modeNone }
+
+// Changed returns the files that differ between two commits or trees. A file
+// that was moved is there twice.
+func (c *Clone) Changed(ctx context.Context, base, head string) ([]File, error) {
+	out, err := c.Run(ctx, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-commit-id", "--end-of-options", base, head)
+	if err != nil {
+		return nil, err
+	}
+	fields := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	if out == "" {
+		return nil, nil
+	}
+	if len(fields)%2 != 0 {
+		return nil, fmt.Errorf("git diff-tree: unexpected answer")
+	}
+	var files []File
+	for entry := range slices.Chunk(fields, 2) {
+		parts := strings.Fields(strings.TrimPrefix(entry[0], ":"))
+		if len(parts) != 5 {
+			return nil, fmt.Errorf("git diff-tree: unexpected entry %q", entry[0])
+		}
+		files = append(files, File{Path: entry[1], OldMode: parts[0], NewMode: parts[1], Old: parts[2], New: parts[3]})
+	}
+	return files, nil
+}
+
+// List returns the files of a commit.
+func (c *Clone) List(ctx context.Context, commit string) ([]File, error) {
+	out, err := c.Run(ctx, "ls-tree", "-r", "-z", "--full-tree", "--end-of-options", commit)
+	if err != nil {
+		return nil, err
+	}
+	var files []File
+	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
+		about, name, ok := strings.Cut(entry, "\t")
+		parts := strings.Fields(about)
+		if !ok || len(parts) != 3 {
+			continue // an empty tree
+		}
+		files = append(files, File{Path: name, OldMode: modeNone, NewMode: parts[0], New: parts[2]})
+	}
+	return files, nil
+}
+
+// Content returns the content of a normal file from Changed or List.
+func (c *Clone) Content(ctx context.Context, file File, limit int64) (string, error) {
+	if file.NewMode != modeFile && file.NewMode != modeProgram {
+		return "", fmt.Errorf("%w: %q is not a file", ErrRefused, file.Path)
+	}
+	if size, err := c.size(ctx, file.New); err != nil {
+		return "", err
+	} else if size > limit {
+		return "", fmt.Errorf("%w: %q has %d bytes, more than %d", ErrRefused, file.Path, size, limit)
+	}
+	return c.Run(ctx, "cat-file", "blob", file.New)
+}
+
+func (c *Clone) size(ctx context.Context, object string) (int64, error) {
+	out, err := c.Run(ctx, "cat-file", "-s", object)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(strings.TrimSpace(out), 10, 64)
+}
+
+// Check refuses a change that a later reader could not handle safely:
+// submodules, links that leave the repository, names that a terminal or another
+// system reads in another way, and sizes that nobody can review. It says
+// nothing about whether the change is good: that is the job of the gates.
+func (c *Clone) Check(ctx context.Context, base, head string) error {
+	files, err := c.Changed(ctx, base, head)
+	if err != nil {
+		return err
+	}
+	refuse := func(f File, format string, args ...any) error {
+		return fmt.Errorf("%w: %q %s", ErrRefused, f.Path, fmt.Sprintf(format, args...))
+	}
+	if len(files) > MaxFiles {
+		return fmt.Errorf("%w: the change has %d files, more than %d", ErrRefused, len(files), MaxFiles)
+	}
+	for _, f := range files {
+		if f.Deleted() {
+			continue
+		}
+		if !safePath(f.Path) {
+			return refuse(f, "is not an acceptable name")
+		}
+		if strings.EqualFold(path.Base(f.Path), ".gitmodules") {
+			return refuse(f, "describes submodules, which tada does not support")
+		}
+		switch f.NewMode {
+		case modeFile, modeProgram, modeLink:
+		case modeSubmodule:
+			return refuse(f, "is a submodule, which tada does not support")
+		default:
+			return refuse(f, "has the mode %s", f.NewMode)
+		}
+		size, err := c.size(ctx, f.New)
+		if err != nil {
+			return err
+		}
+		if size > MaxFileSize {
+			return refuse(f, "has %d bytes, more than %d", size, MaxFileSize)
+		}
+		if f.NewMode == modeLink {
+			if size > 4096 {
+				return refuse(f, "is a link with a very long target")
+			}
+			target, err := c.Run(ctx, "cat-file", "blob", f.New)
+			if err != nil {
+				return err
+			}
+			if !localLink(f.Path, target) {
+				return refuse(f, "is a link to %q, outside the repository", target)
+			}
+		}
+	}
+	return nil
+}
+
+// safePath repeats what git checks, because a tree can be made without it.
+func safePath(name string) bool {
+	if name == "" || len(name) > 1024 || !utf8.ValidString(name) || strings.ContainsRune(name, '\\') {
+		return false
+	}
+	for _, r := range name {
+		if !unicode.IsPrint(r) { // also direction marks and zero-width characters
+			return false
+		}
+	}
+	for part := range strings.SplitSeq(name, "/") {
+		if part == "" || part == "." || part == ".." || strings.EqualFold(part, ".git") || strings.EqualFold(part, "git~1") {
+			return false
+		}
+	}
+	return true
+}
+
+// localLink says whether a link stays in the repository, and out of .git.
+func localLink(name, target string) bool {
+	up := 0
+	for strings.HasPrefix(target, "../") || target == ".." {
+		up++
+		target = strings.TrimPrefix(strings.TrimPrefix(target, ".."), "/")
+	}
+	if up > strings.Count(name, "/") {
+		return false
+	}
+	// The rest has no "..": after another link, that could lead anywhere.
+	return target == "" && up > 0 || safePath(strings.TrimSuffix(target, "/"))
+}

@@ -216,6 +216,20 @@ OpenHands fixes the seeded bug of a fixture three times, through the real `model
 
 The modes and the rules for replay are in [internal/modelgateway/](../internal/modelgateway/README.md#modes), and the scripts in [dev/fakes/](../dev/fakes/README.md).
 
+### Start a run
+
+With `make dev-app-up` and the snapshot of `make dev-snapshot`, a script in place of the model, and no key:
+
+```bash
+go run ./cmd/tada login --dev operator
+```
+
+```bash
+go run ./cmd/tada run --model claude-sonnet-5-5 --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
+```
+
+The command follows the run until the change is in staging or a person must look. `--detach` only starts it. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
+
 ### End-to-end test
 
 ```bash
@@ -223,9 +237,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-Before a push, `make check` runs them when your branch affects them; see [CI](../README.md#ci). `PROTECTED_PATHS=no` or `TESTS=no` leaves out a part.
-
-The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind, where the worker has no sandboxes yet, the run ends with a message for a person. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 

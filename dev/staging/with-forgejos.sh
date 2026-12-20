@@ -4,7 +4,9 @@
 # branch rules are the same. The local stack is not touched and does not have
 # to run.
 # Usage: dev/staging/with-forgejos.sh command...
-# Sets for the command: DATABASE_URL, and what `make dev-seed` writes.
+# Sets for the command: DATABASE_URL, STACK (the name of the compose project), and
+# what `make dev-seed` writes.
+# STACK_FILE is one more compose file, and STACK_SERVICES are more services to start.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -13,12 +15,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 project=tada-staging-test-$$
 stack() {
   docker compose --project-name "$project" --file dev/compose/compose.yaml \
-    --file dev/staging/compose.override.yaml --profile core "$@"
+    --file dev/staging/compose.override.yaml ${STACK_FILE:+--file "$STACK_FILE"} --profile core "$@"
 }
 work=$(mktemp -d)
 trap 'stack down --volumes --timeout 1 >/dev/null 2>&1; rm -rf "$work"' EXIT
 
-stack up --detach --wait --wait-timeout 180 forgejo github-standin >"$work/log" 2>&1 ||
+# shellcheck disable=SC2086 # a list
+stack up --detach --wait --wait-timeout 180 forgejo github-standin ${STACK_SERVICES-} >"$work/log" 2>&1 ||
   { cat "$work/log" >&2; stack logs --tail 50 >&2; echo "$0: the Forgejos did not start" >&2; exit 1; }
 
 # seed.sh calls this to run a command in the container of an instance.
@@ -39,6 +42,7 @@ TADA_TEST_PROJECT=$project SEED_EXEC=$work/exec SEED_ENV_FILE=$work/env \
 set -a
 # shellcheck source=/dev/null
 source "$work/env"
+STACK=$project
 DATABASE_URL="postgres://tada:tada@$(stack port postgres 5432)/tada?sslmode=disable"
 set +a
 "$@"

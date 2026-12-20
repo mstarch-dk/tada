@@ -4,7 +4,6 @@ Local development environment (plan v3 section 15):
 
 - `compose/`: Docker Compose stack (profiles core, app, obs, auth, ci). Core has the backing services, app tada's own services, obs the telemetry and auth the login with fixed users; ci does not exist yet. Start core with `make dev-up`, and core with obs with `make dev-obs-up`; see [docs/dev-setup.md](../docs/dev-setup.md).
 - `auth/`: logs you in with your real GitHub account, behind `make github-login-test`; see [auth/README.md](auth/README.md).
-- `affected/`: the tool behind `make check`, `make check-plan` and `make e2e-full`. `rules.go` says which files each slow check depends on; add a rule there with every new service, slow test or directory.
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
@@ -23,7 +22,8 @@ Local development environment (plan v3 section 15):
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
 - `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
-- `fakes/`: scripts for the mode `fake` of `model-gateway`, and later other test doubles; see [fakes/README.md](fakes/README.md).
+- `fakes/`: scripts for the mode `fake` of `model-gateway` and for fake agents; see [fakes/README.md](fakes/README.md).
+- `bugfix/`: the throwaway stack behind `make bugfix-test`; see [bugfix/README.md](bugfix/README.md).
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
 - `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
 

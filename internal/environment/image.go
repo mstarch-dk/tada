@@ -21,10 +21,11 @@ import (
 )
 
 const (
-	labelSnapshot = "tada.environment.snapshot"
-	// labelLatest has the name of the repository. A snapshot of an older commit,
+	// LabelSnapshot has the description of a snapshot.
+	LabelSnapshot = "tada.environment.snapshot"
+	// LabelLatest has the name of the repository. A snapshot of an older commit,
 	// such as for an evaluation, does not have it.
-	labelLatest = "tada.environment.latest"
+	LabelLatest = "tada.environment.latest"
 	// dependencies is the file in a snapshot that each run unpacks for itself. It is
 	// not in a directory, because COPY would give that the same mode.
 	dependencies = "/dependencies.tar"
@@ -49,7 +50,7 @@ func (i Images) Open(ctx context.Context, image string) (Snapshot, error) {
 	if !imagePattern.MatchString(image) {
 		return Snapshot{}, fmt.Errorf("snapshot %q: want sha256: and a hash", image)
 	}
-	out, err := i.docker(ctx, nil, "image", "inspect", "--format", `{{index .Config.Labels "`+labelSnapshot+`"}}`, image)
+	out, err := i.docker(ctx, nil, "image", "inspect", "--format", `{{index .Config.Labels "`+LabelSnapshot+`"}}`, image)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -67,7 +68,7 @@ var ErrNoSnapshot = errors.New("there is no snapshot")
 // Latest returns the newest snapshot that was the tip of the default branch
 // when it was built. Removing the image withdraws a snapshot.
 func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
-	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+labelLatest+"="+name)
+	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+LabelLatest+"="+name)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -139,11 +140,11 @@ func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapsho
 		writer.CloseWithError(err)
 	}()
 	args := []string{
-		"build", "--quiet", "--provenance=false", "--label", labelSnapshot + "=" + string(label),
+		"build", "--quiet", "--provenance=false", "--label", LabelSnapshot + "=" + string(label),
 		"--tag", "tada-environment:" + snapshot.Specification.Name + "-" + snapshot.Commit[:12],
 	}
 	if latest {
-		args = append(args, "--label", labelLatest+"="+snapshot.Specification.Name)
+		args = append(args, "--label", LabelLatest+"="+snapshot.Specification.Name)
 	}
 	return i.docker(ctx, reader, append(args, "-")...)
 }

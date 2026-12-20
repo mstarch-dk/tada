@@ -41,7 +41,6 @@ make dev-e2e  # run the end-to-end test against the local stack
 make kind-up  # create the local Kubernetes cluster
 make build   # build binaries into bin/
 make test    # run unit tests
-make check   # before a push: everything that your branch needs
 make fixtures-check  # check the fixture repositories in dev/fixtures
 ```
 
@@ -58,33 +57,28 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 | `make secrets` | gitleaks finds a secret anywhere in the git history, in every fetched branch. A proven false positive goes in [.gitleaksignore](.gitleaksignore), with the reason |
 | `make test` | a unit test fails, a package does not compile, an image has no digest, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
 
-**Run the other checks yourself before you push.** CI does not run them. Commit first, and merge `main`:
+**Run the other checks yourself before you push.** CI does not run them:
 
 ```bash
-make check       # the quick checks, then the slow ones that your branch affects
-make check-plan  # only show which slow ones, and which file is the reason
+make generate-check lint helm-lint supply-chain-due
 ```
-
-The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chain-due` and `secrets`, and `diagrams-check` when a document with a diagram changed. The rules for the slow ones are in [dev/affected/rules.go](dev/affected/rules.go). A check that passed is not repeated until something that it tests changes. After a merge of `main`, that is only when both your branch and the merge touch it.
 
 | Check | Fails when |
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
-| `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing |
-| `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Needs Docker |
-| `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Needs Docker |
-| `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
-| `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |
+| `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
+| `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Only needed when `internal/runcreds/`, `internal/runtoken/`, `dev/seed/` or the version of Forgejo changed. Needs Docker |
+| `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
+| `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/`, `internal/dockerproxy/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
+| `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Only needed when `internal/agentrun/`, `internal/agentrunner/`, `internal/executor/`, `internal/modelgateway/` or `images/agent/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |
+| `make bugfix-test` | a run does not survive a killed worker, a malicious issue gets a secret out, or failed gates do not go back to the agent. Only needed when `internal/bugfix/`, or what it calls, changed. Needs Docker and about 20 minutes; `RUN=TestStart` is one test |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make supply-chain-due` | nobody did the weekly round of scan and updates for 14 days; see [docs/supply-chain.md](docs/supply-chain.md) |
-| `make scan` | a Go module or an image of the pilot has a vulnerability to act on |
-| `make diagrams-check` | a Mermaid diagram in `docs/` does not render |
+| `make scan` | a Go module or an image of the pilot has a vulnerability to act on. Only needed when a dependency changed |
+| `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
 
-| `make dev-e2e` | the services do not work together in the local stack, or an agent can change a protected path |
-| `make kind-e2e` | the same in Kubernetes, or a network policy lets through too much. Only for a change of the charts, the image, the migrations or how a service starts |
-
-**The selection can miss something:** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 2 to 3 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. From a clean checkout, the suites also run on GitHub:
+**The end-to-end tests do not run by themselves.** Run them once before you merge a change to the local stack, the charts or the services, on the final commit with `main` merged in, and again only when one of these changes after that. Run them locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
 
 ```bash
 gh workflow run e2e.yml --ref <branch>
