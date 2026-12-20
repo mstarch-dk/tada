@@ -36,7 +36,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 ## Tests
 
 ```bash
-make pilot-test          # about 10 minutes; needs 4 GB of memory and the internet
+make pilot-test          # about 20 minutes; needs 4 GB of memory and the internet
 QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 ```
 

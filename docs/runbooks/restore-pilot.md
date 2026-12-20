@@ -41,7 +41,7 @@ It prints the time for each part. An older state: `tada-restore <id>`, with the 
 
 | Date | Where | Data | From empty server to running services |
 | --- | --- | --- | --- |
-| 2026-12-20 | The rehearsal: containers on a workstation | Almost none | 2.5 minutes, with the images already there |
+| 2026-12-20 | The rehearsal: containers on a workstation | Almost none | 1.5 minutes, with the images already there |
 | | The real servers | | **Not done yet** |
 
 ## Try it twice a year
