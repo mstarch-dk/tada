@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -83,7 +83,8 @@ app-up-locked: dev-up
 
 check: ## Before a push: the quick checks, then the slow ones that this branch affects
 	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
-	@git diff --quiet "$$(git merge-base origin/main HEAD)" -- docs '*.md' || $(MAKE) --no-print-directory diagrams-check
+	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
+		$(MAKE) --no-print-directory diagrams-check; fi
 	@GO="$(GO)" $(GO) run ./dev/affected run
 
 check-plan: ## Show which slow checks this branch affects, and why
@@ -212,6 +213,14 @@ mirror-test: ## Test the package mirror with throwaway containers; needs the int
 
 sandbox-test: ## Test the Docker sandboxes with throwaway containers; SSH=1 uses another daemon over SSH
 	@dev/sandbox/test.sh $(if $(SSH),--ssh)
+
+environment: $(GITLEAKS) ## Build the environment of a repository and write its report: make environment NAME=go-stockroom
+	@test -n "$(NAME)" || { echo 'usage: make environment NAME=go-stockroom' >&2; exit 2; }
+	dev/environment/with-mirror.sh sh -c '$(GO) run ./cmd/env-builder report -fixtures "$$FIXTURES" -gitleaks "$(GITLEAKS)" -out "docs/readiness/$(NAME).md" "$(NAME)"'
+
+environment-test: $(GITLEAKS) $(GOOSE) ## Test snapshots, read-only caches and readiness reports on the fixtures, and an agent in a snapshot
+	GITLEAKS="$(GITLEAKS)" dev/environment/with-mirror.sh $(GO) test -tags environment -count=1 -timeout 30m -v ./internal/environment
+	dev/environment/with-mirror.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m -run "^TestEnvironment$$" ./dev/agentrun'
 
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema

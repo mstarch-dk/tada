@@ -108,8 +108,10 @@ func TestSelection(t *testing.T) {
 		files, want []string
 	}{
 		{[]string{"README.md", "docs/dev-setup.md", "backlog/config.yml"}, nil},
-		{[]string{"internal/modelgateway/gateway.go"}, []string{"gateway-test", "dev-e2e"}},
-		{[]string{"internal/modelgateway/gateway_test.go"}, []string{"gateway-test"}},
+		{[]string{"internal/modelgateway/gateway.go"}, []string{"gateway-test", "dev-e2e", "agentrun-test"}},
+		{[]string{"internal/hello/workflow.go"}, []string{"dev-e2e"}},
+		{[]string{"internal/hello/hello_test.go"}, nil},
+		{[]string{"docs/runbooks/repair-staging.md"}, []string{"staging-test"}}, // it runs these commands
 		{[]string{"internal/gen/db/models.go"}, []string{"dev-e2e"}},
 		{[]string{"internal/auth/dev.go"}, []string{"auth-test", "dev-e2e"}},
 		{[]string{"dev/e2e/login_test.go"}, []string{"dev-e2e"}},
@@ -124,21 +126,21 @@ func TestSelection(t *testing.T) {
 	}
 }
 
-func TestDigestSelectsScan(t *testing.T) {
-	require.Equal(t, []string{"b.yaml", "c"}, digests(`diff --git a/a.go b/a.go
-+x
- image: a@sha256:1
-diff --git a/b.yaml b/b.yaml
--image: a@sha256:1
-+image: a@sha256:2
-
-diff --git a/c b/c
-+image: a@sha256:2`))
-	s := selector{checks: checks}
-	scan := checks[slices.IndexFunc(checks, func(c check) bool { return c.name == "scan" })]
-	file := "dev/compose/compose.yaml"
-	require.Empty(t, s.reason(scan, changes{files: []string{file}}))
-	require.Equal(t, file, s.reason(scan, changes{files: []string{file}, digests: []string{file}}))
+func TestNewImageSelectsItsChecks(t *testing.T) {
+	const file = "dev/mirror/some.yaml" // only for mirror-test
+	chosen := func(diff string) (names []string) {
+		for _, c := range checks {
+			if (selector{checks: checks}).reason(c, changes{files: []string{file}, images: images(diff)}) != "" {
+				names = append(names, c.name)
+			}
+		}
+		return names
+	}
+	const header = "diff --git a/" + file + " b/" + file + "\n--- a/" + file + "\n+++ b/" + file + "\n@@ -1 +1 @@\n"
+	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n"))
+	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1@sha256:1\n+image: redis:2@sha256:2"))
+	require.Equal(t, []string{"staging-test", "mirror-test", "scan", "credentials-test"},
+		chosen(header+"+image: codeberg.org/forgejo/forgejo:15@sha256:2"))
 }
 
 // world is a repository with a branch and a main that both can change.

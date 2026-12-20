@@ -1,0 +1,103 @@
+# internal/environment
+
+Gives each repository that tada (Think, Architect, Develop, Assure) works on a place where its code builds and its tests run. The decision is [ADR-0022](../../docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md), the threat [T23](../../docs/threat-model.md#t23-cache-and-snapshot-poisoning).
+
+| Word | Meaning |
+| --- | --- |
+| **Specification** | What a repository needs: a file in [definitions/environments](../../definitions/environments/), built into the binary |
+| **Toolchain** | The image to start from, in [images](../../images/README.md): languages, package managers and linters |
+| **Snapshot** | The toolchain with the dependencies of one commit installed. An image that cannot change |
+| **Environment** | A sandbox made from a snapshot, for one run |
+| **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
+
+**No workflow uses it yet.** The gates (TASK-12.9) and the flow (TASK-12.10) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
+
+## Build a snapshot or a report
+
+[env-builder](../../cmd/env-builder/main.go) is the job. It needs Docker, git, a package mirror and the internet:
+
+```bash
+make environment NAME=go-stockroom    # snapshot and report; GITHUB_TOKEN=$(gh auth token) lists the secrets of CI
+make environment-test                 # about 5 minutes, with the fixtures and the fake agent
+```
+
+Both use a package mirror of their own and do not touch the local stack. The first uses gVisor, the test does not; `SANDBOX_RUNTIME=runc` or `runsc` changes that.
+
+How a snapshot is made:
+
+1. The default branch is cloned, and nothing else of the repository. A commit that is not on it is refused.
+2. The commands under `install` run in a sandbox that reaches only the package mirror. The job passes it no credentials.
+3. The home directory, with the caches, and the directories under `keep` come out as one tar.
+4. The tar goes into an image as it is. Nothing unpacks it outside a sandbox. With `-agent`, the image also gets `/opt/tada` from the image of the agent (TASK-12.7).
+
+The ID of that image covers the toolchain, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
+
+Remove the image to withdraw a snapshot; `run_manifests` shows which runs used it.
+
+## Use it
+
+```go
+snapshot, err := environment.Images{Host: host}.Latest(ctx, "market-radar")  // or Open(ctx, image)
+
+// A gate: a new sandbox with the files of a commit, as a tar such as git archive makes.
+e, err := environment.Start(ctx, provider, id, snapshot, files, lifetime, mayPull)
+defer e.Close(ctx)
+result, err := e.Run(ctx, "make build")             // ExitCode, Duration, the end of the output
+result, outcomes, err := e.Test(ctx, spec.Tests[0]) // and the outcome of each test
+
+// An agent: the caller changes the sandbox first.
+spec := snapshot.Sandbox(lifetime, mayPull)
+err = provider.Create(ctx, id, spec)
+err = environment.Prepare(ctx, provider, id, snapshot)
+```
+
+- **An error means that the sandbox failed,** a result with an exit code that the command did. Output and outcomes come from untrusted code (threat T18).
+- **`Put` unpacks more files over the checkout,** such as tests that must be those of the trusted commit.
+- **`Install` is needed only when a change adds a package.** Without the right to pull it then fails.
+- **Keep the variables of `Sandbox`,** also those about the mirror: without them uv does not find what it has in its cache.
+- **`Latest` ignores snapshots of older commits,** such as for an evaluation. Open those by their image.
+- **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`. With `git clean -ffd` they stay only if `.gitignore` names them, so the directories under `keep` must be there.
+- **`Prepare` can be called again;** it then changes nothing.
+- **`env-builder` needs Docker itself,** to build images. So it cannot run in a worker that reaches Docker through a proxy without that right. Its sandboxes have a namespace of their own (`SANDBOX_NAMESPACE`, by default `env-builder`).
+- **Every file in a sandbox is in memory.** A run needs up to the sum of `memory_mb`, `disk_mb` and 1 GB for `/tmp`, and as much as its services.
+- **A worker that imports this package** needs `definitions/`, `images/` and `deploy/package-mirror/` in `deploy/Dockerfile` and its `.dockerignore`.
+
+## Add a repository
+
+Copy a [specification](../../definitions/environments/market-radar.yaml) and change it. The fields are explained in [specification.go](specification.go); a field that does not exist is an error. Then make the report and commit both. `make test` fails when one of them is missing.
+
+- **The file is in tada and not in the repository,** because a run could change it there.
+- **No secrets** in `env`: the code can read them.
+- **Only public repositories on GitHub work today.** A private one needs a credential for the clone.
+- **Tests must write Go's JSON or JUnit** to `$RESULTS`, so that each test is known by name.
+
+### The date
+
+`date` says what the clock shows, because old versions of market-radar pass only on their own date:
+
+| Value | The clock shows |
+| --- | --- |
+| `real` | The real time |
+| `commit` | Noon on the day of the commit of the snapshot, and goes on from there |
+| `2026-12-18` | The same for a fixed day |
+
+It is the library `libfaketime`, which shifts the answers of the C library. **It does not work for Go,** which does not ask the C library, and in Node not for the times of files.
+
+`Run` and `Test` set it. An agent gets it only if the caller adds the variables from `Snapshot.Clock`.
+
+## The readiness report
+
+| Verdict | Meaning |
+| --- | --- |
+| **ready** | Everything passes in every round. With one round, flaky tests are not known |
+| **ready, with known failures** | It builds, but the named tests fail or are flaky. A gate must not blame a change for them |
+| **not ready** | It does not build, the linter fails, or no test passes |
+| **blocked** | CI can reach a secret, or the git history has one. No run may start |
+
+- Each round is a new sandbox without package sources. That shows that the snapshot is complete.
+- `rounds` in the specification says how many. Two or more are needed to see flaky tests.
+- **The tests of market-radar are heavy, up to 15 minutes for one round, so they run once.** Do not raise its `rounds` or repeat its report; the fixtures are there to test tada itself.
+- `TADA_ROUND` has the number of the round. The fixtures use it for their seeded flaky test.
+- **Secrets of CI** are those that a workflow names, and those that GitHub lists for the repository, its organisation and its environments. Only names are read. Without an answer from GitHub there is no report. `id-token: write` counts as a secret, because other services accept it as a login.
+- **Secrets in the history** are found by gitleaks. Exceptions that the repository makes for itself do not count.
+- Not covered: secrets on runners of one's own, and those for Dependabot and Codespaces.

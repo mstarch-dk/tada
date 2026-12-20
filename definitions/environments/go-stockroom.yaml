@@ -1,0 +1,15 @@
+repository: fixture:go-stockroom
+toolchain: go
+date: real # Go does not ask the C library for the time, so it cannot be fixed
+install:
+  - go mod download
+  # Fills the build cache, so that a run does not compile the standard library.
+  - go vet ./... && go test -run '^$' ./...
+build: [make build]
+lint: [make lint GOLANGCI_LINT=golangci-lint]
+tests:
+  - run: FLAKY_SEED=${TADA_ROUND:-0} go test -count=1 -json ./... | tee "$RESULTS"
+    results: go
+limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
+rounds: 4 # the seeded flaky test fails in one of four
+timeout_minutes: 5

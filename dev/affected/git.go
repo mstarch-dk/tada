@@ -53,11 +53,12 @@ func (r repository) since(commit string) (changes, error) {
 	if err != nil {
 		return changes{}, err
 	}
-	return changes{files: names, digests: digests(lines)}, nil
+	return changes{files: names, images: images(lines)}, nil
 }
 
-// digests returns the files in a diff where a line with an image digest changed.
-func digests(diff string) (files []string) {
+// images returns the changed lines of a diff that have the digest of an image.
+func images(diff string) map[string][]string {
+	found := map[string][]string{}
 	var file string
 	lines := bufio.NewScanner(strings.NewReader(diff))
 	lines.Buffer(nil, 64<<20)
@@ -65,11 +66,11 @@ func digests(diff string) (files []string) {
 		line := lines.Text()
 		if rest, ok := strings.CutPrefix(line, "diff --git a/"); ok {
 			file, _, _ = strings.Cut(rest, " b/")
-		} else if strings.ContainsAny(line[:min(1, len(line))], "+-") && strings.Contains(line, "@sha256:") && !slices.Contains(files, file) {
-			files = append(files, file)
+		} else if strings.ContainsAny(line[:min(1, len(line))], "+-") && strings.Contains(line, "@sha256:") {
+			found[file] = append(found[file], line)
 		}
 	}
-	return files
+	return found
 }
 
 // own returns what the branch itself changed. Merged changes of main do not count.

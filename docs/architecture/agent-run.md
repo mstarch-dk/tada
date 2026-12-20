@@ -68,6 +68,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 ## What to know
 
 - **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, which is [built](../../internal/sandbox/README.md), and one for Kubernetes, which is planned. A run names the services it needs, and cannot choose an address.
+- **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md), not connected yet).
 - **The worker reaches the agent through `SandboxProvider`,** which runs `agent-runner` in the sandbox, and that sends the request to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port. Requests go through standard input, because others can see the arguments of a command.
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
@@ -87,7 +88,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | The agent changes its own history | The attempt fails. Events are not read again from the start |
 | The time of a run is over | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept |
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
-| The worker stops and never comes back to a run | A check every minute removes sandboxes of runs that are not active or past their lifetime |
+| The worker stops and never comes back to a run | A check every minute removes sandboxes of runs that are not active or past their lifetime. In the local stacks, this check and the one for users run every 2 seconds (`CLEAN_UP_INTERVAL`), so that tests do not wait |
 | The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |

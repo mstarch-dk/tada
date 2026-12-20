@@ -16,10 +16,13 @@ type check struct {
 	// packages and everything of tada that they import, without tests.
 	packages []string
 	// paths are files, directories with a slash at the end, or patterns for
-	// path.Match. Tests in them count too.
+	// path.Match. Tests in them count too, and Markdown only with its full name.
 	paths []string
-	// digests: every changed line with the digest of an image counts too.
-	digests bool
+	// image: a changed line with the digest of an image counts too, when it
+	// contains this.
+	image string
+	// also is a variant to run by hand, because it needs more than Docker.
+	also string
 	// e2e: runs also for a file that no rule knows.
 	e2e bool
 }
@@ -79,31 +82,42 @@ var checks = []check{
 		paths: append([]string{"deploy/helm/tada-deps/charts/forgejo/", "deploy/helm/values-kind.yaml"}, protectedPaths...),
 	},
 	{
-		name: "staging-test", run: []string{"staging-test"},
-		paths: append([]string{"internal/stagingsync/", "dev/staging/"}, protectedPaths...),
+		name: "staging-test", run: []string{"staging-test"}, image: "forgejo/forgejo:",
+		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
 	},
 	{
 		name: "mirror-test", run: []string{"mirror-test"},
 		paths: []string{"deploy/package-mirror/", "dev/mirror/"},
 	},
 	{
-		name: "scan", run: []string{"scan"}, digests: true,
+		name: "scan", run: []string{"scan"}, image: "@sha256:",
 		paths: []string{"go.mod", "go.sum", "tools.mk", "deploy/pilot-images.txt", "deploy/accepted-vulnerabilities.txt", "dev/supplychain/scan.go"},
 	},
 	{
-		name: "credentials-test", run: []string{"credentials-test"},
-		paths: []string{"internal/runcreds/", "internal/runtoken/", "db/queries/run_credentials.sql", "dev/staging/", "definitions/protected-paths/common.txt"},
+		name: "credentials-test", run: []string{"credentials-test"}, image: "forgejo/forgejo:",
+		paths: []string{
+			"internal/runcreds/", "internal/runtoken/", "db/queries/run_credentials.sql", "dev/staging/", "dev/seed/",
+			"definitions/protected-paths/common.txt", "docs/runbooks/change-run-token-key.md",
+		},
 	},
 	{
 		name: "sandbox-test", run: []string{"sandbox-test"},
+		also:  "with SANDBOX_RUNTIME=runsc, and with SANDBOX_PROXY=1",
 		paths: []string{"internal/sandbox/", "internal/forwarder/", "internal/dockerproxy/", "cmd/forwarder/", "dev/sandbox/"},
 	},
 	{
 		name: "agentrun-test", run: []string{"agentrun-test"},
+		also: "with SANDBOX_RUNTIME=runsc",
 		paths: []string{
 			"dev/agentrun/", "images/agent/", "cmd/agent-runner/", "internal/agentrun/", "internal/agentrunner/", "internal/executor/",
-			"internal/sandbox/docker/docker.go", "internal/modelgateway/fake.go", "internal/modelgateway/record.go",
-			"internal/modelgateway/redact.go", "db/queries/agent_runs.sql",
+			"internal/sandbox/docker/docker.go", "internal/modelgateway/", "db/queries/agent_runs.sql",
+		},
+	},
+	{
+		name: "environment-test", run: []string{"environment-test"},
+		paths: []string{
+			"internal/environment/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",
+			"dev/agentrun/environment_test.go", "deploy/package-mirror/", "internal/sandbox/docker/docker.go",
 		},
 	},
 }
@@ -124,7 +138,7 @@ var quick = []string{
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
 	"definitions/protected-paths/", "dev/affected/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
-	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
+	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
 }
 
 // notSelected are the slow targets that `make check` never starts, with the

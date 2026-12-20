@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-20T13:38:00Z'
+updated_date: '2026-12-20T13:58:00Z'
 labels: []
 milestone: m-1
 dependencies:
@@ -40,3 +41,9 @@ On 2026-12-20 a session needed about 13 minutes of checks before a push and repe
 3. Try the selection on pull requests 33 to 39, and break one thing in each of three areas.
 4. Documents, then one full run on the final commit of each part.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Part 1, 2026-12-20, on 3447764. The Go tests of dev-e2e went from 112 s to 23 s and those of kind-e2e from 51 s to 8 s; the policies on kind from about 60 s to 20 s with setup. Whole suites, warm: dev-e2e 61 s, kind-e2e 56 s. No check was removed. Shown to fail: a permitted service in the list of blocked ones, the clean-up of credentials switched off, a connection that the policies do not match, and a port that does not answer.
+<!-- SECTION:NOTES:END -->

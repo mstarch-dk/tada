@@ -79,6 +79,9 @@ func show(r repository) ([]step, error) {
 			fmt.Printf("  skip  %-28s passed on %.7s, and nothing for it changed since\n", one.name, one.passed)
 		default:
 			fmt.Printf("  RUN   %-28s because of %s\n", one.name, one.reason)
+			if one.also != "" {
+				fmt.Printf("        %-28s by hand too, before the pull request: %s\n", "", one.also)
+			}
 			due = append(due, one)
 		}
 	}

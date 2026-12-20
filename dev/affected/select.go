@@ -9,8 +9,9 @@ import (
 
 // changes are the files that differ between two states of the repository.
 type changes struct {
-	files   []string
-	digests []string // those where a line with the digest of an image changed
+	files []string
+	// images are the changed lines with the digest of an image, by file.
+	images map[string][]string
 }
 
 // selector knows which checks a change affects.
@@ -23,7 +24,8 @@ type selector struct {
 // reason returns the first file that affects the check, or "".
 func (s selector) reason(c check, changed changes) string {
 	for _, file := range changed.files {
-		if s.affects(c, file) || c.digests && slices.Contains(changed.digests, file) {
+		image := func(line string) bool { return strings.Contains(line, c.image) }
+		if s.affects(c, file) || c.image != "" && slices.ContainsFunc(changed.images[file], image) {
 			return file
 		}
 	}
@@ -37,7 +39,7 @@ func (s selector) reason(c check, changed changes) string {
 
 func (s selector) affects(c check, file string) bool {
 	if strings.HasSuffix(file, ".md") {
-		return false
+		return slices.Contains(c.paths, file)
 	}
 	if matches(c.paths, file) {
 		// A unit test does not change a service.
