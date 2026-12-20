@@ -15,6 +15,7 @@ flowchart TB
   integrations["integrations"]
   temporal["temporal"]
   worker["orchestrator-worker"]
+  auditcopier["audit-copier"]
   envbuilder["env-builder"]
   sandbox["Sandbox<br/>next diagram"]
   postgres[("postgres")]
@@ -34,6 +35,8 @@ flowchart TB
   worker --> postgres
   worker --> objects
   worker --> forgejo
+  auditcopier -->|"reads events"| postgres
+  auditcopier -->|"write-once copy"| objects
   worker -.->|"runs"| sandbox
   github -->|"default branch"| envbuilder
   envbuilder -->|"installs in"| sandbox
@@ -43,7 +46,7 @@ flowchart TB
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class web,cli,api,dex,integrations,temporal,worker,envbuilder service
+  class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier service
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
@@ -113,16 +116,18 @@ In a cluster, these are the only connections between the services. Network polic
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |
+| `audit-copier` | `postgres:5432` | the audit log |
+| `audit-copier` | `minio:9000` | its write-once copy |
 | `temporal` | `postgres:5432` | its state |
 | `temporal-ui` | `temporal:7233` | show workflows |
 | `temporal-namespace` | `temporal:7233` | set-up job |
-| `postgres-databases` | `postgres:5432` | set-up job |
+| `postgres-databases` | `postgres:5432` | set-up job: databases and roles |
 | `forgejo` | `postgres:5432` | its state |
 | `github-standin` | `postgres:5432` | its state |
 
 <!-- connections-end -->
 
-- `outside` is every public address. A network policy cannot name a host, so the list of providers is in the code of `model-gateway`. Where the object storage is outside the cluster, `orchestrator-worker` may go outside too.
+- `outside` is every public address. A network policy cannot name a host, so the list of providers is in the code of `model-gateway`. Where the object storage is outside the cluster, `orchestrator-worker` and `audit-copier` may go outside too.
 - **With the real login, so in staging and prod,** `api` may also reach `dex:5556`, and `dex` goes outside to GitHub. The values files of these environments add that. There is no chart for `dex` yet, and kind has only the development login.
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
 - A pod that is not on the list, such as a sandbox, reaches nothing. Sandboxes as pods get their own rules in TASK-12.6.
@@ -144,6 +149,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
 | `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. No run uses them yet | None for a snapshot; for a report, a GitHub token that may see the names of secrets | ADR-0022 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
+| `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (phase 2) | ADR-0015 |
 | `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |

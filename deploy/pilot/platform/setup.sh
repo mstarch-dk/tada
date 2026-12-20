@@ -64,7 +64,7 @@ if has_changed /etc/systemd/journald.conf.d/tada.conf; then
   systemctl restart systemd-journald
 fi
 
-for script in secrets start backup restore; do
+for script in secrets start backup restore audit; do
   ln -sf "/opt/tada/deploy/pilot/platform/$script.sh" "/usr/local/sbin/tada-$script"
 done
 
@@ -106,6 +106,23 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+put /etc/systemd/system/tada-audit.service <<'EOF'
+[Unit]
+Description=Whether the audit log is copied
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tada-audit
+EOF
+put /etc/systemd/system/tada-audit.timer <<'EOF'
+[Unit]
+Description=Whether the audit log is copied, every 2 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+[Install]
+WantedBy=timers.target
+EOF
+
 # The journal of the sandbox server becomes part of this one. This server
 # fetches it, because the sandbox server opens no connection to the platform.
 put /etc/systemd/system/tada-sandbox-journal.service <<EOF
@@ -128,7 +145,7 @@ systemctl enable --quiet --now wg-quick@wg0.service
 if has_changed /etc/wireguard/wg0.conf; then wg syncconf wg0 <(wg-quick strip wg0); fi
 systemctl enable --quiet tada-secrets.service
 finish
-systemctl enable --quiet --now tada-backup.timer
+systemctl enable --quiet --now tada-backup.timer tada-audit.timer
 systemctl enable --quiet tada-sandbox-journal.service
 [[ ! -s /etc/tada/ssh/known_hosts ]] || systemctl start tada-sandbox-journal.service
 if [[ -s /etc/tada/images.env && -s /etc/tada/secrets.sops.yaml ]]; then tada-start; fi

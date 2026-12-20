@@ -33,11 +33,20 @@ tests:
     input_series:
       - {series: 'tada_backup_success_seconds{server="platform"}', values: "0x1700"}
       - {series: 'tada_internet_open{server="sandbox"}', values: "1x1700"}
+      - {series: 'tada_audit_waiting_seconds{server="platform"}', values: "0x60 60+60x60 _x1600"}
     alert_rule_test:
       - {eval_time: 25h, alertname: BackupOld, exp_alerts: []}
       - eval_time: 27h
         alertname: BackupOld
         exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "There is no new backup"}}]
+      - {eval_time: 65m, alertname: AuditLogNotCopied, exp_alerts: []}
+      - eval_time: 80m
+        alertname: AuditLogNotCopied
+        exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "The audit log is not copied since 20m 0s: docs/runbooks/check-audit-log.md"}}]
+      - {eval_time: 1h, alertname: AuditLogUnknown, exp_alerts: []}
+      - eval_time: 3h
+        alertname: AuditLogUnknown
+        exp_alerts: [{exp_annotations: {summary: "Nobody knows whether the audit log is copied: docs/runbooks/check-audit-log.md"}}]
       - {eval_time: 1h, alertname: SandboxServerOpen, exp_alerts: []}
       - eval_time: 3h
         alertname: SandboxServerOpen

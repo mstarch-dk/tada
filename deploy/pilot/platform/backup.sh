@@ -2,8 +2,9 @@
 # Back up the databases, Forgejo's repositories and the object storage to
 # $BACKUP_REPOSITORY, encrypted by restic. A timer runs it every night.
 #
-# api, orchestrator-worker and Forgejo stop for as long as it takes, so that the
-# database of Forgejo and its repositories belong together. Workflows wait in
+# Four services stop for as long as it takes, so that what belongs together is
+# of the same moment: Forgejo's database and repositories, and the audit log and
+# its copy. A copy that is ahead of the database would stop after a restore. Workflows wait in
 # Temporal and go on afterwards. Not in the backup: logs, metrics, packages, and
 # the secrets, which are in your SOPS file.
 set -euo pipefail
@@ -27,7 +28,7 @@ esac
 dump=/var/lib/tada/backup
 rm -rf "$dump"
 mkdir -p -m 700 "$dump"
-stopped=(api orchestrator-worker forgejo)
+stopped=(audit-copier api orchestrator-worker forgejo)
 trap 'docker compose start "${stopped[@]}" >/dev/null; rm -rf "$dump"' EXIT
 begin=$(date +%s)
 docker compose stop "${stopped[@]}" >/dev/null 2>&1

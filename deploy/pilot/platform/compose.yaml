@@ -44,27 +44,29 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"] # over TCP: the init phase has only the socket
-    networks: [api-postgres, worker-postgres, gateway-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres]
+    networks: [api-postgres, worker-postgres, gateway-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
 
   # Creates roles and databases, and sets the passwords again, so that a changed
-  # one only needs start.sh. It uses the socket, where the superuser needs none.
+  # one only needs start.sh. It uses the socket, where the administrator of
+  # Postgres needs none; no service connects as that one. What the roles of tada
+  # may do is in docs/environments.md.
   postgres-databases:
     <<: *job
     image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     user: postgres
     network_mode: none
     depends_on: {postgres: {condition: service_healthy}}
+    env_file: [{path: /run/tada/env/postgres-databases.env, format: raw}]
     environment:
       PGHOST: /var/run/postgresql
       PGUSER: postgres
-      DATABASES: tada:tada temporal:temporal temporal_visibility:temporal forgejo:forgejo dex:dex
-    # TASK-5 gives tada a role with fewer rights and creates the extension
-    # separately. Until then the first migration needs a superuser.
-    command: ["bash", "-c", "bash /databases.sh && psql --quiet --command 'ALTER ROLE tada SUPERUSER'"]
+      DATABASES: tada:tada_migrator temporal:temporal temporal_visibility:temporal forgejo:forgejo dex:dex
+    command: ["bash", "-c", "bash /databases.sh && PGDATABASE=tada bash /roles.sh"]
     volumes:
       - postgres-socket:/var/run/postgresql
       - /run/tada/secrets/postgres:/credentials:ro
       - ../../helm/tada-deps/charts/postgres/files/databases.sh:/databases.sh:ro
+      - ../../helm/tada-deps/charts/postgres/files/roles.sh:/roles.sh:ro
 
   migrations:
     <<: *job
@@ -191,7 +193,7 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
-    networks: [worker-minio]
+    networks: [worker-minio, audit-minio]
 
   package-mirror:
     <<: *service
@@ -292,6 +294,22 @@ services:
       - /run/tada/secrets/worker-ssh:/run/ssh:ro
     networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, out-worker]
 
+  # Copies the audit log to a bucket with object lock. The timer tada-audit
+  # looks from outside whether it does.
+  audit-copier:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [audit-copier]
+    read_only: true
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      minio: {condition: service_healthy}
+    env_file: [{path: /run/tada/env/audit-copier.env, format: raw}]
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: audit-copier
+    networks: [audit-postgres, audit-minio]
+
   prometheus:
     <<: *service
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
@@ -370,6 +388,8 @@ networks:
   worker-minio: *internal
   worker-forgejo: *internal
   gateway-postgres: *internal
+  audit-postgres: *internal
+  audit-minio: *internal
   temporal-postgres: *internal
   schema-postgres: *internal
   migrations-postgres: *internal

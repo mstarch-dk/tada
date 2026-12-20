@@ -17,13 +17,16 @@ signing=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/nu
 cat <<EOF
 postgres:
   superuser: $(password)
-  tada: $(password)
+  tada_migrator: $(password)
+  tada_service: $(password)
+  tada_audit: $(password)
   temporal: $(password)
   forgejo: $(password)
   dex: $(password)
 minio:
   root: $(password)
   orchestrator-worker: $(password)
+  audit-copier: $(password)
 dex_client: $(password)
 grafana_admin: $(password)
 github:

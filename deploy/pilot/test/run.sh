@@ -230,6 +230,66 @@ done
 inside model-gateway timeout 5 bash -c '</dev/tcp/1.1.1.1/443' || fail "model-gateway does not reach the internet"
 ok "only the services that need it reach the internet"
 
+step "The roles in the database, and the audit log"
+# query <service> <sql> : with the login that this service has
+query() {
+  local url network=$1-postgres
+  url=$(on platform sed -n 's/^DATABASE_URL=//p' "/run/tada/env/$1.env")
+  case $1 in model-gateway) network=gateway-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
+  on platform docker run --rm --network "tada_$network" "$(image_of pgvector/pgvector)" psql "${3:-$url}" --no-psqlrc --set ON_ERROR_STOP=1 -qtAc "$2" 2>&1
+}
+denied() { # denied <service> <sql> [url] : only a refusal for lack of rights counts
+  local answer
+  if answer=$(query "$@"); then fail "$1 may do this: $2"; fi
+  [[ $answer == *"permission denied"* ]] || fail "$1: $2: $answer"
+}
+role() { query "$1" "SELECT current_user, rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = current_user"; }
+for client in api model-gateway orchestrator-worker; do
+  [[ $(role "$client") == "tada_service|f" ]] || fail "$client has too many rights: $(role "$client")"
+  for table in events approvals gate_results run_manifests; do
+    denied "$client" "DELETE FROM $table WHERE false"
+    denied "$client" "TRUNCATE $table"
+  done
+  denied "$client" "UPDATE events SET data = '{}' WHERE false"
+done
+[[ $(role audit-copier) == "tada_audit|f" ]] || fail "audit-copier has too many rights: $(role audit-copier)"
+denied audit-copier "INSERT INTO events (type, service) VALUES ('test', 'audit-copier')"
+denied audit-copier "SELECT count(*) FROM people"
+ok "no service is a superuser or can change the audit tables"
+for database in temporal temporal_visibility forgejo dex postgres; do
+  url=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
+  denied api "SELECT 1" "${url/\/tada?/\/$database?}"
+done
+ok "the services reach no other database"
+run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
+users=$(run_psql "SELECT string_agg(DISTINCT usename, ' ' ORDER BY usename) FROM pg_stat_activity WHERE client_addr IS NOT NULL AND datname IS NOT NULL")
+[[ " $users " != *" postgres "* && " $users " != *" tada_migrator "* ]] || fail "a service connects as an administrator: $users"
+ok "nobody connects as the administrator: $users"
+event() { query api "INSERT INTO events (type, service, data) VALUES ('test.event', 'api', '{\"mark\": \"$1\"}')" >/dev/null || fail "api cannot add an event"; }
+# copied <mark> : the mark is in a copy
+copied() { on platform docker exec tada-minio-1 mc cat --recursive local/audit-log/events/ | grep -q "$1"; }
+verify() { on platform docker exec tada-audit-copier-1 audit-copier verify; }
+audit_metric() { on platform tada-audit && on platform sed -n 's/^tada_audit_waiting_seconds //p' /var/lib/prometheus/node-exporter/tada-audit.prom; }
+waiting() { [[ $(audit_metric) -gt 0 ]]; }
+all_copied() { [[ $(audit_metric) == 0 ]]; }
+event first
+eventually 40 "an event is copied" copied first
+verify
+locked() { # the administrator of MinIO, without the special request
+  local key
+  key=$(on platform docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r .key | head -n 1)
+  if on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" >/dev/null 2>&1; then fail "a copy can be deleted"; fi
+  ok "a copy cannot be deleted"
+}
+locked
+# The copier runs, and does not copy: its storage user is locked out.
+on platform docker exec tada-minio-1 mc admin user disable local audit-copier >/dev/null
+event second
+eventually 30 "the metric shows that the copying has stopped" waiting
+on platform docker exec tada-minio-1 mc admin user enable local audit-copier >/dev/null
+eventually 60 "audit-copier goes on by itself" copied second
+eventually 10 "the metric shows that all is copied" all_copied
+
 step "Metrics, logs and alerts"
 metric() { on platform docker exec tada-prometheus-1 wget -qO- "http://127.0.0.1:9090/api/v1/query?query=$1"; }
 eventually 90 "metrics of both servers" sh -c "[ \"\$(docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=up==1' | jq '.data.result | length')\" = 2 ]"
@@ -246,7 +306,9 @@ on platform docker start tada-forgejo-1 >/dev/null
 
 step "A changed secret"
 old=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
-secret '["postgres"]["tada"]' "$(openssl rand -hex 24)"
+old_storage=$(on platform sed -n 's/^S3_SECRET_KEY=//p' /run/tada/env/audit-copier.env)
+for role in tada_service tada_migrator tada_audit; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
+secret '["minio"]["audit-copier"]' "$(openssl rand -hex 24)"
 secret '["grafana_admin"]' test-grafana
 tada secrets
 eventually 60 "tada works with the new password" visit 8080/healthz
@@ -257,8 +319,12 @@ ok "the old password does not work any more"
 [[ $(on laptop curl -s -o /dev/null -w '%{http_code}' -u admin:test-grafana http://10.78.0.1:3002/api/org) == 200 ]] || fail "Grafana does not take the new password"
 ok "Grafana takes the new password"
 
+event third
+eventually 60 "audit-copier works with its new password and key" copied third
+if on platform docker exec --env "MC_HOST_old=http://audit-copier:$old_storage@127.0.0.1:9000" tada-minio-1 mc ls --versions old/audit-log >/dev/null 2>&1; then fail "the old key of the storage still works"; fi
+ok "its old key does not work any more"
+
 step "Backup"
-run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
 run_psql "CREATE TABLE rehearsal (word text); INSERT INTO rehearsal VALUES ('kept')"
 token=$(on platform docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name rehearsal --scopes write:user,write:repository --raw)
 on laptop curl -fsS -H "Authorization: token $token" -H 'Content-Type: application/json' -d '{"name":"rehearsal","auto_init":true}' http://10.78.0.1:3000/api/v1/user/repos >/dev/null
@@ -287,6 +353,11 @@ echo "from an empty server to running services: $((SECONDS - started)) s, with t
 [[ $(run_psql "SELECT word FROM rehearsal") == kept ]] || fail "the row is gone"
 ok "the database is back"
 # shellcheck disable=SC2016
+verify || fail "the audit log and its copy differ"
+copied third || fail "the copies are gone"
+locked
+event fourth
+eventually 60 "the audit log goes on after the restore" copied fourth
 on laptop bash -c 'wg-quick down wg0 2>/dev/null; sed -i "s|^PublicKey = .*|PublicKey = $0|" /etc/wireguard/wg0.conf; wg-quick up wg0 2>/dev/null' "$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')"
 eventually 30 "VPN, with the new key of the server" visit 8080/healthz
 [[ $(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id) == "$commit" ]] || fail "the commit is gone"
