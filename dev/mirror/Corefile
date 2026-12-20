@@ -1,0 +1,8 @@
+. {
+    log
+    # The test domain is answered here and never leaves the machine.
+    template ANY ANY attacker.example {
+        rcode NXDOMAIN
+    }
+    forward . /etc/resolv.conf
+}

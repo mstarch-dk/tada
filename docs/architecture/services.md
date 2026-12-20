@@ -48,7 +48,7 @@ flowchart TB
 
 ## What a sandbox can reach
 
-The four services below the sandbox are its only ways out. agentgateway asks `mcp-gateway` about every tool call.
+The four services below the sandbox are its only ways out. agentgateway asks `mcp-gateway` about every tool call. A run reaches `package-mirror` only if the role of the person who started it allows that.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -60,7 +60,8 @@ flowchart TB
   modelgw["model-gateway"]
   agentgw["agentgateway"]
   forgejo[("forgejo")]
-  mirror["Package mirror"]
+  mirror["package-mirror"]
+  registries["Package registries<br/>Go, npm, PyPI"]
   llm["Model providers"]
   mcpgw["mcp-gateway"]
   mcp["MCP servers"]
@@ -71,6 +72,7 @@ flowchart TB
   openhands -.->|"git"| forgejo
   openhands -.->|"packages"| mirror
   modelgw -.-> llm
+  mirror --> registries
   agentgw -.->|"allowed?"| mcpgw
   agentgw -.-> mcp
 
@@ -81,9 +83,9 @@ flowchart TB
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class modelgw,agentgw,mcpgw,mirror service
   class forgejo store
-  class llm,mcp external
+  class llm,mcp,registries external
   class runner,openhands sandbox
-  class runner,openhands,modelgw,agentgw,mirror,llm,mcpgw,mcp planned
+  class runner,openhands,modelgw,agentgw,llm,mcpgw,mcp planned
 ```
 
 Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, the gateways also write to `postgres` (`model_calls`, and from phase 2 `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
@@ -108,7 +110,7 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (TASK-4) | ADR-0015 |
 | `agent-runner` | planned | 1 | Prepares the workspace in the sandbox and follows the agent | Run tokens | ADR-0003 |
 | `openhands` | planned | 1 | The agent itself. Adopted | Run tokens | ADR-0003 |
-| `package-mirror` | planned | 1 | Packages for sandboxes, from allowed sources | Not decided (TASK-2) | ADR-0005 |
+| `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
 | `forwarder` | planned | 1 | Passes connections from a sandbox to fixed addresses | None | ADR-0005 |
 | `postgres` | built | 0 | The only database, also for Temporal and Forgejo | – | ADR-0009 |
 | `temporal` | built | 0 | Workflow engine: state, retries, timers, waiting | Database | ADR-0008 |
