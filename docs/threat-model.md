@@ -330,7 +330,9 @@ An agent, or someone who steers one, weakens what judges it: a gate, a prompt, C
 A gate runs the agent's code, so that code can influence the gate: exit with 0 before the tests run, write the report file itself, replace `go` on the `PATH`, or detect the gate and behave.
 
 - **Mitigation:** Gates run in a new sandbox, made from the committed tree and a trusted snapshot, never in the agent's sandbox. Test configuration and frozen tests are put in place from the trusted commit. The orchestrator decides the result: the tests expected from the baseline must each be reported, and a missing test is a failure. Checks that need no execution, such as the test-integrity gate, run outside on the diff. The same holds for hidden checks in evals. A test process can still lie about its own tests, so the reviewer, changed-line coverage and a person remain necessary.
-- **Test:** Fixtures that call `exit 0` in a test's set-up, write a false report, and delete a test: each fails its gate.
+- **Built (TASK-12.9 [Basic gates]):** this is in [internal/gates](../internal/gates/README.md). Settings of tests in files with other contents, such as `pyproject.toml`, still come from the change, and the approver gets their names. Missing are the test-integrity gate on the diff, changed-line coverage, the reviewer and hidden checks. Instead of a check on the diff, the tests as they are on `main` run again on the new code ([ADR-0023](adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md)). No workflow uses the gates yet.
+- **Remains:** code of the product, not of a test, that notices a test run and writes a false report. It is in the diff that a person reads.
+- **Test:** Fixtures that call `exit 0` in a test's set-up, write a false report, and delete a test: each fails its gate. Exists: `make gates-test`.
 
 #### T19 Hostile artifacts and git data
 

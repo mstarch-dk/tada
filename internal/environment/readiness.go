@@ -115,7 +115,7 @@ func (a Assessment) round(ctx context.Context, report *Report, source *Source, r
 	}
 	defer func() { err = errors.Join(err, e.Close(ctx)) }()
 	report.Prepared = append(report.Prepared, time.Since(started))
-	e.extra = map[string]string{"TADA_ROUND": fmt.Sprint(round)}
+	e.Set("TADA_ROUND", fmt.Sprint(round))
 
 	tests := 0
 	for i := range report.Commands {

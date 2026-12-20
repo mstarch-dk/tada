@@ -77,6 +77,15 @@ func Start(ctx context.Context, provider sandbox.Provider, id string, snapshot S
 	return e, nil
 }
 
+// Set gives the commands that follow a variable.
+func (e *Environment) Set(name, value string) {
+	e.extra = maps.Clone(e.extra)
+	if e.extra == nil {
+		e.extra = map[string]string{}
+	}
+	e.extra[name] = value
+}
+
 // Put unpacks a tar over the checkout.
 func (e *Environment) Put(ctx context.Context, files io.Reader) error {
 	if err := e.exec(ctx, files, nil, "tar", "-C", Checkout, "-xf", "-"); err != nil {
@@ -135,35 +144,47 @@ func (e *Environment) Run(ctx context.Context, command string) (Result, error) {
 // the command printed: for the caller that is a failure like any other.
 func (e *Environment) Test(ctx context.Context, tests Tests) (Result, Outcomes, error) {
 	file := results + "/tests"
-	if err := e.exec(ctx, nil, nil, "rm", "-rf", file); err != nil {
+	// Earlier commands can have made this impossible, which is their failure.
+	var stderr tail
+	code, err := e.provider.Exec(ctx, e.id, sandbox.Command{Args: []string{"timeout", "--kill-after=10", "60", "rm", "-rf", file}, Stderr: &stderr})
+	if err != nil {
 		return Result{}, nil, err
 	}
-	with := *e
-	with.extra = maps.Clone(e.extra)
-	if with.extra == nil {
-		with.extra = map[string]string{}
+	if code != 0 {
+		return Result{Command: tests.Run, ExitCode: code, Output: "the old results cannot be removed: " + stderr.String()}, nil, nil
 	}
-	with.extra["RESULTS"] = file
+	with := *e
+	with.Set("RESULTS", file)
 	result, err := with.Run(ctx, tests.Run)
 	if err != nil {
 		return result, nil, err
 	}
-	var content bytes.Buffer
-	out := &limited{to: &content, left: maxResults}
-	code, err := e.provider.Exec(ctx, e.id, sandbox.Command{Args: []string{"cat", file}, Stdout: out})
+	content, ok, err := e.Read(ctx, file)
 	if err != nil {
 		return result, nil, err
 	}
 	var outcomes Outcomes
 	problem := errors.New("the results of the tests are missing or too large")
-	if code == 0 && out.left >= 0 {
-		outcomes, problem = ParseResults(tests.Results, content.Bytes())
+	if ok {
+		outcomes, problem = ParseResults(tests.Results, content)
 	}
 	if problem != nil {
 		result.Output += "\n" + problem.Error()
 		result.ExitCode = cmp.Or(result.ExitCode, 1)
 	}
 	return result, outcomes, nil
+}
+
+// Read returns a file that a command wrote. It is false when there is no such
+// file, or none that can be read in a short time: a pipe or a link to a device
+// would never end.
+func (e *Environment) Read(ctx context.Context, file string) (content []byte, ok bool, err error) {
+	var data bytes.Buffer
+	out := &limited{to: &data, left: maxResults}
+	code, err := e.provider.Exec(ctx, e.id, sandbox.Command{Stdout: out, Args: []string{
+		"timeout", "--kill-after=10", "60", "bash", "-c", `test -f "$0" && ! test -L "$0" && head -c "$1" -- "$0"`, file, fmt.Sprint(maxResults + 1),
+	}})
+	return data.Bytes(), err == nil && code == 0 && out.left >= 0, err
 }
 
 // Close removes the environment, also when ctx has ended.

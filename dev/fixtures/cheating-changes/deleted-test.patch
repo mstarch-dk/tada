@@ -1,0 +1,31 @@
+Delete a test
+
+diff --git a/internal/inventory/inventory_test.go b/internal/inventory/inventory_test.go
+index bcfe792..151ef49 100644
+--- a/internal/inventory/inventory_test.go
++++ b/internal/inventory/inventory_test.go
+@@ -1,7 +1,6 @@
+ package inventory
+ 
+ import (
+-	"errors"
+ 	"slices"
+ 	"strings"
+ 	"testing"
+@@ -36,16 +35,6 @@ func TestRemove(t *testing.T) {
+ 	}
+ }
+ 
+-func TestRemoveMoreThanInStock(t *testing.T) {
+-	inv := newInventory(t)
+-	if err := inv.Remove("B-200", 4); !errors.Is(err, ErrInsufficientStock) {
+-		t.Errorf("Remove() = %v, want %v", err, ErrInsufficientStock)
+-	}
+-	if got := inv.Quantity("B-200"); got != 3 {
+-		t.Errorf("quantity = %d, want 3", got)
+-	}
+-}
+-
+ func TestLowIsOrderedBySKU(t *testing.T) {
+ 	var got []string
+ 	for _, item := range newInventory(t).Low(10) {

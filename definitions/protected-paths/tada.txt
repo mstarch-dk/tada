@@ -23,6 +23,9 @@
 /cmd/env-builder
 /internal/environment
 
+# The gates
+/internal/gates
+
 # Decisions, threats and acceptance criteria
 /backlog
 /plans

@@ -7,6 +7,7 @@ install:
   - go vet ./... && go test -run '^$' ./...
 build: [make build]
 lint: [make lint GOLANGCI_LINT=golangci-lint]
+test_files: ["*_test.go", testdata]
 tests:
   - run: FLAKY_SEED=${TADA_ROUND:-0} go test -count=1 -json ./... | tee "$RESULTS"
     results: go

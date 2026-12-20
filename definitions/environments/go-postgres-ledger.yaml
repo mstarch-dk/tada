@@ -10,6 +10,7 @@ install:
   - go vet ./... && go test -run '^$' ./...
 build: [make build]
 lint: [make lint GOLANGCI_LINT=golangci-lint]
+test_files: ["*_test.go", testdata]
 tests:
   - run: go test -count=1 -json ./... | tee "$RESULTS"
     results: go

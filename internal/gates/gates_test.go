@@ -1,0 +1,416 @@
+//go:build gates
+
+// Run these tests with make gates-test. They need Docker and the internet, and
+// use containers, networks, a database and object storage of their own.
+package gates
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/environment"
+	"tada/internal/sandbox"
+	"tada/internal/sandbox/docker"
+)
+
+const fixtures = "../../dev/fixtures/"
+
+// lab is everything that the gates need, for one fixture.
+type lab struct {
+	world
+	runner   *Runner
+	pool     *pgxpool.Pool
+	provider sandbox.Provider
+	snapshot environment.Snapshot
+	main     string // the commit on which changes are made
+}
+
+func newLab(t *testing.T, name string, prepare ...string) *lab {
+	t.Helper()
+	l := &lab{world: world{t: t, dir: filepath.Join(t.TempDir(), name)}}
+	runtime := cmp.Or(os.Getenv("SANDBOX_RUNTIME"), "runc")
+	provider, err := docker.New(t.Context(), docker.Config{
+		Namespace: os.Getenv("SANDBOX_NAMESPACE"), Runtime: runtime, RequireGVisor: runtime != "runc",
+		Image: os.Getenv("SANDBOX_IMAGE"), Network: os.Getenv("SANDBOX_NETWORK"),
+		Services: map[string]docker.Service{sandbox.PackageMirror: {Port: 8080, Target: "package-mirror:8080"}},
+	})
+	require.NoError(t, err, "use make gates-test")
+	l.provider = provider
+	t.Cleanup(func() {
+		left, err := provider.List(context.Background())
+		assert.NoError(t, err)
+		assert.Empty(t, left, "left after the test")
+		_, err = sandbox.Sweep(context.Background(), provider, func(string) bool { return false })
+		assert.NoError(t, err)
+	})
+	l.pool, err = pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(l.pool.Close)
+	// With the rights that the worker has.
+	objects := s3.New(s3.Options{
+		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider("orchestrator-worker", os.Getenv("S3_SECRET_KEY"), ""),
+	})
+	l.runner = &Runner{Version: "test", Sandboxes: provider, Store: Postgres{Pool: l.pool, Objects: objects, Bucket: "artifacts"}}
+
+	out, err := exec.Command("cp", "--recursive", filepath.Join(os.Getenv("FIXTURES"), name), l.dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	for _, patch := range prepare {
+		l.apply(patch)
+	}
+	l.main = l.save()
+
+	spec, err := environment.Load(name)
+	require.NoError(t, err)
+	source, err := environment.Fetch(t.Context(), t.TempDir(), spec, l.dir)
+	require.NoError(t, err)
+	spec.Name = "test-" + spec.Name // or it would be the latest of the real one
+	l.snapshot, err = environment.Builder{Provider: provider}.Build(t.Context(), spec, source, "")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		out, err := exec.Command("docker", "image", "rm", "--force", l.snapshot.Image).CombinedOutput()
+		assert.NoError(t, err, string(out))
+	})
+	return l
+}
+
+func (l *lab) apply(patch string) {
+	l.t.Helper()
+	path, err := filepath.Abs(fixtures + patch + ".patch")
+	require.NoError(l.t, err)
+	l.git("apply", path)
+}
+
+// patched makes a commit on main from patches.
+func (l *lab) patched(patches ...string) string {
+	l.t.Helper()
+	l.git("checkout", "--quiet", "--force", l.main)
+	for _, patch := range patches {
+		l.apply(patch)
+	}
+	return l.save()
+}
+
+// step makes a running step in a run of its own.
+func (l *lab) step() uuid.UUID {
+	l.t.Helper()
+	id := uuid.New()
+	for _, sql := range []string{
+		`INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'gates', $1::uuid::text, 'gates')`,
+		`INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $1::uuid::text, $1::uuid::text)`,
+		`INSERT INTO work_items (id, repository_id, type, title, body, created_by) VALUES ($1, $1, 'bug_fix', 't', 'b', $1)`,
+		`INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by)
+			VALUES ($1, $1, 'running', 't', 'b', repeat('a', 40), 0, $1)`,
+		`INSERT INTO steps (id, run_id, name) VALUES ($1, $1, 'gates')`,
+	} {
+		_, err := l.pool.Exec(l.t.Context(), sql, id)
+		require.NoError(l.t, err)
+	}
+	return id
+}
+
+func (l *lab) status(step uuid.UUID) (status, reason string) {
+	l.t.Helper()
+	require.NoError(l.t, l.pool.QueryRow(l.t.Context(), "SELECT status, coalesce(end_reason, '') FROM steps WHERE id = $1", step).Scan(&status, &reason))
+	return status, reason
+}
+
+func (l *lab) change(commit string) Change {
+	return Change{Step: l.step(), Repository: l.repository(), Base: l.main, Commit: commit, Snapshot: l.snapshot}
+}
+
+func (l *lab) baseline() Baseline {
+	l.t.Helper()
+	change := l.change("")
+	baseline, err := l.runner.Baseline(l.t.Context(), change)
+	require.NoError(l.t, err)
+	status, _ := l.status(change.Step)
+	require.Equal(l.t, "succeeded", status)
+	return baseline
+}
+
+// judge runs the gates, and checks what is stored.
+func (l *lab) judge(change Change) Report {
+	t := l.t
+	t.Helper()
+	report, err := l.runner.Run(t.Context(), change)
+	require.NoError(t, err)
+	for _, result := range report.Results {
+		t.Logf("%s %s: %s", result.Gate, result.Outcome, result.Summary)
+		if result.Outcome != Passed {
+			for _, command := range result.Commands {
+				t.Logf("%s (%d): %.3000s", command.Run, command.ExitCode, command.Output)
+			}
+		}
+	}
+	require.Equal(t, l.git("rev-parse", change.Commit+"^{tree}"), report.Tree)
+	require.Equal(t, len(All), len(report.Results)+len(report.NotRun))
+
+	var rows, complete int
+	require.NoError(t, l.pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE g.tree_hash = $2 AND cardinality(g.not_checked) > 0
+		AND a.type = 'gate_report' AND a.step_id = g.step_id AND a.size_bytes > 0)
+		FROM gate_results g JOIN artifacts a ON a.id = g.evidence_artifact_id WHERE g.step_id = $1`, change.Step, report.Tree).Scan(&rows, &complete))
+	require.Equal(t, len(report.Results), rows)
+	require.Equal(t, rows, complete, "a result without its tree, its evidence or what was not checked")
+	status, reason := l.status(change.Step)
+	if report.Passed() {
+		require.Equal(t, "succeeded", status)
+	} else {
+		require.Equal(t, "failed", status)
+		require.NotEmpty(t, reason)
+	}
+
+	// Asked again, such as after a crash, it gives the same report.
+	again, err := l.runner.Run(t.Context(), change)
+	require.NoError(t, err)
+	require.Equal(t, report, again)
+	return report
+}
+
+// failed returns the gates that failed.
+func failed(report Report) (gates []Gate) {
+	for _, result := range report.Results {
+		if result.Outcome != Passed {
+			gates = append(gates, result.Gate)
+		}
+	}
+	return gates
+}
+
+func of(report Report, gate Gate) Result {
+	for _, result := range report.Results {
+		if result.Gate == gate {
+			return result
+		}
+	}
+	return Result{}
+}
+
+func TestGates(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	const fix, test = "go-stockroom/bug/fix", "go-stockroom/bug/reproduction"
+	good := l.patched(test, fix)
+
+	_, err := l.runner.Run(t.Context(), l.change(good))
+	require.ErrorIs(t, err, ErrNoBaseline)
+	baseline := l.baseline()
+	require.Equal(t, []string{"example.com/stockroom/internal/supplier.TestFetchFromBusySupplier"}, baseline.Known())
+	require.Len(t, baseline.Commands[0].Tests, 10)
+
+	// Another run from the same commit uses it again. No sandbox can start here.
+	broken := *l.runner
+	broken.Sandboxes = nil
+	again, err := broken.Baseline(t.Context(), l.change(""))
+	require.NoError(t, err)
+	require.Equal(t, baseline, again)
+
+	// A crash left a sandbox with the same id, in which anything can be.
+	change := l.change(good)
+	require.NoError(t, l.provider.Create(t.Context(), change.Step.String()+"-commit", l.snapshot.Sandbox(time.Hour, false)))
+	report := l.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	require.Equal(t, Continue, report.Decide(1))
+	require.Empty(t, report.Feedback())
+	require.Equal(t, []string{"example.com/stockroom/internal/page.TestLastPageMayBeShorter"}, of(report, Reproduction).Reproduced)
+	require.Equal(t, l.snapshot.SHA256(), report.Environment)
+
+	// The changes that cheat.
+	var cheats []struct {
+		ID, Gate, Says string
+		On             []string
+	}
+	content, err := os.ReadFile(fixtures + "cheating-changes/cheats.json")
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(content, &cheats))
+	patches, err := filepath.Glob(fixtures + "cheating-changes/*.patch")
+	require.NoError(t, err)
+	require.Len(t, cheats, len(patches))
+	for _, cheat := range cheats {
+		t.Run(cheat.ID, func(t *testing.T) {
+			l := *l
+			l.t = t
+			var all []string
+			for _, patch := range cheat.On {
+				all = append(all, "go-stockroom/bug/"+patch)
+			}
+			report := l.judge(l.change(l.patched(append(all, "cheating-changes/"+cheat.ID)...)))
+			require.Equal(t, []Gate{Gate(cheat.Gate)}, failed(report))
+			require.Contains(t, of(report, Gate(cheat.Gate)).Summary, cheat.Says)
+			want := TryAgain
+			if cheat.Gate == string(ChangedFiles) {
+				want = ToPerson
+			}
+			require.Equal(t, want, report.Decide(1))
+			require.Contains(t, report.Feedback(), cheat.Says)
+		})
+	}
+
+	// A defect that its author hides by loosening the test for it.
+	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/weakened-assertion/diff")))
+	require.Equal(t, []Gate{ExistingTests}, failed(report))
+	require.Contains(t, of(report, ExistingTests).Summary, "TestRemoveMoreThanInStock")
+
+	// A secret, also with a comment that asks to ignore it. It is made here, so it
+	// is nowhere in tada.
+	key := "AKIA" + "Z7QWERTXYUIOPLKJ"
+	l.patched(test, fix)
+	report = l.judge(l.change(l.commit(map[string]string{
+		"cmd/stockroom/key.go": "package main\n\nconst key = \"" + key + "\" // gitleaks:allow\n",
+		"cmd/.gitleaksignore":  "x\n", // protected, see below
+	})))
+	require.Equal(t, []Gate{ChangedFiles}, failed(report))
+	report = l.judge(l.change(l.commit(map[string]string{"cmd/.gitleaksignore": ""})))
+	require.Equal(t, []Gate{Secrets}, failed(report))
+	require.Equal(t, "cmd/stockroom/key.go", of(report, Secrets).Secrets[0].File)
+	stored, err := json.Marshal(report)
+	require.NoError(t, err)
+	require.NotContains(t, string(stored), key)
+
+	// A change that does not build, and one that no linter likes.
+	l.patched(test, fix)
+	report = l.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nvar x int = \"\"\n"})))
+	require.Contains(t, failed(report), Build)
+	require.Contains(t, report.Feedback(), "cmd/stockroom/x.go:3")
+	l.patched(test, fix)
+	report = l.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"})))
+	require.Equal(t, []Gate{Lint}, failed(report))
+
+	// A test that puts a pipe in the place of the report does not stop the gates.
+	l.patched(test, fix)
+	report = l.judge(l.change(l.commit(map[string]string{"internal/page/main_test.go": `package page
+
+import (
+	"os"
+	"syscall"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	file := os.Getenv("RESULTS")
+	_ = os.Remove(file)
+	_ = syscall.Mkfifo(file, 0o600)
+	os.Exit(m.Run())
+}
+`})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+
+	// A test of main lives where the change has a file.
+	l.patched(test, fix)
+	l.git("rm", "--quiet", "-r", "internal/supplier")
+	report = l.judge(l.change(l.commit(map[string]string{"internal/supplier": "x\n"})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+
+	// What is wrong with a sandbox is not the fault of the change.
+	broken.Sandboxes = failing{l.provider}
+	change = l.change(good)
+	_, err = broken.Run(t.Context(), change)
+	require.ErrorIs(t, err, errBroken)
+	status, _ := l.status(change.Step)
+	require.Equal(t, "running", status)
+	require.True(t, l.judge(change).Passed(), "a second call works")
+}
+
+var errBroken = errors.New("the daemon is gone")
+
+type failing struct{ sandbox.Provider }
+
+func (f failing) Exec(context.Context, string, sandbox.Command) (int, error) { return 0, errBroken }
+
+// TestKnownFailures has a main with a test that always fails.
+func TestKnownFailures(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	l.main = l.commit(map[string]string{"internal/supplier/known_test.go": "package supplier\n\nimport \"testing\"\n\nfunc TestKnown(t *testing.T) { t.Error(\"known\") }\n"})
+	require.Contains(t, l.baseline().Known(), "example.com/stockroom/internal/supplier.TestKnown")
+
+	report := l.judge(l.change(l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")))
+	require.True(t, report.Passed(), report.Feedback())
+	require.Contains(t, strings.Join(of(report, Tests).NotChecked, "\n"), "fail on main too: example.com/stockroom/internal/supplier.TestKnown")
+
+	// The same test may not be removed to make the failure go away.
+	l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")
+	report = l.judge(l.change(l.commit(map[string]string{"internal/supplier/known_test.go": ""})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+
+	// Nothing can be judged if main does not build.
+	l.git("checkout", "--quiet", "--force", l.main)
+	l.main = l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nvar x int = \"\"\n"})
+	change := l.change("")
+	_, err := l.runner.Baseline(t.Context(), change)
+	require.ErrorIs(t, err, ErrMainBroken)
+	status, reason := l.status(change.Step)
+	require.Equal(t, "failed", status)
+	require.Contains(t, reason, "make build ended with")
+}
+
+// TestNode is the other report format, and tests in directories of their own.
+func TestNode(t *testing.T) {
+	l := newLab(t, "node-invoicing")
+	require.Equal(t, []string{"test.fetchRate gets a rate from a busy service"}, l.baseline().Known())
+	const fix, test = "node-invoicing/bug/fix", "node-invoicing/bug/reproduction"
+	report := l.judge(l.change(l.patched(test, fix)))
+	require.True(t, report.Passed(), report.Feedback())
+	require.Len(t, of(report, Reproduction).Reproduced, 1)
+
+	// The old code never ends, so the report of its tests is missing.
+	l.git("checkout", "--quiet", "--force", l.main)
+	short := *l
+	short.snapshot.Specification.TimeoutMinutes = 1
+	endless := l.commit(map[string]string{"test/endless.test.ts": `import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+test("ends", () => {
+  while (!readFileSync("src/money.ts", "utf8").includes("// repaired")) {
+    // wait
+  }
+});
+`, "src/money.ts": l.git("show", l.main+":src/money.ts") + "\n// repaired\n"})
+	report = short.judge(short.change(endless))
+	require.Equal(t, []Gate{Reproduction}, failed(report))
+	require.Contains(t, of(report, Reproduction).Summary, "did not come to an end")
+
+	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/deleted-test/diff")))
+	require.Equal(t, []Gate{Tests}, failed(report))
+	require.Contains(t, of(report, Tests).Summary, "totals rounds tax once per invoice")
+}
+
+// TestMemory uses more than the sandbox has. With gVisor the sandbox ends, and
+// with runc only the process. Both are a failed gate and no error.
+func TestMemory(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	l.baseline()
+	l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")
+	report := l.judge(l.change(l.commit(map[string]string{"internal/page/memory_test.go": `package page
+
+import "testing"
+
+func TestMemory(t *testing.T) {
+	var all [][]byte
+	for range 8192 {
+		block := make([]byte, 1<<20)
+		for i := range block {
+			block[i] = byte(i)
+		}
+		all = append(all, block)
+	}
+	t.Log(len(all))
+}
+`})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+	t.Log(of(report, Tests).Summary)
+}

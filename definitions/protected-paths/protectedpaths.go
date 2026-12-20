@@ -4,11 +4,47 @@ package protectedpaths
 
 import (
 	_ "embed"
+	"regexp"
 	"strings"
 )
 
-//go:embed common.txt
-var common string
+var (
+	//go:embed common.txt
+	common string
+	//go:embed tada.txt
+	tada string
+)
+
+// For returns the patterns for a repository, by the name of its environment.
+func For(repository string) []string {
+	all := lines(common)
+	if repository == "tada" {
+		all = append(all, lines(tada)...)
+	}
+	return all
+}
+
+// Match says whether a pattern covers a path. Upper and lower case are the
+// same, as for Forgejo.
+func Match(pattern, path string) bool {
+	name, inRoot := strings.CutPrefix(pattern, "/")
+	expression := strings.ReplaceAll(regexp.QuoteMeta(name), `\*`, "[^/]*")
+	start := "(^|/)"
+	if inRoot {
+		start = "^"
+	}
+	return regexp.MustCompile("(?is)" + start + expression + "(/|$)").MatchString(path)
+}
+
+func lines(list string) []string {
+	var patterns []string
+	for line := range strings.Lines(list) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			patterns = append(patterns, line)
+		}
+	}
+	return patterns
+}
 
 // Forgejo returns common.txt as Forgejo wants it in a branch rule: separated by
 // semicolons, where * stops at a dot or a slash and ** does not, and **/name
@@ -16,11 +52,8 @@ var common string
 // the same for the local stack.
 func Forgejo() string {
 	var patterns []string
-	for line := range strings.Lines(common) {
-		line = strings.ReplaceAll(strings.TrimSpace(line), "*", "**")
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
+	for _, line := range lines(common) {
+		line = strings.ReplaceAll(line, "*", "**")
 		if name, inRoot := strings.CutPrefix(line, "/"); inRoot {
 			patterns = append(patterns, name, name+"/**")
 		} else {

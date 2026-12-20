@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Nothing here is built yet, so every box in the flowcharts is dashed. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Only the gates are built, as a package that no workflow uses yet, so every other box in the flowcharts is dashed. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -70,10 +70,10 @@ flowchart TB
   class gates,promote service
   class reproduce,fix,review sandbox
   class ci,merged external
-  class reproduce,fix,gates,review,approve,promote,ci,merged,person planned
+  class reproduce,fix,review,approve,promote,ci,merged,person planned
 ```
 
-Yellow boxes are people, red ones are agents in a sandbox. Every loop back to `implementer` has a limited number of tries.
+Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
 
 **A person takes over** when no tries are left, when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
 
@@ -81,13 +81,58 @@ Yellow boxes are people, red ones are agents in a sandbox. Every loop back to `i
 | --- | --- | --- |
 | Triage | The maintainer who starts the run picks the type by hand | `requirements-analyst` proposes, fixed rules decide |
 | Clarification, acceptance criteria | By hand | In the pipeline |
-| Failing test first | Required for a bug fix | Also enforced by a gate |
-| Gates | Basic checks; the approver looks for refused files | The full set, including the check of changed files |
+| Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
+| Gates | [Seven](#gates-of-phase-1), including the check of changed files | The full set |
 | Independent reviewer | – | Yes |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**Not decided yet:** which gates phase 1 runs and how many tries each loop gets (TASK-12.9), and where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12).
+**Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12 [Promotion to GitHub]).
+
+## Gates of phase 1
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  main["Tests of main,<br/>recorded once"]
+  commit["Commit of<br/>the agent"]
+  files{"changed_files"}
+  secrets{"secrets"}
+  whole{"build, lint,<br/>tests"}
+  before{"reproduction<br/>old code, new tests"}
+  existing{"existing_tests<br/>new code, old tests"}
+  approve["Person approves"]
+  again["Next try,<br/>three in all"]
+  person["Person takes over"]
+
+  commit --> files
+  files -->|"passed"| secrets
+  secrets -->|"passed"| whole
+  main -->|"known failures"| whole
+  whole -->|"passed"| before
+  whole -->|"passed"| existing
+  before -->|"passed"| approve
+  existing -->|"passed"| approve
+  files -->|"refused"| person
+  secrets -->|"failed"| again
+  whole -->|"failed"| again
+  before -->|"failed"| again
+  existing -->|"failed"| again
+  again -->|"none left"| person
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class approve,person person
+  class files,again service
+  class main,secrets,whole,before,existing sandbox
+  class commit external
+  class commit,approve,again,person planned
+```
+
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
 
 ## Work item states
 
@@ -113,4 +158,4 @@ stateDiagram-v2
 
 The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); the code that moves an item between them comes with TASK-12.10.
 
-Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md). How code moves between the repositories is in [promotion.md](promotion.md).
+Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). How code moves between the repositories is in [promotion.md](promotion.md).

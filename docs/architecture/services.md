@@ -137,7 +137,7 @@ In a cluster, these are the only connections between the services. Network polic
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
 | `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, and the hello path | Certificate for Temporal, database, its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs; no workflow starts an agent yet | Certificate for Temporal, database, object storage (write only), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs; no workflow starts an agent yet | Certificate for Temporal, database, object storage (writes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
 | `tada` | built | 0 | Command-line client. Today login and roles | The session of its user | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |

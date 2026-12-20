@@ -1,0 +1,14 @@
+# The migrations of radar.db are in a file that also has the rules for
+# transactions, so common.yaml finds them by their SQL, and this by their list.
+R1:
+  paths:
+    - /src/radar/datahome/home.py
+  lines:
+    - \b(HOME_)?MIGRATIONS\b
+    - (?i)\bpragma\s+user_version\b
+
+R2: # how the app is installed and updates itself
+  paths:
+    - /src/radar/updater.py
+    - start-market-radar.sh
+    - "Start Market Radar.*"
