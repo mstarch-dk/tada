@@ -1,0 +1,6 @@
+# For with-stack.sh, on top of dev/staging/compose.override.yaml.
+services:
+  temporal:
+    ports: !override ["127.0.0.1::7233"]
+  minio:
+    ports: !override ["127.0.0.1::9000"]

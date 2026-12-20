@@ -151,6 +151,7 @@ step "The users and tokens of tada in Forgejo"
 tada forgejo-tokens
 eventually 60 "orchestrator-worker reaches the sandbox server over SSH, and has gVisor" \
   sh -c "docker exec $name-platform docker logs tada-orchestrator-worker-1 2>&1 | grep -q 'sandboxes with the runtime runsc'"
+on platform docker exec tada-orchestrator-worker-1 git --version >/dev/null || fail "the worker has no git"
 # The key of the worker opens the socket of docker-proxy and nothing else.
 answer=$(on platform ssh -T -i /etc/tada/ssh/worker -o UserKnownHostsFile=/etc/tada/ssh/known_hosts tada-worker@10.77.0.3 id </dev/null 2>&1 || true)
 [[ $answer != *uid=* ]] || fail "the key of the worker runs other commands"

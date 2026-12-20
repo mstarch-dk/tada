@@ -421,7 +421,7 @@ func TestRunbook(t *testing.T) {
 		require.Equal(t, []Change{change}, now.Changes, "the same tree, so its results still count")
 		result := w.resync(t)
 		require.Equal(t, prices("one", "ONE", "seven", "SEVEN"), w.file(t, result.After.Tip, "prices.txt"))
-		kept, err := w.sync.git.isAncestor(t.Context(), stray, result.After.Tip)
+		kept, err := w.sync.git.IsAncestor(t.Context(), stray, result.After.Tip)
 		require.NoError(t, err)
 		require.True(t, kept, "the wrong commit is still in the history")
 	})

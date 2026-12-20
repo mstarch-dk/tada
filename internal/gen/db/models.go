@@ -186,12 +186,15 @@ type Run struct {
 	Status             string
 	Title              string
 	Body               string
-	BaseCommit         string
+	BaseCommit         pgtype.Text
 	CostLimitMicroeuro int64
 	StartedBy          pgtype.UUID
 	EndReason          pgtype.Text
 	CreatedAt          pgtype.Timestamptz
 	EndedAt            pgtype.Timestamptz
+	Settings           []byte
+	StagingCommit      pgtype.Text
+	StagingTree        pgtype.Text
 }
 
 // Everything that decided how an agent step behaved: versions, model, hashes

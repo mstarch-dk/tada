@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -20,6 +21,12 @@ import (
 var config = docker.Config{
 	Namespace: "test", Runtime: "runsc", Image: "tada:1", Network: "services",
 	Services: map[string]docker.Service{"forgejo": {Port: 3000, Target: "forgejo:3000"}},
+}
+
+var snapshotID = "sha256:" + strings.Repeat("a", 64)
+
+func snapshots(label string) string {
+	return url.Values{"filters": {`{"label":{"` + label + `":true}}`}}.Encode()
 }
 
 // daemon knows one container of this namespace and one of another, and keeps
@@ -40,6 +47,12 @@ func (d *daemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		case "/containers/other/json", "/networks/other":
 			label("other-id", "production")
+			return
+		case "/images/" + snapshotID + "/json":
+			_ = json.NewEncoder(w).Encode(object{"Config": object{"Labels": object{"tada.environment.snapshot": "{}"}}})
+			return
+		case "/images/sha256:" + strings.Repeat("b", 64) + "/json":
+			_ = json.NewEncoder(w).Encode(object{"Config": object{"Labels": object{}}})
 			return
 		case "/exec/e1/json":
 			_, _ = io.WriteString(w, `{"ContainerID":"mine"}`)
@@ -254,6 +267,15 @@ func TestOtherRequests(t *testing.T) {
 		{"POST", "/v1.56/containers/mine/exec", exec, "POST /v1.56/containers/full-id/exec"},
 		{"POST", "/v1.56/exec/e1/start", `{"Detach":true}`, "POST /v1.56/exec/e1/start"},
 
+		{"GET", "/v1.56/images/json?" + snapshots("tada.environment.latest=go-stockroom"), "", "GET /v1.56/images/json"},
+		{"GET", "/v1.56/images/" + snapshotID + "/json", "", "GET /v1.56/images/" + snapshotID + "/json"},
+
+		{"GET", "/images/json?" + snapshots("other=go-stockroom"), "", ""},
+		{"GET", "/images/json?filters=%7B%22reference%22%3A%7B%22postgres%22%3Atrue%7D%7D", "", ""},
+		{"GET", "/images/sha256:" + strings.Repeat("b", 64) + "/json", "", ""}, // no snapshot
+		{"GET", "/images/postgres/json", "", ""},
+		{"GET", "/images/" + snapshotID + "/get", "", ""},
+		{"DELETE", "/images/" + snapshotID, "", ""},
 		{"GET", "/containers/json", "", ""},
 		{"GET", "/containers/json?filters=%7B%22label%22%3A%7B%22tada.sandbox.namespace%3Dproduction%22%3Atrue%7D%7D", "", ""},
 		{"GET", "/containers/json?filters=%7B%22Label%22%3A%7B%22tada.sandbox.namespace%3Dtest%22%3Atrue%7D%7D", "", ""},

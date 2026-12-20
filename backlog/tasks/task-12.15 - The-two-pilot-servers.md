@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T16:44:00Z'
+updated_date: '2026-12-20T16:45:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -70,4 +70,6 @@ Open, and where:
 - The provider does not refuse real repositories before the proof has passed. proof.sh writes /etc/tada/proof on the sandbox server; nothing reads it yet. Criterion 3 needs it.
 - The role tada is still a superuser of Postgres; after TASK-5, postgres-databases in deploy/pilot/platform/compose.yaml must use its roles.
 - The sandbox server needs 16 GB, not the 8 GB of ADR-0005: files of a run are in memory.
+
+TASK-12.10 was merged without the refusal of criterion 3. Until it exists, the data level none of a new repository keeps runs away from models, and a person must not raise it before the proof has passed.
 <!-- SECTION:NOTES:END -->

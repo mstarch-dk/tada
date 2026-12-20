@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"tada/internal/environment"
 	"tada/internal/sandbox/docker"
 )
 
@@ -78,7 +79,7 @@ type onward struct {
 	body  any
 }
 
-var route = regexp.MustCompile(`^(/v1\.[0-9]{1,3})?/(_ping|version|info|containers|networks|exec)(?:/([a-zA-Z0-9][a-zA-Z0-9_.-]*))?(?:/([a-z]+))?$`)
+var route = regexp.MustCompile(`^(/v1\.[0-9]{1,3})?/(_ping|version|info|containers|networks|exec|images)(?:/((?:sha256:)?[a-zA-Z0-9][a-zA-Z0-9_.-]*))?(?:/([a-z]+))?$`)
 
 // maxBody of a request, except for the input of a command.
 const maxBody = 1 << 20
@@ -152,6 +153,22 @@ func (p *Proxy) check(ctx context.Context, method, kind, name, action string, qu
 	case what == "POST networks" && name == "create":
 		network, err := p.checkNetwork(body)
 		return onward{path: "/networks/create", body: network}, err
+
+	// The worker looks for the snapshot of a repository (internal/environment).
+	case what == "GET images" && name == "json":
+		filters, err := snapshotFilters(query)
+		return onward{path: "/images/json", query: filters}, err
+	case what == "GET images json" && imageID.MatchString(name):
+		var image struct {
+			Config struct{ Labels map[string]string }
+		}
+		if err := p.ask(ctx, "/images/"+name+"/json", &image); err != nil {
+			return onward{}, err
+		}
+		if image.Config.Labels[environment.LabelSnapshot] == "" {
+			return onward{}, refusal{http.StatusNotFound, "No such image: " + name}
+		}
+		return onward{path: "/images/" + name + "/json"}, nil
 
 	case kind == "exec" && name != "":
 		var exec struct{ ContainerID string }
@@ -232,6 +249,23 @@ func (p *Proxy) own(ctx context.Context, kind, name string) (string, error) {
 		return "", refusal{http.StatusNotFound, "No such object: " + path}
 	}
 	return object.ID, nil
+}
+
+var imageID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// snapshotFilters allows a list of the snapshots of one repository.
+func snapshotFilters(query url.Values) (url.Values, error) {
+	var filters map[string]map[string]bool
+	if err := json.Unmarshal([]byte(query.Get("filters")), &filters); err != nil || len(filters) != 1 || len(filters["label"]) != 1 {
+		return nil, refuse("a list of images needs a filter for the snapshots of a repository")
+	}
+	for label := range filters["label"] {
+		if !strings.HasPrefix(label, environment.LabelLatest+"=") {
+			return nil, refuse("a list of images needs a filter for the snapshots of a repository")
+		}
+	}
+	data, err := json.Marshal(filters)
+	return url.Values{"filters": {string(data)}}, err
 }
 
 // filters of a list, which must show only this namespace. They are written

@@ -27,7 +27,7 @@ type GetRunForCredentialsParams struct {
 
 type GetRunForCredentialsRow struct {
 	Active      bool
-	BaseCommit  string
+	BaseCommit  pgtype.Text
 	StagingName string
 }
 

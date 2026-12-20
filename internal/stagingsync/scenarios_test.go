@@ -44,7 +44,7 @@ func personCommits(t *testing.T, w *world) {
 	require.ErrorIs(t, err, ErrStale, "the old results do not count")
 	_, err = w.sync.Ready(t.Context(), "a", again.Tree)
 	require.NoError(t, err)
-	lost, err := w.sync.git.isAncestor(t.Context(), tested.Commit, result.After.Tip)
+	lost, err := w.sync.git.IsAncestor(t.Context(), tested.Commit, result.After.Tip)
 	require.NoError(t, err)
 	require.True(t, lost, "the old staging is still in the history")
 

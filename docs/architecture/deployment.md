@@ -120,7 +120,7 @@ flowchart TB
 | **Object storage** | `minio` | `minio` | `minio`; backups in Hetzner Object Storage | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana, Alertmanager | The same, with Tempo when needed |
 
-In compose, `orchestrator-worker` can start sandboxes through `docker-proxy` and removes those that are left over, but no workflow starts one yet; tests do. The other entries about sandboxes and egress show the plan.
+In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 

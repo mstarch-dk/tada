@@ -135,4 +135,4 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot proof
 4. Stop a service and wait for the mail; fill the disk with `fallocate` to over 80% and wait for the other; remove the file.
 5. Restore a backup on an empty server, and write down the time: [restore-pilot.md](restore-pilot.md).
 
-**Run the proof again after every change to the servers.** No real repository may run before it has passed.
+**Run the proof again after every change to the servers.** No real repository may run before it has passed. tada does not check that yet, so leave the data level of a repository at `none` until then.

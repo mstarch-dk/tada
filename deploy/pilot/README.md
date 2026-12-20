@@ -54,7 +54,8 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 
 ## Open
 
-- **The provider does not refuse real repositories yet** until the proof has passed, as ADR-0005 wants. `proof.sh` leaves its result in `/etc/tada/proof` on the sandbox server, and nothing reads it. This belongs to the flow that starts runs (TASK-12.10).
+- **The provider does not refuse real repositories yet** until the proof has passed, as ADR-0005 wants. `proof.sh` leaves its result in `/etc/tada/proof` on the sandbox server, and nothing reads it. Until then it is up to a person: a new repository has the data level `none`, with which no run reaches a model, so do not raise it before the proof has passed.
+- **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
 - **The role `tada` is still a superuser of Postgres,** because the first migration needs it. TASK-5 changes that; then `postgres-databases` in `platform/compose.yaml` must use its roles.
 - **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the operator starts it, with `DOCKER_HOST=ssh://` to that server.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.

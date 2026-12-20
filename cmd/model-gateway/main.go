@@ -21,6 +21,7 @@ import (
 
 	"tada/internal/modelgateway"
 	"tada/internal/runtoken"
+	"tada/internal/tracing"
 )
 
 func main() {
@@ -49,6 +50,11 @@ func run() error {
 	if err := setModes(gateway); err != nil {
 		return err
 	}
+	stopTraces, err := tracing.Start(ctx, "model-gateway")
+	if err != nil {
+		return err
+	}
+	defer stopTraces()
 	pool, err := pgxpool.New(ctx, env["DATABASE_URL"])
 	if err != nil {
 		return err
