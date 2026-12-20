@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-20T11:30:00Z'
+updated_date: '2026-12-20T11:47:00Z'
 labels:
   - security
 milestone: m-1
@@ -44,3 +44,9 @@ Temporal has no authentication in our set-up, so whoever reaches it can start wo
 5. Document it: threat model, services, deployment, environments, dev-parity, setup, a runbook for the certificates.
 6. After TASK-12.7 is merged: merge main, allow its connections, run the final checks, open the pull request.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built and tried in a namespace of its own in kind (tada-task4, removed again): make kind-e2e with kind-policies passes; with two extra policies that open Postgres, kind-policies fails as it should. A renewed certificate is used by Temporal within a minute without a restart, and the UI answers 405 to a signal. Waits for the pull request of TASK-12.7 before the final checks.
+<!-- SECTION:NOTES:END -->
