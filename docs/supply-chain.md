@@ -40,7 +40,7 @@ docker buildx imagetools inspect alpine:3.24
 
 The check reads compose, the charts, all other YAML files, Dockerfiles, and constants such as `IMAGE` and `node_image` in scripts. It also fails when two files use different versions of one image; variants such as `golang:1.27.5` and `golang:1.27.5-alpine` may stand side by side. It does not read `dev/fixtures/` and `docs/`, which hold examples and records of studies and are not part of tada.
 
-[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. Dex and OpenHands are on it already, although nothing installs them yet.
+[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. Dex runs only in the local stack so far.
 
 ## The scan
 
@@ -95,11 +95,9 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | The package mirror | `make scan dev-e2e mirror-test` |
 | Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
-| Dex | `make scan`, and the login test of the `auth` profile. **It does not exist yet:** TASK-9 adds it |
+| Dex, or a Go module for the login | `make scan auth-test dev-e2e`, where a person logs in through the Dex of the `auth` profile, and `make github-login-test` |
 | OpenHands | `make scan`, and the contract test: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. The version is in `images/agent/Dockerfile`, `dev/baseline/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
-
-Until the login test exists, an update of Dex changes only a line that nothing runs.
 
 ## SBOMs
 

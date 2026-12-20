@@ -8,6 +8,7 @@
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart TB
   web["web"]
+  cli["tada"]
   github["GitHub"]
   api["api"]
   dex["dex"]
@@ -21,13 +22,15 @@ flowchart TB
   forgejo[("forgejo")]
 
   web -.-> api
-  api -.->|"login"| dex
+  cli --> api
+  api -->|"login"| dex
   dex -.->|"who is it?"| github
   github <-.-> integrations
   api -->|"start, signal"| temporal
   integrations -.->|"start, signal"| temporal
   temporal <-->|"work"| worker
   temporal --> postgres
+  api --> postgres
   worker --> postgres
   worker --> objects
   worker --> forgejo
@@ -39,11 +42,11 @@ flowchart TB
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class web,api,dex,integrations,temporal,worker,envbuilder service
+  class web,cli,api,dex,integrations,temporal,worker,envbuilder service
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
-  class web,dex,github,integrations,envbuilder planned
+  class web,github,integrations,envbuilder planned
 ```
 
 ## What a sandbox can reach
@@ -88,7 +91,7 @@ flowchart TB
   class agentgw,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
@@ -98,10 +101,10 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
-| `api` | built | 0 | The API for UI and CLI. Today only the hello path; later also sessions and roles | None; later its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, and cleans up the sandboxes and the Forgejo users of runs; no workflow starts an agent yet | Database, object storage, the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
-| `tada` | built | 0 | Command-line client. Today it only prints its version | None | Plan 1 |
-| `dex` | planned | 1 | Login of people with GitHub. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
+| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, and the hello path | Database, its client secret for Dex | Plan 1, ADR-0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs; no workflow starts an agent yet | Database, object storage, the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
+| `tada` | built | 0 | Command-line client. Today login and roles | The session of its user | Plan 1 |
+| `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
 | `env-builder` | planned | 1 | Builds and snapshots the environment of each repository | Not decided | Plan 7 |

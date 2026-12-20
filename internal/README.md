@@ -10,6 +10,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `modelgateway` is the only way from a run to a model; see [its README](modelgateway/README.md). `runtoken` has the signed tokens with which a run identifies itself to tada's services (ADR-0019).
 
+`auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
+
 `runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up; no run uses it yet. `make credentials-test` runs it on a real Forgejo.
 
 `sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one, and `dockerproxy` keeps the Docker socket away from the worker; see [its README](dockerproxy/README.md).

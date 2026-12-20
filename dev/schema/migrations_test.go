@@ -26,6 +26,7 @@ const fill = `
 INSERT INTO hello_runs (workflow_id, greeting) VALUES ('w', 'hello') ON CONFLICT DO NOTHING;
 INSERT INTO people (id, issuer, subject, login) VALUES (id(1), 'dex', '1', 'owner');
 INSERT INTO role_bindings (person_id, role) VALUES (id(1), 'admin');
+INSERT INTO sessions (token_sha256, person_id) VALUES (sha256('token'), id(1));
 INSERT INTO repositories (id, staging_name, product_name) VALUES (id(1), 'acme/a', 'acme/a');
 INSERT INTO work_items (id, repository_id, type, title, body, created_by) VALUES (id(1), id(1), 'bug_fix', 't', 'b', id(1));
 INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by)
@@ -128,6 +129,8 @@ func TestRefused(t *testing.T) {
 			"INSERT INTO runs (work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES (id(1), 't', 'b', '" + treeA + "', 1, id(1))"},
 		{"large data in an event", "events_data_check",
 			"INSERT INTO events (type, service, data) VALUES ('x', 'api', jsonb_build_object('log', repeat('x', 20000)))"},
+		{"a session with its token in clear text", "sessions_token_sha256_check",
+			"UPDATE sessions SET token_sha256 = 'token'"},
 		{"an agent that finished without a patch", "finished_has_patch",
 			"UPDATE agent_runs SET patch_artifact_id = NULL"},
 		{"delete a run that has steps", "steps_run_id_fkey",

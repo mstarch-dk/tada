@@ -4,6 +4,18 @@
 # an image without one. There is no published image yet.
 image: ""
 
+environment: "" # dev, staging or prod. Required
+
+login:
+  # oidc: with GitHub through Dex. dev: without a password; only an image built
+  # with the tag devauth has it, and only where environment is dev. Required.
+  auth: ""
+  issuer: "" # the address of Dex as browsers see it, such as https://login.example/dex
+  url: http://dex:5556/dex # the same Dex, as api reaches it
+  clientID: tada
+  clientSecret: dex-client # name of the Secret; key: secret
+  firstAdmin: "" # github:<id>, from https://api.github.com/users/<name>
+
 temporal:
   address: temporal:7233
 

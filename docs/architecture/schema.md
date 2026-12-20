@@ -23,6 +23,7 @@ erDiagram
   promotions
   events
   outcome_metrics
+  sessions
   agent_runs
   agent_events
   people ||--o{ role_bindings : "person_id, granted_by"
@@ -30,6 +31,7 @@ erDiagram
   people ||--o{ runs : "started_by"
   people ||--o{ approvals : "decided_by"
   people |o--o{ events : "person_id"
+  people ||--o{ sessions : "person_id"
   repositories ||--o{ work_items : "repository_id"
   repositories |o--o{ events : "repository_id"
   work_items ||--o{ runs : "work_item_id"
@@ -71,6 +73,7 @@ erDiagram
 | `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at |
 | `events` | The audit log. Only appended to; TASK-5 makes the database enforce that | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id → work_items, run_id → runs, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
+| `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 | `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 

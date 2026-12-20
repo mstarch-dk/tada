@@ -7,8 +7,15 @@
 #   forgejo-bot           token, of tada-bot
 #   forgejo-run-admin     token, of an administrator with only write:admin and write:repository
 #   run-token-signing-key private.pem, the private key for run tokens
+#   dex-client            secret, which Dex knows for its client tada
 # and this ConfigMap:
 #   run-token-keys        public.pem, the public keys for run tokens
+
+environment: prod
+login:
+  auth: oidc
+  issuer: https://login.tada.example/dex
+  firstAdmin: github:0 # placeholder: the id of the first administrator
 
 postgres:
   persistence: {size: 50Gi, storageClassName: hcloud-volumes}
