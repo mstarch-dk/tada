@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test migrations-test gateway-test agentrun-test staging-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test migrations-test gateway-test agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -26,8 +26,13 @@ doctor: ## Check that this machine can run the local stack
 # they also cover optional services that were started by hand.
 COMPOSE = docker compose -f dev/compose/compose.yaml
 
+# All worktrees share one compose stack and one cluster. A target that changes
+# them waits until no other worktree does.
+COMPOSE_LOCK = dev/lock.sh compose
+KIND_LOCK = dev/lock.sh kind
+
 dev-up: ## Start the local stack and wait until it is healthy
-	@$(COMPOSE) --profile core up --detach --wait --wait-timeout 180
+	@$(COMPOSE_LOCK) $(COMPOSE) --profile core up --detach --wait --wait-timeout 180
 	@echo
 	@echo 'Forgejo staging     http://localhost:3000'
 	@echo 'Forgejo (GitHub)    http://localhost:3001'
@@ -35,7 +40,7 @@ dev-up: ## Start the local stack and wait until it is healthy
 	@echo 'MinIO console       http://localhost:9001'
 
 dev-obs-up: dev-up ## Start the local stack with telemetry: OTel Collector, Tempo, Prometheus, Loki, Grafana
-	@$(COMPOSE) --profile obs up --detach --wait --wait-timeout 180
+	@$(COMPOSE_LOCK) $(COMPOSE) --profile obs up --detach --wait --wait-timeout 180
 	@echo
 	@echo 'Grafana             http://localhost:3002'
 	@echo 'OTLP                localhost:4317 (gRPC), http://localhost:4318 (HTTP)'
@@ -44,13 +49,13 @@ dev-obs-smoke: ## Send a trace, a metric and a log line through the collector an
 	@dev/obs/smoke.sh
 
 dev-down: ## Stop the local stack and keep its data
-	@$(COMPOSE) --profile '*' down --remove-orphans
+	@$(COMPOSE_LOCK) $(COMPOSE) --profile '*' down --remove-orphans
 
 dev-reset: ## Stop the local stack and delete its data (asks first)
 	@printf 'This deletes all data in the local stack: databases, Forgejo repositories and MinIO objects.\nContinue? [y/N] '; \
 		read -r answer || answer=; \
 		case "$$answer" in [yY]|[yY][eE][sS]) ;; *) echo 'Nothing deleted.'; exit 1;; esac
-	@$(COMPOSE) --profile '*' down --volumes --remove-orphans
+	@$(COMPOSE_LOCK) $(COMPOSE) --profile '*' down --volumes --remove-orphans
 
 dev-seed: ## Give both Forgejos their users, tokens, repositories and webhooks
 	@dev/seed/seed.sh
@@ -67,36 +72,45 @@ dev-logs: ## Follow the logs of the local stack, or one service: make dev-logs S
 dev-sample: ## Run the sample service in compose with hot reload, until Ctrl-C
 	@$(COMPOSE) --profile sample up --build sample
 
-dev-app-up: dev-up ## Start tada's own services too, with hot reload; seeds and migrates first
+dev-app-up: ## Start tada's own services too, with hot reload; seeds and migrates first
+	@$(COMPOSE_LOCK) $(MAKE) --no-print-directory app-up-locked
+
+app-up-locked: dev-up
 	@$(MAKE) --no-print-directory dev-seed migrate-up
 	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
-dev-e2e: dev-app-up ## Run the end-to-end test against compose; starts what is not running
+dev-e2e: ## Run the end-to-end test against compose; starts what is not running
+	@$(COMPOSE_LOCK) $(MAKE) --no-print-directory dev-e2e-locked
+
+dev-e2e-locked: app-up-locked
 	@dev/e2e/run.sh
 	@dev/seed/protected-paths-test.sh
 
 KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
 
 kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with Cilium and an image registry
-	@$(KIND_ENV) dev/kind/up.sh
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/up.sh
 
 kind-down: $(KIND) ## Delete the cluster and its registry
-	@$(KIND_ENV) dev/kind/down.sh
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/down.sh
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
 
 kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the cluster and wait until they are ready
-	@$(KIND_ENV) dev/kind/deps.sh
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/deps.sh
 
 kind-deps-check: $(KIND) $(KUBECTL) ## Check that a pod can use every backing service in the cluster
 	@$(KIND_ENV) dev/kind/deps-check.sh
 
 kind-app: $(KIND) $(HELM) $(KUBECTL) $(GOOSE) ## Build tada's own services and install them in the cluster; seeds and migrates first
-	@$(KIND_ENV) GOOSE="$(GOOSE)" dev/kind/app.sh
+	@$(KIND_ENV) GOOSE="$(GOOSE)" $(KIND_LOCK) dev/kind/app.sh
 
-kind-e2e: kind-app ## Run the end-to-end test against the cluster
+kind-e2e: ## Run the end-to-end test against the cluster
+	@$(KIND_LOCK) $(MAKE) --no-print-directory kind-e2e-locked
+
+kind-e2e-locked: kind-app
 	@$(KIND_ENV) dev/kind/e2e.sh
 
 kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C
@@ -105,7 +119,7 @@ kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and upda
 kind-dev-down: $(KIND) $(KUBECTL) $(TILT) ## Delete what kind-dev deployed
 	@$(KIND_ENV) TILT="$(TILT)" dev/kind/dev.sh down
 
-tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
+tools: $(TOOLS) ## Install the pinned tools from tools.mk
 
 generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) ## Regenerate internal/gen and the schema diagram from proto/ and db/
 	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate
@@ -191,6 +205,9 @@ migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Po
 
 staging-test: $(GOOSE) ## Test that staging and product stay in step, on throwaway Forgejos
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags staging -count=1 -v ./internal/stagingsync'
+
+credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on a throwaway Forgejo
+	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
 
 gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'

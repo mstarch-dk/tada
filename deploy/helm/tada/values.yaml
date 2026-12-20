@@ -22,13 +22,22 @@ modelGateway:
   providerKeysSecret: model-provider-keys
   # Key: public.pem, with the public keys of orchestrator-worker. Required.
   runTokenKeysConfigMap: run-token-keys
+  configVersion: "" # changes when a ConfigMap does, which gives new pods at once; empty: no restart, and up to a minute of delay
   # What runs may use, with commas: live, record, fake, replay. With fake or
   # replay, a run can end without a model having worked on it.
   modes: live
   # For fake: <script>.json, from dev/fakes/model.
   fakeScriptsConfigMap: fake-scripts
 
+runTokens:
+  # Key: private.pem, with which orchestrator-worker signs run tokens. Required.
+  # docs/runbooks/change-run-token-key.md says how to change it.
+  signingKeySecret: run-token-signing-key
+
 forgejo:
   url: http://forgejo:3000
   tokenSecret: forgejo-bot # key: token
-  tokenVersion: "" # changes when the token does, which gives new pods; empty: no restart
+  # Key: token, of an administrator that makes and ends the users of runs. Its
+  # scopes: write:admin and write:repository. Only orchestrator-worker gets it.
+  runAdminTokenSecret: forgejo-run-admin
+  tokenVersion: "" # changes when a token does, which gives new pods; empty: no restart

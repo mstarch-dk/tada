@@ -46,7 +46,7 @@ make fixtures-check  # check the fixture repositories in dev/fixtures
 
 Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). What a passing local test does not prove is in [docs/dev-parity.md](docs/dev-parity.md); read it before you rely on one.
 
-`make generate` regenerates the code in `internal/gen/` and the [diagram of the database](docs/architecture/schema.md) after a change in `proto/` or `db/`; commit the result. It needs Docker, for a throwaway Postgres. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
+`make generate` regenerates the code in `internal/gen/` and the [diagram of the database](docs/architecture/schema.md) after a change in `proto/` or `db/`; commit the result. It needs Docker, for a throwaway Postgres. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/` of the main checkout. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 
 ## CI
 
@@ -67,6 +67,7 @@ make generate-check lint helm-lint supply-chain-due
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
+| `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Only needed when `internal/runcreds/`, `internal/runtoken/`, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
@@ -75,7 +76,7 @@ make generate-check lint helm-lint supply-chain-due
 | `make scan` | a Go module or an image of the pilot has a vulnerability to act on. Only needed when a dependency changed |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
 
-**The end-to-end tests do not run by themselves.** Run them before you merge a change to the local stack, the charts or the services: locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
+**The end-to-end tests do not run by themselves.** Run them once before you merge a change to the local stack, the charts or the services, on the final commit with `main` merged in, and again only when one of these changes after that. Run them locally with `make dev-e2e` and `make kind-e2e`, or on GitHub, from a clean checkout:
 
 ```bash
 gh workflow run e2e.yml --ref <branch>

@@ -43,8 +43,28 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// MaxLifetime is the second barrier, after the check that the run is active.
+const MaxLifetime = 2 * time.Hour
+
+// ReadSigningKey reads a private key in PEM format. Read it for each token, so
+// that the key can be changed without a restart.
+func ReadSigningKey(file string) (*rsa.PrivateKey, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	key, err := jwt.ParseRSAPrivateKeyFromPEM(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return key, nil
+}
+
 // Sign returns a token for one service that expires after the lifetime.
 func Sign(key *rsa.PrivateKey, audience string, lifetime time.Duration, c Claims) (string, error) {
+	if lifetime > MaxLifetime {
+		return "", fmt.Errorf("a run token lasts at most %s, not %s", MaxLifetime, lifetime)
+	}
 	now := time.Now()
 	c.RegisteredClaims = jwt.RegisteredClaims{
 		Issuer:    Issuer,
@@ -57,7 +77,11 @@ func Sign(key *rsa.PrivateKey, audience string, lifetime time.Duration, c Claims
 
 // Verify checks the signature, the issuer, the audience and the expiry. The
 // file has one or more public keys in PEM format, so that the signing key can
-// be changed while runs are active. It is read each time for the same reason.
+// be changed while runs are active (docs/runbooks/change-run-token-key.md). It is
+// read each time for the same reason.
+//
+// The caller must also ask the database whether run and step are active, as
+// model-gateway does, and must not keep the answer for more than 10 seconds.
 func Verify(publicKeys, audience, token string) (Claims, error) {
 	keys, err := readKeys(publicKeys)
 	if err != nil {

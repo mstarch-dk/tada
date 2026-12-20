@@ -102,7 +102,7 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
 | `api` | built | 0 | The API for UI and CLI. Today only the hello path; later also sessions and roles | None; later its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today only the hello path | Database, object storage, Forgejo; later the key to the sandbox server, the signing key for run tokens and an administrator token for Forgejo | Plan 1, ADR-0005, 0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today only the hello path, and the clean-up of the Forgejo users of runs | Database, object storage, the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
 | `tada` | built | 0 | Command-line client. Today it only prints its version | None | Plan 1 |
 | `dex` | planned | 1 | Login of people with GitHub. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |

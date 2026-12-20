@@ -268,6 +268,8 @@ services:
       FORGEJO_URL: http://forgejo:3000
       # From dev/.env.forgejo, which `make dev-app-up` passes to compose.
       FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}
+      FORGEJO_RUN_ADMIN_TOKEN: ${FORGEJO_RUN_ADMIN_TOKEN:-}
+      RUN_TOKEN_SIGNING_KEY: /src/dev/.run-token/private.pem # from dev/run-token-keys.sh
 
   # A small service to show and test hot reload: air compiles and restarts it
   # after every change. Run it with `make dev-sample`.

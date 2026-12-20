@@ -9,6 +9,9 @@ spec:
   template:
     metadata:
       labels: {app: model-gateway}
+      {{- with .Values.modelGateway.configVersion }}
+      annotations: {tada/config-version: {{ . | quote }}}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

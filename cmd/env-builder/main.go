@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string) (err error) {
 	out := flags.String("out", "", "file for the report; empty for the standard output")
 	gitleaks := flags.String("gitleaks", "gitleaks", "the command gitleaks, for the report")
 	flags.Usage = func() {
-		fmt.Fprint(flags.Output(), usage)
+		_, _ = fmt.Fprint(flags.Output(), usage)
 		flags.PrintDefaults()
 	}
 	if len(args) == 0 || (args[0] != "build" && args[0] != "report") {

@@ -86,3 +86,10 @@ func TestVerify(t *testing.T) {
 		}
 	}
 }
+
+func TestSignRefusesLongLifetime(t *testing.T) {
+	key, _ := newKey(t)
+	if _, err := Sign(key, ModelGateway, MaxLifetime+time.Second, Claims{}); err == nil {
+		t.Error("a token for more than two hours was signed")
+	}
+}

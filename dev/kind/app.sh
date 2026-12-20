@@ -22,20 +22,29 @@ SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localh
 GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
   GOOSE_DBSTRING="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
 
-# The token goes through a file descriptor, where other processes cannot see it.
-kubectl --namespace "$DEPS_NAMESPACE" create secret generic forgejo-bot --dry-run=client --output yaml \
-  --from-file=token=<(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n') |
-  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
-# Pods read the token only when they start, so a new token must give a new pod.
-token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot --output jsonpath='{.metadata.resourceVersion}')
-
 dev/run-token-keys.sh
+# secret <name> <key> <file>
+secret() {
+  kubectl --namespace "$DEPS_NAMESPACE" create secret generic "$1" --dry-run=client --output yaml --from-file="$2=$3" |
+    kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+}
+# Tokens go through a file descriptor, where other processes cannot see them.
+secret forgejo-bot token <(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
+secret forgejo-run-admin token <(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
+secret run-token-signing-key private.pem dev/.run-token/private.pem
+# Pods read the tokens only when they start, so a new token must give a new pod.
+token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin \
+  --output jsonpath='{.items[*].metadata.resourceVersion}')
 kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=client --output yaml \
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
 kubectl --namespace "$DEPS_NAMESPACE" create configmap fake-scripts --dry-run=client --output yaml --from-file=dev/fakes/model |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+# A running pod sees a changed ConfigMap only after up to a minute, and every
+# worktree has its own key, so a change must give a new pod.
+config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-keys fake-scripts \
+  --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}')
 
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
@@ -49,6 +58,7 @@ image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set-string "forgejo.tokenVersion=$token_version" \
+  --set-string "modelGateway.configVersion=$config_version" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "tada's services did not become ready"

@@ -297,7 +297,7 @@ Transcripts, logs, traces and recorded activities hold everything an agent saw. 
 A run reads or changes another run's branch, artifacts, gateway calls or sandbox. Today the seeded bot has a single long-lived token with write access to *all* repositories.
 
 - **Mitigation:** Forgejo 15 can limit a token to chosen repositories, but not to a branch. So a run gets a token for one repository, and its own Forgejo user, which the rule of its branch names ([ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md)). Tokens for tada's services are signed, valid for one service and at most 2 hours ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Object storage is reached through the platform, with paths taken from the run token. Sandboxes cannot reach each other. When the run ends, also when it crashed, its Forgejo user is blocked and the services refuse its tokens.
-- **Test:** With the token of run A: push to B's branch and to `staging/main`, clone another repository, get B's artifact, connect to B's sandbox. Use a token at another service, after its expiry, and after the end of run A. All are refused.
+- **Test:** With the token of run A: push to B's branch and to `staging/main`, clone another repository, get B's artifact, connect to B's sandbox. Use a token at another service, after its expiry, and after the end of run A. All are refused. `make credentials-test` shows this for the branches, the other repository and the tokens. An artifact cannot be tried yet, because nothing gives runs access to artifacts; the sandboxes are part of `make sandbox-test`.
 
 ### Supply chain
 
@@ -512,7 +512,7 @@ Everything that is undecided, with the task that settles it.
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
-| O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by blocking that user. Still to be built and tested | Phase 1 | TASK-10 |
+| O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by ending that user. Built and tested in `internal/runcreds`, except for artifacts | Phase 1 | TASK-10 |
 | O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-12.16 |
 | O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Check again before the first run | First real run | TASK-12.8, TASK-12.17 |
 | O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
