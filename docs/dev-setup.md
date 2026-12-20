@@ -128,7 +128,7 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 
 | | Staging | Stands in for GitHub |
 | --- | --- | --- |
-| Users | `tada-admin`, `tada-bot` for tada's services, and `tada-agent` for agents | `tada-admin` and `tada-bot` |
+| Users | `tada-admin`, `tada-bot` for tada's services, `tada-agent` for agents, and `tada-run-admin`, which makes the users of runs | `tada-admin` and `tada-bot` |
 | Organisation | `acme`; the other users can write to its repositories but not administer them | same |
 | Repositories, private | the [fixtures](../dev/fixtures/README.md) with all branches | the fixtures with only `main` |
 | Branches | only the bot and the admin push, only the bot merges; an agent needs a rule for its branch | `main`: no direct push; a pull request needs the approval of the admin, and the bot cannot merge one that changes a [protected path](adr/0016-protected-paths-and-dogfooding-rules.md) |
@@ -408,7 +408,7 @@ Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --pro
 | `permission denied while trying to connect to the docker API` | your user is not in the group `docker`, or the group is not active yet | `sudo usermod -aG docker "$USER"`, then log out and in; in WSL, run `wsl --shutdown` in PowerShell |
 | `error getting credentials` with `docker-credential-desktop.exe` | `~/.docker/config.json` names the credential helper of Docker Desktop, which is not on the `PATH` | put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop |
 | `port is already allocated` or `address already in use` | another program uses the port | `make doctor` names the port and the service that needs it. In WSL2 it can also be a Windows program, which `make doctor` may not see |
-| `air` stops with `too many open files`, or a second cluster does not start | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
+| `air` stops with `too many open files`, a second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
 | The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
 | `kind-up` says `the cluster does not answer` | Docker or WSL was restarted | `make kind-down`, then `make kind-up` and `make kind-deps` |
 | The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |

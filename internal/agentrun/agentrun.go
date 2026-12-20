@@ -72,8 +72,9 @@ type Credentials struct {
 	GitUser, GitToken string // for Repository; used once, before the agent starts
 }
 
-// Issuer gives a step its credentials. TASK-10 implements it. After a crash it
-// is asked again, and an agent that runs keeps what it had.
+// Issuer gives a step its credentials. internal/runcreds has them; TASK-12.10
+// connects it. After a crash it is asked again, and an agent that runs keeps
+// what it had: its run token stays valid until it expires.
 type Issuer interface {
 	Credentials(ctx context.Context, step uuid.UUID) (Credentials, error)
 }

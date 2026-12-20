@@ -14,7 +14,7 @@ Does one step of a run with an agent in tada (Think, Architect, Develop, Assure)
 - **A new attempt is a new step.** The id of the step is the id of the sandbox. A sandbox that is gone is never made again under the same id.
 - **Only `Finished` may go on to the gates,** and it says nothing about the quality. The patch of other outcomes is kept for people.
 - **The caller brings the context files from `main` of the product** in `Attempt.Context`. They replace those of the branch, as one commit on top of the checked-out commit. So the patch does not contain them, and it applies to the original commit.
-- **`Issuer` gives the credentials of a step.** TASK-10 implements it. The token for git is used once, before the agent starts, and is not stored. The agent can read the run token for `model-gateway`.
+- **`Issuer` gives the credentials of a step.** [internal/runcreds](../runcreds/runcreds.go) has them, and TASK-12.10 connects it. The token for git is used once, before the agent starts, and is not stored. The agent can read the run token for `model-gateway`.
 - **An environment is a value:** an image by digest, limits, and the hash of what it was built from. TASK-12.8 makes them.
 - **`Sweep` must run every minute** in the worker, which it does.
 

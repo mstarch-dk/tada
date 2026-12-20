@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built, and tested together with `make agentrun-test`, are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). **Still missing:** a workflow that starts it (TASK-12.10), the Forgejo user and tokens of a run (TASK-10), the push of its branch, and tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built, and tested together with `make agentrun-test`, are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). **Still missing:** a workflow that starts it (TASK-12.10), the connection to the credentials of a run, which are built, the push of its branch, and tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -13,7 +13,7 @@ sequenceDiagram
   participant R as Sandbox
   participant F as forgejo
 
-  W->>F: make the run's user and token
+  W->>F: make the run's branch, user and token
   W->>R: create and prepare, with run tokens
   R->>F: fetch the repository
   R-->>W: versions
@@ -32,7 +32,7 @@ sequenceDiagram
   R-->>W: reason, patch
   W->>S: patch, outcome
   W->>R: remove
-  W->>F: block the run's user
+  W->>F: take access from the run's user, block it
 ```
 
 Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
@@ -72,8 +72,9 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
-- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
-- **They end with the run.** Services refuse the tokens of a run that is not active, and the run's Forgejo user is blocked. A check every 5 minutes blocks users that a crash left behind ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models has a service that accepts it.
+- **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 30 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+- **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.
 - **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
 
 ## When something fails

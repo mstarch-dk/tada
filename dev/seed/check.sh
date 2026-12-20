@@ -56,7 +56,7 @@ state() {
   done | jq -sc add)
 
   # Who the tokens in ENV_FILE belong to; null when a token does not work.
-  for name in ADMIN BOT AGENT; do
+  for name in ADMIN BOT AGENT RUN_ADMIN; do
     as_token "$(env_get "${PREFIX}_${name}_TOKEN")"
     request GET /user
     logins+=("$(jq -c '.login // null' <<<"$BODY")")
@@ -66,7 +66,8 @@ state() {
   jq -n --argjson users "$users" --argjson orgs "$orgs" --argjson teams "$teams" \
     --argjson repos "$repos" --argjson hooks "$hooks" --argjson tokens "$tokens" \
     --argjson admin "${logins[0]}" --argjson bot "${logins[1]}" --argjson agent "${logins[2]}" \
-    '{$users, $orgs, $teams, $repos, $hooks, $tokens, env_file: {$admin, $bot, $agent}}'
+    --argjson run_admin "${logins[3]}" \
+    '{$users, $orgs, $teams, $repos, $hooks, $tokens, env_file: {$admin, $bot, $agent, $run_admin}}'
 }
 
 for instance in forgejo github-standin; do

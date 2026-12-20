@@ -18,6 +18,8 @@ import (
 	"tada/internal/sandbox/sandboxtest"
 )
 
+const sandboxImage = "alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+
 // TestSandboxNetwork shows that the permitted services of the compose stack
 // answer in a sandbox, and that its other services do not. It only reads.
 func TestSandboxNetwork(t *testing.T) {
@@ -25,7 +27,6 @@ func TestSandboxNetwork(t *testing.T) {
 	if network == "" {
 		t.Skip("no Docker sandboxes here") // the cluster follows with TASK-12.6
 	}
-	const image = "alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
 	run := func(args ...string) (string, error) {
 		out, err := exec.Command("docker", args...).CombinedOutput()
 		return strings.TrimSpace(string(out)), err
@@ -44,7 +45,7 @@ func TestSandboxNetwork(t *testing.T) {
 			require.NoError(t, err)
 			return p
 		},
-		Image: image,
+		Image: sandboxImage,
 		Reachable: map[string]string{
 			"model-gateway":       "wget -q -T 5 -O /dev/null http://model-gateway:8081/healthz",
 			"forgejo":             "wget -q -T 5 -O /dev/null http://forgejo:3000/api/healthz",
@@ -58,7 +59,7 @@ func TestSandboxNetwork(t *testing.T) {
 	} {
 		// By address, because a sandbox does not know the name. First from a
 		// normal container, or the failure in the sandbox would prove nothing.
-		out, err := run("run", "--rm", "--network", network, image, "sh", "-c", "getent hosts "+service+" && nc -z -w 5 "+service+" "+port)
+		out, err := run("run", "--rm", "--network", network, sandboxImage, "sh", "-c", "getent hosts "+service+" && nc -z -w 5 "+service+" "+port)
 		require.NoError(t, err, "%s does not answer outside a sandbox: %s", service, out)
 		target.Blocked[service+" without the forwarder"] = "nc -z -w 3 " + strings.Fields(out)[0] + " " + port
 	}

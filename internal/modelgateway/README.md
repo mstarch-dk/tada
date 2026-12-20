@@ -87,4 +87,4 @@ Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](
 
 ## Not here yet
 
-The issue of run tokens (TASK-10), daily limits and stop switches (TASK-12.14), retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.
+Daily limits and stop switches (TASK-12.14), retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.

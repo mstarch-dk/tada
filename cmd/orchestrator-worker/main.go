@@ -45,6 +45,9 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+	if err := keepCredentials(ctx, pool); err != nil {
+		return err
+	}
 
 	objects := s3.New(s3.Options{
 		BaseEndpoint: aws.String(env["S3_ENDPOINT"]),
