@@ -1,11 +1,11 @@
 ---
 id: TASK-1.28
 title: Phase 0 exit review
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-17T20:33:00Z'
-updated_date: '2026-12-19T20:57:00Z'
+updated_date: '2026-12-19T21:32:00Z'
 labels:
   - phase-0
   - review
@@ -56,11 +56,11 @@ Phase 0 exists to remove unknowns before platform code is written. The exit revi
 <!-- AC:BEGIN -->
 - [x] #1 Every child task is Done and each task acceptance criteria are checked
 - [x] #2 All ADRs listed in plan v3 section 16 phase 0 are Accepted
-- [ ] #3 The hello-path test is green in CI on a clean runner for compose and kind
+- [x] #3 The hello-path test is green in CI on a clean runner for compose and kind
 - [x] #4 Threat model open items are triaged into tasks or explicitly accepted
 - [x] #5 Plan v3 is updated (or a v3.1 note added) for every decision that changed it
 - [x] #6 Draft task outlines for phase 0.5 and phase 1 exist in the backlog
-- [ ] #7 The owner records a go or no-go decision for phase 1
+- [x] #7 The owner records a go or no-go decision for phase 1
 - [x] #8 The diagrams in docs/architecture match the accepted ADRs, and what they mark as built or planned is correct
 <!-- AC:END -->
 
@@ -85,4 +85,17 @@ Threat model: every minimum control and open item names the task that builds it.
 Diagrams: compared with the ADRs, cmd/ and compose. pipeline.md names the tasks for its open points; the data flows of the threat model now show the login.
 Found and fixed: make kind-e2e failed, because the worker kept an old Forgejo token after a new seed. Local end-to-end tests pass on compose and kind.
 Open: criterion 3, a run of e2e.yml on GitHub, which the owner must ask for; the last green one was on 2026-12-18, before several changes. Criterion 7, the go or no-go of the owner.
+
+2026-12-19: e2e.yml is green on GitHub for compose and kind, on main at 16bb812: https://github.com/mstarch-dk/tada/actions/runs/50541335463
+2026-12-19: the owner decided: go for phase 1.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Phase 0 is reviewed and closed. The owner gave a go for phase 1 on 2026-12-19.
+
+The plan, the threat model and the diagrams match the accepted ADRs, and every minimum control names the task that builds it. The end-to-end test is green on GitHub from a clean checkout, on compose and on kind. The review found and fixed one bug: the worker in kind kept an old Forgejo token after a new seed.
+
+Known risks at the go: phase 1 has more work than the three weeks in the plan suggest, and it cannot yet show the advantage of an independent reviewer, which comes in phase 2. TASK-12.1 and TASK-12.11 can change the plan, so they come early.
+<!-- SECTION:FINAL_SUMMARY:END -->
