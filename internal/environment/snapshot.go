@@ -111,11 +111,12 @@ func (s Snapshot) Clock(now time.Time) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Not FAKETIME_DONT_FAKE_MONOTONIC: with it, threads that wait for each other
+	// sometimes miss the end, and a test of market-radar failed in half of its runs.
 	return map[string]string{
-		"LD_PRELOAD":                   "/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1",
-		"FAKETIME":                     fmt.Sprintf("%+d", int64(start.Add(12*time.Hour).Sub(now).Seconds())),
-		"FAKE_UTIME":                   "1", // also when a program sets the time of a file
-		"FAKETIME_DONT_FAKE_MONOTONIC": "1",
+		"LD_PRELOAD": "/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1",
+		"FAKETIME":   fmt.Sprintf("%+d", int64(start.Add(12*time.Hour).Sub(now).Seconds())),
+		"FAKE_UTIME": "1", // also when a program sets the time of a file
 	}, nil
 }
 
