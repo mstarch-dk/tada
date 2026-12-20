@@ -1,0 +1,160 @@
+package environment
+
+import (
+	"archive/tar"
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+
+	"tada/images"
+)
+
+const (
+	labelSnapshot   = "tada.environment.snapshot"
+	labelRepository = "tada.environment.repository"
+	// dependencies is the file in a snapshot that each run unpacks for itself. It is
+	// not in a directory, because COPY would give that the same mode.
+	dependencies = "/dependencies.tar"
+)
+
+var imagePattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// Images keeps toolchains and snapshots as images of a Docker daemon, which
+// must be that of the sandboxes.
+type Images struct {
+	// Host is the daemon, as in docker.Config. Empty means this machine.
+	Host string
+}
+
+// Open returns a snapshot by its image, which is sha256: and the hash that the
+// manifest of a run records.
+func (i Images) Open(ctx context.Context, image string) (Snapshot, error) {
+	if !imagePattern.MatchString(image) {
+		return Snapshot{}, fmt.Errorf("snapshot %q: want sha256: and a hash", image)
+	}
+	out, err := i.docker(ctx, nil, "image", "inspect", "--format", `{{index .Config.Labels "`+labelSnapshot+`"}}`, image)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	snapshot := Snapshot{}
+	if err := json.Unmarshal([]byte(out), &snapshot); err != nil {
+		return Snapshot{}, fmt.Errorf("image %s is not a snapshot: %w", image, err)
+	}
+	snapshot.Image = image
+	return snapshot, snapshot.Specification.check()
+}
+
+// ErrNoSnapshot means that there is none yet, or that it was withdrawn.
+var ErrNoSnapshot = errors.New("there is no snapshot")
+
+// Latest returns the newest snapshot of a repository. Removing the image
+// withdraws a snapshot.
+func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
+	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+labelRepository+"="+name)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	var newest string
+	var built time.Time
+	for image := range strings.FieldsSeq(out) {
+		created, err := i.docker(ctx, nil, "image", "inspect", "--format", "{{.Created}}", image)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		at, err := time.Parse(time.RFC3339Nano, created)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		if at.After(built) {
+			newest, built = image, at
+		}
+	}
+	if newest == "" {
+		return Snapshot{}, fmt.Errorf("%s: %w", name, ErrNoSnapshot)
+	}
+	return i.Open(ctx, newest)
+}
+
+// toolchain builds the image that a specification names, and returns its tag.
+// The Dockerfile is tada's own, has no context, and downloads only what it
+// names with a version or digest.
+func (i Images) toolchain(ctx context.Context, name string) (string, error) {
+	dockerfile, err := images.Files.ReadFile(name + ".Dockerfile")
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.Sum256(dockerfile)
+	tag := "tada-toolchain:" + name + "-" + hex.EncodeToString(hash[:6])
+	_, err = i.docker(ctx, bytes.NewReader(dockerfile), "build", "--quiet", "--provenance=false", "--tag", tag, "-")
+	return tag, err
+}
+
+// snapshot puts the file with the dependencies in an image. Nothing unpacks it
+// here: it is the work of code that tada does not trust (threat T19).
+func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapshot, file *os.File) (string, error) {
+	label, err := json.Marshal(snapshot)
+	if err != nil {
+		return "", err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	dockerfile := "FROM " + toolchain + "\nCOPY --chown=0:0 --chmod=0444 dependencies.tar " + dependencies + "\n"
+	reader, writer := io.Pipe()
+	defer func() { _ = reader.Close() }() // ends the writer, also when docker fails
+	go func() {
+		archive := tar.NewWriter(writer)
+		err := errors.Join(
+			archive.WriteHeader(&tar.Header{Name: "Dockerfile", Mode: 0o444, Size: int64(len(dockerfile))}),
+			write(archive, strings.NewReader(dockerfile)),
+			archive.WriteHeader(&tar.Header{Name: "dependencies.tar", Mode: 0o444, Size: info.Size()}),
+			write(archive, file),
+			archive.Close(),
+		)
+		writer.CloseWithError(err)
+	}()
+	return i.docker(ctx, reader, "build", "--quiet", "--provenance=false",
+		"--tag", "tada-environment:"+snapshot.Specification.Name+"-"+snapshot.Commit[:12],
+		"--label", labelRepository+"="+snapshot.Specification.Name, "--label", labelSnapshot+"="+string(label), "-")
+}
+
+func write(to io.Writer, from io.Reader) error {
+	_, err := io.Copy(to, from)
+	return err
+}
+
+func (i Images) docker(ctx context.Context, stdin io.Reader, args ...string) (string, error) {
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &stdout, &stderr
+	// Not the whole environment: a build has no use for the credentials of the
+	// process that asks for it.
+	for _, name := range []string{"PATH", "HOME", "SSH_AUTH_SOCK", "DOCKER_CONFIG", "DOCKER_HOST"} {
+		if value := os.Getenv(name); value != "" && (name != "DOCKER_HOST" || i.Host == "") {
+			cmd.Env = append(cmd.Env, name+"="+value)
+		}
+	}
+	if i.Host != "" {
+		cmd.Env = append(cmd.Env, "DOCKER_HOST="+i.Host)
+	}
+	cmd.WaitDelay = 5 * time.Second
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("docker %s: %w: %s", args[0], cmp.Or(ctx.Err(), err), strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}

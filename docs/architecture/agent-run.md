@@ -66,6 +66,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 ## What to know
 
 - **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, which is [built](../../internal/sandbox/README.md), and one for Kubernetes, which is planned. A run names the services it needs, and cannot choose an address.
+- **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md), not connected yet).
 - **The worker reaches the agent through `SandboxProvider`,** which runs a command in the sandbox: `curl` to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.

@@ -12,4 +12,6 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one. No run uses them yet.
 
+`environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
+
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

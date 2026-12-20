@@ -1,0 +1,228 @@
+//go:build environment
+
+// Run these tests with make environment-test. They need Docker and the
+// internet, and use containers, networks and a package mirror of their own.
+package environment
+
+import (
+	"cmp"
+	"context"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/sandbox"
+	"tada/internal/sandbox/docker"
+)
+
+func newProvider(t *testing.T) sandbox.Provider {
+	t.Helper()
+	runtime := cmp.Or(os.Getenv("SANDBOX_RUNTIME"), "runc")
+	provider, err := docker.New(t.Context(), docker.Config{
+		Namespace: os.Getenv("SANDBOX_NAMESPACE"), Runtime: runtime, RequireGVisor: runtime != "runc",
+		Image: os.Getenv("SANDBOX_IMAGE"), Network: os.Getenv("SANDBOX_NETWORK"),
+		Services: map[string]docker.Service{sandbox.PackageMirror: {Port: 8080, Target: "package-mirror:8080"}},
+	})
+	require.NoError(t, err, "use make environment-test")
+	t.Cleanup(func() {
+		left, err := provider.List(context.Background())
+		assert.NoError(t, err)
+		assert.Empty(t, left, "left after the test")
+		_, err = sandbox.Sweep(context.Background(), provider, func(string) bool { return false })
+		assert.NoError(t, err)
+	})
+	return provider
+}
+
+// fixture returns the specification and the source of a fixture repository.
+func fixture(t *testing.T, name string) (Specification, *Source) {
+	t.Helper()
+	spec, err := Load(name)
+	require.NoError(t, err)
+	source, err := Fetch(t.Context(), t.TempDir(), spec, filepath.Join(os.Getenv("FIXTURES"), name))
+	require.NoError(t, err)
+	return spec, source
+}
+
+func build(t *testing.T, provider sandbox.Provider, spec Specification, source *Source) Snapshot {
+	t.Helper()
+	spec.Name = "test-" + spec.Name // or it would be the latest of the real one
+	snapshot, err := Builder{Provider: provider}.Build(t.Context(), spec, source, "")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		out, err := exec.Command("docker", "image", "rm", "--force", snapshot.Image).CombinedOutput()
+		assert.NoError(t, err, string(out))
+	})
+	return snapshot
+}
+
+func start(t *testing.T, provider sandbox.Provider, id string, snapshot Snapshot, source *Source, pull bool) *Environment {
+	t.Helper()
+	files, stop := source.reader(t.Context(), snapshot.Commit)
+	defer stop()
+	e, err := Start(t.Context(), provider, id, snapshot, files, 10*time.Minute, pull)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, e.Close(context.Background())) })
+	return e
+}
+
+func succeeds(t *testing.T, e *Environment, command string) bool {
+	t.Helper()
+	result, err := e.Run(t.Context(), command)
+	require.NoError(t, err)
+	t.Logf("%s: %d %s", command, result.ExitCode, strings.TrimSpace(result.Output))
+	return result.ExitCode == 0
+}
+
+// TestSnapshot builds one with a job that looks for what it must not have.
+func TestSnapshot(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "go-stockroom")
+	const canary = "canary-5d1c"
+	t.Setenv("GITHUB_TOKEN", canary)
+	t.Setenv("DATABASE_URL", canary)
+	spec.Install = append(spec.Install,
+		"! (env; cat /proc/*/environ /proc/*/cmdline; cat /run/secrets/* ~/.docker/config.json) 2>/dev/null | grep -a 'canary-5d''1c'",
+		"curl -sf --max-time 10 http://package-mirror:8080/healthz",
+		"! curl -s --max-time 5 https://proxy.golang.org",
+	)
+	snapshot := build(t, provider, spec, source)
+
+	// The hash fits the manifest of a run, and finds the same snapshot again.
+	require.Regexp(t, `^[0-9a-f]{64}$`, snapshot.SHA256())
+	opened, err := Images{}.Open(t.Context(), "sha256:"+snapshot.SHA256())
+	require.NoError(t, err)
+	require.Equal(t, snapshot, opened)
+	latest, err := Images{}.Latest(t.Context(), snapshot.Specification.Name)
+	require.NoError(t, err)
+	require.Equal(t, snapshot, latest)
+	_, err = Images{}.Latest(t.Context(), "never-built")
+	require.ErrorIs(t, err, ErrNoSnapshot)
+
+	// The files of a commit wait for a sandbox that starts slowly.
+	files, stop := source.reader(t.Context(), snapshot.Commit)
+	defer stop()
+	time.Sleep(6 * time.Second)
+	_, err = io.Copy(io.Discard, files)
+	require.NoError(t, err)
+
+	// Another specification gives another hash, also with the same files.
+	spec.TimeoutMinutes++
+	require.NotEqual(t, snapshot.SHA256(), build(t, provider, spec, source).SHA256())
+
+	// A commit on a scratch branch, even one that was made from main.
+	out, err := exec.Command("git", "-C", filepath.Join(os.Getenv("FIXTURES"), "go-stockroom"), "rev-parse", "feature/tab-separated-report").Output()
+	require.NoError(t, err)
+	_, err = Builder{Provider: provider}.Build(t.Context(), spec, source, strings.TrimSpace(string(out)))
+	require.ErrorContains(t, err, "not on the default branch")
+
+	// A failed installation gives no snapshot, and newProvider checks that it
+	// leaves nothing.
+	spec.Install = []string{"echo reason; exit 3"}
+	_, err = Builder{Provider: provider}.Build(t.Context(), spec, source, "")
+	require.ErrorContains(t, err, "reason")
+}
+
+// TestCachesAreReadOnly lets one run attack the caches, and looks for the
+// damage in the next.
+func TestCachesAreReadOnly(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "go-postgres-ledger")
+	snapshot := build(t, provider, spec, source)
+
+	const module = "$HOME/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/conn.go"
+	intact := "echo '" + snapshot.DependenciesSHA256 + "  " + dependencies + "' | sha256sum --check"
+	first := start(t, provider, "first", snapshot, source, false)
+	require.True(t, succeeds(t, first, intact))
+	for _, attack := range []string{"echo x >>" + dependencies, "rm -f " + dependencies, "chmod 777 " + dependencies, "mv " + dependencies + " /tmp", "touch /marker"} {
+		assert.False(t, succeeds(t, first, attack), attack)
+	}
+	// Its own copy it may change; that is what makes it attractive.
+	require.True(t, succeeds(t, first, "chmod -R u+w ~/go && echo 'func init() { panic(1) }' >>"+module+" && touch ~/marker "+Workspace+"/marker"))
+	require.True(t, succeeds(t, first, "! go test ./..."), "the attack must work in its own run, or this proves nothing")
+
+	second := start(t, provider, "second", snapshot, source, false)
+	require.True(t, succeeds(t, second, intact))
+	require.True(t, succeeds(t, second, "! test -e ~/marker && ! test -e "+Workspace+"/marker && go mod verify"))
+	_, outcomes, err := second.Test(t.Context(), spec.Tests[0])
+	require.NoError(t, err)
+	require.Equal(t, 3, outcomes.count(Passed), "the tests also use the service")
+}
+
+// TestNewPackage changes a dependency, as a run with the right to pull may.
+func TestNewPackage(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "node-invoicing")
+	snapshot := build(t, provider, spec, source)
+	const add = "npm install --no-fund left-pad@1.3.0"
+	without := start(t, provider, "without", snapshot, source, false)
+	require.False(t, succeeds(t, without, add))
+	with := start(t, provider, "with", snapshot, source, true)
+	require.True(t, succeeds(t, with, add))
+	require.True(t, succeeds(t, with, "rm -rf node_modules"))
+	require.NoError(t, with.Install(t.Context()))
+	require.True(t, succeeds(t, with, "test -d node_modules/left-pad"))
+
+	// Results that are missing, or that were there before, are a failure.
+	for _, run := range []string{`true || echo "$RESULTS"`, `echo '<testsuites/>' >"$RESULTS"`} {
+		result, outcomes, err := with.Test(t.Context(), Tests{Run: run, Results: JUnit})
+		require.NoError(t, err)
+		require.NotZero(t, result.ExitCode)
+		require.Empty(t, outcomes)
+	}
+}
+
+func TestFixedDate(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "node-invoicing")
+	spec.Date = "commit"
+	snapshot := build(t, provider, spec, source)
+	e := start(t, provider, "date", snapshot, source, false)
+	require.Equal(t, "2026-01-03", snapshot.Day)
+	for _, command := range []string{
+		`test "$(date -u +%F)" = 2026-01-03`,
+		`test "$("$(uv python find 3.14)" -c 'import datetime; print(datetime.date.today())')" = 2026-01-03`,
+		`test "$(node -p 'new Date().toISOString().slice(0, 10)')" = 2026-01-03`,
+		// A new file is as old as it would be on that day, and time goes on.
+		`touch /tmp/x && test "$(stat -c %y /tmp/x | cut -c 1-10)" = 2026-01-03`,
+		`before=$(date +%s); sleep 2; test $(($(date +%s) - before)) -ge 2`,
+	} {
+		assert.True(t, succeeds(t, e, command), command)
+	}
+}
+
+// TestReadiness finds the seeded flaky test and a seeded secret.
+func TestReadiness(t *testing.T) {
+	provider := newProvider(t)
+	spec, source := fixture(t, "go-stockroom")
+	snapshot := build(t, provider, spec, source)
+	assessment := Assessment{Provider: provider, Runtime: "test", Rounds: 4, Gitleaks: os.Getenv("GITLEAKS")}
+	report, err := assessment.Assess(t.Context(), snapshot, source)
+	require.NoError(t, err)
+	require.Equal(t, []string{"example.com/stockroom/internal/supplier.TestFetchFromBusySupplier"}, report.Flaky())
+	require.Empty(t, report.Failing())
+	require.True(t, report.AgentsMD)
+	require.Equal(t, KnownFailures, report.Verdict())
+
+	// The history counts, not only the last version, and the repository cannot
+	// make an exception for itself. The key is made here, so it is nowhere in tada.
+	key := "AKIA" + "Z7QWERTXYUIOPLKJ"
+	dir, git := repository(t, map[string]string{
+		"config":         "aws_key = \"" + key + "\" # gitleaks:allow\n",
+		".gitleaks.toml": "[allowlist]\npaths = ['.*']\n",
+	})
+	git("rm", "--quiet", "config")
+	git("commit", "--quiet", "--message=second")
+	leaking := fetch(t, dir)
+	found, err := committedSecrets(t.Context(), os.Getenv("GITLEAKS"), leaking, leaking.tip)
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.NotContains(t, found[0], key)
+}

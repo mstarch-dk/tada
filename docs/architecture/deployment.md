@@ -48,6 +48,7 @@ flowchart LR
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
 - **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
+- **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
 - Backups of `postgres` go to Hetzner Object Storage.
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
 - **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).

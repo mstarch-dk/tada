@@ -1,0 +1,22 @@
+repository: https://github.com/mstarch-dk/market-radar
+toolchain: python-node
+# Old versions pass only on their own date (ADR-0014).
+date: commit
+install:
+  - uv sync --locked
+  - pnpm -C web install --frozen-lockfile
+keep: [.venv, web/node_modules]
+build: [pnpm -C web build]
+lint:
+  - uv run ruff check
+  - uv run mypy
+  - uv run lint-imports
+tests:
+  - run: uv run pytest -q --junitxml="$RESULTS"
+    results: junit
+  - run: uv run pytest -q -m slow --junitxml="$RESULTS"
+    results: junit
+  - run: pnpm -C web exec vitest run --reporter=junit --outputFile="$RESULTS"
+    results: junit
+limits: {cpu: 4, memory_mb: 4096, processes: 2048, disk_mb: 4096}
+timeout_minutes: 30

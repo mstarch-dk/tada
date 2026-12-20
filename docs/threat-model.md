@@ -365,7 +365,8 @@ The webhook is real, but the person has no rights: on a public repository anyone
 A run leaves something in a package cache, snapshot, warm sandbox or build cache that a later run executes. One bad run then affects all runs of the repository.
 
 - **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. The package mirror takes nothing from a run but a package name and version, and keeps only files of fixed versions. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
-- **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Change the environment specification on a scratch branch: no snapshot is built.
+- **Built:** all of this for the Docker sandboxes ([ADR-0022](adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)), except that no run writes a manifest yet. "Reviewed" means that the code is on the default branch of the product; whether the git host requires a review is checked in TASK-12.16.
+- **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Build a snapshot of a commit on a scratch branch: refused. Exists: `make environment-test`. The specification is not in the repository, so a branch cannot change it.
 
 #### T24 Misuse of internal services
 

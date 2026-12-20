@@ -222,6 +222,12 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 
 If a test is killed, its containers can stay. Their names start with `tada.t`, for example `tada.tk4slzs3o.runtime.sandbox`.
 
+### Environments of repositories
+
+`make environment-test` tests how the dependencies of a repository are installed and kept apart from the runs, in about 4 minutes, with containers and a package mirror of its own. It needs the internet. `make environment NAME=go-stockroom` builds one snapshot and writes its report to [docs/readiness](readiness/). How it works is in [internal/environment](../internal/environment/README.md).
+
+Snapshots are images with the name `tada-environment`, on top of `tada-toolchain`. Remove them when you need the space.
+
 ### Telemetry
 
 Telemetry is optional and off by default. To add it to the stack:

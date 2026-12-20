@@ -16,6 +16,10 @@
 /internal/forwarder
 /internal/sandbox
 
+# The trusted environment in which gates judge a change
+/cmd/env-builder
+/internal/environment
+
 # Decisions, threats and acceptance criteria
 /backlog
 /plans

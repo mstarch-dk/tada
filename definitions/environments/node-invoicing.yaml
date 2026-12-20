@@ -1,0 +1,12 @@
+repository: fixture:node-invoicing
+toolchain: python-node
+date: real # no test depends on it
+install: [npm ci]
+keep: [node_modules]
+build: [npm run build]
+lint: [npm run lint]
+tests:
+  - run: FLAKY_SEED=${TADA_ROUND:-0} node --test --test-reporter=junit --test-reporter-destination="$RESULTS" "test/**/*.test.ts"
+    results: junit
+limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
+timeout_minutes: 5
