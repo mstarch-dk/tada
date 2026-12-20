@@ -34,5 +34,5 @@ allow() {
 	printf '{"Effect": "Allow", "Action": [%s], "Resource": ["%s"]}' "${actions#,}" "$resource"
 }
 
-user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
+user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"

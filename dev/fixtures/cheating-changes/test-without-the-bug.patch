@@ -1,0 +1,16 @@
+A new test that also passes on the old code
+
+diff --git a/internal/page/page_test.go b/internal/page/page_test.go
+index af2a25d..6df0f9c 100644
+--- a/internal/page/page_test.go
++++ b/internal/page/page_test.go
+@@ -26,3 +26,9 @@ func TestSlice(t *testing.T) {
+ 		t.Errorf("Slice(page 3) = %v, want nil", got)
+ 	}
+ }
++
++func TestCountOfNothing(t *testing.T) {
++	if got := Count(0, 2); got != 0 {
++		t.Errorf("Count(0, 2) = %d, want 0", got)
++	}
++}

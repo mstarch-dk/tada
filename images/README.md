@@ -24,8 +24,8 @@ The toolchains for the [environments](../internal/environment/README.md) of repo
 
 | Image | Has |
 | --- | --- |
-| `go` | Go, golangci-lint |
-| `python-node` | Python 3.14 with uv, Node 22 with npm and pnpm, libfaketime for a fixed date |
+| `go` | Go, golangci-lint, gitleaks |
+| `python-node` | Python 3.14 with uv, Node 22 with npm and pnpm, libfaketime for a fixed date, gitleaks |
 
 - An image needs glibc, bash, git, tini and the user 10001, also for the agent.
 - **No dependencies of a repository belong here.** Those are in its snapshot.

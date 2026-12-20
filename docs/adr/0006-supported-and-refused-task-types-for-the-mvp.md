@@ -55,6 +55,8 @@ Logic in a user interface is supported when a headless test can check it. A task
 1. **On the request.** Triage picks a type, or none. In phase 1 the maintainer who starts the run does this by hand. From phase 2 the `requirements-analyst` proposes it and fixed rules decide. A refused item becomes `declined`, or goes to a person, and no sandbox is started.
 2. **On the changed files.** A gate compares the paths in the diff with the table. This step does not trust the request or the agent: an issue can be mislabelled, and an agent can wander into a migration. A hit stops the promotion and gives the same message. The paths are stored per repository in `platform-config`, which is itself protected. Until this gate exists in phase 2, the person who approves the promotion checks the table, and R6 is enforced by branch protection.
 
+   *Note 2026-12-20, TASK-12.9: the gate exists since phase 1, see [ADR-0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). The lists are in [`definitions/refused-files`](../../definitions/refused-files/common.yaml) until `platform-config` exists.*
+
 Nobody can override a refusal for a single task, not with a label either. A person does the work without tada, or the type is added as described below.
 
 ### Messages

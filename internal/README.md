@@ -22,4 +22,6 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
+`gates` decides whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md). No workflow uses it yet.
+
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

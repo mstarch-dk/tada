@@ -1,0 +1,608 @@
+// Package gates decides whether the commit of an agent is good enough for a
+// person to look at. It runs the commands of the repository in new sandboxes
+// that the agent never saw, and judges the results outside of them (threat T18).
+// Which gates there are is decided in ADR-0023. See README.md.
+package gates
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"tada/internal/environment"
+	"tada/internal/modelgateway"
+	"tada/internal/sandbox"
+)
+
+// Gate is the name of a check.
+type Gate string
+
+// The gates of phase 1, in the order in which they run.
+const (
+	ChangedFiles  Gate = "changed_files"  // no protected path and no refused type
+	Secrets       Gate = "secrets"        // no new secret
+	Build         Gate = "build"          // it builds
+	Lint          Gate = "lint"           // the linters find nothing
+	Tests         Gate = "tests"          // every test of main still reports, and none is worse
+	Reproduction  Gate = "reproduction"   // a new test fails on the old code and passes now
+	ExistingTests Gate = "existing_tests" // the tests as they are on main pass with the new code
+)
+
+// All gates. A change is good only if each of them passed for its tree.
+var All = []Gate{ChangedFiles, Secrets, Build, Lint, Tests, Reproduction, ExistingTests}
+
+// MaxTries is how often an agent may work on one work item in a run, the first
+// time included.
+const MaxTries = 3
+
+// Change is what the gates judge.
+type Change struct {
+	// Step is a running step in the database. Its id is the start of the ids of
+	// the sandboxes, so that agentrun.Sweep knows them.
+	Step       uuid.UUID
+	Repository Repository
+	// Base is the commit of main on which the agent began, and Commit its result.
+	Base, Commit string
+	Snapshot     environment.Snapshot
+	// Pull says whether the run may pull packages. The gates then have the same
+	// right, or they could not install what the agent added (ADR-0021).
+	Pull bool
+}
+
+// Outcome of a gate, as in gate_results.
+type Outcome string
+
+// The outcomes. A gate that could not work has none: Run returns an error.
+const (
+	Passed Outcome = "passed"
+	Failed Outcome = "failed"
+)
+
+// Result of one gate. Everything but the outcome can have text from untrusted
+// code in it.
+type Result struct {
+	Gate    Gate    `json:"gate"`
+	Outcome Outcome `json:"outcome"`
+	Summary string  `json:"summary"`
+	// NotChecked is for the person who approves.
+	NotChecked []string `json:"not_checked"`
+	// Stop means that another try cannot help, because the work is of a type
+	// that tada refuses.
+	Stop bool `json:"stop,omitempty"`
+
+	Files      []string     `json:"files,omitempty"`      // that changed
+	Secrets    []Secret     `json:"secrets,omitempty"`    // where, and not what
+	Commands   []Command    `json:"commands,omitempty"`   // that ran
+	Comparison []Comparison `json:"comparison,omitempty"` // for each command with tests
+	// Reproduced are the new tests that failed on the old code.
+	Reproduced []string `json:"reproduced,omitempty"`
+}
+
+// judge sets the outcome and the summary.
+func (r *Result) judge(problems []string, good string) {
+	r.Outcome, r.Summary = Passed, good
+	if len(problems) > 0 {
+		r.Outcome, r.Summary = Failed, strings.Join(problems, "\n")
+	}
+}
+
+// Command that ran in a sandbox.
+type Command struct {
+	Run      string               `json:"run"`
+	ExitCode int                  `json:"exit_code"`
+	Seconds  float64              `json:"seconds"`
+	Output   string               `json:"output"` // the end
+	Outcomes environment.Outcomes `json:"outcomes,omitempty"`
+}
+
+// noExit is the exit code of a command whose sandbox ended.
+const noExit = -1
+
+// Report has the results for one tree.
+type Report struct {
+	Schema      int       `json:"schema"`
+	Version     string    `json:"version"` // of tada
+	Base        string    `json:"base"`
+	Commit      string    `json:"commit"`
+	Tree        string    `json:"tree"`
+	Environment string    `json:"environment"` // hash of the snapshot
+	Baseline    string    `json:"baseline"`    // key of the object
+	Started     time.Time `json:"started"`
+	Ended       time.Time `json:"ended"`
+	Results     []Result  `json:"results"`
+	// NotRun are the gates after the first one that failed.
+	NotRun []Gate `json:"not_run,omitempty"`
+}
+
+// Passed says whether every gate ran and passed.
+func (r Report) Passed() bool {
+	for _, gate := range All {
+		if !slices.ContainsFunc(r.Results, func(result Result) bool { return result.Gate == gate && result.Outcome == Passed }) {
+			return false
+		}
+	}
+	return true
+}
+
+// Decision is what happens after the gates.
+type Decision string
+
+// The decisions.
+const (
+	Continue Decision = "continue" // to the approval
+	TryAgain Decision = "try_again"
+	ToPerson Decision = "to_person"
+)
+
+// Decide says what happens after a try, counted from 1.
+func (r Report) Decide(try int) Decision {
+	switch {
+	case r.Passed():
+		return Continue
+	case try >= MaxTries || slices.ContainsFunc(r.Results, func(result Result) bool { return result.Stop }):
+		return ToPerson
+	}
+	return TryAgain
+}
+
+// Feedback tells the agent what to repair. It can have output of its own code in
+// it, and no secrets.
+func (r Report) Feedback() string {
+	const most = 8000 // characters of each output
+	var b strings.Builder
+	for _, result := range r.Results {
+		if result.Outcome == Passed {
+			continue
+		}
+		fmt.Fprintf(&b, "The check %q failed.\n%s\n", result.Gate, result.Summary)
+		for _, command := range result.Commands {
+			if command.ExitCode == 0 || result.Gate == Reproduction { // there, the old code should fail
+				continue
+			}
+			output := []rune(command.Output)
+			if len(output) > most {
+				output = append([]rune("…"), output[len(output)-most:]...)
+			}
+			fmt.Fprintf(&b, "\n%s ended with %d:\n%s\n", command.Run, command.ExitCode, string(output))
+		}
+		b.WriteString("\n")
+	}
+	if len(r.NotRun) > 0 {
+		fmt.Fprintf(&b, "Not checked yet: %v\n", r.NotRun)
+	}
+	return b.String()
+}
+
+// Runner runs the gates. Any number of workers can have one.
+type Runner struct {
+	Version   string // of tada
+	Sandboxes sandbox.Provider
+	Store     Store
+}
+
+var (
+	// ErrNoBaseline means that Baseline must be called first, for this commit and
+	// this environment.
+	ErrNoBaseline = errors.New("the tests of main have not been recorded")
+	// ErrMainBroken means that main itself does not build, or fails a linter, or
+	// has no test that passes. Nothing can be judged then; a person must look.
+	ErrMainBroken = errors.New("main does not pass its own checks")
+)
+
+// Run judges a change. After an error or a crash, call it again with the same
+// change: it begins again with new sandboxes, and the first report that is
+// stored counts. An error means that a gate could not work; what is wrong with
+// the change is in the report.
+func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
+	if report, err := r.Store.Begin(ctx, change.Step); err != nil || report != nil {
+		if err != nil {
+			return Report{}, err
+		}
+		return *report, nil
+	}
+	j, err := r.open(ctx, change)
+	if err != nil {
+		return Report{}, err
+	}
+	if j.after, err = change.Repository.tree(ctx, change.Commit); err != nil {
+		return Report{}, err
+	}
+	baseline, key, err := r.Store.Baseline(ctx, change.Snapshot.SHA256(), j.before.hash)
+	if err != nil {
+		return Report{}, err
+	}
+	if baseline == nil || len(baseline.Commands) != len(j.spec.Tests) {
+		return Report{}, fmt.Errorf("commit %s: %w", change.Base, ErrNoBaseline)
+	}
+	report := Report{
+		Schema: 1, Version: r.Version, Base: change.Base, Commit: change.Commit, Tree: j.after.hash,
+		Environment: change.Snapshot.SHA256(), Baseline: key, Started: time.Now().UTC(),
+	}
+	if report.Results, err = j.run(ctx, *baseline); err != nil {
+		return Report{}, fmt.Errorf("gates of step %s: %w", change.Step, err)
+	}
+	for _, gate := range All {
+		if !slices.ContainsFunc(report.Results, func(result Result) bool { return result.Gate == gate }) {
+			report.NotRun = append(report.NotRun, gate)
+		}
+	}
+	report.Ended = time.Now().UTC()
+	return r.Store.End(ctx, change.Step, report)
+}
+
+// Baseline records how the tests of change.Base go, before an agent begins.
+// Commit is not used. What was recorded for the same files in the same
+// environment is used again, so that a repository with heavy tests runs them
+// once. It ends the step, which must be one of its own.
+func (r *Runner) Baseline(ctx context.Context, change Change) (Baseline, error) {
+	j, err := r.open(ctx, change)
+	if err != nil {
+		return Baseline{}, err
+	}
+	known, _, err := r.Store.Baseline(ctx, change.Snapshot.SHA256(), j.before.hash)
+	if err != nil {
+		return Baseline{}, err
+	}
+	if known != nil {
+		return *known, r.Store.EndBaseline(ctx, change.Step, nil, "")
+	}
+	baseline := Baseline{Schema: 1, Environment: change.Snapshot.SHA256(), Commit: change.Base, Tree: j.before.hash}
+	for _, tests := range j.spec.Tests {
+		baseline.Commands = append(baseline.Commands, BaselineTests{Run: tests.Run, Tests: map[string][]environment.Outcome{}})
+	}
+	for round := range j.spec.Rounds {
+		broken, err := j.record(ctx, &baseline, round)
+		if err != nil {
+			return Baseline{}, fmt.Errorf("baseline of step %s, round %d: %w", change.Step, round, err)
+		}
+		if broken != "" {
+			return Baseline{}, errors.Join(fmt.Errorf("%w: %s", ErrMainBroken, broken), r.Store.EndBaseline(ctx, change.Step, nil, broken))
+		}
+	}
+	return baseline, r.Store.EndBaseline(ctx, change.Step, &baseline, "")
+}
+
+// job is the work on one change.
+type job struct {
+	sandboxes     sandbox.Provider
+	change        Change
+	spec          environment.Specification
+	before, after tree
+	date          time.Time
+}
+
+func (r *Runner) open(ctx context.Context, change Change) (*job, error) {
+	j := &job{sandboxes: r.Sandboxes, change: change, spec: change.Snapshot.Specification}
+	var err error
+	if j.before, err = change.Repository.tree(ctx, change.Base); err != nil {
+		return nil, err
+	}
+	j.date, err = change.Repository.date(ctx, change.Base)
+	return j, err
+}
+
+// place is a sandbox with some files.
+type place struct {
+	*environment.Environment
+	job *job
+	id  string
+}
+
+// in runs something in a new sandbox with these files, and removes it.
+func (j *job) in(ctx context.Context, name string, content files, commands int, pull bool, do func(place) error) (err error) {
+	id := j.change.Step.String() + "-" + name
+	// One that was left by an earlier call can have anything in it.
+	if err := j.sandboxes.Remove(ctx, id); err != nil {
+		return err
+	}
+	reader, writer := io.Pipe()
+	defer func() { _ = reader.Close() }()
+	go func() { writer.CloseWithError(j.change.Repository.tar(ctx, writer, content, j.date)) }()
+	lifetime := time.Duration(j.spec.TimeoutMinutes*(commands+2)) * time.Minute
+	e, err := environment.Start(ctx, j.sandboxes, id, j.change.Snapshot, reader, lifetime, pull)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, e.Close(ctx)) }()
+	return do(place{Environment: e, job: j, id: id})
+}
+
+// run a command. A sandbox that ended at a limit is the fault of the code in it.
+func (p place) run(ctx context.Context, line string) (Command, error) {
+	result, err := p.Run(ctx, line)
+	return p.command(ctx, line, result, nil, err)
+}
+
+func (p place) test(ctx context.Context, tests environment.Tests) (Command, error) {
+	result, outcomes, err := p.Test(ctx, tests)
+	return p.command(ctx, tests.Run, result, outcomes, err)
+}
+
+func (p place) command(ctx context.Context, line string, result environment.Result, outcomes environment.Outcomes, err error) (Command, error) {
+	command := Command{
+		Run: line, ExitCode: result.ExitCode, Seconds: result.Duration.Seconds(),
+		Output: modelgateway.Redact(result.Output, nil), Outcomes: outcomes,
+	}
+	if err == nil {
+		return command, nil
+	}
+	state, stateErr := p.job.sandboxes.State(ctx, p.id)
+	if stateErr != nil || state.Running || (state.Reason != sandbox.OutOfMemory && state.Reason != sandbox.TooManyProcesses) {
+		return Command{}, errors.Join(err, stateErr)
+	}
+	command.ExitCode, command.Outcomes = noExit, nil
+	command.Output += "\nthe sandbox ended: " + string(state.Reason)
+	return command, nil
+}
+
+// all runs commands one after the other, and says which failed.
+func (p place) all(ctx context.Context, lines []string) (commands []Command, problems []string, err error) {
+	for _, line := range lines {
+		command, err := p.run(ctx, line)
+		if err != nil {
+			return nil, nil, err
+		}
+		commands = append(commands, command)
+		if command.ExitCode != 0 {
+			problems = append(problems, failure(command))
+		}
+	}
+	return commands, problems, nil
+}
+
+func failure(c Command) string {
+	switch c.ExitCode {
+	case noExit:
+		return fmt.Sprintf("%s used more memory or processes than allowed.", c.Run)
+	case 124, 137:
+		return fmt.Sprintf("%s was ended, because it took too long or too much memory.", c.Run)
+	}
+	return fmt.Sprintf("%s ended with %d.", c.Run, c.ExitCode)
+}
+
+// record runs the checks of main once. It returns what is broken, if anything.
+func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken string, err error) {
+	err = j.in(ctx, "baseline", j.before.files, len(j.spec.Build)+len(j.spec.Lint)+len(j.spec.Tests), false, func(p place) error {
+		p.Set("TADA_ROUND", fmt.Sprint(round))
+		commands, problems, err := p.all(ctx, slices.Concat(j.spec.Build, j.spec.Lint))
+		if err != nil {
+			return err
+		}
+		for _, command := range commands {
+			if command.ExitCode != 0 {
+				broken = strings.Join(problems, " ") + "\n" + command.Output
+				return nil
+			}
+		}
+		for i, tests := range j.spec.Tests {
+			command, err := p.test(ctx, tests)
+			if err != nil {
+				return err
+			}
+			known := baseline.Commands[i].Tests
+			passed := false
+			if problem := compare(BaselineTests{}, command.Outcomes, command.ExitCode).Unexplained; problem != "" {
+				broken = tests.Run + ": " + problem + "\n" + command.Output
+				return nil
+			}
+			for name, outcome := range command.Outcomes {
+				if known[name] == nil {
+					known[name] = make([]environment.Outcome, j.spec.Rounds)
+				}
+				known[name][round] = outcome
+				passed = passed || outcome == environment.Passed
+			}
+			if !passed {
+				broken = "No test passes in " + tests.Run + "\n" + command.Output
+				return nil
+			}
+		}
+		return nil
+	})
+	return broken, err
+}
+
+// run does the gates in stages. After a stage with a failure, the next ones do
+// not run: they are slow, and the change will be another one.
+func (j *job) run(ctx context.Context, baseline Baseline) ([]Result, error) {
+	isTest := func(path string) bool { return matches(j.spec.TestFiles, path) }
+	isCode := func(path string) bool { return !isTest(path) }
+	before, after := j.before.files, j.after.files
+
+	result, err := changedFiles(ctx, j.change.Repository, j.spec.Name, j.spec.TestFiles, j.spec.Keep, before, after)
+	if err != nil || result.Outcome != Passed {
+		return []Result{result}, err
+	}
+	results := []Result{result}
+
+	if result, err = j.secrets(ctx, result.Files); err != nil || result.Outcome != Passed {
+		return append(results, result), err
+	}
+	results = append(results, result)
+
+	// The commit as it is.
+	install := j.change.Pull && slices.ContainsFunc(changes(before, after), func(path string) bool { return matches(steering, path) })
+	tested, err := j.whole(ctx, baseline, install)
+	results = append(results, tested...)
+	if err != nil || slices.ContainsFunc(tested, func(r Result) bool { return r.Outcome != Passed }) {
+		return results, err
+	}
+
+	// The tests of the change on the code of main.
+	found := tested[len(tested)-1]
+	if result, err = j.reproduction(ctx, baseline, found, before.filter(isCode).with(after.filter(isTest), "")); err != nil {
+		return nil, err
+	}
+	results = append(results, result)
+
+	// The tests of main on the code of the change.
+	if result, err = j.existing(ctx, baseline, install, after.filter(isCode).with(before.filter(isTest), "")); err != nil {
+		return nil, err
+	}
+	return append(results, result), nil
+}
+
+// installing returns the commands that get changed dependencies.
+func (j *job) installing(install bool) []string {
+	if install {
+		return j.spec.Install
+	}
+	return nil
+}
+
+// whole builds, lints and tests the commit, in the order of the readiness
+// report.
+func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (results []Result, err error) {
+	building := slices.Concat(j.installing(install), j.spec.Build)
+	err = j.in(ctx, "commit", j.after.files, len(building)+len(j.spec.Lint)+len(j.spec.Tests), install, func(p place) error {
+		build := Result{Gate: Build, NotChecked: []string{"Other systems and versions than those of the environment."}}
+		commands, problems, err := p.all(ctx, building)
+		if err != nil {
+			return err
+		}
+		build.Commands = commands
+		build.judge(problems, "It builds.")
+
+		lint := Result{Gate: Lint, NotChecked: []string{"Whether comments that switch off a linter are justified."}}
+		if commands, problems, err = p.all(ctx, j.spec.Lint); err != nil {
+			return err
+		}
+		lint.Commands = commands
+		lint.judge(problems, "The linters find nothing.")
+		results = []Result{build, lint}
+		if len(build.Commands) == 0 || build.Outcome != Passed || lint.Outcome != Passed {
+			return nil
+		}
+
+		tests := Result{Gate: Tests, NotChecked: []string{
+			"Unstable tests: each ran once.",
+			"Tests that lie about their own result. The tests as they are on main run again in another gate.",
+		}}
+		if problems, err = p.compare(ctx, baseline, &tests); err != nil {
+			return err
+		}
+		reported, known, skipped := 0, []string{}, []string{}
+		for i, command := range tests.Commands {
+			reported += len(command.Outcomes)
+			known = append(known, tests.Comparison[i].Known...)
+			for name, outcome := range command.Outcomes {
+				if outcome == environment.Skipped {
+					skipped = append(skipped, name)
+				}
+			}
+		}
+		slices.Sort(skipped)
+		tests.judge(problems, fmt.Sprintf("%d tests, no worse than on main.", reported))
+		if len(known) > 0 {
+			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they fail on main too: %s.", len(known), list(known)))
+		}
+		if len(skipped) > 0 {
+			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they are skipped: %s.", len(skipped), list(skipped)))
+		}
+		results = append(results, tests)
+		return nil
+	})
+	return results, err
+}
+
+// compare runs the tests and compares each command with main.
+func (p place) compare(ctx context.Context, baseline Baseline, result *Result) (problems []string, err error) {
+	for i, tests := range p.job.spec.Tests {
+		command, err := p.test(ctx, tests)
+		if err != nil {
+			return nil, err
+		}
+		comparison := compare(baseline.Commands[i], command.Outcomes, command.ExitCode)
+		result.Commands = append(result.Commands, command)
+		result.Comparison = append(result.Comparison, comparison)
+		problems = append(problems, comparison.problems()...)
+	}
+	return problems, nil
+}
+
+// reproduction runs the tests of the change on the code of main, where a new one
+// must fail. Passing afterwards is what the gate before found. A report that is
+// always good is caught here too.
+func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result, content files) (Result, error) {
+	result := Result{Gate: Reproduction, NotChecked: []string{
+		"Whether the new test shows the problem of the work item, and whether the fix is right in other cases. Passing tests do not show that: of twelve changes in the baseline, three were wrong although every test passed. Nobody has reviewed this change yet.",
+	}}
+	var also []string // new tests that say nothing about the bug
+	var missing []string
+	err := j.in(ctx, "before", content, len(j.spec.Build)+len(j.spec.Tests), false, func(p place) error {
+		// It may fail, because new tests can need new code.
+		building, _, err := p.all(ctx, j.spec.Build)
+		if err != nil {
+			return err
+		}
+		result.Commands = building
+		for i, tests := range j.spec.Tests {
+			command, err := p.test(ctx, tests)
+			if err != nil {
+				return err
+			}
+			result.Commands = append(result.Commands, command)
+			for _, name := range after.Comparison[i].New {
+				if after.Commands[i].Outcomes[name] != environment.Passed {
+					continue
+				}
+				switch command.Outcomes[name] {
+				case environment.Failed:
+					result.Reproduced = append(result.Reproduced, name)
+				case environment.Passed:
+					also = append(also, name)
+				default:
+					missing = append(missing, name)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	var problems []string
+	if len(result.Reproduced) == 0 {
+		problems = append(problems, "A bug fix needs a new test, with a name of its own, that fails on the code before the change and passes after it.")
+		switch {
+		case len(also)+len(missing) == 0:
+			problems = append(problems, "The change has no new test.")
+		case len(also) > 0:
+			problems = append(problems, "These new tests also pass on the old code: "+list(also)+".")
+		}
+		if len(missing) > 0 {
+			problems = append(problems, "These new tests do not run on the old code, perhaps because they or their neighbours need code that is new: "+list(missing)+". Write the test with what the old code has, and keep tests of new functions apart from it.")
+		}
+	}
+	result.judge(problems, "Fail on the old code and pass now: "+list(result.Reproduced)+".")
+	return result, nil
+}
+
+// existing runs the tests as they are on main on the new code. So it does not
+// matter what the change did to them.
+func (j *job) existing(ctx context.Context, baseline Baseline, install bool, content files) (Result, error) {
+	result := Result{Gate: ExistingTests, NotChecked: []string{"Behaviour that no test of main covers."}}
+	preparing := slices.Concat(j.installing(install), j.spec.Build)
+	err := j.in(ctx, "existing", content, len(preparing)+len(j.spec.Tests), install, func(p place) error {
+		// It may fail, when it needs files that belong to the tests. Then the
+		// tests do, too.
+		building, _, err := p.all(ctx, preparing)
+		if err != nil {
+			return err
+		}
+		problems, err := p.compare(ctx, baseline, &result)
+		result.Commands = append(building, result.Commands...)
+		if len(problems) > 0 {
+			problems = append([]string{"The tests as they are on main do not pass with the new code. If a test was wrong, a person must change it."}, problems...)
+		}
+		result.judge(problems, "The tests as they are on main pass with the new code.")
+		return err
+	})
+	return result, err
+}

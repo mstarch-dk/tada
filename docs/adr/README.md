@@ -27,6 +27,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
 | [0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) | Pin images by digest, and sign them when a cluster can check it | Accepted |
 | [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
+| [0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) | Seven gates in phase 1 and three tries for the agent | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

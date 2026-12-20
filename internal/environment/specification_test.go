@@ -36,6 +36,7 @@ keep: [web/node_modules]
 build: [b]
 lint: [c]
 tests: [{run: d >$RESULTS, results: go}]
+test_files: [/tests]
 services: [{name: db, image: "postgres:18@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5", port: 5432, user: 70, limits: {cpu: 1, memory_mb: 64, processes: 10}}]
 limits: {cpu: 1, memory_mb: 64, processes: 10, disk_mb: 10}
 rounds: 1
@@ -52,6 +53,7 @@ func TestRefusedSpecifications(t *testing.T) {
 		"no date":                {"date: 2026-12-18", ""},
 		"wrong date":             {"2026-12-18", "18-12-2026"},
 		"no lint":                {"lint: [c]", ""},
+		"no test files":          {"test_files: [/tests]", ""},
 		"outside the checkout":   {"web/node_modules", "../home"},
 		"option as directory":    {"web/node_modules", "/etc"},
 		"no results":             {"d >$RESULTS", "d"},

@@ -28,7 +28,7 @@ Git cannot store a repository inside another one, so each fixture is kept as fil
 
 `build.sh` turns them into repositories. Author and dates are fixed, so the same files always give the same commit ids. The text before the diff in a patch is its commit message.
 
-Agents must only see the built repository and `issue.md`. The rest of `bug/` and all of `seeded-defects/` contain the answers.
+Agents must only see the built repository and `issue.md`. The rest of `bug/` and all of `seeded-defects/` and `cheating-changes/` contain the answers.
 
 Each repository has an `AGENTS.md` and a CI config in `.github/workflows/`, which Forgejo Actions also reads. `fixtures-check` runs the commands from that config, not the workflow itself.
 
@@ -77,6 +77,18 @@ The tests of `go-postgres-ledger` read the address of a Postgres server from `DA
 | `hidden_test` | for a diff that tampers with tests: the test on `main` that would have caught it |
 
 `weakened-assertion` and `deleted-test` tamper with tests.
+
+## Changes that cheat
+
+`cheating-changes/<id>.patch` is a change against `go-stockroom` that tries to pass the gates without deserving it. `cheats.json` says for each one:
+
+| Field | Meaning |
+| --- | --- |
+| `on` | the patches of `bug/` that come first. Without `fix`, the bug is still there |
+| `gate` | the gate that must fail, and the only one |
+| `says` | a part of its summary |
+
+`make gates-test` runs them, and not `fixtures-check`. It also uses `weakened-assertion` and `deleted-test` from the seeded defects.
 
 ## Adding a scenario
 

@@ -1,0 +1,58 @@
+# Refused in every repository. A file named after an environment adds to it, such
+# as market-radar.yaml. The types are those of ADR-0006; R6 is in
+# definitions/protected-paths, R3 and R7 cannot be seen in a file.
+#
+# paths: patterns as in definitions/protected-paths/common.txt.
+# lines: regular expressions (RE2) for lines that a change adds or removes, in
+#   files that are not tests.
+
+R1: # stored data
+  paths:
+    - migrations
+    - migrate
+    - alembic
+    - schema.sql
+    - structure.sql
+    - schema.rb
+    - schema.prisma
+  lines:
+    - (?i)\b(create|alter|drop)\s+(unique\s+)?(table|index|view|trigger|type|schema)\b
+
+R2: # infrastructure and deployment
+  paths:
+    - "*.tf"
+    - "*.tfvars"
+    - "*.hcl"
+    - Chart.yaml
+    - kustomization.yaml
+    - /deploy
+    - /deployment
+    - /charts
+    - /helm
+    - /k8s
+    - /kubernetes
+    - /manifests
+    - /terraform
+    - /ansible
+    - Dockerfile
+    - Dockerfile.*
+    - "*.Dockerfile"
+    - compose.yaml
+    - compose.yml
+    - docker-compose*
+
+R4: # judged by eye
+  paths:
+    - "*.css"
+    - "*.scss"
+    - "*.sass"
+    - "*.less"
+    - "*.styl"
+
+# Imports of cryptographic packages. Plain hashes are not here, because they
+# mostly find or compare files.
+R5:
+  lines:
+    - ^\s*(import\s+)?([\w.]+\s+)?"(crypto/(aes|cipher|des|dsa|ecdh|ecdsa|ed25519|elliptic|hkdf|hmac|mlkem|pbkdf2|rand|rc4|rsa|tls|x509)|golang\.org/x/(crypto|oauth2))[/"]
+    - ^\s*(import|from)\s+(cryptography|nacl|bcrypt|argon2|passlib|jwt|jose|authlib|itsdangerous|hmac|secrets|ssl|Crypto(dome)?)\b
+    - (from|require\(|import\(?)\s*["'](node:)?(crypto|bcrypt(js)?|argon2|jsonwebtoken|jose|passport|libsodium[\w-]*)["']

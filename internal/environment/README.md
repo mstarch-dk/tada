@@ -10,7 +10,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
 
-**No workflow uses it yet.** The gates (TASK-12.9) and the flow (TASK-12.10) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
+**No workflow uses it yet.** The [gates](../gates/README.md) do, and the flow (TASK-12.10) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
 
 ## Build a snapshot or a report
 
@@ -84,6 +84,10 @@ Copy a [specification](../../definitions/environments/market-radar.yaml) and cha
 It is the library `libfaketime`, which shifts the answers of the C library. **It does not work for Go,** which does not ask the C library, and in Node not for the times of files.
 
 `Run` and `Test` set it. An agent gets it only if the caller adds the variables from `Snapshot.Clock`.
+
+### Which files are tests
+
+`test_files` names the tests and what only they use, such as `testdata`, with patterns as in [protected-paths](../../definitions/protected-paths/common.txt). The [gates](../gates/README.md) run the tests of `main` on new code, and new tests on the code of `main`. **A helper that is missing in the list counts as code,** and then a change to it can make an old test pass.
 
 ## The readiness report
 

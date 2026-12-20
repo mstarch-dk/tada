@@ -275,6 +275,10 @@ If a test is killed, its containers can stay. Their names start with `tada.t`, f
 
 Snapshots are images with the name `tada-environment`, on top of `tada-toolchain`. Remove them when you need the space.
 
+### Gates
+
+`make gates-test` runs the gates on fixtures, with good fixes and with changes that try to cheat, in about 5 minutes. It has a database, object storage and a package mirror of its own, and needs the internet. `RUN=TestNode` runs only one test, and `SANDBOX_RUNTIME=runsc` uses gVisor. How the gates work is in [internal/gates](../internal/gates/README.md).
+
 ### Telemetry
 
 Telemetry is optional and off by default. To add it to the stack:

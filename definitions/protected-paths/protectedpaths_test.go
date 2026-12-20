@@ -19,3 +19,30 @@ func TestForgejo(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+func TestMatch(t *testing.T) {
+	for _, test := range []struct {
+		pattern, path string
+		want          bool
+	}{
+		{"/.github", ".github/workflows/ci.yml", true},
+		{"/.github", "docs/.github/x", false},
+		{"CLAUDE.md", "web/CLAUDE.md", true},
+		{"CLAUDE.md", "claude.md", true},
+		{"CLAUDE.md", "CLAUDE.md.bak", false},
+		{"CLAUDE.md", "NOT-CLAUDE.md", false},
+		{".claude", "a/.claude/settings.json", true},
+		{"vitest.config.*", "web/vitest.config.ts", true},
+		{"vitest.config.*", "web/vitestXconfig.ts", false},
+		{"*.css", "web/src/styles.css", true},
+		{"*.css", "web/src/styles.css.ts", false},
+		{"migrations", "db/migrations/1\n.sql", true},
+	} {
+		if got := protectedpaths.Match(test.pattern, test.path); got != test.want {
+			t.Errorf("Match(%q, %q) = %t", test.pattern, test.path, got)
+		}
+	}
+	if len(protectedpaths.For("tada")) <= len(protectedpaths.For("market-radar")) {
+		t.Error("the paths of tada's own repository are missing")
+	}
+}

@@ -77,6 +77,15 @@ func Start(ctx context.Context, provider sandbox.Provider, id string, snapshot S
 	return e, nil
 }
 
+// Set gives the commands that follow a variable.
+func (e *Environment) Set(name, value string) {
+	e.extra = maps.Clone(e.extra)
+	if e.extra == nil {
+		e.extra = map[string]string{}
+	}
+	e.extra[name] = value
+}
+
 // Put unpacks a tar over the checkout.
 func (e *Environment) Put(ctx context.Context, files io.Reader) error {
 	if err := e.exec(ctx, files, nil, "tar", "-C", Checkout, "-xf", "-"); err != nil {
@@ -139,11 +148,7 @@ func (e *Environment) Test(ctx context.Context, tests Tests) (Result, Outcomes, 
 		return Result{}, nil, err
 	}
 	with := *e
-	with.extra = maps.Clone(e.extra)
-	if with.extra == nil {
-		with.extra = map[string]string{}
-	}
-	with.extra["RESULTS"] = file
+	with.Set("RESULTS", file)
 	result, err := with.Run(ctx, tests.Run)
 	if err != nil {
 		return result, nil, err

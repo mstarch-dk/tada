@@ -47,6 +47,10 @@ type Specification struct {
 	Build []string `yaml:"build" json:"build"`
 	Lint  []string `yaml:"lint" json:"lint"`
 	Tests []Tests  `yaml:"tests" json:"tests"`
+	// TestFiles are the tests and what only they use, with patterns as in
+	// definitions/protected-paths/common.txt. The gates exchange these files
+	// between two versions, to run old tests on new code and the reverse.
+	TestFiles []string `yaml:"test_files" json:"test_files"`
 
 	Services []Service `yaml:"services" json:"services,omitempty"`
 	Limits   Limits    `yaml:"limits" json:"limits"`
@@ -151,6 +155,9 @@ func (s Specification) check() error {
 		if !keepPattern.MatchString(dir) || path.Clean(dir) != dir || slices.Contains(strings.Split(dir, "/"), "..") || dir == ".git" {
 			return fmt.Errorf("keep %q: want a directory in the checkout", dir)
 		}
+	}
+	if len(s.TestFiles) == 0 || slices.Contains(s.TestFiles, "") {
+		return errors.New("test_files is required")
 	}
 	for _, tests := range s.Tests {
 		if !strings.Contains(tests.Run, "$RESULTS") {
