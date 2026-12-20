@@ -132,6 +132,7 @@ type RecordedActivity struct {
 	Sha256      string
 	SizeBytes   int64
 	CreatedAt   pgtype.Timestamptz
+	MatchSha256 pgtype.Text
 }
 
 // A repository on staging and product, and which model providers may see its code

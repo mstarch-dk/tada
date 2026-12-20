@@ -34,6 +34,9 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
+kubectl --namespace "$DEPS_NAMESPACE" create configmap fake-scripts --dry-run=client --output yaml --from-file=dev/fakes/model |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
 repository=localhost:$REGISTRY_PORT/tada

@@ -48,7 +48,7 @@ sequenceDiagram
 
   O->>M: model call
   Note over M: checks token, run, model,<br/>data level, budget
-  Note over M: calls the provider
+  Note over M: asks the provider, or the<br/>script or recording of the run
   M-->>O: answer
   O->>T: tool call (phase 2)
   T->>P: allowed?
@@ -59,7 +59,9 @@ sequenceDiagram
   T-->>O: result
 ```
 
-`model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details. `mcp-gateway` records its decision before the call is passed on.
+`model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details.
+
+The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on.
 
 ## What to know
 
@@ -80,6 +82,7 @@ sequenceDiagram
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
 | The worker stops and never comes back to a run | A check every few minutes removes sandboxes of runs that are not active or past their lifetime |
 | The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
+| In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |
 | The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |

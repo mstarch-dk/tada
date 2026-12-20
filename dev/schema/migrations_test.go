@@ -35,8 +35,8 @@ INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, mo
         image_digest, environment_sha256, prompt_sha256)
     VALUES (id(1), 'dev', 'fake', '1', 'fake', 'fake', 'none', 'sha256:0', repeat('a', 64), repeat('a', 64));
 INSERT INTO model_calls (id, step_id, provider, endpoint, model, status) VALUES (id(1), id(1), 'fake', 'local', 'fake', 'pending');
-INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes)
-    VALUES (id(1), id(1), 'model_request', 'r/1', repeat('a', 64), 1);
+INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes, match_sha256)
+    VALUES (id(1), id(1), 'model_request', 'r/1', repeat('a', 64), 1, repeat('a', 64));
 INSERT INTO artifacts (id, step_id, type, object_key, sha256, size_bytes) VALUES (id(1), id(1), 'patch', 'a/1', repeat('a', 64), 1);
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
     VALUES (id(1), 'tests', repeat('a', 40), 'passed', 's', '{coverage}', id(1));
@@ -120,6 +120,8 @@ func TestRefused(t *testing.T) {
 			"UPDATE repositories SET data_level = 'standard'"},
 		{"a live run at data level none", "level_none_stays_here",
 			"UPDATE run_manifests SET gateway_mode = 'live'"},
+		{"a recorded request that cannot be found again", "requests_can_be_found",
+			"UPDATE recorded_activities SET match_sha256 = NULL"},
 		{"a second active run on a work item", "one_active_run",
 			"INSERT INTO runs (work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES (id(1), 't', 'b', '" + treeA + "', 1, id(1))"},
 		{"large data in an event", "events_data_check",

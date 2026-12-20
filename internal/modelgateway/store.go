@@ -43,6 +43,19 @@ type Store interface {
 	// other call of the same run is decided at the same time.
 	Begin(ctx context.Context, runID, stepID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error)
 	Finish(ctx context.Context, id uuid.UUID, r Result) error
+	// Record notes where a request or an answer is stored.
+	Record(ctx context.Context, stepID, callID uuid.UUID, o Object) error
+	// Recorded finds the answer to a request with this hash in recordedRun, if
+	// that run is of the same repository as runID. Otherwise: errNotRecorded.
+	Recorded(ctx context.Context, runID, recordedRun uuid.UUID, match string) (Object, error)
+}
+
+// Object is a recorded request or answer in object storage.
+type Object struct {
+	Kind, Key string
+	SHA256    string
+	Size      int64
+	Match     string // only for a request: what it is found by, see matchHash
 }
 
 // Postgres is the Store of the service.
@@ -103,6 +116,25 @@ func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
 		return errors.New("the call is not pending")
 	}
 	return err
+}
+
+// Record implements Store.
+func (p Postgres) Record(ctx context.Context, stepID, callID uuid.UUID, o Object) error {
+	return db.New(p.Pool).CreateRecordedActivity(ctx, db.CreateRecordedActivityParams{
+		StepID: pgUUID(stepID), ModelCallID: pgUUID(callID), Kind: o.Kind, ObjectKey: o.Key, Sha256: o.SHA256, SizeBytes: o.Size,
+		MatchSha256: pgtype.Text{String: o.Match, Valid: o.Match != ""},
+	})
+}
+
+// Recorded implements Store.
+func (p Postgres) Recorded(ctx context.Context, runID, recordedRun uuid.UUID, match string) (Object, error) {
+	row, err := db.New(p.Pool).GetRecordedAnswer(ctx, db.GetRecordedAnswerParams{
+		RunID: pgUUID(runID), RecordedRunID: pgUUID(recordedRun), MatchSha256: match,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Object{}, errNotRecorded
+	}
+	return Object{Kind: kindAnswer, Key: row.ObjectKey, SHA256: row.Sha256}, err
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

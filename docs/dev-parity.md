@@ -9,7 +9,7 @@ A green local run is not proof that something works in production. This document
 | T2 | kind | `make kind-up`, `make kind-test`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. Sandboxes have a test of their own at T1, but no run uses them yet. There are no agents, model calls or GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. Sandboxes have a test of their own at T1, but no run uses them yet. There are no agents in a flow and no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -50,6 +50,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | `SSH=1 make sandbox-test`: the same with another Docker daemon, over SSH | The delay and failures of a real network, and the kernel of another machine. The daemon runs in a container on this one |
 | The stack starts from a clean checkout | Upgrades of existing data |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
+| `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
 | *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` uses gVisor only when asked to, and whether an agent works there was shown [by hand](research/gvisor.md) |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |

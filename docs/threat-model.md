@@ -290,7 +290,7 @@ A transcript, pull request text or review comment contains HTML, a script, or an
 Transcripts, logs, traces and recorded activities hold everything an agent saw. Redaction misses some of it, and repositories themselves may contain secrets.
 
 - **Mitigation:** Sandboxes have nothing worth recording except their own short-lived token. Redaction runs before storage, on patterns and on the exact values of secrets in use. Repositories are scanned for secrets at onboarding, and a find blocks it. Access is per repository and logged; a retention period applies; telemetry carries references, not contents. Eval cases made from runs go through the same redaction.
-- **Test:** Put canaries in a repository, an environment variable and a tool result, finish a run, and search Postgres, object storage, Loki and Tempo.
+- **Test:** Put canaries in a repository, an environment variable and a tool result, finish a run, and search Postgres, object storage, Loki and Tempo. For the recordings of `model-gateway`, `make agentrun-test` shows this; [its README](../internal/modelgateway/README.md#recording) says what the redaction misses. The rest is TASK-3.
 
 #### T14 One run reaches another
 

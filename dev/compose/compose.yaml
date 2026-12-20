@@ -224,17 +224,24 @@ services:
       start_period: 300s # the first start downloads the Go modules
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 
-  # The only service with provider keys. Without keys it refuses every call.
+  # The only service with provider keys. Without keys only fake and replay work.
   model-gateway:
     <<: *service
     depends_on:
       postgres:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     environment:
       PACKAGE: ./cmd/model-gateway
       DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
       RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
       PROVIDER_KEYS: /run/provider-keys
+      GATEWAY_MODES: live,record,fake,replay
+      FAKE_SCRIPTS: /src/dev/fakes/model
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: tada
+      S3_SECRET_KEY: tada-minio
     volumes:
       - ../..:/src:ro
       - go-mod-cache:/go/pkg/mod
