@@ -29,6 +29,11 @@ kubectl --namespace "$DEPS_NAMESPACE" create secret generic forgejo-bot --dry-ru
 # Pods read the token only when they start, so a new token must give a new pod.
 token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot --output jsonpath='{.metadata.resourceVersion}')
 
+dev/run-token-keys.sh
+kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=client --output yaml \
+  --from-file=public.pem=dev/.run-token/public.pem |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
 repository=localhost:$REGISTRY_PORT/tada

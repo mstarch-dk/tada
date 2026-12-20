@@ -55,6 +55,9 @@ ruff.toml @mstarch-dk
 # tada.txt
 /definitions @mstarch-dk
 /evals @mstarch-dk
+/cmd/model-gateway @mstarch-dk
+/internal/modelgateway @mstarch-dk
+/internal/runtoken @mstarch-dk
 /backlog @mstarch-dk
 /plans @mstarch-dk
 /docs/adr @mstarch-dk

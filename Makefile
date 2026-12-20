@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test migrations-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test migrations-test gateway-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -69,6 +69,7 @@ dev-sample: ## Run the sample service in compose with hot reload, until Ctrl-C
 
 dev-app-up: dev-up ## Start tada's own services too, with hot reload; seeds and migrates first
 	@$(MAKE) --no-print-directory dev-seed migrate-up
+	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
 dev-e2e: dev-app-up ## Run the end-to-end test against compose; starts what is not running
@@ -174,6 +175,9 @@ baseline-test: ## Test the isolation of the baseline runner, with a fake model
 
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema
+
+gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'
 
 codeowners: ## Write .github/CODEOWNERS from definitions/protected-paths
 	$(GO) test ./definitions/protected-paths -run TestCodeowners -update

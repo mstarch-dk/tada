@@ -207,6 +207,30 @@ services:
       start_period: 300s # the first start downloads the Go modules
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 
+  # The only service with provider keys. Without keys it refuses every call.
+  model-gateway:
+    <<: *service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PACKAGE: ./cmd/model-gateway
+      DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
+      RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
+      PROVIDER_KEYS: /run/provider-keys
+    volumes:
+      - ../..:/src:ro
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+      # A directory with <provider>.key, outside the repository.
+      - ${TADA_PROVIDER_KEYS:-no-provider-keys}:/run/provider-keys:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      <<: *healthcheck
+      start_period: 300s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
   # Has no healthcheck: work waits in Temporal until it polls.
   orchestrator-worker:
     <<: *service
@@ -342,3 +366,4 @@ volumes:
   grafana-data:
   go-mod-cache:
   go-build-cache:
+  no-provider-keys: # stays empty

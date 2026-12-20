@@ -1,6 +1,6 @@
 # Defaults for every environment. What differs is in ../values-<environment>.yaml.
 
-# Holds both services. Set it at install time, with its digest; the chart refuses
+# Holds all services. Set it at install time, with its digest; the chart refuses
 # an image without one. There is no published image yet.
 image: ""
 
@@ -15,6 +15,13 @@ database:
 objectStorage:
   endpoint: http://minio:9000
   credentialsSecret: minio-credentials # keys: user, password
+
+modelGateway:
+  # Keys: <provider>.key, such as mistral.key. A provider without one is refused,
+  # so the gateway also starts without this Secret.
+  providerKeysSecret: model-provider-keys
+  # Key: public.pem, with the public keys of orchestrator-worker. Required.
+  runTokenKeysConfigMap: run-token-keys
 
 forgejo:
   url: http://forgejo:3000

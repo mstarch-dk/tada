@@ -9,7 +9,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/` | One directory per binary (`api`, `orchestrator-worker` and the `tada` CLI today) |
+| `cmd/` | One directory per binary (`api`, `model-gateway`, `orchestrator-worker` and the `tada` CLI today) |
 | `internal/` | Go packages shared by the binaries |
 | `proto/` | buf-managed API and runner protocol definitions |
 | `db/` | Postgres schema migrations and sqlc queries |

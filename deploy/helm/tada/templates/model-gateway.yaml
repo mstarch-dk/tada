@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: model-gateway}
+  template:
+    metadata:
+      labels: {app: model-gateway}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 310 # calls that are under way have to be paid for
+      containers:
+        - name: model-gateway
+          image: {{ include "tada.image" . }}
+          command: [model-gateway]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: RUN_TOKEN_KEYS, value: /etc/run-token-keys/public.pem}
+            - {name: PROVIDER_KEYS, value: /run/provider-keys}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          # Files and not variables: they follow a change without a restart.
+          volumeMounts:
+            - {name: run-token-keys, mountPath: /etc/run-token-keys, readOnly: true}
+            - {name: provider-keys, mountPath: /run/provider-keys, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: run-token-keys
+          configMap: {name: {{ .Values.modelGateway.runTokenKeysConfigMap }}}
+        - name: provider-keys
+          secret: {secretName: {{ .Values.modelGateway.providerKeysSecret }}, optional: true}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-gateway
+spec:
+  selector: {app: model-gateway}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
