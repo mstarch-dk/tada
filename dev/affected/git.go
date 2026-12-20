@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,8 @@ func (r repository) since(commit string) (changes, error) {
 	return changes{files: names, images: images(lines)}, nil
 }
 
+var digest = regexp.MustCompile(`@sha256:[0-9a-f]{64}`)
+
 // images returns the changed lines of a diff that have the digest of an image.
 func images(diff string) map[string][]string {
 	found := map[string][]string{}
@@ -66,7 +69,7 @@ func images(diff string) map[string][]string {
 		line := lines.Text()
 		if rest, ok := strings.CutPrefix(line, "diff --git a/"); ok {
 			file, _, _ = strings.Cut(rest, " b/")
-		} else if strings.ContainsAny(line[:min(1, len(line))], "+-") && strings.Contains(line, "@sha256:") {
+		} else if strings.ContainsAny(line[:min(1, len(line))], "+-") && digest.MatchString(line) {
 			found[file] = append(found[file], line)
 		}
 	}

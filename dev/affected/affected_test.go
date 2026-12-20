@@ -137,10 +137,11 @@ func TestNewImageSelectsItsChecks(t *testing.T) {
 		return names
 	}
 	const header = "diff --git a/" + file + " b/" + file + "\n--- a/" + file + "\n+++ b/" + file + "\n@@ -1 +1 @@\n"
-	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n"))
-	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1@sha256:1\n+image: redis:2@sha256:2"))
+	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n+strings.Contains(line, \"@sha256:\")"))
+	digest := "@sha256:" + strings.Repeat("a1", 32)
+	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1"+digest))
 	require.Equal(t, []string{"staging-test", "mirror-test", "scan", "credentials-test"},
-		chosen(header+"+image: codeberg.org/forgejo/forgejo:15@sha256:2"))
+		chosen(header+"+image: codeberg.org/forgejo/forgejo:15"+digest))
 }
 
 // world is a repository with a branch and a main that both can change.
