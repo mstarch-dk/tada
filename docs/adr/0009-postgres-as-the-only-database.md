@@ -26,6 +26,8 @@ The owner named Postgres as the preferred database in the first request on 2026-
 - Temporal and Forgejo run on it too, so no further database server is needed. The price: when this server is down, everything is down, and a busy Temporal slows tada.
 - Postgres and object storage share no transaction. A file can exist without its row after a crash, so writers store the file first and the row second, and something must clean up.
 - The role `tada` is a superuser today, because the first migration creates pgvector. Until that changes, the audit log is not protected from tada itself (TASK-5).
+
+  *Note 2026-12-20, TASK-5: done. Services use the role `tada_service`, migrations `tada_migrator`, and neither is a superuser; see [environments.md](../environments.md#roles-in-postgres).*
 - Backups with WAL archiving to object storage must exist before the pilot holds data that matters.
 
 ## Alternatives considered

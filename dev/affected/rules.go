@@ -43,7 +43,17 @@ var checks = []check{
 	},
 	{
 		name: "migrations-test", run: []string{"migrations-test"},
-		paths: []string{"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/with-postgres.sh"},
+		paths: []string{
+			"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/rights_test.go", "dev/schema/with-postgres.sh", "dev/schema/database-urls.sh",
+			"deploy/helm/tada-deps/charts/postgres/files/roles.sh", "dev/compose/init/postgres.sql",
+		},
+	},
+	{
+		name: "audit-test", run: []string{"audit-test"},
+		paths: []string{
+			"internal/auditlog/", "db/queries/audit.sql", "db/migrations/*_database_roles.sql", "dev/environment/with-minio.sh",
+			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
 	},
 	{
 		name: "fixtures-check", run: []string{"fixtures-check"},
@@ -60,6 +70,8 @@ var checks = []check{
 			"deploy/package-mirror/",
 			// Compose uses these files of the chart.
 			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
+			"deploy/helm/tada-deps/charts/postgres/files/roles.sh",
+			"dev/schema/database-urls.sh",
 		},
 	},
 	{
@@ -72,9 +84,9 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/schema/database-urls.sh",
 			"db/migrations/", "internal/temporalclient/",
-			"cmd/api/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+			"cmd/api/", "cmd/audit-copier/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
 	},
 	{
@@ -139,7 +151,7 @@ var checks = []check{
 }
 
 // services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{

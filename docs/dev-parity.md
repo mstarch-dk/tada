@@ -21,7 +21,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | tada's services work with real Postgres, Temporal, Forgejo and S3 storage | No | Yes, for the hello path | Yes, for the hello path | Planned |
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
 | Network policies are enforced | No | No | Yes | Planned |
-| Temporal refuses callers without a certificate, and each service has only its own rights in object storage and Forgejo | No | Yes | Yes | Planned |
+| Temporal refuses callers without a certificate, and each service has only its own rights in Postgres, object storage and Forgejo | No | Yes | Yes | Planned |
 | Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
 | **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
@@ -52,6 +52,8 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | `make sandbox-test` and `make dev-e2e`: from a sandbox only the permitted services answer, and not the internet, DNS, the metadata address, the host or another run. A fork bomb, a full disk and too much memory stay in their sandbox. Nothing is left after a worker was killed | The firewalls of both servers, and the real metadata address of Hetzner, which does not exist here. An attack on the kernel, Docker or gVisor itself |
 | `SSH=1 make sandbox-test`: the same with another Docker daemon, over SSH | The delay and failures of a real network, and the kernel of another machine. The daemon runs in a container on this one |
 | `make environment-test`: snapshots of the fixtures are built through the package mirror without credentials, a run cannot change the dependencies of the next one, and the seeded flaky test is found | The same on the pilot server. A snapshot is an image of the local Docker |
+| `make migrations-test`: the role of the services cannot change the audit tables or reach another database, migrations need no superuser, and a database from before the roles keeps its rows | A Postgres that somebody else hosts and that gives no superuser |
+| `make audit-test` and `make dev-e2e`: events reach a bucket with object lock, and neither a service nor the administrator can delete them without the special request of the mode governance | The same with Hetzner Object Storage, and the mode compliance |
 | `make gates-test`: a good fix of the fixtures passes every gate in new sandboxes, and changes that skip a test, delete one, write a false report or loosen a test fail. Results are in a real Postgres and MinIO, with the rights of the worker | The same on market-radar, whose tests are too heavy to repeat here |
 | `make bugfix-test`: work items get to staging through the real worker, Forgejo and gates, also when the worker is killed in any step; an agent that obeys a malicious issue gets no secret out | OpenHands instead of a fake agent, which `make dev-e2e` has, and Kubernetes (TASK-12.6 [Sandbox provider for Kubernetes]) |
 | The stack starts from a clean checkout | Upgrades of existing data |
@@ -77,7 +79,7 @@ The sandbox is kept away from these services in compose too, by its own network 
 | Nothing is published on the host | Every port is published on `127.0.0.1`, so each process on the machine reaches Postgres, MinIO and Forgejo, with passwords that are in this repository |
 | Containers run without root, with a read-only file system | tada's services run as root in a development image |
 
-What compose does enforce, because the service itself does it: Temporal refuses a caller without a certificate, and MinIO and Forgejo refuse what the credentials of a service do not allow. The pilot servers run Docker too, so there these are what protects Temporal, together with the separate server for sandboxes. The first two rows must not be copied to them (TASK-12.15).
+What compose does enforce, because the service itself does it: Temporal refuses a caller without a certificate, and Postgres, MinIO and Forgejo refuse what the credentials of a service do not allow. The pilot servers run Docker too, so there these are what protects Temporal, together with the separate server for sandboxes. The first two rows must not be copied to them (TASK-12.15).
 
 ## T2: kind
 

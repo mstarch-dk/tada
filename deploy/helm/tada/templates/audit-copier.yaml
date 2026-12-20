@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-copier
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: audit-copier}
+  template:
+    metadata:
+      labels: {app: audit-copier}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        # No readiness probe: nothing connects to it, and its log says when it
+        # cannot copy.
+        - name: audit-copier
+          image: {{ include "tada.image" . }}
+          command: [audit-copier]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.auditUser }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.auditUser }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: S3_ENDPOINT, value: {{ .Values.objectStorage.endpoint | quote }}}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}audit-copier, key: user}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}audit-copier, key: password}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}

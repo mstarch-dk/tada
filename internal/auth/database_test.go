@@ -44,7 +44,11 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	w := &world{t: t, pool: pool}
-	w.exec("TRUNCATE people CASCADE")
+	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // a service cannot empty the audit log
+	require.NoError(t, err)
+	defer admin.Close()
+	_, err = admin.Exec(t.Context(), "TRUNCATE people CASCADE")
+	require.NoError(t, err)
 
 	login, err := NewMethod(settings(map[string]string{"AUTH": "dev", "ENVIRONMENT": "dev"}))
 	require.NoError(t, err)
@@ -199,7 +203,7 @@ func TestSessionsEnd(t *testing.T) {
 		{"1 hour without use", "last_used_at = now() - interval '1 hour'", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			w.exec("TRUNCATE sessions")
+			w.exec("DELETE FROM sessions")
 			token := w.login(Viewer)
 			require.True(t, alive(token))
 			w.exec("UPDATE sessions SET " + test.change)

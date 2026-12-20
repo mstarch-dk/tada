@@ -1,7 +1,7 @@
 //go:build migrations
 
 // Tests of db/migrations on a real Postgres. Run them with `make migrations-test`,
-// which starts a throwaway one: they delete everything in DATABASE_URL.
+// which starts a throwaway one: they delete everything in ADMIN_DATABASE_URL.
 package main
 
 import (
@@ -149,10 +149,31 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-// reset empties the database. The function id makes readable keys for fill.
+// reset empties the database and leaves it as the administrator hands it over.
+// It returns a connection of the administrator. The function id makes readable
+// keys for fill.
 func reset(t *testing.T) *pgx.Conn {
 	t.Helper()
-	config, err := pgx.ParseConfig(os.Getenv("DATABASE_URL"))
+	conn := connect(t, "ADMIN_DATABASE_URL")
+	exec1(t, conn, `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;
+		CREATE FUNCTION id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE
+			RETURN lpad(n::text, 32, '0')::uuid;`)
+	setUpRoles(t)
+	return conn
+}
+
+// setUpRoles runs the script of the administrator, which creates the extension too.
+func setUpRoles(t *testing.T) {
+	t.Helper()
+	if out, err := exec.Command("sh", "-c", os.Getenv("SET_UP_ROLES")).CombinedOutput(); err != nil {
+		t.Fatalf("roles.sh: %v\n%s", err, out)
+	}
+}
+
+// connect uses the address in a variable of dev/schema/database-urls.sh.
+func connect(t *testing.T, variable string) *pgx.Conn {
+	t.Helper()
+	config, err := pgx.ParseConfig(os.Getenv(variable))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,9 +184,6 @@ func reset(t *testing.T) *pgx.Conn {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	exec1(t, conn, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;
-		CREATE FUNCTION id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE
-			RETURN lpad(n::text, 32, '0')::uuid;`)
 	return conn
 }
 
@@ -176,10 +194,16 @@ func exec1(t *testing.T, conn *pgx.Conn, sql string) {
 	}
 }
 
+// goose runs the migrations with their own role, which is not a superuser.
 func goose(t *testing.T, args ...string) {
 	t.Helper()
+	gooseAs(t, "MIGRATE_DATABASE_URL", args...)
+}
+
+func gooseAs(t *testing.T, variable string, args ...string) {
+	t.Helper()
 	cmd := exec.Command(os.Getenv("GOOSE"), args...)
-	cmd.Env = append(os.Environ(), "GOOSE_DRIVER=postgres", "GOOSE_DBSTRING="+os.Getenv("DATABASE_URL"),
+	cmd.Env = append(os.Environ(), "GOOSE_DRIVER=postgres", "GOOSE_DBSTRING="+os.Getenv(variable),
 		"GOOSE_MIGRATION_DIR=../../db/migrations")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("goose %s: %v\n%s", strings.Join(args, " "), err, out)
