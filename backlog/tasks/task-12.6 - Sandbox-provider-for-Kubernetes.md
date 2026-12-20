@@ -1,11 +1,11 @@
 ---
 id: TASK-12.6
 title: Sandbox provider for Kubernetes
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T16:44:00Z'
+updated_date: '2026-12-20T18:28:00Z'
 labels:
   - phase-1
   - sandbox
@@ -63,4 +63,12 @@ Open: the full flow of TASK-12.10 on kind, after its merge. It finds snapshots t
 Progress, 2026-12-20, after the merge of TASK-12.10 [Fixed bug-fix flow]: make kind-e2e passes with the whole flow. TestFlow deletes the pod of the agent while it works; the first implement step fails, a second one succeeds, the gates pass and the change is in staging. In a cluster, environment.Registry finds snapshots by tag in an image registry; make kind-snapshots puts them in that of kind. The worker has an image of its own with git (stage worker of deploy/Dockerfile, value orchestratorWorker.image).
 
 Open: the final make check after the merge of TASK-5 [Database roles and audit log]. Not built: a login to the registry, and a job that pushes snapshots for a real cluster.
+
+Final checks, 2026-12-20, on d7e783a with TASK-5 [Database roles and audit log] merged: make check passed (dev-e2e, kind-e2e with protected paths, scan, sandbox-test, bugfix-test, gates-test, environment-test; kind-sandbox-test had passed on d6476fa and nothing for it changed). make sandbox-test also passed with SANDBOX_RUNTIME=runsc and SANDBOX_PROXY=1.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Sandboxes can run as pods: internal/sandbox/kubernetes passes the same contract as Docker, sandbox-launcher does what a pod spec cannot say, and the chart tada-sandboxes holds the namespace, the rights of the worker, the Cilium policies and an admission policy. In a cluster the worker finds snapshots in an image registry, and has an image of its own with git. make kind-e2e leads a work item to staging with OpenHands, the fake model and the gates in pods, also when the pod of the agent is deleted while it works. Docker stays the default and the pilot does not change. Not shown: a pod under gVisor (docs/dev-parity.md). Not built: a job that pushes snapshots for a real cluster, and a login to its registry.
+<!-- SECTION:FINAL_SUMMARY:END -->
