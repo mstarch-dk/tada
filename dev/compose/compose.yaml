@@ -13,7 +13,7 @@ x-healthcheck: &healthcheck
   start_interval: 1s
 
 x-forgejo: &forgejo
-  image: codeberg.org/forgejo/forgejo:15.0.14-rootless # 15 is the LTS release
+  image: codeberg.org/forgejo/forgejo:15.0.14-rootless@sha256:76676e68161612c8e55fea0e85a6e7977ffd8896b997702e48b523f7a0eb4c51 # 15 is the LTS release
   profiles: [core]
   depends_on:
     postgres:
@@ -51,7 +51,7 @@ x-service: &service
 
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg18-trixie
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     profiles: [core]
     # Temporal and both Forgejos share this server; the default is 100.
     command: ["postgres", "-c", "max_connections=200"]
@@ -70,7 +70,7 @@ services:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tada", "-d", "tada"]
 
   temporal-schema: # one-shot
-    image: temporalio/admin-tools:1.32.3
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
     profiles: [core]
     depends_on:
       postgres:
@@ -86,7 +86,7 @@ services:
     command: ["sh", "/init.sh"]
 
   temporal:
-    image: temporalio/server:1.32.3 # keep equal to the admin-tools version
+    image: temporalio/server:1.32.3@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3 # keep equal to the admin-tools version
     profiles: [core]
     depends_on:
       temporal-schema:
@@ -108,7 +108,7 @@ services:
       test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
 
   temporal-namespace: # one-shot
-    image: temporalio/admin-tools:1.32.3
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
     profiles: [core]
     depends_on:
       temporal:
@@ -120,7 +120,7 @@ services:
     command: ["sh", "/init.sh"]
 
   temporal-ui:
-    image: temporalio/ui:2.61.0
+    image: temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
     profiles: [core]
     depends_on:
       temporal-namespace:
@@ -172,7 +172,7 @@ services:
   # MinIO no longer publishes images or maintains its community edition. This is
   # a maintained fork of it.
   minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     profiles: [core]
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -196,7 +196,7 @@ services:
   # Packages for sandboxes, fetched on demand from fixed registries. No port on
   # the host: a sandbox reaches it through its forwarder. `make mirror-test`.
   package-mirror:
-    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
     profiles: [core]
     read_only: true
     cap_drop: [ALL]
@@ -291,7 +291,7 @@ services:
   # Telemetry, profile obs: tada's services send OTLP to the collector, which
   # passes traces to Tempo, metrics to Prometheus and logs to Loki.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.167.0
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
     profiles: [obs]
     depends_on:
       tempo:
@@ -309,7 +309,7 @@ services:
     # No healthcheck of its own: see grafana.
 
   tempo:
-    image: grafana/tempo:3.1.2
+    image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
     profiles: [obs]
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:
@@ -320,7 +320,7 @@ services:
       test: ["CMD", "/tempo", "-health"]
 
   prometheus:
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     profiles: [obs]
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
@@ -336,7 +336,7 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
 
   loki:
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     profiles: [obs]
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
@@ -347,7 +347,7 @@ services:
     # No healthcheck of its own: see grafana.
 
   grafana:
-    image: grafana/grafana:13.3.3
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     profiles: [obs]
     depends_on:
       otel-collector:

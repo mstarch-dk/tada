@@ -4,8 +4,7 @@
 # Usage: dev/diagrams-check.sh [directory]   (normally run as: make diagrams-check)
 set -euo pipefail
 
-# minlag/mermaid-cli 12.0.1
-IMAGE=minlag/mermaid-cli@sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10
+IMAGE=minlag/mermaid-cli:12.0.1@sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10
 
 if [[ -n ${1:-} ]]; then
   mkdir -p "$1"

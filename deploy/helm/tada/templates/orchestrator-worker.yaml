@@ -19,7 +19,7 @@ spec:
         # No readiness probe: nothing connects to it, and work waits in Temporal
         # until it polls.
         - name: orchestrator-worker
-          image: {{ .Values.image }}
+          image: {{ include "tada.image" . }}
           command: [orchestrator-worker]
           env:
             - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}

@@ -18,6 +18,7 @@ Local development environment (plan v3 section 15):
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: scripts for the mode `fake` of `model-gateway`, and later other test doubles; see [fakes/README.md](fakes/README.md).
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
+- `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
 
 `new-adr.sh` is the script behind `make adr`.
 

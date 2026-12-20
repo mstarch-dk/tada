@@ -8,6 +8,7 @@ dev/.run-token/
 # Build output
 /bin/
 /.tools/
+/sbom/
 /tada
 /dist/
 coverage.out

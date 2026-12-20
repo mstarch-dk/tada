@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 source ./lib.sh
 
 CILIUM_VERSION=1.20.6
-REGISTRY_IMAGE=registry:3.1.4
+REGISTRY_IMAGE=registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
 TIMEOUT=300s # per step that waits
 
 if cluster_exists; then

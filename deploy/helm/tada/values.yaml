@@ -1,7 +1,8 @@
 # Defaults for every environment. What differs is in ../values-<environment>.yaml.
 
-# Holds all services. Set it at install time; there is no published image yet.
-image: localhost:5001/tada:dev
+# Holds all services. Set it at install time, with its digest; the chart refuses
+# an image without one. There is no published image yet.
+image: ""
 
 temporal:
   address: temporal:7233

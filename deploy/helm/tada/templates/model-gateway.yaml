@@ -15,7 +15,7 @@ spec:
       terminationGracePeriodSeconds: 310 # calls that are under way have to be paid for
       containers:
         - name: model-gateway
-          image: {{ .Values.image }}
+          image: {{ include "tada.image" . }}
           command: [model-gateway]
           env:
             - name: POSTGRES_PASSWORD
