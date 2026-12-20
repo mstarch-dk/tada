@@ -101,7 +101,7 @@ func TestObjectStorageRights(t *testing.T) {
 
 	// The local passwords, equal in compose.yaml and values-kind.yaml.
 	for service, allowed := range map[string]map[string]bool{
-		"orchestrator-worker": {"write " + hello.Bucket: true},
+		"orchestrator-worker": {"write " + hello.Bucket: true, "read " + hello.Bucket: true},
 		"model-gateway":       {"write " + modelgateway.Bucket: true, "read " + modelgateway.Bucket: true},
 	} {
 		objects := storage(service, service+"-minio")

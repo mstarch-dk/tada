@@ -61,7 +61,7 @@ No two services share one, except for the role in Postgres (TASK-5).
 | Service | Temporal | Object storage | Forgejo, staging |
 | --- | --- | --- | --- |
 | `api` | certificate `api` | – | – |
-| `orchestrator-worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: write to `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
+| `orchestrator-worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 
 The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can list or delete. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
