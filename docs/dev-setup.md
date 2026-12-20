@@ -223,6 +223,8 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
+Before a push, `make check` runs them when your branch affects them; see [CI](../README.md#ci). `PROTECTED_PATHS=no` or `TESTS=no` leaves out a part.
+
 The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
