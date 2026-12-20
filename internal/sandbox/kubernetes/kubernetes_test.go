@@ -238,7 +238,11 @@ func TestAdmission(t *testing.T) {
 		"starts again":          func(pod, _ object) { pod["restartPolicy"] = "Always" },
 		"no seccomp":            func(pod, _ object) { delete(pod["securityContext"].(object), "seccompProfile") },
 		"no limits":             func(_, container object) { delete(container, "resources") },
-		"privileged":            security("privileged", true),
+		"privileged": func(_, container object) {
+			context := container["securityContext"].(object)
+			context["privileged"] = true
+			delete(context, "allowPrivilegeEscalation") // the API finds the two together invalid
+		},
 		"root":                  security("runAsUser", 0),
 		"perhaps root":          security("runAsNonRoot", false),
 		"new privileges":        security("allowPrivilegeEscalation", true),

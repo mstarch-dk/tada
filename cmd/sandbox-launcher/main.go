@@ -161,7 +161,14 @@ func checkMounts(allowed string) error {
 	if err != nil {
 		return err
 	}
-	if unknown := unknownMounts(string(info), strings.Split(allowed, ",")); len(unknown) > 0 {
+	dirs := strings.Split(allowed, ",")
+	for i, dir := range dirs {
+		// The kernel names the place itself: /run/x for /var/run/x.
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dirs[i] = real
+		}
+	}
+	if unknown := unknownMounts(string(info), dirs); len(unknown) > 0 {
 		return fmt.Errorf("the image declares volumes; make them writable directories with a size: %s", strings.Join(unknown, " "))
 	}
 	return nil
@@ -169,11 +176,17 @@ func checkMounts(allowed string) error {
 
 func unknownMounts(info string, allowed []string) (unknown []string) {
 	// What every container has. The user cannot write to the files in /etc.
-	allowed = append([]string{"/", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev", "/proc", "/sys"}, allowed...)
+	always := []string{"/", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev", "/proc", "/sys"}
+	seen := map[string]bool{}
 	for line := range strings.Lines(info) {
 		fields := strings.Fields(line)
-		if len(fields) < 5 || slices.Contains(allowed, fields[4]) ||
+		if len(fields) < 5 || slices.Contains(always, fields[4]) ||
 			strings.HasPrefix(fields[4], "/dev/") || strings.HasPrefix(fields[4], "/proc/") || strings.HasPrefix(fields[4], "/sys/") {
+			continue
+		}
+		// A second one at the same place is a volume that a link hid.
+		if slices.Contains(allowed, fields[4]) && !seen[fields[4]] {
+			seen[fields[4]] = true
 			continue
 		}
 		unknown = append(unknown, fields[4])

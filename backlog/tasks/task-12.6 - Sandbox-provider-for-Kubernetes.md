@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T15:13:00Z'
+updated_date: '2026-12-20T15:55:00Z'
 labels:
   - phase-1
   - sandbox
@@ -51,4 +51,8 @@ The pilot uses Docker, so this is not needed for the first pull request. It keep
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.5: run sandboxtest.Run (internal/sandbox/sandboxtest) against the Kubernetes provider; it names nothing of Docker. Then set SANDBOX_NETWORK or an equal setting in dev/kind/e2e.sh, where TestSandboxNetwork is skipped now.
+
+Progress, 2026-12-20, branch claude/task-12-6-k8s-sandbox-a18080 (not pushed): the provider, the launcher, the chart tada-sandboxes and the docs are done. The same contract passed with Docker (make sandbox-test) and in kind (make kind-sandbox-test), including a sandbox that disappears. make kind-e2e passed: TestSandboxNetwork and TestSweep run there with Cilium.
+
+Open: the full flow of TASK-12.10 on kind, after its merge. It finds snapshots through the Docker daemon (environment.Images: Latest and Open); a cluster has none, so they must come from a registry. TestFlow expects no sandboxes in kind and must change. Conflicts to expect: Makefile, cmd/orchestrator-worker/main.go, dev/e2e/run.sh. Nothing has run under gVisor in a pod yet.
 <!-- SECTION:NOTES:END -->

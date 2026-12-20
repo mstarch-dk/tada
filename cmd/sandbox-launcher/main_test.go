@@ -19,4 +19,6 @@ func TestUnknownMounts(t *testing.T) {
 `
 	require.Equal(t, []string{"/var/lib/postgresql"}, unknownMounts(info, []string{"/work"}))
 	require.Empty(t, unknownMounts(info, []string{"/work", "/var/lib/postgresql"}))
+	const twice = info + "3091 3072 8:48 /volumes/2 /work rw,relatime - ext4 /dev/sdd rw\n"
+	require.Equal(t, []string{"/work"}, unknownMounts(twice, []string{"/work", "/var/lib/postgresql"}))
 }
