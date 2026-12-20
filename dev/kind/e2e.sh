@@ -7,12 +7,13 @@ source ./lib.sh
 source ./forward.sh
 
 api=$(forward api 8080)
+gateway=$(forward model-gateway 8080)
 postgres=$(forward postgres 5432)
 minio=$(forward minio 9000)
 forgejo=$(forward forgejo 3000)
 standin=$(forward github-standin 3000)
 
-API_URL=http://localhost:$api S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
+API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
   DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
   FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE ../e2e/run.sh
 

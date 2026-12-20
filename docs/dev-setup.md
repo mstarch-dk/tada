@@ -11,7 +11,7 @@ Linux on x86-64, either directly or in WSL2 on Windows. The steps were tested on
 | Docker Engine with the Compose plugin | everything | Engine 25, Compose 2.30 or newer |
 | Go | everything | 1.27 or newer; from 1.21, Go downloads the version in `go.mod` by itself |
 | `git`, `make`, `curl`, `jq` | everything | any |
-| `openssl` | the tools for kind, `make dev-obs-smoke` | any |
+| `openssl` | tada's own services, the tools for kind, `make dev-obs-smoke` | any |
 
 `make` installs all other tools at the versions pinned in `tools.mk` into `.tools/`, the first time a target needs them. That needs an internet connection, as does the first start of the stack.
 
@@ -151,7 +151,7 @@ It shows that the token of `tada-agent` can push ordinary files to the branch of
 
 ### Hot reload
 
-`make dev-app-up` runs tada's own services, `api` on <http://localhost:8080> and `orchestrator-worker`, with hot reload. It starts core if needed, seeds the Forgejos and applies the migrations first. A small sample service shows how hot reload works:
+`make dev-app-up` runs tada's own services, `api` on <http://localhost:8080>, `model-gateway` on <http://localhost:8081> and `orchestrator-worker`, with hot reload. It starts core if needed, seeds the Forgejos and applies the migrations first. A small sample service shows how hot reload works:
 
 ```bash
 make dev-sample  # run it and follow its log; Ctrl-C stops it
@@ -161,6 +161,16 @@ It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`
 
 air only watches the directories listed in `dev/live/air.toml`.
 
+### Keys for model providers
+
+The local stack has none, so `model-gateway` refuses every call. The tests do not need any. To call real models, which costs money, put `<provider>.key` files in a directory outside the repository that only you can read, and name it when starting the services:
+
+```bash
+TADA_PROVIDER_KEYS="$HOME/.config/tada/provider-keys" make dev-app-up
+```
+
+In the cluster, they are the Secret `model-provider-keys` with the same file names. Use keys made for tada, with a spending limit at the provider ([ADR-0004](adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md#credentials)).
+
 ### End-to-end test
 
 ```bash
@@ -168,7 +178,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and records it; it reaches no provider.
 
 `make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 

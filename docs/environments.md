@@ -17,6 +17,8 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `forgejo.persistence.*` | Docker volume | as for Postgres | as for Postgres | as for Postgres |
 | `github-standin.enabled` | always runs, port 3001 | `true`, port 3000 of its own Service | `false`: GitHub | `false`: GitHub |
 | `image` (chart `tada`) | built by air from the source | built and pushed by `make kind-app` | to be decided | to be decided |
+| `modelGateway.providerKeysSecret` | `TADA_PROVIDER_KEYS`, a directory; none by default | Secret `model-provider-keys`; none by default | the Secret, with keys of this environment | as staging |
+| `modelGateway.runTokenKeysConfigMap` | `dev/.run-token/public.pem` | made from the same file by `make kind-app` | ConfigMap with the public key of `orchestrator-worker` | as staging |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
 
 Kind's local disk does not enforce the volume sizes.
