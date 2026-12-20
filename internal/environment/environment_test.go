@@ -172,8 +172,13 @@ func TestCachesAreReadOnly(t *testing.T) {
 	require.True(t, succeeds(t, first, "chmod -R u+w ~/go && echo 'func init() { panic(1) }' >>"+module+" && touch ~/marker "+Workspace+"/marker"))
 	require.True(t, succeeds(t, first, "! go test ./..."), "the attack must work in its own run, or this proves nothing")
 
+	// A worker that restarts prepares again, and the run keeps its changes.
+	require.NoError(t, Prepare(t.Context(), provider, "first", snapshot))
+	require.True(t, succeeds(t, first, "grep 'panic(1)' "+module+" && test -e ~/marker"))
+
 	second := start(t, provider, "second", snapshot, source, false)
 	require.True(t, succeeds(t, second, intact))
+	require.True(t, succeeds(t, second, "HOME=/tmp/agent go build ./..."), "an agent has another home directory")
 	require.True(t, succeeds(t, second, "! test -e ~/marker && ! test -e "+Workspace+"/marker && go mod verify"))
 	_, outcomes, err := second.Test(t.Context(), spec.Tests[0])
 	require.NoError(t, err)

@@ -56,7 +56,9 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 - **`Install` is needed only when a change adds a package.** Without the right to pull it then fails.
 - **Keep the variables of `Sandbox`,** also those about the mirror: without them uv does not find what it has in its cache.
 - **`Latest` ignores snapshots of older commits,** such as for an evaluation. Open those by their image.
-- **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`.
+- **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`. With `git clean -ffd` they stay only if `.gitignore` names them, so the directories under `keep` must be there.
+- **`Prepare` can be called again;** it then changes nothing.
+- **`env-builder` needs Docker itself,** to build images. So it cannot run in a worker that reaches Docker through a proxy without that right. Its sandboxes have a namespace of their own (`SANDBOX_NAMESPACE`, by default `env-builder`).
 - **Every file in a sandbox is in memory.** A run needs up to the sum of `memory_mb`, `disk_mb` and 1 GB for `/tmp`, and as much as its services.
 - **A worker that imports this package** needs `definitions/`, `images/` and `deploy/package-mirror/` in `deploy/Dockerfile` and its `.dockerignore`.
 

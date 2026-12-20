@@ -24,9 +24,15 @@ const (
 // gives the run its own copy of the dependencies and waits for the services.
 // The checkout is still missing. The copy in the image stays as it is, because
 // nothing can write there.
+//
+// A second call changes nothing, because a worker that restarts can make it
+// while an agent already works on its copy.
 func Prepare(ctx context.Context, provider sandbox.Provider, id string, snapshot Snapshot) error {
 	e := &Environment{provider: provider, id: id, snapshot: snapshot}
-	if err := e.shell(ctx, nil, nil, "mkdir -p "+Checkout+" "+results+" && tar -C "+Workspace+" -xf "+dependencies); err != nil {
+	const marker = Workspace + "/.prepared"
+	unpack := "if test -e " + marker + "; then exit 0; fi; mkdir -p " + Checkout + " " + results +
+		"; tar -C " + Workspace + " -xf " + dependencies + "; touch " + marker
+	if err := e.shell(ctx, nil, nil, unpack); err != nil {
 		return fmt.Errorf("unpack the dependencies: %w", err)
 	}
 	for _, service := range snapshot.Specification.Services {

@@ -53,7 +53,12 @@ func (s Snapshot) SHA256() string { return strings.TrimPrefix(s.Image, "sha256:"
 // make ready. The caller can add services, variables and another command.
 // Without pull, package managers are told not to look for the mirror.
 func (s Snapshot) Sandbox(lifetime time.Duration, pull bool) sandbox.Spec {
-	env := map[string]string{"HOME": home}
+	// The caches are named, because an agent has another home directory. These
+	// are the places that the tools choose by themselves with this one.
+	env := map[string]string{
+		"HOME": home, "GOPATH": home + "/go", "GOCACHE": home + "/.cache/go-build", "GOLANGCI_LINT_CACHE": home + "/.cache/golangci-lint",
+		"UV_CACHE_DIR": home + "/.cache/uv", "npm_config_cache": home + "/.npm", "npm_config_store_dir": home + "/.local/share/pnpm/store",
+	}
 	for line := range strings.Lines(packagemirror.ClientEnv) {
 		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && !strings.HasPrefix(name, "#") {
 			env[name] = value

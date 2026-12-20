@@ -6,6 +6,4 @@ FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b78
 RUN apt-get update && apt-get install --yes --no-install-recommends tini && rm -rf /var/lib/apt/lists/* \
   && useradd --uid 10001 --no-create-home --home-dir /workspace/home tada
 COPY --from=lint /usr/bin/golangci-lint /usr/local/bin/golangci-lint
-# The base image sets /go, which a run cannot write to.
-ENV GOPATH=/workspace/home/go
 USER 10001:10001
