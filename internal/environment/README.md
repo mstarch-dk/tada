@@ -89,12 +89,14 @@ It is the library `libfaketime`, which shifts the answers of the C library. **It
 
 | Verdict | Meaning |
 | --- | --- |
-| **ready** | Everything passes in every round |
+| **ready** | Everything passes in every round. With one round, flaky tests are not known |
 | **ready, with known failures** | It builds, but the named tests fail or are flaky. A gate must not blame a change for them |
 | **not ready** | It does not build, the linter fails, or no test passes |
 | **blocked** | CI can reach a secret, or the git history has one. No run may start |
 
 - Each round is a new sandbox without package sources. That shows that the snapshot is complete.
+- `rounds` in the specification says how many. Two or more are needed to see flaky tests.
+- **The tests of market-radar are heavy, up to 15 minutes for one round, so they run once.** Do not raise its `rounds` or repeat its report; the fixtures are there to test tada itself.
 - `TADA_ROUND` has the number of the round. The fixtures use it for their seeded flaky test.
 - **Secrets of CI** are those that a workflow names, and those that GitHub lists for the repository, its organisation and its environments. Only names are read. Without an answer from GitHub there is no report. `id-token: write` counts as a secret, because other services accept it as a login.
 - **Secrets in the history** are found by gitleaks. Exceptions that the repository makes for itself do not count.

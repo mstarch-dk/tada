@@ -58,19 +58,15 @@ type Measured struct {
 type Assessment struct {
 	Provider sandbox.Provider
 	Runtime  string
-	Rounds   int
 	GitHub   GitHub // not needed for a fixture
 	Gitleaks string // the command
 }
 
-// Assess runs everything several times on the commit of a snapshot, each time
+// Assess runs everything, in as many rounds as the specification says, on the commit of a snapshot, each time
 // in a new environment that cannot get packages. TADA_ROUND has the number of
 // the round, with which a test can show that it is flaky.
 func (a Assessment) Assess(ctx context.Context, snapshot Snapshot, source *Source) (Report, error) {
-	report := Report{Snapshot: snapshot, Made: time.Now().UTC(), Runtime: a.Runtime, Rounds: a.Rounds, Tests: map[string][]Outcome{}}
-	if a.Rounds < 2 {
-		return Report{}, errors.New("flaky tests show only in two or more rounds")
-	}
+	report := Report{Snapshot: snapshot, Made: time.Now().UTC(), Runtime: a.Runtime, Rounds: snapshot.Specification.Rounds, Tests: map[string][]Outcome{}}
 	// What is quick, and can block, comes first.
 	var err error
 	if report.CI, err = scanCI(ctx, source, snapshot.Commit); err != nil {
@@ -99,7 +95,7 @@ func (a Assessment) Assess(ctx context.Context, snapshot Snapshot, source *Sourc
 	for _, tests := range snapshot.Specification.Tests {
 		report.Commands = append(report.Commands, Measured{Kind: "test", Command: tests.Run})
 	}
-	for round := range a.Rounds {
+	for round := range report.Rounds {
 		if err := a.round(ctx, &report, source, round); err != nil {
 			return Report{}, fmt.Errorf("round %d: %w", round, err)
 		}
@@ -133,7 +129,7 @@ func (a Assessment) round(ctx context.Context, report *Report, source *Source, r
 			tests++
 			for name, outcome := range outcomes {
 				if report.Tests[name] == nil {
-					report.Tests[name] = make([]Outcome, a.Rounds)
+					report.Tests[name] = make([]Outcome, report.Rounds)
 				}
 				report.Tests[name][round] = outcome
 			}
@@ -218,7 +214,7 @@ func (r Report) Markdown() string {
 	line("| Repository | %s |", code(spec.Repository))
 	line("| Commit | %s of %s |", code(r.Snapshot.Commit), r.Snapshot.Day)
 	line("| Snapshot | %s |", code(r.Snapshot.Image))
-	line("| Measured | %s, %d rounds, each in a new sandbox without package sources, %s |", r.Made.Format(time.DateOnly), r.Rounds, code(r.Runtime))
+	line("| Measured | %s, rounds: %d, each in a new sandbox without package sources, %s |", r.Made.Format(time.DateOnly), r.Rounds, code(r.Runtime))
 	line("| Limits | %g CPUs, %d MB for processes, %d MB for files |", spec.Limits.CPU, spec.Limits.MemoryMB, spec.Limits.DiskMB)
 	line("| Date | %s |", map[bool]string{true: "the real one", false: code(spec.Date)}[spec.Date == "real"])
 	line("| `AGENTS.md` | %s |", map[bool]string{true: "Yes", false: "**Missing**"}[r.AgentsMD])
@@ -238,7 +234,11 @@ func (r Report) Markdown() string {
 	line("%d tests, of which %d were skipped in the first round.", len(r.Tests), len(skipped))
 	line("")
 	r.list(line, "Fail in every round", r.Failing(), true)
-	r.list(line, "Flaky", r.Flaky(), true)
+	if r.Rounds > 1 {
+		r.list(line, "Flaky", r.Flaky(), true)
+	} else {
+		line("- **Flaky:** not judged, because everything ran once")
+	}
 	line("")
 	line("## Secrets that CI can reach")
 	if !r.CI.HostAsked {

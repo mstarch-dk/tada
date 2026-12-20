@@ -38,6 +38,7 @@ lint: [c]
 tests: [{run: d >$RESULTS, results: go}]
 services: [{name: db, image: "postgres:18@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5", port: 5432, user: 70, limits: {cpu: 1, memory_mb: 64, processes: 10}}]
 limits: {cpu: 1, memory_mb: 64, processes: 10, disk_mb: 10}
+rounds: 1
 timeout_minutes: 1
 `
 
@@ -58,6 +59,7 @@ func TestRefusedSpecifications(t *testing.T) {
 		"service without digest": {"@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5", ""},
 		"service as root":        {"user: 70", "user: 0"},
 		"no limit on disk":       {", disk_mb: 10", ""},
+		"no rounds":              {"rounds: 1", ""},
 		"no timeout":             {"timeout_minutes: 1", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

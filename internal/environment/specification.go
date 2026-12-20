@@ -50,6 +50,9 @@ type Specification struct {
 
 	Services []Service `yaml:"services" json:"services,omitempty"`
 	Limits   Limits    `yaml:"limits" json:"limits"`
+	// Rounds is how often a report runs everything. Flaky tests show only in two
+	// or more; heavy tests should run once.
+	Rounds int `yaml:"rounds" json:"rounds"`
 	// TimeoutMinutes is the limit for each command.
 	TimeoutMinutes int `yaml:"timeout_minutes" json:"timeout_minutes"`
 }
@@ -164,6 +167,9 @@ func (s Specification) check() error {
 		if service.Port < 1 || service.Port > 65535 || service.Limits.DiskMB != 0 {
 			return fmt.Errorf("service %s: a port is required, and its disk space is in writable", service.Name)
 		}
+	}
+	if s.Rounds < 1 {
+		return errors.New("rounds is required")
 	}
 	if s.Limits.DiskMB < 1 || s.TimeoutMinutes < 1 {
 		return errors.New("disk_mb and timeout_minutes are required")

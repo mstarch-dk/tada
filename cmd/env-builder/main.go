@@ -41,7 +41,6 @@ func run(ctx context.Context, args []string) (err error) {
 	flags := flag.NewFlagSet("env-builder", flag.ContinueOnError)
 	commit := flags.String("commit", "", "a commit on the default branch; empty for its tip")
 	fixtures := flags.String("fixtures", "", "directory made by dev/fixtures/build.sh, for a fixture")
-	rounds := flags.Int("rounds", 4, "how often the report runs everything")
 	out := flags.String("out", "", "file for the report; empty for the standard output")
 	gitleaks := flags.String("gitleaks", "gitleaks", "the command gitleaks, for the report")
 	agent := flags.String("agent", "", "name and tag of the image of the agent, to put /opt/tada in the snapshot; empty for none")
@@ -111,7 +110,7 @@ func run(ctx context.Context, args []string) (err error) {
 	}
 
 	assessment := environment.Assessment{
-		Provider: provider, Runtime: runtime, Rounds: *rounds, Gitleaks: *gitleaks,
+		Provider: provider, Runtime: runtime, Gitleaks: *gitleaks,
 		GitHub: environment.GitHub{Token: os.Getenv("GITHUB_TOKEN")},
 	}
 	report, err := assessment.Assess(ctx, snapshot, source)

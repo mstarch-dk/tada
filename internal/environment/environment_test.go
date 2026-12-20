@@ -232,7 +232,7 @@ func TestReadiness(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "go-stockroom")
 	snapshot := build(t, provider, spec, source, "")
-	assessment := Assessment{Provider: provider, Runtime: "test", Rounds: 4, Gitleaks: os.Getenv("GITLEAKS")}
+	assessment := Assessment{Provider: provider, Runtime: "test", Gitleaks: os.Getenv("GITLEAKS")}
 	report, err := assessment.Assess(t.Context(), snapshot, source)
 	require.NoError(t, err)
 	require.Equal(t, []string{"example.com/stockroom/internal/supplier.TestFetchFromBusySupplier"}, report.Flaky())

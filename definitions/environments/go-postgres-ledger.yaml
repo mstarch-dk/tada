@@ -22,4 +22,5 @@ services:
     writable: {/var/lib/postgresql: 300, /var/run/postgresql: 1}
     limits: {cpu: 1, memory_mb: 256, processes: 200}
 limits: {cpu: 2, memory_mb: 2048, processes: 1024, disk_mb: 1024}
+rounds: 4
 timeout_minutes: 5
