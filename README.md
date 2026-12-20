@@ -70,7 +70,8 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | Check | Fails when |
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
-| `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing |
+| `make migrations-test` | a migration does not run up and down on an empty and a filled database, a rule of the schema is missing, or a role of the database may do more or less than it should |
+| `make audit-test` | the copy of the audit log misses an event, can be deleted, or does not show that the database was changed. Needs Docker |
 | `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |

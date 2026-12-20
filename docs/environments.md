@@ -9,6 +9,7 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | Helm key | Compose | kind | Staging | Prod |
 | --- | --- | --- | --- | --- |
 | `devSecrets` | passwords in `compose.yaml` and `init/postgres.sql` | same passwords, in the values file | unset; Secrets are created beforehand | as staging |
+| `postgres-credentials` (Secret) | passwords in `compose.yaml` | same passwords, in the values file | a key for each role, see [below](#roles-in-postgres) | as staging |
 | `postgres.databases` | includes `github_standin` | includes `github_standin` | without it | as staging |
 | `postgres.persistence.size` | Docker volume, no limit | 2Gi | 50Gi | 50Gi |
 | `postgres.persistence.storageClassName` | not applicable | cluster default (local disk) | `hcloud-volumes` | `hcloud-volumes` |
@@ -31,7 +32,7 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `temporal.certificateSecretPrefix` (both charts) | `dev/.temporal-tls/`, made by `make dev-up` | made from the same files by `make kind-deps` | Secrets from `deploy/temporal-certs.sh`; [how to change them](runbooks/change-temporal-certificates.md) | as staging |
 | `objectStorage.secretPrefix`, `minio.userSecretPrefix` | a user for each service, in `compose.yaml` | same users, in the values file | a Secret for each service, see below | as staging |
 | `network.connections` | not enforced | the default | also `api` to `dex` | as staging |
-| `network.outside` | not enforced | `model-gateway`, the default | also `orchestrator-worker`, for the object storage, and `dex`, for GitHub | as staging |
+| `network.outside` | not enforced | `model-gateway`, the default | also `orchestrator-worker` and `audit-copier`, for the object storage, and `dex`, for GitHub | as staging |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
 
 Kind's local disk does not enforce the volume sizes.
@@ -39,7 +40,7 @@ Kind's local disk does not enforce the volume sizes.
 ## Differences that are not a key
 
 - **Addresses.** In compose, services are published on `localhost`; see [dev-setup.md](dev-setup.md#run-the-local-stack). In a cluster they are reachable inside it only. Service names are the same in both.
-- **New databases.** Compose creates databases only on an empty volume. In a cluster, every install creates what is missing.
+- **New databases.** Compose creates databases only on an empty volume. In a cluster, every install creates what is missing. The roles of tada are set again at every start of compose and, in a cluster, by a job that runs when its script or settings changed.
 - **Telemetry.** Only compose has it, as the `obs` profile.
 
 ## The administrator for the users of runs
@@ -54,21 +55,48 @@ forgejo admin user create --admin --username tada-run-admin --email tada-run-adm
 forgejo admin user generate-access-token --username tada-run-admin --token-name tada --scopes write:admin,write:repository --raw
 ```
 
+## Roles in Postgres
+
+The database `tada` has four roles. Temporal and each Forgejo have their own role and database, which the first three below cannot connect to.
+
+| Role | Who uses it | What it may do |
+| --- | --- | --- |
+| `tada_service` | tada's services | Read and change rows. Only add to `events`, `approvals`, `gate_results` and `run_manifests`. No tables of its own |
+| `tada_audit` | `audit-copier` | Read `events` |
+| `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser |
+| `tada` | The script below, and the local tests. **No service** | The administrator of the server, a superuser |
+
+[roles.sh](../deploy/helm/tada-deps/charts/postgres/files/roles.sh) makes the first three and the extension `vector`, which only a superuser may create. The rights on tables are in [a migration](../db/migrations/README.md#rights); a later table gets those of `tada_service` by itself.
+
+| Environment | What runs the script | What migrates |
+| --- | --- | --- |
+| Compose | The container of Postgres, at every start | `make dev-app-up`, or `make migrate-up` |
+| kind | The job `postgres-databases`, with `make kind-deps` | `make kind-app`, from the host |
+| Staging and prod | The same job, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
+| A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_SERVICE_PASSWORD=… TADA_AUDIT_PASSWORD=… bash roles.sh` | As staging |
+
+**A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.
+
+How far the append-only rule can be trusted is in [check-audit-log.md](runbooks/check-audit-log.md#how-strong-this-is).
+
 ## Credentials of each service
 
-No two services share one, except for the role in Postgres (TASK-5).
+No two services share one, except for the role `tada_service` in Postgres.
 
-| Service | Temporal | Object storage | Forgejo, staging |
-| --- | --- | --- | --- |
-| `api` | certificate `api` | – | – |
-| `orchestrator-worker` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
-| `model-gateway` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
+| Service | Postgres | Temporal | Object storage | Forgejo, staging |
+| --- | --- | --- | --- | --- |
+| `api` | `tada_service` | certificate `api` | – | – |
+| `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
+| `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
+| `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
 
-The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can list or delete. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
+The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can delete, and only `audit-copier` can list. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
+
+**The bucket `audit-log` needs object lock,** which can only be switched on when a bucket is made, and a default retention. `audit-copier` refuses a bucket without them. MinIO gets the mode `governance` with 30 days, so that a local administrator can still clean up. In a hosted environment, use `compliance`, which nobody can undo, and the time that TASK-3 decides: until then a wrong or personal entry cannot be removed either.
 
 ## To decide before staging
 
 - How Dex is deployed: there is no chart for it yet. It needs a configuration as in [dev/auth/github.yaml](../dev/auth/github.yaml), with an OAuth app at GitHub of its own, its own address, and Postgres for its state.
-- The role `tada` is a superuser of Postgres in every environment, because the first migration creates the extension `vector`, which only a superuser may do. A hosted environment should create the extension separately and give tada an ordinary role.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
-- Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations. In kind, `make kind-app` does both from the host.
+- How long the copies of the audit log are kept, see above (TASK-3).
+- Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations with the role `tada_migrator`. In kind, `make kind-app` does both from the host.

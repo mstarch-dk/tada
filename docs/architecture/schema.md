@@ -71,7 +71,7 @@ erDiagram
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at |
 | `approvals` | A person's decision about one tree of a run | **id**, run_id → runs, tree_hash, decision, reason, is_exception, decided_by → people, decided_at |
 | `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at |
-| `events` | The audit log. Only appended to; TASK-5 makes the database enforce that | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id → work_items, run_id → runs, data |
+| `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id → work_items, run_id → runs, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 | `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at |

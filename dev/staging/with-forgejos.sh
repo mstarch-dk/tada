@@ -4,7 +4,7 @@
 # branch rules are the same. The local stack is not touched and does not have
 # to run.
 # Usage: dev/staging/with-forgejos.sh command...
-# Sets for the command: DATABASE_URL, and what `make dev-seed` writes.
+# Sets for the command: what dev/schema/database-urls.sh exports, and what `make dev-seed` writes.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -39,6 +39,7 @@ TADA_TEST_PROJECT=$project SEED_EXEC=$work/exec SEED_ENV_FILE=$work/env \
 set -a
 # shellcheck source=/dev/null
 source "$work/env"
-DATABASE_URL="postgres://tada:tada@$(stack port postgres 5432)/tada?sslmode=disable"
 set +a
+source dev/schema/database-urls.sh
+database_urls "$(stack port postgres 5432)"
 "$@"

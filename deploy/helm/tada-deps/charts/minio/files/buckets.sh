@@ -13,6 +13,12 @@ mc mb --ignore-existing \
 	local/artifacts \
 	local/snapshots
 
+# Copies of the audit log (threat T28). Nobody can change or delete an object
+# for 30 days, except the administrator with a special request. Object lock can
+# only be set when a bucket is made.
+mc mb --ignore-existing --with-lock local/audit-log
+mc retention set --default governance 30d local/audit-log >/dev/null
+
 # user <name> <secret key> <statements> : a user without a secret key is not made
 user() {
 	if [ -z "$2" ]; then return; fi
@@ -36,3 +42,5 @@ allow() {
 
 user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"
+# Without a right to delete, and to set a shorter time.
+user audit-copier "${AUDIT_COPIER_SECRET_KEY:-}" "$(allow audit-log PutObject GetObject GetObjectVersion), "'{"Effect": "Allow", "Action": ["s3:ListBucketVersions", "s3:GetBucketObjectLockConfiguration"], "Resource": ["arn:aws:s3:::audit-log"]}'

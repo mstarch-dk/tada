@@ -1,9 +1,11 @@
 ---
 id: TASK-5
 title: Least-privilege database role and tamper-resistant audit log
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-18T13:21:00Z'
+updated_date: '2026-12-20T15:11:00Z'
 labels:
   - security
 dependencies:
@@ -30,3 +32,15 @@ The role tada is a superuser of Postgres in every environment, because the first
 - [ ] #4 Audit entries are copied to storage where the services cannot change or delete them
 - [ ] #5 docs/environments.md describes the result and no longer lists it as undecided
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Script of the administrator, files/roles.sh in the Postgres chart and shared by compose, kind and a hosted environment: creates the extension vector and the roles tada_migrator (owns the database), tada_service and tada_audit, gives existing tables to tada_migrator, and closes every other database to them. Safe to repeat; runs at each start of compose, so existing volumes are updated without a reset.
+2. Migration 00008 (next free number after 12.10): rights of tada_service on all tables, also later ones by default; only INSERT and SELECT on events, approvals, gate_results and run_manifests; no say over id and time of an event. tada_audit may only read events.
+3. Use the roles in compose, the charts, dev/kind, the Makefile and the throwaway test stacks: migrations as tada_migrator, services and the tests of their code as tada_service.
+4. New service audit-copier with a role and a storage user of its own: copies events in order to the bucket audit-log with object lock; the command verify compares the copy with the database.
+5. Tests: rights, default rights on new tables, hosted case and an existing database (migrations-test); copier, late commits, changed rows and object lock (audit-test); rights of the running services (dev-e2e, kind-e2e).
+6. Documentation: environments, threat model, services, schema, dev-setup, ADR-0009, a runbook for the audit log with how strong the guarantee is.
+7. Wait for 12.10, merge main, renumber, make check, pull request.
+<!-- SECTION:PLAN:END -->

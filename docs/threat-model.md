@@ -381,7 +381,7 @@ Whoever may use Temporal can start workflows, send an approval signal and read t
   - Object storage has a user for each service, with rights on its own bucket. On staging, `orchestrator-worker` is the only service with Forgejo tokens.
 - **Remaining:**
   - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Only the check of an approval in Postgres (TASK-12.12) stops that.
-  - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres, a superuser, which can also read and change Temporal's own tables (TASK-5).
+  - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres. It is not a superuser and cannot connect to the databases of Temporal and Forgejo (TASK-5), but a flaw in one service reaches all of tada's own tables.
   - Connections to Postgres, MinIO and Forgejo are not encrypted.
 - **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`. *Later:* send an approval signal directly to Temporal: the run does not continue.
 
@@ -410,10 +410,14 @@ Someone with an account approves their own work, changes a definition, or uses t
 
 #### T28 Tampering with the audit log
 
-After an incident the log is wrong or incomplete. `events` is append-only by agreement only, and tada's database role is a superuser in every environment.
+After an incident the log is wrong or incomplete, because a compromised service or a person with access to the database changed it.
 
 - **Mitigation:** An ordinary role that may insert into audit tables but not change or delete rows; migrations use another role. Entries are copied regularly to object storage with a write-once setting and a separate credential. Actions that matter write their entry first, and do not happen when that fails.
-- **Test:** `UPDATE` and `DELETE` on `events` with tada's role fail. Stop the log and try to promote: refused.
+- **Built (TASK-5):**
+  - The services use the role `tada_service`. On `events`, `approvals`, `gate_results` and `run_manifests` it may only read and insert, and the database sets the time and number of an event.
+  - `audit-copier` copies `events` every 10 seconds to a bucket with object lock. Only this service has credentials for it, and these cannot delete either. Its command `verify` finds entries that differ from their copy.
+- **Remaining:** Whoever has the role for migrations, `tada_migrator`, can still change the log in the database. The copy shows that, except for entries that were not copied yet. A compromised service can add false entries and leave out its own. Nothing raises an alert when the copying stops. [Who can do what](runbooks/check-audit-log.md#how-strong-this-is).
+- **Test:** `UPDATE`, `DELETE` and `TRUNCATE` with the role of the services fail: `make migrations-test`, and in the running environment `make dev-e2e` and `make kind-e2e`. A copy cannot be deleted, and changed rows are found: `make audit-test`. *Later:* stop the log and try to promote: refused.
 
 #### T29 Exhausted budget, compute or reviewers
 
@@ -521,7 +525,7 @@ Everything that is undecided, with the task that settles it.
 | O2 | **Decided 2026-12-20** in [ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md): fixed public registries, on demand, for runs whose starter has the right. Approval only at promotion until the dependency gate exists. The option per run is built and off by default; the right per role is still to be built | Phase 1 | TASK-2, TASK-12.5 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | **Decided 2026-12-20:** client certificates for Temporal, own credentials for each service, and network policies that deny by default, see [T24](#t24-misuse-of-internal-services). Built and tested locally; still to be applied on the pilot servers | Phase 1 | TASK-4, TASK-12.15 |
-| O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
+| O5 | **Done 2026-12-20:** separate database roles for services and migrations, append-only tables, and a write-once copy of the audit log, see [T28](#t28-tampering-with-the-audit-log). Built and tested locally; still to be applied on the pilot servers. How long copies are kept is part of O3 | Before staging | TASK-5, TASK-12.15 |
 | O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by ending that user. Built and tested in `internal/runcreds`, except for artifacts | Phase 1 | TASK-10 |
 | O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-12.16 |
 | O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Checked again on 2026-12-20 with [env-builder](readiness/market-radar.md), still none. Check once more before the first run | First real run | TASK-12.8, TASK-12.17 |

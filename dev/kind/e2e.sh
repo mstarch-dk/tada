@@ -21,7 +21,7 @@ if [[ ${TESTS:-} != no ]]; then
     die "the release check does not notice the development login: $found"
   fi
   API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
-    DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
+    POSTGRES=localhost:$postgres \
     STOP_ALL_RUNS="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker stop-all-runs" \
     TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
 fi

@@ -19,7 +19,7 @@ SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localh
   SEED_ENV_FILE=$PWD/$FORGEJO_ENV_FILE SEED_EXEC=$PWD/dev/kind/exec.sh dev/seed/seed.sh
 
 GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
-  GOOSE_DBSTRING="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
+  GOOSE_DBSTRING="postgres://tada_migrator:tada-migrator@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
 
 dev/run-token-keys.sh
 # secret <name> <key> <file>

@@ -12,6 +12,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
 
+`auditlog` copies the audit log to write-once storage and compares the two, for `audit-copier`; see [the runbook](../docs/runbooks/check-audit-log.md). `make audit-test` runs it on a real Postgres and MinIO.
+
 `runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up; no run uses it yet. `make credentials-test` runs it on a real Forgejo.
 
 `temporalclient` connects a service to Temporal with the certificate of that service.

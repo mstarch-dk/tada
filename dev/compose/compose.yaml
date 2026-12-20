@@ -76,6 +76,17 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./init/postgres.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+      - ../../deploy/helm/tada-deps/charts/postgres/files/roles.sh:/roles.sh:ro
+    # At every start, so that a volume from before these roles gets them too.
+    post_start:
+      - command: ["bash", "/roles.sh"]
+        environment:
+          PGHOST: 127.0.0.1 # the init phase does not listen there
+          PGUSER: tada
+          PGDATABASE: tada
+          TADA_MIGRATOR_PASSWORD: tada-migrator
+          TADA_SERVICE_PASSWORD: tada-service
+          TADA_AUDIT_PASSWORD: tada-audit
     healthcheck:
       <<: *healthcheck
       # Over TCP, because the init phase only listens on the Unix socket.
@@ -218,6 +229,7 @@ services:
       # The users of the services, whose rights are in buckets.sh.
       ORCHESTRATOR_WORKER_SECRET_KEY: orchestrator-worker-minio
       MODEL_GATEWAY_SECRET_KEY: model-gateway-minio
+      AUDIT_COPIER_SECRET_KEY: audit-copier-minio
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -257,7 +269,7 @@ services:
       PACKAGE: ./cmd/api
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /src/dev/.temporal-tls/api
-      DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
       ENVIRONMENT: dev
       GOFLAGS: -buildvcs=false -tags=devauth # contains the development login
       AUTH: ${TADA_AUTH:-dev} # oidc: log in through dex, see `make dev-auth-up`
@@ -283,7 +295,7 @@ services:
         condition: service_healthy
     environment:
       PACKAGE: ./cmd/model-gateway
-      DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
       RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
       PROVIDER_KEYS: /run/provider-keys
       GATEWAY_MODES: live,record,fake,replay
@@ -338,7 +350,7 @@ services:
       PACKAGE: ./cmd/orchestrator-worker
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /src/dev/.temporal-tls/orchestrator-worker
-      DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: orchestrator-worker
       S3_SECRET_KEY: orchestrator-worker-minio
@@ -347,6 +359,22 @@ services:
       FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}
       FORGEJO_RUN_ADMIN_TOKEN: ${FORGEJO_RUN_ADMIN_TOKEN:-}
       RUN_TOKEN_SIGNING_KEY: /src/dev/.run-token/private.pem # from dev/run-token-keys.sh
+
+  # Has no healthcheck either: nothing connects to it, and its log says when it
+  # cannot copy.
+  audit-copier:
+    <<: *service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      PACKAGE: ./cmd/audit-copier
+      DATABASE_URL: postgres://tada_audit:tada-audit@postgres:5432/tada?sslmode=disable
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: audit-copier
+      S3_SECRET_KEY: audit-copier-minio
 
   # Profile auth: the login of people, with fixed users instead of GitHub. No
   # healthcheck: the image has no shell or HTTP client.

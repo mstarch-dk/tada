@@ -9,11 +9,11 @@ tada-deps/             the backing services, installed as one release
   values.yaml          what is enabled, the names of databases, and who may connect to whom
   templates/           network policies, and Secrets for local development
   charts/
-    postgres/          Postgres with pgvector, and a Job that creates databases
+    postgres/          Postgres with pgvector, and a Job that creates databases and roles
     temporal/          server, schema, default namespace, UI
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
-tada/                  tada's own services: api, model-gateway and orchestrator-worker
+tada/                  tada's own services: api, model-gateway, orchestrator-worker and audit-copier
 ```
 
 ```bash
@@ -39,7 +39,7 @@ make kind-app         # install tada, after seeding and migrating
 
 ## Databases
 
-`postgres.databases` is a list, so an environment file replaces it as a whole. A change to it runs the Job again, which creates what is missing and deletes nothing. A changed password alone does not run it: delete the Job and install again.
+`postgres.databases` is a list, so an environment file replaces it as a whole. A change to it runs the Job again, which creates what is missing and deletes nothing. A changed password alone does not run it: delete the Job and install again. The same Job makes the [roles of tada](../../docs/environments.md#roles-in-postgres).
 
 ## Limits
 

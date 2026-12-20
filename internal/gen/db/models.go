@@ -55,7 +55,7 @@ type Artifact struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
-// The audit log. Only appended to; TASK-5 makes the database enforce that
+// The audit log. Services can only add to it, and audit-copier copies it to write-once storage
 type Event struct {
 	ID           int64
 	OccurredAt   pgtype.Timestamptz
