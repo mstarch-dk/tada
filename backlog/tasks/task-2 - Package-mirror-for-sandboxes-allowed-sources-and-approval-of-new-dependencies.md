@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-20T08:50:00Z'
+updated_date: '2026-12-20T09:07:00Z'
 labels:
   - security
 milestone: m-1
@@ -56,6 +56,8 @@ Evidence, 2026-12-20:
 - Criteria 2 to 4: make mirror-test, with runc and once with SANDBOX_RUNTIME=runsc. With the list of Go hosts switched off on purpose, the test fails.
 - By hand, through the mirror from a network without internet: all locked dependencies of market-radar, with uv sync --locked and pnpm install --frozen-lockfile.
 - The choice of admin as the first role with the right was made by the implementer, not by the owner.
+
+2026-12-20: the owner confirmed that the right to pull packages starts with admin only.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
