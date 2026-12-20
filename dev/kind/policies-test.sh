@@ -36,7 +36,8 @@ cleanup() {
   kubectl delete namespace "$OUTSIDE" --ignore-not-found "--wait=$1" >/dev/null
 }
 cleanup true
-trap 'cleanup false; stop_forwards' EXIT
+answers=$(mktemp -d)
+trap 'cleanup false; stop_forwards; rm -rf "$answers"' EXIT
 
 kubectl create namespace "$OUTSIDE" >/dev/null
 clients=$(tr -s ' ' '\n' <<<"$ALLOWED" | sed -n 's/:.*//p' | sort -u)
@@ -121,15 +122,20 @@ expect() {
   fi
 }
 
-results=$(connect "$DEPS_NAMESPACE" policies-test-sandbox)
-expect 'a sandbox' '' "$results"
+# All clients at the same time, because each waits for the same time limit. A
+# client without results fails in expect, which counts them.
+for client in sandbox $clients; do
+  connect "$DEPS_NAMESPACE" "policies-test-$client" >"$answers/$client" &
+done
+connect "$OUTSIDE" policies-test-outsider >"$answers/outsider" &
+wait
+
+expect 'a sandbox' '' "$(<"$answers/sandbox")"
 # Shows that the Kubernetes API and the internet do answer when nothing denies them.
-results=$(connect "$OUTSIDE" policies-test-outsider)
-expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 external:443' "$results"
+expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 external:443' "$(<"$answers/outsider")"
 for client in $clients; do
   allowed=$(tr -s ' ' '\n' <<<"$ALLOWED" | sed -n "s/^$client://p" | tr '\n' ' ')
-  results=$(connect "$DEPS_NAMESPACE" "policies-test-$client")
-  expect "$client" "$allowed" "$results"
+  expect "$client" "$allowed" "$(<"$answers/$client")"
 done
 
 # The network is one barrier and the certificate the other. A port forward goes
@@ -143,10 +149,19 @@ handshake() {
     -CAfile "$certificates/ca.crt" "$@" 2>&1 || true
 }
 temporal=$(in_namespace get pods --selector 'app=temporal,!tada/test' --output 'jsonpath={.items[0].metadata.name}')
-for port in 7233 7234 7235 7239 7243 6933 6934 6935 6939; do
-  local_port=$(forward_pod "$temporal" "$port")
-  without=$(handshake "$local_port")
-  with=$(handshake "$local_port" -cert "$certificates/api/tls.crt" -key "$certificates/api/tls.key")
+ports='7233 7234 7235 7239 7243 6933 6934 6935 6939'
+for port in $ports; do
+  {
+    local_port=$(forward_pod "$temporal" "$port")
+    handshake "$local_port" >"$answers/$port-without"
+    handshake "$local_port" -cert "$certificates/api/tls.crt" -key "$certificates/api/tls.key" >"$answers/$port-with"
+  } &
+done
+wait
+for port in $ports; do
+  # Without a file, such as after a forward that failed, the test fails.
+  without=$(cat "$answers/$port-without" || true)
+  with=$(cat "$answers/$port-with" || true)
   if grep -q 'alert certificate required' <<<"$without" && grep -q 'Verification: OK' <<<"$with" && ! grep -q alert <<<"$with"; then
     echo "ok    temporal:$port refuses a caller without a certificate, and accepts that of api"
   else

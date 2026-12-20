@@ -23,6 +23,7 @@ const sandboxImage = "alpine:3.24@sha256:f59abe656b692d901e184be3445e08478660210
 // TestSandboxNetwork shows that the permitted services of the compose stack
 // answer in a sandbox, and that its other services do not. It only reads.
 func TestSandboxNetwork(t *testing.T) {
+	t.Parallel()
 	network := os.Getenv("SANDBOX_NETWORK")
 	if network == "" {
 		t.Skip("no Docker sandboxes here") // the cluster follows with TASK-12.6
@@ -69,6 +70,7 @@ func TestSandboxNetwork(t *testing.T) {
 // TestSweep shows that the worker reaches the Docker daemon through
 // docker-proxy, and removes what a crash left behind.
 func TestSweep(t *testing.T) {
+	t.Parallel()
 	network := os.Getenv("SANDBOX_NETWORK")
 	if network == "" {
 		t.Skip("no Docker sandboxes here")

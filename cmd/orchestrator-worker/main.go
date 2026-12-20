@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -44,6 +45,10 @@ func run() error {
 			return fmt.Errorf("%s is not set", name)
 		}
 	}
+	interval, err := cleanUpInterval(os.Getenv("CLEAN_UP_INTERVAL"))
+	if err != nil {
+		return err
+	}
 	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, env["DATABASE_URL"])
@@ -51,7 +56,7 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	if err := keepCredentials(ctx, pool); err != nil {
+	if err := keepCredentials(ctx, pool, interval); err != nil {
 		return err
 	}
 
@@ -68,7 +73,7 @@ func run() error {
 	}
 	defer temporal.Close()
 
-	if err := sandboxes(ctx, agentrun.Postgres{Pool: pool, Objects: objects}); err != nil {
+	if err := sandboxes(ctx, agentrun.Postgres{Pool: pool, Objects: objects}, interval); err != nil {
 		return err
 	}
 
@@ -86,7 +91,7 @@ func run() error {
 // SANDBOX_NAMESPACE this worker has none, as in the cluster (TASK-12.6).
 // The steps themselves follow with the first workflow that has an agent
 // (TASK-12.10).
-func sandboxes(ctx context.Context, store agentrun.Store) error {
+func sandboxes(ctx context.Context, store agentrun.Store, interval time.Duration) error {
 	config, ok, err := docker.FromEnv(os.Getenv)
 	if err != nil || !ok {
 		return err
@@ -103,7 +108,7 @@ func sandboxes(ctx context.Context, store agentrun.Store) error {
 	}
 	log.Printf("sandboxes with the runtime %s in the namespace %s", config.Runtime, config.Namespace)
 	go func() {
-		for ; ; time.Sleep(time.Minute) {
+		for ; ; time.Sleep(cmp.Or(interval, time.Minute)) {
 			removed, err := agentrun.Sweep(ctx, provider, store)
 			if len(removed) > 0 {
 				log.Printf("removed sandboxes that nobody needs: %v", removed)

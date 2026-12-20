@@ -30,6 +30,7 @@ import (
 // with the credentials of the run. Everything else about them is in
 // `make credentials-test`.
 func TestCredentialsEnd(t *testing.T) {
+	t.Parallel()
 	forgejo, admin := env(t, "FORGEJO_URL"), env(t, "FORGEJO_ADMIN_TOKEN") // tada-admin, only to prepare and to look
 	status := func(token, method, path, body string) int {
 		t.Helper()

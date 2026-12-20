@@ -4,6 +4,7 @@
 package runcreds
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,8 @@ type Keeper struct {
 	// Bot is tada-bot, which makes branches and cannot change rules.
 	Bot        Forgejo
 	SigningKey string // file with the private key for run tokens
+	// Interval between two sweeps; zero means SweepInterval.
+	Interval time.Duration
 }
 
 // Credentials are for one sandbox. Whatever is in here counts as known to the
@@ -185,6 +188,7 @@ func (k *Keeper) Sweep(ctx context.Context) error {
 
 // Run calls Sweep now and then regularly, until the context ends.
 func (k *Keeper) Run(ctx context.Context) {
+	interval := cmp.Or(k.Interval, SweepInterval)
 	for {
 		limited, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		if err := k.Sweep(limited); err != nil && ctx.Err() == nil {
@@ -194,7 +198,7 @@ func (k *Keeper) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(SweepInterval):
+		case <-time.After(interval):
 		}
 	}
 }

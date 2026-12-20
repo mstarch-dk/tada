@@ -334,6 +334,7 @@ services:
     environment:
       <<: *sandbox-env
       SANDBOX_HOST: unix:///run/docker-proxy/docker.sock
+      CLEAN_UP_INTERVAL: 2s # so that tests do not wait for it
       PACKAGE: ./cmd/orchestrator-worker
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS: /src/dev/.temporal-tls/orchestrator-worker

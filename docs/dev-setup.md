@@ -225,6 +225,8 @@ make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 
 The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
+In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
+
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
@@ -234,9 +236,10 @@ Measured on the reference machine, 2026-12-18. The hello path itself takes about
 | | Compose | kind |
 | --- | --- | --- |
 | Request until row, object and branch exist | 0.5 s | 0.5 s |
-| `make dev-e2e` / `make kind-e2e`, when another worktree used the stack before (2026-12-20) | 77 s | 29 s |
+| `make dev-e2e` / `make kind-e2e`, when another worktree used the stack before (2026-12-20) | 87 s | 87 s |
+| the same, repeated | 61 s | 56 s |
+| of which the Go tests; they run at the same time, and the longest is the sandbox network | 23 s | 8 s |
 | of which the protected paths | 18 s | 18 s |
-| of which the test of the sandbox network, only on compose | 32 s | |
 | Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | see below |
 
 A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.
