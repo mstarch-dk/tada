@@ -169,6 +169,33 @@ It answers on <http://localhost:8084>. Change `greeting` in `dev/sample/main.go`
 
 air only watches the directories listed in `dev/live/air.toml`.
 
+### Log in
+
+`api` refuses every request without a login. The local stack has the development login: you pick one of four users, `viewer`, `operator`, `approver` or `admin`, and need no password. Each has the role of the same name, and each role includes the ones before it ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)).
+
+```bash
+make build
+bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
+```
+
+The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server.
+
+**The real login,** through Dex with fixed users instead of GitHub:
+
+```bash
+make dev-auth-up
+TADA_AUTH=oidc make dev-app-up
+bin/tada login
+```
+
+The users are `admin`, `approver`, `operator`, `viewer` and `stranger`, with `@tada.example` behind the name and the password `tada`. Only `admin` has a role at first; the others are refused until `admin` gives them one with `tada role grant`. `make dev-app-up` goes back to the development login.
+
+`make dev-e2e` tests this login with the release build of `api`. `make auth-test` tests sessions, roles and the rules on approvals on a throwaway Postgres. `make github-login-test` uses your real GitHub account; see [dev/auth/](../dev/auth/README.md).
+
+A release must not contain the development login. It is compiled only with the build tag `devauth`, and `make release-check` finds it in an image.
+
+To stop all runs without a login, see the [runbook](runbooks/stop-all-runs.md).
+
 ### Keys for model providers
 
 The local stack has none, so `model-gateway` answers only in the modes `fake` and `replay` ([below](#agent-runs-without-a-provider)). The tests do not need any. To call real models, which costs money, put `<provider>.key` files in a directory outside the repository that only you can read, and name it when starting the services:
@@ -196,7 +223,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
@@ -231,6 +258,14 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 ### Sandboxes
 
 `make sandbox-test` tests the isolated places in which agents will run, in about 3 minutes, with containers of its own. It needs the internet. It tries a fork bomb, a full disk and too much memory, always within limits that it has checked first. `SANDBOX_RUNTIME=runsc` uses [gVisor](#gvisor), and `SSH=1` a second Docker daemon over SSH, in a privileged container. Your own keys and SSH configuration are not used. How it works is in [internal/sandbox](../internal/sandbox/README.md).
+
+`make agentrun-test` runs agents in such sandboxes, with a scripted model and without the internet. It takes about 6 minutes, and `SANDBOX_RUNTIME=runsc` uses gVisor here too. What it checks is in [internal/agentrun](../internal/agentrun/README.md).
+
+In the local stack, `orchestrator-worker` reaches Docker only through [`docker-proxy`](../internal/dockerproxy/README.md). Its sandboxes use Docker's normal runtime. For gVisor, start the stack with:
+
+```bash
+TADA_SANDBOX_RUNTIME=runsc TADA_SANDBOX_ALLOW_WITHOUT_GVISOR=false make dev-app-up
+```
 
 If a test is killed, its containers can stay. Their names start with `tada.t`, for example `tada.tk4slzs3o.runtime.sandbox`.
 
@@ -411,7 +446,7 @@ Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --pro
 | `permission denied while trying to connect to the docker API` | your user is not in the group `docker`, or the group is not active yet | `sudo usermod -aG docker "$USER"`, then log out and in; in WSL, run `wsl --shutdown` in PowerShell |
 | `error getting credentials` with `docker-credential-desktop.exe` | `~/.docker/config.json` names the credential helper of Docker Desktop, which is not on the `PATH` | put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop |
 | `port is already allocated` or `address already in use` | another program uses the port | `make doctor` names the port and the service that needs it. In WSL2 it can also be a Windows program, which `make doctor` may not see |
-| `air` stops with `too many open files`, or a second cluster does not start | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
+| `air` stops with `too many open files`, a second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
 | The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
 | `kind-up` says `the cluster does not answer` | Docker or WSL was restarted | `make kind-down`, then `make kind-up` and `make kind-deps` |
 | The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |

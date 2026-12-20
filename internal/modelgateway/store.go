@@ -3,6 +3,7 @@ package modelgateway
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,7 +33,19 @@ type Result struct {
 	Retries int
 	Usage   Usage
 	Cost    int64
+	// Stop says why the model ended its answer, such as StopCutOff.
+	Stop string
 }
+
+// Values of model_calls.stop_reason that tada acts on.
+const (
+	// StopCutOff means that the answer reached its limit on tokens. The agent
+	// may not notice.
+	StopCutOff = "max_tokens"
+	// StopBudget means that the call was refused, because the run has no money
+	// left for it.
+	StopBudget = "over_budget"
+)
 
 var errUnknownRun = errors.New("the run or the step does not exist")
 
@@ -88,6 +101,9 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 		}
 		if refused != nil {
 			params.Status, params.CostMicroeuro, params.Error = "refused", 0, pgText(refused.Error())
+			if r := (refusal{}); errors.As(refused, &r) && r.budget {
+				params.StopReason = pgText(StopBudget)
+			}
 		}
 		if params.Settings == nil {
 			params.Settings = []byte("{}")
@@ -107,6 +123,7 @@ func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
 		ID: pgUUID(id), Status: "succeeded", Retries: int32(r.Retries),
 		InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output,
 		CacheReadTokens: r.Usage.CacheRead, CacheWriteTokens: r.Usage.CacheWrite, CostMicroeuro: r.Cost,
+		StopReason: pgtype.Text{String: shortReason(r.Stop), Valid: r.Stop != ""},
 	}
 	if r.Err != "" {
 		params.Status, params.Error = "failed", pgText(r.Err)
@@ -116,6 +133,12 @@ func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
 		return errors.New("the call is not pending")
 	}
 	return err
+}
+
+// shortReason fits the column; the text comes from the provider.
+func shortReason(s string) string {
+	s = clean(s)
+	return strings.ToValidUTF8(s[:min(len(s), 100)], "")
 }
 
 // Record implements Store.

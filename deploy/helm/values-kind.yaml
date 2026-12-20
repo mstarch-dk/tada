@@ -17,6 +17,9 @@ devSecrets:
     user: model-gateway
     password: model-gateway-minio
 
+environment: dev
+login: {auth: dev}
+
 modelGateway:
   modes: live,record,fake,replay
 

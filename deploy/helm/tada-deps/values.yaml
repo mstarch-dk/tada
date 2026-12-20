@@ -12,7 +12,7 @@ devSecrets: {}
 # to the table in docs/architecture/services.md; `make test` compares them.
 network:
   connections:
-    api: {temporal: 7233}
+    api: {temporal: 7233, postgres: 5432}
     orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000}
     model-gateway: {postgres: 5432, minio: 9000}
     temporal: {postgres: 5432}

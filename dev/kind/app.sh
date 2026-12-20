@@ -46,7 +46,7 @@ config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-k
   --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}')
 
 echo "Building the image"
-docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
+docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --tag tada:kind . >/dev/null
 repository=localhost:$REGISTRY_PORT/tada
 docker tag tada:kind "$repository:kind"
 docker push --quiet "$repository:kind" >/dev/null

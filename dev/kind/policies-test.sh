@@ -15,7 +15,7 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 # What each service may reach, as client:server:port. Written out, and not read
 # from the chart: otherwise a mistake there would also be in the test.
 ALLOWED='
-api:temporal:7233
+api:temporal:7233 api:postgres:5432
 orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000
 model-gateway:postgres:5432 model-gateway:minio:9000 model-gateway:external:443
 temporal:postgres:5432

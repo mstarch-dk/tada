@@ -1,0 +1,87 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+
+	"connectrpc.com/connect"
+
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
+)
+
+// everybody marks an RPC that needs no session.
+const everybody Action = ""
+
+// rules has what a caller must be allowed to do for each RPC. An RPC that is
+// not here is refused, so a new one needs a line.
+var rules = map[string]Action{
+	tadav1connect.LoginServiceStartLoginProcedure:  everybody,
+	tadav1connect.LoginServiceFinishLoginProcedure: everybody,
+	tadav1connect.DevLoginServiceDevLoginProcedure: everybody,
+	tadav1connect.SessionServiceLogoutProcedure:    everybody, // ends only the session of its own token
+
+	tadav1connect.SessionServiceGetCallerProcedure: See,
+	tadav1connect.PeopleServiceListPeopleProcedure: ChangePeople,
+	tadav1connect.PeopleServiceGrantRoleProcedure:  ChangePeople,
+	tadav1connect.PeopleServiceRevokeRoleProcedure: ChangePeople,
+
+	tadav1connect.HelloServiceStartHelloProcedure: StartRun,
+}
+
+// Check returns the interceptor that every handler of the API must have. It
+// refuses a request without a session or without the needed role. A stream is
+// checked only when it starts.
+func (s *Sessions) Check() connect.Interceptor { return check{s} }
+
+type check struct{ sessions *Sessions }
+
+func (c check) authorize(ctx context.Context, procedure string, header http.Header) (context.Context, error) {
+	action, known := rules[procedure]
+	if !known {
+		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s has no rule about who may use it", procedure))
+	}
+	if action == everybody {
+		return ctx, nil
+	}
+	caller, err := c.sessions.caller(ctx, header)
+	if err != nil {
+		return nil, err
+	}
+	if err := caller.May(action); err != nil {
+		return nil, err
+	}
+	return context.WithValue(ctx, callerKey{}, caller), nil
+}
+
+func (c check) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		ctx, err := c.authorize(ctx, req.Spec().Procedure, req.Header())
+		if err != nil {
+			return nil, err
+		}
+		return next(ctx, req)
+	}
+}
+
+func (c check) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
+		ctx, err := c.authorize(ctx, conn.Spec().Procedure, conn.RequestHeader())
+		if err != nil {
+			return err
+		}
+		return next(ctx, conn)
+	}
+}
+
+func (check) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return next
+}
+
+// internal logs an error whose details are not for the caller.
+func internal(what string, err error) error {
+	log.Printf("auth: %s: %v", what, err)
+	return connect.NewError(connect.CodeInternal, errors.New("tada could not "+what))
+}

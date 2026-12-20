@@ -117,7 +117,7 @@ func TestDiagnose(t *testing.T) {
 		{"own containers hold ports", func(m *machine) {
 			m.busy = map[int]error{5432: inUse, 9000: inUse, 9001: inUse}
 			m.outputs["docker ps"] = "127.0.0.1:5432->5432/tcp\n127.0.0.1:9000-9001->9000-9001/tcp\n"
-		}, true, []string{"all 26 available"}, nil},
+		}, true, []string{"all 28 available"}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

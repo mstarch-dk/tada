@@ -1,0 +1,47 @@
+# internal/agentrun
+
+Does one step of a run with an agent in tada (Think, Architect, Develop, Assure): one sandbox, one agent, one outcome. [agent-run.md](../../docs/architecture/agent-run.md) shows the flow, and [ADR-0003](../../docs/adr/0003-run-agents-with-the-openhands-agent-server.md) has the rules.
+
+| Package | Job |
+| --- | --- |
+| `agentrun` | `Runner.Run` brings an agent to its end and stores what happened. It decides what the work was worth |
+| [`executor`](../executor/executor.go) | The interface to an agent, with tada's own events. `openhands` is for the server of OpenHands, `fake` follows a script |
+| [`agentrunner`](../agentrunner/agentrunner.go) | The program inside the sandbox: main process, workspace, requests to the agent, patch |
+
+## What a caller must know
+
+- **`Run` can be repeated,** and after an error or a crash it must be. It continues with the same agent from the last event that was stored. It returns an error only if trying again can help; what an agent did wrong is an `Outcome`.
+- **A new attempt is a new step.** The id of the step is the id of the sandbox. A sandbox that is gone is never made again under the same id.
+- **Only `Finished` may go on to the gates,** and it says nothing about the quality. The patch of other outcomes is kept for people.
+- **The caller brings the context files from `main` of the product** in `Attempt.Context`. They replace those of the branch, as one commit on top of the checked-out commit. So the patch does not contain them, and it applies to the original commit.
+- **`Issuer` gives the credentials of a step.** [internal/runcreds](../runcreds/runcreds.go) has them, and TASK-12.10 connects it. The token for git is used once, before the agent starts, and is not stored. The agent can read the run token for `model-gateway`.
+- **An environment is a value:** an image by digest, limits, and the hash of what it was built from. TASK-12.8 makes them.
+- **`Sweep` must run every minute** in the worker, which it does.
+
+## Outcomes
+
+| Reason | Meaning | Status of the step |
+| --- | --- | --- |
+| `finished` | The agent says so, there is a patch, and the last answer of the model was complete | `succeeded` |
+| `interrupted` | A person stopped it | `stopped` |
+| `over_limit` | Steps, time or money | `failed` |
+| `failed` | The agent gave up, changed nothing, was cut off or changed its history | `failed` |
+| `sandbox_limit` | Out of memory, or too many processes. Perhaps the environment is too small | `failed` |
+| `sandbox_lost` | Not the fault of the agent; try a new attempt | `failed` |
+
+## What is stored
+
+Postgres has the position and shortened events (`agent_runs`, `agent_events`), and the manifest. Object storage has every event as the agent wrote it, and the patch. Known secrets are removed from events, but **not from the patch:** finding secrets there is the job of a gate.
+
+**Events are claims.** The agent can write anything into them, so they are for people and never evidence.
+
+## Adding an agent
+
+Implement `executor.Executor`, add it to `TestExecutors` in [dev/agentrun](../../dev/agentrun/executors_test.go), and write the scenarios in its `testdata`. It must pass the same contract as the others.
+
+## Tests
+
+```bash
+make agentrun-test                        # about 6 minutes
+SANDBOX_RUNTIME=runsc make agentrun-test  # with gVisor
+```

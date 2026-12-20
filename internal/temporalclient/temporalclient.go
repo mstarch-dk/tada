@@ -21,18 +21,33 @@ const serverName = "temporal"
 // TEMPORAL_TLS: ca.crt, tls.crt and tls.key, from deploy/temporal-certs.sh.
 // Both are required: there is no connection without a certificate.
 func Dial(ctx context.Context) (client.Client, error) {
+	options, err := options()
+	if err != nil {
+		return nil, err
+	}
+	return client.DialContext(ctx, options)
+}
+
+// NewLazy is Dial for a service that also has work while Temporal is down: it
+// connects at the first call. A missing certificate is still an error at once.
+func NewLazy() (client.Client, error) {
+	options, err := options()
+	if err != nil {
+		return nil, err
+	}
+	return client.NewLazyClient(options)
+}
+
+func options() (client.Options, error) {
 	address, dir := os.Getenv("TEMPORAL_ADDRESS"), os.Getenv("TEMPORAL_TLS")
 	if address == "" || dir == "" {
-		return nil, errors.New("TEMPORAL_ADDRESS and TEMPORAL_TLS must be set")
+		return client.Options{}, errors.New("TEMPORAL_ADDRESS and TEMPORAL_TLS must be set")
 	}
 	config, err := tlsConfig(dir)
 	if err != nil {
-		return nil, fmt.Errorf("certificate for Temporal: %w", err)
+		return client.Options{}, fmt.Errorf("certificate for Temporal: %w", err)
 	}
-	return client.DialContext(ctx, client.Options{
-		HostPort:          address,
-		ConnectionOptions: client.ConnectionOptions{TLS: config},
-	})
+	return client.Options{HostPort: address, ConnectionOptions: client.ConnectionOptions{TLS: config}}, nil
 }
 
 func tlsConfig(dir string) (*tls.Config, error) {

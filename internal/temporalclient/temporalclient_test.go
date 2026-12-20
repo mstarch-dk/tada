@@ -5,10 +5,10 @@ import (
 	"net"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/client"
 )
 
 // certificates makes a CA and the certificates of the server and of api with
@@ -80,12 +80,25 @@ func TestCertificates(t *testing.T) {
 	require.Error(t, connect(address, stranger), "a client of another CA")
 }
 
-func TestDialNeedsACertificate(t *testing.T) {
+func TestNeedsACertificate(t *testing.T) {
 	t.Setenv("TEMPORAL_ADDRESS", "127.0.0.1:1")
-	t.Setenv("TEMPORAL_TLS", "")
-	_, err := Dial(t.Context())
-	require.ErrorContains(t, err, "must be set")
-	t.Setenv("TEMPORAL_TLS", t.TempDir())
-	_, err = Dial(t.Context())
-	require.True(t, err != nil && strings.Contains(err.Error(), "ca.crt"), "%v", err)
+	for name, connect := range map[string]func() (client.Client, error){
+		"Dial":    func() (client.Client, error) { return Dial(t.Context()) },
+		"NewLazy": NewLazy,
+	} {
+		t.Setenv("TEMPORAL_TLS", "")
+		_, err := connect()
+		require.ErrorContains(t, err, "must be set", name)
+		t.Setenv("TEMPORAL_TLS", t.TempDir())
+		_, err = connect()
+		require.ErrorContains(t, err, "ca.crt", name)
+	}
+}
+
+func TestLazyStartsWithoutTemporal(t *testing.T) {
+	t.Setenv("TEMPORAL_ADDRESS", "127.0.0.1:1") // nothing listens there
+	t.Setenv("TEMPORAL_TLS", filepath.Join(certificates(t), "api"))
+	temporal, err := NewLazy()
+	require.NoError(t, err)
+	temporal.Close()
 }

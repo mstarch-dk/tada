@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
-- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn.
+- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn. The image of tada's services has neither `docker` nor `ssh` yet. `docker-proxy` should run on the sandbox server too, so that the key of the worker opens only its socket and not the whole daemon. Both are part of TASK-12.15.
 - **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
 - Backups of `postgres` go to Hetzner Object Storage.
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
@@ -72,12 +72,14 @@ flowchart TB
   subgraph compose["Docker Compose"]
     capp["api<br/>orchestrator-worker<br/>model-gateway"]
     cdeps[("Backing<br/>services")]
+    cproxy["docker-proxy"]
     cbox["Sandboxes<br/>as containers"]
     cobs["Telemetry<br/>profile obs"]
   end
 
   capp --> cdeps
-  capp -.-> cbox
+  capp --> cproxy
+  cproxy --> cbox
   capp -.-> cobs
   kapp --> kdeps
   kapp -.-> kbox
@@ -86,7 +88,7 @@ flowchart TB
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class capp,kapp,cobs service
+  class capp,kapp,cobs,cproxy service
   class cdeps,kdeps store
   class cbox,kbox sandbox
   class kbox planned
@@ -101,11 +103,12 @@ flowchart TB
 | **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates; networks to be decided | As kind |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
+| **Login of people** | Development login; Dex with fixed users in the profile `auth` | Development login | Dex with GitHub | Dex with GitHub |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |
 | **Object storage** | `minio` | `minio` | Hetzner Object Storage or MinIO | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana | The same, with Tempo when needed |
 
-Sandboxes in compose exist, but only tests start them. The other entries about sandboxes and egress show the plan.
+In compose, `orchestrator-worker` can start sandboxes through `docker-proxy` and removes those that are left over, but no workflow starts one yet; tests do. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 

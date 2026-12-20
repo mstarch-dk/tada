@@ -78,7 +78,8 @@ func TestObjectStorageRights(t *testing.T) {
 			Credentials: credentials.NewStaticCredentialsProvider(user, secret, ""),
 		})
 	}
-	key := aws.String("e2e/rights-" + strconv.FormatInt(time.Now().UnixNano(), 10))
+	run := "e2e-rights-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	key := aws.String(run + "/step/model_request.json")
 	administrator := storage(env(t, "S3_ACCESS_KEY"), env(t, "S3_SECRET_KEY"))
 	buckets := []string{hello.Bucket, modelgateway.Bucket, "transcripts", "snapshots"}
 	for _, bucket := range buckets {
@@ -89,6 +90,14 @@ func TestObjectStorageRights(t *testing.T) {
 			_, _ = administrator.DeleteObject(context.Background(), &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: key})
 		})
 	}
+
+	// The worker stores the events of agents next to the calls of models, which
+	// it cannot change.
+	events := &s3.PutObjectInput{Bucket: aws.String(modelgateway.Bucket), Key: aws.String(run + "/agent-events/1.jsonl"), Body: strings.NewReader("x")}
+	if _, err := storage("orchestrator-worker", "orchestrator-worker-minio").PutObject(ctx, events); err != nil {
+		t.Errorf("orchestrator-worker cannot store the events of an agent: %v", err)
+	}
+	_, _ = administrator.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: events.Bucket, Key: events.Key})
 
 	// The local passwords, equal in compose.yaml and values-kind.yaml.
 	for service, allowed := range map[string]map[string]bool{

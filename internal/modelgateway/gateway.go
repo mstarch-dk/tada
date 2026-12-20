@@ -61,12 +61,13 @@ func NewClient() *http.Client {
 type refusal struct {
 	status  int
 	message string
+	budget  bool // the run has no money left for the call
 }
 
 func (r refusal) Error() string { return r.message }
 
 func refuse(status int, format string, args ...any) error {
-	return refusal{status, fmt.Sprintf(format, args...)}
+	return refusal{status: status, message: fmt.Sprintf(format, args...)}
 }
 
 // prepared is a call that may be sent.
@@ -83,13 +84,13 @@ type prepared struct {
 // ServeHTTP accepts a request in Anthropic's Messages format for any model.
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost || r.URL.Path != "/v1/messages" {
-		writeError(w, refusal{http.StatusNotFound, "only POST /v1/messages is available"})
+		writeError(w, refusal{status: http.StatusNotFound, message: "only POST /v1/messages is available"})
 		return
 	}
 	claims, token, err := g.authenticate(r)
 	if err != nil {
 		log.Printf("refused a request without a valid run token: %v", err)
-		writeError(w, refusal{http.StatusUnauthorized, "a valid run token is needed, and no other credential is allowed"})
+		writeError(w, refusal{status: http.StatusUnauthorized, message: "a valid run token is needed, and no other credential is allowed"})
 		return
 	}
 	// Only for the body: a limit for the whole server would also end long calls.
@@ -98,7 +99,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	_ = conn.SetReadDeadline(time.Time{})
 	if err != nil {
-		writeError(w, refusal{http.StatusRequestEntityTooLarge, "the request is too large or incomplete"})
+		writeError(w, refusal{status: http.StatusRequestEntityTooLarge, message: "the request is too large or incomplete"})
 		return
 	}
 
@@ -115,12 +116,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, errUnknownRun) {
 		log.Printf("%s: %v", who, err)
-		writeError(w, refusal{http.StatusForbidden, "the run is not active"})
+		writeError(w, refusal{status: http.StatusForbidden, message: "the run is not active"})
 		return
 	}
 	if err != nil {
 		log.Printf("%s: cannot be recorded, so it is not sent: %v", who, err)
-		writeError(w, refusal{http.StatusServiceUnavailable, "the call cannot be recorded, so it was not sent"})
+		writeError(w, refusal{status: http.StatusServiceUnavailable, message: "the call cannot be recorded, so it was not sent"})
 		return
 	}
 
@@ -131,7 +132,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := g.Store.Finish(ctx, id, result); err != nil {
 		// It stays pending and counts with its highest cost.
 		log.Printf("%s: the result cannot be recorded: %v", who, err)
-		writeError(w, refusal{http.StatusServiceUnavailable, "the result of the call cannot be recorded"})
+		writeError(w, refusal{status: http.StatusServiceUnavailable, message: "the result of the call cannot be recorded"})
 		return
 	}
 	if failure != nil {
@@ -157,7 +158,7 @@ func (g *Gateway) answer(ctx context.Context, claims runtoken.Claims, token stri
 	case runtoken.Replay:
 		return g.replay(ctx, claims, token, p)
 	}
-	return nil, Result{Err: "unknown mode"}, &refusal{http.StatusForbidden, "the mode is unknown"}
+	return nil, Result{Err: "unknown mode"}, &refusal{status: http.StatusForbidden, message: "the mode is unknown"}
 }
 
 // authenticate accepts the run token in either of the two headers that clients
@@ -266,8 +267,8 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	p.highest = route.Price.highest(p.body, req.MaxTokens)
 	if run.Spent+p.highest > run.Limit {
 		// Not 429, because clients try that again.
-		return p, call, refuse(http.StatusForbidden, "the budget of the run does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)",
-			run.Spent, p.highest, run.Limit)
+		return p, call, refusal{status: http.StatusForbidden, budget: true, message: fmt.Sprintf(
+			"the budget of the run does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)", run.Spent, p.highest, run.Limit)}
 	}
 	call.Highest = p.highest
 	return p, call, nil
@@ -363,6 +364,7 @@ func (g *Gateway) post(agent context.Context, p prepared) (int, http.Header, []b
 func (g *Gateway) receive(p prepared, result Result, body []byte) ([]byte, Result, *refusal) {
 	result.Err = ""
 	answer, err := p.provider.Decode(body)
+	result.Stop = answer.StopReason
 	if answer.Usage == nil {
 		result.Cost = p.highest
 		err = errors.Join(err, errors.New("the answer has no usage, so it counts with its highest cost"))
@@ -378,7 +380,7 @@ func (g *Gateway) receive(p prepared, result Result, body []byte) ([]byte, Resul
 	}
 	if err != nil {
 		result.Err = p.redact(err.Error())
-		return nil, result, &refusal{http.StatusBadGateway, "the answer of the provider cannot be used"}
+		return nil, result, &refusal{status: http.StatusBadGateway, message: "the answer of the provider cannot be used"}
 	}
 	return out, result, nil
 }
@@ -388,14 +390,14 @@ func (g *Gateway) receive(p prepared, result Result, body []byte) ([]byte, Resul
 func (p prepared) failure(status int, err error, body []byte) *refusal {
 	switch {
 	case err != nil:
-		return &refusal{http.StatusBadGateway, "the provider did not answer"}
+		return &refusal{status: http.StatusBadGateway, message: "the provider did not answer"}
 	case status >= 400 && status < 500 && strings.Contains(strings.ToLower(string(body)), p.provider.TooLong):
 		// Agents know this text and shorten the conversation.
-		return &refusal{http.StatusBadRequest, "prompt is too long"}
+		return &refusal{status: http.StatusBadRequest, message: "prompt is too long"}
 	case status == http.StatusBadRequest || status == http.StatusUnprocessableEntity || status == http.StatusRequestEntityTooLarge:
-		return &refusal{http.StatusBadRequest, "the provider refused the request"}
+		return &refusal{status: http.StatusBadRequest, message: "the provider refused the request"}
 	}
-	return &refusal{http.StatusBadGateway, fmt.Sprintf("the provider failed with status %d", status)}
+	return &refusal{status: http.StatusBadGateway, message: fmt.Sprintf("the provider failed with status %d", status)}
 }
 
 // redact removes the key before a text is stored.

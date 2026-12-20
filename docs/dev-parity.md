@@ -23,7 +23,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | Network policies are enforced | No | No | Yes | Planned |
 | Temporal refuses callers without a certificate, and each service has only its own rights in object storage and Forgejo | No | Yes | Yes | Planned |
 | Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
-| **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc make sandbox-test`, on the kernel of WSL2 | No | Planned |
+| **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
 | **Hetzner load balancers**, public DNS and TLS | No | No | No | Planned |
 | **GitHub rate limits** and GitHub's own behaviour | No | No | No | Planned |
@@ -45,6 +45,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | Proven | Not proven |
 | --- | --- |
 | A request leads to a row, an object and a branch in real Postgres, MinIO and Forgejo, through a real Temporal server | Anything specific to Kubernetes: charts, probes, Secrets, scheduling, network policies. Compose does not use Helm |
+| People log in through a real Dex, with the release build of `api` and the command line, and only with a role in tada | Login with GitHub itself, which only `make github-login-test` shows, by hand |
 | Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
 | `make mirror-test`: the package mirror refuses a Go module on an unknown host without contacting it, installs the dependencies of the fixtures, and cannot be changed by a run | The same on the pilot servers, and from a sandbox with its forwarder. There, only the health page of the mirror is tested |
 | `make sandbox-test` and `make dev-e2e`: from a sandbox only the permitted services answer, and not the internet, DNS, the metadata address, the host or another run. A fork bomb, a full disk and too much memory stay in their sandbox. Nothing is left after a worker was killed | The firewalls of both servers, and the real metadata address of Hetzner, which does not exist here. An attack on the kernel, Docker or gVisor itself |
@@ -52,8 +53,9 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | The stack starts from a clean checkout | Upgrades of existing data |
 | The Forgejo user of a run is ended by the real worker | What happens while the worker is down: a user that a crash left behind stays until it starts again |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
-| `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
-| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` uses gVisor only when asked to, and whether an agent works there was shown [by hand](research/gvisor.md) |
+| `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet. A fake agent and OpenHands pass the same contract in real sandboxes: one agent per run, also when the worker is replaced; nothing from the branch configures it; a message and an interrupt arrive | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
+| `make dev-e2e`: the worker reaches Docker only through `docker-proxy`, and removes a sandbox that was left over | Docker over SSH from the deployed image, which has no `docker` command yet (TASK-12.15) |
+| *Planned:* complete runs of a workflow with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` and `make agentrun-test` use gVisor only when asked to |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |
 | | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |

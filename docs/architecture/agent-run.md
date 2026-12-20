@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Of this, `model-gateway`, the sandboxes for Docker and the credentials of a run are built, but not connected. [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built, and tested together with `make agentrun-test`, are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). **Still missing:** a workflow that starts it (TASK-12.10), the connection to the credentials of a run, which are built, the push of its branch, and tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -16,7 +16,9 @@ sequenceDiagram
   W->>F: make the run's branch, user and token
   W->>R: create and prepare, with run tokens
   R->>F: fetch the repository
-  W->>R: start (run id)
+  R-->>W: versions
+  W->>S: manifest
+  W->>R: start (id of the step)
   loop while the agent works
     W->>R: read new events
     R-->>W: events
@@ -27,13 +29,13 @@ sequenceDiagram
   end
   R->>F: push the run's branch
   W->>R: ask for the result
-  R-->>W: reason, artifacts, versions
-  W->>S: artifacts, manifest
+  R-->>W: reason, patch
+  W->>S: patch, outcome
   W->>R: remove
   W->>F: take access from the run's user, block it
 ```
 
-Inside the sandbox, `agent-runner` prepares the workspace and starts OpenHands. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
+Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
 
 ## While the agent works
 
@@ -66,7 +68,9 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 ## What to know
 
 - **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, which is [built](../../internal/sandbox/README.md), and one for Kubernetes, which is planned. A run names the services it needs, and cannot choose an address.
-- **The worker reaches the agent through `SandboxProvider`,** which runs a command in the sandbox: `curl` to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port.
+- **The worker reaches the agent through `SandboxProvider`,** which runs `agent-runner` in the sandbox, and that sends the request to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port. Requests go through standard input, because others can see the arguments of a command.
+- **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
+- **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models has a service that accepts it.
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 30 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
@@ -77,11 +81,13 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 
 | What happens | What tada does |
 | --- | --- |
-| The worker stops or a step is retried | Starting the same run id again attaches to the running agent |
+| The worker stops or a step is retried | Starting the same run id again attaches to the running agent. The id of the step is the id of the sandbox, so there is never a second one |
 | The connection is lost | Reading continues from the last stored position |
-| The sandbox is lost | A new attempt in a new sandbox, from the last pushed commit |
+| The sandbox is lost | The attempt ends as `sandbox_lost` and is never repeated under the same id. A new attempt is a new step in a new sandbox, from the last pushed commit |
+| The agent changes its own history | The attempt fails. Events are not read again from the start |
+| The time of a run is over | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept |
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
-| The worker stops and never comes back to a run | A check every few minutes removes sandboxes of runs that are not active or past their lifetime |
+| The worker stops and never comes back to a run | A check every minute removes sandboxes of runs that are not active or past their lifetime |
 | The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |

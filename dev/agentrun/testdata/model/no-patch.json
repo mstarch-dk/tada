@@ -1,0 +1,4 @@
+[
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "ls"}}],
+  "I found nothing to change, but I am done."
+]

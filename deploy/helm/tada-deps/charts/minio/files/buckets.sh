@@ -26,7 +26,7 @@ user() {
 	echo "user $1"
 }
 
-# allow <bucket> <action>... : one statement, for the objects in a bucket
+# allow <bucket or start of keys> <action>... : one statement, for the objects in it
 allow() {
 	resource="arn:aws:s3:::$1/*"
 	shift
@@ -34,5 +34,5 @@ allow() {
 	printf '{"Effect": "Allow", "Action": [%s], "Resource": ["%s"]}' "${actions#,}" "$resource"
 }
 
-user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject)"
+user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"

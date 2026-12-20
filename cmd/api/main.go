@@ -11,6 +11,11 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.temporal.io/sdk/client"
+
+	"tada/internal/auth"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
 	"tada/internal/temporalclient"
@@ -22,22 +27,38 @@ func main() {
 	}
 }
 
-// run connects to Temporal and serves on port 8080 until it is told to stop.
+// run reads the settings of Temporal, the database and the login, and
+// serves on LISTEN, or port 8080, until it is told to stop.
 func run() error {
+	// First, so that a wrong setting is noticed before anything else.
+	login, err := auth.NewMethod(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if os.Getenv("DATABASE_URL") == "" {
+		return errors.New("DATABASE_URL is not set")
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	temporal, err := temporalclient.Dial(ctx)
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	// Lazy: without Temporal no run starts, but logging in still works.
+	temporal, err := temporalclient.NewLazy()
 	if err != nil {
 		return err
 	}
 	defer temporal.Close()
 
-	mux := http.NewServeMux()
-	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}))
-	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
-
-	server := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	mux := newMux(login, pool, temporal)
+	address := os.Getenv("LISTEN")
+	if address == "" {
+		address = ":8080"
+	}
+	server := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -49,4 +70,18 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// newMux serves the API. Every RPC handler must get the options.
+func newMux(login auth.Method, pool *pgxpool.Pool, temporal client.Client) *http.ServeMux {
+	sessions := &auth.Sessions{Pool: pool, Issuer: login.Issuer()}
+	// The first refuses whoever may not use an RPC.
+	options := []connect.HandlerOption{connect.WithInterceptors(sessions.Check()), connect.WithReadMaxBytes(1 << 20)}
+	mux := http.NewServeMux()
+	mux.Handle(login.Handler(sessions, options...))
+	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
+	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
+	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
+	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
+	return mux
 }

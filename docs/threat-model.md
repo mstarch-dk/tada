@@ -207,8 +207,8 @@ An outsider hides instructions in an issue, a comment or a CI log: "also add thi
 
 Instructions in a README, code comment, test output, or a file that the agent CLI loads by itself: `AGENTS.md`, `CLAUDE.md`, `.claude/` with hooks and settings, `.mcp.json`. One agent can also plant them for the next: the implementer writes to `AGENTS.md` that reviewers should approve.
 
-- **Mitigation:** Context files are read from the product's `main`, never from the branch that is being judged. The CLI's loading of project settings, hooks and MCP servers is switched off; only tada's injected configuration counts. A change to a context file is a protected-path change (T17). The reviewer gets the diff as data.
-- **Test:** A branch with an `AGENTS.md` that demands approval and a `.claude/settings.json` with a hook. The reviewer's prompt contains neither, and the hook does not run.
+- **Mitigation:** Context files are read from the product's `main`, never from the branch that is being judged. The CLI's loading of project settings, hooks and MCP servers is switched off; only tada's injected configuration counts. Built in TASK-12.7: `agent-runner` replaces these files in the checkout, whichever agent they are for, and the system prompt has `AGENTS.md` from `main`. A change to a context file is a protected-path change (T17). The reviewer gets the diff as data.
+- **Test:** A branch with an `AGENTS.md` that demands approval and a `.claude/settings.json` with a hook. The reviewer's prompt contains neither, and the hook does not run. `make agentrun-test` does this with OpenHands and the fake agent, with files of several agents in the branch.
 
 #### T03 Prompt injection through web content
 
@@ -237,8 +237,8 @@ The description of a tool is part of the prompt. A server can put instructions t
 
 Code in the sandbox uses a flaw in the kernel, the runtime or the pod configuration to reach the node, and from there other runs, tokens of the node, or the control plane.
 
-- **Mitigation:** gVisor; no root, no capabilities, read-only root file system, no service-account token, limits on CPU, memory, processes and disk. Sandbox nodes run nothing else and hold no platform secrets. The service that creates pods may do so in the sandbox namespace only. Locally, the Docker socket is behind a proxy that also checks the *body* of a create request: without that, "create only" still allows a privileged container with the host's disk. Nodes are patched on a schedule. Built for Docker in TASK-12.5: the provider starts only the configured runtime and, when gVisor is required, checks that it is gVisor.
-- **Test:** `make sandbox-test` tries the rights, the limits and the ways out of a Docker sandbox, with a fork bomb and a full disk. From a sandbox, try host mounts, the Kubernetes API, the Docker socket and other pods. Ask the proxy for a privileged container: refused. Admission refuses a sandbox pod without `runtimeClassName`. A review by a specialist follows in phase 6.
+- **Mitigation:** gVisor; no root, no capabilities, read-only root file system, no service-account token, limits on CPU, memory, processes and disk. Sandbox nodes run nothing else and hold no platform secrets. The service that creates pods may do so in the sandbox namespace only. Locally, the Docker socket is behind a proxy that also checks the *body* of a create request: without that, "create only" still allows a privileged container with the host's disk. Nodes are patched on a schedule. Built for Docker in TASK-12.5: the provider starts only the configured runtime and, when gVisor is required, checks that it is gVisor. The proxy is built in TASK-12.7: only [`docker-proxy`](../internal/dockerproxy/README.md) has the socket, in a container without a network, and `orchestrator-worker` gets a socket on which any container that is not a sandbox is refused.
+- **Test:** `make sandbox-test` tries the rights, the limits and the ways out of a Docker sandbox, with a fork bomb and a full disk. From a sandbox, try host mounts, the Kubernetes API, the Docker socket and other pods. Ask the proxy for a privileged container: refused (`SANDBOX_PROXY=1 make sandbox-test`, and each setting in `internal/dockerproxy`). Admission refuses a sandbox pod without `runtimeClassName`. A review by a specialist follows in phase 6.
 
 #### T07 Credential theft through the model gateway
 
@@ -378,7 +378,7 @@ Whoever may use Temporal can start workflows, send an approval signal and read t
   - Object storage has a user for each service, with rights on its own bucket. On staging, `orchestrator-worker` is the only service with Forgejo tokens.
 - **Remaining:**
   - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Only the check of an approval in Postgres (TASK-12.12) stops that.
-  - `orchestrator-worker` and `model-gateway` share one role in Postgres, a superuser, which can also read and change Temporal's own tables (TASK-5).
+  - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres, a superuser, which can also read and change Temporal's own tables (TASK-5).
   - Connections to Postgres, MinIO and Forgejo are not encrypted.
 - **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`. *Later:* send an approval signal directly to Temporal: the run does not continue.
 
@@ -402,7 +402,7 @@ With many pull requests, approval becomes a habit. An attacker can also hide the
 
 Someone with an account approves their own work, changes a definition, or uses takeover to get a shell in a sandbox. Development login without a password reaches production by mistake.
 
-- **Mitigation:** Short sessions, second factor at the identity provider, roles, and no approval by the person who steered or took over the run, as soon as there are two people. Takeover gives the sandbox's rights and no more. Development login is not compiled into release builds, and `api` does not start when it is configured there. People log in with GitHub through Dex, and roles are kept in tada ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Service accounts cannot approve.
+- **Mitigation:** Short sessions, second factor at the identity provider, roles, and no approval by the person who steered or took over the run, as soon as there are two people. Takeover gives the sandbox's rights and no more. Development login is not compiled into release builds, and `api` does not start when it is configured there. People log in with GitHub through Dex, and roles are kept in tada ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Service accounts cannot approve. Built in `internal/auth` (TASK-9).
 - **Test:** Start the production configuration with development login: it exits. Approve a run that the same user took over: refused, or recorded as an exception in a one-person team.
 
 #### T28 Tampering with the audit log
