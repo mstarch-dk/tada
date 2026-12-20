@@ -10,8 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-docker build --quiet --tag tada:sandbox-test --file deploy/Dockerfile . >/dev/null
-export SANDBOX_IMAGE=tada:sandbox-test
+built=tada:sandbox-test # by name, because an ID can change on its way to another daemon
+docker build --quiet --tag "$built" --file deploy/Dockerfile . >/dev/null
+export SANDBOX_IMAGE=$built
 ssh=
 if [[ ${1:-} == --ssh ]]; then
   ssh=1

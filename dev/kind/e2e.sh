@@ -15,7 +15,7 @@ standin=$(forward github-standin 3000)
 
 API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
   DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
-  FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE ../e2e/run.sh
+  FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE SANDBOX_NETWORK='' ../e2e/run.sh
 
 SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localhost:$standin \
   SEED_ENV_FILE=$PWD/../../$FORGEJO_ENV_FILE ../seed/protected-paths-test.sh

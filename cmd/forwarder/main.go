@@ -39,7 +39,7 @@ func run(kernel bool, lifetime time.Duration, routes []string) error {
 		return err
 	}
 	if lifetime <= 0 || len(routes) == 0 {
-		return fmt.Errorf("usage: forwarder -lifetime <duration> <port>=<host>:<port> ...")
+		return fmt.Errorf("usage: forwarder -lifetime <duration> <port>=<host>:<port>, with one or more services")
 	}
 	failed := make(chan error, len(routes))
 	for _, route := range routes {

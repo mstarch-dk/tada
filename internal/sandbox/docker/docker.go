@@ -1,5 +1,5 @@
 // Package docker runs sandboxes as Docker containers, on this machine or over
-// SSH on another one (ADR-0005). See README.md for how it isolates them.
+// SSH on another one (ADR-0005). See ../README.md for how it isolates them.
 //
 // It uses the docker command, and for another machine also ssh, so both must
 // be installed where it runs.

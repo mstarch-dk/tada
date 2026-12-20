@@ -94,11 +94,11 @@ Rules for it:
 
 - Call `curl -q`. Without it, `curl` reads `~/.curlrc`, which the agent can write (tested).
 - Answers are claims of the agent, as before ([openhands.md](openhands.md#what-follows-from-it)). The agent runs as the same user as the server.
-- Not tested: the delay over SSH to another server, which the pilot needs (TASK-12.5).
+- Over SSH, a call takes 180 ms with a shared connection and 432 ms without, against 76 ms here. Measured in TASK-12.5 on one machine, so without the delay of a real network ([details](../../internal/sandbox/README.md#over-ssh)).
 
 ## Not examined
 
 - A real server, where gVisor must be tested again (TASK-12.15)
-- A read-only root file system, which ADR-0005 wants; the baseline does not use it
+- A read-only root file system with a complete run. TASK-12.5 showed only that the agent server starts with one, if `/tmp` has room for 320 MB
 - Containers inside the sandbox, and gVisor in kind
 - An attack on gVisor itself
