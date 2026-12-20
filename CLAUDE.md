@@ -23,6 +23,10 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 </CRITICAL_INSTRUCTION>
 <!-- BACKLOG.MD GUIDELINES END -->
 
+## Naming Backlog tasks
+
+When you refer to a Backlog task in a message to the user, in a pull request or in documentation, write its number and a brief title in square brackets, for example "12.8 [Environment per repository]". A number alone says nothing to the reader. Shorten the title to a few words.
+
 ## Before you open a pull request
 
 CI runs only the secret scan and the unit tests. Run the checks locally, on the committed state of the branch, before you open a pull request and before you push more commits to one:
