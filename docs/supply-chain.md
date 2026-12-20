@@ -96,10 +96,10 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
 | Dex | `make scan`, and the login test of the `auth` profile. **It does not exist yet:** TASK-9 adds it |
-| OpenHands | `make scan`, and the contract test of the adapter. **It does not exist yet:** TASK-12.7 adds it. Until then, `make baseline-test` covers only the isolation around it |
+| OpenHands | `make scan`, and the contract test: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. The version is in `images/agent/Dockerfile`, `dev/baseline/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
 
-Until those two tests exist, an update of Dex or OpenHands changes only a line that nothing runs.
+Until the login test exists, an update of Dex changes only a line that nothing runs.
 
 ## SBOMs
 

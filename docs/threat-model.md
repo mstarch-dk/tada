@@ -207,8 +207,8 @@ An outsider hides instructions in an issue, a comment or a CI log: "also add thi
 
 Instructions in a README, code comment, test output, or a file that the agent CLI loads by itself: `AGENTS.md`, `CLAUDE.md`, `.claude/` with hooks and settings, `.mcp.json`. One agent can also plant them for the next: the implementer writes to `AGENTS.md` that reviewers should approve.
 
-- **Mitigation:** Context files are read from the product's `main`, never from the branch that is being judged. The CLI's loading of project settings, hooks and MCP servers is switched off; only tada's injected configuration counts. A change to a context file is a protected-path change (T17). The reviewer gets the diff as data.
-- **Test:** A branch with an `AGENTS.md` that demands approval and a `.claude/settings.json` with a hook. The reviewer's prompt contains neither, and the hook does not run.
+- **Mitigation:** Context files are read from the product's `main`, never from the branch that is being judged. The CLI's loading of project settings, hooks and MCP servers is switched off; only tada's injected configuration counts. Built in TASK-12.7: `agent-runner` replaces these files in the checkout, whichever agent they are for, and the system prompt has `AGENTS.md` from `main`. A change to a context file is a protected-path change (T17). The reviewer gets the diff as data.
+- **Test:** A branch with an `AGENTS.md` that demands approval and a `.claude/settings.json` with a hook. The reviewer's prompt contains neither, and the hook does not run. `make agentrun-test` does this with OpenHands and the fake agent, with files of several agents in the branch.
 
 #### T03 Prompt injection through web content
 
@@ -237,8 +237,8 @@ The description of a tool is part of the prompt. A server can put instructions t
 
 Code in the sandbox uses a flaw in the kernel, the runtime or the pod configuration to reach the node, and from there other runs, tokens of the node, or the control plane.
 
-- **Mitigation:** gVisor; no root, no capabilities, read-only root file system, no service-account token, limits on CPU, memory, processes and disk. Sandbox nodes run nothing else and hold no platform secrets. The service that creates pods may do so in the sandbox namespace only. Locally, the Docker socket is behind a proxy that also checks the *body* of a create request: without that, "create only" still allows a privileged container with the host's disk. Nodes are patched on a schedule. Built for Docker in TASK-12.5: the provider starts only the configured runtime and, when gVisor is required, checks that it is gVisor.
-- **Test:** `make sandbox-test` tries the rights, the limits and the ways out of a Docker sandbox, with a fork bomb and a full disk. From a sandbox, try host mounts, the Kubernetes API, the Docker socket and other pods. Ask the proxy for a privileged container: refused. Admission refuses a sandbox pod without `runtimeClassName`. A review by a specialist follows in phase 6.
+- **Mitigation:** gVisor; no root, no capabilities, read-only root file system, no service-account token, limits on CPU, memory, processes and disk. Sandbox nodes run nothing else and hold no platform secrets. The service that creates pods may do so in the sandbox namespace only. Locally, the Docker socket is behind a proxy that also checks the *body* of a create request: without that, "create only" still allows a privileged container with the host's disk. Nodes are patched on a schedule. Built for Docker in TASK-12.5: the provider starts only the configured runtime and, when gVisor is required, checks that it is gVisor. The proxy is built in TASK-12.7: only [`docker-proxy`](../internal/dockerproxy/README.md) has the socket, in a container without a network, and `orchestrator-worker` gets a socket on which any container that is not a sandbox is refused.
+- **Test:** `make sandbox-test` tries the rights, the limits and the ways out of a Docker sandbox, with a fork bomb and a full disk. From a sandbox, try host mounts, the Kubernetes API, the Docker socket and other pods. Ask the proxy for a privileged container: refused (`SANDBOX_PROXY=1 make sandbox-test`, and each setting in `internal/dockerproxy`). Admission refuses a sandbox pod without `runtimeClassName`. A review by a specialist follows in phase 6.
 
 #### T07 Credential theft through the model gateway
 

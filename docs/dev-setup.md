@@ -220,6 +220,14 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 
 `make sandbox-test` tests the isolated places in which agents will run, in about 3 minutes, with containers of its own. It needs the internet. It tries a fork bomb, a full disk and too much memory, always within limits that it has checked first. `SANDBOX_RUNTIME=runsc` uses [gVisor](#gvisor), and `SSH=1` a second Docker daemon over SSH, in a privileged container. Your own keys and SSH configuration are not used. How it works is in [internal/sandbox](../internal/sandbox/README.md).
 
+`make agentrun-test` runs agents in such sandboxes, with a scripted model and without the internet. It takes about 6 minutes, and `SANDBOX_RUNTIME=runsc` uses gVisor here too. What it checks is in [internal/agentrun](../internal/agentrun/README.md).
+
+In the local stack, `orchestrator-worker` reaches Docker only through [`docker-proxy`](../internal/dockerproxy/README.md). Its sandboxes use Docker's normal runtime. For gVisor, start the stack with:
+
+```bash
+TADA_SANDBOX_RUNTIME=runsc TADA_SANDBOX_ALLOW_WITHOUT_GVISOR=false make dev-app-up
+```
+
 If a test is killed, its containers can stay. Their names start with `tada.t`, for example `tada.tk4slzs3o.runtime.sandbox`.
 
 ### Telemetry

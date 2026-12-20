@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -14,8 +15,10 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
+	"tada/internal/agentrun"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/sandbox/docker"
 )
 
 func main() {
@@ -56,6 +59,10 @@ func run() error {
 	}
 	defer temporal.Close()
 
+	if err := sandboxes(ctx, agentrun.Postgres{Pool: pool, Objects: objects}); err != nil {
+		return err
+	}
+
 	w := worker.New(temporal, hello.TaskQueue, worker.Options{})
 	w.RegisterWorkflow(hello.Workflow)
 	w.RegisterActivity(&hello.Activities{
@@ -64,4 +71,38 @@ func run() error {
 		Forgejo: hello.Forgejo{URL: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]},
 	})
 	return w.Run(worker.InterruptCh())
+}
+
+// sandboxes keeps removing the sandboxes of steps that no longer run. Without
+// SANDBOX_NAMESPACE this worker has none, as in the cluster (TASK-12.6).
+// The steps themselves follow with the first workflow that has an agent
+// (TASK-12.10).
+func sandboxes(ctx context.Context, store agentrun.Store) error {
+	config, ok, err := docker.FromEnv(os.Getenv)
+	if err != nil || !ok {
+		return err
+	}
+	var provider *docker.Provider
+	for attempt := 0; ; attempt++ { // docker-proxy can start later
+		if provider, err = docker.New(ctx, config); err == nil {
+			break
+		}
+		if attempt == 30 {
+			return err
+		}
+		time.Sleep(2 * time.Second)
+	}
+	log.Printf("sandboxes with the runtime %s in the namespace %s", config.Runtime, config.Namespace)
+	go func() {
+		for ; ; time.Sleep(time.Minute) {
+			removed, err := agentrun.Sweep(ctx, provider, store)
+			if len(removed) > 0 {
+				log.Printf("removed sandboxes that nobody needs: %v", removed)
+			}
+			if err != nil {
+				log.Printf("sweep: %v", err)
+			}
+		}
+	}()
+	return nil
 }

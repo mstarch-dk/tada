@@ -49,6 +49,18 @@ x-service: &service
     - go-mod-cache:/go/pkg/mod
     - go-build-cache:/root/.cache/go-build
 
+# Where sandboxes run and what they reach. The worker and docker-proxy each get
+# it: the proxy refuses what does not fit.
+x-sandbox-env: &sandbox-env
+  SANDBOX_NAMESPACE: ${COMPOSE_PROJECT_NAME:-tada}
+  SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-tada}_default
+  SANDBOX_FORWARDER_IMAGE: ${COMPOSE_PROJECT_NAME:-tada}-docker-proxy # what compose calls the image below
+  SANDBOX_SERVICES: model-gateway:8081=model-gateway:8080,forgejo:3000=forgejo:3000,package-mirror:8080=package-mirror:8080
+  # Docker's own runtime isolates less than gVisor. With gVisor installed, set
+  # TADA_SANDBOX_RUNTIME=runsc and TADA_SANDBOX_ALLOW_WITHOUT_GVISOR=false.
+  SANDBOX_RUNTIME: ${TADA_SANDBOX_RUNTIME:-runc}
+  SANDBOX_ALLOW_WITHOUT_GVISOR: ${TADA_SANDBOX_ALLOW_WITHOUT_GVISOR:-true}
+
 services:
   postgres:
     image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
@@ -255,10 +267,36 @@ services:
       start_period: 300s
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 
+  # The only container with the Docker socket, which is as good as root on this
+  # machine. It passes on what sandboxes need and refuses the rest (T06). It has
+  # no network: the worker reaches it through a socket in a volume.
+  docker-proxy:
+    build: # also the image of the forwarders
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    profiles: [app]
+    command: ["docker-proxy"]
+    user: "0:0" # the owner of both sockets
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    environment: *sandbox-env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - docker-proxy:/run/docker-proxy
+
   # Has no healthcheck: work waits in Temporal until it polls.
   orchestrator-worker:
     <<: *service
+    volumes:
+      - ../..:/src:ro
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+      - docker-proxy:/run/docker-proxy
     environment:
+      <<: *sandbox-env
+      SANDBOX_HOST: unix:///run/docker-proxy/docker.sock
       PACKAGE: ./cmd/orchestrator-worker
       TEMPORAL_ADDRESS: temporal:7233
       DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
@@ -380,6 +418,7 @@ services:
         - http://loki:3100/ready
 
 volumes:
+  docker-proxy:
   postgres-data:
   forgejo-data:
   github-standin-data:

@@ -83,16 +83,16 @@ func TestPostgresFlow(t *testing.T) {
 	if code := ask(run, step, body); code != http.StatusOK {
 		t.Fatalf("status %d", code)
 	}
-	var status, provider, effort string
+	var status, provider, effort, stop string
 	var cost, input, output, cached, written int64
 	var retries int
 	if err := pool.QueryRow(t.Context(), `SELECT status, provider, settings #>> '{output_config,effort}', cost_microeuro, input_tokens, output_tokens,
-		cache_read_tokens, cache_write_tokens, retries FROM model_calls WHERE step_id = $1`, step).
-		Scan(&status, &provider, &effort, &cost, &input, &output, &cached, &written, &retries); err != nil {
+		cache_read_tokens, cache_write_tokens, retries, stop_reason FROM model_calls WHERE step_id = $1`, step).
+		Scan(&status, &provider, &effort, &cost, &input, &output, &cached, &written, &retries, &stop); err != nil {
 		t.Fatal(err)
 	}
-	if status != "succeeded" || provider != "anthropic" || effort != "high" || cost != 3924 || input != 1000 || output != 100 || cached != 2000 || written != 400 || retries != 1 {
-		t.Error("recorded", status, provider, effort, cost, input, output, cached, written, retries)
+	if status != "succeeded" || provider != "anthropic" || effort != "high" || cost != 3924 || input != 1000 || output != 100 || cached != 2000 || written != 400 || retries != 1 || stop != "end_turn" {
+		t.Error("recorded", status, provider, effort, cost, input, output, cached, written, retries, stop)
 	}
 
 	sent := len(b.sent)
@@ -125,13 +125,14 @@ func TestPostgresFlow(t *testing.T) {
 	exec(`UPDATE runs SET cost_limit_microeuro = 20000, status = 'stopped', ended_at = now() WHERE id = $1`)
 	refused("run that has ended", ask(run, step, body))
 
-	var calls, free int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE c.status = 'refused' AND c.cost_microeuro = 0 AND c.error <> '')
-		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free); err != nil {
+	var calls, free, budget int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE c.status = 'refused' AND c.cost_microeuro = 0 AND c.error <> ''),
+			count(*) FILTER (WHERE c.stop_reason = 'over_budget')
+		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 6 || free != 5 { // an unknown step cannot have a call
-		t.Errorf("%d calls, %d of them refused", calls, free)
+	if calls != 6 || free != 5 || budget != 1 { // an unknown step cannot have a call
+		t.Errorf("%d calls, %d of them refused, %d for the budget", calls, free, budget)
 	}
 
 	pool.Close()
