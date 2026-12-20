@@ -125,7 +125,7 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 ## Consequences
 
 - TASK-1.24 gets requirements: separate identities for agents and services, an administrator credential that sandboxes cannot reach, and **one Forgejo user per run at the same time** (or a pool). Rules name users, not tokens, so two runs of one user could write to each other's branches. This closes the open point of ADR-0010, how a run stays in its own branch.
-- **Staging cannot be reset with a force push,** because of property 3. The prototype in phase 1 makes a new commit with the product's tree on top instead, or lifts the rule for a moment.
+- **Staging cannot be reset with a force push,** because of property 3. The prototype in phase 1 makes a new commit with the product's tree on top instead, or lifts the rule for a moment. *Note 2026-12-20, TASK-12.11: it is a new commit; [ADR-0010](0010-forgejo-as-staging-layer-with-github-as-product.md#result-of-the-prototype) says why.*
 - **After a person changes a protected file on GitHub, a running branch cannot take it over.** tada makes a new branch from the new base, with a new rule.
 - Cleaning up old branches means removing the rule of the run and, for a moment, the rule `**`. Do it while no run is active in the repository.
 - `refs/` outside branches and tags have no protection in Forgejo. Nothing may read them, and Forgejo Actions stays off in staging, since it would run the CI file of a branch.

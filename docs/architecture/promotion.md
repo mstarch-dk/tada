@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** Nothing here is built yet; phase 1 builds a prototype. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** The synchronisation exists as a prototype, `internal/stagingsync`, which no service uses yet (TASK-12.11). Everything else here is planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 
@@ -43,7 +43,34 @@ Decided in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The 
 | `staging/main` and all others | Only tada's services | Come only from GitHub's `main`, when a person changed them |
 | GitHub, `main` | Nobody directly; a pull request with approval | The owner must approve |
 
-Forgejo refuses a force push to any of these branches, so "reset" means a new commit with the product's tree, or a rule that is lifted for a moment. Phase 1 decides.
+Forgejo refuses a force push to any of these branches, administrators included. That is why a reset is a new commit.
+
+## How staging is reset
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  old["Old staging"] --> reset["Reset<br/>tree of the product"]
+  product["Commit on<br/>GitHub main"] -->|"last parent"| reset
+  reset --> a["Change A"]
+  a --> b["Change B"]
+  b --- tip(["staging/main"])
+  a -->|"same tree"| pr["Promotion<br/>pull request"]
+
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class old,reset,a,b,tip store
+  class product,pr external
+  class pr planned
+```
+
+- **Staging is the product's `main` plus the changes that wait, one commit for each.** tada calculates it again when the product moves, and publishes everything with one ordinary push: all of it or nothing.
+- **The history says what staging consists of.** The reset has the product's commit as last parent, and each change has its id. A commit that does not fit this format is damage: tada then changes and promotes nothing, and a person follows [repair-staging.md](../runbooks/repair-staging.md).
+- **Only the first change can be promoted.** The tree of B contains A too, so nobody tested B alone. When A is merged and nothing else happened, the tree of B stays the same and its gate results still count.
+- **A change counts as merged when its pull request says so.** After a squash or a rebase, no hash shows it.
+- **A conflict leaves staging, and the other changes go on.** The branch `conflict/<change>/<commit>` on Forgejo has staging as first parent, the change as second parent, and markers in the files.
+- If somebody rewrote the history of GitHub's `main`, tada stops and asks a person.
 
 ## A person commits at a bad moment
 
@@ -71,11 +98,13 @@ sequenceDiagram
   W->>F: reset and replay the rest
 ```
 
-If the two trees differ at the comparison, nothing is promoted and the gates run again.
+If the two trees differ at the comparison, nothing is promoted and the gates run again. The comparison asks both hosts at that moment, so it does not depend on how often tada looks at GitHub.
+
+The comparison cannot help when the person commits *after* the pull request was opened. Then GitHub must refuse the merge until the branch is up to date. [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md#result-of-the-prototype) has the setting.
 
 Webhooks come with the GitHub App in phase 3. Until then, tada asks GitHub at intervals.
 
-All calls to GitHub and webhooks from it go through `integrations`, which is left out here. The plan calls the part that resets staging the *sync controller*. Drawing it inside `orchestrator-worker` is an assumption until phase 1 decides.
+All calls to GitHub and webhooks from it go through `integrations`, which is left out here. The plan calls the part that resets staging the *sync controller*. Drawing it inside `orchestrator-worker` is an assumption until TASK-12.12 decides, because only `integrations` may hold the credential for GitHub.
 
 ## What makes gate results stale
 
@@ -84,7 +113,9 @@ All calls to GitHub and webhooks from it go through `integrations`, which is lef
 | A commit to GitHub's `main` | Staging is reset and replayed; branches in progress are rebased; gates run again |
 | A person edits the promotion pull request | Stored as `human_edits`; gates run again |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
-| A conflict | Back to the agent a limited number of times, then to a person |
+| A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
+| A conflict with a commit on GitHub's `main` | The change leaves staging and goes to a person |
+| A change before it leaves staging without a merge | The changes after it were tested together with it, so their gates run again |
 | A squash merge on GitHub | Commit hashes differ; the `promotions` table keeps the link between both sides |
 
 ## After the merge
