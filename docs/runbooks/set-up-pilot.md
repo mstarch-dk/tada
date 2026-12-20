@@ -29,7 +29,7 @@ You make all of them yourself. **Never paste one into a chat, an issue or a file
 | --- | --- | --- | --- |
 | 1 | An SSH key with a passphrase, if you have none: `ssh-keygen -t ed25519` | Your machine | Its public half: `terraform.tfvars` |
 | 2 | A project `tada-pilot` with nothing else in it, and an API token with read and write | [Hetzner Console](https://console.hetzner.com/) → Security → API tokens | `operator.sops.yaml` |
-| 3 | A second project `tada-backup`, with a private bucket with versioning, and S3 credentials. A key opens every bucket of its project, so nothing else may be there | Hetzner Console → Object Storage | `secrets.sops.yaml`, and the address of the bucket in `pilot.env` |
+| 3 | A second project `tada-backup`, with a private bucket with versioning and without object lock, which would keep old backups from being deleted, and S3 credentials. Take another location than that of the servers, such as `fsn1` for servers in Helsinki, and a name with a random end, because all customers share the names: `tada-backup-` and `openssl rand -hex 4`. A key opens every bucket of its project, so nothing else may be there | Hetzner Console → Object Storage | `secrets.sops.yaml`, and the address of the bucket in `pilot.env` |
 | 4 | An OAuth app "tada pilot", with the homepage `http://10.78.0.1:8080` and the callback `http://10.78.0.1:5556/dex/callback` | [GitHub](https://github.com/settings/applications/new) | `secrets.sops.yaml` |
 | 5 | The key of a model provider, with a spending limit. Not the key that you use elsewhere | The provider | `secrets.sops.yaml` |
 | 6 | A mail server that takes mail on port 587 with a password | Your mail provider | `secrets.sops.yaml` and `pilot.env` |
