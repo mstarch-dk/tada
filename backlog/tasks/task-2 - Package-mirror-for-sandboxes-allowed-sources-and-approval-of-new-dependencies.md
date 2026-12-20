@@ -1,11 +1,11 @@
 ---
 id: TASK-2
 title: 'Package mirror for sandboxes: allowed sources and approval of new dependencies'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-20T08:33:00Z'
+updated_date: '2026-12-20T08:50:00Z'
 labels:
   - security
 milestone: m-1
@@ -27,10 +27,10 @@ Sandboxes need packages, but a mirror that fetches whatever is asked is a way ou
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 It is recorded which registries the mirror serves for each supported ecosystem, and how an agent can get a dependency that is not in a lockfile on main
-- [ ] #2 A request for a Go module on an unknown host is refused, and a test shows that the host is not contacted, not even through DNS
-- [ ] #3 A run can install the locked dependencies of every fixture repository through the mirror
-- [ ] #4 A run cannot change what the mirror or cache serves to a later run, shown by a test
+- [x] #1 It is recorded which registries the mirror serves for each supported ecosystem, and how an agent can get a dependency that is not in a lockfile on main
+- [x] #2 A request for a Go module on an unknown host is refused, and a test shows that the host is not contacted, not even through DNS
+- [x] #3 A run can install the locked dependencies of every fixture repository through the mirror
+- [x] #4 A run cannot change what the mirror or cache serves to a later run, shown by a test
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -47,3 +47,25 @@ Owner's decision on 2026-12-20: agents may pull new packages from the public reg
 
 7. Each pulled package gives one structured event in the mirror's log. The owner's idea of an MCP tool pull_package, with an event and vetting built in, is recorded in the ADR as the next step: tools reach a sandbox through mcp-gateway, which is phase 2.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence, 2026-12-20:
+- Criterion 1: ADR-0021, accepted by the owner's answer on the same day: pull on demand now, gates later, the right depends on the role of the person who starts the run.
+- Criteria 2 to 4: make mirror-test, with runc and once with SANDBOX_RUNTIME=runsc. With the list of Go hosts switched off on purpose, the test fails.
+- By hand, through the mirror from a network without internet: all locked dependencies of market-radar, with uv sync --locked and pnpm install --frozen-lockfile.
+- The choice of admin as the first role with the right was made by the implementer, not by the owner.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+package-mirror, a stock nginx with a configuration file, gives sandboxes packages for Go, npm and Python on demand from five fixed registry addresses. Go modules on unknown hosts are refused before anything is sent on. Nothing of a request except the package name and version goes on, so a run cannot change what a later run gets. Each pulled package is an event in the log.
+
+Verified: make mirror-test (runc and gVisor), make test generate-check lint helm-lint, make diagrams-check, make dev-e2e, make kind-e2e.
+
+Risks accepted: no approval during a run until the dependency gate exists, and the registries see the names that are asked for. uv support uses a preview feature.
+
+Not built here: the right per role needs the forwarder (TASK-12.5) and the roles. The owner's idea of an MCP tool pull_package with vetting is in ADR-0021 as the next step. The mirror is not in the Helm charts, because kind has no sandboxes yet (TASK-12.6).
+<!-- SECTION:FINAL_SUMMARY:END -->
