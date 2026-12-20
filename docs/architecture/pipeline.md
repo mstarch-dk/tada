@@ -87,7 +87,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12).
+**Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12 [Promotion to GitHub]).
 
 ## Gates of phase 1
 

@@ -6,7 +6,7 @@
 
 ## Context
 
-What an agent reports from its own sandbox proves nothing (threat [T18](../threat-model.md#t18-forged-gate-results)). [Plan v3, section 6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) lists the full set of gates for phase 2. Phase 1 makes the first real pull request with less, and it was open which gates it runs, and how often an agent may try again (TASK-12.9).
+What an agent reports from its own sandbox proves nothing (threat [T18](../threat-model.md#t18-forged-gate-results)). [Plan v3, section 6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) lists the full set of gates for phase 2. Phase 1 makes the first real pull request with less, and it was open which gates it runs, and how often an agent may try again (TASK-12.9 [Basic gates]).
 
 Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-found-in-review), three of twelve patches were wrong although every test passed, so green gates must not look like proof. And the tests of market-radar take about 7 minutes, so each extra run of them costs.
 
@@ -55,7 +55,7 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 
 ## Revisit trigger
 
-- The ten pilot tasks (TASK-12.18) show how often the third try helps, and how often a gate stops a good change.
+- The ten pilot tasks (TASK-12.18 [Pilot with ten tasks]) show how often the third try helps, and how often a gate stops a good change.
 - A try takes more than 30 minutes on market-radar.
 - A defect gets through that one of the named gates should have caught.
 - Phase 2 brings the full set.

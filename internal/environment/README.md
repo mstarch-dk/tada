@@ -10,7 +10,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
 
-**No workflow uses it yet.** The [gates](../gates/README.md) do, and the flow (TASK-12.10) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
+**No workflow uses it yet.** The [gates](../gates/README.md) do, and the flow (TASK-12.10 [Fixed bug-fix flow]) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
 
 ## Build a snapshot or a report
 
