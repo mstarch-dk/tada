@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:28:00Z'
+updated_date: '2026-12-20T09:52:00Z'
 labels:
   - phase-1
   - gateway
@@ -32,9 +32,9 @@ Tests with real models are slow, cost money and give another answer each time. T
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The whole flow runs without network and without a provider key in the mode fake
-- [ ] #2 A recorded run replays with the same answers, and a request that was not recorded fails clearly
-- [ ] #3 Recorded data is redacted before it is stored, shown with a canary secret
-- [ ] #4 A repository with the data level none works in fake and replay and in nothing else
+- [x] #2 A recorded run replays with the same answers, and a request that was not recorded fails clearly
+- [x] #3 Recorded data is redacted before it is stored, shown with a canary secret
+- [x] #4 A repository with the data level none works in fake and replay and in nothing else
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -49,3 +49,13 @@ Tests with real models are slow, cost money and give another answer each time. T
 7. A scripted OpenHands run through the real binary without internet: fake, then record from a stand-in, then replay in a new sandbox.
 8. Documents, diagrams, full checks, pull request.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence (2026-12-20), all without a key or cost. 2: TestReplay and TestMatch; make agentrun-test, where OpenHands 1.73.1 repeats a recorded run in a new sandbox with the same patch, and another task fails clearly. 3: TestRecordedWithoutSecrets with 12 kinds of canary; make agentrun-test searches MinIO, Postgres and the log after a run that saw canaries in a file, the environment and the model's answer. 4: TestModes and TestFake; dev/e2e on compose and kind at the level none.
+1 is open: the whole flow is TASK-12.10 and does not exist. Shown instead: in the mode fake, OpenHands fixes the bug of go-stockroom through the real gateway image at the level none, without a key, on networks without internet. No gates, no staging, no work item.
+What makes two requests the same for replay: equal after redaction, apart from dates, times, durations, UUIDs and generated names in /tmp. The list is short on purpose: a rule that is missing makes a replay fail, one too many could give a wrong answer. Commit hashes count, so an agent that commits itself does not match yet. The same request twice gets the last answer.
+Choices: the mode is in the signed run token and must also be in GATEWAY_MODES of the deployment, which is only live by default; calls without a provider have the provider fake or replay in model_calls; their cost is simulated and counts against the budget; a recording is only for runs of the same repository; redaction is narrow, so that the code of an agent stays as it was.
+Not shown: a recording of a real provider; the stand-in plays Anthropic. Not caught by the redaction: secrets without a known form, such as a Forgejo token, encoded or split ones, and personal data (TASK-3).
+<!-- SECTION:NOTES:END -->
