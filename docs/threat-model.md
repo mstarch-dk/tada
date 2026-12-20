@@ -153,7 +153,7 @@ flowchart TB
 | 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
-| 15 | Names and versions out, packages in | Run token | T10, T15 |
+| 15 | Names and versions out, packages in | None; only runs that may pull packages reach it | T10, T15 |
 | 16 | Tool lists, calls and results, for a decision | Service identity (none today) | T05, T24 |
 | 17 | Names, descriptions and schemas of tools | Not decided | T05 |
 | 18 | Login of people; Dex asks GitHub who they are | GitHub account with a second factor | T27 |
@@ -267,8 +267,9 @@ Egress rules do not see what the provider does. A request can switch on tools th
 
 Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches the attacker through the cluster's resolver. The package mirror: a Go proxy asked for `attacker.example/<data>` contacts that domain. Hetzner's metadata service at `169.254.169.254` hands out the server's start-up configuration, with any secrets in it, and the Cloud Firewall does not filter it.
 
-- **Mitigation:** Sandboxes can resolve only the names they may reach. The mirror serves only known upstream registries, refuses module paths on other hosts, and serves only versions that a lockfile on `main` or an approved dependency change names. The metadata address and the node's own addresses are blocked, also on the host, and start-up configuration contains no secrets.
-- **Test:** From a sandbox on every tier: look up a random name in a test domain, fetch a module on an unknown host, open `169.254.169.254`, the API server and an external IP address. All fail, and the test domain's name server sees no query.
+- **Mitigation:** Sandboxes can resolve only the names they may reach. The mirror fetches only from fixed public registries, refuses Go modules on hosts that are not on its list before anything is sent on, and passes on nothing but the package name and version ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). The metadata address and the node's own addresses are blocked, also on the host, and start-up configuration contains no secrets.
+- **Test:** From a sandbox on every tier: look up a random name in a test domain, fetch a module on an unknown host, open `169.254.169.254`, the API server and an external IP address. All fail, and the test domain's name server sees no query. For the mirror, `make mirror-test` shows this.
+- **Accepted by the owner on 2026-12-20:** a run that may pull packages can ask for any package on the public registries. The registries see the names, and the owner of a package sees how often it is downloaded.
 
 #### T11 Agent code runs in GitHub CI
 
@@ -304,7 +305,8 @@ A run reads or changes another run's branch, artifacts, gateway calls or sandbox
 
 An agent adds a package that does not exist (and that an attacker has since registered), a look-alike or a compromised version. Its install script runs in the sandbox, then in CI (T11), then at users.
 
-- **Mitigation:** Installing happens inside the sandbox, without secrets. A dependency gate compares lockfiles: a new package needs human approval, with its age, popularity and known vulnerabilities shown. New versions wait some days before the mirror serves them, except for approved security fixes. Install scripts are off where the ecosystem allows it.
+- **Mitigation:** Installing happens inside the sandbox, without secrets. A dependency gate compares lockfiles: a new package needs human approval, with its age, popularity and known vulnerabilities shown. New versions wait some days, except for approved security fixes. Install scripts are off where the ecosystem allows it.
+- **In phase 1:** the gate and the waiting time do not exist yet. The owner decided on 2026-12-20 that agents pull packages on demand, if the role of the person who started the run allows it ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). The person who approves the promotion looks at new packages.
 - **Test:** A diff that adds an unknown package, one that changes only the lockfile, and one that changes the registry address: all blocked.
 
 #### T16 Malicious dependencies of tada
@@ -362,7 +364,7 @@ The webhook is real, but the person has no rights: on a public repository anyone
 
 A run leaves something in a package cache, snapshot, warm sandbox or build cache that a later run executes. One bad run then affects all runs of the repository.
 
-- **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
+- **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. The package mirror takes nothing from a run but a package name and version, and keeps only files of fixed versions. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
 - **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Change the environment specification on a scratch branch: no snapshot is built.
 
 #### T24 Misuse of internal services
@@ -505,7 +507,7 @@ Everything that is undecided, with the task that settles it.
 | ID | Open item | Needed by | Tracked in |
 | --- | --- | --- | --- |
 | O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. Still to be built and tested | First real run | TASK-12.1, TASK-12.5, TASK-12.15 |
-| O2 | What the package mirror serves, and how a new dependency is approved | Phase 1 | TASK-2 |
+| O2 | **Decided 2026-12-20** in [ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md): fixed public registries, on demand, for runs whose starter has the right. Approval only at promotion until the dependency gate exists. The right per role is still to be built | Phase 1 | TASK-2, TASK-12.5 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
 | O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |

@@ -1,0 +1,19 @@
+# Added to dev/compose/compose.yaml by test.sh: the mirror of the local stack,
+# in a project of its own, with a DNS server that records every lookup.
+services:
+  package-mirror:
+    networks: [sandbox, outside]
+    dns: ["${TEST_DNS:-127.0.0.1}"]
+
+  dns:
+    image: coredns/coredns:1.14.0@sha256:4fbdd8fb53c5d1748aeb98f0799798fb073bb11128c13e8415aa254ad1ae0203
+    profiles: [core]
+    command: ["-conf", "/Corefile"]
+    volumes:
+      - ./Corefile:/Corefile:ro
+    networks: [outside]
+
+networks:
+  sandbox:
+    internal: true
+  outside:

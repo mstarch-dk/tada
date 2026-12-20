@@ -21,6 +21,7 @@ flowchart LR
   end
   outside["Model providers"]
   github["GitHub"]
+  registries["Package registries"]
 
   sandbox --> forwarder
   forwarder --> modelgw
@@ -28,6 +29,7 @@ flowchart LR
   forwarder --> forgejo
   forwarder --> mirror
   modelgw --> outside
+  mirror --> registries
   services --> data
   services --> github
 
@@ -38,9 +40,9 @@ flowchart LR
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class modelgw,agentgw,mirror,services,forwarder service
   class forgejo,data store
-  class outside,github external
+  class outside,github,registries external
   class sandbox sandbox
-  class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,sandbox planned
+  class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,registries,sandbox planned
 ```
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
@@ -48,6 +50,7 @@ flowchart LR
 - **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
 - Backups of `postgres` go to Hetzner Object Storage.
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses.
+- **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
@@ -92,7 +95,7 @@ flowchart TB
 | | Compose | kind | Pilot | Production |
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Planned, phase 1 | Later |
-| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin` | As compose | `postgres`, `temporal`, `forgejo` | As the pilot |
+| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
 | **Sandboxes** | Docker, runc | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |

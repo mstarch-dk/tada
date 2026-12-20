@@ -192,6 +192,20 @@ Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s
 
 A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.
 
+### Package mirror
+
+`package-mirror` gives sandboxes packages for Go, npm and Python, fetched on demand from the public registries ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). It starts with `make dev-up` and has no port on your machine: only containers reach it. A container needs the settings in [client.env](../deploy/package-mirror/client.env):
+
+```bash
+docker run --rm -it --network tada_default --env-file deploy/package-mirror/client.env golang:1.27.5-alpine sh
+```
+
+- **See what was pulled:** `docker compose -f dev/compose/compose.yaml logs --no-log-prefix package-mirror | grep package_pulled`
+- **A Go module is refused because of its host:** add the host to [go-hosts.conf](../deploy/package-mirror/go-hosts.conf), but only if outsiders cannot read its logs. Then restart the service.
+- **Remove everything that it keeps:** remove the container and the volume `tada_package-mirror-data`.
+
+`make mirror-test` checks it in about a minute, with a mirror of its own, so the stack need not run. It needs the internet, because it uses the real registries. `SANDBOX_RUNTIME=runsc make mirror-test` does the same from sandboxes under gVisor.
+
 ### Telemetry
 
 Telemetry is optional and off by default. To add it to the stack:

@@ -105,6 +105,8 @@ So:
 
 A run that waits for a person has no sandbox. Its credentials end too, and it gets new ones when it goes on.
 
+*Note 2026-12-20, TASK-2: the package mirror gets no run token. The network decides which run reaches it ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).*
+
 **The sandbox never gets** a token of Dex, a session, the signing key or the credentials of `tada-bot`. Whatever it gets counts as known to the agent.
 
 ### Between services

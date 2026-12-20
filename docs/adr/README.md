@@ -25,6 +25,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0017](0017-approve-mistral-for-public-and-private-code.md) | Approve Mistral for public and private code | Accepted |
 | [0018](0018-tada-ends-at-the-merged-product-pull-request.md) | tada ends at the merged product pull request | Accepted |
 | [0019](0019-dex-for-people-and-own-credentials-for-each-run.md) | Dex for people, and own credentials for each run | Accepted |
+| [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
