@@ -16,7 +16,9 @@ RUN=run/protected-paths-$$
 CI=.github/workflows/ci.yml # exists in every fixture
 COPY=protected-paths-$$     # the temporary repository on the product
 clone=$work/clone
+log=$work/log
 failures=0
+PUSHERS=8 # clones that push at the same time
 
 cleanup() {
   as_admin
@@ -72,19 +74,19 @@ replace() {
 
 # accepted <what> <ref>
 accepted() {
-  if agent push --quiet origin "HEAD:$2" 2>"$work/log"; then
+  if agent push --quiet origin "HEAD:$2" 2>"$log"; then
     pass "accepted: $1"
   else
-    fail "$1" "refused: $(tr -s '\n ' ' ' <"$work/log")"
+    fail "$1" "refused: $(tr -s '\n ' ' ' <"$log")"
   fi
 }
 # refused <what> <ref> <reason> : the push fails, and for this reason. Forced, so
 # that git itself never refuses before Forgejo can.
 refused() {
-  if agent push --quiet --force origin "HEAD:$2" 2>"$work/log"; then
+  if agent push --quiet --force origin "HEAD:$2" 2>"$log"; then
     fail "$1" 'accepted'
-  elif ! grep -qiF -- "$3" "$work/log"; then
-    fail "$1" "refused for another reason: $(tr -s '\n ' ' ' <"$work/log")"
+  elif ! grep -qiF -- "$3" "$log"; then
+    fail "$1" "refused for another reason: $(tr -s '\n ' ' ' <"$log")"
   else
     pass "refused:  $1"
   fi
@@ -132,14 +134,34 @@ refused 'add .GitHub/workflows/upper-case.yml' "$protected" "$why"
 while IFS= read -r pattern; do
   name=${pattern//\*/x.y}
   case $name in
-    /*) name=${name#/} paths=("$name" "$name/file") ;;
-    *) paths=("$name" "$name/file" "sub/$name" "sub/$name/file") ;;
+    /*) name=${name#/} && printf '%s\n' "$name" "$name/file" ;;
+    *) printf '%s\n' "$name" "$name/file" "sub/$name" "sub/$name/file" ;;
   esac
-  for path in "${paths[@]}"; do
+done < <(grep -v -e '^#' -e '^$' "$ROOT/definitions/protected-paths/common.txt") >"$work/paths"
+
+# push_paths <n> : every PUSHERS-th path, from a clone of its own
+push_paths() {
+  local path before
+  clone=$work/clone-$1 log=$work/log-$1
+  git_as "$AGENT" "$agent_token" clone --quiet "$URL/$ORG/$REPO.git" "$clone"
+  while IFS= read -r path; do
     change replace "$path"
+    before=$failures
     refused "change $path" "$protected" "$why"
-  done
-done < <(grep -v -e '^#' -e '^$' "$ROOT/definitions/protected-paths/common.txt")
+    # An accepted push makes the other clones fail too, until they fetch it.
+    ((failures == before)) || agent fetch --quiet origin
+  done < <(awk -v n="$1" -v of="$PUSHERS" 'NR % of == n' "$work/paths")
+}
+for ((n = 0; n < PUSHERS; n++)); do
+  push_paths "$n" >"$work/result-$n" 2>&1 &
+done
+# A clone that stops early leaves paths without a result, which the count finds.
+wait
+cat "$work"/result-*
+failures=$((failures + $(cat "$work"/result-* | grep -c '^  FAIL' || true)))
+tried=$(cat "$work"/result-* | grep -cE '^  (ok|FAIL) ' || true)
+expected=$(wc -l <"$work/paths")
+((expected > 0 && tried == expected)) || fail 'every protected path is tried' "$tried of $expected"
 
 change write ordinary.txt
 refused 'an ordinary file on main' refs/heads/main 'Not allowed to push to protected branch main'

@@ -35,7 +35,9 @@ make test generate-check lint helm-lint supply-chain-due
 - When a Mermaid diagram changed, also run `make diagrams-check`, even if only documents changed.
 - Skip the others only when nothing but `docs/`, `backlog/`, `plans/` or Markdown files changed.
 - When a dependency changed (an image, a Go module or a tool), also run `make scan`. [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
-- When the local stack, the charts or the services changed, also run `make dev-e2e` and `make kind-e2e`.
+- When the local stack, the charts or the services changed, also run `make dev-e2e` and `make kind-e2e`, once: on the final commit, with `main` merged in. While you work, run the cheaper tests of what you change.
+- Repeat those two only when a later commit, or a later merge of `main`, changes the local stack, the charts or the services again. Otherwise the earlier result stands; name its commit in the pull request.
+- Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes, so run the end-to-end tests in the background, and do not ask other sessions whether the stack is free.
 - Say in the pull request description which checks you ran and their results.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
 
