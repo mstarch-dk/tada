@@ -1,0 +1,193 @@
+//go:build migrations
+
+// Tests of db/migrations on a real Postgres. Run them with `make migrations-test`,
+// which starts a throwaway one: they delete everything in DATABASE_URL.
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+const (
+	treeA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	treeB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
+// fill puts at least one row in every table. A new table needs one here too.
+const fill = `
+INSERT INTO hello_runs (workflow_id, greeting) VALUES ('w', 'hello') ON CONFLICT DO NOTHING;
+INSERT INTO people (id, issuer, subject, login) VALUES (id(1), 'dex', '1', 'owner');
+INSERT INTO role_bindings (person_id, role) VALUES (id(1), 'admin');
+INSERT INTO repositories (id, staging_name, product_name) VALUES (id(1), 'acme/a', 'acme/a');
+INSERT INTO work_items (id, repository_id, type, title, body, created_by) VALUES (id(1), id(1), 'bug_fix', 't', 'b', id(1));
+INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by)
+    VALUES (id(1), id(1), 't', 'b', repeat('a', 40), 1000000, id(1));
+INSERT INTO steps (id, run_id, name) VALUES (id(1), id(1), 'implement');
+INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, model, gateway_mode, data_level,
+        image_digest, environment_sha256, prompt_sha256)
+    VALUES (id(1), 'dev', 'fake', '1', 'fake', 'fake', 'none', 'sha256:0', repeat('a', 64), repeat('a', 64));
+INSERT INTO model_calls (id, step_id, provider, endpoint, model, status) VALUES (id(1), id(1), 'fake', 'local', 'fake', 'pending');
+INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes)
+    VALUES (id(1), id(1), 'model_request', 'r/1', repeat('a', 64), 1);
+INSERT INTO artifacts (id, step_id, type, object_key, sha256, size_bytes) VALUES (id(1), id(1), 'patch', 'a/1', repeat('a', 64), 1);
+INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
+    VALUES (id(1), 'tests', repeat('a', 40), 'passed', 's', '{coverage}', id(1));
+INSERT INTO approvals (id, run_id, tree_hash, decision, is_exception, decided_by)
+    VALUES (id(1), id(1), repeat('a', 40), 'approved', true, id(1));
+INSERT INTO approvals (id, run_id, tree_hash, decision, reason, is_exception, decided_by)
+    VALUES (id(2), id(1), repeat('b', 40), 'rejected', 'wrong', true, id(1));
+INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit)
+    VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40));
+INSERT INTO events (type, service, run_id) VALUES ('run.started', 'api', id(1));
+INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));`
+
+func TestEmptyDatabase(t *testing.T) {
+	conn := reset(t)
+	goose(t, "up")
+	goose(t, "down-to", "0")
+	if left := tables(t, conn); len(left) != 0 {
+		t.Errorf("left after going down: %v", left)
+	}
+	goose(t, "up")
+}
+
+func TestFilledDatabase(t *testing.T) {
+	conn := reset(t)
+
+	// Data from before the core schema survives it, up and down.
+	goose(t, "up-to", "2")
+	exec1(t, conn, "INSERT INTO hello_runs (workflow_id, greeting) VALUES ('old', 'hello')")
+	goose(t, "up")
+	exec1(t, conn, fill)
+	for _, name := range tables(t, conn) {
+		var filled bool
+		if err := conn.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM "+name+")").Scan(&filled); err != nil {
+			t.Fatal(err)
+		}
+		if !filled {
+			t.Errorf("%s is empty: add a row to fill", name)
+		}
+	}
+	goose(t, "down-to", "2")
+	if left := tables(t, conn); len(left) != 1 || left[0] != "hello_runs" {
+		t.Errorf("tables at version 2: %v, want only hello_runs", left)
+	}
+	var old int
+	if err := conn.QueryRow(t.Context(), "SELECT count(*) FROM hello_runs WHERE workflow_id = 'old'").Scan(&old); err != nil || old != 1 {
+		t.Errorf("the old row of hello_runs is gone: %d rows, %v", old, err)
+	}
+
+	goose(t, "up")
+	exec1(t, conn, fill)
+	goose(t, "down-to", "0")
+	if left := tables(t, conn); len(left) != 0 {
+		t.Errorf("left after going down: %v", left)
+	}
+}
+
+// TestRefused checks the rules that the database enforces by itself.
+func TestRefused(t *testing.T) {
+	conn := reset(t)
+	goose(t, "up")
+	exec1(t, conn, fill)
+
+	for _, test := range []struct{ name, constraint, sql string }{
+		{"promote a tree that was not approved", "promotes_the_approved_tree",
+			"UPDATE promotions SET tree_hash = '" + treeB + "'"},
+		{"promote a rejected tree", "promotes_the_approved_tree",
+			"UPDATE promotions SET approval_id = id(2), tree_hash = '" + treeB + "'"},
+		{"promote with the decision of a rejection", "promotions_approval_decision_check",
+			"UPDATE promotions SET approval_id = id(2), tree_hash = '" + treeB + "', approval_decision = 'rejected'"},
+		{"change the approved tree afterwards", "promotes_the_approved_tree",
+			"UPDATE approvals SET tree_hash = repeat('c', 40) WHERE id = id(1)"},
+		{"promote the same approval twice", "promotions_approval_id_key",
+			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "')"},
+		{"reject without a reason", "rejection_has_reason",
+			"UPDATE approvals SET reason = NULL WHERE id = id(2)"},
+		{"a gate result without a tree", "gate_results_tree_hash_check",
+			"UPDATE gate_results SET tree_hash = ''"},
+		{"merge without the commits", "merged_has_commits",
+			"UPDATE promotions SET status = 'merged', merged_at = now(), pull_request_number = 1"},
+		{"a data level without name, date and reason", "data_level_is_explained",
+			"UPDATE repositories SET data_level = 'standard'"},
+		{"a live run at data level none", "level_none_stays_here",
+			"UPDATE run_manifests SET gateway_mode = 'live'"},
+		{"a second active run on a work item", "one_active_run",
+			"INSERT INTO runs (work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES (id(1), 't', 'b', '" + treeA + "', 1, id(1))"},
+		{"large data in an event", "events_data_check",
+			"INSERT INTO events (type, service, data) VALUES ('x', 'api', jsonb_build_object('log', repeat('x', 20000)))"},
+		{"delete a run that has steps", "steps_run_id_fkey",
+			"DELETE FROM runs"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := conn.Exec(t.Context(), test.sql)
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) {
+				t.Fatalf("not refused: %v", err)
+			}
+			if pgErr.ConstraintName != test.constraint {
+				t.Errorf("refused by %q, want %q: %v", pgErr.ConstraintName, test.constraint, err)
+			}
+		})
+	}
+}
+
+// reset empties the database. The function id makes readable keys for fill.
+func reset(t *testing.T) *pgx.Conn {
+	t.Helper()
+	config, err := pgx.ParseConfig(os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Plans and types must not be cached while tables come and go.
+	config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	conn, err := pgx.ConnectConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	exec1(t, conn, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;
+		CREATE FUNCTION id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE
+			RETURN lpad(n::text, 32, '0')::uuid;`)
+	return conn
+}
+
+func exec1(t *testing.T, conn *pgx.Conn, sql string) {
+	t.Helper()
+	if _, err := conn.Exec(t.Context(), sql); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func goose(t *testing.T, args ...string) {
+	t.Helper()
+	cmd := exec.Command(os.Getenv("GOOSE"), args...)
+	cmd.Env = append(os.Environ(), "GOOSE_DRIVER=postgres", "GOOSE_DBSTRING="+os.Getenv("DATABASE_URL"),
+		"GOOSE_MIGRATION_DIR=../../db/migrations")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("goose %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+}
+
+// tables returns the tables of tada, without the one of goose.
+func tables(t *testing.T, conn *pgx.Conn) []string {
+	t.Helper()
+	rows, err := conn.Query(t.Context(),
+		"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'goose_db_version' ORDER BY 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return names
+}

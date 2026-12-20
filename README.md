@@ -45,7 +45,7 @@ make fixtures-check  # check the fixture repositories in dev/fixtures
 
 Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). What a passing local test does not prove is in [docs/dev-parity.md](docs/dev-parity.md); read it before you rely on one.
 
-`make generate` regenerates the code in `internal/gen/` after a change in `proto/` or `db/`; commit the result. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
+`make generate` regenerates the code in `internal/gen/` and the [diagram of the database](docs/architecture/schema.md) after a change in `proto/` or `db/`; commit the result. It needs Docker, for a throwaway Postgres. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 
 ## CI
 
@@ -64,7 +64,8 @@ make generate-check lint helm-lint
 
 | Check | Fails when |
 | --- | --- |
-| `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
+| `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
+| `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
