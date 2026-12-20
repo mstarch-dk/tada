@@ -105,7 +105,7 @@ Until those two tests exist, an update of Dex or OpenHands changes only a line t
 
 ## SBOMs
 
-`make sbom` writes one file in SPDX format per image of the pilot to `sbom/`, tada's own included. Git ignores the directory, because the files are up to 17 MB large and can be made again at any time: the digest in the name fixes the contents, and the old digests are in the git history. The SBOM of tada's own image belongs to one build, so whoever deploys it keeps the file with the deployment (TASK-12.15).
+`make sbom` writes one file in SPDX format per image of the pilot to `sbom/`, tada's own included. Git ignores the directory, because the files are up to 17 MB large and can be made again at any time: the digest in the name fixes the contents, and the old digests are in the git history. The SBOM of tada's own image is named after the image ID, because an image has no digest before it is pushed. It belongs to one build, so whoever deploys it keeps the file with the deployment (TASK-12.15).
 
 To find out whether a package is in use somewhere:
 

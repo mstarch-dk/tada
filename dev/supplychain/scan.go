@@ -127,7 +127,8 @@ func writeSBOMs(ctx context.Context) ([]sbom, error) {
 }
 
 // sbomFile names the file after the contents of the image, so that the SBOM of
-// a running container can be found by its digest.
+// a running container can be found: by the digest that it was started with, or
+// for tada's own image by the image ID, because it has no digest before a push.
 func sbomFile(name, digest string) string {
 	return filepath.Join(sbomDir, strings.ReplaceAll(name, "/", "_")+"-"+strings.TrimPrefix(digest, "sha256:")+".spdx.json")
 }

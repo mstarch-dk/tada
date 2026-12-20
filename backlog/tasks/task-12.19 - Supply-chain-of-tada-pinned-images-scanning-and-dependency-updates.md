@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:13:00Z'
+updated_date: '2026-12-20T08:55:00Z'
 labels:
   - phase-1
   - security
@@ -28,9 +28,9 @@ From phase 1 on, tada's own services run next to provider keys and an administra
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Every image in compose, the charts and the Dockerfiles is pinned by digest, and a check fails on one that is not
-- [ ] #2 A scan of modules and images finds a seeded vulnerable dependency, and it is recorded when the scan runs and who acts on a result
+- [x] #2 A scan of modules and images finds a seeded vulnerable dependency, and it is recorded when the scan runs and who acts on a result
 - [ ] #3 Updates of dependencies, including Dex and OpenHands, are proposed regularly and are tested before they are merged
-- [ ] #4 An SBOM exists for each image that runs on the pilot
+- [x] #4 An SBOM exists for each image that runs on the pilot
 - [ ] #5 It is recorded whether signed images are needed for the pilot or wait for Kubernetes
 <!-- AC:END -->
 
@@ -44,3 +44,14 @@ From phase 1 on, tada's own services run next to provider keys and an administra
 5. docs/supply-chain.md says when the scan runs, who acts and how an update is tested. An ADR with status Proposed covers signed images.
 6. dev/baseline is left alone (TASK-12.1); its unpinned images are reported.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Verified 2026-12-20:
+- #2: make scan-test finds GO-2024-3321 (golang.org/x/crypto v0.30.0) with govulncheck in a module and with grype in an image. make scan found six reachable flaws in golang.org/x/net v0.58.0, solved with v0.65.0. When it runs and who acts: docs/supply-chain.md.
+- #4: make sbom wrote 11 SBOMs: the 10 images of deploy/pilot-images.txt and tada's own.
+- #1, open: all images in deploy/ and the rest of dev/ are pinned, and make test fails on one that is not (tried with compose, a chart and a Dockerfile). Four images in dev/baseline/images are not pinned, because this task may not touch dev/baseline. They are excluded from the check.
+- #3, open: make updates proposes them, also for Dex and OpenHands (tried with older versions on the list). The first round, with Grafana, testify and golang.org/x/net, was tested. A test that uses Dex or OpenHands comes only with TASK-9 and TASK-12.7.
+- #5, open: ADR-0020 proposes to wait for Kubernetes. The owner has to accept it.
+<!-- SECTION:NOTES:END -->
