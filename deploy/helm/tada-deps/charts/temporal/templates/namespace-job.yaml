@@ -17,9 +17,17 @@ template:
         command: ["sh", "-c", {{ .Files.Get "files/namespace.sh" | toJson }}]
         env:
           - {name: TEMPORAL_ADDRESS, value: "{{ .Chart.Name }}:7233"}
+          - {name: TEMPORAL_TLS_CLIENT_CERT_PATH, value: /tls/tls.crt}
+          - {name: TEMPORAL_TLS_CLIENT_KEY_PATH, value: /tls/tls.key}
+          - {name: TEMPORAL_TLS_SERVER_CA_CERT_PATH, value: /tls/ca.crt}
         securityContext:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
+        volumeMounts:
+          - {name: certificate, mountPath: /tls, readOnly: true}
+    volumes:
+      - name: certificate
+        secret: {secretName: {{ .Values.certificateSecretPrefix }}temporal-namespace}
 {{- end }}
 {{- $spec := include "temporal.namespaceJobSpec" . }}
 # A Job cannot be changed, so each version of it has its own name. Helm deletes

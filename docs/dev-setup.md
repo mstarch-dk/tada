@@ -108,12 +108,20 @@ Everything listens on `127.0.0.1` only. The credentials are for local developmen
 | Service | Address | Login |
 | --- | --- | --- |
 | Postgres with pgvector | `localhost:5432`, database `tada` | `tada` / `tada` |
-| Temporal (gRPC), namespace `default` | `localhost:7233` | none |
-| Temporal UI | <http://localhost:8233> | none |
+| Temporal (gRPC), namespace `default` | `localhost:7233` | a certificate, see below |
+| Temporal UI | <http://localhost:8233> | none; it only shows |
 | Forgejo, staging layer | <http://localhost:3000>, SSH 2222 | `tada-admin` / `tada-admin`, after `make dev-seed` |
 | Forgejo, stands in for GitHub | <http://localhost:3001>, SSH 2223 | same |
 | MinIO, S3 API | <http://localhost:9000> | `tada` / `tada-minio` |
 | MinIO console | <http://localhost:9001> | same |
+
+Temporal refuses a caller without a certificate. `make dev-up` makes one for each service that needs it, in `dev/.temporal-tls/`. To change something by hand, use the `temporal` command in the container that has one:
+
+```bash
+docker compose -f dev/compose/compose.yaml --profile core run --rm temporal-namespace temporal workflow list
+```
+
+The login of MinIO in the table is the administrator. Each of tada's services has [a user of its own](environments.md#credentials-of-each-service).
 
 MinIO has the buckets `transcripts`, `recorded-activities`, `artifacts` and `snapshots`. Postgres also holds the databases of Temporal (`temporal`, `temporal_visibility`) and the two Forgejos (`forgejo`, `github_standin`). They are created only when the Postgres volume is empty, so a change to `dev/compose/init/postgres.sql` needs `make dev-reset`.
 
@@ -215,9 +223,9 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. A third starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. The test of the rights shows that Temporal, MinIO and Forgejo refuse what a service does not need. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
-`make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
+`make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
 
@@ -371,9 +379,12 @@ Installing the tools the first time took about one more minute. The idle cluster
 ```bash
 make kind-deps        # install or update them, and wait until they are ready
 make kind-deps-check  # use every service from a pod in the cluster
+make kind-policies    # check what a sandbox and each service can reach
 ```
 
 This installs Postgres, Temporal, both Forgejos and MinIO in the namespace `tada`, from the Helm charts that production will use; see [deploy/helm/](../deploy/helm/README.md). Names, ports and credentials equal those of the compose stack, but the data is separate. `make dev-seed` only fills the Forgejos in compose; `make kind-app` fills those in the cluster.
+
+Network policies deny every connection that is not on the [list](architecture/services.md#allowed-connections). **If a new service cannot connect, or only times out, its connection is missing there:** add it to `network.connections` in [tada-deps/values.yaml](../deploy/helm/tada-deps/values.yaml) and to the table, and run `make kind-deps`. To see what Cilium drops, use `cilium monitor --type drop` in its pod on the node.
 
 Nothing is published on the host. To reach a service from there, forward a port that is free:
 
@@ -388,7 +399,7 @@ On the reference machine, 2026-12-18, the first `make kind-deps` took 49 s inclu
 ### tada's own services in the cluster
 
 ```bash
-make kind-app  # seed, migrate, build the image and install the chart; safe to repeat
+make kind-app  # update the backing services, seed, migrate, build the image and install the chart; safe to repeat
 ```
 
 This installs the chart [deploy/helm/tada](../deploy/helm/README.md) in the same namespace. Run it again after a change.

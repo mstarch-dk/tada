@@ -111,7 +111,19 @@ services:
       POSTGRES_PWD: temporal
       BIND_ON_IP: 0.0.0.0
       DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamic.yaml
+      # Every port wants a certificate of deploy/temporal-certs.sh; keep equal to the chart.
+      TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: "true"
+      TEMPORAL_TLS_FRONTEND_CERT: /etc/temporal/tls/tls.crt
+      TEMPORAL_TLS_FRONTEND_KEY: /etc/temporal/tls/tls.key
+      TEMPORAL_TLS_CLIENT1_CA_CERT: /etc/temporal/tls/ca.crt
+      TEMPORAL_TLS_SERVER_CERT: /etc/temporal/tls/tls.crt
+      TEMPORAL_TLS_SERVER_KEY: /etc/temporal/tls/tls.key
+      TEMPORAL_TLS_SERVER_CA_CERT: /etc/temporal/tls/ca.crt
+      TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
+      TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
+      TEMPORAL_TLS_REFRESH_INTERVAL: 1m
     volumes:
+      - ../.temporal-tls/temporal:/etc/temporal/tls:ro
       - ../../deploy/helm/tada-deps/charts/temporal/files/dynamic.yaml:/etc/temporal/dynamic.yaml:ro
     ports:
       - "127.0.0.1:7233:7233"
@@ -127,7 +139,11 @@ services:
         condition: service_healthy
     environment:
       TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS_CLIENT_CERT_PATH: /tls/tls.crt
+      TEMPORAL_TLS_CLIENT_KEY_PATH: /tls/tls.key
+      TEMPORAL_TLS_SERVER_CA_CERT_PATH: /tls/ca.crt
     volumes:
+      - ../.temporal-tls/temporal-namespace:/tls:ro
       - ../../deploy/helm/tada-deps/charts/temporal/files/namespace.sh:/init.sh:ro
     command: ["sh", "/init.sh"]
 
@@ -139,6 +155,14 @@ services:
         condition: service_completed_successfully
     environment:
       TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS_CA: /tls/ca.crt
+      TEMPORAL_TLS_CERT: /tls/tls.crt
+      TEMPORAL_TLS_KEY: /tls/tls.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
+      TEMPORAL_TLS_ENABLE_HOST_VERIFICATION: "true"
+      TEMPORAL_DISABLE_WRITE_ACTIONS: "true" # it has no login, so it only shows
+    volumes:
+      - ../.temporal-tls/temporal-ui:/tls:ro
     ports:
       - "127.0.0.1:8233:8080"
     healthcheck:
@@ -191,6 +215,9 @@ services:
       MINIO_ROOT_USER: tada
       MINIO_ROOT_PASSWORD: tada-minio
       MC_HOST_local: http://tada:tada-minio@127.0.0.1:9000 # for the mc client
+      # The users of the services, whose rights are in buckets.sh.
+      ORCHESTRATOR_WORKER_SECRET_KEY: orchestrator-worker-minio
+      MODEL_GATEWAY_SECRET_KEY: model-gateway-minio
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -229,6 +256,7 @@ services:
     environment:
       PACKAGE: ./cmd/api
       TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS: /src/dev/.temporal-tls/api
       DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
       ENVIRONMENT: dev
       GOFLAGS: -buildvcs=false -tags=devauth # contains the development login
@@ -261,8 +289,8 @@ services:
       GATEWAY_MODES: live,record,fake,replay
       FAKE_SCRIPTS: /src/dev/fakes/model
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: tada
-      S3_SECRET_KEY: tada-minio
+      S3_ACCESS_KEY: model-gateway
+      S3_SECRET_KEY: model-gateway-minio
     volumes:
       - ../..:/src:ro
       - go-mod-cache:/go/pkg/mod
@@ -308,10 +336,11 @@ services:
       SANDBOX_HOST: unix:///run/docker-proxy/docker.sock
       PACKAGE: ./cmd/orchestrator-worker
       TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS: /src/dev/.temporal-tls/orchestrator-worker
       DATABASE_URL: postgres://tada:tada@postgres:5432/tada?sslmode=disable
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: tada
-      S3_SECRET_KEY: tada-minio
+      S3_ACCESS_KEY: orchestrator-worker
+      S3_SECRET_KEY: orchestrator-worker-minio
       FORGEJO_URL: http://forgejo:3000
       # From dev/.env.forgejo, which `make dev-app-up` passes to compose.
       FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}

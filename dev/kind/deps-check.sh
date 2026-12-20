@@ -11,7 +11,7 @@ cluster_exists || die "there is no cluster; run 'make kind-up' first"
 kubectl --namespace "$DEPS_NAMESPACE" get service postgres >/dev/null 2>&1 ||
   die "the backing services are not installed; run 'make kind-deps' first"
 
-remove_pod() { kubectl --namespace "$DEPS_NAMESPACE" delete pod deps-check --ignore-not-found >/dev/null; }
+remove_pod() { kubectl --namespace "$DEPS_NAMESPACE" delete --filename deps-check.yaml --ignore-not-found >/dev/null; }
 remove_pod
 trap remove_pod EXIT
 kubectl --namespace "$DEPS_NAMESPACE" apply -f deps-check.yaml >/dev/null

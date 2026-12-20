@@ -6,7 +6,7 @@ Local development environment (plan v3 section 15):
 - `auth/`: logs you in with your real GitHub account, behind `make github-login-test`; see [auth/README.md](auth/README.md).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
-- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
+- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
 - `live/`: development images that restart a Go service after an edit, with air in compose and with Tilt in kind; see [Hot reload](../docs/dev-setup.md#hot-reload) and [Live update in the cluster](../docs/dev-setup.md#live-update-in-the-cluster).
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
@@ -19,6 +19,7 @@ Local development environment (plan v3 section 15):
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched.
 - `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
+- `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: scripts for the mode `fake` of `model-gateway`, and later other test doubles; see [fakes/README.md](fakes/README.md).
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).

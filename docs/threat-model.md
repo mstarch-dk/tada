@@ -146,8 +146,8 @@ flowchart TB
 | 2 | Issue text, pull requests, packages | None that tada can rely on | T01, T02, T15 |
 | 3 | Events, with text from anyone | HMAC signature | T01, T21, T22 |
 | 4 | Promotion branches, pull requests, check runs | Installation token for one repository | T08, T11 |
-| 5 | Starting and signalling workflows | Service identity (none today) | T24 |
-| 6 | Workflow state, with references to data | Service identity (none today) | T24 |
+| 5 | Starting and signalling workflows | Client certificate of the service | T24 |
+| 6 | Workflow state, with references to data | Client certificate of the service | T24 |
 | 7 | Typed artifacts, messages, events from the runner | Run token | T18, T19 |
 | 8, 9 | Prompts with private code; model output | 8: run token. 9: provider key | T07, T09 |
 | 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
@@ -370,10 +370,18 @@ A run leaves something in a package cache, snapshot, warm sandbox or build cache
 
 #### T24 Misuse of internal services
 
-Whoever reaches Temporal can start workflows, send an approval signal and read the history. The server has no authentication in our set-up, and it is the same with MinIO, Forgejo and Postgres once their static passwords are known. In kind, no network policy exists yet, so every pod reaches every other.
+Whoever may use Temporal can start workflows, send an approval signal and read the history. With MinIO, Forgejo and Postgres, whoever knows a password has the rights of its owner.
 
 - **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS and an authoriser, or reachable only by `api`, `integrations` and the worker. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
-- **Test:** From a sandbox and from each service, try every port that it does not need. Send an approval signal directly to Temporal: the run does not continue.
+- **Built (TASK-4):**
+  - Network policies deny everything in the namespace of tada, except the [list of connections](architecture/services.md#allowed-connections). The pilot has Docker and no network policies; there, sandboxes are on another server and reach only what their forwarder leads to.
+  - Every port of Temporal refuses a caller without a certificate of our own CA, in every environment. Only the services that need Temporal have one. Its UI can only show.
+  - Object storage has a user for each service, with rights on its own bucket. On staging, `orchestrator-worker` is the only service with Forgejo tokens.
+- **Remaining:**
+  - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Only the check of an approval in Postgres (TASK-12.12) stops that.
+  - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres, a superuser, which can also read and change Temporal's own tables (TASK-5).
+  - Connections to Postgres, MinIO and Forgejo are not encrypted.
+- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`. *Later:* send an approval signal directly to Temporal: the run does not continue.
 
 ### People and persistence
 
@@ -510,7 +518,7 @@ Everything that is undecided, with the task that settles it.
 | O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. The sandboxes are built and tested locally; the servers and their firewalls are still to come | First real run | TASK-12.1, TASK-12.5, TASK-12.15 |
 | O2 | **Decided 2026-12-20** in [ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md): fixed public registries, on demand, for runs whose starter has the right. Approval only at promotion until the dependency gate exists. The option per run is built and off by default; the right per role is still to be built | Phase 1 | TASK-2, TASK-12.5 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked | Phase 1 | TASK-3 |
-| O4 | Login and network rules between internal services, Temporal first | Phase 1 | TASK-4 |
+| O4 | **Decided 2026-12-20:** client certificates for Temporal, own credentials for each service, and network policies that deny by default, see [T24](#t24-misuse-of-internal-services). Built and tested locally; still to be applied on the pilot servers | Phase 1 | TASK-4, TASK-12.15 |
 | O5 | An ordinary database role, and an audit log that cannot be changed | Before staging | TASK-5 |
 | O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by ending that user. Built and tested in `internal/runcreds`, except for artifacts | Phase 1 | TASK-10 |
 | O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, still to be built for production and GitHub | Phase 1 | TASK-12.16 |

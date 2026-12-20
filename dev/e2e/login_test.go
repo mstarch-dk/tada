@@ -63,7 +63,7 @@ func TestLogin(t *testing.T) {
 	require.NoError(t, listener.Close())
 	api := exec.Command(filepath.Join(bin, "api"))
 	api.Env = []string{
-		"LISTEN=" + address, "DATABASE_URL=" + env(t, "DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1",
+		"LISTEN=" + address, "DATABASE_URL=" + env(t, "DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
 		"AUTH=oidc", "OIDC_ISSUER=" + dex, "OIDC_URL=" + dex, "OIDC_CLIENT_ID=tada", "OIDC_CLIENT_SECRET=tada-dev", "FIRST_ADMIN=local:admin",
 	}
 	api.Stderr = t.Output()

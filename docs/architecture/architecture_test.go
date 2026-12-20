@@ -2,6 +2,7 @@
 package architecture_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,6 +35,49 @@ func TestServiceTable(t *testing.T) {
 	}
 }
 
+// TestConnections compares the table of allowed connections in services.md
+// with the list from which the chart makes the network policies.
+func TestConnections(t *testing.T) {
+	var values struct {
+		Network struct {
+			Connections map[string]map[string]int `yaml:"connections"`
+			Outside     map[string]bool           `yaml:"outside"`
+		} `yaml:"network"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, filepath.Join(root, "deploy/helm/tada-deps/values.yaml"))), &values); err != nil {
+		t.Fatal(err)
+	}
+	var allowed []string
+	for client, servers := range values.Network.Connections {
+		for server, port := range servers {
+			allowed = append(allowed, fmt.Sprintf("%s to %s:%d", client, server, port))
+		}
+	}
+	for client, outside := range values.Network.Outside {
+		if outside {
+			allowed = append(allowed, client+" to outside:443")
+		}
+	}
+	var documented []string
+	table := section(t, "connections")
+	for _, row := range regexp.MustCompile("(?m)^\\| `([^`]+)` \\| `([^`]+)` \\|").FindAllStringSubmatch(table, -1) {
+		documented = append(documented, row[1]+" to "+row[2])
+	}
+	if len(allowed) == 0 {
+		t.Fatal("no connections found in values.yaml")
+	}
+	for _, connection := range allowed {
+		if !slices.Contains(documented, connection) {
+			t.Errorf("%s is allowed in values.yaml, but not in the table in services.md", connection)
+		}
+	}
+	for _, connection := range documented {
+		if !slices.Contains(allowed, connection) {
+			t.Errorf("%s is in the table in services.md, but not allowed in values.yaml", connection)
+		}
+	}
+}
+
 // TestIndex checks that README.md links to every other file.
 func TestIndex(t *testing.T) {
 	index := read(t, "README.md")
@@ -51,11 +95,7 @@ func TestIndex(t *testing.T) {
 // serviceTable returns the state of each service in services.md.
 func serviceTable(t *testing.T) map[string]string {
 	t.Helper()
-	_, rest, found := strings.Cut(read(t, "services.md"), "<!-- services-start")
-	table, _, closed := strings.Cut(rest, "<!-- services-end")
-	if !found || !closed {
-		t.Fatal("services.md: the markers services-start and services-end are missing")
-	}
+	table := section(t, "services")
 	states := map[string]string{}
 	for _, row := range regexp.MustCompile("(?m)^\\| `([^`]+)` \\| *([^|]*?) *\\|").FindAllStringSubmatch(table, -1) {
 		if _, twice := states[row[1]]; twice {
@@ -64,6 +104,17 @@ func serviceTable(t *testing.T) map[string]string {
 		states[row[1]] = row[2]
 	}
 	return states
+}
+
+// section returns what is between the markers of this name in services.md.
+func section(t *testing.T, name string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(read(t, "services.md"), "<!-- "+name+"-start")
+	content, _, closed := strings.Cut(rest, "<!-- "+name+"-end")
+	if !found || !closed {
+		t.Fatalf("services.md: the markers %s-start and %s-end are missing", name, name)
+	}
+	return content
 }
 
 // binaries returns the directories in cmd/.

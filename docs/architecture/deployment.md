@@ -56,6 +56,8 @@ flowchart LR
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
 
+- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. It has no network policies, so Temporal must not depend on the network alone.
+
 **Not decided yet:** how the platform server runs tada's services (ADR-0005).
 
 ## Local: compose and kind
@@ -100,6 +102,7 @@ flowchart TB
 | **State** | Exists | Exists | Planned, phase 1 | Later |
 | **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
 | **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
+| **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates; networks to be decided | As kind |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
 | **Login of people** | Development login; Dex with fixed users in the profile `auth` | Development login | Dex with GitHub | Dex with GitHub |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |

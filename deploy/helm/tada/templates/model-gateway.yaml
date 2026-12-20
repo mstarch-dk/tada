@@ -35,9 +35,9 @@ spec:
             {{- if regexMatch "record|replay" .Values.modelGateway.modes }}
             - {name: S3_ENDPOINT, value: {{ .Values.objectStorage.endpoint | quote }}}
             - name: S3_ACCESS_KEY
-              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: user}}
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}model-gateway, key: user}}
             - name: S3_SECRET_KEY
-              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.credentialsSecret }}, key: password}}
+              valueFrom: {secretKeyRef: {name: {{ .Values.objectStorage.secretPrefix }}model-gateway, key: password}}
             {{- end }}
           ports:
             - {name: http, containerPort: 8080}

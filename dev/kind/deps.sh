@@ -8,10 +8,20 @@ source ./lib.sh
 
 cluster_exists || die "there is no cluster; run 'make kind-up' first"
 
+kubectl create namespace "$DEPS_NAMESPACE" --dry-run=client --output yaml | kubectl apply -f - >/dev/null
+../temporal-certs.sh
+for dir in ../.temporal-tls/*/; do
+  kubectl --namespace "$DEPS_NAMESPACE" create secret generic "temporal-certificate-$(basename "$dir")" \
+    --dry-run=client --output yaml --from-file="$dir" |
+    kubectl label --local --filename - --output yaml tada/certificate=temporal |
+    kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+done
+
 echo "Installing the backing services; the first time downloads their images"
 "$HELM" upgrade --install tada-deps ../../deploy/helm/tada-deps \
   --values ../../deploy/helm/values-kind.yaml \
-  --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --create-namespace \
+  --set-string "temporal.certificatesVersion=$(certificates_version)" \
+  --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" \
   --wait --wait-for-jobs --timeout 10m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "the backing services did not become ready"

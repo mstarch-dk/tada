@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Install or update tada's own services in the kind cluster: seed the Forgejos,
-# migrate the database, build and push the image, install the chart. Safe to repeat.
+# Install or update tada's own services in the kind cluster: update the backing
+# services, whose chart has the network policies, seed the Forgejos, migrate the
+# database, build and push the image, install the chart. Safe to repeat.
 # Usage: dev/kind/app.sh   (normally run as: make kind-app)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -8,9 +9,7 @@ source ./lib.sh
 source ./forward.sh
 cd ../..
 
-cluster_exists || die "there is no cluster; run 'make kind-up' first"
-kubectl --namespace "$DEPS_NAMESPACE" get service postgres >/dev/null 2>&1 ||
-  die "the backing services are not installed; run 'make kind-deps' first"
+dev/kind/deps.sh
 
 forgejo=$(forward forgejo 3000)
 standin=$(forward github-standin 3000)
@@ -58,6 +57,7 @@ image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set-string "forgejo.tokenVersion=$token_version" \
+  --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
