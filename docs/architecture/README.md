@@ -51,6 +51,7 @@ Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) an
 | [agent-run.md](agent-run.md) | How does one agent run start, work, recover and end? |
 | [promotion.md](promotion.md) | How does code get from an agent's branch to the product, and when do gate results expire? |
 | [deployment.md](deployment.md) | Which machine holds what, and what can reach it? |
+| [schema.md](schema.md) | Which database tables exist, and how are they linked? Generated |
 
 Trust boundaries and threats are in the [threat model](../threat-model.md#data-flows-and-trust-boundaries), and are not repeated here.
 
@@ -73,19 +74,21 @@ Update the diagram **in the same change** as the thing it shows:
 | The executor, sandbox, gateways or run tokens | [agent-run.md](agent-run.md) |
 | Promotion, synchronisation, the merge queue, or who may write to a branch | [promotion.md](promotion.md) |
 | A server, a network rule or an environment | [deployment.md](deployment.md) |
+| A database table | Run `make generate`, which writes [schema.md](schema.md) from the migrations |
 
 - When a planned part is built, remove it from the `planned` class and change its state in the table of `services.md`.
 - An ADR that changes the architecture updates the diagrams in the commit that accepts it.
 - At the end of each phase, the exit review compares all diagrams with the accepted ADRs.
 
-Two checks help:
+Three checks help:
 
 | Check | Fails when |
 | --- | --- |
 | `make test` | A service in `cmd/` or compose is missing from the table in `services.md`, the table calls something built that does not exist, or a file here is missing from the index above |
 | `make diagrams-check` | A Mermaid diagram anywhere in `docs/` does not render. It needs Docker and does not run in CI |
+| `make generate-check` | `schema.md` does not match the migrations. It needs Docker and does not run in CI |
 
-**Neither check sees a wrong arrow or an outdated flow.** Only the rule and the review at the end of a phase cover those.
+**No check sees a wrong arrow or an outdated flow.** Only the rule and the review at the end of a phase cover those.
 
 ### Style
 
@@ -100,7 +103,6 @@ Two checks help:
 
 | Diagram | When |
 | --- | --- |
-| Database schema, **generated** from the migrations and covered by `make generate-check` | The first core migration lands (phase 1) |
 | Temporal workflows: parents, children and signals | The first real pipeline workflow is built (phase 1) |
 | Gates and risk tiers; how definitions are synchronised and signed | Phase 2 starts |
 | Telemetry | Services send telemetry from a deployed environment |
