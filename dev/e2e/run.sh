@@ -19,7 +19,7 @@ export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 
 # As an administrator on the server does it: without api and without a login.
-export STOP_ALL_RUNS=${STOP_ALL_RUNS:-docker compose --file $PWD/dev/compose/compose.yaml --profile app exec --no-TTY orchestrator-worker /tmp/air/service stop-all-runs}
+export STOP_ALL_RUNS=${STOP_ALL_RUNS:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY orchestrator-worker /tmp/air/service stop-all-runs}
 export GO=${GO:-go}
 export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 

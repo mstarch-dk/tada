@@ -11,7 +11,7 @@ kubectl --namespace tada exec deployment/orchestrator-worker -- orchestrator-wor
 In the local stack:
 
 ```bash
-docker compose --file dev/compose/compose.yaml --profile app exec orchestrator-worker /tmp/air/service stop-all-runs "your name, and why"
+docker compose --file dev/compose/compose.yaml --profile core --profile app exec orchestrator-worker /tmp/air/service stop-all-runs "your name, and why"
 ```
 
 It prints the id of each run that it stopped. When `orchestrator-worker` itself does not run, start the same command in a new container of the same image: it needs only `DATABASE_URL`.
