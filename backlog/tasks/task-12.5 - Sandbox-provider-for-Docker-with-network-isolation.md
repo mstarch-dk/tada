@@ -1,11 +1,11 @@
 ---
 id: TASK-12.5
 title: Sandbox provider for Docker, with network isolation
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T10:11:00Z'
+updated_date: '2026-12-20T10:29:00Z'
 labels:
   - phase-1
   - sandbox
@@ -35,7 +35,7 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 - [x] #3 Limits for CPU, memory, processes and disk hold: a fork bomb and a full disk affect only their own sandbox
 - [x] #4 A sandbox is never used twice, and none is left after a crash of the worker
 - [x] #5 Service sidecars are possible, or it is recorded that phase 1 has none
-- [ ] #6 The provider works over SSH on another machine as well
+- [x] #6 The provider works over SSH on another machine as well
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -71,4 +71,12 @@ From TASK-12.1 (docs/research/gvisor.md): under gVisor the limit on processes co
 - 4: TestContract/NeverTwice and Crash: a worker killed at six moments left something each time, and Sweep removed it. orchestrator-worker does not call Sweep yet (TASK-12.7).
 - 5: sidecars work, with a real Postgres.
 - 6: open, see above. The contract passed over SSH with runc and gVisor, but only against a daemon in a container on this machine.
+
+2026-12-20: the owner accepted the stand-in for criterion 6, a second Docker daemon in a container on the same machine. A real second machine was not tried; TASK-12.15 repeats the test on the sandbox server.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Each run can have an isolated Docker sandbox: only permitted services answer, through a forwarder; the package mirror is an option per run, off by default; gVisor can be required and is checked; CPU, memory, processes and files are limited; nothing is used twice, and Sweep cleans up after a crash. The contract test in internal/sandbox/sandboxtest is ready for TASK-12.6. Passed with runc, with gVisor and over SSH to a second daemon on the same machine, and against the real services of compose. Not shown: a real second machine, the firewalls and the metadata address of the pilot (TASK-12.15). No run uses it yet; TASK-12.7 connects it and must call Sweep.
+<!-- SECTION:FINAL_SUMMARY:END -->
