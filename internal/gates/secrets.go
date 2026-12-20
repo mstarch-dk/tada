@@ -23,7 +23,9 @@ const (
 	oldFiles = "old/"
 	newFiles = "new/"
 	scan     = "/usr/local/bin/gitleaks dir --no-banner --log-level=error --exit-code=0 --ignore-gitleaks-allow" +
-		" --report-format=json --report-path=- ."
+		" --report-format=json --report-path=" + scanReport + " ."
+	// Not its output, of which only the end is kept.
+	scanReport = "/tmp/gitleaks.json"
 )
 
 // secrets looks for secrets that the changed files did not have before.
@@ -34,18 +36,26 @@ func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
 		"Secrets without a known form, and those in images, archives and lock files.",
 		"Earlier commits of the branch, and the messages of commits.",
 	}}
-	err := j.in(ctx, "secrets", content, 1, false, func(p place) error {
+	err := j.in(ctx, content, 1, false, func(p place) error {
 		// Not p.run: its output has the secrets, and must not be stored.
 		found, err := p.Run(ctx, scan)
 		if err != nil {
 			return err
 		}
+		result.Commands = []Command{{Run: scan, ExitCode: found.ExitCode, Seconds: found.Duration.Seconds(), Output: "left out, because it can have the secrets"}}
+		if found.ExitCode == 124 || found.ExitCode == 137 {
+			result.judge([]string{"The scan took too long or too much memory."}, "")
+			return nil
+		}
 		if found.ExitCode != 0 {
 			return fmt.Errorf("gitleaks ended with %d. Is the snapshot older than the gates? Then build it again", found.ExitCode)
 		}
-		result.Commands = []Command{{Run: scan, Seconds: found.Duration.Seconds(), Output: "left out, because it has the secrets"}}
+		report, ok, err := p.Read(ctx, scanReport)
+		if err != nil {
+			return err
+		}
 		var problems []string
-		if result.Secrets, err = newSecrets(found.Output); err != nil {
+		if result.Secrets, err = newSecrets(report); err != nil || !ok {
 			problems = []string{"The scan found too much to read."}
 		}
 		var places []string
@@ -62,12 +72,12 @@ func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
 }
 
 // newSecrets reads the report of gitleaks and leaves out what was there before.
-func newSecrets(report string) ([]Secret, error) {
+func newSecrets(report []byte) ([]Secret, error) {
 	var leaks []struct {
 		RuleID, File, Secret string
 		StartLine            int
 	}
-	if err := json.Unmarshal([]byte(report), &leaks); err != nil {
+	if err := json.Unmarshal(report, &leaks); err != nil {
 		// Without the text of the error, which can have a part of a secret.
 		return nil, fmt.Errorf("the report of gitleaks cannot be read")
 	}

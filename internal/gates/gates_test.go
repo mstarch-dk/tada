@@ -291,6 +291,31 @@ func TestGates(t *testing.T) {
 	report = l.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"})))
 	require.Equal(t, []Gate{Lint}, failed(report))
 
+	// A test that puts a pipe in the place of the report does not stop the gates.
+	l.patched(test, fix)
+	report = l.judge(l.change(l.commit(map[string]string{"internal/page/main_test.go": `package page
+
+import (
+	"os"
+	"syscall"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	file := os.Getenv("RESULTS")
+	_ = os.Remove(file)
+	_ = syscall.Mkfifo(file, 0o600)
+	os.Exit(m.Run())
+}
+`})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+
+	// A test of main lives where the change has a file.
+	l.patched(test, fix)
+	l.git("rm", "--quiet", "-r", "internal/supplier")
+	report = l.judge(l.change(l.commit(map[string]string{"internal/supplier": "x\n"})))
+	require.Equal(t, []Gate{Tests}, failed(report))
+
 	// What is wrong with a sandbox is not the fault of the change.
 	broken.Sandboxes = failing{l.provider}
 	change = l.change(good)
@@ -341,6 +366,23 @@ func TestNode(t *testing.T) {
 	report := l.judge(l.change(l.patched(test, fix)))
 	require.True(t, report.Passed(), report.Feedback())
 	require.Len(t, of(report, Reproduction).Reproduced, 1)
+
+	// The old code never ends, so the report of its tests is missing.
+	l.git("checkout", "--quiet", "--force", l.main)
+	short := *l
+	short.snapshot.Specification.TimeoutMinutes = 1
+	endless := l.commit(map[string]string{"test/endless.test.ts": `import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+test("ends", () => {
+  while (!readFileSync("src/money.ts", "utf8").includes("// repaired")) {
+    // wait
+  }
+});
+`, "src/money.ts": l.git("show", l.main+":src/money.ts") + "\n// repaired\n"})
+	report = short.judge(short.change(endless))
+	require.Equal(t, []Gate{Reproduction}, failed(report))
+	require.Contains(t, of(report, Reproduction).Summary, "did not come to an end")
 
 	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/deleted-test/diff")))
 	require.Equal(t, []Gate{Tests}, failed(report))

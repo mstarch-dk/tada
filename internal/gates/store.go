@@ -45,7 +45,7 @@ const (
 
 // maxObject is more than a report can have, with the results of a large
 // repository.
-const maxObject = 64 << 20
+const maxObject = 512 << 20
 
 // Postgres is the Store of the service, with its objects in S3.
 type Postgres struct {
@@ -83,6 +83,9 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 	data, err := json.Marshal(report)
 	if err != nil {
 		return Report{}, err
+	}
+	if len(data) > maxObject {
+		return Report{}, fmt.Errorf("the report of step %s is too large", step)
 	}
 	sum := hash(data)
 	key := fmt.Sprintf("%s/gates/%s.json", step, sum)

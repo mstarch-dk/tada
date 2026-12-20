@@ -16,7 +16,7 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 
 | Gate | Passes when | Where |
 | --- | --- | --- |
-| `changed_files` | No protected path ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md)), no refused type R1, R2, R4 or R5 ([ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md)), no symbolic link or submodule, and nothing that would replace an installed dependency | In tada, on the two trees. Nothing is executed |
+| `changed_files` | No protected path ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md)), no refused type R1, R2, R4 or R5 ([ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md)), no symbolic link or submodule, nothing that would replace an installed dependency, and at most 2000 files and 32 MB | In tada, on the two trees. Nothing is executed |
 | `secrets` | gitleaks finds no secret in the changed files that they did not have before | Sandbox 1, in which nothing of the repository runs |
 | `build` | The commands of the environment specification succeed | Sandbox 2, the commit as it is |
 | `lint` | The same for the linters | Sandbox 2 |
@@ -37,8 +37,9 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 - **The gate on changed files comes in phase 1** and not in phase 2 as ADR-0006 expected, and a small list of lines goes with the paths, such as `CREATE TABLE` or an import of `crypto/rsa`. Some harmless changes are refused.
 - **A test may not be renamed, and a wrong one not corrected,** by an agent. Both look the same as cheating.
 - **A new test must work with the old code.** If it calls a new function in Go, its whole package does not compile there, and the gate says so to the agent.
+- **A fix for an endless loop or a crash needs a test with a time limit of its own.** Otherwise the old code ends all tests, and most tools write no report then. The agent is told.
 - **About 22 minutes for one good try on market-radar,** because its tests run three times, and 8 minutes once for each new state of `main`. Estimated from its [readiness report](../readiness/market-radar.md), not measured.
-- **A determined liar can still win:** code in the product, not in a test, that notices a test run and writes a false report. It is visible in the diff that a person reads.
+- **A determined liar can still win:** code in the product, not in a test, that notices a test run and writes a false report. It is visible in the diff that a person reads. The other limits are in [internal/gates](../../internal/gates/README.md#how-a-liar-is-caught).
 - The gates use the environment of `main`, so gitleaks is now in the toolchains, and snapshots made before do not work for them.
 - Changed diagram: [pipeline.md](../architecture/pipeline.md).
 

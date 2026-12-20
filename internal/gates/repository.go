@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -34,7 +35,10 @@ const (
 )
 
 // file in a tree. Two files with the same value are the same.
-type file struct{ mode, object string }
+type file struct {
+	mode, object string
+	size         int64
+}
 
 // files by path.
 type files map[string]file
@@ -56,7 +60,7 @@ func (r Repository) tree(ctx context.Context, commit string) (tree, error) {
 		return tree{}, err
 	}
 	t := tree{hash: strings.TrimSpace(string(hash)), files: files{}}
-	list, err := r.git(ctx, "ls-tree", "-r", "-z", "--full-tree", t.hash)
+	list, err := r.git(ctx, "ls-tree", "-r", "-z", "--long", "--full-tree", t.hash)
 	if err != nil {
 		return tree{}, err
 	}
@@ -66,10 +70,14 @@ func (r Repository) tree(ctx context.Context, commit string) (tree, error) {
 		}
 		about, path, _ := strings.Cut(entry, "\t")
 		fields := strings.Fields(about)
-		if len(fields) != 3 || !fs.ValidPath(strings.ToValidUTF8(path, "x")) || path == "." {
+		if len(fields) != 4 || !fs.ValidPath(strings.ToValidUTF8(path, "x")) || path == "." {
 			return tree{}, fmt.Errorf("tree %s has a file that git would not make: %q", t.hash, entry)
 		}
-		t.files[path] = file{mode: fields[0], object: fields[2]}
+		size, err := strconv.ParseInt(fields[3], 10, 64)
+		if err != nil && fields[0] != submodule {
+			return tree{}, err
+		}
+		t.files[path] = file{mode: fields[0], object: fields[2], size: size}
 	}
 	return t, nil
 }
@@ -107,16 +115,28 @@ func (f files) filter(keep func(path string) bool) files {
 	return kept
 }
 
-// with adds files, with a prefix before their paths.
+// with adds files, with a prefix before their paths. Where one has a file and
+// the other a directory, what is added wins.
 func (f files) with(other files, prefix string) files {
-	all := maps.Clone(f)
-	if all == nil {
-		all = files{}
+	added, directories := files{}, map[string]bool{}
+	for name, file := range other {
+		name = prefix + name
+		added[name] = file
+		for parent := path.Dir(name); parent != "." && !directories[parent]; parent = path.Dir(parent) {
+			directories[parent] = true
+		}
 	}
-	for path, file := range other {
-		all[prefix+path] = file
+	for name, file := range f {
+		_, covered := added[name]
+		covered = covered || directories[name]
+		for parent := path.Dir(name); parent != "." && !covered; parent = path.Dir(parent) {
+			_, covered = added[parent]
+		}
+		if !covered {
+			added[name] = file
+		}
 	}
-	return all
+	return added
 }
 
 // read returns the contents of objects, one after the other.

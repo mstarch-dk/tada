@@ -52,15 +52,20 @@ uv.toml
 
 # Configuration of tests, linters and scanners
 pytest.ini
+pytest.toml
+.pytest.toml
 tox.ini
 conftest.py
 .coveragerc
 jest.config.*
 vitest.config.*
+vitest.workspace.*
 playwright.config.*
 .eslintrc*
 eslint.config.*
 .golangci.*
+mypy.ini
+.mypy.ini
 ruff.toml
 .ruff.toml
 .pre-commit-config.yaml

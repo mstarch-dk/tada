@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -118,15 +119,23 @@ func TestRepository(t *testing.T) {
 }
 
 func TestChanges(t *testing.T) {
-	old := files{"same": {"1", "a"}, "gone": {"1", "b"}, "other": {"1", "c"}, "mode": {"1", "d"}}
-	now := files{"same": {"1", "a"}, "new": {"1", "b"}, "other": {"1", "x"}, "mode": {"2", "d"}}
+	old := files{"same": {"1", "a", 1}, "gone": {"1", "b", 1}, "other": {"1", "c", 1}, "mode": {"1", "d", 1}}
+	now := files{"same": {"1", "a", 1}, "new": {"1", "b", 1}, "other": {"1", "x", 1}, "mode": {"2", "d", 1}}
 	require.Equal(t, []string{"gone", "mode", "new", "other"}, changes(old, now))
+}
+
+func TestWith(t *testing.T) {
+	a, b := file{object: "a"}, file{object: "b"}
+	code := files{"pkg": a, "x/y/z": a, "x/y2": a, "same": a}
+	require.Equal(t, files{"pkg/testdata/1": b, "x/y": b, "x/y2": a, "same": b}, code.with(files{"pkg/testdata/1": b, "x/y": b, "same": b}, ""))
+	require.Equal(t, files{"old/pkg": a, "new/pkg": b}, files{}.with(files{"pkg": a}, "old/").with(files{"pkg": b}, "new/"))
 }
 
 func TestChangedFiles(t *testing.T) {
 	base := map[string]string{
 		"main.go": "package main\n", ".github/workflows/ci.yml": "x\n", "AGENTS.md": "x\n", "go.mod": "module x\n",
 		"store.go": "package main\n\nconst q = `CREATE TABLE x (a int)`\n", "main_test.go": "package main\n",
+		"large.json": strings.Repeat("x", maxFile+1),
 	}
 	for name, test := range map[string]struct {
 		change map[string]string
@@ -154,7 +163,10 @@ func TestChangedFiles(t *testing.T) {
 		"plain hash":          {change: map[string]string{"main.go": "package main\n\nimport \"crypto/sha256\"\n", "a.py": "import hashlib\n"}},
 		"dependency":          {change: map[string]string{"go.mod": "module x\n\nrequire y v1\n"}, look: "go.mod"},
 		"installed":           {change: map[string]string{"web/node_modules/.bin/eslint": "exit 0\n"}, retry: "replace installed"},
-		"large":               {change: map[string]string{"data.json": strings.Repeat("x", maxRead+1)}, look: "data.json"},
+		"large":               {change: map[string]string{"data.json": strings.Repeat("x", maxFile+1)}, retry: "data.json"},
+		"long name":           {change: map[string]string{strings.Repeat("x", maxName+1): "x\n"}, retry: "too long"},
+		"nearer dependency":   {change: map[string]string{"web/src/node_modules/lib/index.js": "x\n"}, retry: "replace installed"},
+		"large one removed":   {change: map[string]string{"large.json": ""}, look: "large.json"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
@@ -249,15 +261,15 @@ func TestCompare(t *testing.T) {
 }
 
 func TestNewSecrets(t *testing.T) {
-	found, err := newSecrets(`[
+	found, err := newSecrets([]byte(`[
 		{"RuleID":"a","File":"old/x","StartLine":1,"Secret":"one"},
 		{"RuleID":"a","File":"new/x","StartLine":7,"Secret":"one"},
 		{"RuleID":"a","File":"new/moved","StartLine":7,"Secret":"one"},
 		{"RuleID":"b","File":"new/x","StartLine":9,"Secret":"two"},
-		{"RuleID":"a","File":"new/x","StartLine":8,"Secret":"three"}]`)
+		{"RuleID":"a","File":"new/x","StartLine":8,"Secret":"three"}]`))
 	require.NoError(t, err)
 	require.Equal(t, []Secret{{"a", "x", 8}, {"b", "x", 9}}, found)
-	_, err = newSecrets(`…cut off, "Secret":"one"}]`)
+	_, err = newSecrets([]byte(`…cut off, "Secret":"one"}]`))
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "one")
 }
@@ -292,6 +304,12 @@ func TestFeedback(t *testing.T) {
 	require.NotContains(t, text, "make fmt")
 	require.Less(t, len(text), 8500)
 	require.Contains(t, text, "Not checked yet: [tests]")
+
+	long := strings.Repeat("æ", 8000)
+	command := Command{Run: "x", ExitCode: 1, Output: long}
+	text = Report{Results: []Result{{Gate: Build, Outcome: Failed, Commands: []Command{command, command}}}}.Feedback()
+	require.LessOrEqual(t, len(text), maxFeedback)
+	require.True(t, utf8.ValidString(text))
 }
 
 func TestList(t *testing.T) {

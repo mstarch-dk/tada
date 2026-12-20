@@ -11,7 +11,7 @@ lint:
   - uv run ruff check
   - uv run mypy
   - uv run lint-imports
-test_files: [/tests, "*.test.ts", "*.test.tsx"]
+test_files: [/tests, "*.test.ts", "*.test.tsx", "*.snap"]
 tests:
   - run: uv run pytest -q --junitxml="$RESULTS"
     results: junit

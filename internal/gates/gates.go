@@ -5,7 +5,9 @@
 package gates
 
 import (
+	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -176,7 +178,18 @@ func (r Report) Feedback() string {
 	if len(r.NotRun) > 0 {
 		fmt.Fprintf(&b, "Not checked yet: %v\n", r.NotRun)
 	}
-	return b.String()
+	return cut(b.String(), maxFeedback)
+}
+
+// maxFeedback is what an agent gets to read, in bytes.
+const maxFeedback = 16 << 10
+
+// cut keeps the start of a text.
+func cut(text string, most int) string {
+	if len(text) <= most {
+		return text
+	}
+	return strings.ToValidUTF8(text[:most-len("…")], "") + "…"
 }
 
 // Runner runs the gates. Any number of workers can have one.
@@ -295,12 +308,23 @@ type place struct {
 }
 
 // in runs something in a new sandbox with these files, and removes it.
-func (j *job) in(ctx context.Context, name string, content files, commands int, pull bool, do func(place) error) (err error) {
-	id := j.change.Step.String() + "-" + name
-	// One that was left by an earlier call can have anything in it.
-	if err := j.sandboxes.Remove(ctx, id); err != nil {
+//
+// Its id is always new. An earlier call that was given up can still work, and
+// must not reach the sandbox of this one. Removing what it left stops it.
+func (j *job) in(ctx context.Context, content files, commands int, pull bool, do func(place) error) (err error) {
+	step := j.change.Step.String() + "-"
+	left, err := j.sandboxes.List(ctx)
+	if err != nil {
 		return err
 	}
+	for _, info := range left {
+		if strings.HasPrefix(info.ID, step) {
+			if err := j.sandboxes.Remove(ctx, info.ID); err != nil {
+				return err
+			}
+		}
+	}
+	id := step + strings.ToLower(rand.Text())[:12]
 	reader, writer := io.Pipe()
 	defer func() { _ = reader.Close() }()
 	go func() { writer.CloseWithError(j.change.Repository.tar(ctx, writer, content, j.date)) }()
@@ -324,17 +348,36 @@ func (p place) test(ctx context.Context, tests environment.Tests) (Command, erro
 	return p.command(ctx, tests.Run, result, outcomes, err)
 }
 
+// maxNames is the size of the names of tests that a command may report.
+const maxNames = 1 << 20
+
 func (p place) command(ctx context.Context, line string, result environment.Result, outcomes environment.Outcomes, err error) (Command, error) {
 	command := Command{
 		Run: line, ExitCode: result.ExitCode, Seconds: result.Duration.Seconds(),
 		Output: modelgateway.Redact(result.Output, nil), Outcomes: outcomes,
 	}
-	if err == nil {
+	size := 0
+	for name := range outcomes {
+		size += len(name)
+	}
+	if size > maxNames {
+		command.Outcomes = nil
+		command.Output += "\nthe names of the tests are too long or too many"
+		command.ExitCode = cmp.Or(command.ExitCode, 1)
+	}
+	if err == nil && command.ExitCode == 0 {
 		return command, nil
 	}
+	// A command also fails when its sandbox ends, such as by another worker that
+	// took over this step. That says nothing about the change.
 	state, stateErr := p.job.sandboxes.State(ctx, p.id)
-	if stateErr != nil || state.Running || (state.Reason != sandbox.OutOfMemory && state.Reason != sandbox.TooManyProcesses) {
+	switch {
+	case stateErr != nil:
 		return Command{}, errors.Join(err, stateErr)
+	case state.Running:
+		return command, err
+	case state.Reason != sandbox.OutOfMemory && state.Reason != sandbox.TooManyProcesses:
+		return Command{}, errors.Join(err, fmt.Errorf("the sandbox ended: %s", state.Reason))
 	}
 	command.ExitCode, command.Outcomes = noExit, nil
 	command.Output += "\nthe sandbox ended: " + string(state.Reason)
@@ -368,7 +411,7 @@ func failure(c Command) string {
 
 // record runs the checks of main once. It returns what is broken, if anything.
 func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken string, err error) {
-	err = j.in(ctx, "baseline", j.before.files, len(j.spec.Build)+len(j.spec.Lint)+len(j.spec.Tests), false, func(p place) error {
+	err = j.in(ctx, j.before.files, len(j.spec.Build)+len(j.spec.Lint)+len(j.spec.Tests), false, func(p place) error {
 		p.Set("TADA_ROUND", fmt.Sprint(round))
 		commands, problems, err := p.all(ctx, slices.Concat(j.spec.Build, j.spec.Lint))
 		if err != nil {
@@ -460,7 +503,7 @@ func (j *job) installing(install bool) []string {
 // report.
 func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (results []Result, err error) {
 	building := slices.Concat(j.installing(install), j.spec.Build)
-	err = j.in(ctx, "commit", j.after.files, len(building)+len(j.spec.Lint)+len(j.spec.Tests), install, func(p place) error {
+	err = j.in(ctx, j.after.files, len(building)+len(j.spec.Lint)+len(j.spec.Tests), install, func(p place) error {
 		build := Result{Gate: Build, NotChecked: []string{"Other systems and versions than those of the environment."}}
 		commands, problems, err := p.all(ctx, building)
 		if err != nil {
@@ -495,6 +538,12 @@ func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (resul
 				if outcome == environment.Skipped {
 					skipped = append(skipped, name)
 				}
+			}
+		}
+		for i, comparison := range tests.Comparison {
+			if tests.Commands[i].ExitCode != 0 && len(comparison.Known) > 0 {
+				tests.NotChecked = append(tests.NotChecked, "Failures that no test reports: a command with tests ended with an error, which was put down to the known failures.")
+				break
 			}
 		}
 		slices.Sort(skipped)
@@ -535,7 +584,8 @@ func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result,
 	}}
 	var also []string // new tests that say nothing about the bug
 	var missing []string
-	err := j.in(ctx, "before", content, len(j.spec.Build)+len(j.spec.Tests), false, func(p place) error {
+	ended := false
+	err := j.in(ctx, content, len(j.spec.Build)+len(j.spec.Tests), false, func(p place) error {
 		// It may fail, because new tests can need new code.
 		building, _, err := p.all(ctx, j.spec.Build)
 		if err != nil {
@@ -548,6 +598,7 @@ func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result,
 				return err
 			}
 			result.Commands = append(result.Commands, command)
+			ended = ended || slices.Contains([]int{124, 137, noExit}, command.ExitCode)
 			for _, name := range after.Comparison[i].New {
 				if after.Commands[i].Outcomes[name] != environment.Passed {
 					continue
@@ -576,7 +627,11 @@ func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result,
 		case len(also) > 0:
 			problems = append(problems, "These new tests also pass on the old code: "+list(also)+".")
 		}
-		if len(missing) > 0 {
+		switch {
+		case len(missing) == 0:
+		case ended:
+			problems = append(problems, "The tests did not come to an end on the old code, so these new tests have no result there: "+list(missing)+". If the bug is an endless loop or a crash, give the new test a short time limit of its own, or let it start the code in another process, so that the test fails and the others go on.")
+		default:
 			problems = append(problems, "These new tests do not run on the old code, perhaps because they or their neighbours need code that is new: "+list(missing)+". Write the test with what the old code has, and keep tests of new functions apart from it.")
 		}
 	}
@@ -589,12 +644,15 @@ func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result,
 func (j *job) existing(ctx context.Context, baseline Baseline, install bool, content files) (Result, error) {
 	result := Result{Gate: ExistingTests, NotChecked: []string{"Behaviour that no test of main covers."}}
 	preparing := slices.Concat(j.installing(install), j.spec.Build)
-	err := j.in(ctx, "existing", content, len(preparing)+len(j.spec.Tests), install, func(p place) error {
+	err := j.in(ctx, content, len(preparing)+len(j.spec.Tests), install, func(p place) error {
 		// It may fail, when it needs files that belong to the tests. Then the
 		// tests do, too.
-		building, _, err := p.all(ctx, preparing)
+		building, unbuilt, err := p.all(ctx, preparing)
 		if err != nil {
 			return err
+		}
+		if len(unbuilt) > 0 {
+			result.NotChecked = append(result.NotChecked, "Whether the new code builds with the tests of main. It does not, but the tests ran: "+strings.Join(unbuilt, " "))
 		}
 		problems, err := p.compare(ctx, baseline, &result)
 		result.Commands = append(building, result.Commands...)

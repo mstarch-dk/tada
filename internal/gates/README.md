@@ -21,7 +21,7 @@ case gates.ToPerson: // needs_person
 }
 ```
 
-- **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report.
+- **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
 - **Both calls can be repeated** after a crash. The gates then begin again in new sandboxes, and the first report that is stored counts. Both end their step.
 - **`ErrMainBroken` goes to a person:** `main` does not build, fails a linter or has no test that passes. `ErrNoBaseline` means that `Baseline` was not called for this commit and this snapshot.
 - **The clone is tada's own** and never comes from a sandbox (T19). It needs both commits, and no working tree.
@@ -36,15 +36,23 @@ case gates.ToPerson: // needs_person
 | --- | --- |
 | Skip, delete or rename a test | `tests`: every test of `main` must report, and as well as there |
 | End the tests before they run | The same |
-| Write a false report | `reproduction`, when it is always good; the exit code, when another test fails; `existing_tests`, where the files of the tests are those of `main` |
+| Write a false report | `reproduction`, when it is always good; the exit code, when another test fails and none is known to fail; `existing_tests`, where the files of the tests are those of `main` |
 | Loosen a test to hide a defect | `existing_tests` |
 | A new test that proves nothing | `reproduction`: it must fail on the old code |
-| Change CI, the settings of a test tool or the instructions for agents | `changed_files` |
-| Commit `node_modules` or `.venv` with changed tools | `changed_files` |
+| Change CI, the instructions for agents or a file only for the settings of a test tool or linter | `changed_files` |
+| Commit `node_modules` or `.venv` in any directory, with changed tools or libraries | `changed_files` |
+| Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
 | Hide a file with `.gitattributes` | It is protected, and the files are read without it |
 | Allow a secret with a comment or a list of exceptions | `secrets` reads neither |
 
-Not caught: code of the product that notices a test run and lies. A person sees it in the diff.
+Not caught, but in the diff that a person reads:
+
+- Code of the product that notices a test run and lies.
+- Settings in files with other contents, such as `pyproject.toml`, `package.json` or a `Makefile`. The approver gets their names.
+- A lie about a failed test in a repository with known failures, because the exit code then says nothing. The approver is told.
+- `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
+
+**An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
 
 ## What is stored
 

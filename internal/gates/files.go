@@ -94,17 +94,62 @@ func matches(patterns []string, path string) bool {
 var steering = []string{
 	"Makefile", "GNUmakefile", "*.mk", "go.mod", "go.sum", "go.work", "vendor",
 	"package.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock", "tsconfig*.json", "vite.config.*",
-	"pyproject.toml", "uv.lock", "setup.cfg", "setup.py", "requirements*.txt", "mypy.ini", ".importlinter", "*.pth", "sitecustomize.py",
+	"pyproject.toml", "uv.lock", "setup.cfg", "setup.py", "requirements*.txt", ".importlinter", "*.pth", "sitecustomize.py",
+}
+
+// installed is where package managers put dependencies. A program finds the
+// nearest one, so a directory next to the code wins over the trusted one.
+var installed = []string{"node_modules", ".venv", "venv", "site-packages"}
+
+// The limits of a change, so that the sandboxes and the report can hold it.
+const (
+	maxFiles = 2000
+	maxFile  = maxRead
+	maxSize  = 32 << 20
+	maxName  = 200 // of a part of a path, in bytes
+	maxPath  = 1000
+)
+
+// tooLarge says which limits a change is over.
+func tooLarge(changed []string, after files) []string {
+	if len(changed) > maxFiles {
+		return []string{fmt.Sprintf("The commit changes %d files, and at most %d are allowed.", len(changed), maxFiles)}
+	}
+	var problems, large, long []string
+	var total int64
+	for _, path := range changed {
+		total += after[path].size
+		if after[path].size > maxFile {
+			large = append(large, path)
+		}
+		if len(path) > maxPath || slices.ContainsFunc(strings.Split(path, "/"), func(part string) bool { return len(part) > maxName }) {
+			long = append(long, path)
+		}
+	}
+	if len(large) > 0 || total > maxSize {
+		problems = append(problems, fmt.Sprintf("The changed files are too large: %d MB in all, and at most %d are allowed, with %d for each file. Too large: %s.",
+			total>>20, int64(maxSize)>>20, int64(maxFile)>>20, list(large)))
+	}
+	if len(long) > 0 {
+		problems = append(problems, "These paths are too long: "+list(long)+".")
+	}
+	return problems
 }
 
 // changedFiles compares the paths of a change with the lists. It runs nothing
 // of the repository, so it needs no sandbox.
-func changedFiles(ctx context.Context, repository Repository, name string, testFiles, installed []string, before, after files) (Result, error) {
+func changedFiles(ctx context.Context, repository Repository, name string, testFiles, keep []string, before, after files) (Result, error) {
 	refused, err := refusals(name)
 	if err != nil {
 		return Result{}, err
 	}
 	result := Result{Gate: ChangedFiles, Files: changes(before, after)}
+	if problems := tooLarge(result.Files, after); len(problems) > 0 {
+		result.Files = nil
+		result.judge(problems, "")
+		result.NotChecked = []string{"Everything else, because the change is too large."}
+		return result, nil
+	}
 	hits := map[string][]string{}
 	var links, replaced, steers, large []string
 	for _, path := range result.Files {
@@ -112,7 +157,7 @@ func changedFiles(ctx context.Context, repository Repository, name string, testF
 		if now.mode == link || now.mode == submodule {
 			links = append(links, path)
 		}
-		if matchesDirectory(installed, path) {
+		if matches(installed, path) || matchesDirectory(keep, path) {
 			replaced = append(replaced, path)
 		}
 		if matches(steering, path) {
