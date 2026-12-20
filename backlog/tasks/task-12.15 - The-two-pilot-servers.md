@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T18:04:00Z'
+updated_date: '2026-12-20T19:55:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -76,4 +76,25 @@ TASK-12.10 was merged without the refusal of criterion 3. Until it exists, the d
 After TASK-5 (2026-12-20): the platform server uses its roles. Migrations run as tada_migrator, the services as tada_service, audit-copier as tada_audit, each with its own secret; no service has the administrator. This replaces the note above about the superuser. audit-copier copies to a bucket with object lock in MinIO on the same server; backup, restore, rotation and two alerts cover it, and make pilot-test shows it.
 
 Open decision, for TASK-3: how long a hosted environment locks the copies. Until then MinIO's 30 days in the mode governance hold. A locked bucket outside the platform server needs that decision too.
+
+## Where we are, 2026-12-20 in the evening: ready to order, nothing ordered
+
+**State.** Pull request 50 has everything in the repository: conflicts with main resolved, `make check` passed, including a full `make pilot-test`. It is not merged; the owner does that. The Hetzner project has no servers, and there is no Terraform state yet.
+
+**Done by the owner:** `pilot init` made the private directory `~/tada-pilot`. The Hetzner API token is stored in `operator.sops.yaml` and works. `terraform.tfvars` has the SSH key, the owner's address and `sandbox_maintenance = true`. `pilot.env` has the first administrator, the backup bucket and the mail settings.
+
+**The plan** ran with the real token: 7 to add, 0 to change, 0 to destroy. CPX32 and CPX42 in Helsinki, 89.98 euro a month without VAT, read from Hetzner's API; the backup storage is 6.49 on top. CX33 and CX43 were sold out in Helsinki, Nuremberg and Falkenstein.
+
+**The owner has NOT approved the order yet.** They want to provision on 2026-12-21. Ask for a clear yes to the price and the SSH key before `apply`.
+
+**To resume**, with docs/runbooks/set-up-pilot.md:
+
+1. Before paying: the owner confirms that the SSH key in `terraform.tfvars` is the right one (it was chosen by its name) and knows its passphrase; that `operator.age.key` has a copy outside this machine; and that nothing which an account gives out is still `set-me` in `pilot edit secrets` (not checked; the two of `forgejo` stay).
+2. Before paying: WireGuard on the owner's computer, and its public key in `vpn-peers.conf`. Still empty.
+3. Compare the owner's public address with `bootstrap_ssh_from` in `terraform.tfvars` and `BOOTSTRAP_SSH_FROM` in `pilot.env`. It can have changed overnight.
+4. Run the plan again: 7 to add. Look whether CX33 and CX43 are back.
+5. After the owner's yes: `apply`. From here on it costs money. Put the address of the platform server in `PLATFORM_ADDRESS`.
+6. Steps 5 and later of the runbook: `pilot setup`, `secrets`, `deploy`, `forgejo-tokens`, close SSH and maintenance, `proof`.
+
+**Found on the way:** the images that only the pilot has now install Alpine's fixes at each deployment, and `make scan` still does not cover them. MinIO runs without its web console, which could take a port in use and stop it from starting.
 <!-- SECTION:NOTES:END -->
