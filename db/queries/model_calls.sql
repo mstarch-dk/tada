@@ -17,15 +17,15 @@ JOIN steps s ON s.id = c.step_id
 WHERE s.run_id = $1;
 
 -- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, ended_at)
-VALUES (@step_id, @provider, @endpoint, @model, @status, @error, @cost_microeuro, @settings,
+INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES (@step_id, @provider, @endpoint, @model, @status, @error, @cost_microeuro, @settings, @stop_reason,
         CASE WHEN @status <> 'pending' THEN now() END)
 RETURNING id;
 
 -- name: FinishModelCall :execrows
 UPDATE model_calls
 SET status = $2, error = $3, retries = $4, input_tokens = $5, output_tokens = $6, cache_read_tokens = $7,
-    cache_write_tokens = $8, cost_microeuro = $9, ended_at = now()
+    cache_write_tokens = $8, cost_microeuro = $9, stop_reason = $10, ended_at = now()
 WHERE id = $1 AND status = 'pending';
 
 -- name: CreateRecordedActivity :exec

@@ -8,7 +8,9 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/sandbox"
@@ -62,4 +64,22 @@ func TestSandboxNetwork(t *testing.T) {
 		target.Blocked[service+" without the forwarder"] = "nc -z -w 3 " + strings.Fields(out)[0] + " " + port
 	}
 	sandboxtest.Network(t, target)
+}
+
+// TestSweep shows that the worker reaches the Docker daemon through
+// docker-proxy, and removes what a crash left behind.
+func TestSweep(t *testing.T) {
+	network := os.Getenv("SANDBOX_NETWORK")
+	if network == "" {
+		t.Skip("no Docker sandboxes here")
+	}
+	namespace, id := strings.TrimSuffix(network, "_default"), uuid.NewString()
+	name := "tada." + namespace + "." + id + ".net"
+	out, err := exec.Command("docker", "network", "create", "--internal", "--label", docker.LabelNamespace+"="+namespace, "--label", docker.LabelID+"="+id, name).CombinedOutput()
+	require.NoError(t, err, string(out))
+	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", "--force", name).Run() })
+	require.Eventually(t, func() bool {
+		out, err := exec.Command("docker", "network", "ls", "--quiet", "--filter", "label="+docker.LabelID+"="+id).Output()
+		return err == nil && len(out) == 0
+	}, 2*time.Minute, time.Second, "the worker does not remove it; see `make dev-logs SERVICE=orchestrator-worker`")
 }

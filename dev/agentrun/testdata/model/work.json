@@ -1,0 +1,6 @@
+[
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "cat AGENTS.md; git log -1 --format=%s; ls -A; echo once >> once.txt"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "until [ -e /tmp/go ]; do sleep 0.2; done"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"}}],
+  "The last page is in the report now."
+]

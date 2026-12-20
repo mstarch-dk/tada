@@ -69,7 +69,8 @@ make generate-check lint helm-lint supply-chain-due
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
 | `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Only needed when `internal/runcreds/`, `internal/runtoken/`, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
-| `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker |
+| `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/`, `internal/dockerproxy/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
+| `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Only needed when `internal/agentrun/`, `internal/agentrunner/`, `internal/executor/`, `internal/modelgateway/` or `images/agent/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make supply-chain-due` | nobody did the weekly round of scan and updates for 14 days; see [docs/supply-chain.md](docs/supply-chain.md) |

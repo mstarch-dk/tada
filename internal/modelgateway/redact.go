@@ -42,15 +42,30 @@ func redact(v any, secrets []string) (any, error) {
 	if err := decodeStrict(data, &decoded); err != nil {
 		return nil, err
 	}
-	return mapStrings(decoded, func(s string) string {
-		for _, secret := range secrets {
+	return mapStrings(decoded, func(s string) string { return Redact(s, secrets) }), nil
+}
+
+// Redact returns a text without the given secrets, and without those that have
+// a known form.
+func Redact(s string, secrets []string) string {
+	for _, secret := range secrets {
+		if secret != "" {
 			s = strings.ReplaceAll(s, secret, removed)
 		}
-		for _, p := range secretPatterns {
-			s = p.find.ReplaceAllString(s, p.replace)
-		}
-		return s
-	}), nil
+	}
+	for _, p := range secretPatterns {
+		s = p.find.ReplaceAllString(s, p.replace)
+	}
+	return s
+}
+
+// RedactJSON does the same with every string in a JSON value.
+func RedactJSON(data json.RawMessage, secrets []string) (json.RawMessage, error) {
+	redacted, err := redact(data, secrets)
+	if err != nil {
+		return nil, err
+	}
+	return encode(redacted)
 }
 
 // volatile is what changes when the same run is done again: when something

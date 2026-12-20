@@ -24,9 +24,10 @@ import (
 	"tada/internal/sandbox"
 )
 
+// Labels of every container and network.
 const (
-	labelNamespace = "tada.sandbox.namespace"
-	labelID        = "tada.sandbox.id"
+	LabelNamespace = "tada.sandbox.namespace"
+	LabelID        = "tada.sandbox.id"
 	labelExpires   = "tada.sandbox.expires" // seconds since 1970
 )
 
@@ -71,7 +72,7 @@ var _ sandbox.Provider = (*Provider)(nil)
 // missing, if gVisor is required and the runtime is something else, or if the
 // daemon would ignore a limit.
 func New(ctx context.Context, config Config) (*Provider, error) {
-	if err := config.check(); err != nil {
+	if err := config.Check(); err != nil {
 		return nil, fmt.Errorf("sandboxes with Docker: %w", err)
 	}
 	p := &Provider{config: config}
@@ -106,8 +107,9 @@ func New(ctx context.Context, config Config) (*Provider, error) {
 	}
 	if config.RequireGVisor {
 		// The name of a runtime proves nothing, so ask its kernel.
-		kernel, err := p.docker(ctx, nil, "run", "--rm", "--runtime", config.Runtime, "--network", "none", "--read-only", "--cap-drop", "ALL",
-			"--label", labelNamespace+"="+config.Namespace, "--entrypoint", "forwarder", config.Image, "-kernel")
+		kernel, err := p.docker(ctx, nil, slices.Concat([]string{"run", "--rm", "--label", LabelNamespace + "=" + config.Namespace}, hardening, small, []string{
+			"--runtime", config.Runtime, "--network", "none", "--entrypoint", "forwarder", config.Image, "-kernel",
+		})...)
 		if err != nil {
 			return nil, err
 		}
@@ -118,7 +120,8 @@ func New(ctx context.Context, config Config) (*Provider, error) {
 	return p, nil
 }
 
-func (c Config) check() error {
+// Check says what is wrong with the configuration itself.
+func (c Config) Check() error {
 	if err := sandbox.CheckName(c.Namespace); err != nil {
 		return fmt.Errorf("namespace: %w", err)
 	}
@@ -157,7 +160,7 @@ func (p *Provider) Create(ctx context.Context, id string, spec sandbox.Spec) (er
 		}
 	}
 	labels := []string{
-		"--label", labelNamespace + "=" + p.config.Namespace, "--label", labelID + "=" + id,
+		"--label", LabelNamespace + "=" + p.config.Namespace, "--label", LabelID + "=" + id,
 		"--label", labelExpires + "=" + strconv.FormatInt(time.Now().Add(spec.Lifetime).Unix(), 10),
 	}
 
@@ -221,12 +224,14 @@ var hardening = []string{
 	"--log-driver", "local", "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
 }
 
+// small is for the containers with tada's own command.
+var small = []string{"--user", "65532:65532", "--cpus", "1", "--memory", "128m", "--memory-swap", "128m", "--pids-limit", "256"}
+
 // forwarderArgs: the forwarder is tada's own code, so it uses the normal
 // runtime of Docker. Under gVisor it could not use Docker's names.
 func (p *Provider) forwarderArgs(id string, lifetime time.Duration, services []string) []string {
-	args := slices.Concat(hardening, []string{
+	args := slices.Concat(hardening, small, []string{
 		"--network", p.name(id, "net"), "--network", p.config.Network,
-		"--user", "65532:65532", "--cpus", "1", "--memory", "128m", "--memory-swap", "128m", "--pids-limit", "256",
 		"--entrypoint", "forwarder", p.config.Image, "-lifetime", lifetime.String(),
 	})
 	for _, name := range services {
@@ -416,7 +421,7 @@ func (p *Provider) Remove(ctx context.Context, id string) error {
 
 // List implements sandbox.Provider.
 func (p *Provider) List(ctx context.Context) ([]sandbox.Info, error) {
-	format := []string{"--format", `{{.Label "` + labelID + `"}} {{.Label "` + labelExpires + `"}}`}
+	format := []string{"--format", `{{.Label "` + LabelID + `"}} {{.Label "` + labelExpires + `"}}`}
 	containers, err := p.docker(ctx, nil, slices.Concat([]string{"ps", "--all"}, p.filter(""), format)...)
 	if err != nil {
 		return nil, err
@@ -441,9 +446,9 @@ func (p *Provider) List(ctx context.Context) ([]sandbox.Info, error) {
 
 // filter selects what this provider made, for one sandbox or for all.
 func (p *Provider) filter(id string) []string {
-	args := []string{"--filter", "label=" + labelNamespace + "=" + p.config.Namespace}
+	args := []string{"--filter", "label=" + LabelNamespace + "=" + p.config.Namespace}
 	if id != "" {
-		args = append(args, "--filter", "label="+labelID+"="+id)
+		args = append(args, "--filter", "label="+LabelID+"="+id)
 	}
 	return args
 }

@@ -71,7 +71,7 @@ func (g *Gateway) record(ctx context.Context, claims runtoken.Claims, token stri
 	}
 	if err != nil {
 		return nil, Result{Err: "the request cannot be recorded: " + shorten(err.Error())},
-			&refusal{http.StatusServiceUnavailable, "the request cannot be recorded, so it was not sent"}
+			&refusal{status: http.StatusServiceUnavailable, message: "the request cannot be recorded, so it was not sent"}
 	}
 	answer, result, failure := g.send(ctx, p)
 	if failure != nil {
@@ -81,7 +81,7 @@ func (g *Gateway) record(ctx context.Context, claims runtoken.Claims, token stri
 	// replay. So the call fails, although it was paid for.
 	if err := g.store(ctx, claims, id, kindAnswer, json.RawMessage(answer), secrets); err != nil {
 		result.Err = "the answer cannot be recorded: " + shorten(err.Error())
-		return nil, result, &refusal{http.StatusServiceUnavailable, "the answer cannot be recorded"}
+		return nil, result, &refusal{status: http.StatusServiceUnavailable, message: "the answer cannot be recorded"}
 	}
 	return answer, result, nil
 }
@@ -122,10 +122,10 @@ func (g *Gateway) replay(ctx context.Context, claims runtoken.Claims, token stri
 	case errors.Is(err, errNotRecorded):
 		// Not a status that clients try again.
 		message := fmt.Sprintf("%s of run %s, and replay never asks a provider (hash %s)", err, claims.RecordedRun, match)
-		return nil, Result{Err: message}, &refusal{http.StatusBadRequest, message}
+		return nil, Result{Err: message}, &refusal{status: http.StatusBadRequest, message: message}
 	case err != nil:
 		return nil, Result{Err: "the recording cannot be read: " + shorten(err.Error())},
-			&refusal{http.StatusServiceUnavailable, "the recording cannot be read"}
+			&refusal{status: http.StatusServiceUnavailable, message: "the recording cannot be read"}
 	}
 	return p.offline(answer)
 }

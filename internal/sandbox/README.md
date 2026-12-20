@@ -8,7 +8,7 @@ Gives each run of tada (Think, Architect, Develop, Assure) a place of its own, w
 | `sandbox/docker` | The provider for Docker, on this machine or over SSH |
 | `sandbox/sandboxtest` | The contract test that every provider must pass. It names nothing of Docker, so the provider for Kubernetes (TASK-12.6) runs it too |
 
-**No run uses it yet:** `orchestrator-worker` starts sandboxes from TASK-12.7 on.
+[internal/agentrun](../agentrun/README.md) uses it for agents. `orchestrator-worker` calls `Sweep` every minute, and reaches Docker through [`docker-proxy`](../dockerproxy/README.md).
 
 ## How the Docker provider isolates
 
@@ -33,7 +33,8 @@ Each sandbox has an isolated network of its own. A second container in it, the [
 - **Writable directories start empty** and hide what the image has there.
 - **The agent needs room in `/tmp`:** OpenHands 1.73.1 unpacks 320 MB there when it starts. With that, it runs with a read-only root file system, under runc and gVisor.
 - **At the limit on processes or memory, gVisor ends the whole sandbox.** `State` then says why, and the files are lost. With runc, only the process that asks for more fails.
-- **`Sweep` is the only clean-up after a crash.** The worker must call it when it starts and every few minutes, with the runs that are active. Until then, a sandbox that was left behind keeps using CPU, but its forwarder ends with its lifetime, and with it every way out.
+- **A host that is out of inotify instances hides the limit on memory.** The limit still holds, but Docker does not notice it, so `State` says "exited" instead of "out of memory". The log of containerd then has `failed to watch oom events ... too many open files`. Every container uses an instance, and the default of 128 per user is little for a machine with a kind cluster: raise `fs.inotify.max_user_instances`.
+- **`Sweep` is the only clean-up after a crash.** The worker calls it when it starts and every minute, with the runs that are active. Until then, a sandbox that was left behind keeps using CPU, but its forwarder ends with its lifetime, and with it every way out.
 - **Two environments on one daemon need different namespaces,** or one removes the sandboxes of the other.
 - **What comes out of `Exec` is untrusted** and can be endless. Give it a writer with a limit.
 - **The `docker` command must be installed** where the worker runs, and `ssh` for another machine. The image of tada's services has neither yet.
@@ -66,6 +67,7 @@ Measured on 2026-12-20 in WSL2, with another Docker daemon in a container on the
 make sandbox-test                        # about 3 minutes
 SANDBOX_RUNTIME=runsc make sandbox-test  # with gVisor
 SSH=1 make sandbox-test                  # with another Docker daemon, over SSH
+SANDBOX_PROXY=1 make sandbox-test        # through docker-proxy, as in the local stack
 ```
 
 They use containers of their own and do not touch the local stack. `make dev-e2e` repeats the part about the network with the real services of compose. What they do not prove is in [dev-parity.md](../../docs/dev-parity.md).

@@ -59,7 +59,7 @@
 | Clock | Failed |
 | --- | --- |
 | Real | 0 of 40 |
-| Fixed, with the setting of the trial | 14 of 32 |
+| Fixed, with the setting of the trial | 23 of 52 |
 | Fixed, as it is now | 0 of 12 |
 
 All 9 tests of its file also passed 16 of 16 times with the clock 100 days back and a year ahead.

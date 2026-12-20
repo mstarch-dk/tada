@@ -14,7 +14,9 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up; no run uses it yet. `make credentials-test` runs it on a real Forgejo.
 
-`sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one. No run uses them yet.
+`sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one, and `dockerproxy` keeps the Docker socket away from the worker; see [its README](dockerproxy/README.md).
+
+`agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. No workflow uses them yet.
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
