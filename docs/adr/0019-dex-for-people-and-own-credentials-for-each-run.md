@@ -87,6 +87,8 @@ The `auth` profile of the local stack runs Dex with fixed users, so that the rea
 | **Lifetime** | The time limit of the step, at most 2 hours. No renewal from inside the sandbox |
 | **End** | Each service checks with each request that the run is active, and keeps the answer for at most 10 seconds. The expiry is the second barrier. If the state cannot be read, the request is refused |
 
+*Note 2026-12-20, TASK-12.3: the token also names the step, because each model call is recorded for a step. It ends with the step as well as with the run. `internal/runtoken` has the format.*
+
 **Forgejo, which does not know these tokens.** What we tried on 15.0.14:
 
 - A token has no expiry. It can be limited to one repository: the other one answered 404.

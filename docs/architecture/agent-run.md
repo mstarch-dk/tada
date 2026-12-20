@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Nothing here is built yet. [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Of this, only `model-gateway` is built. [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -47,7 +47,8 @@ sequenceDiagram
   participant P as mcp-gateway
 
   O->>M: model call
-  Note over M: checks token, budget, data level
+  Note over M: checks token, run, model,<br/>data level, budget
+  Note over M: calls the provider
   M-->>O: answer
   O->>T: tool call (phase 2)
   T->>P: allowed?
@@ -58,7 +59,7 @@ sequenceDiagram
   T-->>O: result
 ```
 
-`model-gateway` adds the provider key, and records the call and its cost. `mcp-gateway` records its decision before the call is passed on.
+`model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details. `mcp-gateway` records its decision before the call is passed on.
 
 ## What to know
 
@@ -75,6 +76,8 @@ sequenceDiagram
 | The worker stops or a step is retried | Starting the same run id again attaches to the running agent |
 | The connection is lost | Reading continues from the last stored position |
 | The sandbox is lost | A new attempt in a new sandbox, from the last pushed commit |
+| The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
+| The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |
 | The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |
 

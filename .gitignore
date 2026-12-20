@@ -2,6 +2,7 @@
 dev/.env*
 !dev/.env.example
 *.pem
+dev/.run-token/
 *.key
 
 # Build output

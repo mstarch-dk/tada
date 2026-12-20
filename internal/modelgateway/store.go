@@ -1,0 +1,110 @@
+package modelgateway
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"tada/internal/gen/db"
+)
+
+// Run is what the database says about the run that calls.
+type Run struct {
+	Active       bool
+	Level        string
+	Limit, Spent int64 // millionths of a euro
+}
+
+// Call is a model call before it is sent.
+type Call struct {
+	Provider, Endpoint, Model string
+	Settings                  []byte // as sent, in JSON
+	Highest                   int64  // counts as spent until the call has ended
+}
+
+// Result is how a call ended.
+type Result struct {
+	Err     string // empty if it succeeded
+	Retries int
+	Usage   Usage
+	Cost    int64
+}
+
+var errUnknownRun = errors.New("the run or the step does not exist")
+
+// Store keeps the calls.
+type Store interface {
+	// Begin asks decide whether the run may make a call, and records it. With an
+	// error from decide, it records a refused call and returns that error. No
+	// other call of the same run is decided at the same time.
+	Begin(ctx context.Context, runID, stepID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error)
+	Finish(ctx context.Context, id uuid.UUID, r Result) error
+}
+
+// Postgres is the Store of the service.
+type Postgres struct{ Pool *pgxpool.Pool }
+
+// Begin implements Store.
+func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error) {
+	var id pgtype.UUID
+	var refused error
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		row, err := q.LockRunForModelCall(ctx, db.LockRunForModelCallParams{StepID: pgUUID(stepID), RunID: pgUUID(runID)})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errUnknownRun
+		}
+		if err != nil {
+			return err
+		}
+		// A statement of its own after the lock, so that it sees the calls of
+		// whoever had the lock before.
+		spent, err := q.GetSpentByRun(ctx, pgUUID(runID))
+		if err != nil {
+			return err
+		}
+		var call Call
+		call, refused = decide(Run{Active: row.Active, Level: row.DataLevel, Limit: row.CostLimitMicroeuro, Spent: spent})
+		params := db.CreateModelCallParams{
+			StepID: pgUUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model,
+			Status: "pending", CostMicroeuro: call.Highest, Settings: call.Settings,
+		}
+		if refused != nil {
+			params.Status, params.CostMicroeuro, params.Error = "refused", 0, pgText(refused.Error())
+		}
+		if params.Settings == nil {
+			params.Settings = []byte("{}")
+		}
+		id, err = q.CreateModelCall(ctx, params)
+		return err
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return id.Bytes, refused
+}
+
+// Finish implements Store.
+func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
+	params := db.FinishModelCallParams{
+		ID: pgUUID(id), Status: "succeeded", Retries: int32(r.Retries),
+		InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output,
+		CacheReadTokens: r.Usage.CacheRead, CacheWriteTokens: r.Usage.CacheWrite, CostMicroeuro: r.Cost,
+	}
+	if r.Err != "" {
+		params.Status, params.Error = "failed", pgText(r.Err)
+	}
+	rows, err := db.New(p.Pool).FinishModelCall(ctx, params)
+	if err == nil && rows != 1 {
+		return errors.New("the call is not pending")
+	}
+	return err
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func pgText(s string) pgtype.Text { return pgtype.Text{String: clean(s), Valid: true} }

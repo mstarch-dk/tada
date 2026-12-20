@@ -71,7 +71,7 @@ flowchart TB
   openhands -.->|"tools"| agentgw
   openhands -.->|"git"| forgejo
   openhands -.->|"packages"| mirror
-  modelgw -.-> llm
+  modelgw --> llm
   mirror --> registries
   agentgw -.->|"allowed?"| mcpgw
   agentgw -.-> mcp
@@ -85,10 +85,10 @@ flowchart TB
   class forgejo store
   class llm,mcp,registries external
   class runner,openhands sandbox
-  class runner,openhands,modelgw,agentgw,llm,mcpgw,mcp planned
+  class runner,openhands,agentgw,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, the gateways also write to `postgres` (`model_calls`, and from phase 2 `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, `model-gateway` reads the run and writes `model_calls` in `postgres`, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
@@ -105,7 +105,7 @@ Left out to keep the diagrams readable: `api` will also read `postgres` and obje
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |
 | `env-builder` | planned | 1 | Builds and snapshots the environment of each repository | Not decided | Plan 7 |
-| `model-gateway` | planned | 1 | The only way to models: keys, budgets, recording, data level | Provider keys | ADR-0003, 0004, 0017 |
+| `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. No run uses it yet; recording of contents follows (TASK-12.4) | Provider keys, database | ADR-0003, 0004, 0017 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (TASK-4) | ADR-0015 |
 | `agent-runner` | planned | 1 | Prepares the workspace in the sandbox and follows the agent | Run tokens | ADR-0003 |
