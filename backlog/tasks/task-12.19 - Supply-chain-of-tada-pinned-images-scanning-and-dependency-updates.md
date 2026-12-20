@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:03:00Z'
+updated_date: '2026-12-20T09:20:00Z'
 labels:
   - phase-1
   - security
@@ -27,7 +27,7 @@ From phase 1 on, tada's own services run next to provider keys and an administra
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every image in compose, the charts and the Dockerfiles is pinned by digest, and a check fails on one that is not
+- [x] #1 Every image in compose, the charts and the Dockerfiles is pinned by digest, and a check fails on one that is not
 - [x] #2 A scan of modules and images finds a seeded vulnerable dependency, and it is recorded when the scan runs and who acts on a result
 - [ ] #3 Updates of dependencies, including Dex and OpenHands, are proposed regularly and are tested before they are merged
 - [x] #4 An SBOM exists for each image that runs on the pilot
@@ -56,4 +56,6 @@ Verified 2026-12-20:
 - #5, open: ADR-0020 proposes to wait for Kubernetes. The owner has to accept it.
 
 2026-12-20: the owner accepted ADR-0020, so #5 is done: the pilot runs without signed images. Plan v3 does not mention signed images and needs no note; no diagram changes.
+
+2026-12-20: the owner asked to pin the images of dev/baseline here as well, after TASK-12.1 was merged. The exception in the check is gone, so #1 is done. Variants of one image, such as golang with and without alpine, may differ.
 <!-- SECTION:NOTES:END -->

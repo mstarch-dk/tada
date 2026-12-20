@@ -38,10 +38,7 @@ Write an image as `name:tag@sha256:digest`. The digest decides what is pulled; t
 docker buildx imagetools inspect alpine:3.24
 ```
 
-The check reads compose, the charts, all other YAML files, Dockerfiles, and constants named `IMAGE` in scripts. It also fails when two files use different versions of one image. Not checked:
-
-- `dev/fixtures/` and `docs/`: examples and records of studies, which are not part of tada.
-- `dev/baseline/`, for now: TASK-12.1 changes it. Its golang, distroless, node and golangci-lint images have no digest yet. Remove the exception in `dev/supplychain/images.go` when they do.
+The check reads compose, the charts, all other YAML files, Dockerfiles, and constants named `IMAGE` in scripts. It also fails when two files use different versions of one image; variants such as `golang:1.27.5` and `golang:1.27.5-alpine` may stand side by side. It does not read `dev/fixtures/` and `docs/`, which hold examples and records of studies and are not part of tada.
 
 [deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. Dex and OpenHands are on it already, although nothing installs them yet.
 

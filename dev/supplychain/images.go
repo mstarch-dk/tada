@@ -24,7 +24,6 @@ var notChecked = []string{
 	"docs/",         // records of studies; nothing runs them
 	"backlog/",
 	"plans/",
-	"dev/baseline/", // TASK-12.1 works there; its images still need digests
 }
 
 // builtHere are images that are never pulled, so they have no digest to pin.
@@ -55,6 +54,10 @@ func split(image string) (name, tag, digest string, ok bool) {
 	return m[1], m[2], m[3], true
 }
 
+// variant names an image without its version, such as golang:0.0.0-alpine.
+// Two variants of one image may differ, two references to one variant may not.
+func variant(name, tag string) string { return name + ":" + number.ReplaceAllString(tag, "0") }
+
 // problems returns what is wrong with the references of a repository.
 func problems(refs []reference) []string {
 	var found []string
@@ -67,10 +70,11 @@ func problems(refs []reference) []string {
 			continue
 		}
 		tags[name] = tag
-		if other, seen := first[name]; seen && other.image != ref.image {
+		key := variant(name, tag)
+		if other, seen := first[key]; seen && other.image != ref.image {
 			found = append(found, fmt.Sprintf("%s:%d: %s differs from %s:%d; use one version of an image everywhere", ref.file, ref.line, name, other.file, other.line))
 		} else if !seen {
-			first[name] = ref
+			first[key] = ref
 		}
 	}
 	for _, pair := range sameTag {

@@ -239,10 +239,10 @@ func images() ([]dependency, error) {
 	var list []dependency
 	for _, ref := range refs {
 		name, tag, digest, _ := split(ref.image)
-		if seen[name] || byHand[name] != "" {
+		if seen[variant(name, tag)] || byHand[name] != "" {
 			continue
 		}
-		seen[name] = true
+		seen[variant(name, tag)] = true
 		list = append(list, dependency{
 			kind: kindImage, name: name + "@" + digest, version: tag,
 			versions: func(ctx context.Context) ([]string, error) {

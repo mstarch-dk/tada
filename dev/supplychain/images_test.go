@@ -27,7 +27,7 @@ func TestImagesArePinned(t *testing.T) {
 	}
 	for _, file := range []string{
 		"deploy/Dockerfile", "deploy/helm/tada-deps/charts/postgres/values.yaml", pilotList,
-		"dev/compose/compose.yaml", "dev/kind/cluster.yaml", "dev/kind/up.sh", "dev/live/kind.Dockerfile",
+		"dev/baseline/images/proxy.Dockerfile", "dev/compose/compose.yaml", "dev/kind/cluster.yaml", "dev/kind/up.sh", "dev/live/kind.Dockerfile",
 	} {
 		assert.True(t, files[file], "no image found in %s", file)
 	}
@@ -100,6 +100,8 @@ func TestProblems(t *testing.T) {
 	assert.Empty(t, problems([]reference{{"a", 1, "x:1" + digest}, {"b", 2, "x:1" + digest}}))
 	assert.Len(t, problems([]reference{{"a", 1, "x:1"}}), 1)
 	assert.Len(t, problems([]reference{{"a", 1, "x:1" + digest}, {"b", 2, "x:1" + other}}), 1, "two digests of one image")
+	assert.Len(t, problems([]reference{{"a", 1, "x:1.2" + digest}, {"b", 2, "x:1.3" + digest}}), 1, "two versions of one image")
+	assert.Empty(t, problems([]reference{{"a", 1, "x:1.2" + digest}, {"b", 2, "x:1.2-alpine" + other}}), "two variants of one image")
 	assert.Len(t, problems([]reference{
 		{"a", 1, "temporalio/server:1.2.3" + digest}, {"b", 2, "temporalio/admin-tools:1.2.4" + digest},
 	}), 1, "versions that do not fit together")
