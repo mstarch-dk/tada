@@ -16,6 +16,7 @@ Local development environment (plan v3 section 15):
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test`, from the same compose file and seed as the local stack, which is not touched.
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
+- `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
 - `fakes/`: fake model provider and other test doubles.
 
 `new-adr.sh` is the script behind `make adr`.
