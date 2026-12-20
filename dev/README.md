@@ -18,6 +18,7 @@ Local development environment (plan v3 section 15):
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched.
 - `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
+- `bind-tools.sh`: puts the pinned tools, such as `kubectl` and `helm`, on the `PATH` of one shell; run it with `source dev/bind-tools.sh`.
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
 - `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.

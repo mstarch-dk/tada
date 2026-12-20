@@ -348,7 +348,7 @@ make kind-test  # check that a pod can only reach what a network policy allows
 make kind-down  # delete the cluster and the registry, including pushed images
 ```
 
-`make` installs kind, helm and kubectl at the versions pinned in `tools.mk` into `.tools/`. To use `kubectl` by hand, install it, or run the copy in `.tools/`. The context is `kind-tada`, and `make kind-up` makes it the current one.
+`make` installs kind, helm and kubectl at the versions pinned in `tools.mk` into `.tools/`. To use them by hand, run `source dev/bind-tools.sh`: it puts all pinned tools on the `PATH` of that shell only. The context is `kind-tada`, and `make kind-up` makes it the current one.
 
 | Part | Details |
 | --- | --- |
