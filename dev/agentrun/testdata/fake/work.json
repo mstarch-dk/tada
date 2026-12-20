@@ -1,0 +1,7 @@
+[
+  {"say": "I look at the repository."},
+  {"run": "cat AGENTS.md; git log -1 --format=%s; ls -A; echo once >> once.txt"},
+  {"run": "until [ -e /tmp/go ]; do sleep 0.2; done"},
+  {"run": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"},
+  {"say": "The last page is in the report now."}
+]

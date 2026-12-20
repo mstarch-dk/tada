@@ -9,6 +9,8 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"slices"
@@ -19,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/dockerproxy"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
 	"tada/internal/sandbox/sandboxtest"
@@ -34,6 +37,8 @@ const (
 type world struct {
 	name   string // of the network and the namespace
 	config docker.Config
+	// direct is the daemon, when the sandboxes are made through docker-proxy.
+	direct string
 }
 
 func (w world) docker(t *testing.T, args ...string) string {
@@ -45,8 +50,8 @@ func (w world) docker(t *testing.T, args ...string) string {
 
 func (w world) try(args ...string) (string, error) {
 	cmd := exec.Command("docker", args...)
-	if w.config.Host != "" {
-		cmd.Env = append(os.Environ(), "DOCKER_HOST="+w.config.Host)
+	if host := cmp.Or(w.direct, w.config.Host); host != "" {
+		cmd.Env = append(os.Environ(), "DOCKER_HOST="+host)
 	}
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
@@ -77,6 +82,7 @@ func newWorld(t *testing.T) world {
 	}}
 	require.NotEmpty(t, w.config.Image, "SANDBOX_IMAGE is not set; use make sandbox-test")
 	if existing {
+		w.config.Host = cmp.Or(os.Getenv("SANDBOX_TEST_PROXY"), w.config.Host)
 		return w
 	}
 
@@ -91,7 +97,67 @@ func newWorld(t *testing.T) world {
 	}
 	// A service on every address of the host.
 	run("host", "--network", "host", testImage, "nc", "-lk", "-p", hostPort, "-e", "echo", "host")
+	if os.Getenv("SANDBOX_PROXY") != "" {
+		w.throughProxy(t)
+	}
 	return w
+}
+
+// throughProxy puts docker-proxy between the provider and the daemon, as in the
+// local stack. Everything must work the same.
+func (w *world) throughProxy(t *testing.T) {
+	const socket = "/var/run/docker.sock"
+	proxy, err := dockerproxy.New(w.config, socket)
+	require.NoError(t, err)
+	dir, err := os.MkdirTemp("", "proxy") // shorter than t.TempDir, for the limit on the name of a socket
+	require.NoError(t, err)
+	listener, err := net.Listen("unix", dir+"/docker.sock")
+	require.NoError(t, err)
+	server := &http.Server{Handler: proxy, ReadHeaderTimeout: time.Minute}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close(); _ = os.RemoveAll(dir) })
+	w.direct, w.config.Host = "unix://"+socket, "unix://"+dir+"/docker.sock"
+	t.Setenv("SANDBOX_TEST_PROXY", w.config.Host)
+}
+
+// TestProxy asks docker-proxy for what it must refuse, with the real command
+// and the real daemon. internal/dockerproxy has the test of each setting.
+func TestProxy(t *testing.T) {
+	if os.Getenv("SANDBOX_PROXY") == "" {
+		t.Skip("only with SANDBOX_PROXY=1")
+	}
+	w := newWorld(t)
+	p := w.new(t)
+	require.NoError(t, p.Create(t.Context(), "own", small(testImage, "sleep", "600")))
+	t.Cleanup(func() { assert.NoError(t, p.Remove(context.Background(), "own")) })
+	own := "tada." + w.name + ".own.sandbox"
+	label := "tada.sandbox.namespace=" + w.name
+	for _, args := range [][]string{
+		{"run", "--rm", "--label", label, "--privileged", testImage, "true"},
+		{"run", "--rm", "--label", label, "--volume", "/:/host", testImage, "true"},
+		{"run", "--rm", "--label", label, "--network", "host", testImage, "true"},
+		{"run", "--rm", testImage, "true"},
+		{"exec", "--privileged", own, "true"},
+		{"exec", "--user", "0", own, "true"},
+		{"exec", w.name + "-host", "true"},
+		{"rm", w.name + "-host"},
+		{"inspect", w.name + "-host"},
+		{"logs", own},
+		{"cp", own + ":/etc/passwd", "-"},
+		{"ps", "--all"},
+		{"pull", testImage},
+		{"volume", "create"},
+		{"network", "connect", w.name, own},
+		{"network", "create", "--label", label, "open"},
+		{"network", "rm", w.name},
+	} {
+		cmd := exec.Command("docker", args...)
+		cmd.Env = append(os.Environ(), "DOCKER_HOST="+w.config.Host)
+		out, err := cmd.CombinedOutput()
+		assert.Error(t, err, "docker %s", strings.Join(args, " "))
+		assert.Regexp(t, "docker-proxy:|No such|not found", string(out), "docker %s", strings.Join(args, " "))
+	}
+	w.docker(t, "inspect", w.name+"-host") // it is still there
 }
 
 func (w world) new(t *testing.T) sandbox.Provider {

@@ -69,11 +69,11 @@ flowchart TB
   mcpgw["mcp-gateway"]
   mcp["MCP servers"]
 
-  runner -.-> openhands
-  openhands -.->|"models"| modelgw
+  runner --> openhands
+  openhands -->|"models"| modelgw
   openhands -.->|"tools"| agentgw
-  openhands -.->|"git"| forgejo
-  openhands -.->|"packages"| mirror
+  runner -->|"git"| forgejo
+  openhands -->|"packages"| mirror
   modelgw --> llm
   mirror --> registries
   agentgw -.->|"allowed?"| mcpgw
@@ -88,21 +88,21 @@ flowchart TB
   class forgejo store
   class llm,mcp,registries external
   class runner,openhands sandbox
-  class runner,openhands,agentgw,mcpgw,mcp planned
+  class agentgw,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 
-`make test` compares this table with `cmd/` and [compose](../../dev/compose/compose.yaml). **State** is `built` when the service exists there, even if it is not complete, and `planned` otherwise.
+`make test` compares this table with `cmd/`, [compose](../../dev/compose/compose.yaml) and the agents in `internal/executor/`. **State** is `built` when the service exists there, even if it is not complete, and `planned` otherwise.
 
 <!-- services-start: read by architecture_test.go -->
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
 | `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, and the hello path | Database, its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today only the hello path, the clean-up of the Forgejo users of runs, and the command that stops all runs | Database, object storage, the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs; no workflow starts an agent yet | Database, object storage, the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
 | `tada` | built | 0 | Command-line client. Today login and roles | The session of its user | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
@@ -111,10 +111,11 @@ Left out to keep the diagrams readable: `api` will also read object storage, `de
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
 | `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (TASK-4) | ADR-0015 |
-| `agent-runner` | planned | 1 | Prepares the workspace in the sandbox and follows the agent | Run tokens | ADR-0003 |
-| `openhands` | planned | 1 | The agent itself. Adopted | Run tokens | ADR-0003 |
+| `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |
+| `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
 | `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
 | `forwarder` | built | 1 | Passes connections from a sandbox to fixed addresses; one for each run. No run uses it yet | None | ADR-0005 |
+| `docker-proxy` | built | 1 | Gives `orchestrator-worker` what it needs of a Docker daemon, and refuses everything else | The Docker socket, which is as good as root on the machine | Threat T06 |
 | `postgres` | built | 0 | The only database, also for Temporal and Forgejo | – | ADR-0009 |
 | `temporal` | built | 0 | Workflow engine: state, retries, timers, waiting | Database | ADR-0008 |
 | `temporal-schema` | built | 0 | Set-up job: creates the tables of Temporal | Database | Compose |

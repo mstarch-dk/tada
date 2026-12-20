@@ -325,7 +325,8 @@ func limits(t *testing.T, p sandbox.Provider, target Target) {
 		fine(t)
 		if err != nil {
 			require.ErrorIs(t, err, sandbox.ErrStopped)
-			require.Equal(t, sandbox.OutOfMemory, waitForEnd(t, p, id).Reason)
+			require.Equal(t, sandbox.OutOfMemory, waitForEnd(t, p, id).Reason,
+				"if the log of containerd has \"failed to watch oom events\", see fs.inotify in internal/sandbox/README.md")
 			return
 		}
 		require.False(t, code == 0 && out == "300000000", "300 MB fit in a limit of 148")

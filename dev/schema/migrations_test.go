@@ -39,6 +39,8 @@ INSERT INTO model_calls (id, step_id, provider, endpoint, model, status) VALUES 
 INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes, match_sha256)
     VALUES (id(1), id(1), 'model_request', 'r/1', repeat('a', 64), 1, repeat('a', 64));
 INSERT INTO artifacts (id, step_id, type, object_key, sha256, size_bytes) VALUES (id(1), id(1), 'patch', 'a/1', repeat('a', 64), 1);
+INSERT INTO agent_runs (step_id, executor, reason, patch_artifact_id, ended_at) VALUES (id(1), 'fake', 'finished', id(1), now());
+INSERT INTO agent_events (step_id, number, type, occurred_at, data) VALUES (id(1), 1, 'answer', now(), '{}');
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
     VALUES (id(1), 'tests', repeat('a', 40), 'passed', 's', '{coverage}', id(1));
 INSERT INTO approvals (id, run_id, tree_hash, decision, is_exception, decided_by)
@@ -129,6 +131,8 @@ func TestRefused(t *testing.T) {
 			"INSERT INTO events (type, service, data) VALUES ('x', 'api', jsonb_build_object('log', repeat('x', 20000)))"},
 		{"a session with its token in clear text", "sessions_token_sha256_check",
 			"UPDATE sessions SET token_sha256 = 'token'"},
+		{"an agent that finished without a patch", "finished_has_patch",
+			"UPDATE agent_runs SET patch_artifact_id = NULL"},
 		{"delete a run that has steps", "steps_run_id_fkey",
 			"DELETE FROM runs"},
 	} {

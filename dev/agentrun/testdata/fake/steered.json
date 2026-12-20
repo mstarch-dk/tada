@@ -1,0 +1,6 @@
+[
+  {"run": "until [ -e /tmp/go ]; do sleep 0.2; done"},
+  {"message": true},
+  {"run": "echo \"$MESSAGE\"; sleep 600"},
+  {"say": "Nobody stopped me."}
+]

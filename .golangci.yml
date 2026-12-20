@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  build-tags: [e2e, baseline, credentials, devauth, migrations, postgres, sandbox, scan, staging] # dev/e2e, dev/baseline, internal/runcreds, internal/auth, dev/schema, internal/modelgateway, internal/sandbox, dev/supplychain, internal/stagingsync
+  build-tags: [agentrun, e2e, baseline, credentials, devauth, migrations, postgres, sandbox, scan, staging] # dev/agentrun, dev/e2e, dev/baseline, internal/runcreds, internal/auth, dev/schema, internal/modelgateway, internal/sandbox, dev/supplychain, internal/stagingsync
 
 formatters:
   enable:

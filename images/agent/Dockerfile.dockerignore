@@ -1,0 +1,7 @@
+# Only what the build needs.
+*
+!go.mod
+!go.sum
+!cmd/agent-runner
+!internal
+!THIRD_PARTY_NOTICES.md

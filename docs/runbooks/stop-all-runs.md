@@ -24,7 +24,8 @@ It prints the id of each run that it stopped. When `orchestrator-worker` itself 
 | The audit log gets one event `run.stopped` for each. It has no person, because nobody logged in: that is why your name belongs in the text | At once |
 | `model-gateway` refuses further calls | With the next call. A call that is under way is finished and paid |
 | The Forgejo user of the run is blocked | Within about 30 seconds, if `orchestrator-worker` runs |
+| The sandbox of the run is removed, and with it work that was not pushed | Within about a minute, if `orchestrator-worker` runs |
 
 **It does not prevent new runs.** Somebody who is logged in can start one right after it. To prevent that too, stop `api`.
 
-**It does not remove sandboxes yet.** No run has one before TASK-12.10. The flow must end the sandbox of a run that is no longer active, and TASK-12.14 tests that for stop switches.
+**Not tested yet with a real run,** because no flow starts an agent before TASK-12.10. TASK-12.14 tests it for all stop switches.

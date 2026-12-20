@@ -37,7 +37,7 @@ func TestConfig(t *testing.T) {
 	valid := func() Config {
 		return Config{Namespace: "ns", Runtime: "runsc", Image: "tada", Network: "platform", Services: map[string]Service{"forgejo": {3000, "10.0.0.2:3000"}}}
 	}
-	require.NoError(t, valid().check())
+	require.NoError(t, valid().Check())
 	for name, change := range map[string]func(*Config){
 		"no runtime":      func(c *Config) { c.Runtime = "" },
 		"no namespace":    func(c *Config) { c.Namespace = "" },
@@ -46,6 +46,6 @@ func TestConfig(t *testing.T) {
 	} {
 		c := valid()
 		change(&c)
-		require.Error(t, c.check(), name)
+		require.Error(t, c.Check(), name)
 	}
 }

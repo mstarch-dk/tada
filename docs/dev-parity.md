@@ -22,7 +22,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
 | Network policies are enforced | No | No | Yes, with a test policy | Planned |
 | Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
-| **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc make sandbox-test`, on the kernel of WSL2 | No | Planned |
+| **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
 | **Hetzner load balancers**, public DNS and TLS | No | No | No | Planned |
 | **GitHub rate limits** and GitHub's own behaviour | No | No | No | Planned |
@@ -52,8 +52,9 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | The stack starts from a clean checkout | Upgrades of existing data |
 | The Forgejo user of a run is ended by the real worker | What happens while the worker is down: a user that a crash left behind stays until it starts again |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
-| `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
-| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` uses gVisor only when asked to, and whether an agent works there was shown [by hand](research/gvisor.md) |
+| `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet. A fake agent and OpenHands pass the same contract in real sandboxes: one agent per run, also when the worker is replaced; nothing from the branch configures it; a message and an interrupt arrive | The same as part of a flow, with gates and staging (TASK-12.10), and a recording of a real provider |
+| `make dev-e2e`: the worker reaches Docker only through `docker-proxy`, and removes a sandbox that was left over | Docker over SSH from the deployed image, which has no `docker` command yet (TASK-12.15) |
+| *Planned:* complete runs of a workflow with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` and `make agentrun-test` use gVisor only when asked to |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |
 | | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |

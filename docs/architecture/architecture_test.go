@@ -17,7 +17,7 @@ const root = "../.."
 // TestServiceTable compares the table in services.md with cmd/ and compose.
 func TestServiceTable(t *testing.T) {
 	states := serviceTable(t)
-	exists := append(binaries(t), composeServices(t)...)
+	exists := slices.Concat(binaries(t), composeServices(t), agents(t))
 
 	for _, name := range exists {
 		if states[name] != "built" {
@@ -29,7 +29,7 @@ func TestServiceTable(t *testing.T) {
 		case state != "built" && state != "planned":
 			t.Errorf("%s has state %q in services.md, want built or planned", name, state)
 		case state == "built" && !slices.Contains(exists, name):
-			t.Errorf("%s is marked built in services.md, but is neither in cmd/ nor in compose", name)
+			t.Errorf("%s is marked built in services.md, but is neither in cmd/, in compose nor in internal/executor/", name)
 		}
 	}
 }
@@ -76,6 +76,22 @@ func binaries(t *testing.T) []string {
 	var names []string
 	for _, entry := range entries {
 		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+	return names
+}
+
+// agents returns the agents that tada can run, each with a package of its own.
+func agents(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(root, "internal/executor"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() && entry.Name() != "fake" {
 			names = append(names, entry.Name())
 		}
 	}

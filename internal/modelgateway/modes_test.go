@@ -148,6 +148,12 @@ func TestFake(t *testing.T) {
 		t.Errorf("recorded %+v", got)
 	}
 
+	b.script(t, "cut-off", `[{"content": "I will now", "stop_reason": "max_tokens"}]`)
+	if w := b.as(t, runtoken.Claims{Mode: runtoken.Fake, Script: "cut-off"}, ask(sonnet)); !strings.Contains(w.Body.String(), `"stop_reason":"max_tokens"`) ||
+		b.store.last().Stop != StopCutOff {
+		t.Errorf("cut off: %s, recorded %+v", w.Body, b.store.last())
+	}
+
 	b.script(t, "broken", `[{"type":"text"}]`)
 	b.script(t, "image", `[[{"type":"image"}]]`)
 	b.script(t, "empty", `[]`)

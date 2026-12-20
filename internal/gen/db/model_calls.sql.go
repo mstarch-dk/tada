@@ -12,8 +12,8 @@ import (
 )
 
 const createModelCall = `-- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
         CASE WHEN $5 <> 'pending' THEN now() END)
 RETURNING id
 `
@@ -27,6 +27,7 @@ type CreateModelCallParams struct {
 	Error         pgtype.Text
 	CostMicroeuro int64
 	Settings      []byte
+	StopReason    pgtype.Text
 }
 
 func (q *Queries) CreateModelCall(ctx context.Context, arg CreateModelCallParams) (pgtype.UUID, error) {
@@ -39,6 +40,7 @@ func (q *Queries) CreateModelCall(ctx context.Context, arg CreateModelCallParams
 		arg.Error,
 		arg.CostMicroeuro,
 		arg.Settings,
+		arg.StopReason,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -76,7 +78,7 @@ func (q *Queries) CreateRecordedActivity(ctx context.Context, arg CreateRecorded
 const finishModelCall = `-- name: FinishModelCall :execrows
 UPDATE model_calls
 SET status = $2, error = $3, retries = $4, input_tokens = $5, output_tokens = $6, cache_read_tokens = $7,
-    cache_write_tokens = $8, cost_microeuro = $9, ended_at = now()
+    cache_write_tokens = $8, cost_microeuro = $9, stop_reason = $10, ended_at = now()
 WHERE id = $1 AND status = 'pending'
 `
 
@@ -90,6 +92,7 @@ type FinishModelCallParams struct {
 	CacheReadTokens  int64
 	CacheWriteTokens int64
 	CostMicroeuro    int64
+	StopReason       pgtype.Text
 }
 
 func (q *Queries) FinishModelCall(ctx context.Context, arg FinishModelCallParams) (int64, error) {
@@ -103,6 +106,7 @@ func (q *Queries) FinishModelCall(ctx context.Context, arg FinishModelCallParams
 		arg.CacheReadTokens,
 		arg.CacheWriteTokens,
 		arg.CostMicroeuro,
+		arg.StopReason,
 	)
 	if err != nil {
 		return 0, err
