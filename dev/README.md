@@ -12,6 +12,7 @@ Local development environment (plan v3 section 15):
 - `baseline/`: runs an existing agent on one task in isolation, for phase 0.5; see [baseline/README.md](baseline/README.md).
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
+- `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test`, from the same compose file and seed as the local stack, which is not touched.
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: fake model provider and other test doubles.
 

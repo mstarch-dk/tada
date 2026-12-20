@@ -20,6 +20,38 @@ Plan v3: [section 5, Git layering, promotion and reconciliation](../../plans/01-
 - **After each promotion, staging is reset** to the product's `main`, and changes that are not promoted yet are applied again on top.
 - Both hosts are behind one interface, `GitProvider`.
 
+## Result of the prototype
+
+*Added on 2026-12-20, TASK-12.11. `internal/stagingsync` and its tests are the evidence: `make staging-test` runs them on two real Forgejos with the rules of ADR-0016.*
+
+**The two layers can be kept in step.** Nothing in the tests lost a commit, and only a real conflict needed a person.
+
+| Question | Result |
+| --- | --- |
+| A person commits to the product while a change is being promoted | Staging has both. The change has a new tree, so its gate results and approval no longer count, and the database refuses to promote it |
+| Merge commit, squash, rebase; also with a person's edits in the pull request | Staging is correct after each. The merged change is not applied twice |
+| A conflict | The change leaves staging, the others go on. A branch on Forgejo keeps both sides, with markers in the files |
+| A damaged staging | tada stops. [repair-staging.md](../runbooks/repair-staging.md) repairs it with an ordinary push; the test follows its commands |
+
+**Staging is reset with a new commit, and no rule is ever lifted.** The commit has the product's tree and both histories as parents ([picture](../architecture/promotion.md#how-staging-is-reset)). The other way was tried too. While the rule was lifted, the token of `tada-agent` could overwrite `staging/main`. It would also need the administrator credential for every reset, and the old staging would disappear from the history.
+
+This adds four rules:
+
+1. **Promotion is in order, one change at a time for each repository.** The tree of a later change also contains the ones before it. In a row of changes, each waits until a person merged the one before.
+2. **The ruleset on GitHub must demand that a branch is up to date before the merge** (*Require branches to be up to date before merging*, a part of the required status checks). Otherwise, a person's commit after the pull request was opened leads to a merged tree that nobody approved. Forgejo has the same setting, and it refused the merge in the test. ADR-0016 does not list it yet; TASK-12.12 and TASK-12.16 must.
+3. **Whether a change was merged comes from its pull request,** not from git. So each change needs the number of its pull request in `promotions`.
+4. `staging/main` is the default branch on Forgejo, which then refuses to delete it even without a rule.
+
+**Not shown:** anything on the real GitHub, which the tests replace with a Forgejo. The flow in a service, with Temporal and with large repositories. What happens to the branch of a run that is still working (TASK-12.10).
+
+**Compared with the revisit triggers below:**
+
+| Trigger | State |
+| --- | --- |
+| Loses a commit, or needs manual work for a person's commit | Not met. A real conflict needs a person, in every design with two branches. After a person's commit, the gates run again and the approval must be given again |
+| Repair costs more time than the separation saves | Cannot be known before the pilot. Every conflict and repair must be recorded for it |
+| GitHub removes its limits, or another host is needed | Not met |
+
 ## Consequences
 
 - Noise from agents stays out of GitHub. There are no rate limits on the busy layer, and sandboxes need no access to GitHub at all, so they hold no GitHub credentials.

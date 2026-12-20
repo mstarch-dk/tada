@@ -1,9 +1,11 @@
 ---
 id: TASK-12.11
 title: 'Prototype: staging and product stay in step'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T08:22:00Z'
 labels:
   - phase-1
   - promotion
@@ -35,3 +37,18 @@ The two layers are the most distinctive idea of the plan and its most fragile (A
 - [ ] #5 A damaged staging branch can be repaired by following a written procedure, tried once
 - [ ] #6 The result is compared with the revisit triggers of ADR-0010, and the owner decides whether to go on
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Package internal/stagingsync, on a bare clone and without a checkout. Staging is calculated from two things: the product's main, and the list of changes that are not promoted yet. The list is read from the history of staging itself.
+2. Reset is a new commit on top of staging, with the product's tree and the product's commit as second parent. The waiting changes follow, one commit each. One ordinary, atomic push, so no force push and no half result.
+3. A change counts as merged because its pull request says so, never because of hashes. That covers merge commit, squash and rebase.
+4. A conflict: the change leaves staging, and a branch conflict/<change>/<product commit> has both sides as parents and the markers in the files. The result names the files.
+5. Ready() answers just before a promotion whether the tested tree is still the tree to promote.
+6. Unit tests on local git repositories run in make test. make staging-test runs the scenarios of the acceptance criteria on two throwaway Forgejos and a Postgres, with the rules of dev/seed; the shared stack is not touched. It also measures what lifting the rule for a moment would mean.
+7. docs/runbooks/repair-staging.md with plain git commands; the test runs the commands of the document itself.
+8. ADR-0010, ADR-0016 (open point), promotion.md, protected paths.
+9. Compare with the revisit triggers of ADR-0010. Criterion 6 stays open until the owner decides.
+No migration, no service, no change to the compose stack or charts.
+<!-- SECTION:PLAN:END -->

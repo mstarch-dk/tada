@@ -1,0 +1,10 @@
+# For with-forgejos.sh, on top of dev/compose/compose.yaml: other host ports, so
+# that the throwaway stack can run next to the local one.
+services:
+  postgres:
+    ports: !override ["127.0.0.1::5432"]
+    command: !override ["postgres"]
+  forgejo:
+    ports: !override ["127.0.0.1::3000"]
+  github-standin:
+    ports: !override ["127.0.0.1::3000"]

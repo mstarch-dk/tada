@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  build-tags: [e2e, baseline, migrations] # dev/e2e, dev/baseline, dev/schema
+  build-tags: [e2e, baseline, migrations, staging] # dev/e2e, dev/baseline, dev/schema, internal/stagingsync
 
 formatters:
   enable:

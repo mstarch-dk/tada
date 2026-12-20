@@ -24,3 +24,8 @@
 /images
 /db/migrations
 /Tiltfile
+
+# Promotion: what reaches the product, and the commands that a person runs with
+# administrator rights when that is broken
+/internal/stagingsync
+/docs/runbooks

@@ -6,4 +6,6 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `hello` is the hello path: a workflow that uses every backing service, to prove that an environment works. `make dev-e2e` and `make kind-e2e` run it.
 
+`stagingsync` keeps staging on Forgejo in step with the product on GitHub. It is a prototype that no service uses yet; `make staging-test` runs it on real Forgejos.
+
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

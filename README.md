@@ -21,6 +21,7 @@ An agentic software-delivery platform: agents work on tasks in sandboxes, verifi
 | `dev/` | Local development environment (compose, kind, seed data, fakes) |
 | `docs/architecture/` | Diagrams of the current architecture, and how to keep them current |
 | `docs/adr/` | Architecture decision records |
+| `docs/runbooks/` | What a person does when something is broken |
 | `plans/` | Design documents (see below) |
 | `backlog/` | Task tracking with Backlog.md (see below) |
 
@@ -66,6 +67,7 @@ make generate-check lint helm-lint
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
+| `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render. Only needed when a diagram changed |
