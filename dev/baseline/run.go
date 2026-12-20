@@ -40,6 +40,7 @@ type options struct {
 	Script   string // for the fake model
 	Answer   int    // tokens per answer, 0 for the default of the model
 	Effort   string // empty for the default of the model
+	Runtime  string // of the agent's container: empty for Docker's default, or runsc (gVisor)
 }
 
 // result is written to result.json. What happens after the run (review, merge)
@@ -51,6 +52,7 @@ type result struct {
 	BaseCommit    string    `json:"base_commit"`
 	Model         string    `json:"model"`
 	SandboxImage  string    `json:"sandbox_image"`
+	Runtime       string    `json:"runtime,omitempty"`
 	Started       time.Time `json:"started"`
 	Seconds       float64   `json:"seconds"`
 	LimitCost     float64   `json:"limit_cost"`
@@ -92,6 +94,7 @@ func runCommand(ctx context.Context, args []string) error {
 	flags.IntVar(&o.Steps, "steps", 200, "limit on the steps of the agent")
 	flags.IntVar(&o.Answer, "answer", 0, "limit on the tokens of one answer (default: that of the model)")
 	flags.StringVar(&o.Effort, "effort", "", "how much the model thinks, such as high (default: that of the model)")
+	flags.StringVar(&o.Runtime, "runtime", "", "Docker runtime of the sandbox, such as runsc for gVisor (default: that of Docker)")
 	flags.StringVar(&o.Out, "out", filepath.Join(home, "tada-baseline", "runs"), "directory for the results")
 	flags.StringVar(&o.KeyDir, "keys", filepath.Join(home, ".config", "tada-baseline"), "directory with <provider>.key")
 	flags.StringVar(&o.Script, "script", "", "script for the fake model")
@@ -150,7 +153,7 @@ func run(ctx context.Context, o options) (*result, string, error) {
 	res := &result{
 		Run:  fmt.Sprintf("%s-%s-%s", o.Task, o.Model, started.Format("0102-150405")),
 		Task: o.Task, Repo: o.Repo, Model: m.ID, Currency: m.Currency, Started: started.UTC(),
-		LimitCost: o.Limit, LimitMinutes: o.Minutes, LimitSteps: o.Steps, LimitAnswer: o.Answer, Effort: o.Effort,
+		LimitCost: o.Limit, LimitMinutes: o.Minutes, LimitSteps: o.Steps, LimitAnswer: o.Answer, Effort: o.Effort, Runtime: o.Runtime,
 	}
 	dir := filepath.Join(o.Out, res.Run)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -349,10 +352,14 @@ func (s *sandbox) start(ctx context.Context) error {
 	if err := os.Setenv("OH_SESSION_API_KEYS_0", s.session); err != nil {
 		return err
 	}
-	if err := create("--name", s.name("agent"), "--network", s.name("run"), "--add-host", "model:"+ip, "--dns", "0.0.0.0",
+	runtime := []string{}
+	if s.opts.Runtime != "" {
+		runtime = []string{"--runtime", s.opts.Runtime}
+	}
+	if err := create(append(runtime, "--name", s.name("agent"), "--network", s.name("run"), "--add-host", "model:"+ip, "--dns", "0.0.0.0",
 		"--cpus", "4", "--memory", "8g", "--memory-swap", "8g", "--pids-limit", "2048",
 		"--env", "OH_SESSION_API_KEYS_0", "--env", "OH_ENABLE_VSCODE=false",
-		"--workdir", "/home/openhands", s.image); err != nil {
+		"--workdir", "/home/openhands", s.image)...); err != nil {
 		return err
 	}
 	for range 60 {
@@ -488,10 +495,11 @@ func (s *sandbox) collectPatch(ctx context.Context, base string) error {
 
 // api calls the agent server. The host has no route to it, so curl runs in the
 // sandbox. Everything that comes back counts as a claim of the agent.
+// With -q, curl ignores the settings file that the agent can write.
 func (s *sandbox) api(ctx context.Context, method, path string, body, answer any) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	args := []string{"exec", "--interactive", s.name("agent"), "curl", "-sS", "--fail-with-body", "--request", method,
+	args := []string{"exec", "--interactive", s.name("agent"), "curl", "-q", "-sS", "--fail-with-body", "--request", method,
 		"--header", "X-Session-API-Key: " + s.session, "--header", "Content-Type: application/json"}
 	cmd := exec.CommandContext(ctx, "docker")
 	if body != nil {
