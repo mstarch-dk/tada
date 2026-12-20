@@ -40,5 +40,7 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+From TASK-12.1 (docs/research/gvisor.md): under gVisor the limit on processes counts about two per process in the sandbox, and reaching it ends the container with exit code 2. docker top shows nothing of the sandbox. The delay of docker exec over SSH is not measured yet.
+
 2026-12-20, from TASK-2 and ADR-0021: whether a run may pull new packages depends on the role of the person who started it. So the forwarder must lead to package-mirror only for runs that may, and the provider needs this as an option per run. The client settings are in deploy/package-mirror/client.env.
 <!-- SECTION:NOTES:END -->
