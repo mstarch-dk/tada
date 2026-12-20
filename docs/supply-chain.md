@@ -40,7 +40,7 @@ docker buildx imagetools inspect alpine:3.24
 
 The check reads compose, the charts, all other YAML files, Dockerfiles, and constants such as `IMAGE` and `node_image` in scripts. It also fails when two files use different versions of one image; variants such as `golang:1.27.5` and `golang:1.27.5-alpine` may stand side by side. It does not read `dev/fixtures/` and `docs/`, which hold examples and records of studies and are not part of tada.
 
-[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
+[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. `make scan` does not look at the two that only the pilot has, for `orchestrator-worker` and the migrations ([deploy/pilot/Dockerfile](../deploy/pilot/Dockerfile)). Each deployment builds them anew with Alpine's fixes of that moment, so deploying again is how they get newer ones. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
 
 ## The scan
 

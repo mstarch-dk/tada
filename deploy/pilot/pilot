@@ -206,8 +206,8 @@ deploy() {
   container=$(docker create "tada:$version" api)
   docker cp --quiet "$container:/usr/local/bin/orchestrator-worker" "$work/"
   docker rm "$container" >/dev/null
-  docker build --quiet --target worker --tag "tada-worker:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
-  docker build --quiet --target migrations --build-arg "GOOSE_VERSION=$goose" --tag "tada-migrations:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
+  docker build --quiet --target worker --no-cache-filter worker --tag "tada-worker:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
+  docker build --quiet --target migrations --no-cache-filter migrations --build-arg "GOOSE_VERSION=$goose" --tag "tada-migrations:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
 
   echo "bringing the images of $version to the servers"
   there=$(load sandbox "tada:$version")
