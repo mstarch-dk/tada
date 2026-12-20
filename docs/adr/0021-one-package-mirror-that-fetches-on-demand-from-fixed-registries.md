@@ -56,7 +56,7 @@ This part is designed here and built with the forwarder (TASK-12.5) and the role
 - **No code of our own,** but nginx patterns that must stay correct. `make mirror-test` covers them.
 - **The mirror knows the address of a caller, not its run.** Each run has its own forwarder, so the worker can match them later.
 - TASK-12.5 must make the forwarder to the mirror optional per run. `client.env` has the settings that a sandbox needs.
-- It is not in the Helm charts, because kind has no sandboxes yet (TASK-12.6).
+- It is not in the Helm charts, because kind has no sandboxes yet. *Note 2026-12-20: it is in the chart `tada` since TASK-12.6 [Sandbox provider for Kubernetes].*
 - Changed with this ADR: O2, T10, T15 and T23 in the threat model, and [services.md](../architecture/services.md), [deployment.md](../architecture/deployment.md) and [agent-run.md](../architecture/agent-run.md).
 
 ### Next step: a tool to pull packages

@@ -13,7 +13,8 @@ tada-deps/             the backing services, installed as one release
     temporal/          server, schema, default namespace, UI
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
-tada/                  tada's own services: api, model-gateway, orchestrator-worker and audit-copier
+tada/                  tada's own services: api, model-gateway, orchestrator-worker, audit-copier and package-mirror
+tada-sandboxes/        the namespace of the sandboxes, and what keeps them in
 ```
 
 ```bash
@@ -21,7 +22,7 @@ make helm-lint        # lint every chart, with the values of every environment
 make kind-deps        # install tada-deps in the kind cluster
 make kind-deps-check  # use every service from a pod in the cluster
 make kind-policies    # check what a sandbox and each service can reach
-make kind-app         # install tada, after seeding and migrating
+make kind-app         # install tada and tada-sandboxes, after seeding and migrating
 ```
 
 [docs/environments.md](../../docs/environments.md) lists what differs between environments.
@@ -29,13 +30,19 @@ make kind-app         # install tada, after seeding and migrating
 ## Rules
 
 - **One release per namespace.** Resources have the name of their chart, not of the release, so that addresses equal those in compose: `postgres:5432`, `temporal:7233`, `forgejo:3000`, `github-standin:3000`, `minio:9000`.
-- **Values files are per environment, not per chart.** `tada-deps` and `tada` get the same files. Helm ignores keys that a chart does not know.
+- **Values files are per environment, not per chart.** All three charts get the same files. Helm ignores keys that a chart does not know.
 - **Defaults belong in the `values.yaml` of a chart.** An environment file only has what differs.
 - **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
-- **Nothing connects unless it is listed.** `network` in `tada-deps/values.yaml` has the connections of both charts, and everything else is denied. A new service or connection needs a line there and in [services.md](../../docs/architecture/services.md#allowed-connections).
+- **Nothing connects unless it is listed.** `network` in `tada-deps/values.yaml` has the connections of both charts, and everything else is denied. A new service or connection needs a line there and in [services.md](../../docs/architecture/services.md#allowed-connections). What has to do with sandboxes is in `tada-sandboxes` instead.
 - **Each service has its own Secrets,** named after it: `object-storage-<service>` and `temporal-certificate-<service>`.
-- **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own image is set at install time, and the chart refuses one without a digest. See [docs/supply-chain.md](../../docs/supply-chain.md).
+- **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own images are set at install time, and the chart refuses one without a digest: `image`, and `orchestratorWorker.image`, which is the stage `worker` of `deploy/Dockerfile` and has git. See [docs/supply-chain.md](../../docs/supply-chain.md).
 - **Scripts in `files/` are shared with compose,** which mounts them from here.
+
+## Sandboxes
+
+Install `tada-sandboxes` in the namespace of tada, before `tada`. It makes another namespace, by default `tada-sandboxes`, and needs somebody who may create namespaces, runtime classes and admission policies. `orchestrator-worker` gets no such right. The nodes for sandboxes need the label and the taint `tada/pool=sandbox`, and a containerd runtime with the name in `handler`. Deleting the release deletes the namespace with every sandbox in it.
+
+Also set a limit on processes for each pod in the kubelet of these nodes (`podPidsLimit`), above what any environment needs. The limit of each sandbox does not depend on it; it protects the node if that one fails.
 
 ## Databases
 

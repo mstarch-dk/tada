@@ -1,0 +1,20 @@
+# The strictest level of Kubernetes refuses root, privileges, host mounts and
+# the namespaces of the node. What it does not know is in admission.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "sandboxes.namespace" . }}
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# The name of the sandboxes' namespace, because a RuntimeClass has none and two
+# environments can share a cluster. It also chooses the nodes.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: {{ include "sandboxes.namespace" . }}
+handler: {{ required "handler is not set: runsc for gVisor" .Values.handler }}
+scheduling:
+  nodeSelector: {{ .Values.nodeSelector | toJson }}
+  tolerations: {{ .Values.tolerations | toJson }}

@@ -29,7 +29,8 @@ export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 
 export GRAFANA_URL=${GRAFANA_URL-http://localhost:3002} # the profile obs; empty for none
 
-# The sandboxes join this network. The cluster has none of them yet (TASK-12.6).
+# Docker sandboxes join this network. In kind it is empty, and e2e.sh there
+# gives the tests the Kubernetes API.
 export SANDBOX_NETWORK=${SANDBOX_NETWORK-tada_default}
 if [[ -n $SANDBOX_NETWORK ]]; then
   SANDBOX_IMAGE=$(docker build --quiet --file deploy/Dockerfile .)

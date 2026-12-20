@@ -21,6 +21,7 @@ echo "Installing the backing services; the first time downloads their images"
 "$HELM" upgrade --install tada-deps ../../deploy/helm/tada-deps \
   --values ../../deploy/helm/values-kind.yaml \
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
+  --set-string "network.registry.address=$(registry_address)" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" \
   --wait --wait-for-jobs --timeout 10m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2

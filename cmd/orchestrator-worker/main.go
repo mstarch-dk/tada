@@ -19,7 +19,6 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
-	"tada/internal/environment"
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
@@ -27,7 +26,6 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/hello"
 	"tada/internal/sandbox"
-	"tada/internal/sandbox/docker"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 )
@@ -120,30 +118,14 @@ var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.
 var interceptors []interceptor.WorkerInterceptor
 
 // sandboxes connects the flow to the sandboxes, and keeps removing those of
-// steps that no longer run. Without SANDBOX_NAMESPACE this worker has none, as
-// in the cluster (TASK-12.6), and the flow gives its runs to a person.
+// steps that no longer run. Without SANDBOX_NAMESPACE this worker has none, and
+// the flow gives its runs to a person.
 func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activities, interval time.Duration) error {
-	config, ok, err := docker.FromEnv(os.Getenv)
-	if err != nil || !ok {
+	place, err := newPlace(ctx, os.Getenv)
+	if err != nil || place == nil {
 		return err
 	}
-	for _, name := range []string{"model-gateway", "forgejo"} {
-		if _, ok := config.Services[name]; !ok {
-			return fmt.Errorf("SANDBOX_SERVICES has no %s", name)
-		}
-	}
-	var provider *docker.Provider
-	for attempt := 0; ; attempt++ { // docker-proxy can start later
-		if provider, err = docker.New(ctx, config); err == nil {
-			break
-		}
-		if attempt == 30 {
-			return err
-		}
-		time.Sleep(2 * time.Second)
-	}
-	log.Printf("sandboxes with the runtime %s in the namespace %s", config.Runtime, config.Namespace)
-
+	provider := place.provider
 	executors := []executor.Executor{openhands.New(provider)}
 	if dir := os.Getenv("FAKE_AGENTS"); dir != "" { // only for development
 		scripts, err := fake.Load(provider, dir)
@@ -154,13 +136,13 @@ func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activi
 			executors = append(executors, script)
 		}
 	}
-	address := func(name string) string { return fmt.Sprintf("http://%s:%d", name, config.Services[name].Port) }
+	address := func(name string) string { return fmt.Sprintf("http://%s:%d", name, place.ports[name]) }
 	flow.Runner = &agentrun.Runner{
 		Version: version(), Sandboxes: provider, Executors: executors, Store: store, Gateway: address("model-gateway"),
 	}
 	flow.Gates = newGates(store, provider)
 	flow.SandboxForgejo = address("forgejo")
-	flow.Images = environment.Images{Host: config.Host}
+	flow.Images = place.snapshots
 	go func() {
 		for ; ; time.Sleep(cmp.Or(interval, time.Minute)) {
 			removed, err := agentrun.Sweep(ctx, provider, store)

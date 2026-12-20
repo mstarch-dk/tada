@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test audit-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test audit-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -115,11 +115,17 @@ kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with 
 kind-down: $(KIND) ## Delete the cluster and its registry
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/down.sh
 
+kind-snapshots: ## Build the environments of fixtures for sandboxes in the cluster, and put them in its registry; NAMES="..." for others
+	@$(KIND_LOCK) dev/kind/snapshots.sh $(or $(NAMES),go-stockroom)
+
 kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/policies-test.sh
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
+
+kind-sandbox-test: $(KIND) $(HELM) $(KUBECTL) ## Test the Kubernetes sandboxes in the cluster, in throwaway namespaces
+	@$(KIND_ENV) GO="$(GO)" dev/kind/sandbox-test.sh $(if $(RUN),-run "$(RUN)")
 
 kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the cluster and wait until they are ready
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/deps.sh

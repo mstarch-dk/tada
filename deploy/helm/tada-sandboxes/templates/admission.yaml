@@ -1,0 +1,55 @@
+# The right to create pods includes pods that isolate nothing. So the API itself
+# refuses what the provider would never ask for, also when the worker is taken
+# over. docker-proxy does the same for Docker (threat T06).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "sandboxes.namespace" . }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ include "sandboxes.namespace" . }}}}
+    resourceRules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods]}
+  variables:
+    - name: containers
+      expression: 'object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])'
+  validations:
+    - expression: has(object.spec.runtimeClassName) && object.spec.runtimeClassName == '{{ include "sandboxes.namespace" . }}'
+      message: a sandbox needs the runtime class {{ include "sandboxes.namespace" . }}
+    {{- if ne .Values.handler "runsc" }}
+    - expression: has(object.spec.hostUsers) && !object.spec.hostUsers
+      message: a sandbox needs a user namespace of its own
+    {{- end }}
+    - expression: has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
+      message: a sandbox has no access to the Kubernetes API
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v,
+        has(v.emptyDir) && has(v.emptyDir.medium) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit))
+      message: a sandbox has only directories in memory, each with a limit
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) &&
+        has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem)
+      message: the file system of a sandbox is read-only
+    # The level restricted permits root in a user namespace.
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) &&
+        has(c.securityContext.runAsNonRoot) && c.securityContext.runAsNonRoot &&
+        has(c.securityContext.runAsUser) && c.securityContext.runAsUser > 0)
+      message: nothing in a sandbox runs as root
+    - expression: >-
+        variables.containers.all(c, has(c.resources) && has(c.resources.limits) &&
+        ['cpu', 'memory', 'ephemeral-storage'].all(name, name in c.resources.limits))
+      message: each container of a sandbox needs its limits
+    - expression: object.spec.restartPolicy == 'Never' && variables.containers.all(c, !has(c.restartPolicy))
+      message: a sandbox does not start again
+    - expression: has(object.spec.activeDeadlineSeconds)
+      message: a sandbox needs a lifetime
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "sandboxes.namespace" . }}
+spec:
+  policyName: {{ include "sandboxes.namespace" . }}
+  validationActions: [Deny]

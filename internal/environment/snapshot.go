@@ -36,6 +36,8 @@ const (
 // Snapshot is the environment of a repository at one commit, with the
 // dependencies installed. Its image cannot change: the name is the hash.
 type Snapshot struct {
+	// Image is sha256: and the hash for a Docker daemon, and has the repository
+	// and @ before it when it comes from a registry.
 	Image         string        `json:"-"`
 	Specification Specification `json:"specification"`
 	Commit        string        `json:"commit"`
@@ -47,7 +49,7 @@ type Snapshot struct {
 
 // SHA256 covers the toolchain, the dependencies, the specification and the
 // commit. It belongs in run_manifests.environment_sha256.
-func (s Snapshot) SHA256() string { return strings.TrimPrefix(s.Image, "sha256:") }
+func (s Snapshot) SHA256() string { return s.Image[strings.LastIndex(s.Image, ":")+1:] }
 
 // Sandbox describes a sandbox with this environment, which Prepare must then
 // make ready. The caller can add services, variables and another command.
