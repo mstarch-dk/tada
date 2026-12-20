@@ -4,6 +4,7 @@ title: Executor interface, agent-runner and OpenHands adapter
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T08:14:00Z'
 labels:
   - phase-1
   - runtime
@@ -36,3 +37,9 @@ The agent loop is adopted and changes several times a week; everything behind it
 - [ ] #6 The manifest records the versions of the agent, its tools, the image and the model
 - [ ] #7 OpenHands is pinned by digest, and its image contains no command-line tools of other vendors
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-12.1 (docs/research/gvisor.md): reach the agent server with docker exec and curl -q. Report a sandbox that gVisor ended at the limit on processes as such, not as a failure of the agent.
+<!-- SECTION:NOTES:END -->

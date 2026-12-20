@@ -327,11 +327,25 @@ Keep the checkout on the Linux file system. Under `/mnt/c`, file change events m
 
 Production runs sandboxes under gVisor. In kind it is optional and off: nothing installs it, and sandbox pods use the normal runtime (runc).
 
-The reason is WSL2. gVisor replaces the kernel interface that a container sees, and depends on details of the host kernel to do so. WSL2 has Microsoft's own kernel, and in kind gVisor would also run inside a node that is itself a container. Plan v3 calls this combination fragile, so a failing test would often say something about the laptop and not about tada. It has not been tried on this machine.
+The reason is WSL2. gVisor replaces the kernel interface that a container sees, and depends on details of the host kernel to do so. WSL2 has Microsoft's own kernel, and in kind gVisor would also run inside a node that is itself a container. Plan v3 calls this combination fragile, so a failing test would often say something about the laptop and not about tada. In kind it has not been tried.
 
 This means that the kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it. The staging servers are for that.
 
 To try it, put `runsc` and `containerd-shim-runsc-v1` on the sandbox node, add a `runsc` runtime to its containerd configuration and create a RuntimeClass with handler `runsc`; see the [gVisor documentation for containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/). `make kind-down` removes it again.
+
+**With plain Docker it works in WSL2**, as the trial in [gvisor.md](research/gvisor.md) showed. Install one release in its own directory, and add it as an extra runtime. The default stays runc, and a reload does not stop any container:
+
+```bash
+release=20261214.0 && cd "$(mktemp -d)" && curl -fsSLO "https://storage.googleapis.com/gvisor/releases/release/$release/x86_64/gvisor.tar.bz2" -O "https://storage.googleapis.com/gvisor/releases/release/$release/x86_64/gvisor.tar.bz2.sha512" && sha512sum -c gvisor.tar.bz2.sha512 && sudo mkdir -p "/opt/gvisor/$release" && sudo tar -xjf gvisor.tar.bz2 --no-same-owner -C "/opt/gvisor/$release"
+```
+
+Then add `"runsc": {"path": "/opt/gvisor/20261214.0/runsc"}` to `runtimes` in `/etc/docker/daemon.json`, and check it:
+
+```bash
+sudo systemctl reload docker && docker run --rm --runtime runsc alpine cat /proc/version
+```
+
+The answer must contain `gvisor`. To remove it, delete the line, reload Docker and delete `/opt/gvisor`.
 
 ## Troubleshooting
 

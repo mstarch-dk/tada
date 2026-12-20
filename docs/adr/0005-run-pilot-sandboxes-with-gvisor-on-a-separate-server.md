@@ -114,6 +114,8 @@ Costs are without VAT. C and D assume one extra server of type CPX32 (4 vCPU, 8 
 - **Updates need a window** without runs.
 - TASK-2 (package mirror) and TASK-4 (internal services) are still needed: the permitted services are themselves a way out.
 
+*Note 2026-12-20, TASK-12.1: the trial [passed](../research/gvisor.md). The OpenHands image and the checks of market-radar work under gVisor, in WSL2; the pilot server must confirm it. The adapter uses `docker exec` in phase 1. At the limit on processes, gVisor ends the whole sandbox, unlike runc.*
+
 ## Alternatives considered
 
 - **A, one server with plain Docker:** fails the minimum controls of the threat model. Acceptable only for the fixture repositories.
