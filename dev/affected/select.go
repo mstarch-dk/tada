@@ -43,7 +43,7 @@ func (s selector) affects(c check, file string) bool {
 	}
 	if matches(c.paths, file) {
 		// A unit test does not change a service.
-		return !(c.e2e && strings.HasSuffix(file, "_test.go") && !strings.HasPrefix(file, "dev/e2e/"))
+		return !c.e2e || !strings.HasSuffix(file, "_test.go") || strings.HasPrefix(file, "dev/e2e/")
 	}
 	return strings.HasSuffix(file, ".go") && !strings.HasSuffix(file, "_test.go") &&
 		slices.Contains(s.imports[c.name], path.Dir(file))
