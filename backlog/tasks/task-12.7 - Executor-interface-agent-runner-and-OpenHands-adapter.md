@@ -4,7 +4,7 @@ title: Executor interface, agent-runner and OpenHands adapter
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:14:00Z'
+updated_date: '2026-12-20T09:57:00Z'
 labels:
   - phase-1
   - runtime
@@ -42,4 +42,6 @@ The agent loop is adopted and changes several times a week; everything behind it
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.1 (docs/research/gvisor.md): reach the agent server with docker exec and curl -q. Report a sandbox that gVisor ended at the limit on processes as such, not as a failure of the agent.
+
+From TASK-12.5 (internal/sandbox/README.md): Create never returns an existing sandbox, so after ErrExists ask State and attach to the running agent. Use a new id for each attempt. orchestrator-worker must call sandbox.Sweep when it starts and every few minutes with the active runs; without that, sandboxes stay after a crash. Its image has neither docker nor ssh yet, and how it gets access to Docker in compose is open (plan 15.2 and T06 want a proxy that checks create requests). OpenHands 1.73.1 starts with a read-only root if /tmp has room for 320 MB; a complete run was not tried. State reports the limits on processes and memory.
 <!-- SECTION:NOTES:END -->

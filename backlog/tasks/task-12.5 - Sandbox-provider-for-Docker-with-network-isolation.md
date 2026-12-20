@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:32:00Z'
+updated_date: '2026-12-20T09:57:00Z'
 labels:
   - phase-1
   - sandbox
@@ -57,4 +57,10 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 From TASK-12.1 (docs/research/gvisor.md): under gVisor the limit on processes counts about two per process in the sandbox, and reaching it ends the container with exit code 2. docker top shows nothing of the sandbox. The delay of docker exec over SSH is not measured yet.
 
 2026-12-20, from TASK-2 and ADR-0021: whether a run may pull new packages depends on the role of the person who started it. So the forwarder must lead to package-mirror only for runs that may, and the provider needs this as an option per run. The client settings are in deploy/package-mirror/client.env.
+
+2026-12-20, built in internal/sandbox (README there), internal/forwarder and cmd/forwarder.
+
+- Writable directories are tmpfs with a size, because ext4 and overlay2 have no quota. Files count as memory: a container gets Memory plus all Writable. The sandbox server must have room for that sum.
+- Criterion 5: sidecars are possible; tested with a real Postgres under runc and gVisor.
+- Criterion 6: shown with a second Docker daemon in a privileged container on this machine, reached over SSH (SSH=1 make sandbox-test). Not shown on a real second machine.
 <!-- SECTION:NOTES:END -->
