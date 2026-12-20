@@ -51,4 +51,6 @@ Temporal has no authentication in our set-up, so whoever reaches it can start wo
 Built and tried in a namespace of its own in kind (tada-task4, removed again): make kind-e2e with kind-policies passes; with two extra policies that open Postgres, kind-policies fails as it should. A renewed certificate is used by Temporal within a minute without a restart, and the UI answers 405 to a signal. Waits for the pull request of TASK-12.7 before the final checks.
 
 From TASK-9, to add by whoever merges second: api -> postgres:5432; where AUTH=oidc also api -> dex:5556 and dex -> outside:443 (later dex -> postgres:5432). People reach api:8080 and dex:5556 through the VPN, which needs an ingress rule. kind has no Dex. Nothing from a sandbox and no other service may reach api or dex.
+
+Also from TASK-9: api uses client.NewLazyClient there, so that it starts while Temporal is down. Whoever merges second gives internal/temporalclient a lazy variant for api. New for api in the chart: the Secret dex-client and DATABASE_URL (role tada, from postgres-credentials).
 <!-- SECTION:NOTES:END -->
