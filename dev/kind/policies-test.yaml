@@ -1,6 +1,6 @@
-# Pods for policies-test.sh. A sandbox would run like the first one; the second
-# one is in a namespace without policies. policies-test.sh adds one pod for each
-# service.
+# Pods for policies-test.sh, which adds one for each service. A sandbox would run
+# like the first one. The second one is on the same node, in a namespace without
+# policies, and shows that the network there works.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -25,6 +25,9 @@ metadata:
   namespace: tada-policies-test
   labels: {tada/test: policies}
 spec:
+  nodeSelector: {tada/pool: sandbox}
+  tolerations:
+    - {key: tada/pool, operator: Equal, value: sandbox, effect: NoSchedule}
   terminationGracePeriodSeconds: 0
   automountServiceAccountToken: false
   enableServiceLinks: false
