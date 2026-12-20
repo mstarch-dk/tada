@@ -118,6 +118,9 @@ for instance in forgejo github-standin; do
     seed_user "$AGENT"
     seed_token "$AGENT" "${PREFIX}_AGENT_TOKEN" '["write:repository", "read:user"]'
     seed_team agents "$AGENT" '{"repo.code": "write"}'
+    seed_user "$RUN_ADMIN"
+    api PATCH "/admin/users/$RUN_ADMIN" '{"admin": true}'
+    seed_token "$RUN_ADMIN" "${PREFIX}_RUN_ADMIN_TOKEN" '["write:admin", "write:repository", "read:user"]'
   fi
   for dir in "$work"/repos/*/; do
     repo=$(basename "$dir")

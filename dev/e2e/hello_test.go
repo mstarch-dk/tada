@@ -59,7 +59,7 @@ func TestHelloPath(t *testing.T) {
 		UsePathStyle: true,
 	})
 	forgejo, token := env(t, "FORGEJO_URL"), env(t, "FORGEJO_TOKEN")
-	mainCommit, err := branchCommit(ctx, forgejo, token, "main")
+	mainCommit, err := branchCommit(ctx, forgejo, token, repository, "main")
 	if err != nil {
 		t.Fatalf("the repository is not seeded: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestHelloPath(t *testing.T) {
 		return string(body), err
 	}, want)
 	eventually(ctx, t, "the branch", func() (string, error) {
-		return branchCommit(ctx, forgejo, token, hello.BranchName(id))
+		return branchCommit(ctx, forgejo, token, repository, hello.BranchName(id))
 	}, mainCommit)
 
 	t.Logf("row, object and branch exist %.2f s after the request", time.Since(start).Seconds())
@@ -125,7 +125,7 @@ func eventually(ctx context.Context, t *testing.T, what string, get func() (stri
 }
 
 // branchCommit returns the commit a branch points to, or errMissing.
-func branchCommit(ctx context.Context, forgejo, token, branch string) (string, error) {
+func branchCommit(ctx context.Context, forgejo, token, repository, branch string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		forgejo+"/api/v1/repos/"+repository+"/branches/"+url.PathEscape(branch), nil)
 	if err != nil {

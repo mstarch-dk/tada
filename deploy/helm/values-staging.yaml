@@ -4,6 +4,9 @@
 # Create these Secrets before installing; the charts only refer to them:
 #   postgres-credentials  one key per role: tada, temporal, forgejo
 #   model-provider-keys   <provider>.key for each provider, with keys of this environment only
+#   forgejo-bot           token, of tada-bot
+#   forgejo-run-admin     token, of an administrator with only write:admin and write:repository
+#   run-token-signing-key private.pem, the private key for run tokens
 # and this ConfigMap:
 #   run-token-keys        public.pem, the public keys for run tokens
 

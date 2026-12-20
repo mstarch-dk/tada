@@ -7,7 +7,8 @@ cd "$(dirname "$0")/../.."
 
 env_file=${FORGEJO_ENV_FILE:-dev/.env.forgejo}
 FORGEJO_TOKEN=$(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$env_file")
-export FORGEJO_TOKEN
+FORGEJO_RUN_ADMIN_TOKEN=$(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$env_file")
+export FORGEJO_TOKEN FORGEJO_RUN_ADMIN_TOKEN
 export API_URL=${API_URL:-http://localhost:8080}
 export MODEL_GATEWAY_URL=${MODEL_GATEWAY_URL:-http://localhost:8081}
 export RUN_TOKEN_KEY=${RUN_TOKEN_KEY:-$PWD/dev/.run-token/private.pem}

@@ -12,6 +12,10 @@
       {
         "login": "tada-bot",
         "is_admin": false
+      },
+      {
+        "login": "tada-run-admin",
+        "is_admin": true
       }
     ],
     "orgs": [
@@ -218,12 +222,22 @@
           "write:issue",
           "write:repository"
         ]
+      },
+      {
+        "user": "tada-run-admin",
+        "name": "tada-seed",
+        "scopes": [
+          "read:user",
+          "write:admin",
+          "write:repository"
+        ]
       }
     ],
     "env_file": {
       "admin": "tada-admin",
       "bot": "tada-bot",
-      "agent": "tada-agent"
+      "agent": "tada-agent",
+      "run_admin": "tada-run-admin"
     }
   },
   "product": {
@@ -394,7 +408,8 @@
     "env_file": {
       "admin": "tada-admin",
       "bot": "tada-bot",
-      "agent": null
+      "agent": null,
+      "run_admin": null
     }
   }
 }

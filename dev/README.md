@@ -14,7 +14,7 @@ Local development environment (plan v3 section 15):
 - `sandbox/`: the script behind `make sandbox-test`, which tests the Docker sandboxes, also over SSH; see [internal/sandbox](../internal/sandbox/README.md#tests).
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
-- `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test`, from the same compose file and seed as the local stack, which is not touched.
+- `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched.
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `fakes/`: scripts for the mode `fake` of `model-gateway`, and later other test doubles; see [fakes/README.md](fakes/README.md).

@@ -1,10 +1,11 @@
 ---
 id: TASK-10
 title: 'Credentials per run: signed tokens and a Forgejo user that ends with the run'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T10:43:00Z'
 labels:
   - phase-1
   - security
@@ -37,3 +38,16 @@ The seeded agent has one long-lived token and one user for all runs, so a run co
 - [ ] #7 100 users are created and blocked in a row without errors, and blocked users are deleted when the data of their run is
 - [ ] #8 A run that waited for a person gets new credentials when it goes on
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/runcreds: Issue, Renew, End and Sweep. Issue makes the branch run/<run id> from the run's base commit, a new Forgejo user run-<run id>-<n> with access to one repository, the branch rule that names this user and the protected paths, and a signed token for the step. A second Issue, after a wait for a person, first ends the earlier user.
+2. Ending takes the access to the repository away first and then blocks the user. Tried on 15.0.14: blocking alone does not end a push that is under way, taking the access away does.
+3. Sweep runs in orchestrator-worker at the start and every 30 seconds: ends users without a running run, deletes users whose run is no longer in the database. It reads the users from Forgejo, so no migration is needed.
+4. runtoken: at most 2 hours, and the signing key is read from a file at each signature. A runbook changes the key while runs are active; the test runs its commands.
+5. Own administrator tada-run-admin on staging with a token limited to write:admin and write:repository, in the seed, compose and the chart. tada stores no password.
+6. make credentials-test on throwaway Forgejos: criteria 1 to 4 and 6 to 8, with a killed process. dev-e2e and kind-e2e: the real worker blocks and deletes, and a sandbox does not contain the administrator token.
+7. Diagrams, threat model, notes in ADR-0016 and ADR-0019, environments.
+Criterion 1 stays open for the artifact of run B: nothing gives runs access to artifacts yet.
+<!-- SECTION:PLAN:END -->
