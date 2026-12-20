@@ -40,7 +40,8 @@ type Provider interface {
 	// Create makes a new sandbox and starts its command. The id is chosen by
 	// the caller, so that a second call for the same run fails with ErrExists
 	// instead of making a second sandbox. After any other error, nothing is
-	// left. After a crash something can be left: Remove it, and create again.
+	// left. After a crash something can be left, which Sweep removes. Use a new
+	// id for a new attempt: the clean-up of a failed call can come late.
 	Create(ctx context.Context, id string, spec Spec) error
 
 	// Exec runs a command in a sandbox, as the user of the sandbox, and waits
