@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -82,6 +82,19 @@ app-up-locked: dev-up
 	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
+check: ## Before a push: the quick checks, then the slow ones that this branch affects
+	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
+	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
+		$(MAKE) --no-print-directory diagrams-check; fi
+	@GO="$(GO)" $(GO) run ./dev/affected run
+
+check-plan: ## Show which slow checks this branch affects, and why
+	@GO="$(GO)" $(GO) run ./dev/affected plan
+
+e2e-full: ## Run both end-to-end suites completely and record it, for the daily reminder of make check
+	@GO="$(GO)" $(GO) run ./dev/affected full
+
+# TESTS=no or PROTECTED_PATHS=no leaves out that part of a suite, for make check.
 dev-e2e: ## Run the end-to-end test against compose; starts what is not running
 	@$(COMPOSE_LOCK) $(MAKE) --no-print-directory dev-e2e-locked
 
@@ -89,10 +102,10 @@ dev-auth-up: ## Start Dex with fixed users, to log in as with GitHub; see docs/d
 	@$(COMPOSE_LOCK) $(COMPOSE) --profile auth up --detach --wait dex
 
 dev-e2e-locked: app-up-locked dev-auth-up
-	@$(COMPOSE) --profile obs up --detach --wait --wait-timeout 180
-	@$(MAKE) --no-print-directory dev-snapshot
-	@dev/e2e/run.sh
-	@dev/seed/protected-paths-test.sh
+	$(if $(filter no,$(TESTS)),,@$(COMPOSE) --profile obs up --detach --wait --wait-timeout 180)
+	$(if $(filter no,$(TESTS)),,@$(MAKE) --no-print-directory dev-snapshot)
+	$(if $(filter no,$(TESTS)),,@dev/e2e/run.sh)
+	$(if $(filter no,$(PROTECTED_PATHS)),,@dev/seed/protected-paths-test.sh)
 
 KIND_ENV = KIND="$(KIND)" HELM="$(HELM)" KUBECTL="$(KUBECTL)"
 
@@ -121,8 +134,8 @@ kind-e2e: ## Run the end-to-end test against the cluster
 	@$(KIND_LOCK) $(MAKE) --no-print-directory kind-e2e-locked
 
 kind-e2e-locked: kind-app
-	@$(KIND_ENV) dev/kind/policies-test.sh
-	@$(KIND_ENV) dev/kind/e2e.sh
+	$(if $(filter no,$(TESTS)),,@$(KIND_ENV) dev/kind/policies-test.sh)
+	@$(KIND_ENV) TESTS="$(TESTS)" PROTECTED_PATHS="$(PROTECTED_PATHS)" dev/kind/e2e.sh
 
 kind-dev: $(KIND) $(KUBECTL) $(TILT) ## Run the services in the cluster and update them after every edit, until Ctrl-C
 	@$(KIND_ENV) TILT="$(TILT)" dev/kind/dev.sh up

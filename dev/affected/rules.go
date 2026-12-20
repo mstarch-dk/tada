@@ -1,0 +1,193 @@
+package main
+
+import (
+	"path"
+	"slices"
+	"strings"
+)
+
+// A check is a slow test with the files that can change its result. Change
+// this list when a check reads other files, or when there is a new check; the
+// unit tests find what is missing.
+type check struct {
+	name string
+	run  []string // the arguments of make
+
+	// packages and everything of tada that they import, without tests.
+	packages []string
+	// paths are files, directories with a slash at the end, or patterns for
+	// path.Match. Tests in them count too, and Markdown only with its full name.
+	paths []string
+	// image: a changed line with the digest of an image counts too, when it
+	// contains this.
+	image string
+	// also is a variant to run by hand, because it needs more than Docker.
+	also string
+	// e2e: runs also for a file that no rule knows.
+	e2e bool
+}
+
+// The order is that of running: the quickest first.
+//
+// The throwaway suites name only what they are about, not what they happen to
+// use, such as internal/gen/db. The end-to-end tests and the unit tests cover
+// that.
+var checks = []check{
+	{
+		name: "gateway-test", run: []string{"gateway-test"},
+		paths: []string{"internal/modelgateway/", "db/queries/model_calls.sql"},
+	},
+	{
+		name: "auth-test", run: []string{"auth-test"},
+		paths: []string{"internal/auth/", "db/queries/auth.sql"},
+	},
+	{
+		name: "migrations-test", run: []string{"migrations-test"},
+		paths: []string{"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/with-postgres.sh"},
+	},
+	{
+		name: "fixtures-check", run: []string{"fixtures-check"},
+		paths: []string{"dev/fixtures/"},
+	},
+	{
+		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true,
+		packages: services,
+		paths: []string{
+			"Makefile", "go.mod", "go.sum", "dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/",
+			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
+			"db/migrations/", "internal/sandbox/sandboxtest/", "cmd/tada/", "definitions/protected-paths/common.txt",
+			"deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
+			"deploy/package-mirror/",
+			// Compose uses these files of the chart.
+			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
+		},
+	},
+	{
+		name: "protected paths on compose", run: []string{"dev-e2e", "TESTS=no"}, e2e: true,
+		paths: append([]string{"dev/compose/compose.yaml"}, protectedPaths...),
+	},
+	{
+		name: "kind-e2e", run: []string{"kind-e2e", "PROTECTED_PATHS=no"}, e2e: true,
+		// Not the packages of the services: compose tests these. The cluster
+		// adds how they start, are configured, and reach each other.
+		paths: []string{
+			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh",
+			"db/migrations/", "internal/temporalclient/",
+			"cmd/api/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+		},
+	},
+	{
+		name: "protected paths on kind", run: []string{"kind-e2e", "TESTS=no"}, e2e: true,
+		paths: append([]string{"deploy/helm/tada-deps/charts/forgejo/", "deploy/helm/values-kind.yaml"}, protectedPaths...),
+	},
+	{
+		name: "staging-test", run: []string{"staging-test"}, image: "forgejo/forgejo:",
+		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
+	},
+	{
+		name: "mirror-test", run: []string{"mirror-test"},
+		paths: []string{"deploy/package-mirror/", "dev/mirror/"},
+	},
+	{
+		name: "scan", run: []string{"scan"}, image: "@sha256:",
+		paths: []string{"go.mod", "go.sum", "tools.mk", "deploy/pilot-images.txt", "deploy/accepted-vulnerabilities.txt", "dev/supplychain/scan.go"},
+	},
+	{
+		name: "credentials-test", run: []string{"credentials-test"}, image: "forgejo/forgejo:",
+		paths: []string{
+			"internal/runcreds/", "internal/runtoken/", "db/queries/run_credentials.sql", "dev/staging/", "dev/seed/",
+			"definitions/protected-paths/common.txt", "docs/runbooks/change-run-token-key.md",
+		},
+	},
+	{
+		name: "sandbox-test", run: []string{"sandbox-test"},
+		also:  "with SANDBOX_RUNTIME=runsc, and with SANDBOX_PROXY=1",
+		paths: []string{"internal/sandbox/", "internal/forwarder/", "internal/dockerproxy/", "cmd/forwarder/", "dev/sandbox/"},
+	},
+	{
+		name: "agentrun-test", run: []string{"agentrun-test"},
+		also: "with SANDBOX_RUNTIME=runsc",
+		paths: []string{
+			"dev/agentrun/", "images/agent/", "cmd/agent-runner/", "internal/agentrun/", "internal/agentrunner/", "internal/executor/",
+			"internal/sandbox/docker/docker.go", "internal/modelgateway/", "db/queries/agent_runs.sql",
+		},
+	},
+	{
+		name: "bugfix-test", run: []string{"bugfix-test"},
+		paths: []string{
+			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+			"internal/stagingsync/sync.go", "db/queries/runs.sql",
+		},
+	},
+	{
+		name: "gates-test", run: []string{"gates-test"},
+		paths: []string{
+			"internal/gates/", "definitions/refused-files/", "definitions/environments/", "definitions/protected-paths/common.txt",
+			"definitions/protected-paths/protectedpaths.go", "db/queries/gates.sql", "dev/fixtures/", "dev/environment/",
+			"internal/environment/", "internal/sandbox/docker/docker.go", "images/",
+			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
+		name: "environment-test", run: []string{"environment-test"},
+		paths: []string{
+			"internal/environment/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",
+			"dev/agentrun/environment_test.go", "deploy/package-mirror/", "internal/sandbox/docker/docker.go",
+		},
+	},
+}
+
+// services are the programs that the local stack runs.
+var services = []string{"cmd/api", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker"}
+
+// protectedPaths decide whether an agent can change a protected path.
+var protectedPaths = []string{
+	"definitions/protected-paths/common.txt", "dev/seed/", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
+}
+
+// quick are the files that need no slow check: the quick checks cover them, or
+// nothing that runs uses them.
+var quick = []string{
+	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
+	".github/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
+	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
+	"definitions/protected-paths/", "dev/affected/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
+	// By hand, and described where they are.
+	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
+}
+
+// notSelected are the slow targets that `make check` never starts, with the
+// reason.
+var notSelected = map[string]string{
+	"baseline-test":       "the baseline of phase 0.5 is finished",
+	"github-login-test":   "needs a person with a GitHub account",
+	"scan-test":           "shows that the scanner works, after a change of the scanner itself",
+	"kind-test":           "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
+	"dev-e2e-locked":      "part of dev-e2e",
+	"kind-e2e-locked":     "part of kind-e2e",
+	"dev-seed-check":      "fails after an end-to-end test by design",
+	"kind-deps-check":     "kind-e2e uses the same services",
+	"release-check":       "part of dev-e2e",
+	"generate-check":      "a quick check",
+	"diagrams-check":      "started by make check when a document changed",
+	"dev-protected-paths": "part of dev-e2e",
+	"kind-policies":       "part of kind-e2e",
+	"dev-obs-smoke":       "telemetry is not used by a service yet",
+	"e2e-full":            "only the owner starts it",
+}
+
+// matches tells whether one of the patterns names the file.
+func matches(patterns []string, file string) bool {
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		if strings.HasSuffix(pattern, "/") {
+			return strings.HasPrefix(file, pattern)
+		}
+		name := file
+		if strings.HasPrefix(pattern, "*") { // in every directory
+			name = path.Base(file)
+		}
+		ok, _ := path.Match(pattern, name)
+		return ok
+	})
+}
