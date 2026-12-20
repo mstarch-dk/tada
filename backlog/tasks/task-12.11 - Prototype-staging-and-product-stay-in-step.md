@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:22:00Z'
+updated_date: '2026-12-20T08:35:00Z'
 labels:
   - phase-1
   - promotion
@@ -30,11 +30,11 @@ The two layers are the most distinctive idea of the plan and its most fragile (A
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A person's commit on the product during a promotion is not lost, and gate results of the old tree become invalid
-- [ ] #2 Merge commit, squash and rebase on the product all lead to a correct staging
-- [ ] #3 A conflict goes to a person, and the state of both sides stays readable
-- [ ] #4 It is recorded how staging is reset: a new commit, or lifting the rule for a moment
-- [ ] #5 A damaged staging branch can be repaired by following a written procedure, tried once
+- [x] #1 A person's commit on the product during a promotion is not lost, and gate results of the old tree become invalid
+- [x] #2 Merge commit, squash and rebase on the product all lead to a correct staging
+- [x] #3 A conflict goes to a person, and the state of both sides stays readable
+- [x] #4 It is recorded how staging is reset: a new commit, or lifting the rule for a moment
+- [x] #5 A damaged staging branch can be repaired by following a written procedure, tried once
 - [ ] #6 The result is compared with the revisit triggers of ADR-0010, and the owner decides whether to go on
 <!-- AC:END -->
 
@@ -52,3 +52,31 @@ The two layers are the most distinctive idea of the plan and its most fragile (A
 9. Compare with the revisit triggers of ADR-0010. Criterion 6 stays open until the owner decides.
 No migration, no service, no change to the compose stack or charts.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence, all from `make staging-test` on two throwaway Forgejos with the seeded rules, 2026-12-20:
+- #1: "a person commits while a change waits", "... while the pull request is open", TestEvidence (real gate_results, approvals and promotions; the database refuses the new tree).
+- #2: "merged with merge/squash/rebase", each also with a person's edits in the pull request and another commit on main.
+- #3: "a conflict", TestEvidence. The change leaves staging, and a branch on Forgejo has both sides. The test sets the work item to needs_person; no service does that yet (TASK-12.10).
+- #4: a new commit. ADR-0010, "Result of the prototype". TestResetWithForce shows that an agent could overwrite staging while the rule is lifted.
+- #5: docs/runbooks/repair-staging.md. TestRunbook runs the commands of the document for wrong commits, a deleted branch, a rewritten branch and a new start. No person has followed it by hand yet.
+- #6: the comparison is in ADR-0010. The decision of the owner is open.
+
+For TASK-12.12 and TASK-12.16: promotion is in order, one change at a time for each repository; GitHub must require that a branch is up to date before the merge; nothing was tried on the real GitHub. The image of the service that runs this needs git 2.41 or newer.
+For TASK-12.10: a caller that crashed after the push gets an empty result at the repeat, and must compare its list of changes with staging.
+<!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @claude
+created: 2026-12-20T08:35:00Z
+
+---
+
+Criterion 6 is open: the owner decides whether to go on with the two layers. The task stays In Progress until then.
+
+---
+<!-- COMMENTS:END -->
