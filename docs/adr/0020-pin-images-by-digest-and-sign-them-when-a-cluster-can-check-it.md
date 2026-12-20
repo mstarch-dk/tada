@@ -1,6 +1,6 @@
 # ADR-0020: Pin images by digest, and sign them when a cluster can check it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
 - **Deciders:** Martin Starch
 

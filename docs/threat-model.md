@@ -311,7 +311,7 @@ An agent adds a package that does not exist (and that an attacker has since regi
 
 A Go module, npm package, container image, Helm chart, agent CLI or GitHub Action of tada itself is compromised, and runs next to the credentials.
 
-- **Mitigation:** Exists: GitHub Actions are pinned to commits, tools to versions, images to digests; `go.sum`; a secret scan; a scan of modules and images, an SBOM per image of the pilot, and updates that are proposed every week, wait 7 days and are tested ([supply-chain.md](supply-chain.md)). Missing: signed images that the cluster checks, which wait for Kubernetes ([ADR-0020](adr/0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md), proposed). Services that hold credentials keep few dependencies.
+- **Mitigation:** Exists: GitHub Actions are pinned to commits, tools to versions, images to digests; `go.sum`; a secret scan; a scan of modules and images, an SBOM per image of the pilot, and updates that are proposed every week, wait 7 days and are tested ([supply-chain.md](supply-chain.md)). Missing: signed images that the cluster checks, which wait for Kubernetes ([ADR-0020](adr/0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md)). Services that hold credentials keep few dependencies.
 - **Test:** An image without a digest fails `make test`, which CI runs, and the chart of tada refuses one. `make scan-test` finds a seeded vulnerable dependency; it runs locally, not in CI. Open until there is a cluster: it refuses an unsigned image.
 
 #### T17 Tampering with definitions, gates or eval cases

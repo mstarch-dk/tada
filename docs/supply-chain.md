@@ -115,7 +115,7 @@ jq -r --arg name zlib '.packages[] | select(.name == $name) | input_filename + "
 
 ## Signed images
 
-The pilot does without them; they come with the first Kubernetes cluster. Why: [ADR-0020](adr/0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md), **proposed**.
+The pilot does without them; they come with the first Kubernetes cluster. Why: [ADR-0020](adr/0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md).
 
 ## Why no bot
 
