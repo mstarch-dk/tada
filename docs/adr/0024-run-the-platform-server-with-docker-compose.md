@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-20
-- **Deciders:** Martin Starch
+- **Deciders:** The owner of tada
 
 ## Context
 
