@@ -23,7 +23,7 @@ flowchart LR
   requester -.->|"work items"| tada
   team -.->|"approvals, steering"| tada
   tada <-.->|"issues, pull requests"| github
-  tada -.->|"code, prompts"| models
+  tada -->|"code, prompts"| models
   tada -.->|"tool calls"| tools
   tada -.->|"via a mirror"| packages
   developer -->|"commits, merges"| github
@@ -35,10 +35,10 @@ flowchart LR
   class requester,team,developer person
   class tada service
   class github,models,tools,packages external
-  class github,models,tools,packages planned
+  class github,tools,packages planned
 ```
 
-None of tada's connections exists yet. Requesters can also open an issue on GitHub. People log in to tada with their GitHub account. tada's job ends when the pull request is merged; after that it only watches for reverts and incidents. MCP servers follow in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`. At `eu` and `standard`, Mistral may train on the code that it gets.
+Of tada's connections, only the one to the model providers exists, in `model-gateway`; no run uses it yet. Requesters can also open an issue on GitHub. People log in to tada with their GitHub account. tada's job ends when the pull request is merged; after that it only watches for reverts and incidents. MCP servers follow in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`. At `eu` and `standard`, Mistral may train on the code that it gets.
 
 Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) and 9, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md).
 
@@ -59,7 +59,7 @@ Trust boundaries and threats are in the [threat model](../threat-model.md#data-f
 
 - The diagrams show the **target**. A **solid border** means that the part exists today; a **dashed** one means that it is planned. Where a diagram mixes both, dotted arrows are planned connections.
 - **Colours** show the role: blue for tada's services, green for data stores, red for the untrusted sandbox, yellow for people, grey for everything outside tada.
-- "Phase" refers to the [roadmap](../../plans/01-platform-plan-v3.md#16-roadmap). A part can exist without being complete: `api` and `orchestrator-worker` only run the hello path today.
+- "Phase" refers to the [roadmap](../../plans/01-platform-plan-v3.md#16-roadmap). A part can exist without being complete: `api` and `orchestrator-worker` only run the hello path today, and no run calls `model-gateway` yet.
 - A diagram in an ADR shows the decision on its date and is not updated. These files are.
 
 ## Keeping them current
