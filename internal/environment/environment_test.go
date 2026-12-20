@@ -51,10 +51,10 @@ func fixture(t *testing.T, name string) (Specification, *Source) {
 	return spec, source
 }
 
-func build(t *testing.T, provider sandbox.Provider, spec Specification, source *Source) Snapshot {
+func build(t *testing.T, provider sandbox.Provider, spec Specification, source *Source, commit string) Snapshot {
 	t.Helper()
 	spec.Name = "test-" + spec.Name // or it would be the latest of the real one
-	snapshot, err := Builder{Provider: provider}.Build(t.Context(), spec, source, "")
+	snapshot, err := Builder{Provider: provider}.Build(t.Context(), spec, source, commit)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		out, err := exec.Command("docker", "image", "rm", "--force", snapshot.Image).CombinedOutput()
@@ -93,7 +93,7 @@ func TestSnapshot(t *testing.T) {
 		"curl -sf --max-time 10 http://package-mirror:8080/healthz",
 		"! curl -s --max-time 5 https://proxy.golang.org",
 	)
-	snapshot := build(t, provider, spec, source)
+	snapshot := build(t, provider, spec, source, "")
 
 	// The hash fits the manifest of a run, and finds the same snapshot again.
 	require.Regexp(t, `^[0-9a-f]{64}$`, snapshot.SHA256())
@@ -113,9 +113,18 @@ func TestSnapshot(t *testing.T) {
 	_, err = io.Copy(io.Discard, files)
 	require.NoError(t, err)
 
-	// Another specification gives another hash, also with the same files.
+	// Another specification gives another hash, also with the same files. And
+	// an older commit does not replace the latest snapshot.
 	spec.TimeoutMinutes++
-	require.NotEqual(t, snapshot.SHA256(), build(t, provider, spec, source).SHA256())
+	first, err := source.git(t.Context(), "rev-list", "--max-parents=0", source.tip)
+	require.NoError(t, err)
+	changed := build(t, provider, spec, source, "")
+	require.NotEqual(t, snapshot.SHA256(), changed.SHA256())
+	old := build(t, provider, spec, source, strings.TrimSpace(string(first)))
+	require.NotEqual(t, changed.Commit, old.Commit)
+	latest, err = Images{}.Latest(t.Context(), snapshot.Specification.Name)
+	require.NoError(t, err)
+	require.Equal(t, changed, latest)
 
 	// A commit on a scratch branch, even one that was made from main.
 	out, err := exec.Command("git", "-C", filepath.Join(os.Getenv("FIXTURES"), "go-stockroom"), "rev-parse", "feature/tab-separated-report").Output()
@@ -135,7 +144,7 @@ func TestSnapshot(t *testing.T) {
 func TestCachesAreReadOnly(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "go-postgres-ledger")
-	snapshot := build(t, provider, spec, source)
+	snapshot := build(t, provider, spec, source, "")
 
 	const module = "$HOME/go/pkg/mod/github.com/jackc/pgx/v5@v5.13.0/conn.go"
 	intact := "echo '" + snapshot.DependenciesSHA256 + "  " + dependencies + "' | sha256sum --check"
@@ -160,7 +169,7 @@ func TestCachesAreReadOnly(t *testing.T) {
 func TestNewPackage(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "node-invoicing")
-	snapshot := build(t, provider, spec, source)
+	snapshot := build(t, provider, spec, source, "")
 	const add = "npm install --no-fund left-pad@1.3.0"
 	without := start(t, provider, "without", snapshot, source, false)
 	require.False(t, succeeds(t, without, add))
@@ -183,7 +192,7 @@ func TestFixedDate(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "node-invoicing")
 	spec.Date = "commit"
-	snapshot := build(t, provider, spec, source)
+	snapshot := build(t, provider, spec, source, "")
 	e := start(t, provider, "date", snapshot, source, false)
 	require.Equal(t, "2026-01-03", snapshot.Day)
 	for _, command := range []string{
@@ -202,7 +211,7 @@ func TestFixedDate(t *testing.T) {
 func TestReadiness(t *testing.T) {
 	provider := newProvider(t)
 	spec, source := fixture(t, "go-stockroom")
-	snapshot := build(t, provider, spec, source)
+	snapshot := build(t, provider, spec, source, "")
 	assessment := Assessment{Provider: provider, Runtime: "test", Rounds: 4, Gitleaks: os.Getenv("GITLEAKS")}
 	report, err := assessment.Assess(t.Context(), snapshot, source)
 	require.NoError(t, err)

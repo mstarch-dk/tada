@@ -181,7 +181,7 @@ func (b Builder) Build(ctx context.Context, spec Specification, source *Source, 
 		return Snapshot{}, errors.New("the dependencies are larger than the workspace")
 	}
 	snapshot.DependenciesSHA256 = hex.EncodeToString(hash.Sum(nil))
-	snapshot.Image, err = b.Images.snapshot(ctx, toolchain, snapshot, file)
+	snapshot.Image, err = b.Images.snapshot(ctx, toolchain, snapshot, snapshot.Commit == source.tip, file)
 	return snapshot, err
 }
 

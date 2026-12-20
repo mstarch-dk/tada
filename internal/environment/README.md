@@ -54,6 +54,8 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 - **An error means that the sandbox failed,** a result with an exit code that the command did. Output and outcomes come from untrusted code (threat T18).
 - **`Put` unpacks more files over the checkout,** such as tests that must be those of the trusted commit.
 - **`Install` is needed only when a change adds a package.** Without the right to pull it then fails.
+- **Keep the variables of `Sandbox`,** also those about the mirror: without them uv does not find what it has in its cache.
+- **`Latest` ignores snapshots of older commits,** such as for an evaluation. Open those by their image.
 - **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`.
 - **Every file in a sandbox is in memory.** A run needs up to the sum of `memory_mb`, `disk_mb` and 1 GB for `/tmp`, and as much as its services.
 - **A worker that imports this package** needs `definitions/`, `images/` and `deploy/package-mirror/` in `deploy/Dockerfile` and its `.dockerignore`.

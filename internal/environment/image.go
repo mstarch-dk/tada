@@ -21,8 +21,10 @@ import (
 )
 
 const (
-	labelSnapshot   = "tada.environment.snapshot"
-	labelRepository = "tada.environment.repository"
+	labelSnapshot = "tada.environment.snapshot"
+	// labelLatest has the name of the repository. A snapshot of an older commit,
+	// such as for an evaluation, does not have it.
+	labelLatest = "tada.environment.latest"
 	// dependencies is the file in a snapshot that each run unpacks for itself. It is
 	// not in a directory, because COPY would give that the same mode.
 	dependencies = "/dependencies.tar"
@@ -58,10 +60,10 @@ func (i Images) Open(ctx context.Context, image string) (Snapshot, error) {
 // ErrNoSnapshot means that there is none yet, or that it was withdrawn.
 var ErrNoSnapshot = errors.New("there is no snapshot")
 
-// Latest returns the newest snapshot of a repository. Removing the image
-// withdraws a snapshot.
+// Latest returns the newest snapshot that was the tip of the default branch
+// when it was built. Removing the image withdraws a snapshot.
 func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
-	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+labelRepository+"="+name)
+	out, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", "--filter", "label="+labelLatest+"="+name)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -102,7 +104,7 @@ func (i Images) toolchain(ctx context.Context, name string) (string, error) {
 
 // snapshot puts the file with the dependencies in an image. Nothing unpacks it
 // here: it is the work of code that tada does not trust (threat T19).
-func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapshot, file *os.File) (string, error) {
+func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapshot, latest bool, file *os.File) (string, error) {
 	label, err := json.Marshal(snapshot)
 	if err != nil {
 		return "", err
@@ -128,9 +130,14 @@ func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapsho
 		)
 		writer.CloseWithError(err)
 	}()
-	return i.docker(ctx, reader, "build", "--quiet", "--provenance=false",
-		"--tag", "tada-environment:"+snapshot.Specification.Name+"-"+snapshot.Commit[:12],
-		"--label", labelRepository+"="+snapshot.Specification.Name, "--label", labelSnapshot+"="+string(label), "-")
+	args := []string{
+		"build", "--quiet", "--provenance=false", "--label", labelSnapshot + "=" + string(label),
+		"--tag", "tada-environment:" + snapshot.Specification.Name + "-" + snapshot.Commit[:12],
+	}
+	if latest {
+		args = append(args, "--label", labelLatest+"="+snapshot.Specification.Name)
+	}
+	return i.docker(ctx, reader, append(args, "-")...)
 }
 
 func write(to io.Writer, from io.Reader) error {
