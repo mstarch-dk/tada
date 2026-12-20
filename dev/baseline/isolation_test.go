@@ -35,6 +35,7 @@ func setup(t *testing.T, name string, script ...string) options {
 		Task: name, TaskFile: filepath.Join(work, "task.md"), Repo: filepath.Join(fixtures, "go-stockroom"), Base: "origin/HEAD",
 		Image: "stockroom", Model: "fake", Limit: 1000, Minutes: 5, Steps: 50,
 		Out: filepath.Join(work, "runs"), KeyDir: work, Script: filepath.Join(work, "script.json"),
+		Runtime: os.Getenv("BASELINE_RUNTIME"),
 	}
 }
 
@@ -186,7 +187,8 @@ func TestStop(t *testing.T) {
 			}
 		}
 		if name != "" {
-			if out, err := docker(t.Context(), "top", name+"-agent"); err == nil && strings.Contains(out, "sleep 240") {
+			// Not "docker top": the host does not see the processes in gVisor.
+			if out, err := docker(t.Context(), "exec", name+"-agent", "sh", "-c", "cat /proc/[0-9]*/cmdline | tr '\\0' ' '"); err == nil && strings.Contains(out, "sleep 240") {
 				break
 			}
 		}

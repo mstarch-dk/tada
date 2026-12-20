@@ -86,7 +86,7 @@ flowchart TB
   class runner,openhands,modelgw,agentgw,mirror,llm,mcpgw,mcp planned
 ```
 
-Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, the gateways also write to `postgres` (`llm_calls`, `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read `postgres` and object storage, `dex` keeps its state in `postgres`, the gateways also write to `postgres` (`model_calls`, and from phase 2 `tool_calls`), and every service will send telemetry to `otel-collector`. In the pilot, a forwarder sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
 
 ## All services
 

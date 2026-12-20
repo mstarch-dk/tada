@@ -8,8 +8,206 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// A person's decision about one tree of a run
+type Approval struct {
+	ID          pgtype.UUID
+	RunID       pgtype.UUID
+	TreeHash    string
+	Decision    string
+	Reason      pgtype.Text
+	IsException bool
+	DecidedBy   pgtype.UUID
+	DecidedAt   pgtype.Timestamptz
+}
+
+// What a step produced: patches, reports, evidence. The content is in object storage
+type Artifact struct {
+	ID            pgtype.UUID
+	StepID        pgtype.UUID
+	Type          string
+	SchemaVersion int32
+	ObjectKey     string
+	Sha256        string
+	SizeBytes     int64
+	CreatedAt     pgtype.Timestamptz
+}
+
+// The audit log. Only appended to; TASK-5 makes the database enforce that
+type Event struct {
+	ID           int64
+	OccurredAt   pgtype.Timestamptz
+	Type         string
+	Service      string
+	PersonID     pgtype.UUID
+	RepositoryID pgtype.UUID
+	WorkItemID   pgtype.UUID
+	RunID        pgtype.UUID
+	Data         []byte
+}
+
+// The result of one gate for one tree, with its evidence and what it did not check
+type GateResult struct {
+	ID                 pgtype.UUID
+	StepID             pgtype.UUID
+	Gate               string
+	TreeHash           string
+	Outcome            string
+	Summary            string
+	NotChecked         []string
+	EvidenceArtifactID pgtype.UUID
+	CreatedAt          pgtype.Timestamptz
+}
+
+// Only for the hello path, which tests the local stack
 type HelloRun struct {
 	WorkflowID string
 	Greeting   string
 	CreatedAt  pgtype.Timestamptz
+}
+
+// Tokens, cost and settings of each model call, from model-gateway and not from the agent
+type ModelCall struct {
+	ID               pgtype.UUID
+	StepID           pgtype.UUID
+	Provider         string
+	Endpoint         string
+	Model            string
+	Status           string
+	Error            pgtype.Text
+	Retries          int32
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+	CostMicroeuro    int64
+	Settings         []byte
+	StartedAt        pgtype.Timestamptz
+	EndedAt          pgtype.Timestamptz
+}
+
+// What became of a merged change. Only certain links count (ADR-0018)
+type OutcomeMetric struct {
+	PromotionID   pgtype.UUID
+	RevertedAt    pgtype.Timestamptz
+	RevertEventID pgtype.Int8
+	BlamedAt      pgtype.Timestamptz
+	BlameEventID  pgtype.Int8
+	ReleasedIn    pgtype.Text
+	CodeEdited    pgtype.Bool
+	OwnerMinutes  pgtype.Int4
+	UpdatedAt     pgtype.Timestamptz
+}
+
+// Who logged in, by the issuer and subject of their login
+type Person struct {
+	ID        pgtype.UUID
+	Issuer    string
+	Subject   string
+	Login     string
+	CreatedAt pgtype.Timestamptz
+}
+
+// The pull request on the product for an approved tree, and the commits of its merge
+type Promotion struct {
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	ApprovalID        pgtype.UUID
+	TreeHash          string
+	ApprovalDecision  string
+	StagingCommit     string
+	Status            string
+	PullRequestNumber pgtype.Int4
+	MergeCommits      []string
+	CreatedAt         pgtype.Timestamptz
+	MergedAt          pgtype.Timestamptz
+}
+
+// Where the redacted prompts, answers and agent events are, for replay and transcripts
+type RecordedActivity struct {
+	ID          pgtype.UUID
+	StepID      pgtype.UUID
+	ModelCallID pgtype.UUID
+	Kind        string
+	ObjectKey   string
+	Sha256      string
+	SizeBytes   int64
+	CreatedAt   pgtype.Timestamptz
+}
+
+// A repository on staging and product, and which model providers may see its code
+type Repository struct {
+	ID              pgtype.UUID
+	StagingName     string
+	ProductName     string
+	DataLevel       string
+	DataLevelSetBy  pgtype.Text
+	DataLevelSetAt  pgtype.Timestamptz
+	DataLevelReason pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+}
+
+// What a person may do. Without a row: nothing
+type RoleBinding struct {
+	PersonID  pgtype.UUID
+	Role      string
+	GrantedBy pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+// One way from a work item to a promotion, with its text and cost limit
+type Run struct {
+	ID                 pgtype.UUID
+	WorkItemID         pgtype.UUID
+	Status             string
+	Title              string
+	Body               string
+	BaseCommit         string
+	CostLimitMicroeuro int64
+	StartedBy          pgtype.UUID
+	EndReason          pgtype.Text
+	CreatedAt          pgtype.Timestamptz
+	EndedAt            pgtype.Timestamptz
+}
+
+// Everything that decided how an agent step behaved: versions, model, hashes
+type RunManifest struct {
+	StepID            pgtype.UUID
+	TadaVersion       string
+	Executor          string
+	ExecutorVersion   string
+	Model             string
+	GatewayMode       string
+	DataLevel         string
+	ImageDigest       string
+	EnvironmentSha256 string
+	PromptSha256      string
+	AgentsMdSha256    pgtype.Text
+	ToolVersions      []byte
+	CreatedAt         pgtype.Timestamptz
+}
+
+// One attempt at one step of a run. Each new sandbox is a new attempt
+type Step struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	Name      string
+	Attempt   int32
+	Status    string
+	EndReason pgtype.Text
+	StartedAt pgtype.Timestamptz
+	EndedAt   pgtype.Timestamptz
+}
+
+// What somebody asked for, and its state
+type WorkItem struct {
+	ID           pgtype.UUID
+	RepositoryID pgtype.UUID
+	Type         string
+	State        string
+	Title        string
+	Body         string
+	SourceUrl    pgtype.Text
+	CreatedBy    pgtype.UUID
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
 }

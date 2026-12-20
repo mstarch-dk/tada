@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test migrations-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -106,17 +106,20 @@ kind-dev-down: $(KIND) $(KUBECTL) $(TILT) ## Delete what kind-dev deployed
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk into .tools/
 
-generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) ## Regenerate internal/gen from proto/ and db/
+generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) ## Regenerate internal/gen and the schema diagram from proto/ and db/
 	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate
 	rm -rf internal/gen/db
 	$(SQLC) generate
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) run ./dev/schema'
+
+GENERATED := internal/gen docs/architecture/schema.md
 
 # git status also catches new files, which git diff does not show.
-generate-check: generate ## Fail if internal/gen differs from what is committed
-	@if [ -n "$$(git status --porcelain -- internal/gen)" ]; then \
-		git status --short -- internal/gen; \
-		git --no-pager diff HEAD -- internal/gen; \
-		echo 'internal/gen is out of date: run "make generate" and commit the result' >&2; \
+generate-check: generate ## Fail if a generated file differs from what is committed
+	@if [ -n "$$(git status --porcelain -- $(GENERATED))" ]; then \
+		git status --short -- $(GENERATED); \
+		git --no-pager diff HEAD -- $(GENERATED); \
+		echo 'generated files are out of date: run "make generate" and commit the result' >&2; \
 		exit 1; \
 	fi
 
@@ -168,6 +171,9 @@ fixtures-check: $(GOLANGCI_LINT) ## Check that the fixture repositories behave a
 
 baseline-test: ## Test the isolation of the baseline runner, with a fake model
 	$(GO) test -tags baseline -count=1 -v ./dev/baseline
+
+migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
+	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema
 
 codeowners: ## Write .github/CODEOWNERS from definitions/protected-paths
 	$(GO) test ./definitions/protected-paths -run TestCodeowners -update

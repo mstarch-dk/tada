@@ -101,11 +101,16 @@ stateDiagram-v2
   needs_info --> declined: no answer
   draft --> declined: refused
   draft --> ready: criteria confirmed
-  ready --> later: run starts
-  later: not designed yet
+  ready --> in_progress: run starts
+  in_progress --> needs_info: agent asks
+  in_progress --> needs_person: no tries left, rejected
+  in_progress --> done: merged
+  needs_person --> ready: new run
+  needs_person --> declined: given up
+  done --> [*]
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. Replace the box `later` when the schema of `work_items` is written.
+The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); the code that moves an item between them comes with TASK-12.10.
 
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md). How code moves between the repositories is in [promotion.md](promotion.md).

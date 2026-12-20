@@ -11,6 +11,7 @@ Local development environment (plan v3 section 15):
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
 - `baseline/`: runs an existing agent on one task in isolation, for phase 0.5; see [baseline/README.md](baseline/README.md).
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
+- `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
 - `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
 - `fakes/`: fake model provider and other test doubles.

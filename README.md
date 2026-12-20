@@ -45,7 +45,7 @@ make fixtures-check  # check the fixture repositories in dev/fixtures
 
 Setting up a machine is described in [docs/dev-setup.md](docs/dev-setup.md). What a passing local test does not prove is in [docs/dev-parity.md](docs/dev-parity.md); read it before you rely on one.
 
-`make generate` regenerates the code in `internal/gen/` after a change in `proto/` or `db/`; commit the result. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
+`make generate` regenerates the code in `internal/gen/` and the [diagram of the database](docs/architecture/schema.md) after a change in `proto/` or `db/`; commit the result. It needs Docker, for a throwaway Postgres. It installs the tools it needs, at the versions pinned in `tools.mk`, into `.tools/`. Running migrations is described in [db/migrations/README.md](db/migrations/README.md).
 
 ## CI
 
@@ -64,7 +64,8 @@ make generate-check lint helm-lint supply-chain-due
 
 | Check | Fails when |
 | --- | --- |
-| `make generate-check` | `internal/gen/` does not match `proto/` and `db/` |
+| `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
+| `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
 | `make supply-chain-due` | nobody did the weekly round of scan and updates for 14 days; see [docs/supply-chain.md](docs/supply-chain.md) |
@@ -79,7 +80,7 @@ gh workflow run e2e.yml --ref <branch>
 
 Nothing runs on `main` after a merge, so bring a branch up to date with `main` before you merge it.
 
-**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request with an approval, the check `check`, signed commits, no force push and no deletion. The owner can bypass all of it, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
+**GitHub protects `main`** with the ruleset of [ADR-0016](docs/adr/0016-protected-paths-and-dogfooding-rules.md#enforcement-on-github): a pull request, the check `check`, no force push and no deletion. An approval and signed commits are off since 2026-12-19, and must be on again before anybody or anything else gets write access. The owner can bypass the rules, so for the owner a failed check is only a warning. CI of a pull request from an outside contributor starts after the owner approves it.
 
 A secret that was committed stays in the history after it is deleted from the files: revoke it first, then clean the branch.
 
