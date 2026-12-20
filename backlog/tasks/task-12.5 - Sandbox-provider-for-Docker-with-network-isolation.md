@@ -1,10 +1,11 @@
 ---
 id: TASK-12.5
 title: Sandbox provider for Docker, with network isolation
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T08:42:00Z'
+updated_date: '2026-12-20T09:32:00Z'
 labels:
   - phase-1
   - sandbox
@@ -36,6 +37,19 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 - [ ] #5 Service sidecars are possible, or it is recorded that phase 1 has none
 - [ ] #6 The provider works over SSH on another machine as well
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/sandbox: a provider interface in neutral terms (create, exec, state, remove, list), checks of the specification, and one clean-up for all providers (Sweep). Permitted services are named by a run; their addresses are configuration. The package mirror is a separate option, off by default.
+2. internal/forwarder and cmd/forwarder: passes TCP connections from fixed ports to fixed addresses, in the image of tada's services.
+3. internal/sandbox/docker: drives the docker command line, so a remote host is only DOCKER_HOST=ssh://. One isolated network per run, read-only root, every writable directory a tmpfs with a size (ext4 and overlay2 have no quota), memory limit = processes + files. Refuse images that declare a volume, a missing runtime, and a runtime that is not gVisor when gVisor is required.
+4. Sidecars: containers in the network of the run, with the same settings and runtime.
+5. internal/sandbox/sandboxtest: the contract test, which names no Docker, for TASK-12.6. make sandbox-test runs it with stand-ins, with runc or runsc; make dev-e2e runs the network part against the real services of compose.
+6. Crash test: kill a process that creates sandboxes, then Sweep from a new one.
+7. SSH: the same contract against a Docker daemon in a container, reached through an SSH server in it, with keys and configuration of its own.
+8. Documents, diagrams, protected paths; notes for 12.6, 12.7 and 12.15.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
