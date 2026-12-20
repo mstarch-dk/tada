@@ -63,8 +63,16 @@ type Activities struct {
 	// Runner has no Issuer. Nil in a worker without sandboxes: a run then goes
 	// to a person.
 	Runner *agentrun.Runner
-	Images environment.Images
+	Images Snapshots
 	Gates  Gates
+}
+
+// Snapshots finds the environments of repositories. environment.Images and
+// environment.Registry do it.
+type Snapshots interface {
+	// Latest returns environment.ErrNoSnapshot if there is none.
+	Latest(ctx context.Context, name string) (environment.Snapshot, error)
+	Open(ctx context.Context, image string) (environment.Snapshot, error)
 }
 
 func ended() error {
@@ -253,7 +261,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 
 func (a *Activities) supports(settings Settings) error {
 	if a.Runner == nil {
-		return person("this installation cannot run agents yet, because it has no sandboxes (TASK-12.6)")
+		return person("this installation cannot run agents yet, because it has no sandboxes")
 	}
 	at := slices.IndexFunc(a.Runner.Executors, func(e executor.Executor) bool { return e.Name() == settings.Executor })
 	switch {

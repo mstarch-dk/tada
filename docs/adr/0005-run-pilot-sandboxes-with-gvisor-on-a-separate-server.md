@@ -118,6 +118,8 @@ Costs are without VAT. C and D assume one extra server of type CPX32 (4 vCPU, 8 
 
 *Note 2026-12-20, TASK-12.5: the provider and the forwarder are [built](../../internal/sandbox/README.md), and the network design holds under runc and gVisor in WSL2. Writable directories are kept in memory, so the sandbox server needs memory for the files of a run too. The forwarder uses the normal runtime of Docker, because it is our own code. Service sidecars use gVisor, as decided.*
 
+*Note 2026-12-20, TASK-12.6: the provider for Kubernetes is [built](../../internal/sandbox/README.md#how-the-kubernetes-provider-isolates) and passes the same contract test in kind, with runc. The pilot does not use it. It has [not run under gVisor](../dev-parity.md#gvisor).*
+
 ## Alternatives considered
 
 - **A, one server with plain Docker:** fails the minimum controls of the threat model. Acceptable only for the fixture repositories.

@@ -169,6 +169,7 @@ func (w world) new(t *testing.T) sandbox.Provider {
 func TestContract(t *testing.T) {
 	w := newWorld(t)
 	target := sandboxtest.Target{New: w.new, Image: testImage, Reachable: map[string]string{}, Blocked: map[string]string{}}
+	target.Lose = func(t *testing.T, id string) { w.docker(t, "rm", "--force", "tada."+w.name+"."+id+".sandbox") }
 	for name, service := range w.config.Services {
 		target.Reachable[name] = fmt.Sprintf(`[ "$(nc -w 3 %s %d </dev/null)" = %s ]`, name, service.Port, name)
 	}

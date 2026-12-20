@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -55,27 +56,75 @@ func TestFlow(t *testing.T) {
 	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
-	if os.Getenv("SANDBOX_NETWORK") == "" {
-		// The cluster has no sandboxes yet (TASK-12.6), so a person gets the run.
-		text, err := run()
-		require.Error(t, err)
-		require.Contains(t, text, "has no sandboxes")
-		checkAccepted(t, conn, runID(t, text), "failed", "needs_person")
-		return
-	}
-
 	takeBack(t, conn)
+	inKind := os.Getenv("KUBERNETES_URL") != ""
+	var deleted chan error
+	if inKind {
+		deleted = deletePod(t, conn)
+	}
 	text, err := run()
 	require.NoError(t, err)
 	require.Contains(t, text, "in staging: commit ")
 	id := runID(t, text)
 	checkAccepted(t, conn, id, "succeeded", "in_progress")
 
+	if inKind {
+		require.NoError(t, <-deleted)
+		checkNewAttempt(t, conn, id)
+	}
+
 	var calls int
 	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
 		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
 	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+}
+
+// deletePod deletes the pod of the next agent while it works, as a node that
+// is drained does. It knows the pod by the first answer of the model.
+func deletePod(t *testing.T, conn *pgx.Conn) chan error {
+	t.Helper()
+	var before time.Time
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT now()").Scan(&before))
+	done := make(chan error, 1)
+	go func() {
+		// The test uses its own connection at the same time.
+		conn, err := pgx.Connect(t.Context(), os.Getenv("DATABASE_URL"))
+		if err != nil {
+			done <- err
+			return
+		}
+		defer func() { _ = conn.Close(context.Background()) }()
+		for deadline := time.Now().Add(10 * time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+			var step string
+			err := conn.QueryRow(t.Context(), `SELECT s.id FROM steps s JOIN runs r ON r.id = s.run_id JOIN work_items w ON w.id = r.work_item_id
+				JOIN model_calls c ON c.step_id = s.id
+				WHERE w.source_url = $1 AND r.created_at >= $2 AND s.name = 'implement' AND c.status = 'succeeded' LIMIT 1`, flowSource, before).Scan(&step)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err == nil {
+				var out string
+				if out, err = kubectl("", "--namespace", os.Getenv("SANDBOX_NAMESPACE"), "delete", "pod", step, "--wait=false"); err != nil {
+					err = fmt.Errorf("%w: %s", err, out)
+				}
+			}
+			done <- err
+			return
+		}
+		done <- errors.New("no agent has worked")
+	}()
+	return done
+}
+
+// checkNewAttempt finds the agent whose pod is gone, and the one after it.
+func checkNewAttempt(t *testing.T, conn *pgx.Conn, run string) {
+	t.Helper()
+	rows, err := conn.Query(t.Context(), "SELECT status FROM steps WHERE run_id = $1 AND name = 'implement' ORDER BY attempt", run)
+	require.NoError(t, err)
+	states, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.Equal(t, []string{"failed", "succeeded"}, states, "the agent of the deleted pod, and the next one")
 }
 
 func runID(t *testing.T, text string) string {

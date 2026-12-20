@@ -100,17 +100,22 @@ func writeSBOMs(ctx context.Context) ([]sbom, error) {
 	}
 
 	fmt.Printf("\nSBOMs in %s/, with syft\n", sbomDir)
-	const own = "tada:supply-chain"
-	if _, err := output(ctx, "docker", "build", "--quiet", "--platform", platform, "--file", "deploy/Dockerfile", "--tag", own, "."); err != nil {
-		return nil, err
-	}
-	id, err := output(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", own)
-	if err != nil {
-		return nil, err
-	}
-	sboms := []sbom{{"tada", roleOwn, sbomFile("tada", strings.TrimSpace(id))}}
-	if err := writeSBOM(ctx, "docker:"+own, sboms[0].file); err != nil {
-		return nil, err
+	var sboms []sbom
+	for name, options := range map[string][]string{"tada": nil, "tada-worker": {"--target", "worker"}} {
+		own := name + ":supply-chain"
+		args := append([]string{"build", "--quiet", "--platform", platform, "--file", "deploy/Dockerfile", "--tag", own}, options...)
+		if _, err := output(ctx, "docker", append(args, ".")...); err != nil {
+			return nil, err
+		}
+		id, err := output(ctx, "docker", "image", "inspect", "--format", "{{.Id}}", own)
+		if err != nil {
+			return nil, err
+		}
+		s := sbom{name, roleOwn, sbomFile(name, strings.TrimSpace(id))}
+		if err := writeSBOM(ctx, "docker:"+own, s.file); err != nil {
+			return nil, err
+		}
+		sboms = append(sboms, s)
 	}
 	for _, image := range list {
 		name, _, digest, ok := split(image.image)

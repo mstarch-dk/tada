@@ -239,7 +239,7 @@ make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 
 Before a push, `make check` runs them when your branch affects them; see [CI](../README.md#ci). `PROTECTED_PATHS=no` or `TESTS=no` leaves out a part.
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind, where the worker has no sandboxes yet, the run ends with a message for a person. The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first builds the snapshot and puts it in the registry of the cluster (`make kind-snapshots`). The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 
@@ -277,6 +277,8 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 ### Sandboxes
 
 `make sandbox-test` tests the isolated places in which agents will run, in about 3 minutes, with containers of its own. It needs the internet. It tries a fork bomb, a full disk and too much memory, always within limits that it has checked first. `SANDBOX_RUNTIME=runsc` uses [gVisor](#gvisor), and `SSH=1` a second Docker daemon over SSH, in a privileged container. Your own keys and SSH configuration are not used. How it works is in [internal/sandbox](../internal/sandbox/README.md).
+
+`make kind-sandbox-test` runs the same test for sandboxes as pods, in about 6 minutes. It needs the cluster from `make kind-up`, and makes namespaces of its own whose names begin with `sbx-`. Pods never use gVisor there; [dev-parity.md](dev-parity.md#gvisor) says what that leaves open.
 
 `make agentrun-test` runs agents in such sandboxes, with a scripted model and without the internet. It takes about 6 minutes, and `SANDBOX_RUNTIME=runsc` uses gVisor here too. What it checks is in [internal/agentrun](../internal/agentrun/README.md).
 
@@ -415,7 +417,7 @@ Nothing is published on the host. To reach a service from there, forward a port 
 kubectl --context kind-tada --namespace tada port-forward service/temporal-ui 18233:8080
 ```
 
-To delete the services with their data, run `kubectl --context kind-tada delete namespace tada`. `make kind-down` deletes them as well.
+To delete the services with their data, run `kubectl --context kind-tada delete namespace tada tada-sandboxes`. `make kind-down` deletes them as well.
 
 On the reference machine, 2026-12-18, the first `make kind-deps` took 49 s including the download of the images, and 26 s in an empty namespace with the images present. Repeating it takes 1 s. With the services running, the three nodes use about 3.8 GiB of memory together, as reported by `docker stats`.
 

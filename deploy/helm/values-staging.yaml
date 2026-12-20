@@ -14,8 +14,9 @@
 #   temporal-certificate-<name> for temporal, temporal-ui, temporal-namespace, api
 #                         and orchestrator-worker: ca.crt, tls.crt and tls.key,
 #                         from deploy/temporal-certs.sh
-# and this ConfigMap:
+# and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
+#   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it
 
 # The object storage and GitHub, which Dex asks who somebody is, are outside the
 # cluster. There is no chart for Dex yet.
@@ -26,6 +27,14 @@ network:
   outside: {orchestrator-worker: true, audit-copier: true, dex: true}
 
 environment: staging
+
+# Sandboxes as pods, with gVisor on the nodes of the pool tada/pool=sandbox.
+orchestratorWorker:
+  sandboxes:
+    namespace: tada-sandboxes
+    snapshots: {registry: "https://registry.staging.tada.example", repository: registry.staging.tada.example/tada-environment}
+handler: runsc # of the chart tada-sandboxes
+
 login:
   auth: oidc
   issuer: https://login.staging.tada.example/dex

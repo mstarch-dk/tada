@@ -6,10 +6,10 @@ A green local run is not proof that something works in production. This document
 | --- | --- | --- | --- |
 | T0 | `go test` | `make test` | exists |
 | T1 | Docker Compose | `make dev-up`, `make dev-e2e` | exists |
-| T2 | kind | `make kind-up`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-deps-check`, `make kind-e2e` | exists |
+| T2 | kind | `make kind-up`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-deps-check`, `make kind-sandbox-test`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-So far, T1 and T2 test only the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo) and the protected paths in Forgejo. Sandboxes have a test of their own at T1, but no run uses them yet. There are no agents in a flow and no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+T1 and T2 test the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo), the protected paths in Forgejo, sandboxes, and the bug-fix flow with a script in place of the model. There is no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -22,7 +22,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | The Helm charts install, and services find each other in a cluster | No | No | Yes | Planned |
 | Network policies are enforced | No | No | Yes | Planned |
 | Temporal refuses callers without a certificate, and each service has only its own rights in Postgres, object storage and Forgejo | No | Yes | Yes | Planned |
-| Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Planned, with pods | Planned |
+| Sandbox lifecycle, limits and ways out | No | Yes, with Docker containers | Yes, with pods and the same test | Planned |
 | **gVisor** runs the workload and isolates it | No | Only by hand: `SANDBOX_RUNTIME=runsc` with `make sandbox-test` or `make agentrun-test`, on the kernel of WSL2 | No | Planned |
 | **Hetzner storage**: volumes and Object Storage | No | No | No | Planned |
 | **Hetzner load balancers**, public DNS and TLS | No | No | No | Planned |
@@ -55,7 +55,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | `make migrations-test`: the role of the services cannot change the audit tables or reach another database, migrations need no superuser, and a database from before the roles keeps its rows | A Postgres that somebody else hosts and that gives no superuser |
 | `make audit-test` and `make dev-e2e`: events reach a bucket with object lock, and neither a service nor the administrator can delete them without the special request of the mode governance | The same with Hetzner Object Storage, and the mode compliance |
 | `make gates-test`: a good fix of the fixtures passes every gate in new sandboxes, and changes that skip a test, delete one, write a false report or loosen a test fail. Results are in a real Postgres and MinIO, with the rights of the worker | The same on market-radar, whose tests are too heavy to repeat here |
-| `make bugfix-test`: work items get to staging through the real worker, Forgejo and gates, also when the worker is killed in any step; an agent that obeys a malicious issue gets no secret out | OpenHands instead of a fake agent, which `make dev-e2e` has, and Kubernetes (TASK-12.6 [Sandbox provider for Kubernetes]) |
+| `make bugfix-test`: work items get to staging through the real worker, Forgejo and gates, also when the worker is killed in any step; an agent that obeys a malicious issue gets no secret out | OpenHands instead of a fake agent, which `make dev-e2e` and `make kind-e2e` have. A worker that is killed in a cluster |
 | The stack starts from a clean checkout | Upgrades of existing data |
 | The Forgejo user of a run is ended by the real worker | What happens while the worker is down: a user that a crash left behind stays until it starts again |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
@@ -88,9 +88,11 @@ What compose does enforce, because the service itself does it: Temporal refuses 
 | --- | --- |
 | The charts that staging and prod will use install with `values-kind.yaml`, and every backing service answers in the cluster | The values for staging and prod. `make helm-lint` only checks that they render |
 | The hello path works with the production image, as non-root with a read-only file system | An install without the seed: `make kind-app` migrates and creates a Secret from the host |
-| `make kind-policies`: a pod in the place of a sandbox, on the sandbox node, reaches no port of any service, nor the Kubernetes API, a node or the internet. Each service reaches only what is on the list. Temporal refuses a caller without a certificate on each of its ports | The policies of real sandbox pods, which will need a way to `model-gateway` and `forgejo` (TASK-12.6). Filtering by host name: `model-gateway` may reach every public address on port 443 |
-| A pod with the right selector and toleration runs on the tainted sandbox node | **gVisor.** It is not installed; pods use runc. Why is in [dev-setup.md](dev-setup.md#gvisor). A workload that passes here may fail under gVisor, or be slower |
-| *Planned:* lifecycle, limits and cleanup of sandbox pods, service sidecars, node drain during a run | **Hetzner volumes** (`hcloud-volumes`): attaching to another server when a pod moves, resizing, limits on size and number, speed. kind uses a directory on the node and does not enforce sizes |
+| `make kind-policies`: a pod in the place of a sandbox, on the sandbox node, reaches no port of any service, nor the Kubernetes API, a node or the internet. Each service reaches only what is on the list. Temporal refuses a caller without a certificate on each of its ports | Filtering by host name: `model-gateway` and `package-mirror` may reach every public address on port 443 |
+| `make kind-sandbox-test`: the contract of `make sandbox-test` holds for pods. Only the services that a run asked for answer, and not the internet, DNS, the metadata address, a node, the Kubernetes API or another run. The limits hold, and a pod that is deleted ends its command with an error that leads to a new attempt. The worker needs only its rights in the namespace of the sandboxes, and the API refuses a pod without isolation | The same [under gVisor](#gvisor). Node drain with several nodes for sandboxes, and a node that stops to answer. The metadata address of Hetzner, which does not exist here |
+| `make kind-e2e`: a work item gets to staging with OpenHands and the gates in pods and a script in place of the model, also when the pod of the agent is deleted while it works. In a sandbox, the real `model-gateway`, `forgejo` and `package-mirror` answer, and the other services do not. The deployed worker removes a pod that was left over | A registry that needs a login, and how snapshots get to a real one: here a script pushes them |
+| A pod with the right selector and toleration runs on the tainted sandbox node | **gVisor.** It is not installed; pods use runc. What that leaves open is [below](#gvisor) |
+| | **Hetzner volumes** (`hcloud-volumes`): attaching to another server when a pod moves, resizing, limits on size and number, speed. kind uses a directory on the node and does not enforce sizes |
 | | **Hetzner Object Storage.** MinIO accepts the same S3 calls that tada makes, but that says nothing about the differences in features, consistency, limits and speed |
 | | **Load balancers.** kind has none, so a Service of type `LoadBalancer` gets no address. There is also no ingress controller, DNS or TLS yet |
 | | **GitHub rate limits and real models**, as at T1 |
@@ -114,6 +116,22 @@ Staging does not exist yet. These are the proofs it must give, because no other 
 | **Docker-in-Docker:** that tada refuses such a repository with a clear message | That it runs: it is not supported |
 
 ## The gaps in detail
+
+### gVisor
+
+**No sandbox in kind has run under gVisor.** Pods use runc there; [dev-setup.md](dev-setup.md#gvisor) says why. The values for kind allow that in writing (`allowWithoutGVisor` and `handler: runc`), and those for staging and prod do not. A green `make kind-sandbox-test` therefore does not prove:
+
+| Not proven | Why it can be different |
+| --- | --- |
+| **That hostile code cannot reach the kernel of the node** | With runc, the sandbox uses that kernel directly. The user namespace, seccomp and missing rights make an attack harder, but are no replacement |
+| **That a workload runs at all** | gVisor does not have every system call, and is slower. Docker with `runsc` has run OpenHands and the pilot repository ([research](research/gvisor.md)), but not in a pod |
+| **That a missing gVisor is noticed in a real cluster** | A unit test shows that `sandbox-launcher` refuses another kernel. That it accepts the kernel of gVisor, and can read it in a pod, was never tried |
+| **The limit on processes** | `sandbox-launcher` uses `RLIMIT_NPROC`. Here the kernel of Linux counts, in a user namespace for each pod. Under gVisor there is no such namespace, and gVisor itself must count |
+| **The limits on directories, and volumes of an image** | gVisor shows mounts in its own way. If it does not show the size of a directory, `sandbox-launcher` refuses every pod: safe, but then nothing starts |
+| **What a limit that is reached looks like** | With Docker, gVisor ends the whole sandbox at the limit on processes, and can hide that memory was the reason. In a pod, `State` was only tried with runc |
+| **The network** | gVisor has a network stack of its own inside the pod. Cilium works outside it, so the policies should hold, but that was not tried |
+
+**Before the first sandbox on a real cluster,** run the contract test there with `handler: runsc`, and without `SANDBOX_ALLOW_WITHOUT_GVISOR`. The script for kind sets runc and has no switch for it yet.
 
 ### GitHub
 

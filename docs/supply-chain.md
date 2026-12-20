@@ -44,7 +44,7 @@ The check reads compose, the charts, all other YAML files, Dockerfiles, and cons
 
 ## The scan
 
-`govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own image and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
+`govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own two images, with and without git, and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
 
 Adopted images always contain known vulnerabilities: on 2026-12-20, 200 to 500 in some of them, most without a fix or not reachable. So the scan fails only on what somebody can and should act on:
 

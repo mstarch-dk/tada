@@ -97,7 +97,7 @@ flowchart TB
 
 Snapshots are images in the Docker of the sandboxes.
 
-Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md).
+Left out to keep the diagrams readable: `api` will also read object storage, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md). In a cluster there is neither: the worker uses the Kubernetes API, and network policies take the place of the forwarder.
 
 ## Allowed connections
 
@@ -116,6 +116,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |
+| `package-mirror` | `outside:443` | package registries |
 | `audit-copier` | `postgres:5432` | the audit log |
 | `audit-copier` | `minio:9000` | its write-once copy |
 | `temporal` | `postgres:5432` | its state |
@@ -127,10 +128,12 @@ In a cluster, these are the only connections between the services. Network polic
 
 <!-- connections-end -->
 
-- `outside` is every public address. A network policy cannot name a host, so the list of providers is in the code of `model-gateway`. Where the object storage is outside the cluster, `orchestrator-worker` and `audit-copier` may go outside too.
+- `outside` is every public address. A network policy cannot name a host, so the list of providers is in the code of `model-gateway`, and that of registries in the configuration of `package-mirror`. Where the object storage is outside the cluster, `orchestrator-worker` and `audit-copier` may go outside too.
 - **With the real login, so in staging and prod,** `api` may also reach `dex:5556`, and `dex` goes outside to GitHub. The values files of these environments add that. There is no chart for `dex` yet, and kind has only the development login.
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
-- A pod that is not on the list, such as a sandbox, reaches nothing. Sandboxes as pods get their own rules in TASK-12.6.
+- A pod that is not on the list reaches nothing.
+- **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000` and `package-mirror:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
+- **`orchestrator-worker` reads snapshots of environments from an image registry.** In kind that has a private address, so `network.registry` opens it. A public registry needs the way outside.
 - **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
 
 ## All services
@@ -156,6 +159,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
 | `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
 | `forwarder` | built | 1 | Passes connections from a sandbox to fixed addresses; one for each run. No run uses it yet | None | ADR-0005 |
+| `sandbox-launcher` | built | 1 | The first process of a sandbox in Kubernetes: checks the isolation and sets the limits that a pod spec cannot express. The pilot does not use it | None | Threat T06 |
 | `docker-proxy` | built | 1 | Gives `orchestrator-worker` what it needs of a Docker daemon, and refuses everything else | The Docker socket, which is as good as root on the machine | Threat T06 |
 | `postgres` | built | 0 | The only database, also for Temporal and Forgejo | – | ADR-0009 |
 | `temporal` | built | 0 | Workflow engine: state, retries, timers, waiting. Refuses callers without a certificate | Database, its own certificate | ADR-0008 |
