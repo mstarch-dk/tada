@@ -16,7 +16,9 @@ RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./c
 # For orchestrator-worker, which reads and writes repositories with git. The
 # other services need no program but their own, so they do not get it.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS worker
-RUN apk add --no-cache git
+# The fixes since the base image was made. Docker keeps this layer: when `make
+# scan` finds newer ones, build once with --target worker --no-cache-filter worker.
+RUN apk upgrade --no-cache && apk add --no-cache git
 COPY --from=build /out/orchestrator-worker /usr/local/bin/
 USER 65532:65532
 
