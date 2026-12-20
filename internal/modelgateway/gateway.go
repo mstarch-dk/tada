@@ -1,0 +1,385 @@
+// Package modelgateway is the only way from a run to a model. It holds the keys
+// of the providers, decides whether a call is allowed, and records it with its
+// cost (ADR-0003, ADR-0004, threats T07 and T09).
+package modelgateway
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"tada/internal/runtoken"
+)
+
+const (
+	maxBody     = 8 << 20     // a conversation of a million tokens has about 2.5 MB
+	maxAnswer   = 32 << 20    // of a provider
+	maxSettings = 16 << 10    // the limit of the column
+	maxAttempts = 3           // the first one and two retries
+	maxWait     = time.Minute // between two attempts
+)
+
+// Gateway serves agents.
+type Gateway struct {
+	Store     Store
+	RunTokens string // file with the public keys of orchestrator-worker
+	Keys      string // directory with <provider>.key
+	Client    *http.Client
+	Backoff   time.Duration // before the first retry, then four times as long each
+}
+
+// NewClient returns the client for providers.
+func NewClient() *http.Client {
+	return &http.Client{
+		// The longest answer that a model may give takes 5 to 7 minutes.
+		Timeout: 10 * time.Minute,
+		// A redirect would send the key and the code to another address.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// refusal is an answer to the agent that the gateway gives itself. The text can
+// be shown to it.
+type refusal struct {
+	status  int
+	message string
+}
+
+func (r refusal) Error() string { return r.message }
+
+func refuse(status int, format string, args ...any) error {
+	return refusal{status, fmt.Sprintf(format, args...)}
+}
+
+// prepared is a call that may be sent.
+type prepared struct {
+	provider *Provider
+	route    Route
+	key      string
+	body     []byte
+	highest  int64
+}
+
+// ServeHTTP accepts a request in Anthropic's Messages format for any model.
+func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || r.URL.Path != "/v1/messages" {
+		writeError(w, refusal{http.StatusNotFound, "only POST /v1/messages is available"})
+		return
+	}
+	claims, err := g.authenticate(r)
+	if err != nil {
+		log.Printf("refused a request without a valid run token: %v", err)
+		writeError(w, refusal{http.StatusUnauthorized, "a valid run token is needed, and no other credential is allowed"})
+		return
+	}
+	// Only for the body: a limit for the whole server would also end long calls.
+	conn := http.NewResponseController(w)
+	_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	_ = conn.SetReadDeadline(time.Time{})
+	if err != nil {
+		writeError(w, refusal{http.StatusRequestEntityTooLarge, "the request is too large or incomplete"})
+		return
+	}
+
+	var p prepared
+	id, err := g.Store.Begin(r.Context(), claims.RunID, claims.StepID, func(run Run) (call Call, err error) {
+		p, call, err = g.decide(claims, run, r, body)
+		return call, err
+	})
+	who := fmt.Sprintf("call %s of run %s, step %s", id, claims.RunID, claims.StepID)
+	if refused := (refusal{}); errors.As(err, &refused) {
+		log.Printf("%s: refused with status %d", who, refused.status)
+		writeError(w, refused)
+		return
+	}
+	if errors.Is(err, errUnknownRun) {
+		log.Printf("%s: %v", who, err)
+		writeError(w, refusal{http.StatusForbidden, "the run is not active"})
+		return
+	}
+	if err != nil {
+		log.Printf("%s: cannot be recorded, so it is not sent: %v", who, err)
+		writeError(w, refusal{http.StatusServiceUnavailable, "the call cannot be recorded, so it was not sent"})
+		return
+	}
+
+	answer, result, failure := g.send(r.Context(), p)
+	// Also when the agent no longer waits.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+	defer cancel()
+	if err := g.Store.Finish(ctx, id, result); err != nil {
+		// It stays pending and counts with its highest cost.
+		log.Printf("%s: the result cannot be recorded: %v", who, err)
+		writeError(w, refusal{http.StatusServiceUnavailable, "the result of the call cannot be recorded"})
+		return
+	}
+	if failure != nil {
+		log.Printf("%s: failed after %d retries; model_calls has the error", who, result.Retries)
+		writeError(w, *failure)
+		return
+	}
+	log.Printf("%s: succeeded after %d retries, %d millionths of a euro", who, result.Retries, result.Cost)
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(answer)
+}
+
+// authenticate accepts the run token in either of the two headers that clients
+// for Anthropic use. Any other credential is refused: it could send the code to
+// the account of somebody else (T09).
+func (g *Gateway) authenticate(r *http.Request) (runtoken.Claims, error) {
+	for _, name := range []string{"Api-Key", "X-Goog-Api-Key", "Proxy-Authorization", "Cookie"} {
+		if r.Header.Get(name) != "" {
+			return runtoken.Claims{}, fmt.Errorf("it has the header %s", name)
+		}
+	}
+	if r.URL.RawQuery != "" {
+		return runtoken.Claims{}, errors.New("it has parameters in the address")
+	}
+	tokens := slices.Clone(r.Header.Values("X-Api-Key"))
+	for _, value := range r.Header.Values("Authorization") {
+		token, ok := strings.CutPrefix(value, "Bearer ")
+		if !ok {
+			return runtoken.Claims{}, errors.New("it has another kind of authorization")
+		}
+		tokens = append(tokens, token)
+	}
+	tokens = slices.DeleteFunc(slices.Compact(tokens), func(token string) bool { return token == "" })
+	if len(tokens) != 1 {
+		return runtoken.Claims{}, fmt.Errorf("it has %d different credentials", len(tokens))
+	}
+	return runtoken.Verify(g.RunTokens, runtoken.ModelGateway, tokens[0])
+}
+
+// decide makes every check, and prepares the request. Nothing has been sent yet.
+func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body []byte) (prepared, Call, error) {
+	var p prepared
+	req, err := parseRequest(body)
+	call := Call{Model: shorten(req.Model)}
+	if !run.Active {
+		return p, call, refuse(http.StatusForbidden, "the run is not active")
+	}
+	// Such a feature could run something at the provider or change the price.
+	if beta := r.Header.Get("Anthropic-Beta"); beta != "" {
+		return p, call, refuse(http.StatusBadRequest, "the header anthropic-beta is not allowed: %s", shorten(beta))
+	}
+	if err != nil {
+		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
+	}
+	t, known := targets[req.Model]
+	if !known || !slices.Contains(claims.Models, req.Model) {
+		return p, call, refuse(http.StatusForbidden, "the model %s is not allowed for this run", call.Model)
+	}
+	p.provider, call.Provider = t.provider, t.provider.Name
+	route, ok := t.route(run.Level)
+	if !ok {
+		return p, call, refuse(http.StatusForbidden, "the data level %s of the repository does not allow the provider %s", run.Level, t.provider.Name)
+	}
+	p.route, call.Endpoint = route, route.Endpoint
+	if req.MaxTokens > t.model.MaxTokens {
+		return p, call, refuse(http.StatusBadRequest, "max_tokens is above %d, the limit for this model", t.model.MaxTokens)
+	}
+	if req.OutputConfig == nil {
+		req.OutputConfig = &OutputConfig{}
+	}
+	if req.OutputConfig.Effort == "" {
+		req.OutputConfig.Effort = t.model.Effort
+	}
+	out, err := t.provider.Encode(req, claims.RunID.String())
+	if err != nil {
+		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
+	}
+	if p.body, err = encode(out); err != nil {
+		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
+	}
+	settings, err := settingsOf(p.body)
+	if err != nil {
+		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
+	}
+	call.Settings = settings
+	if p.key, err = g.key(t.provider.Name); err != nil {
+		log.Printf("no key for %s: %v", t.provider.Name, err)
+		return p, call, refuse(http.StatusServiceUnavailable, "the gateway has no key for the provider %s", t.provider.Name)
+	}
+	p.highest = route.Price.highest(p.body, req.MaxTokens)
+	if run.Spent+p.highest > run.Limit {
+		// Not 429, because clients try that again.
+		return p, call, refuse(http.StatusForbidden, "the budget of the run does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)",
+			run.Spent, p.highest, run.Limit)
+	}
+	call.Highest = p.highest
+	return p, call, nil
+}
+
+// key reads the key for each call, so that it can be changed without a restart.
+func (g *Gateway) key(provider string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(g.Keys, provider+".key"))
+	if err != nil {
+		return "", err
+	}
+	key := strings.TrimSpace(string(data))
+	if key == "" {
+		return "", errors.New("the file is empty")
+	}
+	return key, nil
+}
+
+// settingsOf returns what is really sent, without the conversation and with the
+// number of tools. It reads the finished request, so it cannot differ from it.
+func settingsOf(body []byte) ([]byte, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, err
+	}
+	delete(fields, "messages")
+	delete(fields, "system")
+	if tools, ok := fields["tools"]; ok {
+		var list []json.RawMessage
+		if err := json.Unmarshal(tools, &list); err != nil {
+			return nil, err
+		}
+		fields["tools"] = json.RawMessage(strconv.Itoa(len(list)))
+	}
+	out, err := encode(fields)
+	if err == nil && (len(out) > maxSettings/2 || bytes.Contains(out, []byte(`\u0000`))) { // Postgres adds spaces
+		return nil, errors.New("the settings are too long to be recorded, or have a zero character")
+	}
+	return out, err
+}
+
+// send sends a call, and again when the provider is busy or does not answer.
+// It returns the answer for the agent, or what to tell it instead.
+func (g *Gateway) send(agent context.Context, p prepared) ([]byte, Result, *refusal) {
+	var result Result
+	for wait := g.Backoff; ; wait *= 4 {
+		status, header, body, err := g.post(agent, p)
+		if err == nil && status == http.StatusOK {
+			return g.receive(p, result, body)
+		}
+		// Only an answer is paid for, so a failed attempt costs nothing here.
+		if err != nil {
+			result.Err = "no answer: " + p.redact(err.Error())
+		} else {
+			result.Err = fmt.Sprintf("status %d: %s", status, p.redact(string(body)))
+		}
+		delay := wait
+		if seconds, convErr := strconv.Atoi(header.Get("Retry-After")); convErr == nil && seconds >= 0 {
+			delay = max(delay, time.Duration(min(seconds, 3600))*time.Second)
+		}
+		again := err != nil || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500
+		if !again || result.Retries == maxAttempts-1 || delay > maxWait {
+			return nil, result, p.failure(status, err, body)
+		}
+		select {
+		case <-agent.Done(): // nobody waits for the answer
+			return nil, result, p.failure(status, err, body)
+		case <-time.After(delay):
+		}
+		result.Retries++
+	}
+}
+
+func (g *Gateway) post(agent context.Context, p prepared) (int, http.Header, []byte, error) {
+	// An agent that hangs up does not end the request: the provider would still
+	// charge for it, and the cost would be unknown.
+	req, err := http.NewRequestWithContext(context.WithoutCancel(agent), http.MethodPost, p.route.Endpoint, bytes.NewReader(p.body))
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	p.provider.Authorize(req.Header, p.key)
+	resp, err := g.Client.Do(req)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	return resp.StatusCode, resp.Header, body, err
+}
+
+// receive reads an answer, which must be paid for even if it cannot be used.
+func (g *Gateway) receive(p prepared, result Result, body []byte) ([]byte, Result, *refusal) {
+	result.Err = ""
+	answer, err := p.provider.Decode(body)
+	if answer.Usage == nil {
+		result.Cost = p.highest
+		err = errors.Join(err, errors.New("the answer has no usage, so it counts with its highest cost"))
+	} else {
+		result.Usage, result.Cost = *answer.Usage, p.route.Price.cost(*answer.Usage)
+	}
+	var out []byte
+	if err == nil {
+		out, err = encode(answer)
+	}
+	if err == nil && bytes.Contains(out, []byte(p.key)) {
+		err = errors.New("the answer contained the provider key")
+	}
+	if err != nil {
+		result.Err = p.redact(err.Error())
+		return nil, result, &refusal{http.StatusBadGateway, "the answer of the provider cannot be used"}
+	}
+	return out, result, nil
+}
+
+// failure is what the agent learns about an error of the provider. The text of
+// the provider is only in the database.
+func (p prepared) failure(status int, err error, body []byte) *refusal {
+	switch {
+	case err != nil:
+		return &refusal{http.StatusBadGateway, "the provider did not answer"}
+	case status >= 400 && status < 500 && strings.Contains(strings.ToLower(string(body)), p.provider.TooLong):
+		// Agents know this text and shorten the conversation.
+		return &refusal{http.StatusBadRequest, "prompt is too long"}
+	case status == http.StatusBadRequest || status == http.StatusUnprocessableEntity || status == http.StatusRequestEntityTooLarge:
+		return &refusal{http.StatusBadRequest, "the provider refused the request"}
+	}
+	return &refusal{http.StatusBadGateway, fmt.Sprintf("the provider failed with status %d", status)}
+}
+
+// redact removes the key before a text is stored.
+func (p prepared) redact(s string) string {
+	return shorten(strings.ReplaceAll(s, p.key, "[key removed]"))
+}
+
+// shorten makes a text fit for a column and an answer.
+func shorten(s string) string {
+	s = clean(s)
+	if utf8.RuneCountInString(s) > 1000 {
+		s = string([]rune(s)[:1000]) + " ..."
+	}
+	return s
+}
+
+// clean removes what Postgres does not accept in a text.
+func clean(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "?"), "\x00", "")
+}
+
+func writeError(w http.ResponseWriter, r refusal) {
+	kind := "invalid_request_error"
+	switch {
+	case r.status == http.StatusUnauthorized:
+		kind = "authentication_error"
+	case r.status == http.StatusForbidden:
+		kind = "permission_error"
+	case r.status >= 500:
+		kind = "api_error"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(r.status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"type": "error", "error": map[string]string{"type": kind, "message": "model-gateway: " + r.message},
+	})
+}

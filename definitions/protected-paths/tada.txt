@@ -6,6 +6,11 @@
 /definitions
 /evals
 
+# What decides which model a run may use, with which data and budget
+/cmd/model-gateway
+/internal/modelgateway
+/internal/runtoken
+
 # Decisions, threats and acceptance criteria
 /backlog
 /plans
