@@ -144,7 +144,7 @@ The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git 
 ### Protected paths
 
 ```bash
-make dev-protected-paths  # about 1 minute; needs a seeded stack
+make dev-protected-paths  # about 20 seconds; needs a seeded stack
 ```
 
 It shows that the token of `tada-agent` can push ordinary files to the branch of its run, but none of the files in [common.txt](../definitions/protected-paths/common.txt), and that the bot cannot merge such a change on the product. It removes what it makes. `make dev-e2e` and `make kind-e2e` run it too. If "move" fails, Forgejo runs without the setting `diff.renames`: run `make dev-up` to apply the current configuration, or `make kind-deps` in the cluster.
@@ -194,12 +194,14 @@ The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, whi
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
 
-Measured on the reference machine, 2026-12-18. The test itself takes about 0.6 s on both tiers; the rest is building and starting.
+Measured on the reference machine, 2026-12-18. The hello path itself takes about 0.5 s on both tiers.
 
 | | Compose | kind |
 | --- | --- | --- |
 | Request until row, object and branch exist | 0.5 s | 0.5 s |
-| `make dev-e2e` / `make kind-e2e`, everything running and seeded | 14 s | 9 s |
+| `make dev-e2e` / `make kind-e2e`, when another worktree used the stack before (2026-12-20) | 77 s | 29 s |
+| of which the protected paths | 18 s | 18 s |
+| of which the test of the sandbox network, only on compose | 32 s | |
 | Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | see below |
 
 A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.

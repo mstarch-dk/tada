@@ -3,11 +3,11 @@ id: TASK-13
 title: >-
   Faster end-to-end tests: parallel pushes, one run per pull request, a lock and
   shared tools
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-20T10:36:00Z'
-updated_date: '2026-12-20T10:36:00Z'
+updated_date: '2026-12-20T10:42:00Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -24,11 +24,11 @@ On 2026-12-20 the two end-to-end suites took 2 min 46 s together on a warm stack
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Both suites still try every protected pattern with a push of its own, and fail when one is accepted, is refused for another reason, or is not tried
-- [ ] #2 The time of both suites is measured before and after, on a warm stack
-- [ ] #3 A target that changes the compose stack or the kind cluster waits while another worktree uses it, says who uses it, and continues by itself
-- [ ] #4 A new worktree uses the pinned tools that are installed already, and a clean checkout still installs its own
-- [ ] #5 CLAUDE.md and the README say that the suites run once, on the final commit with main merged in, and when to repeat them
+- [x] #1 Both suites still try every protected pattern with a push of its own, and fail when one is accepted, is refused for another reason, or is not tried
+- [x] #2 The time of both suites is measured before and after, on a warm stack
+- [x] #3 A target that changes the compose stack or the kind cluster waits while another worktree uses it, says who uses it, and continues by itself
+- [x] #4 A new worktree uses the pinned tools that are installed already, and a clean checkout still installs its own
+- [x] #5 CLAUDE.md and the README say that the suites run once, on the final commit with main merged in, and when to repeat them
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -40,3 +40,20 @@ On 2026-12-20 the two end-to-end suites took 2 min 46 s together on a warm stack
 4. CLAUDE.md, README and docs/dev-setup.md: run the suites once, on the final commit with main merged in.
 5. Show that each part fails when it should, then one run of both suites on the final commit.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-20, evidence.
+#1: on throwaway Forgejos all 186 paths were refused; with .npmrc left out of the rule the test failed, and with one clone that stopped early it failed with "163 of 186".
+#2, warm stack last used by another worktree: protected paths 55 s to 18 s on compose and 59 s to 18 s on kind. kind-e2e 81 s to 29 s. dev-e2e 86 s to 77 s, but main gained a sandbox test of 32 s between the two measurements.
+#3: make kind-deps waited for a lock held from another directory and went on by itself. A killed holder leaves no lock, and the exit status of the command is kept.
+#4: make in a worktree resolves to the .tools of the main checkout, in a separate clone to its own.
+Both suites ran on 9fa6f7e. The first kind-e2e failed with 401 from model-gateway, because each worktree has its own key for run tokens and a running pod sees a new key only after up to a minute. This exists on main too; it passed when repeated after the key had arrived.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The protected-path checks push from 8 clones at the same time, with a count that every path was tried. Targets that change the compose stack or the kind cluster take a lock and wait for other worktrees. Worktrees share the pinned tools of the main checkout. CLAUDE.md and the README ask for one run of the suites, on the final commit with main merged in. No check was removed. Known risk, not solved here: kind-e2e can fail with 401 right after another worktree used the cluster with the same image.
+<!-- SECTION:FINAL_SUMMARY:END -->
