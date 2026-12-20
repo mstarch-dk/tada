@@ -1,0 +1,14 @@
+# Of orchestrator-worker, to the sandbox server. One connection is shared: a new
+# one for each call takes more than twice as long.
+Host *
+  IdentityFile /run/ssh/id_ed25519
+  IdentitiesOnly yes
+  UserKnownHostsFile /run/ssh/known_hosts
+  StrictHostKeyChecking yes
+  BatchMode yes
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+  ControlMaster auto
+  ControlPath /tmp/ssh-%C
+  ControlPersist 10m

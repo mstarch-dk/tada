@@ -40,7 +40,7 @@ docker buildx imagetools inspect alpine:3.24
 
 The check reads compose, the charts, all other YAML files, Dockerfiles, and constants such as `IMAGE` and `node_image` in scripts. It also fails when two files use different versions of one image; variants such as `golang:1.27.5` and `golang:1.27.5-alpine` may stand side by side. It does not read `dev/fixtures/` and `docs/`, which hold examples and records of studies and are not part of tada.
 
-[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. Dex runs only in the local stack so far.
+[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
 
 ## The scan
 
@@ -98,10 +98,11 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | Dex, or a Go module for the login | `make scan auth-test dev-e2e`, where a person logs in through the Dex of the `auth` profile, and `make github-login-test` |
 | OpenHands | `make scan`, and the contract test: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. The version is in `images/agent/Dockerfile`, `dev/baseline/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
+| Something in `deploy/pilot/`, such as Docker, gVisor or Alloy | `make scan pilot-test`, and then [update-pilot.md](runbooks/update-pilot.md) |
 
 ## SBOMs
 
-`make sbom` writes one file in SPDX format per image of the pilot to `sbom/`, tada's own included. Git ignores the directory, because the files are up to 17 MB large and can be made again at any time: the digest in the name fixes the contents, and the old digests are in the git history. The SBOM of tada's own image is named after the image ID, because an image has no digest before it is pushed. It belongs to one build, so whoever deploys it keeps the file with the deployment (TASK-12.15).
+`make sbom` writes one file in SPDX format per image of the pilot to `sbom/`, tada's own included. Git ignores the directory, because the files are up to 17 MB large and can be made again at any time: the digest in the name fixes the contents, and the old digests are in the git history. The SBOM of tada's own image is named after the image ID, because an image has no digest before it is pushed. It belongs to one build, so whoever deploys it [keeps the file with the deployment](runbooks/update-pilot.md#4-tada-and-the-adopted-images).
 
 To find out whether a package is in use somewhere:
 

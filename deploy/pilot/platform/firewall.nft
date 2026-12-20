@@ -1,0 +1,57 @@
+#!/usr/sbin/nft -f
+# Firewall of the platform server. It must hold when somebody controls the
+# sandbox server, because the Cloud Firewall does not filter the private
+# network. Docker has tables of its own; what one table accepts another can
+# still drop, so nothing here opens what Docker closes.
+# setup.sh puts the definitions in front.
+
+table inet tada
+delete table inet tada
+
+table inet tada {
+  chain input {
+    type filter hook input priority -10; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname $public udp dport 51820 accept
+    iifname $public udp sport 67 udp dport 68 accept
+    iifname $public ip saddr $bootstrap tcp dport 22 accept
+    iifname "wg0" tcp dport 22 accept
+    iifname "wg0" icmp type echo-request accept
+    # Prometheus, to the node exporter of this server.
+    iifname "t-monitor" ip daddr $platform tcp dport 9100 accept
+  }
+
+  # Published ports of containers arrive here and not in input, after Docker
+  # has changed their destination.
+  chain forward {
+    type filter hook forward priority -10; policy drop;
+    ct state established,related accept
+    # People, to what is published on the address of the VPN.
+    iifname "wg0" ct status dnat ct original ip daddr $vpn accept
+    # The sandbox server, to three services.
+    iifname $private ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082 } accept
+    # To the sandbox server: orchestrator-worker and Prometheus.
+    iifname "t-out-worker" oifname $private ip daddr $sandbox tcp dport 22 accept
+    iifname "t-monitor" oifname $private ip daddr $sandbox tcp dport 9100 accept
+    # To the internet: model-gateway, package-mirror, dex and alertmanager.
+    ip daddr { 10.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } oifname $public drop
+    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts" } oifname $public tcp dport { 53, 443 } accept
+    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts" } oifname $public udp dport 53 accept
+    iifname "t-out-alerts" oifname $public tcp dport 587 accept
+    # Inside one network. Docker keeps the networks apart.
+    iifname "br-*" oifname "br-*" accept
+  }
+
+  chain clamp {
+    type filter hook forward priority mangle;
+    # The VPN and the private network take smaller packets than Docker's networks.
+    tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
+  }
+
+  chain output {
+    type filter hook output priority -10; policy accept;
+    ip daddr 169.254.169.254 meta skuid != 0 drop
+    ip6 daddr fe80::a9fe:a9fe meta skuid != 0 drop
+  }
+}

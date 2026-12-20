@@ -1,0 +1,48 @@
+# What somebody must do something about. config/alerts-test.yaml tests it.
+groups:
+  - name: pilot
+    rules:
+      # Goes to the heartbeat address all the time. When it stops, that service
+      # sends a message: nothing here can report that this server is gone.
+      - alert: Heartbeat
+        expr: vector(1)
+      - alert: ServerDown
+        expr: up{job="servers"} == 0
+        for: 3m
+        annotations: {summary: "{{ $labels.server }} server does not answer"}
+      - alert: ServiceDown
+        expr: tada_service_up == 0
+        for: 2m
+        annotations: {summary: "{{ $labels.service }} on the {{ $labels.server }} server does not run"}
+      - alert: UnitFailed
+        expr: node_systemd_unit_state{state="failed"} == 1
+        for: 1m
+        annotations: {summary: "{{ $labels.name }} on the {{ $labels.server }} server has failed"}
+      - alert: MetricsOld
+        expr: time() - node_textfile_mtime_seconds{file=~".*/tada.prom"} > 600 or absent(tada_service_up{server="platform"}) or absent(tada_service_up{server="sandbox"})
+        for: 5m
+        annotations: {summary: "{{ $labels.server }} server: nobody knows which services run"}
+      - alert: DiskFillsUp
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|ramfs"} / node_filesystem_size_bytes < 0.2
+        for: 5m
+        annotations: {summary: "{{ $labels.mountpoint }} on the {{ $labels.server }} server has {{ $value | humanizePercentage }} left"}
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 5m
+        annotations: {summary: "The {{ $labels.server }} server has {{ $value | humanizePercentage }} of its memory left"}
+      - alert: BackupOld
+        expr: time() - tada_backup_success_seconds > 26 * 3600 or absent(tada_backup_success_seconds)
+        for: 15m
+        annotations: {summary: "There is no new backup"}
+      - alert: SandboxServerOpen
+        expr: tada_internet_open{server="sandbox"} == 1
+        for: 2h
+        annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over?"}
+      - alert: ClockWrong
+        # The sandbox server cannot ask for the time, except during maintenance.
+        expr: abs(node_time_seconds - timestamp(node_time_seconds)) > 30
+        for: 10m
+        annotations: {summary: "The clock of the {{ $labels.server }} server is wrong by {{ $value }} seconds"}
+      - alert: CertificateEnds
+        expr: tada_certificate_end_seconds - time() < 21 * 86400
+        annotations: {summary: "The certificates for Temporal end soon: docs/runbooks/change-temporal-certificates.md"}

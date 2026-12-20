@@ -126,7 +126,7 @@ In a cluster, these are the only connections between the services. Network polic
 - **With the real login, so in staging and prod,** `api` may also reach `dex:5556`, and `dex` goes outside to GitHub. The values files of these environments add that. There is no chart for `dex` yet, and kind has only the development login.
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
 - A pod that is not on the list, such as a sandbox, reaches nothing. Sandboxes as pods get their own rules in TASK-12.6.
-- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too, which has Docker and no network policies.
+- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
 
 ## All services
 
@@ -158,7 +158,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `temporal-ui` | built | 0 | Shows workflows to developers, and cannot change them | Certificate for Temporal | Plan 15 |
 | `forgejo` | built | 0 | Git for work in progress | Database | ADR-0010 |
 | `github-standin` | built | 0 | Second Forgejo that plays GitHub. Local only | Database | ADR-0013 |
-| `minio` | built | 0 | Object storage. Local only; Hetzner Object Storage elsewhere | – | ADR-0012 |
+| `minio` | built | 0 | Object storage, locally and on the pilot; Hetzner Object Storage elsewhere | – | ADR-0012 |
 | `otel-collector` | built | 0 | Receives telemetry and passes it on | None | Plan 11 |
 | `prometheus` | built | 0 | Metrics | None | ADR-0012 |
 | `loki` | built | 0 | Logs | None | ADR-0012 |

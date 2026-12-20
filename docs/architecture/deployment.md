@@ -7,9 +7,11 @@
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
+  people["People"]
   subgraph sandboxes["Sandbox server: no platform credentials"]
     sandbox["Sandbox<br/>gVisor"]
     forwarder["Forwarder"]
+    proxy["docker-proxy"]
   end
   subgraph platform["Platform server: holds all credentials"]
     modelgw["model-gateway"]
@@ -17,8 +19,9 @@ flowchart LR
     forgejo[("forgejo")]
     mirror["Package mirror"]
     services["tada's other services"]
-    data[("postgres")]
+    data[("postgres<br/>minio")]
   end
+  backup[("Backups<br/>Hetzner Object Storage")]
   outside["Model providers"]
   github["GitHub"]
   registries["Package registries"]
@@ -32,33 +35,41 @@ flowchart LR
   mirror --> registries
   services --> data
   services --> github
+  services -->|"SSH"| proxy
+  proxy -->|"starts"| sandbox
+  people -->|"VPN"| services
+  data -->|"every night"| backup
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class modelgw,agentgw,mirror,services,forwarder service
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  class people person
+  class modelgw,agentgw,mirror,services,forwarder,proxy service
   class forgejo,data store
-  class outside,github,registries external
+  class outside,github,registries,backup external
   class sandbox sandbox
-  class modelgw,agentgw,mirror,services,forwarder,forgejo,data,outside,github,registries,sandbox planned
+  class modelgw,agentgw,mirror,services,forwarder,proxy,forgejo,data,backup,outside,github,registries,sandbox,people planned
 ```
 
-- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2.
-- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. This connection is not drawn. The image of tada's services has neither `docker` nor `ssh` yet. `docker-proxy` should run on the sandbox server too, so that the key of the worker opens only its socket and not the whole daemon. Both are part of TASK-12.15.
-- **`dex` also connects to GitHub,** for the login of people. `api` and `dex` are reachable only through a VPN, never openly.
+**The servers are not ordered yet.** Their set-up is written and was rehearsed with two containers: [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as proposed in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
+
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
+- **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
+- **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.
+- **Metrics and logs of the sandbox server are fetched** by the platform server.
+- **`dex` also connects to GitHub,** for the login of people. 
 - **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
-- Backups of `postgres` go to Hetzner Object Storage.
+- Backups of `postgres`, `forgejo` and `minio` go to Hetzner Object Storage, in another project, encrypted on the server.
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
 - **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.
 - A sandbox has no DNS, no route to the internet and no route to another run.
 - The firewall of the platform server and Hetzner's Cloud Firewall still hold after an escape from a sandbox.
 
-- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. It has no network policies, so Temporal must not depend on the network alone.
-
-**Not decided yet:** how the platform server runs tada's services (ADR-0005).
+- **Temporal refuses every caller without a [certificate](../runbooks/change-temporal-certificates.md)**, also on this server. There are no network policies. Instead, every [allowed connection](services.md#allowed-connections) has a Docker network of its own.
 
 ## Local: compose and kind
 
@@ -100,17 +111,17 @@ flowchart TB
 | | Compose | kind | Pilot | Production |
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Planned, phase 1 | Later |
-| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
+| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `minio`, `forgejo`, `package-mirror` | As the pilot, without `minio` |
 | **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
-| **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates; networks to be decided | As kind |
+| **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates, and one Docker network for each allowed connection | As kind |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
 | **Login of people** | Development login; Dex with fixed users in the profile `auth` | Development login | Dex with GitHub | Dex with GitHub |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |
-| **Object storage** | `minio` | `minio` | Hetzner Object Storage or MinIO | Hetzner Object Storage |
-| **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana | The same, with Tempo when needed |
+| **Object storage** | `minio` | `minio` | `minio`; backups in Hetzner Object Storage | Hetzner Object Storage |
+| **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana, Alertmanager | The same, with Tempo when needed |
 
 In compose, `orchestrator-worker` can start sandboxes through `docker-proxy` and removes those that are left over, but no workflow starts one yet; tests do. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 
-Sources: [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0012](../adr/0012-mvp-infrastructure-cut-list-and-growth-path.md), [ADR-0013](../adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md), plan section [14](../../plans/01-platform-plan-v3.md#14-infrastructure-mvp-cut-list-and-growth-path).
+Sources: [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0012](../adr/0012-mvp-infrastructure-cut-list-and-growth-path.md), [ADR-0013](../adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md), [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md) (proposed), plan section [14](../../plans/01-platform-plan-v3.md#14-infrastructure-mvp-cut-list-and-growth-path).

@@ -204,6 +204,10 @@ func inTemplate(file, content string) []reference {
 	return refs
 }
 
+// ownImage is an image of tada on the servers of the pilot. It is in no
+// registry; start.sh there refuses everything but a digest (ADR-0020, ADR-0024).
+var ownImage = regexp.MustCompile(`^\$\{(TADA|WORKER|MIGRATIONS)_IMAGE:\?[^{}]*\}$`)
+
 // inYAML finds the values of every key named image or ending in Image.
 func inYAML(file, content string) ([]reference, error) {
 	var refs []reference
@@ -215,7 +219,7 @@ func inYAML(file, content string) ([]reference, error) {
 				// An alias repeats a value that is checked where it is defined. An
 				// empty value is set at install time.
 				isImage := key.Value == "image" || strings.HasSuffix(key.Value, "Image")
-				if isImage && value.Kind == yaml.ScalarNode && value.Value != "" {
+				if isImage && value.Kind == yaml.ScalarNode && value.Value != "" && !ownImage.MatchString(value.Value) {
 					refs = append(refs, reference{file, value.Line, value.Value})
 				}
 			}

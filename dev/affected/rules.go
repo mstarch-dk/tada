@@ -123,6 +123,14 @@ var checks = []check{
 		},
 	},
 	{
+		name: "pilot-test", run: []string{"pilot-test"},
+		// What its compose file shares with the local stack.
+		paths: []string{
+			"deploy/pilot/", "deploy/package-mirror/", "deploy/temporal-certs.sh", "deploy/helm/tada-deps/charts/postgres/files/",
+			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
+		},
+	},
+	{
 		name: "environment-test", run: []string{"environment-test"},
 		paths: []string{
 			"internal/environment/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",

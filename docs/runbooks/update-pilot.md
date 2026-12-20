@@ -1,0 +1,82 @@
+# Update the servers of the pilot
+
+For tada (Think, Architect, Develop, Assure): how the operator updates both servers. Once a week, after the [weekly round](../supply-chain.md#the-weekly-round), and at once when the scan finds something that is known to be exploited. It takes about half an hour, and runs must wait.
+
+All commands need `export PILOT_DIR=~/tada-pilot`.
+
+## Before
+
+- [ ] The change is merged, and `make check` passed.
+- [ ] **No run is active.** This must print nothing:
+
+```bash
+deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --format '{{.Names}}'"
+```
+
+- [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:
+
+```bash
+deploy/pilot/pilot ssh platform systemctl start tada-backup.service
+```
+
+## 1. Open the sandbox server
+
+Set `sandbox_maintenance = true` in `terraform.tfvars` and run `apply`, as in [set-up-pilot.md](set-up-pilot.md#3-look-at-the-plan). After two hours an alert reminds you to close it again.
+
+## 2. Debian, both servers
+
+First the sandbox server. When it works, the platform server:
+
+```bash
+deploy/pilot/pilot ssh sandbox "apt-get update -q && apt-get dist-upgrade -y && reboot"
+```
+
+```bash
+deploy/pilot/pilot ssh platform "apt-get update -q && apt-get dist-upgrade -y && reboot"
+```
+
+The services start by themselves. Docker and containerd do not change here, because their versions are held.
+
+## 3. Docker, gVisor, SOPS
+
+When [versions.env](../../deploy/pilot/common/versions.env) changed, which happens by hand and in a pull request:
+
+```bash
+deploy/pilot/pilot setup
+```
+
+| What | Where to find the version and checksum |
+| --- | --- |
+| Docker, containerd, compose | [The packages for Debian 13](https://download.docker.com/linux/debian/dists/trixie/pool/stable/amd64/). At least 7 days old. Debian checks them with Docker's key |
+| gVisor | [Releases](https://github.com/google/gvisor/releases), and `gvisor.tar.bz2.sha512` next to the file |
+| SOPS | [Releases](https://github.com/getsops/sops/releases), and the list of checksums there. Keep equal to `tools.mk` |
+
+## 4. tada and the adopted images
+
+```bash
+deploy/pilot/pilot deploy
+```
+
+Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private directory, under the commit.
+
+## 5. Close, and check
+
+- [ ] Remove `sandbox_maintenance`, `apply`.
+- [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed.
+- [ ] No alert is firing, and all services are green in Grafana.
+- [ ] Write the date and what was updated in your private directory.
+
+## When something is wrong
+
+- **tada does not start:** go back to the images from before. This works only if the new version had no migration of the database; otherwise [restore](restore-pilot.md) the backup of today.
+
+```bash
+deploy/pilot/pilot ssh platform "cp /etc/tada/images.env.old /etc/tada/images.env && tada-start"
+```
+
+```bash
+deploy/pilot/pilot ssh sandbox "cp /etc/tada/images.env.old /etc/tada/images.env && tada-start"
+```
+
+- **Docker or gVisor:** put the old version back in `versions.env` and run `setup`.
+- **A server does not come back after a reboot:** Hetzner Console → server → Console shows why; the rescue system opens its disk.

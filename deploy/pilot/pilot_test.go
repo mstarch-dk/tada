@@ -1,0 +1,179 @@
+// Package pilot_test checks the set-up of the pilot's servers without starting
+// anything. `make pilot-test` rehearses it with two containers.
+package pilot_test
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+)
+
+type service struct {
+	Image       string            `yaml:"image"`
+	Networks    []string          `yaml:"networks"`
+	NetworkMode string            `yaml:"network_mode"`
+	Privileged  bool              `yaml:"privileged"`
+	Ports       []string          `yaml:"ports"`
+	Volumes     []string          `yaml:"volumes"`
+	Environment map[string]string `yaml:"environment"`
+}
+
+type compose struct {
+	Services map[string]service `yaml:"services"`
+	Networks map[string]struct {
+		Internal bool              `yaml:"internal"`
+		Options  map[string]string `yaml:"driver_opts"`
+	} `yaml:"networks"`
+}
+
+func read(t *testing.T, file string) string {
+	t.Helper()
+	content, err := os.ReadFile(file)
+	require.NoError(t, err)
+	return string(content)
+}
+
+func load(t *testing.T, file string) compose {
+	t.Helper()
+	var c compose
+	require.NoError(t, yaml.Unmarshal([]byte(read(t, file)), &c))
+	require.NotEmpty(t, c.Services)
+	return c
+}
+
+// onlyHere are connections that the charts do not have: telemetry, the set-up
+// jobs, and Dex, which the values for staging add.
+var onlyHere = []string{
+	"api dex", "dex postgres",
+	"migrations postgres", "temporal-schema postgres",
+	"prometheus alertmanager", "grafana prometheus", "grafana loki", "alloy loki",
+}
+
+// notHere are connections of the charts that the pilot does not need.
+var notHere = []string{
+	"model-gateway minio",         // only for recordings
+	"postgres-databases postgres", // through a socket
+	"github-standin postgres",     // GitHub itself
+}
+
+// TestConnections: two services share a network only if one may call the other.
+func TestConnections(t *testing.T) {
+	var values struct {
+		Network struct {
+			Connections map[string]map[string]int `yaml:"connections"`
+		} `yaml:"network"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(read(t, "../helm/tada-deps/values.yaml")), &values))
+	want := slices.Clone(onlyHere)
+	for client, servers := range values.Network.Connections {
+		for server := range servers {
+			if connection := client + " " + server; !slices.Contains(notHere, connection) {
+				want = append(want, connection)
+			}
+		}
+	}
+
+	c := load(t, "platform/compose.yaml")
+	members := map[string][]string{}
+	for name, s := range c.Services {
+		require.True(t, s.NetworkMode == "none" || len(s.Networks) > 0, "%s is in the default network", name)
+		for _, network := range s.Networks {
+			members[network] = append(members[network], name)
+		}
+	}
+	var got []string
+	for network, names := range members {
+		if len(names) == 1 {
+			continue
+		}
+		require.Len(t, names, 2, "more than one connection in the network %s", network)
+		require.True(t, c.Networks[network].Internal, "%s is not internal", network)
+		if slices.Contains(want, names[1]+" "+names[0]) {
+			slices.Reverse(names)
+		}
+		got = append(got, names[0]+" "+names[1])
+	}
+	require.ElementsMatch(t, want, got)
+}
+
+// TestNetworksAreKnownToTheFirewall: a network that is not internal has a name
+// that firewall.nft can recognise.
+func TestNetworksAreKnownToTheFirewall(t *testing.T) {
+	firewall := read(t, "platform/firewall.nft")
+	for name, network := range load(t, "platform/compose.yaml").Networks {
+		if network.Internal {
+			continue
+		}
+		bridge := network.Options["com.docker.network.bridge.name"]
+		require.Equal(t, "t-"+name, bridge)
+		require.LessOrEqual(t, len(bridge), 15, "Linux has no longer names")
+		if !strings.HasPrefix(name, "in-") {
+			require.Contains(t, firewall, `"`+bridge+`"`)
+		}
+	}
+}
+
+// TestPorts: nothing is published on every address, and the sandbox server gets
+// exactly the three services of ADR-0005.
+func TestPorts(t *testing.T) {
+	var private []string
+	for name, s := range load(t, "platform/compose.yaml").Services {
+		for _, port := range s.Ports {
+			if rest, ok := strings.CutPrefix(port, "10.77.0.2:"); ok {
+				public, _, _ := strings.Cut(rest, ":")
+				private = append(private, name+" "+public)
+				continue
+			}
+			require.True(t, strings.HasPrefix(port, "10.78.0.1:"), "%s publishes %s", name, port)
+		}
+	}
+	require.ElementsMatch(t, []string{"model-gateway 8080", "forgejo 3000", "package-mirror 8082"}, private)
+}
+
+// TestNoContainerOwnsTheServer (T06)
+func TestNoContainerOwnsTheServer(t *testing.T) {
+	for _, file := range []string{"platform/compose.yaml", "sandbox/compose.yaml"} {
+		for name, s := range load(t, file).Services {
+			require.False(t, s.Privileged, name)
+			require.NotEqual(t, "host", s.NetworkMode, name)
+			if name != "docker-proxy" {
+				require.NotContains(t, fmt.Sprint(s.Volumes), "docker.sock", name)
+			}
+		}
+	}
+}
+
+// TestBothSidesOfDockerProxyAgree: the worker and the proxy repeat the same
+// configuration, and the proxy refuses what differs.
+func TestBothSidesOfDockerProxyAgree(t *testing.T) {
+	worker := load(t, "platform/compose.yaml").Services["orchestrator-worker"].Environment
+	proxy := load(t, "sandbox/compose.yaml").Services["docker-proxy"].Environment
+	for name, value := range proxy {
+		require.Equal(t, value, worker[name], name)
+	}
+	require.Equal(t, "runsc", proxy["SANDBOX_RUNTIME"])
+	require.NotContains(t, worker, "SANDBOX_ALLOW_WITHOUT_GVISOR")
+	require.NotContains(t, proxy, "SANDBOX_ALLOW_WITHOUT_GVISOR")
+}
+
+// TestRepeatedValues: addresses and versions that stand in two places.
+func TestRepeatedValues(t *testing.T) {
+	addresses := read(t, "common/addresses.env")
+	terraform := read(t, "terraform/main.tf")
+	for variable, local := range map[string]string{"PLATFORM_IP": "platform_ip", "SANDBOX_IP": "sandbox_ip"} {
+		here := regexp.MustCompile(variable + `=(\S+)`).FindStringSubmatch(addresses)
+		there := regexp.MustCompile(local + `\s*= "([^"]+)"`).FindStringSubmatch(terraform)
+		require.Len(t, here, 2)
+		require.Len(t, there, 2)
+		require.Equal(t, here[1], there[1])
+	}
+	sops := regexp.MustCompile(`SOPS_VERSION=(\S+)`).FindStringSubmatch(read(t, "common/versions.env"))
+	require.Len(t, sops, 2)
+	require.Regexp(t, `(?m)^SOPS_VERSION\s*:= v`+regexp.QuoteMeta(sops[1])+`$`, read(t, "../../tools.mk"))
+}

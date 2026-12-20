@@ -341,7 +341,10 @@ func goModule(kind, path, version string) dependency {
 	}
 }
 
-const toolsFile = "tools.mk"
+const (
+	toolsFile     = "tools.mk"
+	pilotVersions = "deploy/pilot/common/versions.env"
+)
 
 var toolPackage = regexp.MustCompile(`TOOL_PKG := (\S+?)(?:/cmd/\S+)?@\$\((\w+)_VERSION\)`)
 
@@ -397,6 +400,8 @@ func others() ([]dependency, error) {
 	for _, o := range []struct{ repository, file, pin, prefix, hint string }{
 		{"tilt-dev/tilt", toolsFile, `(?m)^TILT_VERSION\s*:= (\S+)$`, "", "with the checksums in tools.mk"},
 		{"cilium/cilium", "dev/kind/up.sh", `(?m)^CILIUM_VERSION=(\S+)$`, "v", "in dev/kind/up.sh"},
+		{"moby/moby", pilotVersions, `(?m)^DOCKER_VERSION=(\S+)$`, "docker-v", "docs/runbooks/update-pilot.md"},
+		{"google/gvisor", pilotVersions, `(?m)^GVISOR_RELEASE=(\S+)$`, "release-", "docs/runbooks/update-pilot.md"},
 	} {
 		content, err := os.ReadFile(o.file)
 		if err != nil {

@@ -1,0 +1,53 @@
+# Restore the pilot on an empty server
+
+For tada (Think, Architect, Develop, Assure): what the operator does when the platform server is lost or broken. The sandbox server has nothing to restore: create it again and run `pilot setup`.
+
+## What is in a backup
+
+Every night at 02:30 UTC, encrypted on the server, to object storage in another project of Hetzner. Kept: 14 daily, 8 weekly and 6 monthly ones.
+
+| In the backup | Not in it |
+| --- | --- |
+| All databases: tada, Temporal, Forgejo, Dex | The secrets: they are in `secrets.sops.yaml` |
+| Repositories and attachments of Forgejo | tada's images: built again from the commit |
+| Object storage: artifacts and recordings | Logs, metrics, cached packages |
+
+You can lose up to a day of work. The merged pull requests are on GitHub in any case.
+
+**You need three things,** and without one of them there is no restore: your private directory with `secrets.sops.yaml`, your `operator.age.key`, and the bucket.
+
+## Restore
+
+1. **Stop the old server if it still runs,** so that two platforms do not work with the same sandboxes and GitHub: `pilot ssh platform poweroff`.
+2. Create a new one. Protection must be off for that: `protect = false` in `terraform.tfvars`, `apply`, then `apply -replace=hcloud_server.platform`, and then protection on again. The sandbox server gets the keys of the new one, so set `sandbox_maintenance = true` too. Open `bootstrap_ssh_from` and `BOOTSTRAP_SSH_FROM` as in [set-up-pilot.md](set-up-pilot.md#5-set-them-up), and put the new address in `pilot.env`.
+3. Remove the line `tada-platform` from `known_hosts` in your private directory. Set the server up, and bring secrets and images, **without starting the services**. Check out the commit that ran before, so that the database fits:
+
+```bash
+export PILOT_DIR=~/tada-pilot && deploy/pilot/pilot setup && deploy/pilot/pilot secrets && TADA_NO_START=1 deploy/pilot/pilot deploy
+```
+
+4. Restore. It refuses a server that has data already:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform tada-restore
+```
+
+5. Give your VPN the new public key and address, which `setup` printed. Close the way in again as in the set-up, and remove `sandbox_maintenance = true`.
+6. Run `pilot proof`.
+
+It prints the time for each part. An older state: `tada-restore <id>`, with the id from `restic snapshots`.
+
+## Times
+
+| Date | Where | Data | From empty server to running services |
+| --- | --- | --- | --- |
+| 2026-12-20 | The rehearsal: containers on a workstation | Almost none | 2.5 minutes, with the images already there |
+| | The real servers | | **Not done yet** |
+
+## Try it twice a year
+
+A third server beside the pilot would work on the same GitHub and sandboxes as the real one, so try it with the platform server itself, when no run is active. The first time is before a real repository comes in.
+
+1. `pilot ssh platform tada-backup`
+2. `pilot ssh platform poweroff`, then make a snapshot of the server in Hetzner's console. It is your way back, and it has the server's age key, so every secret: delete it when you are done.
+3. Do the steps above from step 2, and add a line to the table.

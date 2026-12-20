@@ -1,0 +1,85 @@
+# Change a secret of the pilot
+
+For tada (Think, Architect, Develop, Assure): how the operator changes each secret on the two servers. All are in `secrets.sops.yaml` in your private directory, encrypted for two keys: yours and that of the platform server. The sandbox server has no secret of tada.
+
+## The normal way
+
+Open the file, change the value, and bring it to the server. Only services that use it restart:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot edit secrets
+```
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
+```
+
+For a password that you choose freely, take `openssl rand -hex 24`. **Commit the encrypted file** in your private repository, so that a restore finds the right one.
+
+`make pilot-test` changes two of them this way: the database password of tada and the password of Grafana.
+
+## What each one needs
+
+| Secret | Where a new one comes from | What else to do |
+| --- | --- | --- |
+| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step |
+| `postgres/superuser` | – | Never used: the superuser works only on the server itself, without a password |
+| `minio/*`, `dex_client` | Choose it | Nothing |
+| `grafana_admin` | Choose it | Nothing |
+| `github/*` | The OAuth app at GitHub: **Generate a new client secret** | Afterwards, delete the old one at GitHub |
+| `provider_keys/*` | The provider | Nothing restarts; new calls use the new key. Then delete the old one at the provider. An empty value removes a provider |
+| `alerts/*` | Your mail provider, your heartbeat service | Nothing |
+| `backup/s3_*` | Hetzner Console → Object Storage | Delete the old key there, then run a backup |
+| `backup/password` | – | **Not this way:** see below |
+| `forgejo/*` | See below | |
+| `run_token/*` | [change-run-token-key.md](change-run-token-key.md), with `run_token` in place of Secret and ConfigMap | The waiting times there hold here too |
+| `temporal_certificates/*` | See below | |
+
+A restart takes some seconds. `model-gateway` waits up to 5 minutes for calls that are under way.
+
+## Tokens of Forgejo
+
+Makes new tokens for `tada-bot` and `tada-run-admin`, writes them into the encrypted file and brings them to the server. Nothing is shown:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot forgejo-tokens
+```
+
+The old tokens still work. Remove them: the first command lists the names, the second removes one.
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d forgejo -c 'SELECT t.id, u.name, t.name FROM access_token t JOIN \"user\" u ON u.id = t.uid ORDER BY t.id'"
+```
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d forgejo -c 'DELETE FROM access_token WHERE id = <id>'"
+```
+
+## Certificates for Temporal
+
+They are valid for one year; an alert comes three weeks before the end. [change-temporal-certificates.md](change-temporal-certificates.md) says how to make them. The key of the CA is `temporal_ca_key` in `operator.sops.yaml`, and goes to no server. Put each file in its place under `temporal_certificates`.
+
+## The password of the backup
+
+The old backups are encrypted with it. So add the new one first, and change the file only afterwards. Both commands ask for what they need:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform -t "bash -c 'set -a; . /etc/tada/pilot.env; . /run/tada/env/backup.env; RESTIC_REPOSITORY=\$BACKUP_REPOSITORY restic key add'"
+```
+
+Put the same password in `secrets.sops.yaml`, bring it to the server, and remove the old one with `restic key list` and `restic key remove <id>` in the same way.
+
+## Keys that the servers made themselves
+
+| Key | How to change it |
+| --- | --- |
+| Of the server, for the secrets: `/etc/tada/age.key` | Delete it, `pilot setup`, `pilot secrets`. **If it was stolen, change every secret too:** whoever has it and an old copy of the file can read them |
+| SSH to the sandbox server: `/etc/tada/ssh/worker`, `logs` | Delete the file and its `.pub`, `pilot setup`, then `pilot secrets` |
+| VPN: `/etc/wireguard/private.key` | Delete it, `pilot setup`, and give every device the new public key |
+
+## Yours
+
+- **The key of a device for the VPN:** change its block in `vpn-peers.conf`, then `pilot setup`. Removing the block locks the device out at once.
+- **Your SSH key:** put the new one in `/root/.ssh/authorized_keys` of both servers, try it, remove the old one there and in `terraform.tfvars`. Terraform does not change running servers for this.
+- **`operator.age.key`:** make a new one, put its public half in `.sops.yaml` and run `sops updatekeys` for both files. Then change every secret if the old one was stolen.
+- **`HCLOUD_TOKEN`:** make a new one in the Console, `pilot edit operator`, delete the old one.

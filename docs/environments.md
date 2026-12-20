@@ -1,6 +1,6 @@
 # Configuration per environment
 
-What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml).
+What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml). **The two servers of the pilot** use neither: their settings are in [deploy/pilot/](../deploy/pilot/README.md), and their secrets in a [SOPS file](runbooks/change-pilot-secrets.md).
 
 What a test in one environment proves about another is in [dev-parity.md](dev-parity.md).
 
