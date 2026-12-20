@@ -342,3 +342,30 @@ func TestFailureIsNotRecorded(t *testing.T) {
 		require.Len(t, runs, want, name)
 	}
 }
+
+// TestFullRun replaces the two suites, because only the owner starts them.
+func TestFullRun(t *testing.T) {
+	w := newWorld(t)
+	makefile := func(kind string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(w.dir, "Makefile"), []byte("dev-e2e:\n\t@true\nkind-e2e:\n\t@"+kind+"\n"), 0o644))
+	}
+	count := func(name string) int {
+		t.Helper()
+		runs, err := w.records(name, "HEAD")
+		require.NoError(t, err)
+		return len(runs)
+	}
+	makefile("false")
+	require.ErrorContains(t, full(w.repository), "commit your changes first")
+	w.commit("a/1")
+	require.ErrorContains(t, full(w.repository), "kind-e2e")
+	require.Zero(t, count(fullRun), "a failed run")
+	makefile("true")
+	w.commit("a/1")
+	require.NoError(t, full(w.repository))
+	for _, name := range []string{fullRun, "dev-e2e", "kind-e2e", "protected paths on kind"} {
+		require.Equal(t, 1, count(name), name)
+	}
+	require.Zero(t, count("scan"), "a full run does not scan")
+}
