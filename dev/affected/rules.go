@@ -151,8 +151,10 @@ var checks = []check{
 	},
 	{
 		name: "pilot-test", run: []string{"pilot-test"},
-		// What its compose file shares with the local stack.
+		// What its compose file shares with the local stack, the image that it
+		// deploys, and how the worker reaches Docker on another server.
 		paths: []string{
+			"deploy/Dockerfile", "deploy/release-check.sh", "cmd/orchestrator-worker/provider.go",
 			"deploy/pilot/", "deploy/package-mirror/", "deploy/temporal-certs.sh", "deploy/helm/tada-deps/charts/postgres/files/",
 			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
 		},
