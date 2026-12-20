@@ -33,6 +33,7 @@ var ports = []port{
 	{5556, "auth", "Dex"},
 
 	{5557, "github-login-test", "Dex with GitHub"},
+	{8086, "github-login-test", "api"},
 
 	{8084, "sample", "sample service"},
 

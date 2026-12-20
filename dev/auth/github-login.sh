@@ -30,7 +30,7 @@ AUTH=oidc OIDC_ISSUER=http://localhost:5557/dex OIDC_URL=http://localhost:5557/d
   OIDC_CLIENT_ID=tada OIDC_CLIENT_SECRET=tada-dev FIRST_ADMIN=github:$(setting GITHUB_USER_ID) \
   LISTEN=127.0.0.1:8086 TEMPORAL_ADDRESS=localhost:1 "$dir/api" 2>"$dir/api.log" &
 api=$!
-export TADA_API=http://127.0.0.1:8086 XDG_CONFIG_HOME=$dir # not your own sessions
+export TADA_API=http://127.0.0.1:8086 XDG_CONFIG_HOME=$dir/home # not your own sessions
 for url in "$TADA_API/healthz" http://localhost:5557/dex/healthz; do
   curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors "$url" ||
     { cat "$dir/api.log"; docker logs "$dex"; exit 1; } >&2
