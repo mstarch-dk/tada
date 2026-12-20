@@ -3,11 +3,11 @@ id: TASK-9
 title: >-
   Login through Dex, roles in tada, and a development login that releases cannot
   contain
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-20T11:55:00Z'
+updated_date: '2026-12-20T12:06:00Z'
 labels:
   - phase-1
   - security
@@ -30,7 +30,7 @@ From the first real run, it must be clear who started and who approved it. Today
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A person logs in with GitHub through Dex on the command line, tried with the real GitHub
+- [x] #1 A person logs in with GitHub through Dex on the command line, tried with the real GitHub
 - [x] #2 A GitHub account without a role in tada is refused, and removing a role takes effect at the next request
 - [x] #3 Each role can do what ADR-0019 lists and nothing more, shown by a test per role
 - [x] #4 Sessions end after 12 hours or 1 hour without use, and an approval needs a login that is less than 1 hour old
@@ -61,4 +61,16 @@ Evidence, 2026-12-20. make dev-e2e passed on 7031c12 and make kind-e2e on the co
 #1 is open: the owner has to log in with make github-login-test.
 
 For later tasks: TASK-12.10 checks that a run has not ended before it changes its status, and ends the sandbox of a run that stop-all-runs stopped; no run has a sandbox yet. Whoever lets a person steer or take over a run writes the event auth.RunSteered or auth.RunTakenOver. TASK-12.12 calls auth.Decide in its transaction. A new RPC needs a line in rules in internal/auth/check.go. A stream is checked only when it starts (TASK-12.13). TASK-12.15 deploys Dex and runs make release-check on the image.
+
+#1 The owner logged in with their GitHub account through make github-login-test on 2026-12-20, as they reported.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+People log in with GitHub through Dex on the command line, and roles in tada decide what each may do. api checks a session and a role before every RPC and refuses an RPC without a rule. Sessions end after 12 hours or 1 hour without use; an approval needs a login less than 1 hour old and is marked when the approver started or steered the run. The development login exists only in builds with the tag devauth, and make release-check rejects an image that has it. orchestrator-worker stop-all-runs stops all runs without a login.
+
+Verified with make test generate-check lint helm-lint supply-chain-due, auth-test, migrations-test, scan, dev-e2e and kind-e2e, and a login with the real GitHub by the owner.
+
+Left for others: how Dex is deployed (TASK-12.15), the sandboxes of stopped runs (TASK-12.10, TASK-12.14), and the browser session with the UI in phase 2.
+<!-- SECTION:FINAL_SUMMARY:END -->
