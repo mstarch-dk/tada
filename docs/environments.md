@@ -19,6 +19,8 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `image` (chart `tada`) | built by air from the source | built and pushed by `make kind-app` | to be decided | to be decided |
 | `modelGateway.providerKeysSecret` | `TADA_PROVIDER_KEYS`, a directory; none by default | Secret `model-provider-keys`; none by default | the Secret, with keys of this environment | as staging |
 | `modelGateway.runTokenKeysConfigMap` | `dev/.run-token/public.pem` | made from the same file by `make kind-app` | ConfigMap with the public key of `orchestrator-worker` | as staging |
+| `runTokens.signingKeySecret` | `dev/.run-token/private.pem` | made from the same file by `make kind-app` | Secret with the private key of `orchestrator-worker`; [how to change it](runbooks/change-run-token-key.md) | as staging |
+| `forgejo.runAdminTokenSecret` | `dev/.env.forgejo`, from the seed | made from the seed by `make kind-app` | Secret with the token of `tada-run-admin`, see below | as staging |
 | `modelGateway.modes` | all four | all four | `live`, the default | `live`, the default |
 | `modelGateway.fakeScriptsConfigMap` | `dev/fakes/model` | made from the same directory by `make kind-app` | not used | not used |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
@@ -31,8 +33,20 @@ Kind's local disk does not enforce the volume sizes.
 - **New databases.** Compose creates databases only on an empty volume. In a cluster, every install creates what is missing.
 - **Telemetry.** Only compose has it, as the `obs` profile.
 
+## The administrator for the users of runs
+
+`orchestrator-worker` makes a Forgejo user for each run ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md#runs)). It needs the token of an administrator, and never a password. Locally the seed makes it. Elsewhere, a person runs this in the container of Forgejo and puts the token in the Secret; nobody needs the password that the first command prints:
+
+```bash
+forgejo admin user create --admin --username tada-run-admin --email tada-run-admin@example.com --random-password --must-change-password=false
+```
+
+```bash
+forgejo admin user generate-access-token --username tada-run-admin --token-name tada --scopes write:admin,write:repository --raw
+```
+
 ## To decide before staging
 
 - The role `tada` is a superuser of Postgres in every environment, because the first migration creates the extension `vector`, which only a superuser may do. A hosted environment should create the extension separately and give tada an ordinary role.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
-- Who creates the Secret `forgejo-bot` and runs the migrations. In kind, `make kind-app` does both from the host.
+- Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations. In kind, `make kind-app` does both from the host.

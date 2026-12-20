@@ -22,14 +22,19 @@ SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localh
 GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
   GOOSE_DBSTRING="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
 
-# The token goes through a file descriptor, where other processes cannot see it.
-kubectl --namespace "$DEPS_NAMESPACE" create secret generic forgejo-bot --dry-run=client --output yaml \
-  --from-file=token=<(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n') |
-  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
-# Pods read the token only when they start, so a new token must give a new pod.
-token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot --output jsonpath='{.metadata.resourceVersion}')
-
 dev/run-token-keys.sh
+# secret <name> <key> <file>
+secret() {
+  kubectl --namespace "$DEPS_NAMESPACE" create secret generic "$1" --dry-run=client --output yaml --from-file="$2=$3" |
+    kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+}
+# Tokens go through a file descriptor, where other processes cannot see them.
+secret forgejo-bot token <(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
+secret forgejo-run-admin token <(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
+secret run-token-signing-key private.pem dev/.run-token/private.pem
+# Pods read the tokens only when they start, so a new token must give a new pod.
+token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin \
+  --output jsonpath='{.items[*].metadata.resourceVersion}')
 kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=client --output yaml \
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null

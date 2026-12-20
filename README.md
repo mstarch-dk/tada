@@ -67,6 +67,7 @@ make generate-check lint helm-lint supply-chain-due
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, or a rule of the schema is missing. Only needed when `db/` changed |
+| `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Only needed when `internal/runcreds/`, `internal/runtoken/`, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Only needed when `internal/stagingsync/`, the procedure, `dev/seed/` or the version of Forgejo changed. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Only needed when `internal/sandbox/` or `internal/forwarder/` changed; run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |

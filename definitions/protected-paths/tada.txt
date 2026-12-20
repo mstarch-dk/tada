@@ -11,6 +11,9 @@
 /internal/modelgateway
 /internal/runtoken
 
+# What ends the credentials of a run, and opens its branch on staging
+/internal/runcreds
+
 # What keeps hostile code in its sandbox, and its only way out
 /cmd/forwarder
 /internal/forwarder

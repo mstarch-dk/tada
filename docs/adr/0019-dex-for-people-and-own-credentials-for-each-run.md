@@ -105,6 +105,15 @@ So:
 
 A run that waits for a person has no sandbox. Its credentials end too, and it gets new ones when it goes on.
 
+*Note 2026-12-20, TASK-10: built in `internal/runcreds`, and tried on 15.0.14 with `make credentials-test`. What differs from the text above, or was still to be shown:*
+
+- *Blocking alone does **not** end a push that is under way: it arrived. Taking the access to the repository away first does, so the end of a run does that, then blocks.*
+- *The check runs every 30 seconds in `orchestrator-worker`, and at its start. It finds the users in Forgejo itself. It also deletes a blocked user whose run is no longer in the database.*
+- *The users are called `run-<id>-<number>`. After a wait, a run gets a new user and not the old one: without the password nobody can delete its token, which would work again after unblocking.*
+- *Blocking works with the administrator's token. 100 users were made and blocked in a row without an error, about one per second.*
+- *The administrator is a user of its own, `tada-run-admin`, and its token has only the scopes `write:admin` and `write:repository`. It is not in the rule `**`, so `tada-bot` makes the branch. The scopes still let it change every user and rule.*
+- *The user of a run can open a pull request and fork its repository, because a collaborator can. It cannot merge, and tada must not take a pull request for its own because it exists.*
+
 *Note 2026-12-20, TASK-2: the package mirror gets no run token. The network decides which run reaches it ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).*
 
 **The sandbox never gets** a token of Dex, a session, the signing key or the credentials of `tada-bot`. Whatever it gets counts as known to the agent.

@@ -128,7 +128,7 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 
 | | Staging | Stands in for GitHub |
 | --- | --- | --- |
-| Users | `tada-admin`, `tada-bot` for tada's services, and `tada-agent` for agents | `tada-admin` and `tada-bot` |
+| Users | `tada-admin`, `tada-bot` for tada's services, `tada-agent` for agents, and `tada-run-admin`, which makes the users of runs | `tada-admin` and `tada-bot` |
 | Organisation | `acme`; the other users can write to its repositories but not administer them | same |
 | Repositories, private | the [fixtures](../dev/fixtures/README.md) with all branches | the fixtures with only `main` |
 | Branches | only the bot and the admin push, only the bot merges; an agent needs a rule for its branch | `main`: no direct push; a pull request needs the approval of the admin, and the bot cannot merge one that changes a [protected path](adr/0016-protected-paths-and-dogfooding-rules.md) |

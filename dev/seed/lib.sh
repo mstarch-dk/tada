@@ -10,6 +10,9 @@ ADMIN_PASSWORD=tada-admin # local development only, like the logins in compose.y
 BOT=tada-bot # tada's own services
 # Agents in a sandbox. Only on staging, because they never reach GitHub.
 AGENT=tada-agent
+# Makes and ends the users of runs (internal/runcreds). An administrator, so that
+# only orchestrator-worker has its token. Only on staging, like the runs.
+RUN_ADMIN=tada-run-admin
 TOKEN_NAME=tada-seed
 # dev/kind/app.sh sets these to seed the cluster instead of compose.
 ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}

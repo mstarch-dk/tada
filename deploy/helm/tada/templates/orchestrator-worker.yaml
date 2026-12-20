@@ -36,8 +36,17 @@ spec:
             - {name: FORGEJO_URL, value: {{ .Values.forgejo.url | quote }}}
             - name: FORGEJO_TOKEN
               valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}
+            - name: FORGEJO_RUN_ADMIN_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.runAdminTokenSecret }}, key: token}}
+            - {name: RUN_TOKEN_SIGNING_KEY, value: /run/run-token-signing-key/private.pem}
+          # A file and not a variable: it follows a change without a restart.
+          volumeMounts:
+            - {name: signing-key, mountPath: /run/run-token-signing-key, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             runAsNonRoot: true
             capabilities: {drop: [ALL]}
+      volumes:
+        - name: signing-key
+          secret: {secretName: {{ .Values.runTokens.signingKeySecret }}}
