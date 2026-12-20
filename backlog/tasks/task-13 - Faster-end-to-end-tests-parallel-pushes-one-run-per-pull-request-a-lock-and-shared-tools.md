@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-20T10:36:00Z'
-updated_date: '2026-12-20T10:42:00Z'
+updated_date: '2026-12-20T11:08:00Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -50,10 +50,12 @@ On 2026-12-20 the two end-to-end suites took 2 min 46 s together on a warm stack
 #3: make kind-deps waited for a lock held from another directory and went on by itself. A killed holder leaves no lock, and the exit status of the command is kept.
 #4: make in a worktree resolves to the .tools of the main checkout, in a separate clone to its own.
 Both suites ran on 9fa6f7e. The first kind-e2e failed with 401 from model-gateway, because each worktree has its own key for run tokens and a running pod sees a new key only after up to a minute. This exists on main too; it passed when repeated after the key had arrived.
+
+2026-12-20, the owner also asked to fix the 401: make kind-app now gives model-gateway a new pod when its key or the fake scripts change. On ab0ee3f, kind-e2e passed right after a new key, after another worktree had deployed its own image and key, and after the first key came back. One of these runs waited for that other worktree on the lock and went on by itself.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The protected-path checks push from 8 clones at the same time, with a count that every path was tried. Targets that change the compose stack or the kind cluster take a lock and wait for other worktrees. Worktrees share the pinned tools of the main checkout. CLAUDE.md and the README ask for one run of the suites, on the final commit with main merged in. No check was removed. Known risk, not solved here: kind-e2e can fail with 401 right after another worktree used the cluster with the same image.
+The protected-path checks push from 8 clones at the same time, with a count that every path was tried. Targets that change the compose stack or the kind cluster take a lock and wait for other worktrees. Worktrees share the pinned tools of the main checkout. CLAUDE.md and the README ask for one run of the suites, on the final commit with main merged in. In kind, model-gateway gets a new pod when its key changes, so kind-e2e no longer fails with 401 after another worktree used the cluster. No check was removed.
 <!-- SECTION:FINAL_SUMMARY:END -->
