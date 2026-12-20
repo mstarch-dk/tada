@@ -17,7 +17,9 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 ALLOWED='
 api:temporal:7233 api:postgres:5432
 orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000
+orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
 model-gateway:postgres:5432 model-gateway:minio:9000 model-gateway:external:443
+package-mirror:external:443
 temporal:postgres:5432
 temporal-ui:temporal:7233
 temporal-namespace:temporal:7233

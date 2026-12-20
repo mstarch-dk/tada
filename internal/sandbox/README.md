@@ -6,9 +6,10 @@ Gives each run of tada (Think, Architect, Develop, Assure) a place of its own, w
 | --- | --- |
 | `sandbox` | The interface `Provider`, what a sandbox can ask for, and `Sweep`, which cleans up |
 | `sandbox/docker` | The provider for Docker, on this machine or over SSH |
-| `sandbox/sandboxtest` | The contract test that every provider must pass. It names nothing of Docker, so the provider for Kubernetes (TASK-12.6) runs it too |
+| `sandbox/kubernetes` | The provider for a cluster: one pod per sandbox. The pilot does not use it |
+| `sandbox/sandboxtest` | The contract test that every provider must pass. It names nothing of Docker or Kubernetes |
 
-[internal/agentrun](../agentrun/README.md) uses it for agents. `orchestrator-worker` calls `Sweep` every minute, and reaches Docker through [`docker-proxy`](../dockerproxy/README.md).
+[internal/agentrun](../agentrun/README.md) uses it for agents. `orchestrator-worker` calls `Sweep` every minute. `SANDBOX_PROVIDER` chooses its provider: `docker`, through [`docker-proxy`](../dockerproxy/README.md), or `kubernetes`.
 
 ## How the Docker provider isolates
 
@@ -27,6 +28,31 @@ Each sandbox has an isolated network of its own. A second container in it, the [
 | A sandbox is used twice | `Create` with an id that exists fails, also when that sandbox has ended |
 | Something is left after a crash | `Sweep`, see below |
 
+## How the Kubernetes provider isolates
+
+A sandbox is one pod, in a namespace that holds nothing else. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) makes the namespace and everything that keeps a pod in. The worker can only create, read and delete pods there, and run commands in them. It has no right in the namespaces of tada's own services.
+
+| Must not happen | What prevents it |
+| --- | --- |
+| A sandbox reaches the internet, DNS, the metadata address, a node, the Kubernetes API or another run | A network policy that denies everything in both directions, enforced by Cilium |
+| A run chooses another destination | One policy for each permitted service, in the chart. A run only gets its label. The worker looks up the address and writes it to `/etc/hosts` |
+| A worker that was taken over starts a pod that isolates nothing | The API refuses it: the Pod Security level `restricted`, and an admission policy for the runtime, the limits, the volumes and the user namespace |
+| A run starts without gVisor | There is no default runtime class. With `RequireGVisor`, each pod looks at its kernel before anything else runs |
+| Code gets more rights | As with Docker, and also a user namespace of its own. No token for the API |
+| One run uses up the machine | Limits on CPU, memory and every writable directory in the pod spec. The limit on processes comes from `sandbox-launcher` |
+| Something is left after a crash | One object for each sandbox, so nothing is left in part. `Sweep`, and Kubernetes itself ends a pod after its lifetime |
+
+**`sandbox-launcher`** does what a pod spec cannot say. An init container puts it into the pod. It sets the limit on processes, gives each writable directory to its user, refuses volumes that an image declares, and checks that the node applies the size limits. It runs before the command of the sandbox, with the same rights.
+
+What differs from Docker, for the same contract:
+
+- **Sidecars share the network of the sandbox.** They answer on `127.0.0.1`, so two of them cannot use the same port, and they reach the same services as the sandbox.
+- **No forwarder.** A service has the port that it has in the cluster: `model-gateway` is on 8080 and not on 8081. So the worker takes the ports from the configuration of its provider.
+- **The limit on processes counts those of one user in the pod.** A sidecar with the same user counts too.
+- **At the limit on processes, only the process that asks for more fails.** So `State` never says "too many processes".
+- **The log of a sandbox and `/dev/termination-log` are on the disk of the node.** The kubelet ends a pod that logs more than 64 MB, but looks only every few seconds. The other file can grow to the size of the largest writable directory.
+- **A pod can wait for a node.** `Create` gives up after 5 minutes.
+
 ## What a caller must know
 
 - **Files count as memory.** Writable directories are kept in memory, because that is the only limit on disk space that works on every file system of the host. The limit on memory is raised by their sizes, so one run can use `Memory` plus all `Writable`. Plan the server for that sum.
@@ -35,7 +61,7 @@ Each sandbox has an isolated network of its own. A second container in it, the [
 - **At the limit on processes or memory, gVisor ends the whole sandbox.** `State` then says why, and the files are lost. With runc, only the process that asks for more fails.
 - **A host that is out of inotify instances hides the limit on memory.** The limit still holds, but Docker does not notice it, so `State` says "exited" instead of "out of memory". The log of containerd then has `failed to watch oom events ... too many open files`. Every container uses an instance, and the default of 128 per user is little for a machine with a kind cluster: raise `fs.inotify.max_user_instances`.
 - **`Sweep` is the only clean-up after a crash.** The worker calls it when it starts and every minute, with the runs that are active. Until then, a sandbox that was left behind keeps using CPU, but its forwarder ends with its lifetime, and with it every way out.
-- **Two environments on one daemon need different namespaces,** or one removes the sandboxes of the other.
+- **Two environments on one daemon or cluster need different namespaces,** or one removes the sandboxes of the other.
 - **What comes out of `Exec` is untrusted** and can be endless. Give it a writer with a limit.
 - **The `docker` command must be installed** where the worker runs, and `ssh` for another machine. The image of tada's services has neither yet.
 
@@ -64,10 +90,11 @@ Measured on 2026-12-20 in WSL2, with another Docker daemon in a container on the
 ## Tests
 
 ```bash
+make kind-sandbox-test                   # the provider for Kubernetes, about 6 minutes; needs the cluster
 make sandbox-test                        # about 3 minutes
 SANDBOX_RUNTIME=runsc make sandbox-test  # with gVisor
 SSH=1 make sandbox-test                  # with another Docker daemon, over SSH
 SANDBOX_PROXY=1 make sandbox-test        # through docker-proxy, as in the local stack
 ```
 
-They use containers of their own and do not touch the local stack. `make dev-e2e` repeats the part about the network with the real services of compose. What they do not prove is in [dev-parity.md](../../docs/dev-parity.md).
+They use containers, or namespaces, of their own and do not touch the local stack. `make dev-e2e` and `make kind-e2e` repeat the part about the network with the real services. What they do not prove is in [dev-parity.md](../../docs/dev-parity.md).

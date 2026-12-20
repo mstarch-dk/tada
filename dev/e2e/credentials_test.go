@@ -109,7 +109,7 @@ func TestCredentialsEnd(t *testing.T) {
 func searchSandbox(t *testing.T, c runcreds.Credentials) {
 	network := os.Getenv("SANDBOX_NETWORK")
 	if network == "" {
-		t.Skip("no Docker sandboxes here") // the cluster follows with TASK-12.6
+		t.Skip("only with Docker: what is in a sandbox does not depend on the provider")
 	}
 	p, err := docker.New(t.Context(), docker.Config{
 		Namespace: fmt.Sprintf("e2e-credentials-%d", os.Getpid()), Runtime: "runc", Image: env(t, "SANDBOX_IMAGE"), Network: network,

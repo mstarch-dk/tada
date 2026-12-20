@@ -7,7 +7,7 @@ Local development environment (plan v3 section 15):
 - `affected/`: the tool behind `make check`, `make check-plan` and `make e2e-full`. `rules.go` says which files each slow check depends on; add a rule there with every new service, slow test or directory.
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
-- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
+- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
 - `live/`: development images that restart a Go service after an edit, with air in compose and with Tilt in kind; see [Hot reload](../docs/dev-setup.md#hot-reload) and [Live update in the cluster](../docs/dev-setup.md#live-update-in-the-cluster).
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).

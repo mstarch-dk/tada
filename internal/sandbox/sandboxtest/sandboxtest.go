@@ -1,6 +1,6 @@
 // Package sandboxtest is the contract of sandbox.Provider: every provider must
-// pass Run, with Docker as with Kubernetes (TASK-12.6). It names nothing of
-// either; what differs is in Target.
+// pass Run, with Docker as with Kubernetes. It names nothing of either; what
+// differs is in Target.
 package sandboxtest
 
 import (
@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -40,6 +41,10 @@ type Target struct {
 	// Blocked has shell commands that must fail in a sandbox. The caller has
 	// shown that each succeeds outside, or the failure would prove nothing.
 	Blocked map[string]string
+
+	// Lose removes a running sandbox behind the back of the provider, as a
+	// failure of its machine does.
+	Lose func(t *testing.T, id string)
 }
 
 // crashing is a variable that is set for the copy of the test that plays a
@@ -61,6 +66,7 @@ func Run(t *testing.T, target Target) {
 	t.Run("NeverTwice", func(t *testing.T) { neverTwice(t, p, target) })
 	t.Run("Sidecar", func(t *testing.T) { sidecar(t, p, target) })
 	t.Run("Limits", func(t *testing.T) { limits(t, p, target) })
+	t.Run("Lost", func(t *testing.T) { lost(t, p, target) })
 	t.Run("Crash", func(t *testing.T) { afterCrash(t, p, target) })
 	all, err := p.List(t.Context())
 	require.NoError(t, err)
@@ -220,6 +226,13 @@ func execute(t *testing.T, p sandbox.Provider, target Target) {
 	require.Equal(t, 3, code)
 	require.Equal(t, "input\na \"b\" $c #d=e /bin:/usr/bin:/extra\n", stdout.String())
 	require.Equal(t, "problem\n", stderr.String())
+
+	// A command that ends without reading its input.
+	patient, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	code, err = p.Exec(patient, id, sandbox.Command{Args: []string{"sh", "-c", "exit 4"}, Stdin: strings.NewReader(strings.Repeat("unread\n", 1<<19))})
+	require.NoError(t, err)
+	require.Equal(t, 4, code)
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
@@ -384,6 +397,36 @@ func limits(t *testing.T, p sandbox.Provider, target Target) {
 		}
 		require.NoError(t, p.Remove(t.Context(), bomb))
 	})
+}
+
+// lost: a sandbox that disappears ends what runs in it with an error that says
+// so, and a new attempt, which has a new id, works. The caller decides about
+// that attempt (internal/agentrun).
+func lost(t *testing.T, p sandbox.Provider, target Target) {
+	id := create(t, p, target.spec())
+	result := make(chan error, 1)
+	go func() {
+		_, err := p.Exec(t.Context(), id, sandbox.Command{Args: []string{"sleep", "300"}})
+		result <- err
+	}()
+	time.Sleep(2 * time.Second) // it waits for its command now
+	target.Lose(t, id)
+	select {
+	case err := <-result:
+		if !errors.Is(err, sandbox.ErrStopped) {
+			require.ErrorIs(t, err, sandbox.ErrNotFound)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("Exec still waits for a sandbox that is gone")
+	}
+	require.Eventually(t, func() bool {
+		_, err := p.State(t.Context(), id)
+		return errors.Is(err, sandbox.ErrNotFound)
+	}, 30*time.Second, 200*time.Millisecond)
+	_, err := p.Exec(t.Context(), id, sandbox.Command{Args: []string{"true"}})
+	require.ErrorIs(t, err, sandbox.ErrNotFound)
+	require.NoError(t, p.Remove(t.Context(), id))
+	output(t, p, create(t, p, target.spec()), "true")
 }
 
 // afterCrash kills a worker while it creates a sandbox, at different moments,

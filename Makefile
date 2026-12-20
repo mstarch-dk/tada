@@ -12,7 +12,7 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -117,6 +117,9 @@ kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can r
 
 kind-test: $(KIND) $(KUBECTL) ## Check that the cluster enforces an egress NetworkPolicy
 	@$(KIND_ENV) dev/kind/netpol-test.sh
+
+kind-sandbox-test: $(KIND) $(HELM) $(KUBECTL) ## Test the Kubernetes sandboxes in the cluster, in throwaway namespaces
+	@$(KIND_ENV) GO="$(GO)" dev/kind/sandbox-test.sh $(if $(RUN),-run "$(RUN)")
 
 kind-deps: $(KIND) $(HELM) $(KUBECTL) ## Install the backing services in the cluster and wait until they are ready
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/deps.sh

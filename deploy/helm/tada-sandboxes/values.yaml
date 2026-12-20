@@ -1,0 +1,26 @@
+# Install it in the namespace of tada's services. It makes another one for the
+# sandboxes, which holds nothing else.
+
+# Empty: the namespace of the release with -sandboxes behind it.
+namespace: ""
+
+# The runtime of every sandbox, as containerd on the nodes calls it: runsc for
+# gVisor. Required, so that nobody gets weaker isolation without writing it down.
+handler: ""
+
+# The nodes for sandboxes; they run nothing else. Empty: every node.
+nodeSelector: {tada/pool: sandbox}
+tolerations:
+  - {key: tada/pool, operator: Equal, value: sandbox, effect: NoSchedule}
+
+# The service account that makes sandboxes, and the app label of its pods. It
+# gets no right in any other namespace.
+worker: orchestrator-worker
+
+# What sandboxes may reach, each only if its run asks for it: the app label and
+# the port of the pods in the namespace of the release. The same names must be
+# in SANDBOX_SERVICES of the worker.
+services:
+  model-gateway: 8080
+  forgejo: 3000
+  package-mirror: 8080

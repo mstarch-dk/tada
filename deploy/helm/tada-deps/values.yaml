@@ -21,9 +21,11 @@ network:
     postgres-databases: {postgres: 5432}
     forgejo: {postgres: 5432}
     github-standin: {postgres: 5432}
+    package-mirror: {}
   # Who may open HTTPS connections to public addresses.
   outside:
     model-gateway: true # the providers
+    package-mirror: true # the registries
 
 postgres:
   enabled: true

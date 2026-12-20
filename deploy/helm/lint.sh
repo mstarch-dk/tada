@@ -11,12 +11,12 @@ own_image=(--set "image=tada@sha256:$(printf '0%.0s' {1..64})") # set at install
 
 find . -name Chart.yaml | sort | while read -r chart; do
   chart=$(dirname "$chart")
-  "$HELM" lint --strict --quiet "$chart" "${own_image[@]}"
+  "$HELM" lint --strict --quiet "$chart" "${own_image[@]}" --set handler=runsc
   echo "ok    $chart"
 done
 
 for values in values-*.yaml; do
-  for chart in tada-deps tada; do
+  for chart in tada-deps tada tada-sandboxes; do
     "$HELM" lint --strict --quiet "$chart" --values "$values" "${own_image[@]}"
     "$HELM" template "$chart" "$chart" --values "$values" "${own_image[@]}" >/dev/null
     echo "ok    $chart with $values"
@@ -51,3 +51,15 @@ if "$HELM" template tada tada --values values-staging.yaml "${own_image[@]}" --s
   exit 1
 fi
 echo "ok    staging and prod log people in through Dex"
+
+for environment in staging prod; do
+  worker=$("$HELM" template tada tada --values "values-$environment.yaml" "${own_image[@]}" --show-only templates/orchestrator-worker.yaml)
+  class=$("$HELM" template sandboxes tada-sandboxes --namespace tada --values "values-$environment.yaml")
+  grep -qF '{name: SANDBOX_ALLOW_WITHOUT_GVISOR, value: "false"}' <<<"$worker" && grep -qx 'handler: runsc' <<<"$class" ||
+    { echo "values-$environment.yaml has sandboxes without gVisor" >&2; exit 1; }
+done
+if "$HELM" template sandboxes tada-sandboxes >/dev/null 2>&1; then
+  echo "the chart tada-sandboxes accepts an empty handler" >&2
+  exit 1
+fi
+echo "ok    sandboxes in staging and prod need gVisor"

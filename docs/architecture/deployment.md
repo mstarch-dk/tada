@@ -83,7 +83,7 @@ flowchart TB
   cproxy --> cbox
   capp -.-> cobs
   kapp --> kdeps
-  kapp -.-> kbox
+  kapp --> kbox
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a

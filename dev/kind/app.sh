@@ -40,6 +40,13 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
 
 kubectl --namespace "$DEPS_NAMESPACE" create configmap fake-scripts --dry-run=client --output yaml --from-file=dev/fakes/model |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+# The mirror of compose, with the DNS server of the cluster.
+resolver=kube-dns.kube-system.svc.cluster.local
+kubectl --namespace "$DEPS_NAMESPACE" create configmap package-mirror --dry-run=client --output yaml \
+  --from-file=nginx.conf=<(sed "s/resolver 127\.0\.0\.11 /resolver $resolver /" deploy/package-mirror/nginx.conf) \
+  --from-file=deploy/package-mirror/go-hosts.conf |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+mirror_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap package-mirror --output jsonpath='{.metadata.resourceVersion}')
 # A running pod sees a changed ConfigMap only after up to a minute, and every
 # worktree has its own key, so a change must give a new pod.
 config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-keys fake-scripts \
@@ -55,10 +62,16 @@ docker push --quiet "$repository:kind" >/dev/null
 image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' tada:kind |
   grep -m 1 "^$repository@sha256:") || die "the registry gave no digest for $repository"
 
+# The namespace of the sandboxes, with the rights of the worker there.
+"$HELM" upgrade --install tada-sandboxes deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
+  --set "namespace=$DEPS_NAMESPACE-sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
+
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set-string "forgejo.tokenVersion=$token_version" \
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \
+  --set-string "packageMirror.configVersion=$mirror_version" \
+  --set "orchestratorWorker.sandboxes.namespace=$DEPS_NAMESPACE-sandboxes" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "tada's services did not become ready"

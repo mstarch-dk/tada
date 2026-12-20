@@ -51,6 +51,20 @@ orchestratorWorker:
   # How often it looks for what runs left behind, at most 30s. Empty: 30s for
   # credentials and 1m for sandboxes. Only for development, where tests wait for it.
   cleanUpInterval: ""
+  # Sandboxes as pods. Install the chart tada-sandboxes too, with the same
+  # services. Empty namespace: none, as long as they run with Docker elsewhere.
+  sandboxes:
+    namespace: ""
+    runtimeClass: "" # empty: the name of the namespace, as that chart has it
+    allowWithoutGVisor: false # true only for development
+    services: model-gateway:8080=model-gateway,forgejo:3000=forgejo,package-mirror:8080=package-mirror
+
+packageMirror:
+  # Keys: nginx.conf and go-hosts.conf, from deploy/package-mirror, with the DNS
+  # of the cluster as the resolver. Required.
+  configMap: package-mirror
+  configVersion: "" # changes when the ConfigMap does, which gives new pods
+  cacheSize: 22Gi # more than nginx keeps; on the disk of the node, and gone with the pod
 
 runTokens:
   # Key: private.pem, with which orchestrator-worker signs run tokens. Required.

@@ -1,10 +1,11 @@
 ---
 id: TASK-12.6
 title: Sandbox provider for Kubernetes
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:57:00Z'
+updated_date: '2026-12-20T15:13:00Z'
 labels:
   - phase-1
   - sandbox
@@ -33,6 +34,18 @@ The pilot uses Docker, so this is not needed for the first pull request. It keep
 - [ ] #3 A pod that is deleted during a run leads to a new attempt
 - [ ] #4 docs/dev-parity.md says what kind does not prove about gVisor
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. New package internal/sandbox/kubernetes: one pod per sandbox, with sidecars as containers of the same pod, through the REST API and a WebSocket for exec; no client-go, because the worker holds credentials (T16).
+2. New program cmd/sandbox-launcher, copied into each pod by an init container: checks the kernel (gVisor or a user namespace) and the size limits, gives each writable directory to its user, refuses volumes of an image, and sets the limit on processes, which a pod spec cannot express.
+3. New chart deploy/helm/tada-sandboxes: the namespace of the sandboxes, a RuntimeClass, a Role for the worker in that namespace only (pods and pods/exec), an admission policy, default-deny network policies with one per permitted service, and the way of the worker to the Kubernetes API.
+4. SANDBOX_PROVIDER chooses the provider in orchestrator-worker; kind switches it on.
+5. The contract test runs in kind in a throwaway namespace, with a token that has only the rights of the worker. The contract gets a case for a sandbox that disappears (criterion 3).
+6. TestSandboxNetwork and TestSweep run in kind too. Update dev-parity, the diagrams, the threat model and dev/affected.
+7. After the merge of 12.10: the full bug-fix flow on kind, also with a pod that is deleted during a run.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

@@ -28,6 +28,16 @@ certificates_version() {
     --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}'
 }
 
+# worker_access <namespace> <directory> : let a test on this machine use the API
+# with the rights of the worker and no others
+worker_access() {
+  local view='kubectl config view --raw --minify --output'
+  kubectl --namespace "$1" create token orchestrator-worker --duration=2h >"$2/token"
+  $view 'jsonpath={.clusters[0].cluster.certificate-authority-data}' | base64 --decode >"$2/ca.crt"
+  KUBERNETES_URL=$($view 'jsonpath={.clusters[0].cluster.server}')
+  export KUBERNETES_URL KUBERNETES_CA=$2/ca.crt KUBERNETES_TOKEN=$2/token
+}
+
 cluster_exists() {
   local clusters
   clusters=$("$KIND" get clusters 2>/dev/null) || die "kind cannot list clusters; is Docker running?"

@@ -18,7 +18,6 @@ import (
 	"tada/internal/agentrun"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
-	"tada/internal/sandbox/docker"
 	"tada/internal/temporalclient"
 )
 
@@ -88,25 +87,14 @@ func run() error {
 }
 
 // sandboxes keeps removing the sandboxes of steps that no longer run. Without
-// SANDBOX_NAMESPACE this worker has none, as in the cluster (TASK-12.6).
+// SANDBOX_NAMESPACE this worker has none.
 // The steps themselves follow with the first workflow that has an agent
 // (TASK-12.10).
 func sandboxes(ctx context.Context, store agentrun.Store, interval time.Duration) error {
-	config, ok, err := docker.FromEnv(os.Getenv)
-	if err != nil || !ok {
+	provider, _, err := newProvider(ctx, os.Getenv)
+	if err != nil || provider == nil {
 		return err
 	}
-	var provider *docker.Provider
-	for attempt := 0; ; attempt++ { // docker-proxy can start later
-		if provider, err = docker.New(ctx, config); err == nil {
-			break
-		}
-		if attempt == 30 {
-			return err
-		}
-		time.Sleep(2 * time.Second)
-	}
-	log.Printf("sandboxes with the runtime %s in the namespace %s", config.Runtime, config.Namespace)
 	go func() {
 		for ; ; time.Sleep(cmp.Or(interval, time.Minute)) {
 			removed, err := agentrun.Sweep(ctx, provider, store)

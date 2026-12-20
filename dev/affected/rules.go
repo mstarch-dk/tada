@@ -72,7 +72,7 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "deploy/package-mirror/",
 			"db/migrations/", "internal/temporalclient/",
 			"cmd/api/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
@@ -103,7 +103,14 @@ var checks = []check{
 	{
 		name: "sandbox-test", run: []string{"sandbox-test"},
 		also:  "with SANDBOX_RUNTIME=runsc, and with SANDBOX_PROXY=1",
-		paths: []string{"internal/sandbox/", "internal/forwarder/", "internal/dockerproxy/", "cmd/forwarder/", "dev/sandbox/"},
+		paths: []string{"internal/sandbox/sandbox.go", "internal/sandbox/sandboxtest/", "internal/sandbox/docker/", "internal/forwarder/", "internal/dockerproxy/", "cmd/forwarder/", "dev/sandbox/"},
+	},
+	{
+		name: "kind-sandbox-test", run: []string{"kind-sandbox-test"},
+		paths: []string{
+			"internal/sandbox/sandbox.go", "internal/sandbox/sandboxtest/", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
+			"deploy/helm/tada-sandboxes/", "dev/kind/sandbox-test.sh", "dev/kind/sandbox-test.yaml", "dev/kind/cluster.yaml", "dev/kind/cilium-values.yaml", "dev/kind/up.sh",
+		},
 	},
 	{
 		name: "agentrun-test", run: []string{"agentrun-test"},
@@ -132,7 +139,7 @@ var checks = []check{
 }
 
 // services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker"}
+var services = []string{"cmd/api", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{

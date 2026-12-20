@@ -264,6 +264,8 @@ docker run --rm -it --network tada_default --env-file deploy/package-mirror/clie
 
 `make sandbox-test` tests the isolated places in which agents will run, in about 3 minutes, with containers of its own. It needs the internet. It tries a fork bomb, a full disk and too much memory, always within limits that it has checked first. `SANDBOX_RUNTIME=runsc` uses [gVisor](#gvisor), and `SSH=1` a second Docker daemon over SSH, in a privileged container. Your own keys and SSH configuration are not used. How it works is in [internal/sandbox](../internal/sandbox/README.md).
 
+`make kind-sandbox-test` runs the same test for sandboxes as pods, in about 6 minutes. It needs the cluster from `make kind-up`, and makes namespaces of its own whose names begin with `sbx-`. Pods never use gVisor there; [dev-parity.md](dev-parity.md#gvisor) says what that leaves open.
+
 `make agentrun-test` runs agents in such sandboxes, with a scripted model and without the internet. It takes about 6 minutes, and `SANDBOX_RUNTIME=runsc` uses gVisor here too. What it checks is in [internal/agentrun](../internal/agentrun/README.md).
 
 In the local stack, `orchestrator-worker` reaches Docker only through [`docker-proxy`](../internal/dockerproxy/README.md). Its sandboxes use Docker's normal runtime. For gVisor, start the stack with:
@@ -401,7 +403,7 @@ Nothing is published on the host. To reach a service from there, forward a port 
 kubectl --context kind-tada --namespace tada port-forward service/temporal-ui 18233:8080
 ```
 
-To delete the services with their data, run `kubectl --context kind-tada delete namespace tada`. `make kind-down` deletes them as well.
+To delete the services with their data, run `kubectl --context kind-tada delete namespace tada tada-sandboxes`. `make kind-down` deletes them as well.
 
 On the reference machine, 2026-12-18, the first `make kind-deps` took 49 s including the download of the images, and 26 s in an empty namespace with the images present. Repeating it takes 1 s. With the services running, the three nodes use about 3.8 GiB of memory together, as reported by `docker stats`.
 
