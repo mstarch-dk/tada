@@ -33,6 +33,7 @@ var commands = []command{
 	{"people", "", "list everybody who tried to log in, with their id", 0, people},
 	{"role grant", "<person id> <role>", "give a person a role: viewer, operator, approver or admin", 2, grantRole},
 	{"role revoke", "<person id> <role>", "take a role away, from the next request on", 2, revokeRole},
+	{"run", "[flags] <owner/name> <file>", "fix the bug that a file describes, and follow the run; its first line is the title. tada run -h shows the flags", 1, startRun},
 	{"version", "", "show the version of this client", 0, func(context.Context, []string) error {
 		fmt.Println("tada", version)
 		return nil

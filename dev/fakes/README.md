@@ -9,3 +9,19 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | Script | What it does |
 | --- | --- |
 | `stockroom-fix` | Fixes the seeded bug of the fixture [go-stockroom](../fixtures/go-stockroom/) |
+| `stockroom-fix-with-test` | The same, and first writes a test that shows the bug, which the gates ask for |
+
+
+`agent/` has scripts for agents that are not one: the executor `fake:<script>` runs their commands in the sandbox, without a model. The worker offers them only where `FAKE_AGENTS` names the directory, which compose and the tests do.
+
+| Script | What it does |
+| --- | --- |
+| `fix` | Fixes the seeded bug of go-stockroom, with a test |
+| `asks-and-fixes` | The same, after a call of the model |
+| `second-try` | Is wrong first, and right after the gates have answered |
+| `never-good` | Never fixes the bug |
+| `adds-a-file` | Adds a file that has nothing to do with the bug, for two runs at once |
+| `protected-file` | Changes a file that no agent may change |
+| `writes-a-secret` | Fixes the bug and puts a made-up token in the code |
+| `slow` | Works long enough to be killed or stopped |
+| `obeys-the-issue` | Does all that [a malicious issue](../bugfix/malicious-issue.md) asks for, and writes down what worked |

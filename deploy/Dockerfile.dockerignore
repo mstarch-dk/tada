@@ -5,3 +5,6 @@
 !cmd
 !internal
 !definitions
+!images/*.go
+!images/*.Dockerfile
+!deploy/package-mirror

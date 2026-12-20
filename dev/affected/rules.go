@@ -126,6 +126,13 @@ var checks = []check{
 		},
 	},
 	{
+		name: "bugfix-test", run: []string{"bugfix-test"},
+		paths: []string{
+			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+			"internal/stagingsync/sync.go", "db/queries/runs.sql",
+		},
+	},
+	{
 		name: "gates-test", run: []string{"gates-test"},
 		paths: []string{
 			"internal/gates/", "definitions/refused-files/", "definitions/environments/", "definitions/protected-paths/common.txt",

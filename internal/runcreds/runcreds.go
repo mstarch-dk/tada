@@ -91,7 +91,7 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 		}
 	}
 	c.ForgejoUser, c.Branch = u.name(), Branch(claims.RunID)
-	if err := k.Bot.branch(ctx, run.StagingName, c.Branch, run.BaseCommit); err != nil {
+	if err := k.Bot.branch(ctx, run.StagingName, c.Branch, run.BaseCommit.String); err != nil {
 		return Credentials{}, fmt.Errorf("make the branch of run %s: %w", claims.RunID, err)
 	}
 	c.ForgejoToken, err = k.Admin.create(ctx, u, run.StagingName)

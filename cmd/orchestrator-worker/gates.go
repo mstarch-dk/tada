@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"tada/internal/bugfix"
+	"tada/internal/gates"
+)
+
+// flowGates connects the gates to the flow.
+type flowGates struct {
+	runner *gates.Runner
+	store  gates.Store
+}
+
+func change(c bugfix.Change) gates.Change {
+	// The agent may not pull packages yet, so the gates may not either.
+	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot}
+}
+
+func (g flowGates) Baseline(ctx context.Context, c bugfix.Change) (string, error) {
+	_, err := g.runner.Baseline(ctx, change(c))
+	if errors.Is(err, gates.ErrMainBroken) {
+		return err.Error(), nil
+	}
+	return "", err
+}
+
+func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, error) {
+	report, err := g.runner.Run(ctx, change(c))
+	if err != nil {
+		return bugfix.Verdict{}, err
+	}
+	var bad []string
+	for _, result := range report.Results {
+		if result.Outcome != gates.Passed {
+			bad = append(bad, fmt.Sprintf("%s: %s", result.Gate, result.Summary))
+		}
+	}
+	// The flow counts the tries, so only the answer to the first one matters.
+	return bugfix.Verdict{
+		Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
+	}, nil
+}
+
+func (g flowGates) Feedback(ctx context.Context, step uuid.UUID) (string, error) {
+	report, err := g.store.Begin(ctx, step) // a step that has ended has its report
+	if err != nil {
+		return "", err
+	}
+	if report == nil {
+		return "", fmt.Errorf("the gates of step %s have no report", step)
+	}
+	return report.Feedback(), nil
+}

@@ -1,0 +1,259 @@
+package bugfix
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/client"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"tada/internal/auth"
+	"tada/internal/gen/db"
+	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/runcreds"
+	"tada/internal/tracing"
+)
+
+// API implements tada.v1.RunService. internal/auth refuses people without the
+// right before it is called.
+type API struct {
+	Pool     *pgxpool.Pool
+	Temporal client.Client
+}
+
+func invalid(message string) error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New(message))
+}
+
+func parseID(id string) (uuid.UUID, error) {
+	parsed, err := uuid.Parse(id)
+	if err != nil {
+		return uuid.UUID{}, invalid("the id is not valid")
+	}
+	return parsed, nil
+}
+
+// internal hides what went wrong from the client. It can have an address or a
+// part of a query in it.
+func internal(err error) error {
+	if connect.CodeOf(err) != connect.CodeUnknown {
+		return err
+	}
+	log.Printf("runs: %v", err)
+	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+}
+
+// CreateWorkItem implements tadav1connect.RunServiceHandler. The text is stored
+// as it came. What cannot be seen in it goes back to the person, and is removed
+// before an agent gets the text.
+func (a API) CreateWorkItem(ctx context.Context, req *connect.Request[tadav1.CreateWorkItemRequest]) (*connect.Response[tadav1.CreateWorkItemResponse], error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
+	}
+	m := req.Msg
+	switch {
+	case strings.TrimSpace(m.Title) == "" || strings.TrimSpace(m.Body) == "":
+		return nil, invalid("a work item needs a title and a text")
+	case utf8.RuneCountInString(m.Title) > 500 || utf8.RuneCountInString(m.Body) > 65536 || len(m.SourceUrl) > 2000:
+		return nil, invalid("the work item is too long: at most 500 characters for the title and 65536 for the text")
+	case m.SourceUrl != "" && !strings.HasPrefix(m.SourceUrl, "https://") && !strings.HasPrefix(m.SourceUrl, "http://"):
+		return nil, invalid("the source must be a web address")
+	case strings.ContainsRune(m.Title+m.Body+m.SourceUrl, 0):
+		return nil, invalid("the text contains a zero byte")
+	}
+	q := db.New(a.Pool)
+	repository, err := q.GetRepositoryByName(ctx, m.Repository)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("tada does not know this repository"))
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	id, err := q.CreateWorkItem(ctx, db.CreateWorkItemParams{
+		RepositoryID: repository.ID, Title: m.Title, Body: m.Body, SourceUrl: pgText(m.SourceUrl), CreatedBy: pgUUID(caller.ID),
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&tadav1.CreateWorkItemResponse{
+		WorkItemId: uuid.UUID(id.Bytes).String(), HiddenText: hiddenIn(m.Title, m.Body),
+	}), nil
+}
+
+func hiddenIn(title, body string) *tadav1.HiddenText {
+	_, hidden := clean(title + "\n" + body)
+	return &tadav1.HiddenText{Characters: int32(hidden.Count), CodePoints: hidden.Kinds} //nolint:gosec // below 70000
+}
+
+// StartRun implements tadav1connect.RunServiceHandler.
+func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunRequest]) (*connect.Response[tadav1.StartRunResponse], error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
+	}
+	item, err := parseID(req.Msg.WorkItemId)
+	if err != nil {
+		return nil, err
+	}
+	settings, err := settingsOf(req.Msg.Settings)
+	if err != nil {
+		return nil, err
+	}
+	run, err := uuid.NewV7()
+	if err != nil {
+		return nil, internal(err)
+	}
+	var hidden *tadav1.HiddenText
+	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		hidden, err = start(ctx, db.New(tx), caller.ID, item, run, settings)
+		return err
+	})
+	if err != nil {
+		return nil, internal(err)
+	}
+	ctx, end := tracing.Run(ctx, run, "api: start the run")
+	err = Begin(ctx, a.Temporal, run)
+	end(err)
+	if err != nil {
+		// The run is queued, and the worker begins it: StartQueued.
+		log.Printf("run %s waits for the worker: %v", run, err)
+	}
+	return connect.NewResponse(&tadav1.StartRunResponse{RunId: run.String(), HiddenText: hidden}), nil
+}
+
+func settingsOf(m *tadav1.RunSettings) (Settings, error) {
+	if m == nil {
+		return Settings{}, invalid("a run needs settings")
+	}
+	s := Settings{Executor: m.Executor, Model: m.Model, GatewayMode: m.GatewayMode, FakeScript: m.FakeScript}
+	if m.RecordedRunId != "" {
+		id, err := parseID(m.RecordedRunId)
+		if err != nil {
+			return Settings{}, err
+		}
+		s.RecordedRun = &id
+	}
+	return s, nil
+}
+
+// start copies the text to the run. That is what the person accepts.
+func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, settings Settings) (*tadav1.HiddenText, error) {
+	row, err := q.LockWorkItem(ctx, pgUUID(item))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such work item"))
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch row.State {
+	case "in_progress":
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has a run already"))
+	case "done", "declined":
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
+	}
+	if err := settings.check(row.DataLevel); err != nil {
+		return nil, invalid(err.Error())
+	}
+	stored, err := json.Marshal(settings)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.CreateRun(ctx, db.CreateRunParams{
+		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body,
+		CostLimitMicroeuro: costLimit, StartedBy: pgUUID(person), Settings: stored,
+	}); err != nil {
+		return nil, err
+	}
+	if err := q.SetWorkItemState(ctx, db.SetWorkItemStateParams{ID: pgUUID(item), State: "in_progress"}); err != nil {
+		return nil, err
+	}
+	hidden := hiddenIn(row.Title, row.Body)
+	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters})
+	if err != nil {
+		return nil, err
+	}
+	return hidden, q.WriteEvent(ctx, db.WriteEventParams{
+		Type: "run.started", Service: "api", PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
+		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
+	})
+}
+
+// Begin starts the workflow of a run, unless it has one or had one.
+func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: WorkflowID(run), TaskQueue: TaskQueue,
+		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+	}, BugFix, run)
+	return err
+}
+
+// StartQueued begins the runs that api could not, until the context ends.
+func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client) {
+	for {
+		runs, err := db.New(pool).ListRunsToBegin(ctx)
+		for _, run := range runs {
+			err = errors.Join(err, Begin(ctx, temporal, run.Bytes))
+		}
+		if err != nil && ctx.Err() == nil {
+			log.Printf("begin queued runs: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
+}
+
+// GetRun implements tadav1connect.RunServiceHandler.
+func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunRequest]) (*connect.Response[tadav1.GetRunResponse], error) {
+	id, err := parseID(req.Msg.RunId)
+	if err != nil {
+		return nil, err
+	}
+	q := db.New(a.Pool)
+	run, err := q.GetRun(ctx, pgUUID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such run"))
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	steps, err := q.ListSteps(ctx, pgUUID(id))
+	if err != nil {
+		return nil, internal(err)
+	}
+	answer := &tadav1.GetRunResponse{
+		WorkItemId: uuid.UUID(run.WorkItemID.Bytes).String(), WorkItemState: run.WorkItemState, Repository: run.StagingName,
+		Title: run.Title, Status: run.Status, EndReason: run.EndReason.String, Branch: runcreds.Branch(id),
+		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
+	}
+	for _, s := range steps {
+		answer.Steps = append(answer.Steps, &tadav1.Step{
+			Id: uuid.UUID(s.ID.Bytes).String(), Name: s.Name, Attempt: s.Attempt, Status: s.Status, EndReason: s.EndReason.String,
+			StartedAt: at(s.StartedAt), EndedAt: at(s.EndedAt),
+		})
+	}
+	return connect.NewResponse(answer), nil
+}
+
+func at(t pgtype.Timestamptz) *timestamppb.Timestamp {
+	if !t.Valid {
+		return nil
+	}
+	return timestamppb.New(t.Time)
+}

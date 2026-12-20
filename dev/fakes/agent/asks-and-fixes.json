@@ -1,0 +1,6 @@
+[
+  {"ask": true},
+  {"run": "cat >> internal/page/page_test.go <<'END'\n\nfunc TestLastPageMayBeShorter(t *testing.T) {\n\tif got := Count(5, 2); got != 3 {\n\t\tt.Errorf(\"Count(5, 2) = %d, want 3\", got)\n\t}\n}\nEND"},
+  {"run": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"},
+  {"run": "go test ./..."}
+]

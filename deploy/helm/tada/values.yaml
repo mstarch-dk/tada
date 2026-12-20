@@ -6,6 +6,10 @@ image: ""
 
 environment: "" # dev, staging or prod. Required
 
+# Where traces go, over OTLP and HTTP, such as http://otel-collector:4318. Empty:
+# nowhere. The cluster has no collector yet, and no network policy that allows it.
+tracesEndpoint: ""
+
 login:
   # oidc: with GitHub through Dex. dev: without a password; only an image built
   # with the tag devauth has it, and only where environment is dev. Required.

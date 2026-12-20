@@ -27,6 +27,8 @@ export STOP_ALL_RUNS=${STOP_ALL_RUNS:-docker compose --file $PWD/dev/compose/com
 export GO=${GO:-go}
 export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 
+export GRAFANA_URL=${GRAFANA_URL-http://localhost:3002} # the profile obs; empty for none
+
 # The sandboxes join this network. The cluster has none of them yet (TASK-12.6).
 export SANDBOX_NETWORK=${SANDBOX_NETWORK-tada_default}
 if [[ -n $SANDBOX_NETWORK ]]; then

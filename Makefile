@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test audit-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test audit-test release-check agentrun-test staging-test credentials-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -78,6 +78,7 @@ dev-app-up: ## Start tada's own services too, with hot reload; seeds and migrate
 
 app-up-locked: dev-up
 	@$(MAKE) --no-print-directory dev-seed migrate-up
+	@dev/seed/repositories.sh
 	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
@@ -101,6 +102,8 @@ dev-auth-up: ## Start Dex with fixed users, to log in as with GitHub; see docs/d
 	@$(COMPOSE_LOCK) $(COMPOSE) --profile auth up --detach --wait dex
 
 dev-e2e-locked: app-up-locked dev-auth-up
+	$(if $(filter no,$(TESTS)),,@$(COMPOSE) --profile obs up --detach --wait --wait-timeout 180)
+	$(if $(filter no,$(TESTS)),,@$(MAKE) --no-print-directory dev-snapshot)
 	$(if $(filter no,$(TESTS)),,@dev/e2e/run.sh)
 	$(if $(filter no,$(PROTECTED_PATHS)),,@dev/seed/protected-paths-test.sh)
 
@@ -233,6 +236,12 @@ staging-test: $(GOOSE) ## Test that staging and product stay in step, on throwaw
 
 credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
+
+bugfix-test: $(GOOSE) ## Lead runs to staging with fake agents in sandboxes, and kill the worker at each step, on a throwaway stack; RUN=TestKill for one test
+	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" ./cmd/orchestrator-worker'
+
+dev-snapshot: ## Build the environments of the fixtures for sandboxes on this machine, with the agent in them; NAMES="..." for others
+	@dev/environment/snapshot.sh $(or $(NAMES),go-stockroom)
 
 gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'
