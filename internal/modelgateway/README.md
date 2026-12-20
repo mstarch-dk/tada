@@ -14,6 +14,52 @@ Agents send `POST /v1/messages` in Anthropic's Messages format, whatever the mod
 
 A refusal is recorded too, unless the token was not valid.
 
+## Modes
+
+The run token names the mode of the run. Without one it is `live`.
+
+| Mode | Who answers | Data level `none` | Provider in `model_calls` |
+| --- | --- | --- | --- |
+| `live` | The provider | Refused | Its name |
+| `record` | The provider. Request and answer are stored | Refused | Its name |
+| `fake` | A [script](../../dev/fakes/README.md) that the token names | Allowed | `fake` |
+| `replay` | The recording of an earlier run that the token names | Allowed | `replay` |
+
+- **Two settings must agree.** The deployment lists the allowed modes in `GATEWAY_MODES`, and without it only `live` is allowed. A run in another mode is refused, and so is a token that names a script or a recording without the matching mode.
+- **Nobody can take a fake run for a real one:** its calls have the provider `fake` or `replay`, which no real provider can be called, and the log names the mode of each call. Nothing else stops such a run yet: promotion must check it (TASK-12.12).
+- **All checks stay:** run token, active run, model, format and budget. Only the route of the data level and the provider key are not needed.
+- **The cost is simulated.** It is what the call would have cost, and counts against the budget of the run, so that limits can be tested. Leave out the providers `fake` and `replay` when you add up real costs.
+
+## Recording
+
+The request is stored before the call is sent, and the answer before the agent gets it. If that fails, the call fails. The objects are in the bucket `recorded-activities`, under `<run>/<step>/<call>/`, and `recorded_activities` points to them. A call that failed has no answer there.
+
+**Secrets are removed first** ([redact.go](redact.go)), from the decoded text, so that an escape cannot hide one:
+
+- by value: the run token, and the keys of all providers
+- by pattern: private keys, signed tokens (JWT), tokens of GitHub, GitLab, Slack, Google, AWS and Stripe, keys that start with `sk-`, passwords in addresses, `Authorization` headers, and lines such as `DB_PASSWORD=...`
+
+**What this does not catch:** a secret without a known form, such as a Forgejo token or a password in a sentence; one that is encoded (base64) or split over several texts; names and e-mail addresses. The agent itself and the provider still see everything. Retention, access and a test of the whole platform are TASK-3.
+
+## Replay
+
+**Two requests are the same if they are equal after the secrets are removed, apart from what changes when the same work is done again:**
+
+| Ignored | Not ignored |
+| --- | --- |
+| Dates and times, also as `ls`, `git` and `date` write them | Model, settings, tools, system prompt |
+| Durations, such as `0.012s` | Commit hashes |
+| UUIDs | Sizes, counts, ports, process ids |
+| Generated names in `/tmp` | All other paths |
+
+The gateway compares a hash of this form, and looks only in the named run, which must be of the same repository. A request that is not found fails with status 400 and is never sent to a provider. The error has the hash.
+
+- **The list is short on purpose** (`volatile` in redact.go). If something is missing, a replay fails and shows it. If it had too much, the replay could answer another question. Add to it, and to `TestMatch`, when a replay fails for a reason that does not matter.
+- **The ids of tool calls need no rule:** they come from the recorded answers.
+- **The same request twice** gets the last answer, because the recorded run went on with that one.
+- **A replay gives the stored answer, without its secrets.** If the model itself wrote a secret in a command, the command differs in the replay.
+- A change of the agent's version, its prompt or its tools needs a new recording.
+
 ## Budget
 
 - **An answer is paid for, an attempt is not.** A failed attempt costs nothing here, also if the provider charges for it. The spending limit at the provider is the backstop.
@@ -37,8 +83,8 @@ Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](
 
 ## Tests
 
-`make test` uses stand-ins for the providers and no database. `make gateway-test` repeats this and adds the SQL, on a throwaway Postgres. Neither needs a key.
+`make test` uses stand-ins for the providers and no database. `make gateway-test` repeats this and adds the SQL, on a throwaway Postgres. `make agentrun-test` lets OpenHands fix a fixture through the real gateway in the modes fake, record (with a stand-in for Anthropic) and replay, without internet. None of them needs a key.
 
 ## Not here yet
 
-`fake`, `record` and `replay` (TASK-12.4), the issue of run tokens (TASK-10), daily limits and stop switches (TASK-12.14).
+The issue of run tokens (TASK-10), daily limits and stop switches (TASK-12.14), retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.

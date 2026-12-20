@@ -27,3 +27,23 @@ UPDATE model_calls
 SET status = $2, error = $3, retries = $4, input_tokens = $5, output_tokens = $6, cache_read_tokens = $7,
     cache_write_tokens = $8, cost_microeuro = $9, ended_at = now()
 WHERE id = $1 AND status = 'pending';
+
+-- name: CreateRecordedActivity :exec
+INSERT INTO recorded_activities (step_id, model_call_id, kind, object_key, sha256, size_bytes, match_sha256)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: GetRecordedAnswer :one
+-- The answer to a request in an earlier run of the same repository. If the run
+-- asked the same twice, it went on with the last answer.
+SELECT answer.object_key, answer.sha256
+FROM recorded_activities request
+JOIN recorded_activities answer ON answer.model_call_id = request.model_call_id AND answer.kind = 'model_response'
+JOIN model_calls c ON c.id = request.model_call_id AND c.status = 'succeeded'
+JOIN steps s ON s.id = request.step_id
+JOIN runs r ON r.id = s.run_id
+JOIN work_items w ON w.id = r.work_item_id
+WHERE r.id = @recorded_run_id AND request.match_sha256 = @match_sha256::text
+  AND w.repository_id = (
+      SELECT own_item.repository_id FROM runs own JOIN work_items own_item ON own_item.id = own.work_item_id WHERE own.id = @run_id)
+ORDER BY c.started_at DESC, c.id DESC
+LIMIT 1;

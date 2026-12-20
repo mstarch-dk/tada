@@ -21,12 +21,25 @@ const Issuer = "orchestrator-worker"
 // own, and refuses the tokens of the others.
 const ModelGateway = "model-gateway"
 
+// Modes of model-gateway for a run. They equal run_manifests.gateway_mode.
+const (
+	Live   = "live"   // a provider answers
+	Record = "record" // a provider answers, and the contents are stored
+	Fake   = "fake"   // a script answers
+	Replay = "replay" // the recording of an earlier run answers
+)
+
 // Claims is what a token says. Budget and data level are not in it, because
 // they can change during the run.
 type Claims struct {
 	RunID  uuid.UUID `json:"run_id"`
 	StepID uuid.UUID `json:"step_id"`
 	Models []string  `json:"models,omitempty"`
+	// Mode is empty for Live. The gateway must allow it too, so a wrong setting
+	// on one side is not enough to run without a model.
+	Mode        string    `json:"mode,omitempty"`
+	Script      string    `json:"script,omitempty"`      // only for Fake: which script answers
+	RecordedRun uuid.UUID `json:"recorded_run,omitzero"` // only for Replay: whose recording answers
 	jwt.RegisteredClaims
 }
 

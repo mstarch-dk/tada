@@ -5,6 +5,7 @@ package modelgateway
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"tada/internal/runtoken"
 )
@@ -38,6 +41,9 @@ type Gateway struct {
 	Keys      string // directory with <provider>.key
 	Client    *http.Client
 	Backoff   time.Duration // before the first retry, then four times as long each
+	Modes     []string      // that runs may use; empty: only live
+	Scripts   string        // directory with <script>.json, for fake
+	Objects   Objects       // for record and replay
 }
 
 // NewClient returns the client for providers.
@@ -65,6 +71,8 @@ func refuse(status int, format string, args ...any) error {
 
 // prepared is a call that may be sent.
 type prepared struct {
+	mode     string
+	req      Request // with the settings that the agent left out
 	provider *Provider
 	route    Route
 	key      string
@@ -78,7 +86,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, refusal{http.StatusNotFound, "only POST /v1/messages is available"})
 		return
 	}
-	claims, err := g.authenticate(r)
+	claims, token, err := g.authenticate(r)
 	if err != nil {
 		log.Printf("refused a request without a valid run token: %v", err)
 		writeError(w, refusal{http.StatusUnauthorized, "a valid run token is needed, and no other credential is allowed"})
@@ -99,7 +107,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p, call, err = g.decide(claims, run, r, body)
 		return call, err
 	})
-	who := fmt.Sprintf("call %s of run %s, step %s", id, claims.RunID, claims.StepID)
+	who := fmt.Sprintf("call %s of run %s, step %s, mode %s", id, claims.RunID, claims.StepID, shorten(cmp.Or(claims.Mode, runtoken.Live)))
 	if refused := (refusal{}); errors.As(err, &refused) {
 		log.Printf("%s: refused with status %d", who, refused.status)
 		writeError(w, refused)
@@ -116,7 +124,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	answer, result, failure := g.send(r.Context(), p)
+	answer, result, failure := g.answer(r.Context(), claims, token, id, p)
 	// Also when the agent no longer waits.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
 	defer cancel()
@@ -136,40 +144,72 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(answer)
 }
 
+// answer gets the answer in the way that the mode of the run says. Only live
+// and record lead to a provider.
+func (g *Gateway) answer(ctx context.Context, claims runtoken.Claims, token string, id uuid.UUID, p prepared) ([]byte, Result, *refusal) {
+	switch p.mode {
+	case runtoken.Live:
+		return g.send(ctx, p)
+	case runtoken.Record:
+		return g.record(ctx, claims, token, id, p)
+	case runtoken.Fake:
+		return g.fake(claims.Script, p)
+	case runtoken.Replay:
+		return g.replay(ctx, claims, token, p)
+	}
+	return nil, Result{Err: "unknown mode"}, &refusal{http.StatusForbidden, "the mode is unknown"}
+}
+
 // authenticate accepts the run token in either of the two headers that clients
 // for Anthropic use. Any other credential is refused: it could send the code to
 // the account of somebody else (T09).
-func (g *Gateway) authenticate(r *http.Request) (runtoken.Claims, error) {
+func (g *Gateway) authenticate(r *http.Request) (runtoken.Claims, string, error) {
 	for _, name := range []string{"Api-Key", "X-Goog-Api-Key", "Proxy-Authorization", "Cookie"} {
 		if r.Header.Get(name) != "" {
-			return runtoken.Claims{}, fmt.Errorf("it has the header %s", name)
+			return runtoken.Claims{}, "", fmt.Errorf("it has the header %s", name)
 		}
 	}
 	if r.URL.RawQuery != "" {
-		return runtoken.Claims{}, errors.New("it has parameters in the address")
+		return runtoken.Claims{}, "", errors.New("it has parameters in the address")
 	}
 	tokens := slices.Clone(r.Header.Values("X-Api-Key"))
 	for _, value := range r.Header.Values("Authorization") {
 		token, ok := strings.CutPrefix(value, "Bearer ")
 		if !ok {
-			return runtoken.Claims{}, errors.New("it has another kind of authorization")
+			return runtoken.Claims{}, "", errors.New("it has another kind of authorization")
 		}
 		tokens = append(tokens, token)
 	}
 	tokens = slices.DeleteFunc(slices.Compact(tokens), func(token string) bool { return token == "" })
 	if len(tokens) != 1 {
-		return runtoken.Claims{}, fmt.Errorf("it has %d different credentials", len(tokens))
+		return runtoken.Claims{}, "", fmt.Errorf("it has %d different credentials", len(tokens))
 	}
-	return runtoken.Verify(g.RunTokens, runtoken.ModelGateway, tokens[0])
+	claims, err := runtoken.Verify(g.RunTokens, runtoken.ModelGateway, tokens[0])
+	return claims, tokens[0], err
 }
 
 // decide makes every check, and prepares the request. Nothing has been sent yet.
 func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body []byte) (prepared, Call, error) {
-	var p prepared
+	p := prepared{mode: cmp.Or(claims.Mode, runtoken.Live)}
 	req, err := parseRequest(body)
 	call := Call{Model: shorten(req.Model)}
+	// No provider sees these calls, and nobody may take them for real ones.
+	offline := p.mode == runtoken.Fake || p.mode == runtoken.Replay
+	switch p.mode {
+	case runtoken.Fake:
+		call.Provider, call.Endpoint = p.mode, "fake:"+shorten(claims.Script)
+	case runtoken.Replay:
+		call.Provider, call.Endpoint = p.mode, "replay:"+claims.RecordedRun.String()
+	}
 	if !run.Active {
 		return p, call, refuse(http.StatusForbidden, "the run is not active")
+	}
+	if !slices.Contains(g.Modes, p.mode) && (p.mode != runtoken.Live || len(g.Modes) > 0) {
+		return p, call, refuse(http.StatusForbidden, "the mode %s is not allowed in this deployment", shorten(p.mode))
+	}
+	// Otherwise a run that should be fake could cost money.
+	if (p.mode == runtoken.Fake) != (claims.Script != "") || (p.mode == runtoken.Replay) != (claims.RecordedRun != uuid.Nil) {
+		return p, call, refuse(http.StatusForbidden, "the script or the recorded run in the token does not fit the mode %s", p.mode)
 	}
 	// Such a feature could run something at the provider or change the price.
 	if beta := r.Header.Get("Anthropic-Beta"); beta != "" {
@@ -182,12 +222,18 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	if !known || !slices.Contains(claims.Models, req.Model) {
 		return p, call, refuse(http.StatusForbidden, "the model %s is not allowed for this run", call.Model)
 	}
-	p.provider, call.Provider = t.provider, t.provider.Name
+	p.provider = t.provider
 	route, ok := t.route(run.Level)
-	if !ok {
-		return p, call, refuse(http.StatusForbidden, "the data level %s of the repository does not allow the provider %s", run.Level, t.provider.Name)
+	if !offline {
+		call.Provider = t.provider.Name
+		if !ok {
+			return p, call, refuse(http.StatusForbidden, "the data level %s of the repository does not allow the provider %s", run.Level, t.provider.Name)
+		}
+		call.Endpoint = route.Endpoint
+	} else if !ok {
+		route = t.model.Routes[0] // only for its price
 	}
-	p.route, call.Endpoint = route, route.Endpoint
+	p.route = route
 	if req.MaxTokens > t.model.MaxTokens {
 		return p, call, refuse(http.StatusBadRequest, "max_tokens is above %d, the limit for this model", t.model.MaxTokens)
 	}
@@ -197,6 +243,8 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	if req.OutputConfig.Effort == "" {
 		req.OutputConfig.Effort = t.model.Effort
 	}
+	p.req = req
+	// Also offline, so that what the provider does not have is noticed there.
 	out, err := t.provider.Encode(req, claims.RunID.String())
 	if err != nil {
 		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
@@ -209,9 +257,11 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 		return p, call, refuse(http.StatusBadRequest, "%s", shorten(err.Error()))
 	}
 	call.Settings = settings
-	if p.key, err = g.key(t.provider.Name); err != nil {
-		log.Printf("no key for %s: %v", t.provider.Name, err)
-		return p, call, refuse(http.StatusServiceUnavailable, "the gateway has no key for the provider %s", t.provider.Name)
+	if !offline {
+		if p.key, err = g.key(t.provider.Name); err != nil {
+			log.Printf("no key for %s: %v", t.provider.Name, err)
+			return p, call, refuse(http.StatusServiceUnavailable, "the gateway has no key for the provider %s", t.provider.Name)
+		}
 	}
 	p.highest = route.Price.highest(p.body, req.MaxTokens)
 	if run.Spent+p.highest > run.Limit {

@@ -56,6 +56,8 @@ type memory struct {
 	mu    sync.Mutex
 	run   Run
 	calls []recorded
+	// What was recorded, by its run.
+	objects map[uuid.UUID][]Object
 }
 
 func (m *memory) Begin(_ context.Context, _, _ uuid.UUID, decide func(Run) (Call, error)) (uuid.UUID, error) {
@@ -81,6 +83,24 @@ func (m *memory) Finish(_ context.Context, id uuid.UUID, r Result) error {
 		call.Status = "failed"
 	}
 	return nil
+}
+
+func (m *memory) Record(_ context.Context, _, _ uuid.UUID, o Object) error {
+	run, err := uuid.Parse(o.Key[:36])
+	if m.objects == nil {
+		m.objects = map[uuid.UUID][]Object{}
+	}
+	m.objects[run] = append(m.objects[run], o)
+	return err
+}
+
+func (m *memory) Recorded(_ context.Context, _, recordedRun uuid.UUID, match string) (Object, error) {
+	for i, o := range m.objects[recordedRun] {
+		if o.Kind == kindRequest && o.Match == match {
+			return m.objects[recordedRun][i+1], nil
+		}
+	}
+	return Object{}, errNotRecorded
 }
 
 func (m *memory) last() recorded { return m.calls[len(m.calls)-1] }

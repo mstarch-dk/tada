@@ -175,3 +175,55 @@ func TestPostgresBudgetAtTheSameTime(t *testing.T) {
 		t.Error("a call ended twice")
 	}
 }
+
+// A recording is found by its hash, only in the named run, and only by a run of
+// the same repository.
+func TestPostgresRecording(t *testing.T) {
+	pool := connect(t)
+	recordedRun, _, step := newRun(t, pool, levelStandard, 20_000)
+	sameRepository, _, _ := newRun(t, pool, levelStandard, 20_000)
+	if _, err := pool.Exec(t.Context(), `UPDATE work_items SET repository_id = $1 WHERE id = $2`, recordedRun, sameRepository); err != nil {
+		t.Fatal(err)
+	}
+	otherRepository, _, _ := newRun(t, pool, levelStandard, 20_000)
+	store := Postgres{pool}
+	match := hash([]byte("question"))
+	record := func(name, failure string) {
+		t.Helper()
+		id, err := store.Begin(t.Context(), recordedRun, step, func(Run) (Call, error) { return Call{}, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range []Object{
+			{Kind: kindRequest, Key: recordedRun.String() + name + "q", SHA256: hash([]byte("q" + name)), Match: match},
+			{Kind: kindAnswer, Key: recordedRun.String() + name, SHA256: hash([]byte(name))},
+		} {
+			if err := store.Record(t.Context(), step, id, o); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := store.Finish(t.Context(), id, Result{Err: failure}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("first", "")
+	record("last", "")
+	record("failed", "no answer")
+
+	got, err := store.Recorded(t.Context(), sameRepository, recordedRun, match)
+	if err != nil || got.Key != recordedRun.String()+"last" || got.SHA256 != hash([]byte("last")) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	for name, c := range map[string]struct {
+		run, recorded uuid.UUID
+		match         string
+	}{
+		"another request":    {sameRepository, recordedRun, hash([]byte("x"))},
+		"another recording":  {sameRepository, sameRepository, match},
+		"another repository": {otherRepository, recordedRun, match},
+	} {
+		if got, err := store.Recorded(t.Context(), c.run, c.recorded, c.match); !errors.Is(err, errNotRecorded) {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+}

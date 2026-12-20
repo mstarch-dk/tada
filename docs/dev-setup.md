@@ -163,13 +163,23 @@ air only watches the directories listed in `dev/live/air.toml`.
 
 ### Keys for model providers
 
-The local stack has none, so `model-gateway` refuses every call. The tests do not need any. To call real models, which costs money, put `<provider>.key` files in a directory outside the repository that only you can read, and name it when starting the services:
+The local stack has none, so `model-gateway` answers only in the modes `fake` and `replay` ([below](#agent-runs-without-a-provider)). The tests do not need any. To call real models, which costs money, put `<provider>.key` files in a directory outside the repository that only you can read, and name it when starting the services:
 
 ```bash
 TADA_PROVIDER_KEYS="$HOME/.config/tada/provider-keys" make dev-app-up
 ```
 
 In the cluster, they are the Secret `model-provider-keys` with the same file names. Use keys made for tada, with a spending limit at the provider ([ADR-0004](adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md#credentials)).
+
+### Agent runs without a provider
+
+```bash
+make agentrun-test  # about 2 minutes, and longer the first time, when it downloads about 3 GB
+```
+
+OpenHands fixes the seeded bug of a fixture three times, through the real `model-gateway`: with a script, then with a stand-in for Anthropic while the gateway records, and then in a new sandbox from that recording. It needs no key and costs nothing, and the containers have no internet. It starts its own Postgres and MinIO, so the local stack does not have to run and is not touched.
+
+The modes and the rules for replay are in [internal/modelgateway/](../internal/modelgateway/README.md#modes), and the scripts in [dev/fakes/](../dev/fakes/README.md).
 
 ### End-to-end test
 
@@ -178,7 +188,7 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and records it; it reaches no provider.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider.
 
 `make kind-e2e` builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
