@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Only the gates are built, as a package that no workflow uses yet, so every other box in the flowcharts is dashed. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -29,7 +29,7 @@ flowchart LR
   class criteria person
   class triage,build,info service
   class issue,declined external
-  class issue,triage,criteria,build,info,declined planned
+  class triage,criteria,info,declined planned
 ```
 
 `needs_info` holds no sandbox. A refusal sends one of the fixed messages of ADR-0006.
@@ -42,6 +42,7 @@ flowchart TB
   reproduce["reproducer<br/>writes a failing test"]
   fix["implementer<br/>fixes the bug"]
   gates{"Gates"}
+  staging["Staging"]
   review["reviewer<br/>other model family"]
   approve["Person approves"]
   promote["Promotion<br/>pull request"]
@@ -52,7 +53,8 @@ flowchart TB
   reproduce -->|"test is frozen"| fix
   fix --> gates
   gates -->|"try again"| fix
-  gates -->|"passed"| review
+  gates -->|"passed"| staging
+  staging --> review
   review -->|"finding"| fix
   review -->|"no finding"| approve
   approve --> promote
@@ -67,10 +69,10 @@ flowchart TB
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class approve,person person
-  class gates,promote service
+  class gates,staging,promote service
   class reproduce,fix,review sandbox
   class ci,merged external
-  class reproduce,fix,review,approve,promote,ci,merged,person planned
+  class reproduce,review,approve,promote,ci,merged planned
 ```
 
 Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
@@ -86,6 +88,8 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Independent reviewer | – | Yes |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
+
+**If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
 
 **Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12 [Promotion to GitHub]).
 
@@ -129,7 +133,7 @@ flowchart LR
   class files,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
-  class commit,approve,again,person planned
+  class approve planned
 ```
 
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
@@ -156,6 +160,6 @@ stateDiagram-v2
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); the code that moves an item between them comes with TASK-12.10.
+The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, an item that a person wrote is `ready` at once, the start of a run makes it `in_progress`, and a run that fails or is stopped makes it `needs_person`.
 
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). How code moves between the repositories is in [promotion.md](promotion.md).

@@ -1,0 +1,211 @@
+package bugfix
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+
+	"tada/internal/agentrun"
+)
+
+// Problems that another call of the same activity cannot solve.
+const (
+	// runEnded: somebody has stopped the run.
+	runEnded = "RunEnded"
+	// needsPerson: the message says why.
+	needsPerson = "NeedsPerson"
+)
+
+// Point is where the work begins or stands. Everything here is a reference,
+// because Temporal keeps it.
+type Point struct {
+	Commit string
+	Tree   string
+}
+
+// Plan is what stays the same during a run.
+type Plan struct {
+	Base Point
+	// Product is the commit of the product below the base. The files with
+	// instructions for agents come from it.
+	Product string
+	// Image is the snapshot for the agent and the gates.
+	Image string
+}
+
+// StepInput says which step to do. The same input always means the same step.
+type StepInput struct {
+	Run     uuid.UUID
+	Attempt int
+	Plan    Plan
+	// Head is the end of the branch of the run.
+	Head Point
+	// Onto is the newer staging on which the change is judged, or empty.
+	Onto string
+	// Tree is the one that passed the gates, for the delivery.
+	Tree string
+	// From is the step with the input of this one, and Source its attempt.
+	From   string
+	Source int
+}
+
+// Committed is the work of an agent on the branch of the run.
+type Committed struct {
+	Head Point
+	// Refused says that the agent changed a file that no agent may change.
+	// Nothing was pushed then.
+	Refused string
+}
+
+// Delivery is the end of a step that puts the change in staging.
+type Delivery struct {
+	Staging Point
+	// Moved is the new end of staging, if another change was faster. Nothing is
+	// delivered then.
+	Moved string
+}
+
+// Ending of a run.
+type Ending struct {
+	Run    uuid.UUID
+	Status string // succeeded, or failed for a person
+	Reason string
+}
+
+// activities are tried this often, 15 times in about 20 minutes. Then a person
+// looks.
+func activities(ctx workflow.Context, limit time.Duration, attempts int32) workflow.Context {
+	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: limit,
+		HeartbeatTimeout:    30 * time.Second, // a killed worker is noticed after this time
+		RetryPolicy: &temporal.RetryPolicy{
+			InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumInterval: 2 * time.Minute,
+			MaximumAttempts: attempts,
+		},
+	})
+}
+
+// BugFix leads a run from its start to staging, or to a person. A change to
+// it must still replay the recorded histories in testdata.
+func BugFix(ctx workflow.Context, run uuid.UUID) error {
+	ending := Ending{Run: run, Status: "succeeded"}
+	if err := flow(ctx, run); err != nil {
+		ending.Status, ending.Reason = "failed", reason(err)
+	}
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 5 * time.Minute,
+		HeartbeatTimeout:    30 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{MaximumInterval: 2 * time.Minute}, // until it works
+	})
+	var a *Activities
+	return workflow.ExecuteActivity(ctx, a.End, ending).Get(ctx, nil)
+}
+
+func reason(err error) string {
+	var known *temporal.ApplicationError
+	if errors.As(err, &known) && known.Type() == needsPerson {
+		return known.Message()
+	}
+	return "tada could not go on: " + err.Error()
+}
+
+func person(format string, args ...any) error {
+	return temporal.NewNonRetryableApplicationError(fmt.Sprintf(format, args...), needsPerson, nil)
+}
+
+func flow(ctx workflow.Context, run uuid.UUID) error {
+	var a *Activities
+	short, long := activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, 15)
+	// Hostile code can end its own sandbox, which looks like a gate that broke.
+	judging := activities(ctx, 6*time.Hour, gateAttempts)
+
+	var plan Plan
+	if err := workflow.ExecuteActivity(short, a.Start, run).Get(ctx, &plan); err != nil {
+		return err
+	}
+	// How often each step ran. The attempt of a step is its number in the run.
+	count := map[string]int{}
+	in := StepInput{Run: run, Plan: plan, Head: plan.Base}
+	do := func(ctx workflow.Context, step string, activity, result any) error {
+		count[step]++
+		in.Attempt = count[step]
+		return workflow.ExecuteActivity(ctx, activity, in).Get(ctx, result)
+	}
+
+	if err := do(judging, stepBaseline, a.Baseline, nil); err != nil {
+		return err
+	}
+	for try, lost := 1, 0; ; try++ {
+		for { // in.From and in.Source have the feedback of the last try
+			var outcome agentrun.Outcome
+			if err := do(long, stepImplement, a.Implement, &outcome); err != nil {
+				return err
+			}
+			if outcome.Reason == agentrun.Finished {
+				break
+			}
+			if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
+				return person("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			}
+		}
+
+		in.From, in.Source = stepImplement, count[stepImplement]
+		var committed Committed
+		if err := do(short, stepCommit, a.Commit, &committed); err != nil {
+			return err
+		}
+		problem := committed.Refused
+		in.From, in.Source = stepCommit, count[stepCommit]
+		if problem == "" {
+			in.Head = committed.Head
+			verdict, err := judge(short, judging, &in, do)
+			if err != nil || verdict.Passed {
+				return err
+			}
+			if verdict.Stop {
+				return person("the gates refused the change: %s", verdict.Summary)
+			}
+			problem = verdict.Summary
+			in.From, in.Source = stepGates, count[stepGates]
+		}
+		if try >= maxTries {
+			return person("the change was not good enough after %d tries of the agent: %s", try, problem)
+		}
+	}
+}
+
+// judge brings the change to staging if it passes the gates.
+func judge(short, judging workflow.Context, in *StepInput, do func(workflow.Context, string, any, any) error) (Verdict, error) {
+	var a *Activities
+	for updates := 0; ; updates++ {
+		var verdict Verdict
+		if err := do(judging, stepGates, a.Judge, &verdict); err != nil {
+			return Verdict{}, err
+		}
+		if !verdict.Passed {
+			if in.Onto != "" {
+				// The agent has not seen the newer staging, so it cannot repair this.
+				return Verdict{}, person("the change passed the gates, but not together with a newer change in staging: %s", verdict.Summary)
+			}
+			return verdict, nil
+		}
+		in.Tree = verdict.Tree
+		var delivery Delivery
+		if err := do(short, stepDeliver, a.Deliver, &delivery); err != nil || delivery.Moved == "" {
+			return verdict, err
+		}
+		// Staging would get another tree than the one that was judged. So the
+		// gates judge the change again, on the newer staging.
+		if updates >= maxUpdates {
+			return Verdict{}, person("staging moved %d times while the gates ran", updates+1)
+		}
+		in.Onto = delivery.Moved
+		if err := do(judging, stepBaseline, a.Baseline, nil); err != nil {
+			return Verdict{}, err
+		}
+	}
+}

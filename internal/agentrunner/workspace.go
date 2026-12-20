@@ -169,9 +169,10 @@ var (
 	contextDirs = []string{".claude", ".openhands", ".openhands_instructions", ".agents", ".codex", ".gemini", ".cursor", ".opencode"}
 )
 
-// isContext ignores upper and lower case only at the top, because a file such
-// as docs/agents.md is normal documentation.
-func isContext(file string) bool {
+// IsContext says whether a file instructs or configures an agent. It ignores
+// upper and lower case only at the top, because a file such as docs/agents.md is
+// normal documentation.
+func IsContext(file string) bool {
 	parts := strings.Split(file, "/")
 	for _, part := range parts {
 		if slices.Contains(contextDirs, strings.ToLower(part)) {
@@ -188,7 +189,7 @@ func isContext(file string) bool {
 // becomes a commit, so that it is not part of the agent's patch.
 func (w workspace) replaceContext(want map[string]string) error {
 	for file := range want {
-		if !isContext(file) || !filepath.IsLocal(file) || path.Clean(file) != file {
+		if !IsContext(file) || !filepath.IsLocal(file) || path.Clean(file) != file {
 			return fmt.Errorf("%q is not a context file", file)
 		}
 	}
@@ -203,7 +204,7 @@ func (w workspace) replaceContext(want map[string]string) error {
 			return err
 		case file == ".git":
 			return filepath.SkipDir
-		case file == "." || !isContext(file):
+		case file == "." || !IsContext(file):
 			return nil
 		}
 		found = append(found, file)

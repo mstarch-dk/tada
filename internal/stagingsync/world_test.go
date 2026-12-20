@@ -81,6 +81,7 @@ func gitEnv() []string {
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "HOME=/nonexistent",
 		"GIT_AUTHOR_NAME=Person", "GIT_AUTHOR_EMAIL=person@example.com",
 		"GIT_COMMITTER_NAME=Person", "GIT_COMMITTER_EMAIL=person@example.com",
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=maintenance.auto", "GIT_CONFIG_VALUE_0=false",
 	}
 }
 
@@ -153,7 +154,7 @@ func (w *world) check(t *testing.T, want Staging) {
 	now, err := w.sync.Read(ctx)
 	require.NoError(t, err)
 	require.Equal(t, want, now)
-	main, err := w.sync.git.fetch(ctx, w.main, "refs/test/main")
+	main, err := w.sync.git.Fetch(ctx, w.main, "refs/test/main")
 	require.NoError(t, err)
 	require.Equal(t, main, now.Product, "staging is made from the product's main")
 }
@@ -172,14 +173,14 @@ func (w *world) promote(t *testing.T, change Change) {
 // file returns a file of a commit that the Syncer has.
 func (w *world) file(t *testing.T, commit, name string) string {
 	t.Helper()
-	out, err := w.sync.git.run(t.Context(), "cat-file", "blob", commit+":"+name)
+	out, err := w.sync.git.Run(t.Context(), "cat-file", "blob", commit+":"+name)
 	require.NoError(t, err)
 	return out
 }
 
 func (w *world) tree(t *testing.T, commit string) string {
 	t.Helper()
-	tree, err := w.sync.git.resolve(t.Context(), commit+"^{tree}")
+	tree, err := w.sync.git.Resolve(t.Context(), commit+"^{tree}")
 	require.NoError(t, err)
 	return tree
 }
@@ -199,6 +200,9 @@ func localWorld(t *testing.T) *world {
 	root := t.TempDir()
 	for _, name := range []string{"staging", "product"} {
 		gitIn(t, root, "init", "--quiet", "--bare", "--initial-branch=main", name)
+		// Otherwise each push starts a process here that outlives it, and can
+		// write while the test removes the directory.
+		gitIn(t, filepath.Join(root, name), "config", "maintenance.auto", "false")
 		gitIn(t, filepath.Join(root, name), "config", "receive.denyNonFastForwards", "true")
 		gitIn(t, filepath.Join(root, name), "config", "receive.denyDeletes", "true")
 	}

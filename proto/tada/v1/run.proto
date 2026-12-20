@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// RunService takes work items and leads them to a change in staging.
+service RunService {
+  // CreateWorkItem stores what somebody asked for. Nothing starts.
+  rpc CreateWorkItem(CreateWorkItemRequest) returns (CreateWorkItemResponse) {}
+  // StartRun accepts the text of a work item as it is now and starts a run on
+  // it. Later changes to the work item do not reach the run.
+  rpc StartRun(StartRunRequest) returns (StartRunResponse) {}
+  rpc GetRun(GetRunRequest) returns (GetRunResponse) {}
+}
+
+message CreateWorkItemRequest {
+  // The repository in the staging Forgejo, as owner/name. tada must know it.
+  string repository = 1;
+  string title = 2;
+  string body = 3;
+  // Where the text is from, such as the address of an issue. Can be empty.
+  string source_url = 4;
+}
+
+message CreateWorkItemResponse {
+  string work_item_id = 1;
+  HiddenText hidden_text = 2;
+}
+
+// HiddenText is what a person does not see in a text. The agent does not get it.
+message HiddenText {
+  int32 characters = 1;
+  // Each kind once, such as U+202E.
+  repeated string code_points = 2;
+}
+
+message StartRunRequest {
+  string work_item_id = 1;
+  RunSettings settings = 2;
+}
+
+message RunSettings {
+  // openhands, or fake:<script> in a development environment.
+  string executor = 1;
+  string model = 2;
+  // live, record, fake or replay. A repository at the data level none can only
+  // have the last two.
+  string gateway_mode = 3;
+  // For the mode fake: the script that answers instead of a model.
+  string fake_script = 4;
+  // For the mode replay: the run whose recording answers.
+  string recorded_run_id = 5;
+}
+
+message StartRunResponse {
+  // Also the id of the trace, without the hyphens.
+  string run_id = 1;
+  HiddenText hidden_text = 2;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message GetRunResponse {
+  string work_item_id = 1;
+  string work_item_state = 2;
+  string repository = 3;
+  string title = 4;
+  // queued, running, waiting, succeeded, failed or stopped. Succeeded means that
+  // the change is in staging, and not that a person has approved it.
+  string status = 5;
+  string end_reason = 6;
+  repeated Step steps = 7;
+  string branch = 8;
+  string staging_commit = 9;
+  string staging_tree = 10;
+  int64 cost_microeuro = 11;
+}
+
+message Step {
+  string id = 1;
+  string name = 2;
+  int32 attempt = 3;
+  string status = 4;
+  string end_reason = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp ended_at = 7;
+}

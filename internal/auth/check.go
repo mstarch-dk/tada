@@ -29,6 +29,10 @@ var rules = map[string]Action{
 	tadav1connect.PeopleServiceRevokeRoleProcedure: ChangePeople,
 
 	tadav1connect.HelloServiceStartHelloProcedure: StartRun,
+
+	tadav1connect.RunServiceCreateWorkItemProcedure: StartRun,
+	tadav1connect.RunServiceStartRunProcedure:       StartRun,
+	tadav1connect.RunServiceGetRunProcedure:         See,
 }
 
 // Check returns the interceptor that every handler of the API must have. It

@@ -21,6 +21,9 @@ spec:
           image: {{ include "tada.image" . }}
           command: [model-gateway]
           env:
+            {{- with .Values.tracesEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
             - name: POSTGRES_PASSWORD
               valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
             # A password with characters that are special in a URL does not work.

@@ -49,7 +49,7 @@ func TestMissingStagingIsNotMadeAgain(t *testing.T) {
 	t.Parallel()
 	w := localWorld(t)
 	w.add(t, "a", files{"prices.txt": prices("one", "ONE")})
-	gitIn(t, w.staging.URL, "update-ref", "-d", w.staging.ref())
+	gitIn(t, w.staging.URL, "update-ref", "-d", w.staging.Ref())
 	_, err := w.sync.Sync(t.Context(), w.product.lookup)
 	require.ErrorIs(t, err, ErrNoBranch)
 }
@@ -87,7 +87,7 @@ func TestConflictWithADeletedFile(t *testing.T) {
 	require.Len(t, result.Conflicts, 1)
 	require.Equal(t, []string{"prices.txt"}, result.Conflicts[0].Files)
 	require.Equal(t, prices("one", "ONE"), w.file(t, change.Commit, "prices.txt"))
-	_, err := w.sync.git.run(t.Context(), "cat-file", "-e", result.After.Tip+":prices.txt")
+	_, err := w.sync.git.Run(t.Context(), "cat-file", "-e", result.After.Tip+":prices.txt")
 	require.Error(t, err, "the person's deletion is in staging")
 }
 
@@ -106,6 +106,38 @@ func TestAddWithAConflictChangesNothing(t *testing.T) {
 	now, err := w.sync.Read(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, before, now)
+}
+
+// TestAddTested: staging gets only the tree that the gates have judged, once.
+func TestAddTested(t *testing.T) {
+	t.Parallel()
+	w := localWorld(t)
+	base, err := w.sync.Read(t.Context())
+	require.NoError(t, err)
+	w.branch(t, "run/b", base.Tip, files{"b.txt": "b\n"})
+	tested := gitIn(t, w.url(), "rev-parse", "run/b^{tree}")
+	w.add(t, "a", files{"a.txt": "a\n"})
+
+	_, _, err = w.sync.AddTested(t.Context(), "b", "run/b", base.Tip, tested)
+	require.ErrorIs(t, err, ErrStale)
+	_, _, err = w.sync.AddTested(t.Context(), "b", "run/b", base.Tip, "")
+	require.Error(t, err)
+	now, err := w.sync.Read(t.Context())
+	require.NoError(t, err)
+	require.Len(t, now.Changes, 1)
+
+	tree, conflicts, err := w.sync.git.Merge(t.Context(), base.Tip, now.Tip, "refs/sync/run")
+	require.NoError(t, err)
+	require.Empty(t, conflicts)
+	for range 2 { // the second call is after a crash
+		change, conflicts, err := w.sync.AddTested(t.Context(), "b", "run/b", base.Tip, tree)
+		require.NoError(t, err)
+		require.Empty(t, conflicts)
+		require.Equal(t, tree, change.Tree)
+	}
+	now, err = w.sync.Read(t.Context())
+	require.NoError(t, err)
+	require.Len(t, now.Changes, 2)
 }
 
 // Another change enters staging while Sync calculates.
@@ -181,7 +213,7 @@ func TestRepeatAfterACrash(t *testing.T) {
 	calculate(true)
 	first := calculate(false)
 	// Put the branch back, to calculate the same again at a later time.
-	gitIn(t, w.staging.URL, "update-ref", w.staging.ref(), before.Tip)
+	gitIn(t, w.staging.URL, "update-ref", w.staging.Ref(), before.Tip)
 	require.Equal(t, first, calculate(false))
 
 	// After the push, the result is gone but the state says the same.

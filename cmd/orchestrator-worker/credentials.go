@@ -13,18 +13,18 @@ import (
 	"tada/internal/runtoken"
 )
 
-// keepCredentials starts the clean-up of the Forgejo users of runs. The first
-// workflow that starts a run (TASK-12.10) gets the same Keeper.
-func keepCredentials(ctx context.Context, pool *pgxpool.Pool, interval time.Duration) error {
+// keepCredentials starts the clean-up of the Forgejo users of runs, and returns
+// what makes them.
+func keepCredentials(ctx context.Context, pool *pgxpool.Pool, interval time.Duration) (*runcreds.Keeper, error) {
 	env := map[string]string{}
 	for _, name := range []string{"FORGEJO_URL", "FORGEJO_TOKEN", "FORGEJO_RUN_ADMIN_TOKEN", "RUN_TOKEN_SIGNING_KEY"} {
 		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
+			return nil, fmt.Errorf("%s is not set", name)
 		}
 	}
 	// It is read again for each token. Here, only to notice a mistake early.
 	if _, err := runtoken.ReadSigningKey(env["RUN_TOKEN_SIGNING_KEY"]); err != nil {
-		return err
+		return nil, err
 	}
 	keeper := &runcreds.Keeper{
 		Queries:    db.New(pool),
@@ -34,7 +34,7 @@ func keepCredentials(ctx context.Context, pool *pgxpool.Pool, interval time.Dura
 		Interval:   interval,
 	}
 	go keeper.Run(ctx)
-	return nil
+	return keeper, nil
 }
 
 // cleanUpInterval reads CLEAN_UP_INTERVAL, which makes the worker look more

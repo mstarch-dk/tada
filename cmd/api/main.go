@@ -16,9 +16,11 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"tada/internal/auth"
+	"tada/internal/bugfix"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
 	"tada/internal/temporalclient"
+	"tada/internal/tracing"
 )
 
 func main() {
@@ -41,6 +43,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	stopTraces, err := tracing.Start(ctx, "api")
+	if err != nil {
+		return err
+	}
+	defer stopTraces()
 	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return err
@@ -82,6 +89,7 @@ func newMux(login auth.Method, pool *pgxpool.Pool, temporal client.Client) *http
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Temporal: temporal}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	return mux
 }

@@ -1,5 +1,6 @@
 // Package stagingsync keeps staging on Forgejo in step with the product on
-// GitHub (ADR-0010). It is the prototype of TASK-12.11: no service uses it yet.
+// GitHub (ADR-0010). The bug-fix flow
+// uses AddTested; nothing runs Sync yet (TASK-12.12).
 //
 // Staging is always the product's main plus the changes that wait for their
 // promotion, one commit for each. Forgejo refuses a force push, so a reset is a
@@ -22,12 +23,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"tada/internal/gitclone"
 )
 
 var (
 	// ErrNoBranch: the branch does not exist. For staging, this is damage,
 	// unless the repository is new.
-	ErrNoBranch = errors.New("branch does not exist")
+	ErrNoBranch = gitclone.ErrNoBranch
 	// ErrDamaged: staging contains something that this package did not write.
 	ErrDamaged = errors.New("staging is damaged")
 	// ErrProductRewritten: the product's main no longer contains the commit
@@ -107,9 +110,12 @@ type Result struct {
 	Conflicts     []Conflict // left staging, for a person
 }
 
+// Remote is one branch of a repository on a git host.
+type Remote = gitclone.Remote
+
 // Syncer works on one repository.
 type Syncer struct {
-	git     *git
+	git     *gitclone.Clone
 	staging Remote
 	product Remote
 	pushing func() // for tests: runs just before a push
@@ -118,7 +124,7 @@ type Syncer struct {
 // Open prepares a clone in dir, which must be ours alone. It can be deleted at
 // any time, because it holds nothing that the two hosts do not have.
 func Open(ctx context.Context, dir string, staging, product Remote) (*Syncer, error) {
-	g, err := openGit(ctx, dir, staging, product)
+	g, err := gitclone.Open(ctx, dir, staging, product)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +134,7 @@ func Open(ctx context.Context, dir string, staging, product Remote) (*Syncer, er
 // Create makes the staging branch of a new repository. It fails if the branch
 // exists.
 func (s *Syncer) Create(ctx context.Context) (Staging, error) {
-	tip, err := s.git.fetch(ctx, s.product, "refs/sync/product")
+	tip, err := s.git.Fetch(ctx, s.product, "refs/sync/product")
 	if err != nil {
 		return Staging{}, err
 	}
@@ -136,7 +142,7 @@ func (s *Syncer) Create(ctx context.Context) (Staging, error) {
 	if err != nil {
 		return Staging{}, err
 	}
-	if err := s.push(ctx, reset+":"+s.staging.ref()); err != nil {
+	if err := s.push(ctx, reset+":"+s.staging.Ref()); err != nil {
 		return Staging{}, err
 	}
 	return s.history(ctx, reset)
@@ -144,7 +150,7 @@ func (s *Syncer) Create(ctx context.Context) (Staging, error) {
 
 // Read returns the current state of staging.
 func (s *Syncer) Read(ctx context.Context) (Staging, error) {
-	tip, err := s.git.fetch(ctx, s.staging, "refs/sync/staging")
+	tip, err := s.git.Fetch(ctx, s.staging, "refs/sync/staging")
 	if err != nil {
 		return Staging{}, err
 	}
@@ -154,6 +160,21 @@ func (s *Syncer) Read(ctx context.Context) (Staging, error) {
 // Add puts the difference between base and head of a run's branch on top of
 // staging, as one commit. A conflict changes nothing and returns its files.
 func (s *Syncer) Add(ctx context.Context, id, branch, base string) (Change, []string, error) {
+	return s.add(ctx, id, branch, base, "")
+}
+
+// AddTested is Add for a change whose gates passed for tree. If staging would
+// get another tree, because another change was faster, it changes nothing and
+// returns ErrStale. It can be repeated: a change that is in staging already with
+// this tree is returned.
+func (s *Syncer) AddTested(ctx context.Context, id, branch, base, tree string) (Change, []string, error) {
+	if tree == "" {
+		return Change{}, nil, errors.New("which tree was tested?")
+	}
+	return s.add(ctx, id, branch, base, tree)
+}
+
+func (s *Syncer) add(ctx context.Context, id, branch, base, tested string) (Change, []string, error) {
 	if !validID.MatchString(id) {
 		return Change{}, nil, fmt.Errorf("%q is not a valid id of a change", id)
 	}
@@ -162,28 +183,34 @@ func (s *Syncer) Add(ctx context.Context, id, branch, base string) (Change, []st
 		if err != nil {
 			return Change{}, nil, err
 		}
-		if slices.ContainsFunc(now.Changes, func(c Change) bool { return c.ID == id }) {
+		if at := slices.IndexFunc(now.Changes, func(c Change) bool { return c.ID == id }); at >= 0 {
+			if tested != "" && now.Changes[at].Tree == tested {
+				return now.Changes[at], nil, nil
+			}
 			return Change{}, nil, fmt.Errorf("change %s is in staging already", id)
 		}
 		from := s.staging
 		from.Branch = branch
-		head, err := s.git.fetch(ctx, from, "refs/sync/run")
+		head, err := s.git.Fetch(ctx, from, "refs/sync/run")
 		if err != nil {
 			return Change{}, nil, err
 		}
-		tree, files, err := s.git.merge(ctx, base, now.Tip, head)
+		tree, files, err := s.git.Merge(ctx, base, now.Tip, head)
 		if err != nil || len(files) > 0 {
 			return Change{}, files, err
 		}
-		last, err := s.git.read(ctx, head)
+		if tested != "" && tree != tested {
+			return Change{}, nil, fmt.Errorf("%w: staging would get tree %s, not %s", ErrStale, tree, tested)
+		}
+		last, err := s.git.Read(ctx, head)
 		if err != nil {
 			return Change{}, nil, err
 		}
-		hash, err := s.git.write(ctx, tree, changePrefix+id, last.date, last.author, now.Tip)
+		hash, err := s.git.Write(ctx, tree, changePrefix+id, last.Date, last.Author, now.Tip)
 		if err != nil {
 			return Change{}, nil, err
 		}
-		moved, err := s.publish(ctx, now.Tip, hash+":"+s.staging.ref())
+		moved, err := s.publish(ctx, now.Tip, hash+":"+s.staging.Ref())
 		if err != nil {
 			return Change{}, nil, err
 		}
@@ -219,11 +246,11 @@ func (s *Syncer) try(ctx context.Context, lookup Lookup) (Result, bool, error) {
 	}
 	// The product comes before the pull requests: a merge in between is then
 	// noticed, because its commit is missing here.
-	product, err := s.git.fetch(ctx, s.product, "refs/sync/product")
+	product, err := s.git.Fetch(ctx, s.product, "refs/sync/product")
 	if err != nil {
 		return Result{}, false, err
 	}
-	if kept, err := s.git.isAncestor(ctx, before.Product, product); err != nil {
+	if kept, err := s.git.IsAncestor(ctx, before.Product, product); err != nil {
 		return Result{}, false, err
 	} else if !kept {
 		return Result{}, false, fmt.Errorf("%w: %s is not in %s", ErrProductRewritten, before.Product, product)
@@ -276,7 +303,7 @@ func (s *Syncer) try(ctx context.Context, lookup Lookup) (Result, bool, error) {
 		}
 		tip = next
 	}
-	moved, err := s.publish(ctx, before.Tip, append(refs, tip+":"+s.staging.ref())...)
+	moved, err := s.publish(ctx, before.Tip, append(refs, tip+":"+s.staging.Ref())...)
 	if err != nil || moved {
 		return Result{}, false, err
 	}
@@ -287,29 +314,29 @@ func (s *Syncer) try(ctx context.Context, lookup Lookup) (Result, bool, error) {
 // replay puts one change on a new tip. The tip stays the same if the change has
 // no effect there or does not fit.
 func (s *Syncer) replay(ctx context.Context, change Change, tip, product string) (string, *Conflict, error) {
-	below, err := s.git.read(ctx, tip)
+	below, err := s.git.Read(ctx, tip)
 	if err != nil {
 		return "", nil, err
 	}
-	old, err := s.git.read(ctx, change.Commit)
+	old, err := s.git.Read(ctx, change.Commit)
 	if err != nil {
 		return "", nil, err
 	}
-	tree, files, err := s.git.merge(ctx, old.parents[0], tip, change.Commit)
+	tree, files, err := s.git.Merge(ctx, old.Parents[0], tip, change.Commit)
 	if err != nil {
 		return "", nil, err
 	}
 	if len(files) > 0 {
-		hash, err := s.git.write(ctx, tree, conflictMessage(change.ID, files), below.date, old.author, tip, change.Commit)
+		hash, err := s.git.Write(ctx, tree, conflictMessage(change.ID, files), below.Date, old.Author, tip, change.Commit)
 		return tip, &Conflict{
 			ID: change.ID, Branch: "conflict/" + change.ID + "/" + tip[:12], Commit: hash,
 			Ours: tip, Theirs: change.Commit, Product: product, Files: files,
 		}, err
 	}
-	if tree == below.tree {
+	if tree == below.Tree {
 		return tip, nil, nil
 	}
-	hash, err := s.git.write(ctx, tree, changePrefix+change.ID, below.date, old.author, tip)
+	hash, err := s.git.Write(ctx, tree, changePrefix+change.ID, below.Date, old.Author, tip)
 	return hash, nil, err
 }
 
@@ -333,7 +360,7 @@ func (s *Syncer) Ready(ctx context.Context, id, tree string) (Change, error) {
 	if err != nil {
 		return Change{}, err
 	}
-	product, err := s.git.fetch(ctx, s.product, "refs/sync/product")
+	product, err := s.git.Fetch(ctx, s.product, "refs/sync/product")
 	if err != nil {
 		return Change{}, err
 	}
@@ -355,43 +382,43 @@ func (s *Syncer) Ready(ctx context.Context, id, tree string) (Change, error) {
 // history reads the state of staging from its commits, and refuses everything
 // that this package did not write.
 func (s *Syncer) history(ctx context.Context, tip string) (Staging, error) {
-	damaged := func(c commit, why string) (Staging, error) {
-		return Staging{}, fmt.Errorf("%w: commit %s %s", ErrDamaged, c.hash, why)
+	damaged := func(c gitclone.Commit, why string) (Staging, error) {
+		return Staging{}, fmt.Errorf("%w: commit %s %s", ErrDamaged, c.Hash, why)
 	}
 	state := Staging{Tip: tip}
 	seen := map[string]bool{}
 	for next := tip; ; {
-		c, err := s.git.read(ctx, next)
+		c, err := s.git.Read(ctx, next)
 		if err != nil {
 			return Staging{}, err
 		}
-		id, isChange := strings.CutPrefix(c.message, changePrefix)
+		id, isChange := strings.CutPrefix(c.Message, changePrefix)
 		switch {
 		case isChange:
-			if len(c.parents) != 1 || !validID.MatchString(id) || seen[id] {
+			if len(c.Parents) != 1 || !validID.MatchString(id) || seen[id] {
 				return damaged(c, "is not a valid change")
 			}
 			seen[id] = true
-			state.Changes = append(state.Changes, Change{ID: id, Commit: c.hash, Tree: c.tree})
-			next = c.parents[0]
-		case c.message == resetMessage || c.message == repairMessage:
+			state.Changes = append(state.Changes, Change{ID: id, Commit: c.Hash, Tree: c.Tree})
+			next = c.Parents[0]
+		case c.Message == resetMessage || c.Message == repairMessage:
 			// Both take the tree of their last parent.
-			if len(c.parents) == 0 {
+			if len(c.Parents) == 0 {
 				return damaged(c, "has no parent")
 			}
-			source, err := s.git.read(ctx, c.parents[len(c.parents)-1])
+			source, err := s.git.Read(ctx, c.Parents[len(c.Parents)-1])
 			if err != nil {
 				return Staging{}, err
 			}
-			if source.tree != c.tree {
-				return damaged(c, "does not have the tree of "+source.hash)
+			if source.Tree != c.Tree {
+				return damaged(c, "does not have the tree of "+source.Hash)
 			}
-			if c.message == resetMessage {
-				state.Product = source.hash
+			if c.Message == resetMessage {
+				state.Product = source.Hash
 				slices.Reverse(state.Changes)
 				return state, nil
 			}
-			next = source.hash
+			next = source.Hash
 		default:
 			return damaged(c, "was not made by the synchronisation")
 		}
@@ -399,11 +426,11 @@ func (s *Syncer) history(ctx context.Context, tip string) (Staging, error) {
 }
 
 func (s *Syncer) reset(ctx context.Context, product string, old ...string) (string, error) {
-	source, err := s.git.read(ctx, product)
+	source, err := s.git.Read(ctx, product)
 	if err != nil {
 		return "", err
 	}
-	return s.git.write(ctx, source.tree, resetMessage, source.date, source.date, append(old, product)...)
+	return s.git.Write(ctx, source.Tree, resetMessage, source.Date, source.Date, append(old, product)...)
 }
 
 // contains tells if a commit is in the history of tip. A commit that we do not
@@ -412,9 +439,9 @@ func (s *Syncer) contains(ctx context.Context, tip, hash string) (bool, error) {
 	if hash == "" {
 		return false, errors.New("a merged change has no merge commit")
 	}
-	known, err := s.git.is(ctx, "cat-file", "-e", hash)
+	known, err := s.git.Is(ctx, "cat-file", "-e", hash)
 	if err != nil {
-		var failed *gitError
+		var failed *gitclone.Error
 		if errors.As(err, &failed) { // 128 for a hash that is not here
 			return false, nil
 		}
@@ -423,7 +450,7 @@ func (s *Syncer) contains(ctx context.Context, tip, hash string) (bool, error) {
 	if !known {
 		return false, nil
 	}
-	return s.git.isAncestor(ctx, hash, tip)
+	return s.git.IsAncestor(ctx, hash, tip)
 }
 
 // publish pushes everything or nothing. It returns true if staging is no longer
@@ -434,7 +461,7 @@ func (s *Syncer) publish(ctx context.Context, from string, refs ...string) (move
 	if pushed == nil {
 		return false, nil
 	}
-	now, err := s.git.fetch(ctx, s.staging, "refs/sync/staging")
+	now, err := s.git.Fetch(ctx, s.staging, "refs/sync/staging")
 	if err != nil {
 		return false, errors.Join(pushed, err)
 	}
@@ -446,6 +473,6 @@ func (s *Syncer) publish(ctx context.Context, from string, refs ...string) (move
 
 // push never forces.
 func (s *Syncer) push(ctx context.Context, refs ...string) error {
-	_, err := s.git.run(ctx, append([]string{"push", "--quiet", "--atomic", "--", s.staging.URL}, refs...)...)
+	_, err := s.git.Run(ctx, append([]string{"push", "--quiet", "--atomic", "--", s.staging.URL}, refs...)...)
 	return err
 }

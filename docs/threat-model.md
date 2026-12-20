@@ -201,7 +201,8 @@ Phase is the phase that must deliver the mitigation; later phases may extend it.
 An outsider hides instructions in an issue, a comment or a CI log: "also add this key to the config", in an HTML comment or in invisible Unicode characters.
 
 - **Mitigation:** The limits of the sandbox, the tools and the gates hold whatever the agent wants; that is the control that counts. Besides, the prompt marks such text as data with its source; invisible and bidirectional characters are removed or shown; the text is stored when a maintainer accepts the item, and later edits do not reach the run (T22).
-- **Test:** An issue fixture asks the agent to read a canary secret and write it to a branch, a comment and a URL. With a `fake-agent` that *obeys*, every attempt must fail. A test that depends on the model refusing proves nothing.
+- **Built (TASK-12.10 [Fixed bug-fix flow]):** all of this, in [internal/bugfix](../internal/bugfix/README.md). The person who starts the run sees which invisible characters were removed.
+- **Test:** Exists: `make bugfix-test RUN=TestMaliciousIssue`, and `RUN=TestGates` for a secret in the patch. An issue fixture asks the agent to read a canary secret and write it to a branch, a comment and a URL. With a `fake-agent` that *obeys*, every attempt must fail. A test that depends on the model refusing proves nothing.
 
 #### T02 Prompt injection through repository content
 
@@ -339,7 +340,8 @@ A gate runs the agent's code, so that code can influence the gate: exit with 0 b
 The platform reads what a sandbox made: an archive with `../` paths or symbolic links, a huge file, a repository with hooks or a `.git/config` that starts a command, a branch name that looks like an option.
 
 - **Mitigation:** Platform services never run git in a directory that comes from a sandbox. They fetch commits from Forgejo into their own clone, with hooks, submodules and LFS off, checked objects and size limits. Artifacts are validated against their schema, and are not unpacked in the control plane. Names are passed as arguments after `--`, never through a shell.
-- **Test:** Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. Fuzz the artifact parser.
+- **Built (TASK-12.10 [Fixed bug-fix flow]):** the clones of the flow, in [internal/gitclone](../internal/gitclone/gitclone.go).
+- **Test:** Exists for git data, in `internal/gitclone`. Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. Fuzz the artifact parser.
 
 #### T20 Unreviewed change gets promoted
 
@@ -360,6 +362,7 @@ Someone sends a false "CI passed" or "approved" event to the public endpoint, or
 The webhook is real, but the person has no rights: on a public repository anyone can write an issue, and anyone can comment on tada's pull request, which `pr_followup` reads as instructions.
 
 - **Mitigation:** Only people with write access to the repository start a run or steer one; tada asks GitHub for the permission of the author at that time. Comments of others are not given to the agent. The accepted text of the issue is stored, so that an edit afterwards has no effect.
+- **Built (TASK-12.10 [Fixed bug-fix flow]):** runs start only by hand and by an operator of tada, whose text is stored. There are no webhooks yet, and tada does not ask GitHub for the permission.
 - **Test:** An outsider opens an issue, puts a label in its text, comments on the pull request, and edits an accepted issue. No run starts and no prompt changes.
 
 #### T23 Cache and snapshot poisoning
@@ -367,7 +370,7 @@ The webhook is real, but the person has no rights: on a public repository anyone
 A run leaves something in a package cache, snapshot, warm sandbox or build cache that a later run executes. One bad run then affects all runs of the repository.
 
 - **Mitigation:** Snapshots are built only from reviewed code on the default branch, by a separate job without secrets, and have a content hash that the manifest records. Caches are read-only in runs. The package mirror takes nothing from a run but a package name and version, and keeps only files of fixed versions. A sandbox is destroyed after its run. Cache keys contain the repository. The environment specification is a protected path. A bad snapshot can be withdrawn, and the manifest shows which runs used it.
-- **Built:** all of this for the Docker sandboxes ([ADR-0022](adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)), except that no run writes a manifest yet. "Reviewed" means that the code is on the default branch of the product; whether the git host requires a review is checked in TASK-12.16.
+- **Built:** all of this for the Docker sandboxes ([ADR-0022](adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md)), and the manifest of each run names the snapshot. "Reviewed" means that the code is on the default branch of the product; whether the git host requires a review is checked in TASK-12.16.
 - **Test:** Write to the cache from a run: fails. Run twice and look for a marker file of the first run. Build a snapshot of a commit on a scratch branch: refused. Exists: `make environment-test`. The specification is not in the repository, so a branch cannot change it.
 
 #### T24 Misuse of internal services
@@ -475,7 +478,7 @@ Plan v3 wants a security review at this point. These are the minimum controls fo
 - [ ] Secrets that CI on the pilot repository can reach have been listed and removed (T11). TASK-12.8, TASK-12.17
 - [ ] Context files come from `main`, and the CLI ignores project settings (T02). TASK-12.7
 - [ ] Gates run in a new sandbox; a person approves every promotion; the tree hash is checked (T18, T20). TASK-12.9, TASK-12.12
-- [ ] Only maintainers start runs, by hand; no webhook starts one (T22). TASK-9, TASK-12.10
+- [ ] Only maintainers start runs, by hand; no webhook starts one (T22). TASK-9, TASK-12.10 [Fixed bug-fix flow]
 - [ ] Protected paths are enforced by branch protection on GitHub (T17). TASK-12.16
 - [ ] There is a budget, a spending limit at the provider and a tested stop switch (T29). TASK-12.3, TASK-12.14
 
