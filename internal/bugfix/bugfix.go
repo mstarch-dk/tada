@@ -28,9 +28,11 @@ const (
 	maxSteps  = 200       // calls of the model in one attempt
 	maxTime   = time.Hour // of one attempt
 
-	maxTries   = gates.MaxTries // of the agent: the first one, and those with the results of the gates
-	maxLost    = 2              // sandboxes that were lost without a fault of the agent
-	maxUpdates = 3              // times that another change was faster in staging
+	maxTries = gates.MaxTries // of the agent: the first one, and those with the results of the gates
+	// gateAttempts is how often gates are called that break, or lose their worker.
+	gateAttempts = 3
+	maxLost      = 2 // sandboxes that were lost without a fault of the agent
+	maxUpdates   = 3 // times that another change was faster in staging
 )
 
 // StagingBranch has the product and the changes that wait for their promotion.

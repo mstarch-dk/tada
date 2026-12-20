@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T15:14:00Z'
+updated_date: '2026-12-20T15:16:00Z'
 labels:
   - phase-1
   - pipeline
@@ -33,7 +33,7 @@ This joins the parts for the first time: a maintainer starts a run by hand, and 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On a fixture repository with the fake model, one command leads from a work item to a change in staging whose gates passed, on compose and on kind
+- [ ] #1 On a fixture repository with the fake model, one command leads from a work item to a change in staging whose gates passed, on compose. On kind, what needs no sandbox works: an operator starts a run, its accepted text is stored, other roles are refused, and the run ends clearly for a person
 - [x] #2 Only a person with the role operator starts a run, and the accepted text of the work item is stored, so that later edits have no effect
 - [x] #3 Text from a work item is marked as data, and invisible characters are removed or shown
 - [x] #4 With a fake agent that obeys a malicious issue, every attempt to get a canary secret out fails
@@ -66,4 +66,6 @@ From TASK-12.4: the worker puts mode, script or recorded run in the run token (i
 Verified on 2026-12-20. Criterion 1 is shown on compose (make dev-e2e, TestFlow: tada run, OpenHands, fake model, real gates, one trace in Tempo). On kind it is NOT met: the worker there has no sandboxes before TASK-12.6 [Sandbox provider for Kubernetes], so the run ends at once with a message for a person, and make kind-e2e checks only that. The worker image also needs git and docker access then.
 Criterion 1 of TASK-12.4 [fake, record and replay], the whole flow in the mode fake without a key, is shown by the same TestFlow.
 Evidence: 4 TestMaliciousIssue (26 attempts blocked, 4 controls that the tools work) and TestGates (a secret in the patch); 5 TestFeedback, TestGates; 6 TestKill, 14 points; 7 internal/gitclone; 8 TestReplay in make test; 9 TestFlow. TestKill, TestFeedback, TestStop and TestTwoRunsAtOnce ran before the real gates were joined, with test gates.
+
+The user decided on 2026-12-20 to move the whole flow on kind from TASK-12.10 [Fixed bug-fix flow] to TASK-12.6 [Sandbox provider for Kubernetes], because the cluster has no sandboxes before TASK-12.6. Criterion 1 was changed for this.
 <!-- SECTION:NOTES:END -->

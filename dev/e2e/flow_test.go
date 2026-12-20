@@ -52,29 +52,52 @@ func TestFlow(t *testing.T) {
 	require.Error(t, err, "a viewer must not start a run")
 	_, err = tada("login", "--dev", "operator")
 	require.NoError(t, err)
+	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(context.Background()) }()
 	if os.Getenv("SANDBOX_NETWORK") == "" {
 		// The cluster has no sandboxes yet (TASK-12.6), so a person gets the run.
 		text, err := run()
 		require.Error(t, err)
 		require.Contains(t, text, "has no sandboxes")
+		checkAccepted(t, conn, runID(t, text), "failed", "needs_person")
 		return
 	}
 
-	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
-	require.NoError(t, err)
-	defer func() { _ = conn.Close(context.Background()) }()
 	takeBack(t, conn)
 	text, err := run()
 	require.NoError(t, err)
 	require.Contains(t, text, "in staging: commit ")
-	id := regexp.MustCompile(`(?m)^run ([0-9a-f-]{36})$`).FindStringSubmatch(text)
-	require.NotNil(t, id)
+	id := runID(t, text)
+	checkAccepted(t, conn, id, "succeeded", "in_progress")
 
 	var calls int
 	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id[1]).Scan(&calls))
+		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
-	checkTrace(t, strings.ReplaceAll(id[1], "-", ""))
+	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+}
+
+func runID(t *testing.T, text string) string {
+	t.Helper()
+	id := regexp.MustCompile(`(?m)^run ([0-9a-f-]{36})$`).FindStringSubmatch(text)
+	require.NotNil(t, id)
+	return id[1]
+}
+
+// checkAccepted looks for the text in the run itself, where a later edit of the
+// work item does not reach it.
+func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
+	t.Helper()
+	sent, err := os.ReadFile("../fixtures/go-stockroom/bug/issue.md")
+	require.NoError(t, err)
+	_, body, _ := strings.Cut(string(sent), "\n")
+	var gotBody, gotStatus, gotItem string
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT r.body, r.status, w.state FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1", id).
+		Scan(&gotBody, &gotStatus, &gotItem))
+	assert.Equal(t, strings.TrimSpace(body), gotBody)
+	assert.Equal(t, status, gotStatus)
+	assert.Equal(t, item, gotItem)
 }
 
 // takeBack removes what this test has put in staging before, as if a person had

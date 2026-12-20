@@ -56,7 +56,7 @@ func data(kind, text string) string {
 const taskText = `Fix the bug that the work item below describes.
 
 1. Find the cause.
-2. Write a test that fails because of the bug, and run it to see it fail. It must also build and run with the old code.
+2. Write a new test, with a name of its own, that fails because of the bug, and run it to see it fail. It must also build and run with the old code, so it cannot use a new function.
 3. Fix the cause with a small change, and change nothing else.
 4. Run the tests again.
 

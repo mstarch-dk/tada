@@ -169,6 +169,26 @@ func TestProblemsEndTheRun(t *testing.T) {
 	}
 }
 
+// TestBrokenGatesAreNotRepeatedForever: hostile code can end its own sandbox.
+func TestBrokenGatesAreNotRepeatedForever(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	var a *Activities
+	calls := 0
+	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
+	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) error {
+		calls++
+		return errors.New("the sandbox is gone")
+	})
+	var ending Ending
+	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
+	env.ExecuteWorkflow(BugFix, uuid.New())
+	require.NoError(t, env.GetWorkflowError())
+	assert.Equal(t, gateAttempts, calls)
+	assert.Equal(t, "failed", ending.Status)
+	assert.Contains(t, ending.Reason, "the sandbox is gone")
+}
+
 // TestReplay runs the current workflow on histories of real runs. If it fails,
 // this code would break runs that are active during a deploy: use
 // workflow.GetVersion to keep the old behaviour. testdata/README.md says more.

@@ -76,13 +76,15 @@ type Ending struct {
 	Reason string
 }
 
-func activities(ctx workflow.Context, limit time.Duration) workflow.Context {
+// activities are tried this often, 15 times in about 20 minutes. Then a person
+// looks.
+func activities(ctx workflow.Context, limit time.Duration, attempts int32) workflow.Context {
 	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: limit,
 		HeartbeatTimeout:    30 * time.Second, // a killed worker is noticed after this time
 		RetryPolicy: &temporal.RetryPolicy{
 			InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumInterval: 2 * time.Minute,
-			MaximumAttempts: 15, // about 20 minutes; then a person looks
+			MaximumAttempts: attempts,
 		},
 	})
 }
@@ -117,7 +119,9 @@ func person(format string, args ...any) error {
 
 func flow(ctx workflow.Context, run uuid.UUID) error {
 	var a *Activities
-	short, long := activities(ctx, 15*time.Minute), activities(ctx, 6*time.Hour)
+	short, long := activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, 15)
+	// Hostile code can end its own sandbox, which looks like a gate that broke.
+	judging := activities(ctx, 6*time.Hour, gateAttempts)
 
 	var plan Plan
 	if err := workflow.ExecuteActivity(short, a.Start, run).Get(ctx, &plan); err != nil {
@@ -132,7 +136,7 @@ func flow(ctx workflow.Context, run uuid.UUID) error {
 		return workflow.ExecuteActivity(ctx, activity, in).Get(ctx, result)
 	}
 
-	if err := do(long, stepBaseline, a.Baseline, nil); err != nil {
+	if err := do(judging, stepBaseline, a.Baseline, nil); err != nil {
 		return err
 	}
 	for try, lost := 1, 0; ; try++ {
@@ -158,7 +162,7 @@ func flow(ctx workflow.Context, run uuid.UUID) error {
 		in.From, in.Source = stepCommit, count[stepCommit]
 		if problem == "" {
 			in.Head = committed.Head
-			verdict, err := judge(short, long, &in, do)
+			verdict, err := judge(short, judging, &in, do)
 			if err != nil || verdict.Passed {
 				return err
 			}
@@ -175,11 +179,11 @@ func flow(ctx workflow.Context, run uuid.UUID) error {
 }
 
 // judge brings the change to staging if it passes the gates.
-func judge(short, long workflow.Context, in *StepInput, do func(workflow.Context, string, any, any) error) (Verdict, error) {
+func judge(short, judging workflow.Context, in *StepInput, do func(workflow.Context, string, any, any) error) (Verdict, error) {
 	var a *Activities
 	for updates := 0; ; updates++ {
 		var verdict Verdict
-		if err := do(long, stepGates, a.Judge, &verdict); err != nil {
+		if err := do(judging, stepGates, a.Judge, &verdict); err != nil {
 			return Verdict{}, err
 		}
 		if !verdict.Passed {
@@ -200,7 +204,7 @@ func judge(short, long workflow.Context, in *StepInput, do func(workflow.Context
 			return Verdict{}, person("staging moved %d times while the gates ran", updates+1)
 		}
 		in.Onto = delivery.Moved
-		if err := do(long, stepBaseline, a.Baseline, nil); err != nil {
+		if err := do(judging, stepBaseline, a.Baseline, nil); err != nil {
 			return Verdict{}, err
 		}
 	}
