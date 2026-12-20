@@ -16,13 +16,13 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
 
 For a password that you choose freely, take `openssl rand -hex 24`. **Commit the encrypted file** in your private repository, so that a restore finds the right one.
 
-`make pilot-test` changes two of them this way: the database password of tada and the password of Grafana.
+`make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, and the password of Grafana.
 
 ## What each one needs
 
 | Secret | Where a new one comes from | What else to do |
 | --- | --- | --- |
-| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step |
+| `postgres/*` except `superuser` | Choose it; only letters and digits | Nothing. The role gets it in the same step. All services share `tada_service`; `tada_migrator` is only for migrations, and `tada_audit` only for `audit-copier` |
 | `postgres/superuser` | – | Never used: the superuser works only on the server itself, without a password |
 | `minio/*`, `dex_client` | Choose it | Nothing |
 | `grafana_admin` | Choose it | Nothing |

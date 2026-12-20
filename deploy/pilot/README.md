@@ -47,16 +47,19 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 | No TCP port answers from outside; the VPN leads to the services | The same from the real internet |
 | The metadata address is blocked for everybody but root | The real metadata address |
 | Services reach only what is on the list | |
-| Two secrets were changed, and the old password stopped working | Changing each of the others |
-| Backup, and restore on an empty server | The time with real data and Hetzner's storage |
-| A stopped service raises an alert; rules for disk, clock and backup have unit tests | A mail that arrives; a disk that really fills up |
+| No service is a superuser of Postgres, can change the audit tables or reaches another database; nobody connects as the administrator | |
+| The audit log is copied, a copy cannot be deleted, and a metric shows when the copying stops | |
+| Changed passwords and keys of the three database roles, `audit-copier` and Grafana. Those of `tada_service` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
+| Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
+| A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The login leads to GitHub | The login with GitHub |
 
 ## Open
 
 - **The provider does not refuse real repositories yet** until the proof has passed, as ADR-0005 wants. `proof.sh` leaves its result in `/etc/tada/proof` on the sandbox server, and nothing reads it. Until then it is up to a person: a new repository has the data level `none`, with which no run reaches a model, so do not raise it before the proof has passed.
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
-- **The role `tada` is still a superuser of Postgres,** because the first migration needs it. TASK-5 changes that; then `postgres-databases` in `platform/compose.yaml` must use its roles.
+- **To decide in TASK-3 [Recorded data: access and retention]: how long the copies of the audit log are locked.** Until then it is what MinIO gets everywhere: 30 days, in the mode `governance`.
+- **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs the time above, and a name and region that can be set.
 - **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the operator starts it, with `DOCKER_HOST=ssh://` to that server.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.
 - **Whoever takes over the platform server can delete the backups,** because restic needs that right to clean up. Versioning of the bucket helps only as long as nobody deletes the versions too.

@@ -138,10 +138,13 @@ tada deploy
 ok "all services run"
 # Stands in for the Cloud Firewall: no way out of the sandbox server.
 no_internet() {
-  on sandbox nft -f - <<'EOF'
+  local public # Docker does not say which one is eth0
+  public=$(on sandbox ip -4 -oneline address show | awk -v ip="$internet.11/24" '$4 == ip {print $2}')
+  [[ -n $public ]] || fail "the sandbox server has no public interface"
+  on sandbox nft -f - <<EOF
 table inet cloud {
-  chain out { type filter hook output priority 0; oifname "eth0" ct state new drop; }
-  chain through { type filter hook forward priority 0; oifname "eth0" ct state new drop; }
+  chain out { type filter hook output priority 0; oifname "$public" ct state new drop; }
+  chain through { type filter hook forward priority 0; oifname "$public" ct state new drop; }
 }
 EOF
 }
@@ -205,7 +208,7 @@ inside() { # inside <container> <command> : in the network of a container
 address() { on platform docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "tada-$1-1"; }
 # Every service tries every address of every other one; only the list may open.
 clients=()
-for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui; do
+for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui audit-copier; do
   ( # each client by itself: a closed port takes a second
     for target in postgres:5432 temporal:7233 minio:9000 forgejo:3000 dex:5556 prometheus:9090 loki:3100 alertmanager:9093; do
       server=${target%:*} port=${target#*:} reached=no
@@ -215,7 +218,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
-        "api postgres" | "api temporal" | "api dex" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal") want=yes ;;
+        "api postgres" | "api temporal" | "api dex" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
     done
@@ -257,8 +260,7 @@ denied audit-copier "INSERT INTO events (type, service) VALUES ('test', 'audit-c
 denied audit-copier "SELECT count(*) FROM people"
 ok "no service is a superuser or can change the audit tables"
 for database in temporal temporal_visibility forgejo dex postgres; do
-  url=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
-  denied api "SELECT 1" "${url/\/tada?/\/$database?}"
+  denied api "SELECT 1" "$(on platform sed -n "s/^DATABASE_URL=//;s|/tada?|/$database?|p" /run/tada/env/api.env)"
 done
 ok "the services reach no other database"
 run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
@@ -267,7 +269,7 @@ users=$(run_psql "SELECT string_agg(DISTINCT usename, ' ' ORDER BY usename) FROM
 ok "nobody connects as the administrator: $users"
 event() { query api "INSERT INTO events (type, service, data) VALUES ('test.event', 'api', '{\"mark\": \"$1\"}')" >/dev/null || fail "api cannot add an event"; }
 # copied <mark> : the mark is in a copy
-copied() { on platform docker exec tada-minio-1 mc cat --recursive local/audit-log/events/ | grep -q "$1"; }
+copied() { on platform sh -c 'docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r "\"local/audit-log/\" + .key" | xargs docker exec tada-minio-1 mc cat' | grep "$1" >/dev/null; }
 verify() { on platform docker exec tada-audit-copier-1 audit-copier verify; }
 audit_metric() { on platform tada-audit && on platform sed -n 's/^tada_audit_waiting_seconds //p' /var/lib/prometheus/node-exporter/tada-audit.prom; }
 waiting() { [[ $(audit_metric) -gt 0 ]]; }
@@ -276,9 +278,10 @@ event first
 eventually 40 "an event is copied" copied first
 verify
 locked() { # the administrator of MinIO, without the special request
-  local key
+  local key answer
   key=$(on platform docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r .key | head -n 1)
-  if on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" >/dev/null 2>&1; then fail "a copy can be deleted"; fi
+  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" 2>&1) && fail "a copy can be deleted"
+  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy: $answer"
   ok "a copy cannot be deleted"
 }
 locked

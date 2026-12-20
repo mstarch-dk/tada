@@ -72,7 +72,8 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 | --- | --- | --- |
 | Compose | The container of Postgres, at every start | `make dev-app-up`, or `make migrate-up` |
 | kind | The job `postgres-databases`, with `make kind-deps` | `make kind-app`, from the host |
-| Staging and prod | The same job, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
+| The pilot's servers | The job `postgres-databases` in [deploy/pilot](../deploy/pilot/README.md), at every deployment. The administrator is `postgres` there, and there is no role `tada` | The job `migrations`, as `tada_migrator` |
+| Staging and prod | The same job as in kind, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
 | A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_SERVICE_PASSWORD=… TADA_AUDIT_PASSWORD=… bash roles.sh` | As staging |
 
 **A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.

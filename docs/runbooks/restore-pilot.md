@@ -10,7 +10,7 @@ Every night at 02:30 UTC, encrypted on the server, to object storage in another 
 | --- | --- |
 | All databases: tada, Temporal, Forgejo, Dex | The secrets: they are in `secrets.sops.yaml` |
 | Repositories and attachments of Forgejo | tada's images: built again from the commit |
-| Object storage: artifacts and recordings | Logs, metrics, cached packages |
+| Object storage: artifacts, recordings, and the copy of the audit log | Logs, metrics, cached packages |
 
 You can lose up to a day of work. The merged pull requests are on GitHub in any case.
 
@@ -33,7 +33,13 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform tada-restore
 ```
 
 5. Give your VPN the new public key and address, which `setup` printed. Close the way in again as in the set-up, and remove `sandbox_maintenance = true`.
-6. Run `pilot proof`.
+6. Compare the audit log with its copy. Both are from the same moment, because the backup stops `audit-copier` too, so there must be no difference:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-audit-copier-1 audit-copier verify
+```
+
+7. Run `pilot proof`.
 
 It prints the time for each part. An older state: `tada-restore <id>`, with the id from `restic snapshots`.
 

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T16:45:00Z'
+updated_date: '2026-12-20T18:04:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -72,4 +72,8 @@ Open, and where:
 - The sandbox server needs 16 GB, not the 8 GB of ADR-0005: files of a run are in memory.
 
 TASK-12.10 was merged without the refusal of criterion 3. Until it exists, the data level none of a new repository keeps runs away from models, and a person must not raise it before the proof has passed.
+
+After TASK-5 (2026-12-20): the platform server uses its roles. Migrations run as tada_migrator, the services as tada_service, audit-copier as tada_audit, each with its own secret; no service has the administrator. This replaces the note above about the superuser. audit-copier copies to a bucket with object lock in MinIO on the same server; backup, restore, rotation and two alerts cover it, and make pilot-test shows it.
+
+Open decision, for TASK-3: how long a hosted environment locks the copies. Until then MinIO's 30 days in the mode governance hold. A locked bucket outside the platform server needs that decision too.
 <!-- SECTION:NOTES:END -->
