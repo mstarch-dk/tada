@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-20T10:43:00Z'
+updated_date: '2026-12-20T11:07:00Z'
 labels:
   - phase-1
   - security
@@ -30,13 +30,13 @@ The seeded agent has one long-lived token and one user for all runs, so a run co
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 With the credentials of run A, these are refused: a push to the branch of run B and to staging/main, another repository, and an artifact of B
-- [ ] #2 A signed token is refused by another service, after its expiry, and at most 10 seconds after the run ended
-- [ ] #3 After a normal end, a failure and a killed worker, the Forgejo user of the run is blocked within 5 minutes, and its token is refused for the API and git
-- [ ] #4 Blocking also ends a push that is under way, or it is recorded that it does not
-- [ ] #5 No administrator password is stored in tada, and the administrator token cannot be found in a sandbox
-- [ ] #6 The signing key can be changed while runs are active
-- [ ] #7 100 users are created and blocked in a row without errors, and blocked users are deleted when the data of their run is
-- [ ] #8 A run that waited for a person gets new credentials when it goes on
+- [x] #2 A signed token is refused by another service, after its expiry, and at most 10 seconds after the run ended
+- [x] #3 After a normal end, a failure and a killed worker, the Forgejo user of the run is blocked within 5 minutes, and its token is refused for the API and git
+- [x] #4 Blocking also ends a push that is under way, or it is recorded that it does not
+- [x] #5 No administrator password is stored in tada, and the administrator token cannot be found in a sandbox
+- [x] #6 The signing key can be changed while runs are active
+- [x] #7 100 users are created and blocked in a row without errors, and blocked users are deleted when the data of their run is
+- [x] #8 A run that waited for a person gets new credentials when it goes on
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -51,3 +51,24 @@ The seeded agent has one long-lived token and one user for all runs, so a run co
 7. Diagrams, threat model, notes in ADR-0016 and ADR-0019, environments.
 Criterion 1 stays open for the artifact of run B: nothing gives runs access to artifacts yet.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence, on 2026-12-20 with Forgejo 15.0.14:
+- #1 OPEN, only for the artifact of run B: nothing gives runs access to artifacts yet. The branch of run B, main, a new branch, a tag and another repository are refused (TestOneRunCannotReachAnother). Whoever builds access to artifacts takes the run from the token, and tries this.
+- #2 TestSignedTokens with the real model-gateway: 401 for another audience and after the expiry, 403 at once after the run ended, since the gateway keeps no answer.
+- #3 TestEnd, TestKilledWorker (a process killed with SIGKILL). The real worker blocked a user that was left behind after 6 s on compose and 16 s on kind. While no worker runs, nobody blocks.
+- #4 Blocking alone does not end a push that is under way. The end of a run also takes the access to the repository away, which does (TestPushUnderWay).
+- #5 tada has only tokens. A search through all files and processes of a Docker sandbox with the credentials of a run finds its own token, and not the administrator's token, the token of tada-bot, the signing key or the database address (dev-e2e).
+- #6 TestChangeOfTheKey runs the commands of docs/runbooks/change-run-token-key.md.
+- #7 TestHundredUsers: about one per second. A user is deleted by the clean-up after its run is gone from the database, so TASK-3 only deletes the rows.
+- #8 TestWaitForAPerson.
+For TASK-12.7 and 12.10: runcreds.Keeper has Issue, Renew and End. Set run and step to running before Issue, and write the end to the database before End. Credentials must not be the result of a Temporal activity; encoding them fails on purpose. Only status running counts as active, so a run that stays running without a worker keeps its credentials until TASK-12.14 finds it.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Each run gets its own credentials, which end with it: a signed token for a step, and a Forgejo user that can push only to run/<run id>. internal/runcreds issues, renews and ends them. orchestrator-worker cleans up at its start and every 30 seconds, and deletes the users of deleted runs. The signing key can be changed without a restart. Criterion 1 is open for artifacts, which no run can reach yet. New: make credentials-test.
+<!-- SECTION:FINAL_SUMMARY:END -->
