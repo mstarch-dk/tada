@@ -36,11 +36,13 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
 
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --tag tada:kind . >/dev/null
-# Tagged by content, so that a changed image gives new pods and an equal one does not.
-id=$(docker image inspect --format '{{.Id}}' tada:kind)
-image=localhost:$REGISTRY_PORT/tada:${id:7:12}
-docker tag tada:kind "$image"
-docker push --quiet "$image" >/dev/null
+repository=localhost:$REGISTRY_PORT/tada
+docker tag tada:kind "$repository:kind"
+docker push --quiet "$repository:kind" >/dev/null
+# By digest: the chart demands it, and a changed image gives new pods while an
+# equal one does not.
+image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' tada:kind |
+  grep -m 1 "^$repository@sha256:") || die "the registry gave no digest for $repository"
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set-string "forgejo.tokenVersion=$token_version" \

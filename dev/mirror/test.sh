@@ -23,6 +23,7 @@ sed "s|\./Corefile|$PWD/Corefile|" compose.yaml >"$work/compose.yaml"
 
 go_image=golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 node_image=node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298
+curl_image=curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 uv_image=ghcr.io/astral-sh/uv:0.14.0-python3.14-trixie-slim@sha256:e77ac878fd4efce2e1def4c187ce5c96b81ad57ef7a744adb29e668650479e02
 
 failures=0
@@ -49,7 +50,7 @@ sandbox() {
 }
 # request <path> [curl options] : the status that a sandbox gets
 request() {
-  sandbox "$mirror_image" "curl -s --path-as-is --max-time 60 -o /dev/null -w '%{http_code}' ${*:2} 'http://package-mirror:8080$1'"
+  sandbox "$curl_image" "curl -s --path-as-is --max-time 60 -o /dev/null -w '%{http_code}' ${*:2} 'http://package-mirror:8080$1'"
 }
 # refused <status> <path> [curl options]
 refused() {
@@ -68,7 +69,6 @@ TEST_DNS=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddr
 export TEST_DNS
 compose up --quiet-pull --detach --wait package-mirror >/dev/null 2>&1
 mirror=$(compose ps -q package-mirror)
-mirror_image=$(docker inspect --format '{{.Config.Image}}' "$mirror")
 mirror_ip=$(docker inspect --format "{{(index .NetworkSettings.Networks \"${project}_sandbox\").IPAddress}}" "$mirror")
 ../fixtures/build.sh "$work/fixtures" >/dev/null
 chmod -R a+rX "$work/fixtures"
@@ -93,7 +93,7 @@ request /go/github.com/google/uuid/@latest "-H 'Host: $host'" >/dev/null
 check 'nothing was sent on' test -z "$(mirror_log | grep '^{' | jq -r --arg host "$host" 'select(.path | contains($host)) | .upstream')"
 check 'the DNS server was never asked for the host' not grep -q "[^-]$secret" <(dns_log)
 check 'other addresses of the registries are refused' refused 403 /npm/-/v1/search?text=x
-check 'a sandbox has no other way out' not sandbox "$mirror_image" 'curl -s --max-time 5 https://registry.npmjs.org'
+check 'a sandbox has no other way out' not sandbox "$curl_image" 'curl -s --max-time 5 https://registry.npmjs.org'
 
 echo 'Each fixture installs its locked dependencies'
 for repo in "$work"/fixtures/*; do
@@ -133,7 +133,7 @@ for file in "${files[@]}"; do
   for method in PUT POST PATCH DELETE PURGE; do
     check "$method is refused: ${path:0:40}" refused 405 "$path" "-X $method --data-binary changed"
   done
-  check "a later run gets the original: ${path:0:40}" sandbox "$mirror_image" \
+  check "a later run gets the original: ${path:0:40}" sandbox "$curl_image" \
     "curl -sf 'http://package-mirror:8080$path' | sha256sum | tee /dev/stderr | grep -q '^$sha '"
   check '  and it came from the cache' test "$(last "$path" status),$(last "$path" upstream)" = 200,
 done

@@ -12,12 +12,12 @@ DATABASE_URL ?= postgres://tada:tada@localhost:5432/tada?sslmode=disable
 
 include tools.mk
 
-.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint secrets build test diagrams-check fixtures-check baseline-test mirror-test migrations-test gateway-test staging-test codeowners vet fmt tidy adr clean \
+.PHONY: help doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-e2e kind-up kind-down kind-test kind-deps kind-deps-check kind-app kind-e2e kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test migrations-test gateway-test staging-test codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
 	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
+		| awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
 
 doctor: ## Check that this machine can run the local stack
 	@$(GO) run ./dev/doctor
@@ -136,6 +136,27 @@ lint-proto: $(BUF) ## Lint the protobuf definitions
 helm-lint: $(HELM) ## Lint the Helm charts with the values of every environment
 	@HELM="$(HELM)" deploy/helm/lint.sh
 
+# What these do, when to run them and who acts: docs/supply-chain.md
+SUPPLY_CHAIN = CRANE="$(CRANE)" GOVULNCHECK="$(GOVULNCHECK)" SYFT="$(SYFT)" GRYPE="$(GRYPE)" $(GO)
+
+sbom: $(SYFT) ## Write an SBOM for each image that runs on the pilot to sbom/
+	@$(SUPPLY_CHAIN) run ./dev/supplychain sbom
+
+scan: $(GOVULNCHECK) $(SYFT) $(GRYPE) ## Look for known vulnerabilities in the modules and the images of the pilot
+	@$(SUPPLY_CHAIN) run ./dev/supplychain scan
+
+scan-test: $(GOVULNCHECK) $(SYFT) $(GRYPE) ## Show that the scan finds a seeded vulnerable dependency
+	@$(SUPPLY_CHAIN) test -tags scan -count=1 -v -run TestSeeded ./dev/supplychain
+
+updates: $(CRANE) ## Propose newer images, modules, tools and actions; APPLY=1 writes the small ones
+	@$(SUPPLY_CHAIN) run ./dev/supplychain updates $(if $(APPLY),apply)
+
+supply-chain: $(CRANE) $(GOVULNCHECK) $(SYFT) $(GRYPE) ## The weekly round: scan, propose updates and record the date
+	@$(SUPPLY_CHAIN) run ./dev/supplychain round
+
+supply-chain-due: ## Fail if the last weekly round was more than 14 days ago
+	@$(GO) run ./dev/supplychain due
+
 build: ## Build every binary in cmd/ into bin/
 	@mkdir -p $(BIN_DIR)
 	$(GO) build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/ ./cmd/...
@@ -154,6 +175,9 @@ baseline-test: ## Test the isolation of the baseline runner, with a fake model
 
 mirror-test: ## Test the package mirror with throwaway containers; needs the internet
 	@dev/mirror/test.sh
+
+sandbox-test: ## Test the Docker sandboxes with throwaway containers; SSH=1 uses another daemon over SSH
+	@dev/sandbox/test.sh $(if $(SSH),--ssh)
 
 migrations-test: $(GOOSE) ## Test the migrations, up and down, on a throwaway Postgres
 	GOOSE="$(GOOSE)" dev/schema/with-postgres.sh $(GO) test -tags migrations -count=1 -v ./dev/schema

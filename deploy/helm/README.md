@@ -31,7 +31,7 @@ make kind-app         # install tada, after seeding and migrating
 - **Values files are per environment, not per chart.** `tada-deps` and `tada` get the same files. Helm ignores keys that a chart does not know.
 - **Defaults belong in the `values.yaml` of a chart.** An environment file only has what differs.
 - **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
-- **Image versions equal compose.** `make helm-lint` fails when they do not.
+- **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own image is set at install time, and the chart refuses one without a digest. See [docs/supply-chain.md](../../docs/supply-chain.md).
 - **Scripts in `files/` are shared with compose,** which mounts them from here.
 
 ## Databases

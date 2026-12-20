@@ -10,17 +10,17 @@ spec:
   enableServiceLinks: false
   containers:
     - name: postgres
-      image: pgvector/pgvector:1.0.0-pg18-trixie
+      image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
       command: ["sleep", "600"]
       volumeMounts:
         - {name: postgres-credentials, mountPath: /credentials, readOnly: true}
     - name: temporal
-      image: temporalio/admin-tools:1.32.3
+      image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
       command: ["sleep", "600"]
       env:
         - {name: TEMPORAL_ADDRESS, value: "temporal:7233"}
     - name: minio # also has curl
-      image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+      image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
       command: ["sleep", "600"]
       env:
         - name: MINIO_USER

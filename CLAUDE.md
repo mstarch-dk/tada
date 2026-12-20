@@ -28,12 +28,13 @@ Do not edit Backlog task, draft, document, decision, or milestone markdown files
 CI runs only the secret scan and the unit tests. Run the checks locally, on the committed state of the branch, before you open a pull request and before you push more commits to one:
 
 ```bash
-make test generate-check lint helm-lint
+make test generate-check lint helm-lint supply-chain-due
 ```
 
 - All of them must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
 - When a Mermaid diagram changed, also run `make diagrams-check`, even if only documents changed.
 - Skip the others only when nothing but `docs/`, `backlog/`, `plans/` or Markdown files changed.
+- When a dependency changed (an image, a Go module or a tool), also run `make scan`. [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
 - When the local stack, the charts or the services changed, also run `make dev-e2e` and `make kind-e2e`.
 - Say in the pull request description which checks you ran and their results.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.

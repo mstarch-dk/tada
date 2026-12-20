@@ -14,7 +14,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: api
-          image: {{ .Values.image }}
+          image: {{ include "tada.image" . }}
           command: [api]
           env:
             - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
