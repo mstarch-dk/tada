@@ -73,8 +73,9 @@ type Job struct {
 
 // Source says what is in the workspace.
 type Source struct {
-	// Copy is a directory of the image with a checkout, perhaps with installed
-	// dependencies. Empty for none.
+	// Copy is a directory of the sandbox with a checkout, perhaps with installed
+	// dependencies. If it is the place of the checkout itself, what is there
+	// stays. Empty for none.
 	Copy string `json:"copy,omitempty"`
 	// Repository is an address for git, without credentials. Empty leaves what
 	// Copy brought.

@@ -48,10 +48,16 @@ func prepare(w workspace, source executor.Source, version string) (map[string]st
 		return nil, err
 	}
 
-	if err := empty(w.repo); err != nil {
+	if source.Copy == w.repo {
+		// Already in place. Only what an earlier call has left of git must go.
+		if source.Repository != "" {
+			if err := os.RemoveAll(filepath.Join(w.repo, ".git")); err != nil {
+				return nil, err
+			}
+		}
+	} else if err := empty(w.repo); err != nil {
 		return nil, err
-	}
-	if source.Copy != "" {
+	} else if source.Copy != "" {
 		if err := w.run(nil, "cp", "-a", "--no-preserve=ownership", "--", source.Copy+"/.", w.repo); err != nil {
 			return nil, err
 		}

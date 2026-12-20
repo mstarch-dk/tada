@@ -58,7 +58,8 @@ type Environment struct {
 	// Hash identifies what the environment was built from.
 	Hash string
 	// Copy is a directory of the sandbox with a checkout, or with what is
-	// installed in one. It is the start of the workspace. Empty for none.
+	// installed in one. It is the start of the workspace, and can be its place,
+	// /workspace/repo, if Prepare puts it there. Empty for none.
 	Copy string
 	// Prepare finishes the sandbox before the workspace is made, such as by
 	// unpacking what is installed. After a crash it is called again, so a second

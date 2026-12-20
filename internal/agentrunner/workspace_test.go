@@ -199,3 +199,25 @@ func TestHTTP(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, response.Status)
 }
+
+// TestPrepareInPlace keeps what is installed at the place of the checkout, also
+// after an earlier call that was cut off.
+func TestPrepareInPlace(t *testing.T) {
+	repository, commit := newRepository(t)
+	path, err := exec.Command("git", "--exec-path").Output()
+	require.NoError(t, err)
+	server := httptest.NewServer(&cgi.Handler{
+		Path: strings.TrimSpace(string(path)) + "/git-http-backend",
+		Env:  []string{"GIT_PROJECT_ROOT=" + repository, "GIT_HTTP_EXPORT_ALL=1"},
+	})
+	defer server.Close()
+
+	w := newWorkspace(t)
+	write(t, w.repo, "deps/library", "installed")
+	write(t, w.repo, ".git/index.lock", "")
+	_, err = prepare(w, executor.Source{Copy: w.repo, Repository: server.URL + "/.git", Commit: commit}, "v1")
+	require.NoError(t, err)
+	assert.Equal(t, "installed", readFile(t, w.repo, "deps/library"))
+	assert.Equal(t, "one\n", readFile(t, w.repo, "code.txt"))
+	assert.Empty(t, git(t, w.repo, "status", "--porcelain"))
+}
