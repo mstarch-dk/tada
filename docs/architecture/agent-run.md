@@ -65,7 +65,7 @@ sequenceDiagram
 
 - **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker and one for Kubernetes.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
-- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts, packages and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository. `orchestrator-worker` issues them all. It never opens a pull request.
 - **They end with the run.** Services refuse the tokens of a run that is not active, and the run's Forgejo user is blocked. A check every 5 minutes blocks users that a crash left behind ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
 

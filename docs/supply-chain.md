@@ -92,6 +92,7 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | --- | --- |
 | A Go module | `make scan dev-e2e kind-e2e` |
 | Postgres, Temporal, Forgejo or MinIO | `make scan dev-e2e`, then `make kind-deps kind-deps-check kind-e2e` |
+| The package mirror | `make scan dev-e2e mirror-test` |
 | Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
 | Dex | `make scan`, and the login test of the `auth` profile. **It does not exist yet:** TASK-9 adds it |
