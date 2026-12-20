@@ -4,6 +4,7 @@ title: The two pilot servers
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T08:14:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -39,3 +40,9 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 - [ ] #7 Metrics and logs of both servers are visible, and a full disk or a stopped service raises an alert
 - [ ] #8 An update of both servers was done by following a written procedure
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-12.1: repeat the trial on the sandbox server, with dev/baseline/compare-runtimes.sh and BASELINE_RUNTIME=runsc make baseline-test.
+<!-- SECTION:NOTES:END -->

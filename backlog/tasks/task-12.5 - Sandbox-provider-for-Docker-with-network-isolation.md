@@ -4,6 +4,7 @@ title: Sandbox provider for Docker, with network isolation
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T08:14:00Z'
 labels:
   - phase-1
   - sandbox
@@ -35,3 +36,9 @@ Each run needs its own place where hostile code can do no harm. TASK-1.16 showed
 - [ ] #5 Service sidecars are possible, or it is recorded that phase 1 has none
 - [ ] #6 The provider works over SSH on another machine as well
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From TASK-12.1 (docs/research/gvisor.md): under gVisor the limit on processes counts about two per process in the sandbox, and reaching it ends the container with exit code 2. docker top shows nothing of the sandbox. The delay of docker exec over SSH is not measured yet.
+<!-- SECTION:NOTES:END -->

@@ -47,7 +47,7 @@ So far, T1 and T2 test only the hello path (one request, one workflow, one activ
 | Migrations apply to a real database, and the seed gives working tokens | The production image. Compose compiles the mounted source with air, in a development image that runs as root |
 | The stack starts from a clean checkout | Upgrades of existing data |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
-| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support |
+| *Planned:* complete agent runs with a fake model and Docker sandboxes | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. A [trial by hand](research/gvisor.md) passed under gVisor in WSL2 on 2026-12-20, but no test repeats it |
 | *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production. The planned proxy only approximates the allowlist |
 | | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |
