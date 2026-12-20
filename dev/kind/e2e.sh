@@ -20,6 +20,7 @@ if [[ ${TESTS:-} != no ]]; then
   if found=$(../../deploy/release-check.sh tada:kind 2>&1) || [[ $found != *devauth* ]]; then
     die "the release check does not notice the development login: $found"
   fi
+  ./snapshots.sh go-stockroom
   # Another namespace for sandboxes, because in its own the worker removes those
   # that it does not know.
   sandboxes=sbx-e2e-$$
@@ -33,13 +34,13 @@ if [[ ${TESTS:-} != no ]]; then
   "$HELM" install "$sandboxes" ../../deploy/helm/tada-sandboxes --values ../../deploy/helm/values-kind.yaml --set "namespace=$sandboxes" \
     --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
   worker_access "$DEPS_NAMESPACE" "$access"
-  SANDBOX_IMAGE=$(kubectl --namespace "$DEPS_NAMESPACE" get deployment orchestrator-worker --output 'jsonpath={.spec.template.spec.containers[0].image}')
+  SANDBOX_IMAGE=$(kubectl --namespace "$DEPS_NAMESPACE" get deployment api --output 'jsonpath={.spec.template.spec.containers[0].image}')
   SANDBOX_IMAGE=$SANDBOX_IMAGE SANDBOX_NAMESPACE=$DEPS_NAMESPACE-sandboxes SANDBOX_TEST_NAMESPACE=$sandboxes \
     KUBECTL_COMMAND="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE" \
     API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
     DATABASE_URL="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" \
     STOP_ALL_RUNS="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker stop-all-runs" \
-    TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
+    TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' GRAFANA_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
 fi
 
 if [[ ${PROTECTED_PATHS:-} != no ]]; then

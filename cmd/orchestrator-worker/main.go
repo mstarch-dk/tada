@@ -7,18 +7,27 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 
 	"tada/internal/agentrun"
+	"tada/internal/bugfix"
+	"tada/internal/executor"
+	"tada/internal/executor/fake"
+	"tada/internal/executor/openhands"
+	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/sandbox"
 	"tada/internal/temporalclient"
+	"tada/internal/tracing"
 )
 
 func main() {
@@ -44,18 +53,25 @@ func run() error {
 			return fmt.Errorf("%s is not set", name)
 		}
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stopTraces, err := tracing.Start(ctx, "orchestrator-worker")
+	if err != nil {
+		return err
+	}
+	defer stopTraces()
 	interval, err := cleanUpInterval(os.Getenv("CLEAN_UP_INTERVAL"))
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
 
 	pool, err := pgxpool.New(ctx, env["DATABASE_URL"])
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	if err := keepCredentials(ctx, pool, interval); err != nil {
+	keeper, err := keepCredentials(ctx, pool, interval)
+	if err != nil {
 		return err
 	}
 
@@ -72,29 +88,61 @@ func run() error {
 	}
 	defer temporal.Close()
 
-	if err := sandboxes(ctx, agentrun.Postgres{Pool: pool, Objects: objects}, interval); err != nil {
+	store := agentrun.Postgres{Pool: pool, Objects: objects}
+	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]}
+	if err := sandboxes(ctx, store, flow, interval); err != nil {
 		return err
 	}
 
-	w := worker.New(temporal, hello.TaskQueue, worker.Options{})
+	w := worker.New(temporal, bugfix.TaskQueue, worker.Options{Interceptors: interceptors})
 	w.RegisterWorkflow(hello.Workflow)
 	w.RegisterActivity(&hello.Activities{
 		Queries: db.New(pool),
 		Objects: objects,
 		Forgejo: hello.Forgejo{URL: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]},
 	})
+	w.RegisterWorkflow(bugfix.BugFix)
+	w.RegisterActivity(flow)
+	go bugfix.StartQueued(ctx, pool, temporal)
 	return w.Run(worker.InterruptCh())
 }
 
-// sandboxes keeps removing the sandboxes of steps that no longer run. Without
-// SANDBOX_NAMESPACE this worker has none.
-// The steps themselves follow with the first workflow that has an agent
-// (TASK-12.10).
-func sandboxes(ctx context.Context, store agentrun.Store, interval time.Duration) error {
-	provider, _, err := newProvider(ctx, os.Getenv)
-	if err != nil || provider == nil {
+// newGates is a variable only for a test, which does not want to wait for the
+// real ones at each step.
+var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.Gates {
+	reports := gates.Postgres{Pool: store.Pool, Objects: store.Objects, Bucket: agentrun.Bucket}
+	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports}, reports}
+}
+
+// interceptors are only for a test, which kills the worker at chosen points.
+var interceptors []interceptor.WorkerInterceptor
+
+// sandboxes connects the flow to the sandboxes, and keeps removing those of
+// steps that no longer run. Without SANDBOX_NAMESPACE this worker has none, and
+// the flow gives its runs to a person.
+func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activities, interval time.Duration) error {
+	place, err := newPlace(ctx, os.Getenv)
+	if err != nil || place == nil {
 		return err
 	}
+	provider := place.provider
+	executors := []executor.Executor{openhands.New(provider)}
+	if dir := os.Getenv("FAKE_AGENTS"); dir != "" { // only for development
+		scripts, err := fake.Load(provider, dir)
+		if err != nil {
+			return err
+		}
+		for _, script := range scripts {
+			executors = append(executors, script)
+		}
+	}
+	address := func(name string) string { return fmt.Sprintf("http://%s:%d", name, place.ports[name]) }
+	flow.Runner = &agentrun.Runner{
+		Version: version(), Sandboxes: provider, Executors: executors, Store: store, Gateway: address("model-gateway"),
+	}
+	flow.Gates = newGates(store, provider)
+	flow.SandboxForgejo = address("forgejo")
+	flow.Images = place.snapshots
 	go func() {
 		for ; ; time.Sleep(cmp.Or(interval, time.Minute)) {
 			removed, err := agentrun.Sweep(ctx, provider, store)
@@ -107,4 +155,18 @@ func sandboxes(ctx context.Context, store agentrun.Store, interval time.Duration
 		}
 	}()
 	return nil
+}
+
+// version of tada, for the manifest of a run.
+func version() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" {
+			return setting.Value
+		}
+	}
+	return info.Main.Version
 }

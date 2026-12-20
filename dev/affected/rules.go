@@ -72,7 +72,8 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "deploy/package-mirror/",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "deploy/package-mirror/",
+			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			"db/migrations/", "internal/temporalclient/",
 			"cmd/api/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
@@ -118,6 +119,13 @@ var checks = []check{
 		paths: []string{
 			"dev/agentrun/", "images/agent/", "cmd/agent-runner/", "internal/agentrun/", "internal/agentrunner/", "internal/executor/",
 			"internal/sandbox/docker/docker.go", "internal/modelgateway/", "db/queries/agent_runs.sql",
+		},
+	},
+	{
+		name: "bugfix-test", run: []string{"bugfix-test"},
+		paths: []string{
+			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+			"internal/stagingsync/sync.go", "db/queries/runs.sql",
 		},
 	},
 	{

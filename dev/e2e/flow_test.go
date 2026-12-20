@@ -1,0 +1,212 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/stagingsync"
+)
+
+const flowSource = "http://e2e.invalid/issue"
+
+// TestFlow leads a work item to staging with one command: the api and the
+// worker of the stack, OpenHands in a sandbox, and a script in place of the
+// model. No key and no model is needed.
+func TestFlow(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "tada")
+	out, err := exec.Command(env(t, "GO"), "build", "-o", bin, "tada/cmd/tada").CombinedOutput()
+	require.NoError(t, err, string(out))
+	home := t.TempDir()
+	tada := func(args ...string) (string, error) {
+		cmd := exec.CommandContext(t.Context(), bin, args...)
+		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "TADA_API=" + env(t, "API_URL")}
+		out, err := cmd.CombinedOutput()
+		t.Logf("tada %s:\n%s", strings.Join(args, " "), out)
+		return string(out), err
+	}
+	run := func() (string, error) {
+		return tada("run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
+			"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
+	}
+
+	_, err = tada("login", "--dev", "viewer")
+	require.NoError(t, err)
+	_, err = run()
+	require.Error(t, err, "a viewer must not start a run")
+	_, err = tada("login", "--dev", "operator")
+	require.NoError(t, err)
+	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(context.Background()) }()
+	takeBack(t, conn)
+	inKind := os.Getenv("KUBERNETES_URL") != ""
+	var deleted chan error
+	if inKind {
+		deleted = deletePod(t, conn)
+	}
+	text, err := run()
+	require.NoError(t, err)
+	require.Contains(t, text, "in staging: commit ")
+	id := runID(t, text)
+	checkAccepted(t, conn, id, "succeeded", "in_progress")
+
+	if inKind {
+		require.NoError(t, <-deleted)
+		checkNewAttempt(t, conn, id)
+	}
+
+	var calls int
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
+		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
+	assert.GreaterOrEqual(t, calls, 6)
+	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+}
+
+// deletePod deletes the pod of the next agent while it works, as a node that
+// is drained does. It knows the pod by the first answer of the model.
+func deletePod(t *testing.T, conn *pgx.Conn) chan error {
+	t.Helper()
+	var before time.Time
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT now()").Scan(&before))
+	done := make(chan error, 1)
+	go func() {
+		// The test uses its own connection at the same time.
+		conn, err := pgx.Connect(t.Context(), os.Getenv("DATABASE_URL"))
+		if err != nil {
+			done <- err
+			return
+		}
+		defer func() { _ = conn.Close(context.Background()) }()
+		for deadline := time.Now().Add(10 * time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+			var step string
+			err := conn.QueryRow(t.Context(), `SELECT s.id FROM steps s JOIN runs r ON r.id = s.run_id JOIN work_items w ON w.id = r.work_item_id
+				JOIN model_calls c ON c.step_id = s.id
+				WHERE w.source_url = $1 AND r.created_at >= $2 AND s.name = 'implement' AND c.status = 'succeeded' LIMIT 1`, flowSource, before).Scan(&step)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err == nil {
+				var out string
+				if out, err = kubectl("", "--namespace", os.Getenv("SANDBOX_NAMESPACE"), "delete", "pod", step, "--wait=false"); err != nil {
+					err = fmt.Errorf("%w: %s", err, out)
+				}
+			}
+			done <- err
+			return
+		}
+		done <- errors.New("no agent has worked")
+	}()
+	return done
+}
+
+// checkNewAttempt finds the agent whose pod is gone, and the one after it.
+func checkNewAttempt(t *testing.T, conn *pgx.Conn, run string) {
+	t.Helper()
+	rows, err := conn.Query(t.Context(), "SELECT status FROM steps WHERE run_id = $1 AND name = 'implement' ORDER BY attempt", run)
+	require.NoError(t, err)
+	states, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.Equal(t, []string{"failed", "succeeded"}, states, "the agent of the deleted pod, and the next one")
+}
+
+func runID(t *testing.T, text string) string {
+	t.Helper()
+	id := regexp.MustCompile(`(?m)^run ([0-9a-f-]{36})$`).FindStringSubmatch(text)
+	require.NotNil(t, id)
+	return id[1]
+}
+
+// checkAccepted looks for the text in the run itself, where a later edit of the
+// work item does not reach it.
+func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
+	t.Helper()
+	sent, err := os.ReadFile("../fixtures/go-stockroom/bug/issue.md")
+	require.NoError(t, err)
+	_, body, _ := strings.Cut(string(sent), "\n")
+	var gotBody, gotStatus, gotItem string
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT r.body, r.status, w.state FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1", id).
+		Scan(&gotBody, &gotStatus, &gotItem))
+	assert.Equal(t, strings.TrimSpace(body), gotBody)
+	assert.Equal(t, status, gotStatus)
+	assert.Equal(t, item, gotItem)
+}
+
+// takeBack removes what this test has put in staging before, as if a person had
+// closed the pull requests.
+func takeBack(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	remote := func(branch string) stagingsync.Remote {
+		return stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: branch, User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
+	}
+	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote("staging/main"), remote("main"))
+	require.NoError(t, err)
+	_, err = syncer.Sync(t.Context(), func(ctx context.Context, id string) (stagingsync.Promotion, error) {
+		var mine bool
+		err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1 AND w.source_url = $2)", id, flowSource).Scan(&mine)
+		if mine {
+			return stagingsync.Promotion{State: stagingsync.Closed}, err
+		}
+		return stagingsync.Promotion{State: stagingsync.Waiting}, err
+	})
+	if !errors.Is(err, stagingsync.ErrNoBranch) {
+		require.NoError(t, err)
+	}
+}
+
+// checkTrace finds the spans of all services in one trace, whose id is that of
+// the run.
+func checkTrace(t *testing.T, id string) {
+	t.Helper()
+	grafana := os.Getenv("GRAFANA_URL")
+	if grafana == "" {
+		return
+	}
+	var sources []struct{ Type, UID string }
+	get(t, grafana+"/api/datasources", &sources)
+	tempo := slices.IndexFunc(sources, func(s struct{ Type, UID string }) bool { return s.Type == "tempo" })
+	require.GreaterOrEqual(t, tempo, 0)
+	services := map[string]bool{}
+	var body string
+	require.Eventually(t, func() bool {
+		resp, err := http.Get(grafana + "/api/datasources/proxy/uid/" + sources[tempo].UID + "/api/traces/" + id)
+		if err != nil {
+			return false
+		}
+		defer func() { _ = resp.Body.Close() }()
+		data, err := io.ReadAll(resp.Body)
+		if body = string(data); err != nil || resp.StatusCode != http.StatusOK {
+			return false
+		}
+		for _, service := range []string{"api", "orchestrator-worker", "model-gateway"} {
+			services[service] = strings.Contains(body, `"`+service+`"`)
+		}
+		return services["api"] && services["orchestrator-worker"] && services["model-gateway"] && strings.Contains(body, `"deliver 1"`)
+	}, time.Minute, time.Second, "services in the trace: %v", services)
+}
+
+func get(t *testing.T, address string, answer any) {
+	t.Helper()
+	resp, err := http.Get(address)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(answer))
+}

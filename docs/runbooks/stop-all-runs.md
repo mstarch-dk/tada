@@ -28,4 +28,4 @@ It prints the id of each run that it stopped. When `orchestrator-worker` itself 
 
 **It does not prevent new runs.** Somebody who is logged in can start one right after it. To prevent that too, stop `api`.
 
-**Not tested yet with a real run,** because no flow starts an agent before TASK-12.10. TASK-12.14 tests it for all stop switches.
+`make bugfix-test RUN=TestStop` tests it with an agent that works. TASK-12.14 [Limits and stuck runs] tests it for all stop switches.

@@ -1,0 +1,44 @@
+# internal/bugfix
+
+The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work item to a change in staging, or to a person. The picture is in [pipeline.md](../../docs/architecture/pipeline.md).
+
+```bash
+go run ./cmd/tada run --model claude-sonnet-5-5 acme/go-stockroom issue.md
+```
+
+The order is fixed code in [workflow.go](workflow.go), and no model decides about it:
+
+| Step | What happens |
+| --- | --- |
+| `Start` | Waits for nothing: fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
+| `baseline` | The gates look at staging without the change |
+| `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
+| `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
+| `gates` | Judges the commit. Failed: the agent tries again with the results, at most 3 tries in all |
+| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging |
+| `End` | Ends the run and its credentials. The work item stays `in_progress` in staging, or goes to `needs_person` |
+
+## What to know
+
+- **Only an operator starts a run.** The text that this person sends is stored in the work item and is the only text that the agent gets. Nothing reads the issue again, so a later edit has no effect.
+- **The text is data.** [prompt.go](prompt.go) puts it between two marks with a hash that the text cannot know, names its source, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
+- **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
+- **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make bugfix-test RUN=TestKill` kills the worker during and after each of them.
+- **The stop is checked in each activity,** every 5 seconds. After `stop-all-runs` no step begins, and one that works is cancelled.
+- **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
+- **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, and it counts as a try.
+- **A run has one trace.** Its id is the id of the run without hyphens ([tracing](../tracing/tracing.go)).
+- **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person.
+- **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
+
+## Change the workflow
+
+Temporal repeats a workflow from its history, so a change of the order can break runs that are under way. `TestReplay` repeats the recorded histories in [testdata](testdata/README.md), also in CI. When it fails, use `workflow.GetVersion` and keep the old histories.
+
+## Tests
+
+```bash
+go test ./internal/bugfix                  # the order with fake activities, and the replay
+make bugfix-test                           # about 15 minutes: real worker, sandboxes and Forgejo on a throwaway stack
+make bugfix-test RUN=TestMaliciousIssue    # one test
+```

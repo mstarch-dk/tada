@@ -29,7 +29,9 @@ environment: staging
 
 # Sandboxes as pods, with gVisor on the nodes of the pool tada/pool=sandbox.
 orchestratorWorker:
-  sandboxes: {namespace: tada-sandboxes}
+  sandboxes:
+    namespace: tada-sandboxes
+    snapshots: {registry: "https://registry.staging.tada.example", repository: registry.staging.tada.example/tada-environment}
 handler: runsc # of the chart tada-sandboxes
 
 login:

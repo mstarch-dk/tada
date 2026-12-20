@@ -7,9 +7,19 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY definitions definitions
+COPY deploy/package-mirror deploy/package-mirror
+COPY images images
 # Empty for a release. dev/kind/app.sh sets devauth, the development login.
 ARG TAGS=""
 RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/docker-proxy ./cmd/forwarder ./cmd/model-gateway ./cmd/orchestrator-worker ./cmd/sandbox-launcher
 
+# For orchestrator-worker, which reads and writes repositories with git. The
+# other services need no program but their own, so they do not get it.
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS worker
+RUN apk add --no-cache git
+COPY --from=build /out/orchestrator-worker /usr/local/bin/
+USER 65532:65532
+
+# The last stage is the image of everything else.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/ /usr/local/bin/

@@ -35,7 +35,7 @@ make kind-app         # install tada and tada-sandboxes, after seeding and migra
 - **Charts refer to Secrets by name and never contain them.** Only `values-kind.yaml` has `devSecrets`, with the same public credentials as compose. Staging and prod create the Secrets before the install.
 - **Nothing connects unless it is listed.** `network` in `tada-deps/values.yaml` has the connections of both charts, and everything else is denied. A new service or connection needs a line there and in [services.md](../../docs/architecture/services.md#allowed-connections). What has to do with sandboxes is in `tada-sandboxes` instead.
 - **Each service has its own Secrets,** named after it: `object-storage-<service>` and `temporal-certificate-<service>`.
-- **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own image is set at install time, and the chart refuses one without a digest. See [docs/supply-chain.md](../../docs/supply-chain.md).
+- **Images are written as `name:tag@sha256:digest`, and equal those in compose.** `make test` and `make helm-lint` fail when they are not. tada's own images are set at install time, and the chart refuses one without a digest: `image`, and `orchestratorWorker.image`, which is the stage `worker` of `deploy/Dockerfile` and has git. See [docs/supply-chain.md](../../docs/supply-chain.md).
 - **Scripts in `files/` are shared with compose,** which mounts them from here.
 
 ## Sandboxes

@@ -20,6 +20,7 @@ SEED_FORGEJO_URL=http://localhost:$forgejo SEED_GITHUB_STANDIN_URL=http://localh
 
 GOOSE_DRIVER=postgres GOOSE_MIGRATION_DIR=db/migrations \
   GOOSE_DBSTRING="postgres://tada:tada@localhost:$postgres/tada?sslmode=disable" "${GOOSE:-goose}" up
+SEED_EXEC=$PWD/dev/kind/exec.sh dev/seed/repositories.sh
 
 dev/run-token-keys.sh
 # secret <name> <key> <file>
@@ -54,19 +55,18 @@ config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-k
 
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --tag tada:kind . >/dev/null
-repository=localhost:$REGISTRY_PORT/tada
-docker tag tada:kind "$repository:kind"
-docker push --quiet "$repository:kind" >/dev/null
+docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --target worker --tag tada-worker:kind . >/dev/null
 # By digest: the chart demands it, and a changed image gives new pods while an
 # equal one does not.
-image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' tada:kind |
-  grep -m 1 "^$repository@sha256:") || die "the registry gave no digest for $repository"
+image=$(push tada:kind tada:kind)
+worker_image=$(push tada-worker:kind tada-worker:kind)
 
 # The namespace of the sandboxes, with the rights of the worker there.
 "$HELM" upgrade --install tada-sandboxes deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
   --set "namespace=$DEPS_NAMESPACE-sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
+  --set "orchestratorWorker.image=$worker_image" \
   --set-string "forgejo.tokenVersion=$token_version" \
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \

@@ -104,7 +104,7 @@ In a cluster, these are the only connections between the services. Network polic
 
 | From | To | Why |
 | --- | --- | --- |
-| `api` | `temporal:7233` | start workflows |
+| `api` | `temporal:7233` | the hello path; the worker starts the workflows of runs |
 | `api` | `postgres:5432` | people, roles and sessions |
 | `orchestrator-worker` | `temporal:7233` | get work |
 | `orchestrator-worker` | `postgres:5432` | tada's data |
@@ -128,6 +128,7 @@ In a cluster, these are the only connections between the services. Network polic
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
 - A pod that is not on the list reaches nothing.
 - **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000` and `package-mirror:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
+- **`orchestrator-worker` reads snapshots of environments from an image registry.** In kind that has a private address, so `network.registry` opens it. A public registry needs the way outside.
 - **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too, which has Docker and no network policies.
 
 ## All services
@@ -138,9 +139,9 @@ In a cluster, these are the only connections between the services. Network polic
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
-| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, and the hello path | Certificate for Temporal, database, its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs; no workflow starts an agent yet | Certificate for Temporal, database, object storage (writes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
-| `tada` | built | 0 | Command-line client. Today login and roles | The session of its user | Plan 1 |
+| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, work items and runs, and the hello path | Certificate for Temporal, database, its client secret for Dex | Plan 1, ADR-0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines, gates, promotion. Today it leads a bug fix from a work item to staging, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs | Certificate for Temporal, database, object storage (writes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
+| `tada` | built | 0 | Command-line client. Today login, roles and the start of a run | The session of its user | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | planned | 1 | The only service that talks to GitHub; records merges and reverts. Phase 3 adds the GitHub App and webhooks | Access to GitHub | Plan 1, 5, ADR-0018 |

@@ -7,7 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HELM=${HELM:-helm}
-own_image=(--set "image=tada@sha256:$(printf '0%.0s' {1..64})") # set at install time; only tada reads it
+zeros=$(printf '0%.0s' {1..64})
+own_image=(--set "image=tada@sha256:$zeros" --set "orchestratorWorker.image=tada-worker@sha256:$zeros") # set at install time; only tada reads them
 
 find . -name Chart.yaml | sort | while read -r chart; do
   chart=$(dirname "$chart")
@@ -39,6 +40,10 @@ for image in "" localhost:5001/tada:dev; do
   fi
   [[ $error == *digest* ]] || { echo "$error" >&2; exit 1; }
 done
+if "$HELM" template tada tada --values values-kind.yaml "${own_image[@]}" --set orchestratorWorker.image=tada-worker:dev >/dev/null 2>&1; then
+  echo "the chart tada accepts an image of the worker without a digest" >&2
+  exit 1
+fi
 echo "ok    tada refuses an image without a digest"
 
 for environment in staging prod; do

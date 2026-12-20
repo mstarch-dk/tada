@@ -22,8 +22,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
 
 	"tada/internal/runtoken"
+	"tada/internal/tracing"
 )
 
 const (
@@ -125,7 +127,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	answer, result, failure := g.answer(r.Context(), claims, token, id, p)
+	traced, end := tracing.Step(r.Context(), claims.RunID, claims.StepID, "model-gateway: call", attribute.String("model", p.req.Model), attribute.String("mode", p.mode))
+	answer, result, failure := g.answer(traced, claims, token, id, p)
+	if failure != nil {
+		end(*failure)
+	} else {
+		end(nil)
+	}
 	// Also when the agent no longer waits.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
 	defer cancel()

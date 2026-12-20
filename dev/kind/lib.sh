@@ -38,6 +38,21 @@ worker_access() {
   export KUBERNETES_URL KUBERNETES_CA=$2/ca.crt KUBERNETES_TOKEN=$2/token
 }
 
+# push <image> <name:tag> : put an image in the registry, and print its name there
+# with the digest
+push() {
+  local repository=localhost:$REGISTRY_PORT/${2%:*}
+  docker tag "$1" "localhost:$REGISTRY_PORT/$2"
+  docker push --quiet "localhost:$REGISTRY_PORT/$2" >/dev/null
+  docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1" |
+    grep -m 1 "^$repository@sha256:" || die "the registry gave no digest for $repository"
+}
+
+# registry_address : where a pod reaches the registry
+registry_address() {
+  docker container inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' "$REGISTRY"
+}
+
 cluster_exists() {
   local clusters
   clusters=$("$KIND" get clusters 2>/dev/null) || die "kind cannot list clusters; is Docker running?"

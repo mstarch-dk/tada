@@ -92,7 +92,6 @@ flowchart TB
   class capp,kapp,cobs,cproxy service
   class cdeps,kdeps store
   class cbox,kbox sandbox
-  class kbox planned
 ```
 
 ## Environments side by side
@@ -100,7 +99,7 @@ flowchart TB
 | | Compose | kind | Pilot | Production |
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Planned, phase 1 | Later |
-| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose, without `package-mirror` | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
+| **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose | `postgres`, `temporal`, `forgejo`, `package-mirror` | As the pilot |
 | **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates; networks to be decided | As kind |
 | **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
@@ -109,7 +108,7 @@ flowchart TB
 | **Object storage** | `minio` | `minio` | Hetzner Object Storage or MinIO | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana | The same, with Tempo when needed |
 
-In compose, `orchestrator-worker` can start sandboxes through `docker-proxy` and removes those that are left over, but no workflow starts one yet; tests do. The other entries about sandboxes and egress show the plan.
+In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in the local image registry. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 

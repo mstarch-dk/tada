@@ -23,9 +23,12 @@ spec:
         # No readiness probe: nothing connects to it, and work waits in Temporal
         # until it polls.
         - name: orchestrator-worker
-          image: {{ include "tada.image" . }}
+          image: {{ include "tada.workerImage" . }}
           command: [orchestrator-worker]
           env:
+            {{- with .Values.tracesEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
             - {name: TEMPORAL_ADDRESS, value: {{ .Values.temporal.address | quote }}}
             - {name: TEMPORAL_TLS, value: /run/temporal-certificate}
             - name: POSTGRES_PASSWORD
@@ -54,11 +57,14 @@ spec:
             - {name: SANDBOX_ALLOW_WITHOUT_GVISOR, value: {{ .allowWithoutGVisor | quote }}}
             - {name: SANDBOX_LAUNCHER_IMAGE, value: {{ include "tada.image" $ }}}
             - {name: SANDBOX_SERVICES, value: {{ .services | quote }}}
+            - {name: SNAPSHOT_REGISTRY, value: {{ required "orchestratorWorker.sandboxes.snapshots.registry is not set" .snapshots.registry | quote }}}
+            - {name: SNAPSHOT_REPOSITORY, value: {{ required "orchestratorWorker.sandboxes.snapshots.repository is not set" .snapshots.repository | quote }}}
             {{- end }}
             {{- end }}
             - {name: RUN_TOKEN_SIGNING_KEY, value: /run/run-token-signing-key/private.pem}
           # A file and not a variable: it follows a change without a restart.
           volumeMounts:
+            - {name: clones, mountPath: /tmp}
             - {name: signing-key, mountPath: /run/run-token-signing-key, readOnly: true}
             - {name: temporal-certificate, mountPath: /run/temporal-certificate, readOnly: true}
           securityContext:
@@ -67,6 +73,9 @@ spec:
             runAsNonRoot: true
             capabilities: {drop: [ALL]}
       volumes:
+        # A clone for each step, which the step removes again.
+        - name: clones
+          emptyDir: {sizeLimit: 10Gi}
         - name: signing-key
           secret: {secretName: {{ .Values.runTokens.signingKeySecret }}}
         - name: temporal-certificate

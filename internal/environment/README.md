@@ -10,7 +10,7 @@ Gives each repository that tada (Think, Architect, Develop, Assure) works on a p
 | **Environment** | A sandbox made from a snapshot, for one run |
 | **Report** | How well the repository works without a person, in [docs/readiness](../../docs/readiness/) |
 
-**No workflow uses it yet.** The [gates](../gates/README.md) do, and the flow (TASK-12.10 [Fixed bug-fix flow]) will. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
+The agent and the [gates](../gates/README.md) of the [bug-fix flow](../bugfix/README.md) use the same snapshot. `make environment-test` shows an agent run in a snapshot, with its hash in the manifest.
 
 ## Build a snapshot or a report
 
@@ -32,7 +32,16 @@ How a snapshot is made:
 
 The ID of that image covers the toolchain, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
 
-Remove the image to withdraw a snapshot; `run_manifests` shows which runs used it.
+### Where snapshots are
+
+| | Docker: `Images` | A cluster: `Registry` |
+| --- | --- | --- |
+| **Place** | The daemon that runs the sandboxes | A repository in an image registry |
+| **The newest** | The newest image with the label `tada.environment.latest` | The tag with the name of the specification |
+| **Hash** | The ID of the image | The digest in the registry, so another one for the same snapshot |
+| **Withdraw** | Remove the image | Move or remove the tag |
+
+`run_manifests` shows which runs used a snapshot. `make kind-snapshots` builds and pushes them for kind. **Nothing pushes them for a real cluster yet,** and `Registry` cannot log in, which a registry with private code needs.
 
 ## Use it
 

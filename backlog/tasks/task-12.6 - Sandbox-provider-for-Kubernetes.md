@@ -5,13 +5,14 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T15:55:00Z'
+updated_date: '2026-12-20T16:44:00Z'
 labels:
   - phase-1
   - sandbox
 milestone: m-1
 dependencies:
   - TASK-12.5
+  - TASK-12.10
 references:
   - plans/01-platform-plan-v3.md
   - docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md
@@ -29,10 +30,11 @@ The pilot uses Docker, so this is not needed for the first pull request. It keep
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The same contract test passes for both providers
-- [ ] #2 In kind, Cilium blocks the same destinations as the Docker provider does
-- [ ] #3 A pod that is deleted during a run leads to a new attempt
-- [ ] #4 docs/dev-parity.md says what kind does not prove about gVisor
+- [x] #1 The same contract test passes for both providers
+- [x] #2 In kind, Cilium blocks the same destinations as the Docker provider does
+- [x] #3 A pod that is deleted during a run leads to a new attempt
+- [x] #4 docs/dev-parity.md says what kind does not prove about gVisor
+- [x] #5 The whole flow of TASK-12.10 [Fixed bug-fix flow] runs on kind with the fake model, from a work item to a change in staging whose gates passed
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -52,7 +54,13 @@ The pilot uses Docker, so this is not needed for the first pull request. It keep
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.5: run sandboxtest.Run (internal/sandbox/sandboxtest) against the Kubernetes provider; it names nothing of Docker. Then set SANDBOX_NETWORK or an equal setting in dev/kind/e2e.sh, where TestSandboxNetwork is skipped now.
 
+The user decided on 2026-12-20 to move the whole flow on kind from TASK-12.10 [Fixed bug-fix flow] to TASK-12.6 [Sandbox provider for Kubernetes], because the cluster has no sandboxes before TASK-12.6. TestFlow in dev/e2e has the place: on kind it expects the message for a person today. The worker image needs git, which the production image does not have yet.
+
 Progress, 2026-12-20, branch claude/task-12-6-k8s-sandbox-a18080 (not pushed): the provider, the launcher, the chart tada-sandboxes and the docs are done. The same contract passed with Docker (make sandbox-test) and in kind (make kind-sandbox-test), including a sandbox that disappears. make kind-e2e passed: TestSandboxNetwork and TestSweep run there with Cilium.
 
 Open: the full flow of TASK-12.10 on kind, after its merge. It finds snapshots through the Docker daemon (environment.Images: Latest and Open); a cluster has none, so they must come from a registry. TestFlow expects no sandboxes in kind and must change. Conflicts to expect: Makefile, cmd/orchestrator-worker/main.go, dev/e2e/run.sh. Nothing has run under gVisor in a pod yet.
+
+Progress, 2026-12-20, after the merge of TASK-12.10 [Fixed bug-fix flow]: make kind-e2e passes with the whole flow. TestFlow deletes the pod of the agent while it works; the first implement step fails, a second one succeeds, the gates pass and the change is in staging. In a cluster, environment.Registry finds snapshots by tag in an image registry; make kind-snapshots puts them in that of kind. The worker has an image of its own with git (stage worker of deploy/Dockerfile, value orchestratorWorker.image).
+
+Open: the final make check after the merge of TASK-5 [Database roles and audit log]. Not built: a login to the registry, and a job that pushes snapshots for a real cluster.
 <!-- SECTION:NOTES:END -->

@@ -4,54 +4,77 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"time"
 
+	"tada/internal/bugfix"
+	"tada/internal/environment"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
 	"tada/internal/sandbox/kubernetes"
 )
 
-// newProvider makes the provider that SANDBOX_PROVIDER names: docker, which is
-// the default, or kubernetes. ports are those of the services in a sandbox.
-// Without SANDBOX_NAMESPACE there are no sandboxes, and it returns nil.
-func newProvider(ctx context.Context, getenv func(string) string) (p sandbox.Provider, ports map[string]int, err error) {
+// place is where this worker runs agents and gates.
+type place struct {
+	provider sandbox.Provider
+	// ports are those of the services in a sandbox.
+	ports map[string]int
+	// snapshots are where the provider can start them.
+	snapshots bugfix.Snapshots
+}
+
+// newPlace makes the provider that SANDBOX_PROVIDER names: docker, which is the
+// default, or kubernetes. Without SANDBOX_NAMESPACE there are no sandboxes, and
+// it returns nil.
+func newPlace(ctx context.Context, getenv func(string) string) (*place, error) {
 	if getenv("SANDBOX_NAMESPACE") == "" {
-		return nil, nil, nil
+		return nil, nil //nolint:nilnil // none is not an error
 	}
-	ports = map[string]int{}
+	p := &place{ports: map[string]int{}}
 	var connect func() (sandbox.Provider, error)
 	switch kind := getenv("SANDBOX_PROVIDER"); kind {
 	case "", "docker":
 		config, _, err := docker.FromEnv(getenv)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for name, service := range config.Services {
-			ports[name] = service.Port
+			p.ports[name] = service.Port
 		}
+		p.snapshots = environment.Images{Host: config.Host}
 		connect = func() (sandbox.Provider, error) { return docker.New(ctx, config) }
 	case "kubernetes":
 		config, err := kubernetes.FromEnv(getenv)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for name, service := range config.Services {
-			ports[name] = service.Port
+			p.ports[name] = service.Port
 		}
+		registry := environment.Registry{URL: getenv("SNAPSHOT_REGISTRY"), Repository: getenv("SNAPSHOT_REPOSITORY")}
+		if err := registry.Check(); err != nil {
+			return nil, err
+		}
+		p.snapshots = registry
 		connect = func() (sandbox.Provider, error) { return kubernetes.New(ctx, config) }
 	default:
-		return nil, nil, fmt.Errorf("SANDBOX_PROVIDER %q: want docker or kubernetes", kind)
+		return nil, fmt.Errorf("SANDBOX_PROVIDER %q: want docker or kubernetes", kind)
+	}
+	for _, name := range []string{"model-gateway", "forgejo"} {
+		if _, ok := p.ports[name]; !ok {
+			return nil, fmt.Errorf("SANDBOX_SERVICES has no %s", name)
+		}
 	}
 	for attempt := 0; ; attempt++ { // docker-proxy, or the network of a new pod, can be later
-		if p, err = connect(); err == nil {
+		provider, err := connect()
+		if err == nil {
+			p.provider = provider
 			break
 		}
 		if attempt == 30 {
-			return nil, nil, err
+			return nil, err
 		}
 		time.Sleep(2 * time.Second)
 	}
-	log.Printf("sandboxes with the runtime %s in the namespace %s", os.Getenv("SANDBOX_RUNTIME"), os.Getenv("SANDBOX_NAMESPACE"))
-	return p, ports, nil
+	log.Printf("sandboxes with the runtime %s in the namespace %s", getenv("SANDBOX_RUNTIME"), getenv("SANDBOX_NAMESPACE"))
+	return p, nil
 }

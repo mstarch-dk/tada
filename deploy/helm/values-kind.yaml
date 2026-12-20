@@ -25,7 +25,11 @@ modelGateway:
 
 orchestratorWorker:
   cleanUpInterval: 2s
-  sandboxes: {namespace: tada-sandboxes, allowWithoutGVisor: true}
+  sandboxes:
+    namespace: tada-sandboxes
+    allowWithoutGVisor: true
+    # The registry of dev/kind/up.sh, which has another name for a pod than for a node.
+    snapshots: {registry: "http://tada-registry:5000", repository: "localhost:5001/tada-environment"}
 
 # Of the chart tada-sandboxes. There is no gVisor in kind (docs/dev-parity.md).
 handler: runc

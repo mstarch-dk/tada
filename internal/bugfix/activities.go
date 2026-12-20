@@ -1,0 +1,700 @@
+package bugfix
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
+
+	"tada/internal/agentrun"
+	"tada/internal/agentrunner"
+	"tada/internal/environment"
+	"tada/internal/executor"
+	"tada/internal/gen/db"
+	"tada/internal/gitclone"
+	"tada/internal/modelgateway"
+	"tada/internal/runcreds"
+	"tada/internal/sandbox"
+	"tada/internal/stagingsync"
+	"tada/internal/tracing"
+)
+
+// The names of the steps in the database.
+const (
+	stepBaseline  = "baseline"
+	stepImplement = "implement"
+	stepCommit    = "commit"
+	stepGates     = "gates"
+	stepDeliver   = "deliver"
+)
+
+// Activities do the steps of a run. Each can be repeated at any point: it finds
+// what an earlier call has done, and goes on.
+type Activities struct {
+	Pool    *pgxpool.Pool
+	Objects *s3.Client
+	Keeper  *runcreds.Keeper
+	// Forgejo is the address of staging for this worker, and Token that of
+	// tada-bot. A sandbox gets neither.
+	Forgejo, Token string
+	// SandboxForgejo is the same Forgejo as a sandbox reaches it.
+	SandboxForgejo string
+
+	// Runner has no Issuer. Nil in a worker without sandboxes: a run then goes
+	// to a person.
+	Runner *agentrun.Runner
+	Images Snapshots
+	Gates  Gates
+}
+
+// Snapshots finds the environments of repositories. environment.Images and
+// environment.Registry do it.
+type Snapshots interface {
+	// Latest returns environment.ErrNoSnapshot if there is none.
+	Latest(ctx context.Context, name string) (environment.Snapshot, error)
+	Open(ctx context.Context, image string) (environment.Snapshot, error)
+}
+
+func ended() error {
+	return temporal.NewNonRetryableApplicationError("the run has ended", runEnded, nil)
+}
+
+func isPerson(err error) bool {
+	var known *temporal.ApplicationError
+	return errors.As(err, &known) && known.Type() == needsPerson
+}
+
+var errEnded = errors.New("the run has ended")
+
+// guard does work while the run is active. It tells Temporal that this worker
+// lives. When somebody stops the run, it ends the work and removes the sandbox.
+func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context.Context) error) error {
+	q := db.New(a.Pool)
+	guarded, cancel := context.WithCancelCause(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			activity.RecordHeartbeat(ctx)
+			if active, err := q.IsRunActive(guarded, pgUUID(run)); err == nil && !active {
+				cancel(errEnded)
+				return
+			}
+			select {
+			case <-guarded.Done():
+				return
+			case <-time.After(5 * time.Second):
+			}
+		}
+	}()
+	err := work(guarded)
+	cancel(nil)
+	<-done
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	// Also when the work noticed it first, such as without credentials.
+	if active, failed := q.IsRunActive(ctx, pgUUID(run)); failed != nil || active {
+		return err
+	}
+	a.sweep(ctx)
+	return ended()
+}
+
+// sweep removes the sandboxes of steps that have ended. The worker does the same
+// every minute, so a problem here is not one of the run.
+func (a *Activities) sweep(ctx context.Context) {
+	if a.Runner == nil {
+		return
+	}
+	limited, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if _, err := agentrun.Sweep(limited, a.Runner.Sandboxes, a.Runner.Store); err != nil {
+		log.Printf("sweep after a run: %v", err)
+	}
+}
+
+// step does work in a step of the run, which it makes if it does not exist. The
+// work ends the step; only for a problem for a person, step does.
+func (a *Activities) step(ctx context.Context, name string, in StepInput, work func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error) error {
+	return a.guard(ctx, in.Run, func(ctx context.Context) error {
+		q := db.New(a.Pool)
+		run, err := q.GetRun(ctx, pgUUID(in.Run))
+		if err != nil {
+			return err
+		}
+		if err := q.CreateStep(ctx, db.CreateStepParams{Name: name, Attempt: int32(in.Attempt), RunID: pgUUID(in.Run)}); err != nil { //nolint:gosec // small
+			return err
+		}
+		step, err := a.find(ctx, in.Run, name, in.Attempt)
+		if err != nil {
+			return err
+		}
+		ctx, end := tracing.Step(ctx, in.Run, step.ID.Bytes, "worker: "+name, attribute.Int("attempt", int(activity.GetInfo(ctx).Attempt)))
+		err = work(ctx, step.ID.Bytes, run)
+		end(err)
+		if isPerson(err) {
+			return errors.Join(err, a.endStep(ctx, step.ID.Bytes, "failed", err.Error()))
+		}
+		return err
+	})
+}
+
+func (a *Activities) find(ctx context.Context, run uuid.UUID, name string, attempt int) (db.FindStepRow, error) {
+	step, err := db.New(a.Pool).FindStep(ctx, db.FindStepParams{RunID: pgUUID(run), Name: name, Attempt: int32(attempt)}) //nolint:gosec // small
+	if err != nil {
+		err = fmt.Errorf("step %s %d: %w", name, attempt, err)
+	}
+	return step, err
+}
+
+func (a *Activities) endStep(ctx context.Context, step uuid.UUID, status, reason string) error {
+	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgText(shorten(reason, 2000))})
+}
+
+// remote is a branch on staging, with the rights of tada-bot.
+func (a *Activities) remote(repository, branch string) gitclone.Remote {
+	return gitclone.Remote{URL: a.Forgejo + "/" + repository + ".git", Branch: branch, User: "tada-bot", Token: a.Token}
+}
+
+// clone makes a repository of our own for one call. Nothing of it is used twice.
+func (a *Activities) clone(ctx context.Context, remotes ...gitclone.Remote) (*gitclone.Clone, string, func(), error) {
+	dir, err := os.MkdirTemp("", "tada-clone-")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	remove := func() { _ = os.RemoveAll(dir) }
+	c, err := gitclone.Open(ctx, dir, remotes...)
+	if err == nil {
+		for i, remote := range remotes {
+			if _, err = c.Fetch(ctx, remote, fmt.Sprintf("refs/tada/%d", i)); err != nil {
+				break
+			}
+		}
+	}
+	if errors.Is(err, gitclone.ErrRefused) {
+		err = person("the git data of the repository is refused: %v", err)
+	}
+	if err != nil {
+		remove()
+		return nil, "", nil, err
+	}
+	return c, dir, remove, nil
+}
+
+func point(ctx context.Context, c *gitclone.Clone, commit string) (Point, error) {
+	read, err := c.Read(ctx, commit)
+	return Point{Commit: read.Hash, Tree: read.Tree}, err
+}
+
+// Start decides what the run works on, and says that it runs.
+func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err error) {
+	ctx, end := tracing.Run(ctx, run, "worker: start")
+	defer func() { end(err) }()
+	err = a.guard(ctx, run, func(ctx context.Context) error {
+		q := db.New(a.Pool)
+		row, err := q.GetRun(ctx, pgUUID(run))
+		if err != nil {
+			return err
+		}
+		settings, err := parseSettings(row.Settings)
+		if err != nil {
+			return err
+		}
+		if err := a.supports(settings); err != nil {
+			return err
+		}
+		name, err := environmentOf(row.ProductName)
+		if err != nil {
+			return person("%v", err)
+		}
+		snapshot, err := a.Images.Latest(ctx, name)
+		if errors.Is(err, environment.ErrNoSnapshot) {
+			return person("the environment %s has no snapshot; env-builder makes one", name)
+		}
+		if err != nil {
+			return err
+		}
+		plan.Image = snapshot.Image
+
+		staging, err := a.staging(ctx, row.StagingName)
+		if err != nil {
+			return err
+		}
+		plan.Product = staging.Product
+		c, _, remove, err := a.clone(ctx, a.remote(row.StagingName, StagingBranch))
+		if err != nil {
+			return err
+		}
+		defer remove()
+		if plan.Base, err = point(ctx, c, staging.Tip); err != nil {
+			return err
+		}
+		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pgUUID(run), BaseCommit: plan.Base.Commit})
+		if err == nil && base.String != plan.Base.Commit {
+			err = errors.New("another worker has started this run")
+		}
+		return err
+	})
+	return plan, err
+}
+
+func (a *Activities) supports(settings Settings) error {
+	if a.Runner == nil {
+		return person("this installation cannot run agents yet, because it has no sandboxes")
+	}
+	at := slices.IndexFunc(a.Runner.Executors, func(e executor.Executor) bool { return e.Name() == settings.Executor })
+	switch {
+	case at < 0:
+		return person("there is no agent with the name %s", settings.Executor)
+	case !a.Runner.Executors[at].Supports(settings.Model):
+		return person("the agent %s was not tried with the model %s", settings.Executor, settings.Model)
+	}
+	return nil
+}
+
+// environmentOf returns the name of the environment of a product, owner/name.
+func environmentOf(product string) (string, error) {
+	_, short, _ := strings.Cut(product, "/")
+	for _, name := range environment.Names() {
+		spec, err := environment.Load(name)
+		if err != nil {
+			return "", err
+		}
+		if spec.Repository == "https://github.com/"+product || strings.HasPrefix(product, "acme/") && spec.Repository == "fixture:"+short {
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("no file in definitions/environments is for %s", product)
+}
+
+// staging reads the state of staging/main. A new repository gets the branch from
+// main. Bringing a newer product to staging is not the work of a run.
+func (a *Activities) staging(ctx context.Context, repository string) (stagingsync.Staging, error) {
+	return inSync(ctx, a, repository, func(s *stagingsync.Syncer) (stagingsync.Staging, error) {
+		state, err := s.Read(ctx)
+		if errors.Is(err, stagingsync.ErrNoBranch) {
+			state, err = s.Create(ctx)
+		}
+		return state, err
+	})
+}
+
+func inSync[T any](ctx context.Context, a *Activities, repository string, do func(*stagingsync.Syncer) (T, error)) (T, error) {
+	var none T
+	dir, err := os.MkdirTemp("", "tada-staging-")
+	if err != nil {
+		return none, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	syncer, err := stagingsync.Open(ctx, dir, a.remote(repository, StagingBranch), a.remote(repository, "main"))
+	if err != nil {
+		return none, err
+	}
+	result, err := do(syncer)
+	for _, known := range []error{stagingsync.ErrDamaged, stagingsync.ErrNoBranch, gitclone.ErrRefused} {
+		if errors.Is(err, known) {
+			return none, person("staging cannot be used: %v", err)
+		}
+	}
+	return result, err
+}
+
+// Baseline records how the tests go without the change.
+func (a *Activities) Baseline(ctx context.Context, in StepInput) error {
+	return a.step(ctx, stepBaseline, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		change, remove, err := a.change(ctx, step, run, in)
+		if err != nil {
+			return err
+		}
+		defer remove()
+		broken, err := a.Gates.Baseline(ctx, change)
+		if err == nil && broken != "" {
+			err = person("staging does not pass its own checks, so nothing can be compared with it: %s", shorten(broken, 1500))
+		}
+		return err
+	})
+}
+
+// change makes the clone for the gates. If staging has moved, the change is
+// judged as a commit on top of the newer one. Nobody else sees that commit.
+func (a *Activities) change(ctx context.Context, step uuid.UUID, run db.GetRunRow, in StepInput) (Change, func(), error) {
+	remotes := []gitclone.Remote{a.remote(run.StagingName, StagingBranch)}
+	if in.Head != in.Plan.Base {
+		remotes = append(remotes, a.remote(run.StagingName, runcreds.Branch(in.Run)))
+	}
+	c, dir, remove, err := a.clone(ctx, remotes...)
+	if err != nil {
+		return Change{}, nil, err
+	}
+	change := Change{Step: step, Clone: dir, Base: in.Plan.Base.Commit, Commit: in.Head.Commit}
+	if in.Onto != "" {
+		change.Base = in.Onto
+		change.Commit, err = merged(ctx, c, in)
+	}
+	if err == nil {
+		change.Snapshot, err = a.Images.Open(ctx, in.Plan.Image)
+	}
+	if err != nil {
+		remove()
+		return Change{}, nil, err
+	}
+	return change, remove, nil
+}
+
+func merged(ctx context.Context, c *gitclone.Clone, in StepInput) (string, error) {
+	tree, conflicts, err := c.Merge(ctx, in.Plan.Base.Commit, in.Onto, in.Head.Commit)
+	if err != nil {
+		return "", err
+	}
+	if len(conflicts) > 0 {
+		return "", conflict(conflicts)
+	}
+	head, err := c.Read(ctx, in.Head.Commit)
+	if err != nil {
+		return "", err
+	}
+	return c.Write(ctx, tree, "Change of run "+in.Run.String()+" on a newer staging", head.Date, head.Author, in.Onto)
+}
+
+func conflict(files []string) error {
+	return person("the change does not fit on a newer change in staging; both changed %s", shorten(fmt.Sprintf("%q", files), 1500))
+}
+
+// Implement lets the agent work. There is one sandbox for each step, also when
+// this worker dies and another one goes on.
+func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agentrun.Outcome, err error) {
+	err = a.step(ctx, stepImplement, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		settings, err := parseSettings(run.Settings)
+		if err != nil {
+			return err
+		}
+		snapshot, err := a.Images.Open(ctx, in.Plan.Image)
+		if err != nil {
+			return err
+		}
+		instructions, err := a.contextFiles(ctx, run.StagingName, in.Plan.Product)
+		if err != nil {
+			return err
+		}
+		feedback, err := a.feedback(ctx, in)
+		if err != nil {
+			return err
+		}
+		runner := *a.Runner
+		runner.Issuer = issuer{a.Keeper, settings, in.Run}
+		outcome, err = runner.Run(ctx, agentrun.Attempt{
+			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel,
+			Environment: agentrun.Environment{
+				Spec: snapshot.Sandbox(maxTime, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
+				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
+					return environment.Prepare(ctx, sandboxes, id, snapshot)
+				},
+			},
+			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
+			Context: instructions, Task: task(run.Title, run.Body, feedback),
+			MaxSteps: maxSteps, MaxTime: maxTime,
+		})
+		outcome.Detail = shorten(outcome.Detail, 1500)
+		return err
+	})
+	return outcome, err
+}
+
+// issuer gives a step its credentials. They never leave the activity.
+type issuer struct {
+	keeper   *runcreds.Keeper
+	settings Settings
+	run      uuid.UUID
+}
+
+// Credentials implements agentrun.Issuer.
+func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Credentials, error) {
+	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), maxTime+10*time.Minute)
+	return agentrun.Credentials{ModelToken: c.ModelToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
+}
+
+// contextFiles returns the instructions for agents as they are in the product,
+// and not as a change in staging has them (threat T02).
+func (a *Activities) contextFiles(ctx context.Context, repository, product string) (map[string]string, error) {
+	c, _, remove, err := a.clone(ctx, a.remote(repository, StagingBranch))
+	if err != nil {
+		return nil, err
+	}
+	defer remove()
+	all, err := c.List(ctx, product)
+	if err != nil {
+		return nil, err
+	}
+	files, total := map[string]string{}, 0
+	for _, file := range all {
+		// A link is not content, and what it points to has its own name.
+		if !agentrunner.IsContext(file.Path) || !strings.HasPrefix(file.NewMode, "100") {
+			continue
+		}
+		content, err := c.Content(ctx, file, 256<<10)
+		if err != nil {
+			return nil, person("the instructions for agents in %q cannot be used: %v", file.Path, err)
+		}
+		files[file.Path] = content
+		if total += len(content); total > 1<<20 {
+			return nil, person("the instructions for agents are larger than 1 MB")
+		}
+	}
+	return files, nil
+}
+
+// feedback is what the last try did wrong, or nothing at the first one.
+func (a *Activities) feedback(ctx context.Context, in StepInput) (string, error) {
+	if in.From != stepGates && in.From != stepCommit {
+		return "", nil
+	}
+	step, err := a.find(ctx, in.Run, in.From, in.Source)
+	if err != nil {
+		return "", err
+	}
+	if in.From == stepCommit {
+		return step.EndReason.String, nil
+	}
+	return a.Gates.Feedback(ctx, step.ID.Bytes)
+}
+
+// protectedFile is how Forgejo says that the rule of the branch forbids a file.
+var protectedFile = regexp.MustCompile(`protected from changing file (.+)`)
+
+// Commit puts the patch of the agent on the branch of the run. The same patch
+// always gives the same commit, so a second call cannot make another one.
+func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Committed, err error) {
+	err = a.step(ctx, stepCommit, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		patch, err := a.patch(ctx, in)
+		if err != nil {
+			return err
+		}
+		branch := a.remote(run.StagingName, runcreds.Branch(in.Run))
+		c, dir, remove, err := a.clone(ctx, branch)
+		if err != nil {
+			return err
+		}
+		defer remove()
+		commit, err := write(ctx, c, in, patch)
+		if errors.Is(err, gitclone.ErrRefused) {
+			return person("the work of the agent is refused: %v", err)
+		}
+		if err != nil {
+			return err
+		}
+		tip, err := c.Resolve(ctx, "refs/tada/0")
+		if err != nil {
+			return err
+		}
+		switch tip {
+		case commit.Commit: // by an earlier call
+		case in.Head.Commit:
+			err := a.push(ctx, in, step, run, dir, branch, commit.Commit)
+			var failed *gitclone.Error
+			if errors.As(err, &failed) {
+				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil {
+					committed.Refused = shorten("No agent may change the file "+strings.TrimSpace(found[1])+". Undo the change to it.", 500)
+					return a.endStep(ctx, step, "failed", committed.Refused)
+				}
+			}
+			if errors.Is(err, gitclone.ErrMoved) {
+				return person("the branch of the run has commits that tada did not make")
+			}
+			if err != nil {
+				return err
+			}
+		default:
+			return person("the branch of the run has commits that tada did not make")
+		}
+		committed.Head = commit
+		return a.endStep(ctx, step, "succeeded", "")
+	})
+	return committed, err
+}
+
+// push uses credentials that can change this branch only.
+func (a *Activities) push(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, dir string, branch gitclone.Remote, commit string) error {
+	settings, err := parseSettings(run.Settings)
+	if err != nil {
+		return err
+	}
+	own, err := a.Keeper.Issue(ctx, settings.claims(in.Run, step), 10*time.Minute)
+	if err != nil {
+		return err
+	}
+	branch.User, branch.Token = own.ForgejoUser, own.ForgejoToken
+	c, err := gitclone.Open(ctx, dir, branch)
+	if err != nil {
+		return err
+	}
+	return c.Push(ctx, branch, commit)
+}
+
+func write(ctx context.Context, c *gitclone.Clone, in StepInput, patch []byte) (Point, error) {
+	head, err := c.Read(ctx, in.Head.Commit)
+	if err != nil {
+		return Point{}, err
+	}
+	tree, err := c.Apply(ctx, head.Hash, patch)
+	if err != nil {
+		return Point{}, err
+	}
+	if tree == head.Tree {
+		return Point{}, fmt.Errorf("%w: the patch changes nothing", gitclone.ErrRefused)
+	}
+	// No text of the agent, which could imitate another message.
+	message := fmt.Sprintf("Change of run %s, try %d", in.Run, in.Source)
+	commit, err := c.Write(ctx, tree, message, head.Date, head.Date, head.Hash)
+	if err != nil {
+		return Point{}, err
+	}
+	return Point{Commit: commit, Tree: tree}, c.Check(ctx, head.Hash, commit)
+}
+
+// patch reads what the agent has left, and compares it with the hash in its name.
+func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
+	step, err := a.find(ctx, in.Run, stepImplement, in.Source)
+	if err != nil {
+		return nil, err
+	}
+	record, err := a.Runner.Store.Get(ctx, step.ID.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	object, err := a.Objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(agentrun.Bucket), Key: aws.String(record.Outcome.Patch)})
+	if err != nil {
+		return nil, fmt.Errorf("read the patch: %w", err)
+	}
+	defer func() { _ = object.Body.Close() }()
+	const most = 32 << 20 // the sandbox gives at most 20 MB
+	patch, err := io.ReadAll(io.LimitReader(object.Body, most))
+	if err != nil {
+		return nil, err
+	}
+	if sum := sha256.Sum256(patch); !strings.HasSuffix(record.Outcome.Patch, "/"+hex.EncodeToString(sum[:])+".patch") {
+		return nil, errors.New("the patch is not the one that was stored")
+	}
+	return patch, nil
+}
+
+// Judge runs the gates.
+func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, err error) {
+	err = a.step(ctx, stepGates, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		change, remove, err := a.change(ctx, step, run, in)
+		if err != nil {
+			return err
+		}
+		defer remove()
+		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
+			return err
+		}
+		verdict.Summary = shorten(verdict.Summary, 1500)
+		return nil
+	})
+	return verdict, err
+}
+
+// Deliver puts the change in staging, if staging then has the tree that passed.
+func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
+	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		delivery, err = inSync(ctx, a, run.StagingName, func(s *stagingsync.Syncer) (Delivery, error) {
+			change, conflicts, err := s.AddTested(ctx, in.Run.String(), runcreds.Branch(in.Run), in.Plan.Base.Commit, in.Tree)
+			switch {
+			case errors.Is(err, stagingsync.ErrStale):
+				now, err := s.Read(ctx)
+				return Delivery{Moved: now.Tip}, err
+			case len(conflicts) > 0:
+				return Delivery{}, conflict(conflicts)
+			}
+			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
+		})
+		if err != nil {
+			return err
+		}
+		if delivery.Moved != "" {
+			return a.endStep(ctx, step, "failed", "staging has a newer change; the gates judge again")
+		}
+		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
+			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree),
+		}); err != nil {
+			return err
+		}
+		return a.endStep(ctx, step, "succeeded", "")
+	})
+	return delivery, err
+}
+
+// End ends a run in every way that it can end, also one that somebody has
+// stopped already. Then nothing of it may stay: no step, no sandbox, no
+// credentials, and no work item that waits for it.
+func (a *Activities) End(ctx context.Context, e Ending) error {
+	activity.RecordHeartbeat(ctx)
+	if err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(e.Run), Status: e.Status, EndReason: pgText(shorten(modelgateway.Redact(e.Reason, nil), 2000))})
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			about, err := json.Marshal(map[string]string{"reason": shorten(modelgateway.Redact(e.Reason, nil), 1000)})
+			if err != nil {
+				return err
+			}
+			if err := q.WriteEvent(ctx, db.WriteEventParams{Type: "run." + e.Status, Service: "orchestrator-worker", RunID: pgUUID(e.Run), Data: about}); err != nil {
+				return err
+			}
+		}
+		return errors.Join(q.EndStepsOfRun(ctx, pgUUID(e.Run)), q.ReleaseWorkItem(ctx, pgUUID(e.Run)))
+	}); err != nil {
+		return err
+	}
+	activity.RecordHeartbeat(ctx)
+	a.sweep(ctx)
+	if err := a.Keeper.End(ctx, e.Run); err != nil {
+		return err
+	}
+	return a.trace(ctx, e.Run)
+}
+
+// trace adds the run and its steps, to which the spans of all services belong.
+func (a *Activities) trace(ctx context.Context, id uuid.UUID) error {
+	q := db.New(a.Pool)
+	run, err := q.GetRun(ctx, pgUUID(id))
+	if err != nil {
+		return err
+	}
+	rows, err := q.ListSteps(ctx, pgUUID(id))
+	if err != nil {
+		return err
+	}
+	past := func(id uuid.UUID, name, status string, from, to pgtype.Timestamptz) tracing.Past {
+		return tracing.Past{ID: id, Name: name, Start: from.Time, End: to.Time, Failed: status == "failed", Attributes: []attribute.KeyValue{attribute.String("status", status)}}
+	}
+	var steps []tracing.Past
+	for _, s := range rows {
+		steps = append(steps, past(s.ID.Bytes, fmt.Sprintf("%s %d", s.Name, s.Attempt), s.Status, s.StartedAt, s.EndedAt))
+	}
+	tracing.Finish(ctx, past(id, "run", cmp.Or(run.Status, "unknown"), run.CreatedAt, run.EndedAt), steps)
+	return nil
+}

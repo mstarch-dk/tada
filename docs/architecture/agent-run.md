@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built, and tested together with `make agentrun-test`, are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). **Still missing:** a workflow that starts it (TASK-12.10), the connection to the credentials of a run, which are built, the push of its branch, and tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). The [bug-fix flow](../../internal/bugfix/README.md) starts it, gives it the credentials of the run, and pushes its branch; `make agentrun-test` and `make bugfix-test` test it. **Still missing:** tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -27,12 +27,12 @@ sequenceDiagram
   opt a person steers
     W->>R: message or interrupt
   end
-  R->>F: push the run's branch
   W->>R: ask for the result
   R-->>W: reason, patch
   W->>S: patch, outcome
   W->>R: remove
   W->>F: take access from the run's user, block it
+  W->>F: push the patch to the run's branch
 ```
 
 Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
@@ -67,8 +67,8 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 
 ## What to know
 
-- **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, which is [built](../../internal/sandbox/README.md), and one for Kubernetes, which is planned. A run names the services it needs, and cannot choose an address.
-- **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md), not connected yet).
+- **`SandboxProvider`** creates and removes the sandbox. It is part of `orchestrator-worker`, with one implementation for Docker, and one for Kubernetes, which the pilot does not use. Both are [built](../../internal/sandbox/README.md). A run names the services it needs, and cannot choose an address.
+- **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md)).
 - **The worker reaches the agent through `SandboxProvider`,** which runs `agent-runner` in the sandbox, and that sends the request to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port. Requests go through standard input, because others can see the arguments of a command.
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
