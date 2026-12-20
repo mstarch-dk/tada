@@ -57,8 +57,13 @@ type Environment struct {
 	Spec sandbox.Spec
 	// Hash identifies what the environment was built from.
 	Hash string
-	// Copy is a directory of the image with a checkout. Empty for none.
+	// Copy is a directory of the sandbox with a checkout, or with what is
+	// installed in one. It is the start of the workspace. Empty for none.
 	Copy string
+	// Prepare finishes the sandbox before the workspace is made, such as by
+	// unpacking what is installed. After a crash it is called again, so a second
+	// call must do no harm, also while the agent works. Nil for nothing.
+	Prepare func(ctx context.Context, sandboxes sandbox.Provider, id string) error
 }
 
 // Credentials belong to one step and end with it. The agent can read ModelToken.
@@ -267,6 +272,11 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	created, err := r.create(ctx, agent, a, record)
 	if err != nil {
 		return Result{}, err
+	}
+	if a.Environment.Prepare != nil {
+		if err := a.Environment.Prepare(ctx, r.Sandboxes, id); err != nil {
+			return Result{}, fmt.Errorf("environment: %w", err)
+		}
 	}
 	credentials, err := r.Issuer.Credentials(ctx, a.Step)
 	if err != nil {

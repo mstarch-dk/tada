@@ -322,6 +322,30 @@ func TestNoAnswer(t *testing.T) {
 	assert.Contains(t, outcome.Detail, "status 500")
 }
 
+// TestEnvironment is finished before the agent gets anything.
+func TestEnvironment(t *testing.T) {
+	w := newWorld()
+	a := attempt()
+	calls := 0
+	a.Environment.Prepare = func(_ context.Context, sandboxes sandbox.Provider, id string) error {
+		state, err := sandboxes.State(t.Context(), id)
+		require.NoError(t, err)
+		assert.True(t, state.Running)
+		assert.Zero(t, w.agent.starts)
+		if calls++; calls == 1 {
+			return errors.New("cannot unpack")
+		}
+		return nil
+	}
+	_, err := w.Run(t.Context(), a)
+	require.ErrorContains(t, err, "environment: cannot unpack")
+	outcome, err := w.Run(t.Context(), a)
+	require.NoError(t, err)
+	assert.Equal(t, Finished, outcome.Reason)
+	assert.Equal(t, 2, calls)
+	assert.Equal(t, 1, w.machine.created)
+}
+
 func TestHistory(t *testing.T) {
 	w := newWorld()
 	w.agent.events = func(string) (executor.Batch, error) { return executor.Batch{}, executor.ErrHistory }
