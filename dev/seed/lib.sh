@@ -4,12 +4,13 @@
 
 # The same organisation name on both instances, so a staging repository has the
 # same full name as the product repository it belongs to.
-ORG=acme
-ADMIN=tada-admin
-ADMIN_PASSWORD=tada-admin # local development only, like the logins in compose.yaml
+# dev/seed/protected-paths-elsewhere.sh sets the variables that begin with SEED_.
+ORG=${SEED_ORG:-acme}
+ADMIN=${SEED_ADMIN:-tada-admin}
+ADMIN_PASSWORD=${SEED_ADMIN_PASSWORD:-tada-admin} # local development only, like the logins in compose.yaml
 BOT=tada-bot # tada's own services
 # Agents in a sandbox. Only on staging, because they never reach GitHub.
-AGENT=tada-agent
+AGENT=${SEED_AGENT:-tada-agent}
 # Makes and ends the users of runs (internal/runcreds). An administrator, so that
 # only orchestrator-worker has its token. Only on staging, like the runs.
 RUN_ADMIN=tada-run-admin
@@ -100,7 +101,7 @@ token_works() {
 # push <repo> <branch>
 push() {
   local basic
-  basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64)
+  basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64 -w0)
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
     git -C "$work/repos/$1" push --quiet "$URL/$ORG/$1.git" "refs/heads/$2:refs/heads/$2" \

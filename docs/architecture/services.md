@@ -17,6 +17,7 @@ flowchart TB
   worker["orchestrator-worker"]
   auditcopier["audit-copier"]
   envbuilder["env-builder"]
+  protection["protection"]
   sandbox["Sandbox<br/>next diagram"]
   postgres[("postgres")]
   objects[("Object storage<br/>locally: minio")]
@@ -41,13 +42,15 @@ flowchart TB
   worker -.->|"runs"| sandbox
   github -->|"default branch"| envbuilder
   envbuilder -->|"installs in"| sandbox
+  protection -->|"compares rules"| forgejo
+  protection -->|"compares rules"| github
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier service
+  class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier,protection service
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
@@ -109,11 +112,11 @@ In a cluster, these are the only connections between the services. Network polic
 | From | To | Why |
 | --- | --- | --- |
 | `api` | `temporal:7233` | the hello path; the worker starts the workflows of runs |
-| `api` | `postgres:5432` | people, roles, sessions, runs and approvals |
+| `api` | `postgres:5432` | people, roles, sessions, runs, transcripts and approvals |
 | `api` | `minio:9000` | what an approver sees of a change |
 | `orchestrator-worker` | `temporal:7233` | get work |
 | `orchestrator-worker` | `postgres:5432` | tada's data |
-| `orchestrator-worker` | `minio:9000` | artifacts, and the events of agents |
+| `orchestrator-worker` | `minio:9000` | artifacts, the events of agents, and the deletion of both |
 | `orchestrator-worker` | `forgejo:3000` | branches, and the users of runs |
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
@@ -150,13 +153,14 @@ In a cluster, these are the only connections between the services. Network polic
 
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
-| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, work items and runs, the decision about a change, and the hello path | Certificate for Temporal, database, object storage (reads only what an approver sees), its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines and gates. Today it leads a bug fix from a work item to staging, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, and has the command that stops all runs | Certificate for Temporal, database, object storage (writes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
-| `tada` | built | 0 | Command-line client. Today login, roles, the start of a run, and the decision about its change | The session of its user | Plan 1 |
+| `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, work items and runs, the decision about a change, the transcript of a run, and the hello path | Certificate for Temporal, database, object storage (reads only what an approver sees), its client secret for Dex | Plan 1, ADR-0019 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines and gates. Today it leads a bug fix from a work item to staging, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, deletes [recorded data](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) whose time is over, and has the command that stops all runs | Certificate for Temporal, database, object storage (writes, deletes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users and branch rules. Later the key to the sandbox server | Plan 1, ADR-0005, 0019 |
+| `tada` | built | 0 | Command-line client. Today login, roles, the start of a run, its transcript, and the decision about its change | The session of its user | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | built | 1 | The only service that talks to GitHub: keeps staging in step with the product, opens the pull request for an approved change and records its merge. Reverts follow in TASK-11 [Record merges and reverts], webhooks in phase 3 | The key of the GitHub App (locally: a token for the stand-in), database, the token of `tada-bot` for Forgejo | Plan 1, 5, ADR-0018, ADR-0025 |
 | `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. No run uses them yet | None for a snapshot; for a report, a GitHub token that may see the names of secrets | ADR-0022 |
+| `protection` | built | 1 | A tool for a person and a timer: compares the branch rules on Forgejo and GitHub with the list of protected paths, and sets them. No timer runs it yet | None of its own. For Forgejo it is given the token of an administrator; for GitHub it reads without a login, and only a person sets rules, with their own | ADR-0016 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |

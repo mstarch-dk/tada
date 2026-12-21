@@ -10,7 +10,8 @@ Every night at 02:30 UTC, encrypted on the server, to object storage in another 
 | --- | --- |
 | All databases: tada, Temporal, Forgejo, Dex | The secrets: they are in `secrets.sops.yaml` |
 | Repositories and attachments of Forgejo | tada's images: built again from the commit |
-| Object storage: artifacts, recordings, and the copy of the audit log | Logs, metrics, cached packages |
+| Object storage: artifacts, and the copy of the audit log | Logs, metrics, cached packages |
+| | Transcripts and recordings of runs, which must not outlive [their 30 days](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md). After a restore, `tada transcript` finds nothing for older runs |
 
 You can lose up to a day of work. The merged pull requests are on GitHub in any case.
 

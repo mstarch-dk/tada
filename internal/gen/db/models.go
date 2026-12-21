@@ -56,6 +56,14 @@ type Artifact struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+// Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted
+type DataRule struct {
+	RepositoryID   pgtype.UUID
+	TranscriptRole string
+	TranscriptDays int32
+	RunDays        int32
+}
+
 // The audit log. Services can only add to it, and audit-copier copies it to write-once storage
 type Event struct {
 	ID           int64
@@ -186,27 +194,28 @@ type RoleBinding struct {
 
 // One way from a work item to a promotion, with its text and cost limit
 type Run struct {
-	ID                 pgtype.UUID
-	WorkItemID         pgtype.UUID
-	Status             string
-	Title              string
-	Body               string
-	BaseCommit         pgtype.Text
-	CostLimitMicroeuro int64
-	StartedBy          pgtype.UUID
-	EndReason          pgtype.Text
-	CreatedAt          pgtype.Timestamptz
-	EndedAt            pgtype.Timestamptz
-	Settings           []byte
-	StagingCommit      pgtype.Text
-	StagingTree        pgtype.Text
-	WithdrawnAt        pgtype.Timestamptz
-	WithdrawnReason    pgtype.Text
-	AdmittedAt         pgtype.Timestamptz
-	Deadline           pgtype.Timestamptz
-	StepLimit          int32
-	TrySeconds         int32
-	QuietSeconds       int32
+	ID                  pgtype.UUID
+	WorkItemID          pgtype.UUID
+	Status              string
+	Title               string
+	Body                string
+	BaseCommit          pgtype.Text
+	CostLimitMicroeuro  int64
+	StartedBy           pgtype.UUID
+	EndReason           pgtype.Text
+	CreatedAt           pgtype.Timestamptz
+	EndedAt             pgtype.Timestamptz
+	Settings            []byte
+	StagingCommit       pgtype.Text
+	StagingTree         pgtype.Text
+	WithdrawnAt         pgtype.Timestamptz
+	WithdrawnReason     pgtype.Text
+	AdmittedAt          pgtype.Timestamptz
+	Deadline            pgtype.Timestamptz
+	StepLimit           int32
+	TrySeconds          int32
+	QuietSeconds        int32
+	TranscriptDeletedAt pgtype.Timestamptz
 }
 
 // One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it
@@ -224,6 +233,15 @@ type RunControl struct {
 	FailuresInARow       int32
 	PausedAt             pgtype.Timestamptz
 	PausedReason         pgtype.Text
+}
+
+type RunEnd struct {
+	RunID           pgtype.UUID
+	RepositoryID    pgtype.UUID
+	TranscriptRole  string
+	RunDays         int32
+	TranscriptUntil int32
+	RunUntil        interface{}
 }
 
 // Everything that decided how an agent step behaved: versions, model, hashes

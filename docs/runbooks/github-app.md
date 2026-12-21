@@ -31,7 +31,7 @@ Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test pa
 | `tada: only people change main` | *Restrict updates*, and nothing else | Repository admin, *For pull requests only* |
 | `tada: pull requests` | *Restrict deletions*; *Block force pushes*; *Require signed commits*; *Require a pull request* with 1 approval, *Dismiss stale approvals*, *Require review from Code Owners* and *Require approval of the most recent push*; *Require status checks* with `check` from GitHub Actions **and** *Require branches to be up to date* | Empty |
 
-If the owner's own pull requests must still be possible on a product, the owner needs an exception in the second one too, as ADR-0016 describes. The test repository does not need it.
+On a product, do not make the rules by hand: `cmd/protection` makes them from the list of protected paths, with an exception for the owner's own pull requests, as [internal/protection](../../internal/protection/README.md#the-rules-on-github) describes. The test repository does not need that exception.
 
 In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
 

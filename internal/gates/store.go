@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/gen/db"
+	"tada/internal/modelgateway"
 )
 
 // Store remembers reports and baselines. The workers share it.
@@ -225,9 +226,9 @@ func hash(data []byte) string {
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
-// fit makes a text fit into a column.
+// fit makes a text fit into a column. It can have names that an agent chose.
 func fit(s string) string {
-	s = strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
+	s = strings.ReplaceAll(strings.ToValidUTF8(modelgateway.Redact(s, nil), "\uFFFD"), "\x00", "")
 	if runes := []rune(s); len(runes) > 2000 {
 		s = string(runes[:1999]) + "…"
 	}

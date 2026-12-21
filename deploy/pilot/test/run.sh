@@ -321,7 +321,9 @@ locked() { # the administrator of MinIO, without the special request
   key=$(on platform docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r .key | head -n 1)
   answer=$(on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" 2>&1) && fail "a copy can be deleted"
   [[ $answer == *"WORM protected"* ]] || fail "deleting a copy: $answer"
-  ok "a copy cannot be deleted"
+  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force --bypass "local/audit-log/$key" 2>&1) && fail "the administrator can delete a copy with a special request"
+  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy with a special request: $answer"
+  ok "a copy cannot be deleted, not even by the administrator with a special request"
 }
 locked
 # The copier runs, and does not copy: its storage user is locked out.
@@ -368,6 +370,10 @@ ok "its old key does not work any more"
 
 step "Backup"
 run_psql "CREATE TABLE rehearsal (word text); INSERT INTO rehearsal VALUES ('kept')"
+# A transcript. Without its step: the test needs no run, and nothing refers to it.
+run_psql "SET session_replication_role = replica; INSERT INTO agent_events VALUES (uuidv7(), 1, 'message', now(), '{\"text\": \"transcript\"}')"
+on platform sh -c 'for key in recorded-activities/run/transcript artifacts/run/patch; do echo rehearsal | docker exec -i tada-minio-1 mc pipe --quiet "local/$key" >/dev/null; done'
+[[ $(run_psql "SELECT count(*) FROM agent_events") == 1 ]] || fail "there is no transcript to leave out"
 token=$(on platform docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name rehearsal --scopes write:user,write:repository --raw)
 on laptop curl -fsS -H "Authorization: token $token" -H 'Content-Type: application/json' -d '{"name":"rehearsal","auto_init":true}' http://10.78.0.1:3000/api/v1/user/repos >/dev/null
 commit=$(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id)
@@ -403,6 +409,11 @@ on platform tada-restore
 echo "from an empty server to running services: $((SECONDS - started)) s, with the images already there"
 [[ $(run_psql "SELECT word FROM rehearsal") == kept ]] || fail "the row is gone"
 ok "the database is back"
+[[ $(run_psql "SELECT count(*) FROM agent_events") == 0 ]] || fail "the backup has the transcript in the database"
+[[ -z $(on platform docker exec tada-minio-1 mc ls --recursive local/recorded-activities) ]] || fail "the backup has the transcript in object storage"
+[[ $(on platform docker exec tada-minio-1 mc cat local/artifacts/run/patch) == rehearsal ]] || fail "the patch is gone"
+echo again | on platform docker exec -i tada-minio-1 mc pipe --quiet local/recorded-activities/run/new >/dev/null || fail "the bucket for transcripts does not work after a restore"
+ok "transcripts are not in the backup, and patches are"
 eventually 60 "the worker reaches the sandbox server again" ask version
 refused "after a set-up and a deployment" "no record"
 # shellcheck disable=SC2016

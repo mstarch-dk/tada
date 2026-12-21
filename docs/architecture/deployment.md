@@ -64,7 +64,7 @@ flowchart LR
 - **`dex` also connects to GitHub,** for the login of people. 
 - **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
 - Backups of `postgres`, `forgejo` and `minio` go to Hetzner Object Storage, in another project, encrypted on the server.
-- **`audit-copier` copies the audit log to `minio`,** to a bucket with object lock. That is the same server, so whoever takes it over reaches the copy too; only the nightly backup is elsewhere. A locked bucket at Hetzner, and how long it keeps copies, is open until TASK-3 [Recorded data: access and retention].
+- **`audit-copier` copies the audit log to `minio`,** to a bucket with object lock. That is the same server, so whoever takes it over reaches the copy too; only the nightly backup is elsewhere. A locked bucket at Hetzner is still open. Copies are locked for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)).
 - Each run has its own isolated network with its own forwarder, which leads only to fixed addresses. Both are built and tested locally ([internal/sandbox](../../internal/sandbox/README.md)).
 - **The forwarder leads to the package mirror only for runs that may pull packages** ([ADR-0021](../adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
 - The sandbox server **never opens a connection** to the platform, except through the forwarder.

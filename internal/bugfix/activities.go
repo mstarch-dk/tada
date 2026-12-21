@@ -179,7 +179,7 @@ func (a *Activities) find(ctx context.Context, run uuid.UUID, name string, attem
 }
 
 func (a *Activities) endStep(ctx context.Context, step uuid.UUID, status, reason string) error {
-	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgText(shorten(reason, 2000))})
+	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgText(shorten(modelgateway.Redact(reason, nil), 2000))})
 }
 
 // remote is a branch on staging, with the rights of tada-bot.

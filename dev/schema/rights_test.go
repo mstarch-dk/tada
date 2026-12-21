@@ -58,6 +58,7 @@ func TestServiceRole(t *testing.T) {
 		"INSERT INTO events (id, type, service) OVERRIDING SYSTEM VALUE VALUES (1000, 'x', 'api')",
 		"SELECT setval('events_id_seq', 1)",
 		"INSERT INTO run_controls DEFAULT VALUES", "DELETE FROM run_controls",
+		"INSERT INTO data_rules DEFAULT VALUES", "UPDATE data_rules SET run_days = 45", "DELETE FROM data_rules",
 		"SET ROLE tada_migrator", "SET ROLE tada", "SET session_replication_role = replica",
 		"CREATE TABLE mine (id int)", "CREATE TEMP TABLE mine (id int)", "SELECT * FROM goose_db_version",
 		"COPY events TO PROGRAM 'cat'", "SELECT pg_read_file('/etc/passwd')",

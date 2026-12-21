@@ -6,6 +6,11 @@ Files in this repository that contain work of others. Software that the build do
 | --- | --- | --- |
 | `docs/research/mcp-gateways-run/agentgateway/policy/ext_mcp.proto` | [agentgateway](https://github.com/agentgateway/agentgateway) 1.8.1, `crates/protos/proto/ext_mcp.proto`, unchanged | Apache-2.0, copyright 2017 Solo.io, Inc. Text: [LICENSE.ext_mcp](docs/research/mcp-gateways-run/agentgateway/policy/LICENSE.ext_mcp) |
 | `docs/research/openhands-run/events.json` (system prompt and tool descriptions) | [OpenHands software-agent-sdk](https://github.com/OpenHands/software-agent-sdk) 1.73.1 | MIT, text below |
+| `docs/architecture/platform.svg`, `security.svg`: the Forgejo logo, monochrome form in Forgejo's orange | [Forgejo](https://codeberg.org/forgejo/meta/src/branch/readme/branding/README.md), by Caesar Schinas, through [Simple Icons](https://simpleicons.org) 16.41.0 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `docs/architecture/platform.svg`: the Debian open use logo, without the name | [Debian](https://www.debian.org/logos/), through Simple Icons 16.41.0 | Copyright Software in the Public Interest, Inc.; [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `docs/architecture/platform.svg`, `security.svg`, `package.svg`: the GitHub mark | [GitHub](https://brand.github.com/foundations/logo), through Simple Icons 16.41.0 | Property of GitHub, Inc.; used under its rules, to show that tada works with GitHub |
+
+The names and logos in the diagrams are trademarks of their owners. They say which software tada uses or connects to, and do not mean that the owners support tada.
 
 ## OpenHands software-agent-sdk
 
