@@ -19,7 +19,7 @@ const usage = `usage: affected <command>, from the root of the repository
   run        run the required ones, and record those that pass
   full       run both complete end-to-end suites, and record that
 
-WITH="name,..." runs those checks too, and WITH=all every recommended one.`
+  WITH="a,b"  runs those checks too, and WITH=all every recommended one`
 
 const fullRun = "full"
 
