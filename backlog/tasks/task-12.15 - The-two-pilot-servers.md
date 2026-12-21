@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T11:57:00Z'
+updated_date: '2026-12-21T12:38:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -127,4 +127,12 @@ Shown on the real servers:
 - **The contract of the sandboxes passed** over SSH with gVisor, all five tests (TestContract in 224 s; create 2.7 s, a command 0.44 s from the owner's computer over the VPN). The closed server needs `SANDBOX_HOST_CLOSED=1`, which is new: a normal container there reaches neither the host nor the internet, and the test wanted both. Images must be brought there by digest; the server cannot download them.
 
 **Open:** the trial with market-radar, one run (waits for the owner's yes: it puts real code on the server); a restore on an empty server (costs money, ask first); a restart of both servers; alerts for a stopped service and a full disk; changing each secret; an update by the procedure. tada still does not refuse a real repository on a server without a passed proof.
+
+## 2026-12-21, later: market-radar and the restarts
+
+- **market-radar, the single run,** passed on the sandbox server under gVisor (commit 432f1a4): all seven checks, 1,349 tests passed and 1 skipped, as on a workstation. pytest 372 s, peak memory 739 MB with cached files and 569 MB without, 73 processes. The image was sent from the owner's machine (5.6 GB, 227 s) and removed again.
+- **Restart of the sandbox server:** back after 37 s, everything runs, still no internet.
+- **Restart of the platform server:** back after 43 s, but Prometheus and Alertmanager stayed away, so no alert would have been sent. Two causes, both fixed: `docker compose kill --signal SIGHUP` makes Docker take a container for stopped by hand, and the configuration of Alertmanager is in memory and was made only by `tada-start`. After the fix a second restart brought back all 16 services within a minute. The rehearsal looked at `api` only; now it starts with an empty /run and wants every service.
+
+**Next, agreed with the owner:** the restore on the platform server itself. The owner approved the replacement of the server (below 1 euro), and wants to be there for the fingerprint and WireGuard. Nothing is deleted before that. First a fresh backup, a snapshot of the server, and a look whether CPX32 can be ordered.
 <!-- SECTION:NOTES:END -->
