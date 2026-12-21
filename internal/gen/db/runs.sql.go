@@ -59,6 +59,21 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 	return err
 }
 
+const createRunMessage = `-- name: CreateRunMessage :exec
+INSERT INTO run_messages (step_id, person_id, text) VALUES ($1, $2, $3)
+`
+
+type CreateRunMessageParams struct {
+	StepID   pgtype.UUID
+	PersonID pgtype.UUID
+	Text     string
+}
+
+func (q *Queries) CreateRunMessage(ctx context.Context, arg CreateRunMessageParams) error {
+	_, err := q.db.Exec(ctx, createRunMessage, arg.StepID, arg.PersonID, arg.Text)
+	return err
+}
+
 const createStep = `-- name: CreateStep :exec
 INSERT INTO steps (run_id, name, attempt)
 SELECT r.id, $1, $2 FROM runs r WHERE r.id = $3 AND r.status = 'running'
@@ -154,6 +169,40 @@ func (q *Queries) FindStep(ctx context.Context, arg FindStepParams) (FindStepRow
 	return i, err
 }
 
+const findWorkingAgent = `-- name: FindWorkingAgent :one
+SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+       w.repository_id, r.work_item_id
+FROM steps s
+JOIN agent_runs a ON a.step_id = s.id
+JOIN runs r ON r.id = s.run_id
+JOIN work_items w ON w.id = r.work_item_id
+WHERE s.run_id = $1 AND s.status = 'running' AND a.reason IS NULL
+ORDER BY s.started_at DESC, s.id DESC LIMIT 1
+`
+
+type FindWorkingAgentRow struct {
+	ID                 pgtype.UUID
+	Position           string
+	InterruptRequested bool
+	RepositoryID       pgtype.UUID
+	WorkItemID         pgtype.UUID
+}
+
+// The newest step of the run whose agent has not ended. Its run has not ended
+// either, because the end of a run stops its steps.
+func (q *Queries) FindWorkingAgent(ctx context.Context, runID pgtype.UUID) (FindWorkingAgentRow, error) {
+	row := q.db.QueryRow(ctx, findWorkingAgent, runID)
+	var i FindWorkingAgentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Position,
+		&i.InterruptRequested,
+		&i.RepositoryID,
+		&i.WorkItemID,
+	)
+	return i, err
+}
+
 const getRepositoryByName = `-- name: GetRepositoryByName :one
 SELECT id, data_level FROM repositories WHERE staging_name = $1
 `
@@ -245,6 +294,115 @@ func (q *Queries) IsRunActive(ctx context.Context, id pgtype.UUID) (bool, error)
 	return column_1, err
 }
 
+const isTranscriptDeleted = `-- name: IsTranscriptDeleted :one
+SELECT (transcript_deleted_at IS NOT NULL)::boolean FROM runs WHERE id = $1
+`
+
+func (q *Queries) IsTranscriptDeleted(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isTranscriptDeleted, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const listAgentsOfRun = `-- name: ListAgentsOfRun :many
+SELECT a.step_id, a.event_count, a.reason, a.detail, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+       p.object_key AS patch_key,
+       (SELECT count(*) FROM run_messages m WHERE m.step_id = a.step_id)::integer AS messages,
+       (SELECT count(*) FROM run_messages m WHERE m.step_id = a.step_id AND m.delivered_at IS NULL)::integer AS undelivered_messages
+FROM agent_runs a
+JOIN steps s ON s.id = a.step_id
+LEFT JOIN artifacts p ON p.id = a.patch_artifact_id
+WHERE s.run_id = $1
+`
+
+type ListAgentsOfRunRow struct {
+	StepID              pgtype.UUID
+	EventCount          int64
+	Reason              pgtype.Text
+	Detail              pgtype.Text
+	InterruptRequested  bool
+	PatchKey            pgtype.Text
+	Messages            int32
+	UndeliveredMessages int32
+}
+
+func (q *Queries) ListAgentsOfRun(ctx context.Context, runID pgtype.UUID) ([]ListAgentsOfRunRow, error) {
+	rows, err := q.db.Query(ctx, listAgentsOfRun, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentsOfRunRow
+	for rows.Next() {
+		var i ListAgentsOfRunRow
+		if err := rows.Scan(
+			&i.StepID,
+			&i.EventCount,
+			&i.Reason,
+			&i.Detail,
+			&i.InterruptRequested,
+			&i.PatchKey,
+			&i.Messages,
+			&i.UndeliveredMessages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGateResultsOfRun = `-- name: ListGateResultsOfRun :many
+SELECT g.step_id, g.gate, g.tree_hash, g.outcome, g.summary, g.not_checked, e.object_key AS evidence_key
+FROM gate_results g
+JOIN steps s ON s.id = g.step_id
+LEFT JOIN artifacts e ON e.id = g.evidence_artifact_id
+WHERE s.run_id = $1
+ORDER BY g.created_at, g.id
+`
+
+type ListGateResultsOfRunRow struct {
+	StepID      pgtype.UUID
+	Gate        string
+	TreeHash    string
+	Outcome     string
+	Summary     string
+	NotChecked  []string
+	EvidenceKey pgtype.Text
+}
+
+func (q *Queries) ListGateResultsOfRun(ctx context.Context, runID pgtype.UUID) ([]ListGateResultsOfRunRow, error) {
+	rows, err := q.db.Query(ctx, listGateResultsOfRun, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGateResultsOfRunRow
+	for rows.Next() {
+		var i ListGateResultsOfRunRow
+		if err := rows.Scan(
+			&i.StepID,
+			&i.Gate,
+			&i.TreeHash,
+			&i.Outcome,
+			&i.Summary,
+			&i.NotChecked,
+			&i.EvidenceKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunsToBegin = `-- name: ListRunsToBegin :many
 SELECT id FROM runs WHERE status = 'queued' AND admitted_at < now() - interval '10 seconds' ORDER BY admitted_at LIMIT 100
 `
@@ -263,6 +421,38 @@ func (q *Queries) ListRunsToBegin(ctx context.Context) ([]pgtype.UUID, error) {
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStepCosts = `-- name: ListStepCosts :many
+SELECT c.step_id, coalesce(sum(c.cost_microeuro), 0)::bigint AS cost_microeuro
+FROM model_calls c JOIN steps s ON s.id = c.step_id
+WHERE s.run_id = $1
+GROUP BY c.step_id
+`
+
+type ListStepCostsRow struct {
+	StepID        pgtype.UUID
+	CostMicroeuro int64
+}
+
+func (q *Queries) ListStepCosts(ctx context.Context, runID pgtype.UUID) ([]ListStepCostsRow, error) {
+	rows, err := q.db.Query(ctx, listStepCosts, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStepCostsRow
+	for rows.Next() {
+		var i ListStepCostsRow
+		if err := rows.Scan(&i.StepID, &i.CostMicroeuro); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

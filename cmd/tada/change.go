@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
-	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -33,7 +31,7 @@ func reviewChange(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	printChange(os.Stdout, args[0], answer.Msg)
+	printChange(stdout, args[0], answer.Msg)
 	return nil
 }
 
@@ -144,30 +142,6 @@ func exceptionText(exception bool) string {
 	return ""
 }
 
-// name keeps the name of a file on one line.
-func name(path string) string {
-	return strings.NewReplacer("\n", "<U+000A>", "\t", "<U+0009>").Replace(revealed(path))
-}
-
-func indent(text string) string {
-	return "  " + strings.ReplaceAll(strings.TrimRight(text, "\n"), "\n", "\n  ")
-}
-
-// revealed shows the characters that a person would not see, or that would
-// control the terminal. An approver must know that they are there.
-func revealed(text string) string {
-	var b strings.Builder
-	for _, c := range text {
-		if c != '\n' && c != '\t' && (!unicode.IsGraphic(c) || c == '\u2800' || c != ' ' && unicode.Is(unicode.Zs, c) ||
-			unicode.In(c, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)) {
-			fmt.Fprintf(&b, "<U+%04X>", c)
-			continue
-		}
-		b.WriteRune(c)
-	}
-	return b.String()
-}
-
 func approveChange(ctx context.Context, args []string) error {
 	client, err := changes()
 	if err != nil {
@@ -179,8 +153,8 @@ func approveChange(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("approved the tree %s%s\n", args[1], exceptionText(answer.Msg.Exception))
-	fmt.Printf("tada opens the pull request within a minute or two, or after a pause (tada status shows it); tada review %s shows its number\n", args[0])
+	printf("approved the tree %s%s\n", args[1], exceptionText(answer.Msg.Exception))
+	printf("tada opens the pull request within a minute or two, or after a pause (tada status shows it); tada review %s shows its number\n", args[0])
 	return nil
 }
 
@@ -196,6 +170,6 @@ func rejectChange(ctx context.Context, args []string) error {
 	if _, err := client.RejectChange(ctx, connect.NewRequest(&tadav1.RejectChangeRequest{RunId: args[0], Tree: args[1], Reason: reason})); err != nil {
 		return err
 	}
-	fmt.Println("rejected; the change leaves staging, and a person must look at the work item")
+	printLine("rejected; the change leaves staging, and a person must look at the work item")
 	return nil
 }

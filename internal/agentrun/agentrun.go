@@ -385,6 +385,11 @@ func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt,
 		if err != nil {
 			return ending{}, err
 		}
+		if !asked && stopping.IsZero() {
+			if err := r.deliver(ctx, agent, id, a.Step); err != nil {
+				return ending{}, err
+			}
+		}
 		if limit == "" {
 			limit = a.over(created, progress)
 		}
@@ -496,28 +501,28 @@ func (r *Runner) Interrupt(ctx context.Context, step uuid.UUID) error {
 	return r.Store.Interrupt(ctx, step)
 }
 
-// Message gives the agent of a step a message from a person. It reads it before
-// its next step. Afterwards it is one of the events of the agent.
-func (r *Runner) Message(ctx context.Context, step uuid.UUID, text string) error {
-	if strings.TrimSpace(text) == "" || len(text) > 64<<10 {
-		return errors.New("a message needs a text of at most 64 KB")
-	}
-	record, err := r.Store.Get(ctx, step)
+// deliver gives the agent the messages that people have left for it, in their
+// order. It reads them before its next step, and afterwards each is one of its
+// events. A message that it cannot get any more waits, and is never delivered
+// after the end of the agent.
+func (r *Runner) deliver(ctx context.Context, agent executor.Executor, id string, step uuid.UUID) error {
+	messages, err := r.Store.Messages(ctx, step)
 	if err != nil {
 		return err
 	}
-	if record.Ended || record.Interrupt || record.Position == "" {
-		return ErrNotRunning
+	for _, m := range messages {
+		err := agent.Send(ctx, id, executor.Input{Message: m.Text})
+		if errors.Is(err, executor.ErrEnded) || errors.Is(err, sandbox.ErrStopped) || errors.Is(err, sandbox.ErrNotFound) {
+			return nil // the loop notices the end
+		}
+		if err != nil {
+			return err
+		}
+		if err := r.Store.Delivered(ctx, m.ID); err != nil {
+			return err
+		}
 	}
-	agent, err := r.executor(record.Executor)
-	if err != nil {
-		return err
-	}
-	err = agent.Send(ctx, step.String(), executor.Input{Message: text})
-	if errors.Is(err, executor.ErrEnded) || errors.Is(err, sandbox.ErrStopped) || errors.Is(err, sandbox.ErrNotFound) {
-		return ErrNotRunning
-	}
-	return err
+	return nil
 }
 
 // Sweep removes the sandboxes of steps that no longer run. The id of a sandbox

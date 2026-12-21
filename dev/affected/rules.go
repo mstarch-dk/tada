@@ -86,7 +86,7 @@ var checks = []check{
 		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true,
 		packages: services,
 		paths: []string{
-			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/",
+			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
 			"internal/sandbox/sandboxtest/", "cmd/tada/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -75,6 +76,8 @@ func (m *machine) List(context.Context) ([]sandbox.Info, error) {
 // agent does what a test says.
 type agent struct {
 	starts, interrupts int
+	messages           []string
+	refuse             error // of a message
 	job                executor.Job
 	events             func(after string) (executor.Batch, error)
 	result             executor.Result
@@ -101,7 +104,12 @@ func (a *agent) Events(_ context.Context, _, after string) (executor.Batch, erro
 func (a *agent) Send(_ context.Context, _ string, input executor.Input) error {
 	if input.Interrupt {
 		a.interrupts++
+		return nil
 	}
+	if a.refuse != nil {
+		return a.refuse
+	}
+	a.messages = append(a.messages, input.Message)
 	return nil
 }
 
@@ -117,6 +125,7 @@ type memory struct {
 	call     Call
 	patch    string
 	failing  error // of Append
+	waiting  []Message
 }
 
 func (m *memory) Begin(_ context.Context, _ uuid.UUID, name string) (Record, error) {
@@ -166,6 +175,19 @@ func (m *memory) Interrupt(context.Context, uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record.Interrupt = true
+	return nil
+}
+
+func (m *memory) Messages(context.Context, uuid.UUID) ([]Message, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.waiting), nil
+}
+
+func (m *memory) Delivered(_ context.Context, id uuid.UUID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.waiting = slices.DeleteFunc(m.waiting, func(w Message) bool { return w.ID == id })
 	return nil
 }
 
@@ -484,15 +506,44 @@ func TestRefused(t *testing.T) {
 	}
 }
 
+// TestMessage: the agent gets what people have left for it, in order and
+// once, while it works. A message that it cannot get waits.
 func TestMessage(t *testing.T) {
 	w := newWorld()
-	w.store.record = Record{Executor: "agent"}
-	require.ErrorIs(t, w.Message(t.Context(), active, "hello"), ErrNotRunning)
-	w.store.record.Position = "1"
-	require.NoError(t, w.Message(t.Context(), active, "hello"))
-	require.Error(t, w.Message(t.Context(), active, " "))
-	w.store.record.Ended = true
-	require.ErrorIs(t, w.Message(t.Context(), active, "hello"), ErrNotRunning)
+	w.store.waiting = []Message{{ID: uuid.New(), Text: "first"}, {ID: uuid.New(), Text: "second"}}
+	w.agent.events = func(string) (executor.Batch, error) {
+		return executor.Batch{Next: "1", Ended: len(w.agent.messages) == 2}, nil
+	}
+	outcome, err := w.Run(t.Context(), attempt())
+	require.NoError(t, err)
+	assert.Equal(t, Finished, outcome.Reason)
+	assert.Equal(t, []string{"first", "second"}, w.agent.messages)
+	assert.Empty(t, w.store.waiting)
+
+	w = newWorld()
+	w.store.waiting = []Message{{ID: uuid.New(), Text: "late"}}
+	w.agent.refuse = executor.ErrEnded
+	polls := 0
+	w.agent.events = func(string) (executor.Batch, error) {
+		polls++
+		return executor.Batch{Next: "1", Ended: polls > 3}, nil
+	}
+	_, err = w.Run(t.Context(), attempt())
+	require.NoError(t, err)
+	assert.Len(t, w.store.waiting, 1, "it is not marked as delivered")
+
+	// No message for an agent that is told to stop.
+	w = newWorld()
+	w.store.record = Record{Executor: "agent", Position: "1", Interrupt: true}
+	w.store.waiting = []Message{{ID: uuid.New(), Text: "go on"}}
+	w.agent.events = func(string) (executor.Batch, error) {
+		return executor.Batch{Next: "1", Ended: w.agent.interrupts > 0}, nil
+	}
+	w.agent.result = executor.Result{Reason: executor.Interrupted}
+	outcome, err = w.Run(t.Context(), attempt())
+	require.NoError(t, err)
+	assert.Equal(t, Interrupted, outcome.Reason)
+	assert.Empty(t, w.agent.messages)
 }
 
 func TestSweep(t *testing.T) {

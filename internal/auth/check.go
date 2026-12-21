@@ -33,6 +33,8 @@ var rules = map[string]Action{
 	tadav1connect.RunServiceCreateWorkItemProcedure: StartRun,
 	tadav1connect.RunServiceStartRunProcedure:       StartRun,
 	tadav1connect.RunServiceGetRunProcedure:         See,
+	tadav1connect.RunServiceSendMessageProcedure:    SteerRun,
+	tadav1connect.RunServiceInterruptRunProcedure:   StopRun,
 
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,
 

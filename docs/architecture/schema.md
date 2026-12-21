@@ -30,12 +30,14 @@ erDiagram
   data_rules
   outcome_signals
   outcome_watch
+  run_messages
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
   people ||--o{ approvals : "decided_by"
   people |o--o{ events : "person_id"
   people ||--o{ sessions : "person_id"
+  people ||--o{ run_messages : "person_id"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -61,6 +63,7 @@ erDiagram
   events |o--o{ outcome_metrics : "revert_event_id, blame_event_id"
   events ||--o{ outcome_signals : "event_id"
   agent_runs ||--o{ agent_events : "step_id"
+  agent_runs ||--o{ run_messages : "step_id"
 ```
 
 | Table | What it holds | Columns |
@@ -88,6 +91,7 @@ erDiagram
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
 | `outcome_signals` | Reverts and blames found on the product, with the promotion they are linked to; no text of them | **id**, repository_id → repositories, kind, commit_sha, pull_request_number, commits, target_commits, target_pulls, author, author_can_write, occurred_at, event_id → events, link, link_reason, promotion_id → promotions |
 | `outcome_watch` | Up to which commit and time integrations has read the main branch and the pull requests of a product | **repository_id** → repositories, main_commit, pulls_until, watched_at |
+| `run_messages` | What a person told the agent of a step, and when the agent got it | **id**, step_id → agent_runs, person_id → people, text, created_at, delivered_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

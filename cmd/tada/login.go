@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -55,7 +54,7 @@ func dexLogin(ctx context.Context, client tadav1connect.LoginServiceClient) (tok
 		return "", err
 	}
 	start := resp.Msg
-	fmt.Printf("Open this page and log in:\n\n  %s\n\nIt must show the code %s.\n", start.VerificationUrl, start.UserCode)
+	printf("Open this page and log in:\n\n  %s\n\nIt must show the code %s.\n", oneLine(start.VerificationUrl), oneLine(start.UserCode))
 
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(start.ExpiresInSeconds)*time.Second)
 	defer cancel()
@@ -97,7 +96,7 @@ func whoami(ctx context.Context, _ []string) error {
 		return err
 	}
 	p := resp.Msg.Person
-	fmt.Printf("%s, with the roles: %s\n", p.Login, strings.Join(p.Roles, ", "))
+	printf("%s, with the roles: %s\n", oneLine(p.Login), strings.Join(p.Roles, ", "))
 	tellPauses(ctx, tadav1connect.NewControlServiceClient(httpClient, url, session))
 	return nil
 }
@@ -111,13 +110,13 @@ func people(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	for _, p := range resp.Msg.People {
 		roles := strings.Join(p.Roles, ", ")
 		if roles == "" {
 			roles = "no role"
 		}
-		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\n", p.Id, p.Login, roles)
+		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\n", p.Id, oneLine(p.Login), roles)
 	}
 	return table.Flush()
 }

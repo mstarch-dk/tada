@@ -74,3 +74,45 @@ UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND r.status IN ('failed', 'stopped')
   AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at);
+
+-- name: FindWorkingAgent :one
+-- The newest step of the run whose agent has not ended. Its run has not ended
+-- either, because the end of a run stops its steps.
+SELECT s.id, a.position, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+       w.repository_id, r.work_item_id
+FROM steps s
+JOIN agent_runs a ON a.step_id = s.id
+JOIN runs r ON r.id = s.run_id
+JOIN work_items w ON w.id = r.work_item_id
+WHERE s.run_id = $1 AND s.status = 'running' AND a.reason IS NULL
+ORDER BY s.started_at DESC, s.id DESC LIMIT 1;
+
+-- name: CreateRunMessage :exec
+INSERT INTO run_messages (step_id, person_id, text) VALUES ($1, $2, $3);
+
+-- name: ListAgentsOfRun :many
+SELECT a.step_id, a.event_count, a.reason, a.detail, (a.interrupt_requested_at IS NOT NULL)::boolean AS interrupt_requested,
+       p.object_key AS patch_key,
+       (SELECT count(*) FROM run_messages m WHERE m.step_id = a.step_id)::integer AS messages,
+       (SELECT count(*) FROM run_messages m WHERE m.step_id = a.step_id AND m.delivered_at IS NULL)::integer AS undelivered_messages
+FROM agent_runs a
+JOIN steps s ON s.id = a.step_id
+LEFT JOIN artifacts p ON p.id = a.patch_artifact_id
+WHERE s.run_id = $1;
+
+-- name: ListStepCosts :many
+SELECT c.step_id, coalesce(sum(c.cost_microeuro), 0)::bigint AS cost_microeuro
+FROM model_calls c JOIN steps s ON s.id = c.step_id
+WHERE s.run_id = $1
+GROUP BY c.step_id;
+
+-- name: ListGateResultsOfRun :many
+SELECT g.step_id, g.gate, g.tree_hash, g.outcome, g.summary, g.not_checked, e.object_key AS evidence_key
+FROM gate_results g
+JOIN steps s ON s.id = g.step_id
+LEFT JOIN artifacts e ON e.id = g.evidence_artifact_id
+WHERE s.run_id = $1
+ORDER BY g.created_at, g.id;
+
+-- name: IsTranscriptDeleted :one
+SELECT (transcript_deleted_at IS NOT NULL)::boolean FROM runs WHERE id = $1;

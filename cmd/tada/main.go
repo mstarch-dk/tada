@@ -33,20 +33,26 @@ var commands = []command{
 	{"people", "", "list everybody who tried to log in, with their id", 0, people},
 	{"role grant", "<person id> <role>", "give a person a role: viewer, operator, approver or admin", 2, grantRole},
 	{"role revoke", "<person id> <role>", "take a role away, from the next request on", 2, revokeRole},
-	{"run", "[flags] <owner/name> <file>", "fix the bug that a file describes, and follow the run; its first line is the title. tada run -h shows the flags", 1, startRun},
+	{"item", "[--source <address>] <owner/name> <file>", "store the bug that a file describes as a work item; its first line is the title. Nothing starts", 2, newItem},
+	{"start", "[flags] <work item id>", "start a run on a work item, and follow it. tada start -h shows the flags", 1, startItem},
+	{"run", "[flags] <owner/name> <file>", "item and start in one: fix the bug that a file describes, and follow the run. tada run -h shows the flags", 1, startRun},
+	{"follow", "<run id>", "show what happens in a run until it ends, and then what became of it; Ctrl-C ends only the following", 1, followRun},
+	{"show", "<run id>", "show why a run ended, what it cost, and where its change, transcript and gate results are", 1, showRun},
+	{"message", "<run id> <text>|-", "tell the agent of a run something; it reads it before its next step. Counts as steering the run", 2, sendMessage},
+	{"interrupt", "<run id> [reason]", "tell the agent of a run to stop; what it changed is kept, and a person gets the work item", 1, interrupt},
 	{"review", "<run id>", "show the change of a run and everything that you need to decide about it", 1, reviewChange},
 	{"transcript", "<run id>", "show what the agents of a run said and did; tada records that you read it", 1, showTranscript},
 	{"approve", "<run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver", 2, approveChange},
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
 	{"status", "", "show which runs work or wait, and what is paused", 0, status},
 	{"outcomes", "[owner/name]", "show the revert rate within 30 days of merged changes, and the reverts and blames behind it", 0, outcomes},
-	{"stop run", "<run id> <reason>", "end a run at once", 2, stopRun},
+	{"stop run", "<run id> <reason>", "end a run at once, with its agent and its gates", 2, stopRun},
 	{"stop repository", "<owner/name> <reason>", "end the runs of a repository, and pause it", 2, stopRepository},
 	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},
 	{"resume repository", "<owner/name> <reason>", "let runs of a repository begin again", 2, resumeRepository},
 	{"resume all", "<reason>", "end the pause of everything", 1, resumeAll},
 	{"version", "", "show the version of this client", 0, func(context.Context, []string) error {
-		fmt.Println("tada", version)
+		printLine("tada", version)
 		return nil
 	}},
 }
@@ -55,7 +61,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "tada:", message(err))
+		_, _ = fmt.Fprintln(stderr, "tada:", message(err))
 		stop()
 		os.Exit(1)
 	}
@@ -73,11 +79,11 @@ func run(ctx context.Context, args []string) error {
 			return fmt.Errorf("usage: tada %s %s", c.name, c.usage)
 		}
 	}
-	fmt.Fprint(os.Stderr, "tada (Think, Architect, Develop, Assure)\n\n")
+	_, _ = fmt.Fprint(stderr, "tada (Think, Architect, Develop, Assure)\n\n")
 	for _, c := range commands {
-		fmt.Fprintf(os.Stderr, "  tada %s %s\n        %s\n", c.name, c.usage, c.help)
+		_, _ = fmt.Fprintf(stderr, "  tada %s %s\n        %s\n", c.name, c.usage, c.help)
 	}
-	fmt.Fprintf(os.Stderr, "\nTADA_API is the address of the server, now %s\n", apiURL())
+	_, _ = fmt.Fprintf(stderr, "\nTADA_API is the address of the server, now %s\n", apiURL())
 	if len(args) == 0 {
 		return errors.New("which command?")
 	}
@@ -87,8 +93,11 @@ func run(ctx context.Context, args []string) error {
 // message is an error without the code that connect puts in front of it.
 func message(err error) string {
 	if c := (*connect.Error)(nil); errors.As(err, &c) {
-		if connect.CodeOf(err) == connect.CodeUnauthenticated {
+		switch connect.CodeOf(err) {
+		case connect.CodeUnauthenticated:
 			return c.Message() + " (tada login)"
+		case connect.CodePermissionDenied:
+			return "refused: " + c.Message() + ". tada whoami shows your roles; an administrator gives one with tada role grant"
 		}
 		return c.Message()
 	}
