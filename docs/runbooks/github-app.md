@@ -20,6 +20,8 @@ For tada (Think, Architect, Develop, Assure): how the owner gives `integrations`
          - run: "true"
    ```
 
+3. Wait until this workflow has run once, under *Actions*. Only then can a rule name its check.
+
 ## 2. The rules, before the app
 
 *Settings → Rules → Rulesets → New branch ruleset*, twice. Both: enforcement *Active*, target *Include default branch*.
@@ -31,6 +33,8 @@ For tada (Think, Architect, Develop, Assure): how the owner gives `integrations`
 
 If the owner's own pull requests must still be possible on a product, the owner needs an exception in the second one too, as ADR-0016 describes. The test repository does not need it.
 
+In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
+
 ## 3. The app
 
 *Settings of your account → Developer settings → GitHub Apps → New GitHub App*:
@@ -40,16 +44,25 @@ If the owner's own pull requests must still be possible on a product, the owner 
 3. *Repository permissions*: *Contents* **Read and write**, *Pull requests* **Read and write**. *Metadata* is set to read by itself. Everything else stays *No access*, above all *Workflows* and *Administration*.
 4. *Where can this GitHub App be installed?* **Only on this account**.
 5. *Create*. Note the **Client ID**.
-6. *Private keys → Generate a private key*. The browser downloads a `.pem` file. Move it to a directory that only you can read, outside every repository. Never paste it into a chat or a ticket.
+6. *Private keys → Generate a private key*. The browser downloads a `.pem` file. Never paste it into a chat or a ticket. Move it out of the downloads, to a place outside every repository that only you can read:
+
+   ```bash
+   install -d -m 700 ~/.config/tada && install -m 600 <downloaded file>.pem ~/.config/tada/github-app-test.pem && rm <downloaded file>.pem
+   ```
+
 7. *Install App → Install → Only select repositories*: the test repository, and nothing else. The address of the page that follows ends with the **installation number**.
 
 ## 4. Show that it can do nothing else
 
 ```bash
-GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=<file> WAIT_FOR_APPROVAL=1 make github-contract-test
+GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem WAIT_FOR_APPROVAL=1 make github-contract-test
 ```
 
-It opens a pull request on the test repository and asks you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name. **Install the app on a product only after this passes.**
+It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name.
+
+Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names something else, such as a missing check, the test has not shown that *Restrict updates* works: correct that and run it again.
+
+**Install the app on a product only after this passes.**
 
 ## 5. Give it to tada
 
