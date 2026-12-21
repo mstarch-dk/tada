@@ -4,7 +4,7 @@ title: Security review before the first real run
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-21T20:22:00Z'
 labels:
   - phase-1
   - security
@@ -20,6 +20,7 @@ dependencies:
   - TASK-4
   - TASK-9
   - TASK-10
+  - TASK-12.20
 references:
   - docs/threat-model.md
 parent_task_id: TASK-12

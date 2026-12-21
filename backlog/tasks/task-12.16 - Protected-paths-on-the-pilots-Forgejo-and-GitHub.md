@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T19:34:00Z'
+updated_date: '2026-12-21T20:22:00Z'
 labels:
   - phase-1
   - security
@@ -70,4 +70,6 @@ The owner decided that the owner can override the checks too, so the ruleset mai
 2026-12-21, criterion 1: dev/seed/protected-paths-elsewhere.sh ran against the Forgejo of the pilot (626cbb2 on the server, the script at 218d1fb): 221 of 221 checks in 37 s, also the moved file, so diff.renames works there. Users, organisations and repositories were the same before and after. SEED_EXEC was a small program that runs the command with pilot ssh platform in tada-forgejo-1; the alert work should add it to deploy/pilot/pilot as a command, because the test must be repeated after an update of Forgejo.
 
 The timer and the alert (criterion 4) come after step 7 of TASK-12.15 is merged: both change deploy/pilot and need a deployment and a proof, which can then be one for both.
+
+Hand-over, 2026-12-21: criterion 3 is shown too, in the commit 'TASK-12.16: GitHub refuses the app of tada on market-radar' on the local branch claude/task-12-16-app-and-alert in the repository of the owner's machine. It is not pushed and has no pull request; it ticks the criterion and has make github-product-test. Next, on that branch, after step 7 of TASK-12.15 is merged: a timer on the platform server that runs protection check with -metrics, alerts for a difference, for a changed ruleset and for a check that did not run, a pilot command for dev/seed/protected-paths-elsewhere.sh, and the rehearsal. Then one pull request, a deployment and proof with the owner's yes, and a rule changed on purpose until the mail arrives (criterion 4).
 <!-- SECTION:NOTES:END -->
