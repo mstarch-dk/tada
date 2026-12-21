@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:07:00Z'
+updated_date: '2026-12-21T17:34:00Z'
 labels:
   - phase-1
   - security
@@ -48,3 +48,16 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 7. By the owner, or after the owner's yes: the pull request with CODEOWNERS on market-radar, the rulesets, the app on market-radar, and then the attempts of criterion 3 with the app's token
 8. ADR notes, threat model, runbook, diagram
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21: steps 1, 2 and 4 of the plan are built, and the script of step 6. No criterion is met yet.
+
+- protection check on the real market-radar, read-only: the existing ruleset is right; the two new rulesets and CODEOWNERS are missing.
+- dev/seed/protected-paths-elsewhere.sh passed all 221 checks on a throwaway Forgejo and left nothing behind. It has not run on the pilot.
+- All checks that make check selects passed at ed81e2a, started as separate make targets in two lanes and not through make check itself.
+- With the new rulesets, auto-merge stops working for the owner's own pull requests on market-radar; they are merged by hand with the exception. The five checks still bind the owner.
+
+Open: the owner's yes for market-radar; the app there and the attempts of criterion 3; the timer and the alert, after TASK-12.15 is merged; the run on the pilot's Forgejo, when TASK-12.15 is done with the server; a repository on the pilot's Forgejo needs protection apply-forgejo, because only the local seed makes the rules.
+<!-- SECTION:NOTES:END -->
