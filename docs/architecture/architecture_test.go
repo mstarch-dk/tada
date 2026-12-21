@@ -2,7 +2,10 @@
 package architecture_test
 
 import (
+	"encoding/xml"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -88,6 +91,89 @@ func TestIndex(t *testing.T) {
 	for _, file := range files {
 		if file != "README.md" && !strings.Contains(index, "\n| ["+file+"]("+file+") |") {
 			t.Errorf("%s is missing from the table in README.md", file)
+		}
+	}
+}
+
+// posterOnly has the connections on the posters that are not in the table of
+// allowed connections, which is about the services in a cluster.
+var posterOnly = []string{
+	"api to dex", "dex to postgres", // only with the real login
+	"tada to api",                                                      // from the machine of a person
+	"orchestrator-worker to docker-proxy", "agent-runner to openhands", // only with Docker
+	"forwarder to model-gateway", "forwarder to forgejo", "forwarder to package-mirror",
+	"forwarder to agentgateway", "agentgateway to mcp-gateway", // planned
+}
+
+// TestPosters compares the names, states and connections on the SVG posters
+// with the tables in services.md.
+func TestPosters(t *testing.T) {
+	posters, err := filepath.Glob("*.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, states := read(t, "overview.md"), serviceTable(t)
+	allowed := slices.Clone(posterOnly)
+	for _, row := range regexp.MustCompile("(?m)^\\| `([^`]+)` \\| `([^`:]+):").FindAllStringSubmatch(section(t, "connections"), -1) {
+		allowed = append(allowed, row[1]+" to "+row[2])
+	}
+
+	drawn, connections := map[string]bool{}, 0
+	for _, poster := range posters {
+		if !strings.Contains(overview, "]("+poster+")") {
+			t.Errorf("%s is missing from overview.md", poster)
+		}
+		for _, element := range elements(t, poster) {
+			if name, ok := element["data-service"]; ok {
+				drawn[name] = true
+				planned := slices.Contains(strings.Fields(element["class"]), "planned")
+				if state, known := states[name]; !known {
+					t.Errorf("%s: %s is not in the table in services.md", poster, name)
+				} else if planned != (state == "planned") {
+					t.Errorf("%s: %s is %s, but its border says planned=%t", poster, name, state, planned)
+				}
+			}
+			if from, ok := element["data-from"]; ok {
+				connections++
+				if connection := from + " to " + element["data-to"]; !slices.Contains(allowed, connection) {
+					t.Errorf("%s: %s is not an allowed connection in services.md", poster, connection)
+				}
+			}
+			// GitHub shows a poster as an image, which can load nothing.
+			if link, ok := element["href"]; ok && !strings.HasPrefix(link, "#") {
+				t.Errorf("%s refers to %s; put it into the file", poster, link)
+			}
+		}
+	}
+	for name := range states {
+		if !drawn[name] {
+			t.Errorf("%s is in the table in services.md, but on no poster", name)
+		}
+	}
+	if connections == 0 {
+		t.Error("no connections found on the posters")
+	}
+}
+
+// elements returns the attributes of each element in an SVG file.
+func elements(t *testing.T, file string) []map[string]string {
+	t.Helper()
+	decoder := xml.NewDecoder(strings.NewReader(read(t, file)))
+	var found []map[string]string
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			return found
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if start, ok := token.(xml.StartElement); ok {
+			attributes := map[string]string{}
+			for _, attribute := range start.Attr {
+				attributes[attribute.Name.Local] = attribute.Value
+			}
+			found = append(found, attributes)
 		}
 	}
 }

@@ -1,0 +1,354 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1560" width="1700" height="1560" role="img" aria-labelledby="title desc">
+  <title id="title">The package of tada: what is in the repository, and how it gets to each environment</title>
+  <desc id="desc">One repository holds the source of the services, the definitions, the images and the deployment. It is checked and built into images, charts and a command-line client, which run locally, on the pilot and later in production.</desc>
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
+    .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
+    .zone { font-size: 18px; font-weight: 700; } .sub { font-size: 13px; fill: #52617a; }
+    .name { font-size: 13.5px; font-weight: 700; } .tech { font-size: 12.5px; fill: #52617a; font-weight: 600; }
+    .mid { text-anchor: middle; } .end { text-anchor: end; } .small { font-size: 12px; } .strong { font-weight: 700; }
+    .chip { font-size: 11px; font-weight: 600; fill: #fff; }
+    .page { fill: #fbfcfe; } .server { fill: #f1f5fa; stroke: #b4c0d0; stroke-width: 2; }
+    .danger { fill: #fff5f1; stroke: #cf6a45; stroke-width: 2; } .plain { fill: #fff; stroke: #c3ccd8; stroke-width: 1.5; }
+    .service { fill: #e3edfb; stroke: #4a7fc1; stroke-width: 1.6; } .store { fill: #e2f4ea; stroke: #3f9a68; stroke-width: 1.6; }
+    .sandbox { fill: #fde8e1; stroke: #cf6a45; stroke-width: 1.6; } .external { fill: #eceff3; stroke: #8a94a3; stroke-width: 1.6; }
+    .person { fill: #fff3d6; stroke: #d19a1d; stroke-width: 1.6; }
+    .planned > rect:first-of-type, rect.planned, path.planned { stroke-dasharray: 7 5; }
+    .line { fill: none; stroke-width: 2.4; } .http { stroke: #2f6fbf; } .grpc { stroke: #7a4fb5; } .git { stroke: #c8641b; }
+    .ssh { stroke: #2b3648; } .s3 { stroke: #3f9a68; } .out { stroke: #7a8699; }
+    .icon { fill: none; stroke: #33415a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .halo { stroke: #fbfcfe; stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <symbol id="box" viewBox="0 0 24 24"><g class="icon"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></g></symbol>
+    <symbol id="browser" viewBox="0 0 24 24"><g class="icon"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M5 6.500h.01M8 6.500h.01"/></g></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><g class="icon"><circle cx="12" cy="12" r="10"/><path d="M7 12l3.500 3.500L17 9"/></g></symbol>
+    <symbol id="cloud" viewBox="0 0 24 24"><g class="icon"><path d="M7 19a5 5 0 0 1-.500-10A6 6 0 0 1 18 9.500 4.800 4.800 0 0 1 17.500 19z"/></g></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><g class="icon"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></g></symbol>
+    <symbol id="db" viewBox="0 0 24 24"><g class="icon"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g></symbol>
+    <symbol id="gauge" viewBox="0 0 24 24"><g class="icon"><path d="M3 18a9 9 0 1 1 18 0M12 18l4-7"/></g></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><g class="icon"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.800 16.200L5 19"/></g></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="#181717" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><g class="icon"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></g></symbol>
+    <symbol id="logs" viewBox="0 0 24 24"><g class="icon"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></g></symbol>
+    <symbol id="plug" viewBox="0 0 24 24"><g class="icon"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></g></symbol>
+    <symbol id="robot" viewBox="0 0 24 24"><g class="icon"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v2M15 13v2M2 13v3M22 13v3"/><circle cx="12" cy="3" r="1"/></g></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><g class="icon"><path d="M12 2l8 3v7c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V5z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></g></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><g class="icon"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/></g></symbol>
+  </defs>
+  <rect class="page" width="1700" height="1560" rx="16"/>
+  <text class="title" x="30" y="52">tada: the package</text>
+  <text class="ask" x="30" y="82">What is in the repository, and how does it get to each environment?</text>
+  <text class="end sub" x="1670" y="52">tada (Think, Architect, Develop, Assure)</text>
+  <text class="end sub" x="1670" y="74">As of 2026-12-21</text>
+  <rect class="plain" x="30" y="112" width="370" height="668" rx="14"/>
+  <text class="zone" x="46" y="142">1  The repository</text>
+  <rect class="plain" x="450" y="112" width="340" height="668" rx="14"/>
+  <text class="zone" x="466" y="142">2  Checked and built</text>
+  <rect class="plain" x="840" y="112" width="380" height="668" rx="14"/>
+  <text class="zone" x="856" y="142">3  What comes out</text>
+  <rect class="plain" x="1270" y="112" width="400" height="668" rx="14"/>
+  <text class="zone" x="1286" y="142">4  Where it runs</text>
+  <path d="M404 428h22v-14l20 24l-20 24v-14h-22z" fill="#7a8699"/>
+  <path d="M794 428h22v-14l20 24l-20 24v-14h-22z" fill="#7a8699"/>
+  <path d="M1224 428h22v-14l20 24l-20 24v-14h-22z" fill="#7a8699"/>
+
+  <!-- The repository -->
+  <g class="box" transform="translate(44 158)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#terminal" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">cmd/</text>
+  </g>
+  <text class="small" x="80" y="198">11 programs in Go</text>
+  <g class="box" transform="translate(44 214)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#code" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">internal/</text>
+  </g>
+  <text class="small" x="80" y="254">the Go packages behind them</text>
+  <g class="box" transform="translate(44 269)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#plug" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">proto/</text>
+  </g>
+  <text class="small" x="80" y="309">the API, as Protobuf; served with Connect</text>
+  <g class="box" transform="translate(44 324)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#db" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">db/</text>
+  </g>
+  <text class="small" x="80" y="364">schema and queries of Postgres</text>
+  <g class="box" transform="translate(44 380)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#shield" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">definitions/</text>
+  </g>
+  <text class="small" x="80" y="420">protected paths, refused files, environments</text>
+  <g class="box" transform="translate(44 436)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#layers" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">images/</text>
+  </g>
+  <text class="small" x="80" y="476">the agent, and toolchains for repositories</text>
+  <g class="box" transform="translate(44 491)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#cloud" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">deploy/</text>
+  </g>
+  <text class="small" x="80" y="531">Helm charts, pilot servers, package mirror</text>
+  <g class="box" transform="translate(44 546)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#gear" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">dev/</text>
+  </g>
+  <text class="small" x="80" y="586">local stack, fixtures, tests over all services</text>
+  <g class="box" transform="translate(44 602)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#logs" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">docs/  plans/  backlog/</text>
+  </g>
+  <text class="small" x="80" y="642">ADRs, threat model, runbooks, tasks</text>
+  <g class="box planned" transform="translate(44 658)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#browser" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">web/</text>
+  </g>
+  <text class="small" x="80" y="698">React and TypeScript; empty until phase 2</text>
+  <g class="box planned" transform="translate(44 713)">
+    <rect class="service" width="342" height="48" rx="10"/>
+    <use href="#gauge" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">evals/</text>
+  </g>
+  <text class="small" x="80" y="753">golden tasks for agents; empty so far</text>
+
+  <!-- Checks -->
+  <g class="box" transform="translate(464 158)">
+    <rect class="service" width="312" height="112" rx="10"/>
+    <use href="#code" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Generate</text>
+    <text class="tech" x="12" y="46">buf, sqlc</text>
+    <text class="small" x="12" y="64">code for the API and for queries;</text>
+    <text class="small" x="12" y="80">the check fails when it is not</text>
+    <text class="small" x="12" y="96">up to date</text>
+  </g>
+  <g class="box" transform="translate(464 282)">
+    <rect class="service" width="312" height="112" rx="10"/>
+    <use href="#gear" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Build</text>
+    <text class="tech" x="12" y="46">Go, Docker</text>
+    <text class="small" x="12" y="64">static programs; images name</text>
+    <text class="small" x="12" y="80">their base by digest</text>
+  </g>
+  <g class="box" transform="translate(464 406)">
+    <rect class="service" width="312" height="128" rx="10"/>
+    <use href="#check" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">make check</text>
+    <text class="tech" x="12" y="46">before each pull request</text>
+    <text class="small" x="12" y="64">unit tests, golangci-lint, Helm;</text>
+    <text class="small" x="12" y="80">then the slow tests that the</text>
+    <text class="small" x="12" y="96">change affects: sandbox, gates,</text>
+    <text class="small" x="12" y="112">staging, promotion, kind ...</text>
+  </g>
+  <g class="box" transform="translate(464 546)">
+    <rect class="service" width="312" height="96" rx="10"/>
+    <use href="#github" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">GitHub Actions</text>
+    <text class="tech" x="12" y="46">a short check, by design</text>
+    <text class="small" x="12" y="64">secrets with gitleaks, unit tests</text>
+  </g>
+  <g class="box" transform="translate(464 654)">
+    <rect class="service" width="312" height="112" rx="10"/>
+    <use href="#shield" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Weekly round</text>
+    <text class="tech" x="12" y="46">govulncheck, syft, grype, crane</text>
+    <text class="small" x="12" y="64">vulnerabilities, contents of the</text>
+    <text class="small" x="12" y="80">images (SBOM), newer versions</text>
+  </g>
+
+  <!-- What comes out -->
+  <g class="box" transform="translate(854 158)">
+    <rect class="service" width="352" height="96" rx="10"/>
+    <use href="#box" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Image of the services</text>
+    <text class="tech" x="12" y="46">8 programs in one image</text>
+    <text class="small" x="12" y="64">the deployment chooses which one runs</text>
+  </g>
+  <g class="box" transform="translate(854 264)">
+    <rect class="service" width="352" height="80" rx="10"/>
+    <use href="#box" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Two more images for the pilot</text>
+    <text class="small" x="12" y="46">orchestrator-worker with Docker and SSH</text>
+    <text class="small" x="12" y="62">clients; migrations with goose</text>
+  </g>
+  <g class="box" transform="translate(854 354)">
+    <rect class="service" width="352" height="80" rx="10"/>
+    <use href="#robot" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Agent image</text>
+    <text class="small" x="12" y="46">agent-runner and the OpenHands server,</text>
+    <text class="small" x="12" y="62">copied into the image of a repository</text>
+  </g>
+  <g class="box" transform="translate(854 444)">
+    <rect class="service" width="352" height="96" rx="10"/>
+    <use href="#layers" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Environment snapshots</text>
+    <text class="tech" x="12" y="46">made by env-builder</text>
+    <text class="small" x="12" y="64">one for each product repository: toolchain</text>
+    <text class="small" x="12" y="80">and dependencies, ready for a sandbox</text>
+  </g>
+  <g class="box" data-service="tada" transform="translate(854 550)">
+    <rect class="service" width="352" height="80" rx="10"/>
+    <use href="#terminal" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">tada</text>
+    <text class="small" x="12" y="46">the command line for people:</text>
+    <text class="small" x="12" y="62">login, runs, transcripts, approvals</text>
+  </g>
+  <g class="box" transform="translate(854 640)">
+    <rect class="service" width="352" height="126" rx="10"/>
+    <use href="#cloud" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Deployment</text>
+    <text class="small" x="12" y="46">Helm: tada, tada-deps, tada-sandboxes</text>
+    <text class="small" x="12" y="62">Pilot: Terraform, Compose, firewalls,</text>
+    <text class="small" x="12" y="78">secrets with SOPS, the command &quot;pilot&quot;</text>
+    <text class="small" x="12" y="94">No registry: &quot;pilot deploy&quot; copies the</text>
+    <text class="small" x="12" y="110">images over SSH</text>
+  </g>
+
+  <!-- Where it runs -->
+  <g class="box" transform="translate(1284 158)">
+    <rect class="service" width="372" height="140" rx="10"/>
+    <use href="#terminal" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Compose</text>
+    <text class="tech" x="12" y="46">local, for development</text>
+    <text class="small" x="12" y="64">all services on one machine, sandboxes as</text>
+    <text class="small" x="12" y="80">containers; a second Forgejo plays GitHub;</text>
+    <text class="small" x="12" y="96">telemetry with traces is optional</text>
+  </g>
+  <g class="box" transform="translate(1284 310)">
+    <rect class="service" width="372" height="140" rx="10"/>
+    <use href="#layers" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">kind</text>
+    <text class="tech" x="12" y="46">local Kubernetes</text>
+    <text class="small" x="12" y="64">the Helm charts, with Cilium and network</text>
+    <text class="small" x="12" y="80">policies that deny by default; sandboxes</text>
+    <text class="small" x="12" y="96">as pods</text>
+  </g>
+  <g class="box" transform="translate(1284 462)">
+    <rect class="service" width="372" height="150" rx="10"/>
+    <use href="#cloud" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Pilot</text>
+    <text class="tech" x="12" y="46">two servers at Hetzner, running</text>
+    <text class="small" x="12" y="64">Compose on the platform server, gVisor on</text>
+    <text class="small" x="12" y="80">the sandbox server; see platform.svg.</text>
+    <text class="small" x="12" y="96">No real repository yet</text>
+  </g>
+  <g class="box planned" transform="translate(1284 624)">
+    <rect class="external" width="372" height="142" rx="10"/>
+    <use href="#cloud" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Staging and production</text>
+    <text class="tech" x="12" y="46">Kubernetes, later</text>
+    <text class="small" x="12" y="64">the same charts, a node pool with gVisor,</text>
+    <text class="small" x="12" y="80">Hetzner Object Storage</text>
+  </g>
+
+  <!-- Ours and adopted -->
+  <rect class="plain" x="30" y="800" width="800" height="196" rx="14"/>
+  <text class="zone" x="46" y="830">Made for tada</text>
+  <text class="sub" x="206" y="830">Go, except the UI</text>
+  <g class="box" data-service="api" transform="translate(46 848)"><rect class="service" width="50" height="28" rx="14"/><text class="strong" x="11" y="19">api</text></g>
+  <g class="box" data-service="orchestrator-worker" transform="translate(104 848)"><rect class="service" width="186" height="28" rx="14"/><text class="strong" x="11" y="19">orchestrator-worker</text></g>
+  <g class="box" data-service="integrations" transform="translate(298 848)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">integrations</text></g>
+  <g class="box" data-service="model-gateway" transform="translate(432 848)"><rect class="service" width="134" height="28" rx="14"/><text class="strong" x="11" y="19">model-gateway</text></g>
+  <g class="box" data-service="audit-copier" transform="translate(574 848)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">audit-copier</text></g>
+  <g class="box" data-service="env-builder" transform="translate(46 884)"><rect class="service" width="118" height="28" rx="14"/><text class="strong" x="11" y="19">env-builder</text></g>
+  <g class="box" data-service="docker-proxy" transform="translate(172 884)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">docker-proxy</text></g>
+  <g class="box" data-service="forwarder" transform="translate(306 884)"><rect class="service" width="100" height="28" rx="14"/><text class="strong" x="11" y="19">forwarder</text></g>
+  <g class="box" data-service="agent-runner" transform="translate(414 884)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">agent-runner</text></g>
+  <g class="box" data-service="sandbox-launcher" transform="translate(548 884)"><rect class="service" width="240" height="28" rx="14"/><text class="strong" x="11" y="19">sandbox-launcher</text><text class="small" x="230" y="19" text-anchor="end">Kubernetes</text></g>
+  <g class="box" data-service="tada" transform="translate(46 920)"><rect class="service" width="58" height="28" rx="14"/><text class="strong" x="11" y="19">tada</text></g>
+  <g class="box planned" data-service="web" transform="translate(112 920)"><rect class="service" width="108" height="28" rx="14"/><text class="strong" x="11" y="19">web</text><text class="small" x="98" y="19" text-anchor="end">phase 2</text></g>
+  <g class="box planned" data-service="mcp-gateway" transform="translate(228 920)"><rect class="service" width="176" height="28" rx="14"/><text class="strong" x="11" y="19">mcp-gateway</text><text class="small" x="166" y="19" text-anchor="end">phase 2</text></g>
+  <text class="sub" x="46" y="978">Libraries: Temporal SDK, Connect, pgx, go-oidc, AWS SDK for S3, OpenTelemetry</text>
+  <rect class="plain" x="850" y="800" width="820" height="196" rx="14"/>
+  <text class="zone" x="866" y="830">Adopted, unchanged</text>
+  <text class="sub" x="1092" y="830">published images, pinned by digest</text>
+  <g class="box" data-service="temporal" transform="translate(866 848)"><rect class="external" width="92" height="28" rx="14"/><text class="strong" x="11" y="19">temporal</text></g>
+  <g class="box" data-service="temporal-ui" transform="translate(966 848)"><rect class="external" width="118" height="28" rx="14"/><text class="strong" x="11" y="19">temporal-ui</text></g>
+  <g class="box" data-service="temporal-schema" transform="translate(1092 848)"><rect class="external" width="152" height="28" rx="14"/><text class="strong" x="11" y="19">temporal-schema</text></g>
+  <g class="box" data-service="temporal-namespace" transform="translate(1252 848)"><rect class="external" width="177" height="28" rx="14"/><text class="strong" x="11" y="19">temporal-namespace</text></g>
+  <g class="box" data-service="postgres" transform="translate(1437 848)"><rect class="store" width="92" height="28" rx="14"/><text class="strong" x="11" y="19">postgres</text></g>
+  <g class="box" data-service="forgejo" transform="translate(1537 848)"><rect class="store" width="84" height="28" rx="14"/><text class="strong" x="11" y="19">forgejo</text></g>
+  <g class="box" data-service="minio" transform="translate(866 884)"><rect class="store" width="66" height="28" rx="14"/><text class="strong" x="11" y="19">minio</text></g>
+  <g class="box" data-service="dex" transform="translate(940 884)"><rect class="external" width="50" height="28" rx="14"/><text class="strong" x="11" y="19">dex</text></g>
+  <g class="box" data-service="package-mirror" transform="translate(998 884)"><rect class="external" width="143" height="28" rx="14"/><text class="strong" x="11" y="19">package-mirror</text></g>
+  <g class="box" data-service="openhands" transform="translate(1149 884)"><rect class="external" width="100" height="28" rx="14"/><text class="strong" x="11" y="19">openhands</text></g>
+  <g class="box" data-service="prometheus" transform="translate(1257 884)"><rect class="external" width="109" height="28" rx="14"/><text class="strong" x="11" y="19">prometheus</text></g>
+  <g class="box" data-service="loki" transform="translate(1374 884)"><rect class="external" width="58" height="28" rx="14"/><text class="strong" x="11" y="19">loki</text></g>
+  <g class="box" data-service="grafana" transform="translate(1440 884)"><rect class="external" width="84" height="28" rx="14"/><text class="strong" x="11" y="19">grafana</text></g>
+  <g class="box" transform="translate(866 920)"><rect class="external" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">alertmanager</text></g>
+  <g class="box" transform="translate(1000 920)"><rect class="external" width="66" height="28" rx="14"/><text class="strong" x="11" y="19">alloy</text></g>
+  <g class="box" data-service="tempo" transform="translate(1074 920)"><rect class="external" width="112" height="28" rx="14"/><text class="strong" x="11" y="19">tempo</text><text class="small" x="102" y="19" text-anchor="end">local</text></g>
+  <g class="box" data-service="otel-collector" transform="translate(1194 920)"><rect class="external" width="188" height="28" rx="14"/><text class="strong" x="11" y="19">otel-collector</text><text class="small" x="178" y="19" text-anchor="end">local</text></g>
+  <g class="box" data-service="github-standin" transform="translate(1390 920)"><rect class="store" width="188" height="28" rx="14"/><text class="strong" x="11" y="19">github-standin</text><text class="small" x="178" y="19" text-anchor="end">local</text></g>
+  <g class="box planned" data-service="agentgateway" transform="translate(866 956)"><rect class="external" width="185" height="28" rx="14"/><text class="strong" x="11" y="19">agentgateway</text><text class="small" x="175" y="19" text-anchor="end">phase 2</text></g>
+
+  <!-- Environments side by side -->
+  <text class="zone" x="30" y="1036">The environments side by side</text>
+  <rect class="plain" x="30" y="1052" width="1640" height="372" rx="12"/>
+  <rect class="service" x="950" y="1052" width="360" height="372" rx="0"/>
+  <text class="name" x="244" y="1076">Compose</text>
+  <text class="name" x="604" y="1076">kind</text>
+  <text class="name" x="964" y="1076">Pilot</text>
+  <text class="name" x="1324" y="1076">Production (later)</text>
+  <path d="M30 1088H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1117">Sandboxes</text>
+  <text x="244" y="1117">containers; gVisor when chosen</text>
+  <text x="604" y="1117">pods</text>
+  <text x="964" y="1117">containers in gVisor, own server</text>
+  <text x="1324" y="1117">pods, gVisor node pool</text>
+  <path d="M30 1136H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1165">Way out of a sandbox</text>
+  <text x="244" y="1165">Docker network and forwarder</text>
+  <text x="604" y="1165">Cilium network policies</text>
+  <text x="964" y="1165">Docker network, forwarder, firewalls</text>
+  <text x="1324" y="1165">Cilium network policies</text>
+  <path d="M30 1184H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1213">Between services</text>
+  <text x="244" y="1213">open; Temporal wants a certificate</text>
+  <text x="604" y="1213">network policies and certificates</text>
+  <text x="964" y="1213">one network per connection, certificates</text>
+  <text x="1324" y="1213">network policies and certificates</text>
+  <path d="M30 1232H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1261">Login of people</text>
+  <text x="244" y="1261">development login, or dex</text>
+  <text x="604" y="1261">development login</text>
+  <text x="964" y="1261">GitHub, through dex</text>
+  <text x="1324" y="1261">GitHub, through dex</text>
+  <path d="M30 1280H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1309">Product repositories</text>
+  <text x="244" y="1309">github-standin</text>
+  <text x="604" y="1309">github-standin</text>
+  <text x="964" y="1309">GitHub</text>
+  <text x="1324" y="1309">GitHub</text>
+  <path d="M30 1328H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1357">Object storage</text>
+  <text x="244" y="1357">minio</text>
+  <text x="604" y="1357">minio</text>
+  <text x="964" y="1357">minio; backups at Hetzner</text>
+  <text x="1324" y="1357">Hetzner Object Storage</text>
+  <path d="M30 1376H1670" stroke="#c3ccd8"/>
+  <text class="strong" x="44" y="1405">Telemetry</text>
+  <text x="244" y="1405">optional, with traces</text>
+  <text x="604" y="1405">none</text>
+  <text x="964" y="1405">metrics, logs and alerts</text>
+  <text x="1324" y="1405">the same, traces when needed</text>
+  <rect class="service" x="30" y="1468" width="24" height="18" rx="4"/>
+  <text x="61" y="1482">made for tada</text>
+  <rect class="external" x="182.60000000000002" y="1468" width="24" height="18" rx="4"/>
+  <text x="213.60000000000002" y="1482">adopted</text>
+  <rect class="store" x="292.0" y="1468" width="24" height="18" rx="4"/>
+  <text x="323.0" y="1482">adopted data store</text>
+  <rect class="service planned" x="480.6" y="1468" width="24" height="18" rx="4"/>
+  <text x="511.6" y="1482">planned</text>
+  <text class="sub" x="30" y="1514">The programs of tada come in one image, except agent-runner, which is part of the agent image, and env-builder and tada, which people start on their own machine.</text>
+  <text class="sub" x="30" y="1534">&quot;local&quot; means only in Compose or kind, not on the pilot.</text>
+</svg>
