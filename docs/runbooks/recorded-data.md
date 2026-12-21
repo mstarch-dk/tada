@@ -41,7 +41,7 @@ SELECT id, 'admin', 7, 90 FROM repositories WHERE product_name = '<owner>/<name>
 2. Find where it is: the transcript (`agent_events`, bucket `recorded-activities`), the patch (bucket `artifacts`), the branch `run/<run id>` in staging.
 3. Set `transcript_days` of the repository to 1 as above, and set it back when the transcript is gone: within an hour after the run ended a day ago. This deletes the other transcripts of the repository that are older than a day too.
 4. The patch and the evidence stay until the run expires. If that is too long, delete the object as the administrator of the object storage and note it in the task. `tada review` can then no longer show the change.
-5. On the pilot, the nightly backups have it too, for about 6 months.
+5. On the pilot, the nightly backups have the patch and the branch too, for about 6 months, but not the transcript.
 6. If the secret has a form that others have too, add it to [redact.go](../../internal/modelgateway/redact.go) with a test.
 
 ## Check that data is deleted

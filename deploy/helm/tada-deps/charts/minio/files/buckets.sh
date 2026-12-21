@@ -14,10 +14,12 @@ mc mb --ignore-existing \
 	local/snapshots
 
 # Copies of the audit log (threat T28). Nobody can change or delete an object
-# for 30 days, except the administrator with a special request. Object lock can
-# only be set when a bucket is made.
+# before its time is over, except the administrator with a special request in the
+# mode governance. Object lock can only be set when a bucket is made. A change of
+# AUDIT_LOG_RETENTION counts for objects that are written after it.
 mc mb --ignore-existing --with-lock local/audit-log
-mc retention set --default governance 30d local/audit-log >/dev/null
+# shellcheck disable=SC2086 # two words: the mode and the time
+mc retention set --default ${AUDIT_LOG_RETENTION:-governance 30d} local/audit-log >/dev/null
 
 # user <name> <secret key> <statements> : a user without a secret key is not made
 user() {

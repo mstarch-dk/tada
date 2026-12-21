@@ -5,8 +5,9 @@
 # Four services stop for as long as it takes, so that what belongs together is
 # of the same moment: Forgejo's database and repositories, and the audit log and
 # its copy. A copy that is ahead of the database would stop after a restore. Workflows wait in
-# Temporal and go on afterwards. Not in the backup: logs, metrics, packages, and
-# the secrets, which are in your SOPS file.
+# Temporal and go on afterwards. Not in the backup: logs, metrics, packages, the
+# secrets, which are in your SOPS file, and the transcripts of runs, which would
+# outlive their 30 days there (ADR-0027).
 set -euo pipefail
 set -a
 source /etc/tada/pilot.env
@@ -36,10 +37,12 @@ docker compose stop "${stopped[@]}" >/dev/null 2>&1
 # temporal first: a workflow that is a little behind repeats an activity, and
 # finds what that has written already.
 for database in temporal temporal_visibility tada forgejo dex; do
-  docker compose exec --no-TTY postgres pg_dump --username postgres --format custom "$database" >"$dump/$database.dump"
+  without=()
+  [[ $database != tada ]] || without=(--exclude-table-data=public.agent_events --exclude-table-data=public.recorded_activities)
+  docker compose exec --no-TTY postgres pg_dump --username postgres --format custom "${without[@]}" "$database" >"$dump/$database.dump"
 done
 volume() { docker volume inspect --format '{{.Mountpoint}}' "tada_$1"; }
-restic backup --quiet --host tada-platform --tag pilot "$dump" "$(volume forgejo-data)" "$(volume minio-data)"
+restic backup --quiet --host tada-platform --tag pilot --exclude "$(volume minio-data)/recorded-activities/*" "$dump" "$(volume forgejo-data)" "$(volume minio-data)"
 docker compose start "${stopped[@]}" >/dev/null 2>&1
 echo "the services were stopped for $(($(date +%s) - begin)) seconds"
 

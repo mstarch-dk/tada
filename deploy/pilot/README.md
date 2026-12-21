@@ -58,9 +58,8 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 
 - **The provider does not refuse real repositories yet** until the proof has passed, as ADR-0005 wants. `proof.sh` leaves its result in `/etc/tada/proof` on the sandbox server, and nothing reads it. Until then it is up to a person: a new repository has the data level `none`, with which no run reaches a model, so do not raise it before the proof has passed.
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
-- **To confirm by the owner: how long the copies of the audit log are locked.** [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) proposes 365 days in the mode `compliance`. Until then it is what MinIO gets everywhere: 30 days, in the mode `governance`.
-- **The backups keep data that tada has deleted** for up to about 6 months more, transcripts too; see the same ADR.
-- **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs the time above, and a name and region that can be set.
+- **The backups keep runs that tada has deleted** for up to about 6 months more, but no transcripts; see [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
+- **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs a name and region that can be set.
 - **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the operator starts it, with `DOCKER_HOST=ssh://` to that server.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.
 - **Whoever takes over the platform server can delete the backups,** because restic needs that right to clean up. Versioning of the bucket helps only as long as nobody deletes the versions too.
