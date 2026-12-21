@@ -23,7 +23,7 @@ export TEMPORAL_CERTIFICATES=${TEMPORAL_CERTIFICATES:-$PWD/dev/.temporal-tls}
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 
 # As an administrator on the server does it: without api and without a login.
-export STOP_ALL_RUNS=${STOP_ALL_RUNS:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY orchestrator-worker /tmp/air/service stop-all-runs}
+export ON_SERVER=${ON_SERVER:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY orchestrator-worker /tmp/air/service}
 export GO=${GO:-go}
 export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 

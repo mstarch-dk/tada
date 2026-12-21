@@ -21,8 +21,10 @@ import (
 )
 
 // SweepInterval is how long a user can stay after a run whose worker was
-// killed, plus the time that the worker needs to start again.
-const SweepInterval = 30 * time.Second
+// killed, plus the time that the worker needs to start again. The worker looks
+// as often for sandboxes, so that a stop takes effect within 30 seconds also if
+// nothing else notices it (ADR-0026).
+const SweepInterval = 15 * time.Second
 
 // ErrNotActive means that the run or the step is unknown or does not run.
 var ErrNotActive = errors.New("the run or the step is not active")

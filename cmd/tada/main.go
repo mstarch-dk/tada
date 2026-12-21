@@ -37,6 +37,12 @@ var commands = []command{
 	{"review", "<run id>", "show the change of a run and everything that you need to decide about it", 1, reviewChange},
 	{"approve", "<run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver", 2, approveChange},
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
+	{"status", "", "show which runs work or wait, and what is paused", 0, status},
+	{"stop run", "<run id> <reason>", "end a run at once", 2, stopRun},
+	{"stop repository", "<owner/name> <reason>", "end the runs of a repository, and pause it", 2, stopRepository},
+	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},
+	{"resume repository", "<owner/name> <reason>", "let runs of a repository begin again", 2, resumeRepository},
+	{"resume all", "<reason>", "end the pause of everything", 1, resumeAll},
 	{"version", "", "show the version of this client", 0, func(context.Context, []string) error {
 		fmt.Println("tada", version)
 		return nil

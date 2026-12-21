@@ -1,0 +1,325 @@
+// Package runcontrol decides from outside about runs: when one may begin, when
+// one is stopped or found dead, and when a repository or everything pauses
+// (TASK-12.14, ADR-0026). What a run does itself is in internal/bugfix.
+//
+// Each change here holds the only row of run_controls until it is stored. So of
+// two runs that want the last free place, one gets it, and no run begins after a
+// stop of everything has answered.
+package runcontrol
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"tada/internal/gen/db"
+)
+
+// Problems with what somebody asked for.
+var (
+	ErrNoRepository = errors.New("tada does not know this repository")
+	ErrNoRun        = errors.New("there is no such run")
+	ErrEnded        = errors.New("the run has ended already")
+	ErrNotPaused    = errors.New("it is not paused")
+)
+
+// Target is a run, a repository by its name in staging, or everything if both
+// are empty.
+type Target struct {
+	Run        uuid.UUID
+	Repository string
+}
+
+func (t Target) String() string {
+	switch {
+	case t.Run != uuid.Nil:
+		return "the run " + t.Run.String()
+	case t.Repository != "":
+		return "the repository " + t.Repository
+	}
+	return "everything"
+}
+
+// By is who gave a command, for the audit log.
+type By struct {
+	Service string
+	Person  uuid.UUID // zero if tada does not know it, as on the server
+	Command string
+}
+
+// locked does work while no other change of this package can happen.
+func locked(ctx context.Context, pool *pgxpool.Pool, work func(q *db.Queries, c db.RunControl) error) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		c, err := q.LockControls(ctx)
+		if err != nil {
+			return err
+		}
+		return work(q, c)
+	})
+}
+
+// Admit lets the runs begin that may, the oldest first, and returns them.
+// Everybody else waits: Status says why.
+func Admit(ctx context.Context, pool *pgxpool.Pool) (admitted []uuid.UUID, err error) {
+	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
+		use, err := q.GetUse(ctx)
+		if err != nil {
+			return err
+		}
+		waiting, err := q.ListWaitingRuns(ctx)
+		if err != nil {
+			return err
+		}
+		for _, run := range waiting {
+			if why(c, use, run) != "" {
+				continue
+			}
+			count, err := q.AdmitRun(ctx, db.AdmitRunParams{ID: run.ID, RunSeconds: c.RunSeconds})
+			if err != nil {
+				return err
+			}
+			if count == 0 {
+				continue
+			}
+			admitted = append(admitted, run.ID.Bytes)
+			if use.Active++; run.Paid {
+				use.ReservedMicroeuro += run.CostLimitMicroeuro
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return admitted, nil
+}
+
+// why a run has to wait, or nothing if it may begin.
+func why(c db.RunControl, use db.GetUseRow, run db.ListWaitingRunsRow) string {
+	switch {
+	case c.PausedAt.Valid:
+		return "everything is paused: " + c.PausedReason.String
+	case run.PausedAt.Valid:
+		return "the repository is paused: " + run.PausedReason.String
+	case use.Active >= int64(c.RunsAtOnce):
+		return fmt.Sprintf("%d runs work already, and the limit is %d", use.Active, c.RunsAtOnce)
+	case run.Paid && use.SpentMicroeuro+use.ReservedMicroeuro+run.CostLimitMicroeuro > c.DayCostMicroeuro:
+		return fmt.Sprintf("the limit of %s for 24 hours: %s are spent, active runs may still spend %s, and this one %s",
+			Euro(c.DayCostMicroeuro), Euro(use.SpentMicroeuro), Euro(use.ReservedMicroeuro), Euro(run.CostLimitMicroeuro))
+	}
+	return ""
+}
+
+// Euro shows an amount in millionths of a euro.
+func Euro(micro int64) string { return fmt.Sprintf("€%.2f", float64(micro)/1e6) }
+
+// Stop ends the active runs of the target in the database. From then on
+// model-gateway refuses their tokens. The worker removes the sandboxes and the
+// Forgejo users; whoever cannot rely on it does that too. A repository, or
+// everything, is paused as well, so that no other run takes the place.
+func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason string) (stopped []uuid.UUID, err error) {
+	err = locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		params := db.StopRunsParams{Reason: reason, Service: by.Service, PersonID: maybe(by.Person), Command: by.Command}
+		switch {
+		case target.Run != uuid.Nil:
+			params.RunID = pgUUID(target.Run)
+		default:
+			repository, err := pause(ctx, q, target, by, reason)
+			if err != nil {
+				return err
+			}
+			params.RepositoryID = repository
+		}
+		ids, err := q.StopRuns(ctx, params)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			stopped = append(stopped, id.Bytes)
+		}
+		if target.Run != uuid.Nil && len(ids) == 0 {
+			if _, err := q.GetRun(ctx, pgUUID(target.Run)); errors.Is(err, pgx.ErrNoRows) {
+				return ErrNoRun
+			} else if err != nil {
+				return err
+			}
+			return ErrEnded
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stopped, nil
+}
+
+// pause returns the id of the repository, or none for everything. What is paused
+// already keeps its first reason.
+func pause(ctx context.Context, q *db.Queries, target Target, by By, reason string) (id pgtype.UUID, err error) {
+	var changed int64
+	event := "everything.paused"
+	if target.Repository == "" {
+		changed, err = q.PauseEverything(ctx, reason)
+	} else {
+		event = "repository.paused"
+		if id, err = repositoryID(ctx, q, target.Repository); err == nil {
+			changed, err = q.PauseRepository(ctx, db.PauseRepositoryParams{ID: id, Reason: reason})
+		}
+	}
+	if err != nil || changed == 0 {
+		return id, err
+	}
+	return id, write(ctx, q, event, by, id, pgtype.UUID{}, map[string]string{"reason": reason, "command": by.Command})
+}
+
+func repositoryID(ctx context.Context, q *db.Queries, name string) (pgtype.UUID, error) {
+	row, err := q.GetRepositoryByName(ctx, name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNoRepository
+	}
+	return row.ID, err
+}
+
+// Resume ends the pause of a repository or of everything. Failures from before
+// do not count any more.
+func Resume(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason string) error {
+	if target.Run != uuid.Nil {
+		return errors.New("a run that was stopped cannot go on; start a new one on its work item")
+	}
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) (err error) {
+		var id pgtype.UUID
+		var changed int64
+		event := "everything.resumed"
+		if target.Repository == "" {
+			changed, err = q.ResumeEverything(ctx)
+		} else {
+			event = "repository.resumed"
+			if id, err = repositoryID(ctx, q, target.Repository); err == nil {
+				changed, err = q.ResumeRepository(ctx, id)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		if changed == 0 {
+			return ErrNotPaused
+		}
+		return write(ctx, q, event, by, id, pgtype.UUID{}, map[string]string{"reason": reason, "command": by.Command})
+	})
+}
+
+// Finish ends a run that was not stopped, with its steps, and gives its work
+// item to a person if it failed. It can be repeated. If the repository should
+// not go on like this, Finish pauses it and returns why.
+func Finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status, reason string) (paused string, err error) {
+	by := By{Service: "orchestrator-worker"}
+	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
+		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: status, EndReason: pgtype.Text{String: reason, Valid: reason != ""}})
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(q.EndStepsOfRun(ctx, pgUUID(run)), q.ReleaseWorkItem(ctx, pgUUID(run))); err != nil {
+			return err
+		}
+		if count == 0 { // it has ended before, perhaps because somebody stopped it
+			return nil
+		}
+		if err := write(ctx, q, "run."+status, by, pgtype.UUID{}, pgUUID(run), map[string]string{"reason": cut(reason, 1000)}); err != nil {
+			return err
+		}
+		about, err := q.GetRunCost(ctx, pgUUID(run))
+		if err != nil {
+			return err
+		}
+		problem, err := unusual(ctx, q, c, run, about, reason)
+		if err != nil || problem == "" {
+			return err
+		}
+		changed, err := q.PauseRepository(ctx, db.PauseRepositoryParams{ID: about.RepositoryID, Reason: problem})
+		if err != nil || changed == 0 {
+			return err
+		}
+		paused = about.StagingName + ": " + problem
+		return write(ctx, q, "repository.paused", by, about.RepositoryID, pgUUID(run), map[string]string{"reason": problem})
+	})
+	if err != nil {
+		return "", err
+	}
+	return paused, nil
+}
+
+// unusual says why the repository of a run that has just ended needs a look.
+func unusual(ctx context.Context, q *db.Queries, c db.RunControl, run uuid.UUID, about db.GetRunCostRow, reason string) (string, error) {
+	if about.CostMicroeuro >= c.UnusualCostMicroeuro {
+		return fmt.Sprintf("the run %s cost %s, and %s is unusual", run, Euro(about.CostMicroeuro), Euro(c.UnusualCostMicroeuro)), nil
+	}
+	last, err := q.ListLastEndings(ctx, db.ListLastEndingsParams{RepositoryID: about.RepositoryID, Since: about.FailuresCountFrom, Count: c.FailuresInARow})
+	if err != nil || len(last) < int(c.FailuresInARow) {
+		return "", err
+	}
+	for _, status := range last {
+		if status != "failed" {
+			return "", nil
+		}
+	}
+	return fmt.Sprintf("%d runs in a row failed, the last one %s: %s", len(last), run, cut(reason, 1000)), nil
+}
+
+// Watch ends the runs that should have ended themselves, or that show no sign
+// of life, and returns what it did for the log. The limits of a step end most of
+// them earlier.
+func Watch(ctx context.Context, pool *pgxpool.Pool) (done []string, err error) {
+	q := db.New(pool)
+	c, err := q.GetControls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lost, err := q.ListLostRuns(ctx)
+	for _, run := range lost {
+		id := uuid.UUID(run.ID.Bytes)
+		reason := fmt.Sprintf("no sign of life for %s", seconds(c.LostSeconds))
+		if run.Late {
+			reason = "it did not end within the time for a whole run"
+		}
+		reason += "; if an agent has left a change, `orchestrator-worker patch " + id.String() + "` shows it"
+		paused, failed := Finish(ctx, pool, id, "failed", reason)
+		if err = errors.Join(err, failed); failed != nil {
+			continue
+		}
+		if done = append(done, "ended the run "+id.String()+": "+reason); paused != "" {
+			done = append(done, "PAUSED "+paused)
+		}
+	}
+	return done, err
+}
+
+func seconds(n int32) time.Duration { return time.Duration(n) * time.Second }
+
+func write(ctx context.Context, q *db.Queries, kind string, by By, repository, run pgtype.UUID, about any) error {
+	data, err := json.Marshal(about)
+	if err != nil {
+		return err
+	}
+	return q.WriteEvent(ctx, db.WriteEventParams{
+		Type: kind, Service: by.Service, PersonID: maybe(by.Person), RepositoryID: repository, RunID: run, Data: data,
+	})
+}
+
+func cut(s string, most int) string {
+	if runes := []rune(s); len(runes) > most {
+		return string(runes[:most-1]) + "…"
+	}
+	return s
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func maybe(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: id != uuid.Nil} }

@@ -6,7 +6,7 @@ SELECT EXISTS (SELECT FROM steps WHERE id = $1 AND status = 'running');
 INSERT INTO agent_runs (step_id, executor) VALUES ($1, $2) ON CONFLICT (step_id) DO NOTHING;
 
 -- name: GetAgentRun :one
-SELECT a.executor, a.position, a.sandbox_created_at, a.interrupt_requested_at, a.reason, a.detail,
+SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail,
        s.run_id, s.status AS step_status, p.object_key AS patch_key
 FROM agent_runs a
 JOIN steps s ON s.id = a.step_id
@@ -22,7 +22,7 @@ WHERE step_id = $1 AND reason IS NULL;
 
 -- name: AdvanceAgentRun :one
 -- Finds nothing if another worker has read on from this position.
-UPDATE agent_runs SET position = @next, event_count = event_count + @added::bigint
+UPDATE agent_runs SET position = @next, event_count = event_count + @added::bigint, progress_at = now()
 WHERE step_id = @step_id AND position = @after AND reason IS NULL
 RETURNING event_count;
 

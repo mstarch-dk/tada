@@ -1,0 +1,127 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
+)
+
+func control() (tadav1connect.ControlServiceClient, error) {
+	client, address, option, err := connection()
+	if err != nil {
+		return nil, err
+	}
+	return tadav1connect.NewControlServiceClient(client, address, option), nil
+}
+
+// status also is how the owner learns that tada has paused something itself.
+func status(ctx context.Context, _ []string) error {
+	c, err := control()
+	if err != nil {
+		return err
+	}
+	answer, err := c.GetStatus(ctx, connect.NewRequest(&tadav1.GetStatusRequest{}))
+	if err != nil {
+		return err
+	}
+	s := answer.Msg
+	for _, p := range s.Pauses {
+		fmt.Println(paused(p))
+	}
+	for _, r := range s.Active {
+		fmt.Printf("active   %s  %s, since %s\n", r.RunId, r.Repository, r.Since.AsTime().Local().Format(time.DateTime))
+	}
+	for _, r := range s.Waiting {
+		fmt.Printf("waiting  %s  %s: %s\n", r.RunId, r.Repository, visible(r.Reason))
+	}
+	fmt.Printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
+		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
+	return nil
+}
+
+func paused(p *tadav1.Pause) string {
+	return fmt.Sprintf("PAUSED   %s, since %s: %s", cmp.Or(p.Repository, "everything"), p.Since.AsTime().Local().Format(time.DateTime), visible(p.Reason))
+}
+
+// waitsFor says why a run has not begun, or nothing.
+func waitsFor(ctx context.Context, c tadav1connect.ControlServiceClient, id string) string {
+	answer, err := c.GetStatus(ctx, connect.NewRequest(&tadav1.GetStatusRequest{}))
+	if err != nil {
+		return ""
+	}
+	for _, r := range answer.Msg.Waiting {
+		if r.RunId == id {
+			return r.Reason
+		}
+	}
+	return ""
+}
+
+// tellPauses shows what is paused to whoever uses the client, without a word
+// about problems: it is not what they asked for.
+func tellPauses(ctx context.Context, c tadav1connect.ControlServiceClient) {
+	answer, err := c.GetStatus(ctx, connect.NewRequest(&tadav1.GetStatusRequest{}))
+	if err != nil {
+		return
+	}
+	for _, p := range answer.Msg.Pauses {
+		fmt.Println(paused(p))
+	}
+}
+
+func stop(ctx context.Context, req *tadav1.StopRequest, reason []string) error {
+	c, err := control()
+	if err != nil {
+		return err
+	}
+	req.Reason = strings.Join(reason, " ")
+	answer, err := c.Stop(ctx, connect.NewRequest(req))
+	if err != nil {
+		return fmt.Errorf("%s. If the server does not answer, an administrator can stop runs on it: docs/runbooks/stop-runs.md", message(err))
+	}
+	for _, id := range answer.Msg.RunIds {
+		fmt.Println("stopped", id)
+	}
+	fmt.Printf("%d runs stopped; their sandboxes end within 30 seconds\n", len(answer.Msg.RunIds))
+	return nil
+}
+
+func stopRun(ctx context.Context, args []string) error {
+	return stop(ctx, &tadav1.StopRequest{Target: &tadav1.StopRequest_RunId{RunId: args[0]}}, args[1:])
+}
+
+func stopRepository(ctx context.Context, args []string) error {
+	return stop(ctx, &tadav1.StopRequest{Target: &tadav1.StopRequest_Repository{Repository: args[0]}}, args[1:])
+}
+
+func stopAll(ctx context.Context, args []string) error {
+	return stop(ctx, &tadav1.StopRequest{Target: &tadav1.StopRequest_Everything{Everything: &tadav1.Everything{}}}, args)
+}
+
+func resume(ctx context.Context, req *tadav1.ResumeRequest, reason []string) error {
+	c, err := control()
+	if err != nil {
+		return err
+	}
+	req.Reason = strings.Join(reason, " ")
+	if _, err := c.Resume(ctx, connect.NewRequest(req)); err != nil {
+		return err
+	}
+	fmt.Println("runs can begin again")
+	return nil
+}
+
+func resumeRepository(ctx context.Context, args []string) error {
+	return resume(ctx, &tadav1.ResumeRequest{Target: &tadav1.ResumeRequest_Repository{Repository: args[0]}}, args[1:])
+}
+
+func resumeAll(ctx context.Context, args []string) error {
+	return resume(ctx, &tadav1.ResumeRequest{Target: &tadav1.ResumeRequest_Everything{Everything: &tadav1.Everything{}}}, args)
+}

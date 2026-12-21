@@ -180,7 +180,7 @@ func approveChange(ctx context.Context, args []string) error {
 		return err
 	}
 	fmt.Printf("approved the tree %s%s\n", args[1], exceptionText(answer.Msg.Exception))
-	fmt.Printf("tada opens the pull request within a minute or two; tada review %s shows its number\n", args[0])
+	fmt.Printf("tada opens the pull request within a minute or two, or after a pause (tada status shows it); tada review %s shows its number\n", args[0])
 	return nil
 }
 

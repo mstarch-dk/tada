@@ -57,6 +57,7 @@ type Record struct {
 	Executor  string
 	Position  string    // of the last event that was stored; empty for none
 	Created   time.Time // of the sandbox; zero for none
+	Progress  time.Time // when the last event was stored
 	Interrupt bool      // a person wants it to stop
 	Ended     bool
 	Outcome   Outcome // if it ended
@@ -110,7 +111,7 @@ func (p Postgres) get(ctx context.Context, step uuid.UUID) (db.GetAgentRunRow, R
 		return row, Record{}, ErrNotRunning
 	}
 	return row, Record{
-		Executor: row.Executor, Position: row.Position, Created: row.SandboxCreatedAt.Time,
+		Executor: row.Executor, Position: row.Position, Created: row.SandboxCreatedAt.Time, Progress: row.ProgressAt.Time,
 		Interrupt: row.InterruptRequestedAt.Valid, Ended: row.Reason.Valid,
 		Outcome: Outcome{Reason: Reason(row.Reason.String), Detail: row.Detail.String, Patch: row.PatchKey.String},
 	}, err

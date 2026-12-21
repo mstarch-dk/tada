@@ -429,7 +429,9 @@ After an incident the log is wrong or incomplete, because a compromised service 
 A loop, a flood of issues or a hostile test uses up the model budget, fills the nodes, or buries reviewers. This also happens without an attacker.
 
 - **Mitigation:** Budgets per run, trigger and day, enforced in the gateway before the call; a spending limit at the provider as backstop; limits on time, processes and disk; limits on concurrent runs; a stop switch and a breaker for repeated failures.
-- **Test:** A `fake-agent` that loops stops at its budget. A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
+- **Built (TASK-12.14, [ADR-0026](adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)):** Limits on the cost, time and steps of a run, on the cost of a day and on runs at the same time. A pause after several failures or an unusual cost; while it holds, no run begins and no pull request opens on GitHub. [Stops](runbooks/stop-runs.md) for a run, a repository and everything, which work without `api` and the worker.
+- **Remaining:** Nobody gets a message about a pause. There is no limit on how many runs may wait, or on what waits for a reviewer.
+- **Test:** A `fake-agent` that loops stops at its budget. Each stop with an agent that works, timed: `make bugfix-test RUN=TestStop`. Many workers at once keep the limits: `make runcontrol-test`. A pause holds back a promotion at each step: `make promotion-test RUN=TestPaused`. *Later:* A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
 
 ## Lethal trifecta per agent role
 

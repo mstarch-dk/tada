@@ -150,22 +150,33 @@ func (q *Queries) GetRecordedAnswer(ctx context.Context, arg GetRecordedAnswerPa
 }
 
 const getSpentByRun = `-- name: GetSpentByRun :one
-SELECT coalesce(sum(c.cost_microeuro), 0)::bigint
+SELECT coalesce(sum(c.cost_microeuro), 0)::bigint AS microeuro,
+       count(*) FILTER (WHERE c.step_id = $1 AND c.status <> 'refused') AS calls_of_step
 FROM model_calls c
 JOIN steps s ON s.id = c.step_id
-WHERE s.run_id = $1
+WHERE s.run_id = $2
 `
 
+type GetSpentByRunParams struct {
+	StepID pgtype.UUID
+	RunID  pgtype.UUID
+}
+
+type GetSpentByRunRow struct {
+	Microeuro   int64
+	CallsOfStep int64
+}
+
 // Calls that still run count with their highest possible cost.
-func (q *Queries) GetSpentByRun(ctx context.Context, runID pgtype.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, getSpentByRun, runID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+func (q *Queries) GetSpentByRun(ctx context.Context, arg GetSpentByRunParams) (GetSpentByRunRow, error) {
+	row := q.db.QueryRow(ctx, getSpentByRun, arg.StepID, arg.RunID)
+	var i GetSpentByRunRow
+	err := row.Scan(&i.Microeuro, &i.CallsOfStep)
+	return i, err
 }
 
 const lockRunForModelCall = `-- name: LockRunForModelCall :one
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, p.data_level
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, r.step_limit, p.data_level
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id
@@ -182,6 +193,7 @@ type LockRunForModelCallParams struct {
 type LockRunForModelCallRow struct {
 	Active             bool
 	CostLimitMicroeuro int64
+	StepLimit          int32
 	DataLevel          string
 }
 
@@ -190,6 +202,11 @@ type LockRunForModelCallRow struct {
 func (q *Queries) LockRunForModelCall(ctx context.Context, arg LockRunForModelCallParams) (LockRunForModelCallRow, error) {
 	row := q.db.QueryRow(ctx, lockRunForModelCall, arg.StepID, arg.RunID)
 	var i LockRunForModelCallRow
-	err := row.Scan(&i.Active, &i.CostLimitMicroeuro, &i.DataLevel)
+	err := row.Scan(
+		&i.Active,
+		&i.CostLimitMicroeuro,
+		&i.StepLimit,
+		&i.DataLevel,
+	)
 	return i, err
 }

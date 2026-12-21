@@ -12,7 +12,7 @@ import (
 )
 
 const advanceAgentRun = `-- name: AdvanceAgentRun :one
-UPDATE agent_runs SET position = $1, event_count = event_count + $2::bigint
+UPDATE agent_runs SET position = $1, event_count = event_count + $2::bigint, progress_at = now()
 WHERE step_id = $3 AND position = $4 AND reason IS NULL
 RETURNING event_count
 `
@@ -163,7 +163,7 @@ func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) error {
 }
 
 const getAgentRun = `-- name: GetAgentRun :one
-SELECT a.executor, a.position, a.sandbox_created_at, a.interrupt_requested_at, a.reason, a.detail,
+SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail,
        s.run_id, s.status AS step_status, p.object_key AS patch_key
 FROM agent_runs a
 JOIN steps s ON s.id = a.step_id
@@ -175,6 +175,7 @@ type GetAgentRunRow struct {
 	Executor             string
 	Position             string
 	SandboxCreatedAt     pgtype.Timestamptz
+	ProgressAt           pgtype.Timestamptz
 	InterruptRequestedAt pgtype.Timestamptz
 	Reason               pgtype.Text
 	Detail               pgtype.Text
@@ -190,6 +191,7 @@ func (q *Queries) GetAgentRun(ctx context.Context, stepID pgtype.UUID) (GetAgent
 		&i.Executor,
 		&i.Position,
 		&i.SandboxCreatedAt,
+		&i.ProgressAt,
 		&i.InterruptRequestedAt,
 		&i.Reason,
 		&i.Detail,

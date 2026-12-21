@@ -216,43 +216,6 @@ func (q *Queries) SavePerson(ctx context.Context, arg SavePersonParams) (pgtype.
 	return id, err
 }
 
-const stopAllRuns = `-- name: StopAllRuns :many
-WITH stopped AS (
-    UPDATE runs SET status = 'stopped', ended_at = now(), end_reason = $1::text
-    WHERE ended_at IS NULL
-    RETURNING id
-), ended AS (
-    UPDATE steps SET status = 'stopped', ended_at = now(), end_reason = $1::text
-    WHERE status = 'running' AND run_id IN (SELECT id FROM stopped)
-), logged AS (
-    INSERT INTO events (type, service, run_id, data)
-    SELECT 'run.stopped', 'orchestrator-worker', id, jsonb_build_object('reason', $1::text, 'command', 'stop-all-runs')
-    FROM stopped
-)
-SELECT id FROM stopped
-`
-
-// One statement, so that no run is stopped without its entry in the audit log.
-func (q *Queries) StopAllRuns(ctx context.Context, reason string) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, stopAllRuns, reason)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []pgtype.UUID
-	for rows.Next() {
-		var id pgtype.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const useSession = `-- name: UseSession :one
 UPDATE sessions s SET last_used_at = now()
 FROM people p

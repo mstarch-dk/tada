@@ -1,7 +1,7 @@
 -- name: LockRunForModelCall :one
 -- What decides whether a step may call a model. The lock makes the calls of one
 -- run wait for each other, so that two cannot spend the same rest of a budget.
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, p.data_level
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, r.step_limit, p.data_level
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id
@@ -11,10 +11,11 @@ FOR NO KEY UPDATE OF r;
 
 -- name: GetSpentByRun :one
 -- Calls that still run count with their highest possible cost.
-SELECT coalesce(sum(c.cost_microeuro), 0)::bigint
+SELECT coalesce(sum(c.cost_microeuro), 0)::bigint AS microeuro,
+       count(*) FILTER (WHERE c.step_id = @step_id AND c.status <> 'refused') AS calls_of_step
 FROM model_calls c
 JOIN steps s ON s.id = c.step_id
-WHERE s.run_id = $1;
+WHERE s.run_id = @run_id;
 
 -- name: CreateModelCall :one
 INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, stop_reason, ended_at)

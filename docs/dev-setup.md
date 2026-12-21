@@ -194,7 +194,7 @@ The users are `admin`, `approver`, `operator`, `viewer` and `stranger`, with `@t
 
 A release must not contain the development login. It is compiled only with the build tag `devauth`, and `make release-check` finds it in an image.
 
-To stop all runs without a login, see the [runbook](runbooks/stop-all-runs.md). Another one says how to [check the audit log](runbooks/check-audit-log.md).
+To stop runs, or to see why one waits, see the [runbook](runbooks/stop-runs.md). `make runcontrol-test` tests the limits and stops on a throwaway Postgres. Another one says how to [check the audit log](runbooks/check-audit-log.md).
 
 ### Keys for model providers
 
@@ -241,7 +241,7 @@ Before a push, `make check` runs them when your branch affects them; see [CI](..
 
 The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first builds the snapshot and puts it in the registry of the cluster (`make kind-snapshots`). The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
-In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
+In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 

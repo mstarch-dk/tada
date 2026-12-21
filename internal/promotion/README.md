@@ -23,6 +23,7 @@ go run ./cmd/tada reject <run> <tree> "why"
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres and a unique index allow one promotion at a time for each repository.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
 - **An approver can take an approval back** until the change is merged, with `tada reject`. tada then closes its pull request.
+- **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. Staging stays in step, open pull requests are followed, and withdrawn ones are closed.
 - **What a person cannot see cannot be approved:** a difference of more than 1 MB, or a new or changed file that is not text.
 - **A staging branch that is gone is made anew only for a repository that never had a change.** Otherwise a person [repairs it](../../docs/runbooks/repair-staging.md).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.

@@ -14,7 +14,7 @@ import (
 const beginRun = `-- name: BeginRun :one
 UPDATE runs r SET status = 'running',
     base_commit = CASE WHEN EXISTS (SELECT FROM steps s WHERE s.run_id = r.id) THEN r.base_commit ELSE $1::text END
-WHERE r.id = $2 AND r.ended_at IS NULL
+WHERE r.id = $2 AND r.ended_at IS NULL AND r.admitted_at IS NOT NULL
 RETURNING r.base_commit
 `
 
@@ -23,7 +23,7 @@ type BeginRunParams struct {
 	ID         pgtype.UUID
 }
 
-// Finds nothing if the run has ended. The commit is fixed with the first step.
+// Finds nothing if the run has ended or still waits. The commit is fixed with the first step.
 func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text, error) {
 	row := q.db.QueryRow(ctx, beginRun, arg.BaseCommit, arg.ID)
 	var base_commit pgtype.Text
@@ -32,27 +32,27 @@ func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text
 }
 
 const createRun = `-- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, cost_limit_microeuro, started_by, settings)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO runs (id, work_item_id, title, body, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT $1, $2, $3, $4, $5, $6, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+FROM run_controls c
 `
 
 type CreateRunParams struct {
-	ID                 pgtype.UUID
-	WorkItemID         pgtype.UUID
-	Title              string
-	Body               string
-	CostLimitMicroeuro int64
-	StartedBy          pgtype.UUID
-	Settings           []byte
+	ID         pgtype.UUID
+	WorkItemID pgtype.UUID
+	Title      string
+	Body       string
+	StartedBy  pgtype.UUID
+	Settings   []byte
 }
 
+// With the limits of now, which the run then keeps.
 func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 	_, err := q.db.Exec(ctx, createRun,
 		arg.ID,
 		arg.WorkItemID,
 		arg.Title,
 		arg.Body,
-		arg.CostLimitMicroeuro,
 		arg.StartedBy,
 		arg.Settings,
 	)
@@ -172,6 +172,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -191,6 +192,10 @@ type GetRunRow struct {
 	EndedAt       pgtype.Timestamptz
 	StagingCommit pgtype.Text
 	StagingTree   pgtype.Text
+	StepLimit     int32
+	TrySeconds    int32
+	QuietSeconds  int32
+	Deadline      pgtype.Timestamptz
 	WorkItemID    pgtype.UUID
 	WorkItemState string
 	SourceUrl     pgtype.Text
@@ -214,6 +219,10 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.EndedAt,
 		&i.StagingCommit,
 		&i.StagingTree,
+		&i.StepLimit,
+		&i.TrySeconds,
+		&i.QuietSeconds,
+		&i.Deadline,
 		&i.WorkItemID,
 		&i.WorkItemState,
 		&i.SourceUrl,
@@ -237,15 +246,10 @@ func (q *Queries) IsRunActive(ctx context.Context, id pgtype.UUID) (bool, error)
 }
 
 const listRunsToBegin = `-- name: ListRunsToBegin :many
-SELECT r.id FROM runs r
-JOIN work_items w ON w.id = r.work_item_id
-WHERE (r.status = 'queued' OR r.status = 'stopped' AND w.state = 'in_progress' AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = r.id))
-  AND r.created_at < now() - interval '10 seconds'
-ORDER BY r.created_at LIMIT 100
+SELECT id FROM runs WHERE status = 'queued' AND admitted_at < now() - interval '10 seconds' ORDER BY admitted_at LIMIT 100
 `
 
-// Runs whose workflow api perhaps could not start. One that was stopped before
-// also needs it, because the workflow gives its work item back.
+// Runs that may begin and whose workflow perhaps did not start.
 func (q *Queries) ListRunsToBegin(ctx context.Context) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listRunsToBegin)
 	if err != nil {
@@ -343,7 +347,7 @@ const releaseWorkItem = `-- name: ReleaseWorkItem :exec
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND r.status IN ('failed', 'stopped')
-  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.ended_at IS NULL)
+  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at)
 `
 
 // After a run that did not reach staging, a person decides about the item. Not

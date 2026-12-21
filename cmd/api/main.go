@@ -25,6 +25,7 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
 	"tada/internal/promotion"
+	"tada/internal/runcontrol"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 )
@@ -105,7 +106,8 @@ func newMux(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objec
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Temporal: temporal}, options...))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options...))
+	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	return mux

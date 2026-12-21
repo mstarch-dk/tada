@@ -102,6 +102,8 @@ sequenceDiagram
 
 If something differs at the comparison (steps 3 and 4), no pull request opens. The comparison asks both hosts at that moment, so it does not depend on how often tada looks at GitHub.
 
+**A pause of the repository or of everything** stops this before step 2 and again before step 5, until somebody [resumes it](../runbooks/stop-runs.md). What is open already goes on.
+
 **The gates do not run again by themselves yet.** A change with a new tree leaves staging, and its work item goes to a person, who can start a new run.
 
 The comparison cannot help when the person commits *after* the pull request was opened. Then GitHub must refuse the merge until the branch is up to date. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
