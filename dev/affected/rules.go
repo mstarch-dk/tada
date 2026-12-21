@@ -97,6 +97,8 @@ var checks = []check{
 			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
 			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/schema/database-urls.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "deploy/package-mirror/",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
+			// env-builder publishes the snapshots there, from the toolchains and the agent.
+			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/", "images/",
 			"db/migrations/", "internal/temporalclient/",
 			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
@@ -190,8 +192,9 @@ var checks = []check{
 	},
 }
 
-// services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
+// services are the programs in the image of the services, which the local
+// stack runs; env-builder runs in a cluster.
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{

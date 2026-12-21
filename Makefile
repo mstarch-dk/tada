@@ -115,8 +115,8 @@ kind-up: $(KIND) $(HELM) $(KUBECTL) ## Create the local Kubernetes cluster with 
 kind-down: $(KIND) ## Delete the cluster and its registry
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/down.sh
 
-kind-snapshots: ## Build the environments of fixtures for sandboxes in the cluster, and put them in its registry; NAMES="..." for others
-	@$(KIND_LOCK) dev/kind/snapshots.sh $(or $(NAMES),go-stockroom)
+kind-snapshots: $(KUBECTL) ## Start the job that publishes the snapshots of environments in the cluster now, and wait for it
+	@$(KIND_ENV) $(KIND_LOCK) dev/kind/snapshots.sh
 
 kind-policies: $(KIND) $(KUBECTL) ## Check what a sandbox and each service can reach in the cluster
 	@$(KIND_ENV) $(KIND_LOCK) dev/kind/policies-test.sh

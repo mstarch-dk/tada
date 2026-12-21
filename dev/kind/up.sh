@@ -33,6 +33,7 @@ for node in $("$KIND" get nodes --name "$CLUSTER"); do
   docker exec -i "$node" sh -c "mkdir -p /etc/containerd/certs.d/localhost:$REGISTRY_PORT &&
     cat >/etc/containerd/certs.d/localhost:$REGISTRY_PORT/hosts.toml" <<<"[host.\"http://$REGISTRY:5000\"]"
 done
+./snapshots-registry.sh
 # Tells tools such as Tilt where the registry is.
 kubectl apply -f - >/dev/null <<YAML
 apiVersion: v1
@@ -64,4 +65,5 @@ echo
 echo "Cilium              healthy on every node"
 echo "kubectl context     $CONTEXT"
 echo "Image registry      localhost:$REGISTRY_PORT"
+echo "Snapshot registry   localhost:$SNAPSHOTS_PORT, read-only without the login of env-builder"
 echo "Ingress ports       8088 (HTTP), 8443 (HTTPS); no ingress controller is installed"

@@ -37,8 +37,20 @@ orchestratorWorker:
   sandboxes:
     namespace: tada-sandboxes
     allowWithoutGVisor: true
-    # The registry of dev/kind/up.sh, which has another name for a pod than for a node.
-    snapshots: {registry: "http://tada-registry:5000", repository: "localhost:5001/tada-environment"}
+    # The registry of dev/kind/snapshots-registry.sh, which has another name for
+    # a pod than for a node.
+    snapshots: {registry: "http://tada-snapshots:5000", repository: "localhost:5002/tada-environment"}
+
+# dev/kind/app.sh sets the agent, and the namespace for another one of DEPS_NAMESPACE.
+envBuilder:
+  enabled: true
+  schedule: "*/5 * * * *"
+  repositories: [go-stockroom]
+  namespace: tada-builds
+  allowWithoutGVisor: true
+  # The registry of dev/kind/up.sh, where app.sh pushes the toolchains.
+  toolchains: {registry: "http://tada-registry:5000", repository: "localhost:5001/tada-toolchain"}
+  fixtures: {url: "http://github-standin:3000/acme", tokenSecret: github-standin-bot}
 
 integrations:
   enabled: true

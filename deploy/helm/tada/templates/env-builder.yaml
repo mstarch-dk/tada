@@ -1,0 +1,80 @@
+{{- with .Values.envBuilder }}
+{{- if .enabled }}
+{{- $snapshots := $.Values.orchestratorWorker.sandboxes.snapshots }}
+# Builds the snapshots in sandboxes and publishes them (internal/environment).
+# A failed or stopped run leaves the snapshots before in use.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: env-builder
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # the next run tries again
+      activeDeadlineSeconds: {{ .timeoutSeconds }}
+      template:
+        metadata:
+          labels: {app: env-builder}
+        spec:
+          serviceAccountName: env-builder
+          # Only for its sandboxes: its rights are in the chart tada-sandboxes.
+          automountServiceAccountToken: true
+          enableServiceLinks: false
+          restartPolicy: Never
+          containers:
+            - name: env-builder
+              image: {{ include "tada.workerImage" $ }}
+              command: [env-builder, publish]
+              args: {{ required "envBuilder.repositories is empty" .repositories | toJson }}
+              env:
+                - {name: SANDBOX_NAMESPACE, value: {{ required "envBuilder.namespace is not set" .namespace | quote }}}
+                - {name: SANDBOX_RUNTIME, value: {{ .runtimeClass | default .namespace | quote }}}
+                - {name: SANDBOX_ALLOW_WITHOUT_GVISOR, value: {{ .allowWithoutGVisor | quote }}}
+                - {name: SANDBOX_LAUNCHER_IMAGE, value: {{ include "tada.image" $ }}}
+                - {name: SANDBOX_SERVICES, value: package-mirror:8080=package-mirror}
+                - {name: SNAPSHOT_REGISTRY, value: {{ required "orchestratorWorker.sandboxes.snapshots.registry is not set" $snapshots.registry | quote }}}
+                - {name: SNAPSHOT_REPOSITORY, value: {{ required "orchestratorWorker.sandboxes.snapshots.repository is not set" $snapshots.repository | quote }}}
+                - {name: SNAPSHOT_LOGIN, value: /run/snapshot-login}
+                - {name: TOOLCHAIN_REGISTRY, value: {{ required "envBuilder.toolchains.registry is not set" .toolchains.registry | quote }}}
+                - {name: TOOLCHAIN_REPOSITORY, value: {{ required "envBuilder.toolchains.repository is not set" .toolchains.repository | quote }}}
+                - {name: AGENT_IMAGE, value: {{ .agent | quote }}}
+                {{- with .fixtures.url }}
+                - {name: FIXTURES_URL, value: {{ . | quote }}}
+                {{- end }}
+                {{- if .fixtures.tokenSecret }}
+                - {name: FIXTURES_TOKEN, value: /run/fixtures-token/token}
+                {{- end }}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+                - {name: login, mountPath: /run/snapshot-login, readOnly: true}
+                {{- if .fixtures.tokenSecret }}
+                - {name: fixtures-token, mountPath: /run/fixtures-token, readOnly: true}
+                {{- end }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                capabilities: {drop: [ALL]}
+          volumes:
+            # The clone and the file of dependencies, gone with the pod.
+            - name: tmp
+              emptyDir: {sizeLimit: {{ .tmpSize }}}
+            - name: login
+              secret: {secretName: {{ .loginSecret }}}
+            {{- with .fixtures.tokenSecret }}
+            - name: fixtures-token
+              secret: {secretName: {{ . }}}
+            {{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: env-builder
+automountServiceAccountToken: false
+{{- end }}
+{{- end }}

@@ -18,6 +18,8 @@ network:
     audit-copier: {postgres: 5432, minio: 9000}
     # The stand-in is only in kind.
     integrations: {postgres: 5432, forgejo: 3000, github-standin: 3000}
+    # The stand-in has the fixtures in kind.
+    env-builder: {github-standin: 3000}
     temporal: {postgres: 5432}
     temporal-ui: {temporal: 7233}
     temporal-namespace: {temporal: 7233}
@@ -30,9 +32,15 @@ network:
     model-gateway: true # the providers
     package-mirror: true # the registries
     integrations: true # GitHub
-  # An image registry at a private address, from which orchestrator-worker reads
-  # snapshots. Only kind has one, and sets it at install time.
-  registry: {address: "", port: 5000}
+    env-builder: true # GitHub, and registries elsewhere
+  # Image registries at private addresses, with the pods that may reach them.
+  # Only kind has them, and sets the addresses at install time. Elsewhere they
+  # are outside, over HTTPS.
+  registries:
+    # Of environment snapshots: the worker reads, env-builder also writes.
+    snapshots: {address: "", port: 5000, clients: [orchestrator-worker, env-builder]}
+    # Of tada's images, with the toolchains and the agent, which env-builder reads.
+    images: {address: "", port: 5000, clients: [env-builder]}
 
 postgres:
   enabled: true

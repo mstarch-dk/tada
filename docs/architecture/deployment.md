@@ -81,7 +81,9 @@ flowchart TB
     kapp["api<br/>orchestrator-worker<br/>model-gateway<br/>audit-copier"]
     kdeps[("Backing<br/>services")]
     kbox["Sandboxes<br/>as pods"]
+    kbuild["env-builder<br/>CronJob"]
   end
+  kreg[("Snapshot registry<br/>only env-builder writes")]
   subgraph compose["Docker Compose"]
     capp["api<br/>orchestrator-worker<br/>model-gateway<br/>audit-copier"]
     cdeps[("Backing<br/>services")]
@@ -96,13 +98,16 @@ flowchart TB
   capp -.-> cobs
   kapp --> kdeps
   kapp --> kbox
+  kapp -->|"reads"| kreg
+  kbuild -->|"installs in"| kbox
+  kbuild -->|"publishes"| kreg
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class capp,kapp,cobs,cproxy service
-  class cdeps,kdeps store
+  class capp,kapp,cobs,cproxy,kbuild service
+  class cdeps,kdeps,kreg store
   class cbox,kbox sandbox
 ```
 
@@ -120,7 +125,7 @@ flowchart TB
 | **Object storage** | `minio` | `minio` | `minio`; backups in Hetzner Object Storage | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana, Alertmanager | The same, with Tempo when needed |
 
-In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in the local image registry. The other entries about sandboxes and egress show the plan.
+In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in a registry of their own, next to the cluster. The CronJob `env-builder` builds them there every five minutes, in sandboxes of the namespace `tada-builds`, and is the only one with the login that may write; everybody else may only read. The other entries about sandboxes and egress show the plan.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 

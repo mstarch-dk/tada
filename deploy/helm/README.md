@@ -13,7 +13,8 @@ tada-deps/             the backing services, installed as one release
     temporal/          server, schema, default namespace, UI
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
-tada/                  tada's own services: api, model-gateway, orchestrator-worker, integrations, audit-copier and package-mirror
+tada/                  tada's own services: api, model-gateway, orchestrator-worker, integrations, audit-copier and package-mirror,
+                       and the CronJob env-builder
 tada-sandboxes/        the namespace of the sandboxes, and what keeps them in
 ```
 
@@ -41,6 +42,15 @@ make kind-app         # install tada and tada-sandboxes, after seeding and migra
 ## Sandboxes
 
 Install `tada-sandboxes` in the namespace of tada, before `tada`. It makes another namespace, by default `tada-sandboxes`, and needs somebody who may create namespaces, runtime classes and admission policies. `orchestrator-worker` gets no such right. The nodes for sandboxes need the label and the taint `tada/pool=sandbox`, and a containerd runtime with the name in `handler`. Deleting the release deletes the namespace with every sandbox in it.
+
+**`env-builder` needs a second release** for the namespace of its builds, which opens only the package mirror, as `make kind-app` installs it:
+
+```bash
+helm upgrade --install tada-builds deploy/helm/tada-sandboxes --values <values> --set namespace=<namespace>-builds \
+  --set worker=env-builder --set services.model-gateway=null --set services.forgejo=null
+```
+
+Then set `envBuilder.namespace` to it. Its own namespace keeps the worker from removing its sandboxes, and its sandboxes from reaching `model-gateway` and `forgejo`.
 
 Also set a limit on processes for each pod in the kubelet of these nodes (`podPidsLimit`), above what any environment needs. The limit of each sandbox does not depend on it; it protects the node if that one fails.
 
