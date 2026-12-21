@@ -1,13 +1,14 @@
 ---
 id: TASK-12.15
 title: The two pilot servers
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T22:24:44Z'
+updated_date: '2026-12-21T22:48:47Z'
 field_updated_at:
-  content: '2026-12-21T22:24:44.149Z'
+  content: '2026-12-21T22:48:47.526Z'
+  status: '2026-12-21T22:48:47.526Z'
 labels:
   - phase-1
   - infrastructure
@@ -27,6 +28,10 @@ ordinal: 56000
 workflow_history:
   - at: '2026-12-21T22:24:44Z'
     checked: {ac: [3]}
+  - at: '2026-12-21T22:48:47Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -41,7 +46,7 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 - [x] #2 Both servers, the private network and both firewalls are created from Terraform, and no secret is in its files or in user data
 - [x] #3 The proof of ADR-0005 passes on the servers themselves, also with the firewall of the sandbox server switched off, and the provider refuses real repositories until it has
 - [x] #4 Nothing is reachable from the internet; people use a VPN
-- [ ] #5 Secrets are kept with SOPS, and changing each of them is described and was tried
+- [x] #5 Secrets are kept with SOPS, and changing each of them is described and was tried
 - [x] #6 A backup of Postgres and Forgejo was restored on an empty server, and the time is recorded
 - [x] #7 Metrics and logs of both servers are visible, and a full disk or a stopped service raises an alert
 - [x] #8 An update of both servers was done by following a written procedure
@@ -177,4 +182,12 @@ Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) 
 2026-12-21, step 7 of the plan is built, asked for by the owner; nothing on the servers was changed. docker-proxy refuses networks and containers of sandboxes until the record of pilot proof fits the server: it passed, and the kernel, firewall.nft, daemon.json and images.env are the same. pilot setup, pilot deploy, the start of a proof and an open way to the internet delete the record. Only the look at the kernel with tada's own image may start before. The worker asks at the start of a run, and gives it to a person at once with what to do; the same when the server changes during a run. Known gaps, in the runbook: changes by hand on the platform server and in the Cloud Firewall, and env-builder, which the operator starts with the whole Docker. Next, step 8, with the owner's yes for each action: update both servers after the merge, show a refused sandbox on the real server before the proof, run the proof, then tick criterion 3. The record on the server now has no kernel in it, and deploy deletes it anyway.
 
 2026-12-21, step 8 of the plan, with the owner's yes: both servers updated by docs/runbooks/update-pilot.md from 626cbb2 to db1fb7b, in about 15 minutes. Fresh backup (27 s), sandbox_maintenance on, Debian had nothing to upgrade but both servers restarted, no new secret needed, deploy in 2 minutes with all 16 services healthy. On the real sandbox server, before the proof, docker-proxy refused the sandbox network as the worker creates it, and the question at the start of a run, both with: this server has not passed the proof since its last change: there is no record of it; run pilot proof. sandbox_maintenance off, Terraform without difference, pilot proof passed (4 min 50 s, no failure); the record now has the kernel. Afterwards the same network could be created and was removed again. No alert but the heartbeat. Criterion 3 is met. The copy of the audit log is now written in the mode compliance for 365 days (ADR-0027): from now on nobody can delete those objects in MinIO before then. Open: criterion 5, the secrets that GitHub, Mistral, the backup storage, the mail provider and the heartbeat service give out (plan step 9).
+
+2026-12-21, plan step 9 with the owner: the external secrets changed. The owner made new values for github/client_secret (the OAuth app tada pilot), provider_keys/mistral, backup/s3_access_key and s3_secret_key, and HCLOUD_TOKEN in operator.sops.yaml; pilot secrets brought them to the server, no run active. New ones: GitHub accepts the client secret, and the owner logged in through GitHub; model-gateway and Dex hold the new values (compared by hash); a backup with the new S3 key passed; Terraform with the new token shows no difference. Then the owner deleted the old ones at each provider, and each was refused: GitHub incorrect_client_credentials, Mistral 401, Hetzner API 401, Object Storage 403. Not changed, by the owner's choice: alerts/smtp_password and alerts/heartbeat_url. Their way is described in docs/runbooks/change-pilot-secrets.md; nothing restarts for them. The other OAuth app at GitHub belongs to make github-login-test, not to the pilot.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Both pilot servers of ADR-0005 run tada (CX33 platform, CX43 sandbox, Helsinki, about 25.50 euros a month without VAT and backup storage), created from Terraform and set up as code in deploy/pilot/, with ADR-0024 (Docker Compose on the platform server). Shown on the real servers: nothing reachable from the internet but WireGuard; the proof of ADR-0005, also with the firewall of the sandbox server off; docker-proxy refuses every sandbox until the proof fits the server, shown before and after the proof after an update; a restore on an empty server in 3 minutes; metrics, logs and mailed alerts for a stopped service and a full disk; updates by docs/runbooks/update-pilot.md; every secret of tada changed, and of the external ones GitHub, Mistral, Object Storage and the Hetzner token, each old one refused. By the owner's choice, the SMTP password and the heartbeat URL were not changed; the runbook describes how. Open elsewhere: protected paths (12.16), integrations with a GitHub App (12.20), the security review (12.17).
+<!-- SECTION:FINAL_SUMMARY:END -->
