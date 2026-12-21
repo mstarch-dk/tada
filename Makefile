@@ -82,14 +82,14 @@ app-up-locked: dev-up
 	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
-check: ## Before a push: the quick checks, then the slow ones that this branch affects
+check: ## Before a push: the quick checks, then the slow ones that this branch requires; WITH="a,b" or WITH=all adds recommended ones
 	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
 	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
 		$(MAKE) --no-print-directory diagrams-check; fi
-	@GO="$(GO)" $(GO) run ./dev/affected run
+	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected run
 
-check-plan: ## Show which slow checks this branch affects, and why
-	@GO="$(GO)" $(GO) run ./dev/affected plan
+check-plan: ## Show which slow checks this branch requires or recommends, and why
+	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected plan
 
 e2e-full: ## Run both end-to-end suites completely and record it, for the daily reminder of make check
 	@GO="$(GO)" $(GO) run ./dev/affected full

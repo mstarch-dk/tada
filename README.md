@@ -65,11 +65,12 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 **Run the other checks yourself before you push.** CI does not run them. Commit first, and merge `main`:
 
 ```bash
-make check       # the quick checks, then the slow ones that your branch affects
-make check-plan  # only show which slow ones, and which file is the reason
+make check                  # the quick checks, then the slow ones that your branch requires
+make check-plan             # only show which slow ones are required or recommended, and why
+make check WITH=dev-e2e     # run a recommended one too; WITH=all runs all of them
 ```
 
-The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chain-due` and `secrets`, and `diagrams-check` when a document with a diagram changed. The rules for the slow ones are in [dev/affected/rules.go](dev/affected/rules.go). A check that passed is not repeated until something that it tests changes. After a merge of `main`, that is only when both your branch and the merge touch it.
+The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chain-due` and `secrets`, and `diagrams-check` when a document with a diagram changed. The rules for the slow ones are in [dev/affected/rules.go](dev/affected/rules.go). A change of the code that a slow check tests makes it required. A change of a shared file, such as `go.mod`, `deploy/Dockerfile`, `images/` or a variable of the `Makefile`, only recommends it, and you decide from the meaning and risk of the change. In the `Makefile`, a changed target counts only for the checks whose target uses it. Network policies, sandbox isolation, credentials, protected paths, approvals and the release check are always required. A check that passed is not repeated until something that it tests changes. After a merge of `main`, that is only when both your branch and the merge touch it.
 
 | Check | Fails when |
 | --- | --- |
@@ -91,7 +92,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make dev-e2e` | the services do not work together in the local stack, an agent can change a protected path, or a secret of a run is in what tada records |
 | `make kind-e2e` | the same in Kubernetes, or a network policy lets through too much. Only for a change of the charts, the image, the migrations or how a service starts |
 
-**The selection can miss something:** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 2 to 3 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. From a clean checkout, the suites also run on GitHub:
+**The selection can miss something:** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 2 to 3 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. The reminder names the merges since then that skipped a recommended check, as far as the runs recorded on this machine show. From a clean checkout, the suites also run on GitHub:
 
 ```bash
 gh workflow run e2e.yml --ref <branch>
