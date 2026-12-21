@@ -109,6 +109,9 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		} else if d.Decision == "approved" {
 			line("no pull request yet; it waits for the changes before it, if there are any")
 		}
+		if d.Decision == "approved" && c.Promotion.GetStatus() != "merged" && c.Promotion.GetStatus() != "closed" {
+			line("\nTo take the approval back:\n  tada reject %s %s \"why\"", run, c.Tree)
+		}
 		return
 	}
 	line("\nTo decide:")

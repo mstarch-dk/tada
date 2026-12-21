@@ -72,6 +72,11 @@ SELECT pg_try_advisory_lock(hashtextextended('promotion ' || @repository::text, 
 -- name: UnlockRepository :exec
 SELECT pg_advisory_unlock(hashtextextended('promotion ' || @repository::text, 0));
 
+-- name: HadStaging :one
+-- A staging that is gone must be repaired and not made anew: it had changes.
+SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id
+    WHERE w.repository_id = $1 AND r.staging_commit IS NOT NULL)::boolean;
+
 -- name: ListWaitingChanges :many
 -- What should be in staging.
 SELECT r.id, r.staging_tree::text AS staging_tree

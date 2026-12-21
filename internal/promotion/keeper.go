@@ -149,12 +149,27 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 		return err
 	}
 	result, err := syncer.Sync(ctx, func(ctx context.Context, id string) (stagingsync.Promotion, error) {
-		return k.lookup(ctx, repository, id)
+		return k.lookup(ctx, repository, syncer, id)
 	})
 	if errors.Is(err, stagingsync.ErrNoBranch) {
+		had, failed := q.HadStaging(ctx, repository.ID)
+		if failed != nil || had {
+			return errors.Join(err, failed) // docs/runbooks/repair-staging.md
+		}
 		// Before the first run, so that it starts at the product of now.
 		_, err := syncer.Create(ctx)
 		return err
+	}
+	if errors.Is(err, stagingsync.ErrDamaged) || errors.Is(err, stagingsync.ErrProductRewritten) {
+		// A person must repair this. Until then, close at least what is withdrawn.
+		promotion, failed := q.GetActivePromotion(ctx, repository.ID)
+		if failed == nil && promotion.Withdrawn {
+			failed = k.giveUp(ctx, repository, syncer, promotion)
+		}
+		if isNoRows(failed) {
+			failed = nil
+		}
+		return errors.Join(err, failed)
 	}
 	if err != nil {
 		return err
@@ -173,7 +188,7 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 
 // lookup says what became of a change, for the synchronisation. It asks GitHub
 // each time, because only the state of now may take a change out of staging.
-func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, id string) (stagingsync.Promotion, error) {
+func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, id string) (stagingsync.Promotion, error) {
 	waiting, closed := stagingsync.Promotion{}, stagingsync.Promotion{State: stagingsync.Closed}
 	run, err := uuid.Parse(id)
 	if err != nil {
@@ -198,14 +213,25 @@ func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, 
 		if err != nil {
 			return waiting, err
 		}
+		why := ""
 		switch {
-		case pull.Merged:
+		case pull.Merged && pull.Base.Ref == "main":
 			return k.merged(ctx, change, promotion.ID, pull)
+		case pull.Merged:
+			why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
 		case pull.State == "closed":
-			if err := k.closed(ctx, change, promotion.ID, "the pull request was closed on GitHub without a merge"); err != nil {
+			why = "the pull request was closed on GitHub without a merge"
+		case pull.Base.Ref != "main":
+			why = "somebody changed the pull request to the branch " + pull.Base.Ref
+			// The next step of this round closes it.
+			err := pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error { return withdraw(ctx, db.New(tx), change, why) })
+			return closed, err
+		}
+		if why != "" {
+			if err := k.remove(ctx, repository.ProductName, syncer, Branch(run)); err != nil {
 				return waiting, err
 			}
-			return closed, nil
+			return closed, k.closed(ctx, change, promotion.ID, why)
 		}
 	}
 	switch {
@@ -340,14 +366,7 @@ func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, 
 	}
 	switch {
 	case pull == nil:
-		remote, err := k.GitHub.Remote(ctx, repository.ProductName, branch)
-		if err == nil {
-			err = syncer.Clone().Replace(ctx, remote, "")
-		}
-		if err != nil {
-			return err
-		}
-	case pull.Merged:
+	case pull.Merged && pull.Base.Ref == "main":
 		// A person was faster. The product has it, so that is what counts.
 		_, err := k.merged(ctx, change, promotion.ID, *pull)
 		return err
@@ -356,7 +375,20 @@ func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, 
 			return err
 		}
 	}
+	if err := k.remove(ctx, repository.ProductName, syncer, branch); err != nil {
+		return err
+	}
 	return k.closed(ctx, change, promotion.ID, promotion.WithdrawnReason.String)
+}
+
+// remove deletes the branch of a change that is not promoted. Without it, nobody
+// can open its pull request again, which tada would not notice.
+func (k *Keeper) remove(ctx context.Context, product string, syncer *stagingsync.Syncer, branch string) error {
+	remote, err := k.GitHub.Remote(ctx, product, branch)
+	if err != nil {
+		return err
+	}
+	return syncer.Clone().Replace(ctx, remote, "")
 }
 
 func (k *Keeper) pull(ctx context.Context, product, branch string, number pgtype.Int4) (*Pull, error) {
@@ -435,12 +467,30 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 		if err := k.check(ctx, repository.ProductName, syncer, run, branch, tree); err != nil {
 			return stale(run, err)
 		}
+		if now, err := q.GetChange(ctx, pgUUID(run)); err != nil || now.WithdrawnReason.Valid {
+			return err // an approver took it back; the next round cleans up
+		}
 		title, body := pullRequest(change)
 		made, err := k.GitHub.OpenPull(ctx, repository.ProductName, branch, title, body)
 		if err != nil {
 			return err
 		}
 		pull = &made
+	} else if pull.State == "open" {
+		// From before a stop, or a person opened it from tada's branch.
+		err := k.check(ctx, repository.ProductName, syncer, run, branch, tree)
+		if err == nil && pull.Base.Ref != "main" {
+			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base.Ref)
+		}
+		if errors.Is(err, errOther) {
+			// The next round closes it.
+			return pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+				return withdraw(ctx, db.New(tx), change.GetChangeRow, "somebody opened a pull request that is not what was approved: "+err.Error())
+			})
+		}
+		if err != nil {
+			return stale(run, err)
+		}
 	}
 	if err := k.reach(opened); err != nil {
 		return err
@@ -485,6 +535,9 @@ func (k *Keeper) push(ctx context.Context, product string, syncer *stagingsync.S
 	return k.GitHub.SetBranch(ctx, product, branch, signed)
 }
 
+// errOther means that GitHub has something else than what was approved.
+var errOther = errors.New("not the approved change")
+
 // check compares again, now with what GitHub has.
 func (k *Keeper) check(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree string) error {
 	want, err := syncer.Prepare(ctx, run.String(), tree, commitMessage(run))
@@ -504,7 +557,7 @@ func (k *Keeper) check(ctx context.Context, product string, syncer *stagingsync.
 		return err
 	}
 	if got.Tree != tree || !slices.Equal(got.Parents, want.Parents) {
-		return fmt.Errorf("the branch %s has the tree %s on %v, and not the approved tree %s on %v", branch, got.Tree, got.Parents, tree, want.Parents)
+		return fmt.Errorf("%w: the branch %s has the tree %s on %v, and not the approved tree %s on %v", errOther, branch, got.Tree, got.Parents, tree, want.Parents)
 	}
 	return nil
 }

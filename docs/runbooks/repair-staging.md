@@ -12,7 +12,7 @@ For tada (Think, Architect, Develop, Assure): what a person does when `staging/m
 | `branch does not exist: staging/main` | Somebody lifted the branch rule and deleted the branch | [B](#b-the-branch-is-gone-or-was-rewritten) |
 | `the history of the product was rewritten` | Staging is **not** damaged: somebody force-pushed `main` on GitHub | [D](#d-the-product-was-rewritten) |
 
-tada changes and promotes nothing in this state. So there is time, and no need to stop it first.
+tada changes and promotes nothing in this state. So there is time, and no need to stop it first. A pull request that tada has opened already stays open: do not merge it before staging is repaired.
 
 ## Prepare
 

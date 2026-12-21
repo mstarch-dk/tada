@@ -313,7 +313,7 @@ func TestDiff(t *testing.T) {
 	require.NoError(t, err)
 	h.branch("change", h.commit(h.tree(
 		entry{modeFile, ".gitattributes", "*.go -diff linguist-generated\n*.md binary\n"},
-		entry{modeFile, "README.md", "hello\nhidden\n"},
+		entry{modeFile, "README.md", "hello\nhidden\xff\xfe\n"},
 		entry{modeFile, "moved.go", "one\ntwo\nthree\n"},
 		entry{modeFile, "picture", "a\x00b"},
 	), base))
@@ -323,7 +323,7 @@ func TestDiff(t *testing.T) {
 	diff, cut, err := c.Diff(t.Context(), base, head, 1<<20)
 	require.NoError(t, err)
 	require.False(t, cut)
-	for _, line := range []string{"+*.go -diff linguist-generated", "+hidden", "-two", "+two", "Binary files /dev/null and b/picture differ"} {
+	for _, line := range []string{"+*.go -diff linguist-generated", "+hidden<0xFF><0xFE>", "-two", "+two", "Binary files /dev/null and b/picture differ"} {
 		require.Contains(t, diff, line)
 	}
 	short, cut, err := c.Diff(t.Context(), base, head, 100)

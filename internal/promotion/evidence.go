@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -24,8 +25,8 @@ import (
 // may read there and nowhere else.
 const Prefix = "changes/"
 
-// Types of artifacts. The second one does not have the whole difference, and
-// cannot be approved.
+// Types of artifacts. The second one does not show the whole change, and cannot
+// be approved.
 const (
 	typeEvidence    = "change"
 	typeEvidenceCut = "change_cut"
@@ -114,7 +115,7 @@ func (e Evidence) Store(ctx context.Context, q *db.Queries, objects *s3.Client, 
 		return fmt.Errorf("store what the approver sees: %w", err)
 	}
 	kind := typeEvidence
-	if e.Cut {
+	if e.Cut || slices.ContainsFunc(e.Files, func(f File) bool { return f.Binary && f.Kind != "deleted" }) {
 		kind = typeEvidenceCut
 	}
 	_, err = q.CreateArtifactIfNew(ctx, db.CreateArtifactIfNewParams{

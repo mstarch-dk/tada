@@ -114,8 +114,8 @@ The plan calls the part that resets staging the *sync controller*. It is in `int
 
 - **Only a person with the role approver,** with a login of the last hour. The decision belongs to one tree, which the person names.
 - `tada review` shows the effect in the words of the agent with an example of before and after, the difference, the gates and what they did not check, the cost, and the text of the pull request.
-- **Not possible to approve:** a tree for which not every gate passed, a run in which a script or a recording took the place of the model, and a change too large to show as a whole.
-- **A rejection needs a reason.** The change leaves staging and the work item goes to a person.
+- **Not possible to approve:** a tree for which not every gate passed, a run in which a script or a recording took the place of the model, and a change that cannot be shown as a whole, because it is too large or a file is not text.
+- **A rejection needs a reason.** The change leaves staging and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
 - Before the approval, no branch of the change is on GitHub. Afterwards, one promotion at a time for each repository.
 
 ## What makes gate results stale

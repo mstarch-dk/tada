@@ -43,7 +43,15 @@ If the owner's own pull requests must still be possible on a product, the owner 
 6. *Private keys → Generate a private key*. The browser downloads a `.pem` file. Move it to a directory that only you can read, outside every repository. Never paste it into a chat or a ticket.
 7. *Install App → Install → Only select repositories*: the test repository, and nothing else. The address of the page that follows ends with the **installation number**.
 
-## 4. Give it to tada
+## 4. Show that it can do nothing else
+
+```bash
+GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=<file> WAIT_FOR_APPROVAL=1 make github-contract-test
+```
+
+It opens a pull request on the test repository and asks you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name. **Install the app on a product only after this passes.**
+
+## 5. Give it to tada
 
 | Setting of `integrations` | Value | In a cluster |
 | --- | --- | --- |

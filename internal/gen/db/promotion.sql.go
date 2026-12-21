@@ -280,6 +280,19 @@ func (q *Queries) GiveToPerson(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
+const hadStaging = `-- name: HadStaging :one
+SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id
+    WHERE w.repository_id = $1 AND r.staging_commit IS NOT NULL)::boolean
+`
+
+// A staging that is gone must be repaired and not made anew: it had changes.
+func (q *Queries) HadStaging(ctx context.Context, repositoryID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hadStaging, repositoryID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listRepositories = `-- name: ListRepositories :many
 SELECT id, staging_name, product_name FROM repositories ORDER BY staging_name
 `

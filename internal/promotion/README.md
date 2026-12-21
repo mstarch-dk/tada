@@ -22,6 +22,9 @@ go run ./cmd/tada reject <run> <tree> "why"
 - **The tree is compared at the last moment:** after the branch was pushed and before the pull request opens, with staging, the product and the branch itself. All three are asked again.
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres and a unique index allow one promotion at a time for each repository.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
+- **An approver can take an approval back** until the change is merged, with `tada reject`. tada then closes its pull request.
+- **What a person cannot see cannot be approved:** a difference of more than 1 MB, or a new or changed file that is not text.
+- **A staging branch that is gone is made anew only for a repository that never had a change.** Otherwise a person [repairs it](../../docs/runbooks/repair-staging.md).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
 ## Limits
@@ -37,4 +40,5 @@ go run ./cmd/tada reject <run> <tree> "why"
 go test ./internal/promotion            # tokens, texts, answers of GitHub
 make promotion-test                     # about 2 minutes: two real Forgejos, Postgres and MinIO
 make promotion-test RUN=TestStops       # one test
+make github-contract-test               # by hand: a test repository at GitHub, with the app
 ```

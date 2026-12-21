@@ -82,7 +82,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	case err != nil:
 		return c, err
 	case c.evidence.Type == typeEvidenceCut:
-		problem("The change is too large: a person could not see all of it.")
+		problem("A person cannot see all of the change: it is too large, or a file has content that is not text.")
 	}
 	return c, nil
 }

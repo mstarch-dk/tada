@@ -157,22 +157,38 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 		if tree != c.StagingTree.String {
 			return refuse(connect.CodeFailedPrecondition, "the change has the tree "+c.StagingTree.String+" and not the one that you name; look at it again")
 		}
-		if _, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: tree}); err == nil {
-			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
-		} else if !isNoRows(err) {
+		before, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: tree})
+		if err != nil && !isNoRows(err) {
 			return err
+		}
+		decided := err == nil
+		if decided && (approved || before.Decision != "approved") {
+			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
 		}
 		if approved && len(c.Problems) > 0 {
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
 		}
-		if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason}); err != nil {
+		event := "change.approved"
+		if decided {
+			// The approval stays in the history. integrations closes the pull
+			// request, if there is one.
+			event = "change.approval_taken_back"
+			if err := caller.May(auth.Approve); err != nil {
+				return err
+			}
+		} else if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason}); err != nil {
 			return err
 		}
-		event := "change.approved"
 		if !approved {
-			event = "change.rejected"
-			if _, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: "rejected: " + reason}); err != nil {
+			if !decided {
+				event = "change.rejected"
+			}
+			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: "rejected: " + reason})
+			if err != nil {
 				return err
+			}
+			if count == 0 {
+				return refuse(connect.CodeFailedPrecondition, "the change is on the product already")
 			}
 			if err := q.GiveToPerson(ctx, pgUUID(run)); err != nil {
 				return err

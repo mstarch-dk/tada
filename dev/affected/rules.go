@@ -187,21 +187,22 @@ var quick = []string{
 // notSelected are the slow targets that `make check` never starts, with the
 // reason.
 var notSelected = map[string]string{
-	"baseline-test":       "the baseline of phase 0.5 is finished",
-	"github-login-test":   "needs a person with a GitHub account",
-	"scan-test":           "shows that the scanner works, after a change of the scanner itself",
-	"kind-test":           "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
-	"dev-e2e-locked":      "part of dev-e2e",
-	"kind-e2e-locked":     "part of kind-e2e",
-	"dev-seed-check":      "fails after an end-to-end test by design",
-	"kind-deps-check":     "kind-e2e uses the same services",
-	"release-check":       "part of dev-e2e",
-	"generate-check":      "a quick check",
-	"diagrams-check":      "started by make check when a document changed",
-	"dev-protected-paths": "part of dev-e2e",
-	"kind-policies":       "part of kind-e2e",
-	"dev-obs-smoke":       "telemetry is not used by a service yet",
-	"e2e-full":            "only the owner starts it",
+	"baseline-test":        "the baseline of phase 0.5 is finished",
+	"github-login-test":    "needs a person with a GitHub account",
+	"github-contract-test": "needs a test repository and an app at GitHub",
+	"scan-test":            "shows that the scanner works, after a change of the scanner itself",
+	"kind-test":            "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
+	"dev-e2e-locked":       "part of dev-e2e",
+	"kind-e2e-locked":      "part of kind-e2e",
+	"dev-seed-check":       "fails after an end-to-end test by design",
+	"kind-deps-check":      "kind-e2e uses the same services",
+	"release-check":        "part of dev-e2e",
+	"generate-check":       "a quick check",
+	"diagrams-check":       "started by make check when a document changed",
+	"dev-protected-paths":  "part of dev-e2e",
+	"kind-policies":        "part of kind-e2e",
+	"dev-obs-smoke":        "telemetry is not used by a service yet",
+	"e2e-full":             "only the owner starts it",
 }
 
 // matches tells whether one of the patterns names the file.

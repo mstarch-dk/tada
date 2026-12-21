@@ -80,7 +80,26 @@ func (c *Clone) Diff(ctx context.Context, base, head string, limit int) (diff st
 	out := limited{left: limit}
 	err = c.stream(ctx, []string{attributes}, nil, &out,
 		"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--submodule=short", base, head, "--")
-	return strings.ToValidUTF8(out.String(), "\uFFFD"), out.left < 0, err
+	return validUTF8(out.String()), out.left < 0, err
+}
+
+// validUTF8 writes each byte that is not UTF-8 as <0xFF>, so that two different
+// ones do not look the same.
+func validUTF8(text string) string {
+	if utf8.ValidString(text) {
+		return text
+	}
+	var b strings.Builder
+	for len(text) > 0 {
+		r, size := utf8.DecodeRuneInString(text)
+		if r == utf8.RuneError && size == 1 {
+			fmt.Fprintf(&b, "<0x%02X>", text[0])
+		} else {
+			b.WriteString(text[:size])
+		}
+		text = text[size:]
+	}
+	return b.String()
 }
 
 // Lines is how much of a file changed.
