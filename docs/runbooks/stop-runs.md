@@ -1,0 +1,75 @@
+# Stop a run, a repository or everything
+
+For tada (Think, Architect, Develop, Assure): how to stop what runs, let it go on again, and see why something waits. The limits behind it are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md).
+
+## With the client
+
+You need the role operator, and to resume the role admin.
+
+| Command | What it does |
+| --- | --- |
+| `tada status` | Shows what is paused and why, which runs work, and why others wait |
+| `tada stop run <run id> "why"` | Ends one run |
+| `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait |
+| `tada stop all "why"` | Ends every run, and pauses everything |
+| `tada resume repository <owner/name> "why"`, `tada resume all "why"` | Ends that pause. Runs that wait begin, the oldest first. A run that was stopped does not go on: start a new one on its work item |
+
+## On the server, without `api` and without a login
+
+For when GitHub, Dex, `api`, Temporal or the worker does not work ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)). You need access to the server. Say in the text who you are: tada cannot know it. There is no such way to *approve* anything.
+
+In a cluster:
+
+```bash
+kubectl --namespace tada exec deployment/orchestrator-worker -- orchestrator-worker stop all "your name, and why"
+```
+
+In the local stack:
+
+```bash
+docker compose --file dev/compose/compose.yaml --profile core --profile app exec orchestrator-worker /tmp/air/service stop all "your name, and why"
+```
+
+The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits` and `patch <run id>`. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
+
+**If the container of `orchestrator-worker` does not run,** start the same command in a new one of the same image with the same settings. Locally: the command above with `run --rm --no-deps` in place of `exec`.
+
+The command does everything itself and prints when each part was done. If it says that something did not work, the runs are stopped, but do the part that it names by hand, as below.
+
+## What a stop does
+
+| | When |
+| --- | --- |
+| The run and its running step get the status `stopped`, with your text. The work item goes to `needs_person`. The audit log gets an entry | At once, together or not at all |
+| `model-gateway` refuses further calls | With the next call. A call that is under way is finished and paid |
+| The sandbox is removed, and with it what the agent changed since the last commit on the branch `run/<run id>` | Within 30 seconds |
+| The Forgejo user of the run is blocked | Within 30 seconds |
+
+What is in staging already stays there. An open pull request in GitHub stays open.
+
+## When even the command does not work
+
+1. **No model calls:** stop `model-gateway` (`docker compose … stop model-gateway`, or `kubectl … scale deployment/model-gateway --replicas=0`). No agent can cost anything then.
+2. **No agents:** stop `orchestrator-worker` in the same way, so that nothing new starts. Then remove the sandboxes: in Docker the containers with the label `tada.sandbox.namespace`, in a cluster the pods in the namespace for sandboxes.
+3. **"NOTHING was stopped" after 30 seconds** means that the database does not answer, or that a process holds the row that every stop needs. Stop `orchestrator-worker` and `api`, which releases it, and try again.
+
+Afterwards run `stop all` once more, so that the database agrees and the Forgejo users are blocked.
+
+## When tada paused a repository itself
+
+`tada status`, `tada whoami` and `tada run` show it, with the reason. **Nobody gets a message:** look there when a run waits. tada pauses a repository when several runs in a row failed, or one run had an unusual cost.
+
+1. Read the reason, and the end of the runs that it names.
+2. Look at what the last agent left: `orchestrator-worker patch <run id>` on the server prints it.
+3. Repair the cause, such as an environment that does not build or a model that does not work. Then `tada resume repository`. Failures from before do not count any more.
+
+## Change a limit
+
+On the server. It takes effect at once; what one run may cost and how long it may take counts for runs that are started later.
+
+```bash
+orchestrator-worker limits                                   # shows them
+orchestrator-worker limits day-cost=20 "your name, and why"  # changes one or more
+```
+
+`make bugfix-test RUN=TestStop` tries each stop with an agent that works, with the client and with `api` and the worker down.

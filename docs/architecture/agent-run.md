@@ -74,7 +74,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models has a service that accepts it.
-- **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 30 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+- **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.
 - **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
 
@@ -86,9 +86,12 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | The connection is lost | Reading continues from the last stored position |
 | The sandbox is lost | The attempt ends as `sandbox_lost` and is never repeated under the same id. A new attempt is a new step in a new sandbox, from the last pushed commit |
 | The agent changes its own history | The attempt fails. Events are not read again from the start |
-| The time of a run is over | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept |
+| The time of the try or of the whole run is over, or the agent has shown no progress for 20 minutes | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept, also when it does not listen. A person gets the work item ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)) |
+| The agent makes more calls than its limit on steps | It stops itself. If it does not, `model-gateway` refuses its calls after a quarter more |
+| A person stops the run, its repository or everything | The database says so first, so `model-gateway` refuses the next call. The worker, or the command on the server without it, removes the sandbox and blocks the Forgejo user within 30 seconds ([runbook](../runbooks/stop-runs.md)) |
+| Nothing of a run shows a sign of life for 90 minutes | The worker ends the run, and a person gets the work item |
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
-| The worker stops and never comes back to a run | A check every minute removes sandboxes of runs that are not active or past their lifetime. In the local stacks, this check and the one for users run every 2 seconds (`CLEAN_UP_INTERVAL`), so that tests do not wait |
+| The worker stops and never comes back to a run | A check every 15 seconds removes sandboxes of runs that are not active or past their lifetime. In the local stacks, this check and the one for users run every 2 seconds (`CLEAN_UP_INTERVAL`), so that tests do not wait |
 | The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |

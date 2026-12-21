@@ -87,4 +87,4 @@ Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](
 
 ## Not here yet
 
-Daily limits and stop switches (TASK-12.14), retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.
+Retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.

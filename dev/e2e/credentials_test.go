@@ -26,7 +26,7 @@ import (
 
 // TestCredentialsEnd shows that the running orchestrator-worker blocks the
 // Forgejo user of a run whose own worker never came back, and deletes it when
-// the run is deleted. The run ends with stop-all-runs. Before that, it looks for tada's own secrets in a sandbox
+// the run is deleted. The run ends with a stop on the server. Before that, it looks for tada's own secrets in a sandbox
 // with the credentials of the run. Everything else about them is in
 // `make credentials-test`.
 func TestCredentialsEnd(t *testing.T) {

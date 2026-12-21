@@ -1,0 +1,64 @@
+# ADR-0026: Limits of runs from the baseline, and three stops that need only the database
+
+- **Status:** Proposed
+- **Date:** 2026-12-21
+- **Deciders:** Martin Starch, by merging it
+
+## Context
+
+An agent can loop, wait for ever or spend money without a result (threat [T29](../threat-model.md#t29-exhausted-budget-compute-or-reviewers)). Until now a run had limits of its own that were guesses (€5, 200 steps, one hour for a try), nothing limited all runs together, and the only stop did not prevent new runs. TASK-12.14 [Limits and stop switches] asks for limits from the costs that were measured, and for stops that work within 30 seconds, also without `api`.
+
+What the [baseline](../research/baseline.md) measured, for one task with one try:
+
+| Model | Runs | Cost: median, highest | Minutes: median, highest | Calls: median, highest | Longest time without an event |
+| --- | --- | --- | --- | --- | --- |
+| Mistral 5 Flash | 15 | €0.05, €0.40 | 11, 23 | 29, 102 | 7 min 45 s, the tests of market-radar |
+| GLM 5.3 | 6 | €0.95, €1.38 | 18, 36 | 72, 79 | 4 min 14 s |
+| Sonnet 5.5 | 2 | $0.40, $0.45 | 5, 7 | 24, 28 | 35 s |
+
+The limits are for Mistral, with which the pilot begins. A merged pull request should cost at most €1.
+
+## Decision
+
+**A run waits until the worker lets it begin. Every decision about beginning, stopping and pausing is made in Postgres, one after the other.**
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Cost of a run, all tries together | €2 | Three tries at the highest cost of Mistral are €1.20. `model-gateway` also holds back the highest possible cost of a call before it sends it, up to about €0.50 with Sonnet |
+| Unusual cost, which pauses the repository | €1 | 20 times the median of Mistral, 2.5 times its highest, and the goal for a whole pull request |
+| Cost of all runs in 24 hours | €10 | Five runs at their limit, or about 200 usual tries. What active runs may still spend counts as spent |
+| Runs at the same time | 2 | Each sandbox may use 4 processors and 8 GB |
+| Steps in a try | 150 | 1.5 times the highest. The agent counts; after a quarter more `model-gateway` refuses |
+| Time of a try | 45 min | Twice the longest of Mistral |
+| Time without an event of the agent | 20 min | 2.5 times the longest silence, which was a test run |
+| Time of a run | 4 h | Three tries of 45 minutes with three rounds of gates at about 25 minutes, and a start |
+| Time without any sign of life, before the worker ends a run | 90 min | Longer than the gates need. The sandbox is over its own lifetime then |
+| Failed runs in a row, which pause the repository | 3 | Mistral failed in none of 15 runs. If one of five fails, three in a row happen by chance in less than 1 of 100 |
+
+1. **The limits are one row in the database,** and an administrator changes them on the server. A run keeps the limits that it was started with.
+2. **At a limit the work stays available.** The patch of the agent is stored before its sandbox goes, also when the agent does not listen, and a person gets the work item with the reason. The person reads the patch with `orchestrator-worker patch`.
+3. **There are three stops:** a run, a repository, and everything. The last two are also a pause, because otherwise the next run would take the place.
+4. **A stop needs only the database.** From then on `model-gateway` refuses the run. On the server the command also removes the sandbox and blocks the Forgejo user itself, through the same interface as the worker, so neither `api` nor Temporal nor the worker has to run.
+5. **Only an admin ends a pause;** an operator may stop.
+6. **A run that a person stopped** does not count as a failure, and does not end a row of failures.
+7. **tada tells about a pause where people already look:** `tada status`, `tada whoami`, `tada run`, and the log. No outside service gets anything.
+
+## Consequences
+
+- **GLM 5.3 would reach the unusual cost in about half of its runs,** and its costliest run fits below €2 only with one try. Raise the limits before using it.
+- **Nobody is woken up.** A pause at night is seen in the morning; it costs nothing until then. Alerts by mail can use the same row later.
+- **An active run blocks up to €2 of the day** although it usually costs a few cents. With two at once this matters only near the end of a day's money.
+- **One lock for all decisions** limits how many runs can begin per second. That is far above what two at once need.
+- **A stop loses what the agent changed since the last commit.** Waiting for the patch would keep the sandbox alive, and a stop must not depend on the agent.
+- **Runs with a script instead of a model** take a place, but no money of the day.
+
+## Alternatives considered
+
+- **The limits in the workflow of Temporal.** Two workflows cannot see each other, and a stop would depend on Temporal.
+- **Limits in environment variables:** a change would need a restart, and `api` and the worker could disagree.
+- **Only the spending limit at the provider.** It stays as the last resort, but it stops every repository and comes late.
+- **To keep the old guesses.** €5 is more than 100 times a usual run, so a loop would be noticed late.
+
+## Check again
+
+After 20 runs of the pilot, or with another model: compare the table with `model_calls` and `steps`.
