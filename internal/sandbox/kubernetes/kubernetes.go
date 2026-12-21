@@ -378,6 +378,9 @@ func (p *Provider) Remove(ctx context.Context, id string) error {
 	}
 }
 
+// Ready implements sandbox.Provider. A cluster has no record of a proof.
+func (p *Provider) Ready(context.Context) error { return nil }
+
 // List implements sandbox.Provider.
 func (p *Provider) List(ctx context.Context) ([]sandbox.Info, error) {
 	var list struct{ Items []podStatus }

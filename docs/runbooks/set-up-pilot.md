@@ -131,7 +131,7 @@ It is HTTP without TLS: the VPN encrypts, and there is no public name for which 
 ## 7. The proof, before any real repository
 
 1. Remove `sandbox_maintenance = true` from `terraform.tfvars`, then `apply`. From then on the sandbox server has no internet.
-2. Run the proof of ADR-0005. It also switches the firewall of the sandbox server off and on again:
+2. Run the proof of ADR-0005. **Until it has passed, no sandbox starts,** for any repository: a run ends at once and says so. It takes about 5 minutes, and also switches the firewall of the sandbox server off and on again:
 
 ```bash
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot proof
@@ -141,4 +141,11 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot proof
 4. Stop a service and wait for the mail; fill the disk with `fallocate` to over 80% and wait for the other; remove the file.
 5. Restore a backup on an empty server, and write down the time: [restore-pilot.md](restore-pilot.md).
 
-**Run the proof again after every change to the servers.** No real repository may run before it has passed. tada does not check that yet, so leave the data level of a repository at `none` until then.
+**Run the proof again after every change to the servers.**
+
+| Change | Who notices |
+| --- | --- |
+| `pilot setup`, `pilot deploy`, another kernel, a changed `firewall.nft`, `daemon.json` or `images.env` on the sandbox server, or its way to the internet open | tada. No sandbox starts until the proof has passed again |
+| Changes by hand on the platform server, and changes in Hetzner's Cloud Firewall | **Only you** |
+
+Leave the data level of a real repository at `none` until the proof has passed. `env-builder` goes past this check, because you start it with the whole Docker: run it for a real repository only after the proof.

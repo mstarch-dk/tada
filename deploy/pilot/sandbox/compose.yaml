@@ -20,7 +20,12 @@ services:
       SANDBOX_FORWARDER_IMAGE: ${TADA_IMAGE:?}
       SANDBOX_SERVICES: model-gateway:8081=10.77.0.2:8080,forgejo:3000=10.77.0.2:3000,package-mirror:8080=10.77.0.2:8082
       SANDBOX_RUNTIME: runsc
+      # No sandbox before the proof of ADR-0005 has passed; see ../proof.sh.
+      DOCKER_PROXY_PROOF: /etc/tada/proof
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /run/docker-proxy:/run/docker-proxy
+      # Directories, because a file that is replaced would stay the old one here.
+      - /etc/tada:/etc/tada:ro
+      - /etc/docker:/etc/docker:ro
     logging: {driver: journald, options: {tag: docker-proxy}}

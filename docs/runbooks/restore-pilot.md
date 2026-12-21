@@ -1,6 +1,6 @@
 # Restore the pilot on an empty server
 
-For tada (Think, Architect, Develop, Assure): what the operator does when the platform server is lost or broken. The sandbox server has nothing to restore: create it again and run `pilot setup`.
+For tada (Think, Architect, Develop, Assure): what the operator does when the platform server is lost or broken. The sandbox server has nothing to restore: create it again, run `pilot setup` and `pilot deploy`, close it, and run `pilot proof`.
 
 ## What is in a backup
 
@@ -40,7 +40,7 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform tada-restore
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-audit-copier-1 audit-copier verify
 ```
 
-8. Run `pilot proof`. It takes 5 minutes.
+8. Run `pilot proof`. It takes 5 minutes, and no sandbox starts before it has passed.
 
 It prints the time for each part. An older state: `tada-restore <id>`, with the id from `restic snapshots`.
 

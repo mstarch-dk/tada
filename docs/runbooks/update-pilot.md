@@ -39,6 +39,8 @@ deploy/pilot/pilot secrets
 
 Set `sandbox_maintenance = true` in `terraform.tfvars` and run `apply`, as in [set-up-pilot.md](set-up-pilot.md#3-look-at-the-plan). After two hours an alert reminds you to close it again.
 
+**From here on no sandbox starts,** until the proof has passed at the end. A run that somebody starts meanwhile ends at once with a message.
+
 ## 2. Debian, both servers
 
 First the sandbox server. When it works, the platform server:
@@ -80,7 +82,7 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 ## 5. Close, and check
 
 - [ ] Remove `sandbox_maintenance`, `apply`.
-- [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed.
+- [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed. Without it no run can work.
 - [ ] No alert is firing, and all services are green in Grafana.
 - [ ] Write the date and what was updated in your private directory.
 
@@ -97,6 +99,13 @@ deploy/pilot/pilot ssh sandbox "cp /etc/tada/images.env.old /etc/tada/images.env
 ```
 
 - **Docker or gVisor:** put the old version back in `versions.env` and run `setup`.
+- **Going back is a change too,** so run `pilot proof` afterwards.
+- **A run says that the sandbox server has not passed the proof:** run `pilot proof`, and start the run again. This shows what is missing:
+
+```bash
+deploy/pilot/pilot ssh sandbox "cat /etc/tada/proof; journalctl CONTAINER_TAG=docker-proxy --lines 5 --output cat"
+```
+
 - **A server does not come back after a reboot:** Hetzner Console → server → Console shows why; the rescue system opens its disk.
 
 ## Times

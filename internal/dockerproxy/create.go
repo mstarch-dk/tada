@@ -234,6 +234,11 @@ func (p *Proxy) checkContainer(name string, body []byte) (container, error) {
 		if name != "" || len(networks) != 1 || !networks["none"] {
 			return c, refuse("a container without the label for its sandbox must have no name and no network")
 		}
+		// It may start before the proof, so it must be nothing else.
+		if c.Image != p.config.Image || !slices.Equal(c.Entrypoint, []string{"forwarder"}) || !slices.Equal(c.Cmd, []string{"-kernel"}) ||
+			len(c.Env) > 0 || len(host.Tmpfs) > 0 {
+			return c, refuse("a container without the label for its sandbox may only show its kernel")
+		}
 		return c, p.checkRuntime(c)
 	}
 	if sandbox.CheckID(id) != nil || !strings.HasPrefix(name, prefix) {

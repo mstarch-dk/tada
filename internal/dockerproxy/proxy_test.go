@@ -71,6 +71,11 @@ func (d *daemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func newProxy(t *testing.T) (*daemon, func(method, path, body string) (int, string)) {
 	t.Helper()
+	return newProxyWith(t, nil)
+}
+
+func newProxyWith(t *testing.T, proof *Proof) (*daemon, func(method, path, body string) (int, string)) {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "proxy")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
@@ -82,6 +87,7 @@ func newProxy(t *testing.T) (*daemon, func(method, path, body string) (int, stri
 	t.Cleanup(server.Close)
 	p, err := New(config, dir+"/docker.sock")
 	require.NoError(t, err)
+	p.Proof = proof
 	return d, func(method, path, body string) (int, string) {
 		d.path = ""
 		r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
@@ -226,12 +232,13 @@ func TestForwarder(t *testing.T) {
 	}
 }
 
-func TestCreateNetwork(t *testing.T) {
-	_, send := newProxy(t)
-	const body = `{"Name":"tada.test.r1.net","Driver":"bridge","Scope":"","EnableIPv6":false,"IPAM":{"Driver":"default","Options":{},"Config":[]},"Internal":true,
+const networkBody = `{"Name":"tada.test.r1.net","Driver":"bridge","Scope":"","EnableIPv6":false,"IPAM":{"Driver":"default","Options":{},"Config":[]},"Internal":true,
 		"Options":{"com.docker.network.bridge.gateway_mode_ipv4":"isolated","com.docker.network.bridge.gateway_mode_ipv6":"isolated"},
 		"Labels":{"tada.sandbox.namespace":"test","tada.sandbox.id":"r1"}}`
-	code, answer := send("POST", "/v1.56/networks/create", body)
+
+func TestCreateNetwork(t *testing.T) {
+	_, send := newProxy(t)
+	code, answer := send("POST", "/v1.56/networks/create", networkBody)
 	require.Equal(t, http.StatusOK, code, answer)
 	for _, bad := range []object{
 		{"Internal": false},
@@ -246,7 +253,7 @@ func TestCreateNetwork(t *testing.T) {
 		{"ConfigFrom": object{"Network": "x"}},
 		{"Labels": object{docker.LabelNamespace: "production", docker.LabelID: "r1"}},
 	} {
-		code, _ := send("POST", "/networks/create", change(t, body, bad))
+		code, _ := send("POST", "/networks/create", change(t, networkBody, bad))
 		assert.Equal(t, http.StatusForbidden, code, "%v", bad)
 	}
 }

@@ -68,6 +68,13 @@ copy() {
     on "$1" 'rm -rf /opt/tada.new && mkdir -p /opt/tada.new /opt/tada /etc/tada && tar -C /opt/tada.new --no-same-owner -xf - && cp -a /opt/tada.new/. /opt/tada/ && rm -rf /opt/tada.new'
 }
 
+# unproven : before a change to a server. docker-proxy starts no sandbox from
+# then on, until `pilot proof` has passed.
+unproven() {
+  on sandbox rm -f /etc/tada/proof ||
+    { echo "the sandbox server does not answer, so nothing was changed. If a server is new and has no private address, restart it once" >&2; exit 1; }
+}
+
 init() {
   cd "$PILOT_DIR"
   umask 077
@@ -128,6 +135,7 @@ send_settings() {
 
 setup() {
   settings
+  unproven
   echo "== platform server"
   copy platform
   send_settings
@@ -217,6 +225,7 @@ deploy() {
   # Both sides of docker-proxy name the image of the forwarder.
   [[ $tada == "$there" ]] || { echo "the servers do not have the same image: $tada, $there" >&2; exit 1; }
 
+  unproven
   copy sandbox
   copy platform
   # The old file stays, to go back: docs/runbooks/update-pilot.md
@@ -227,7 +236,7 @@ deploy() {
   # For a restore, which starts them with the data.
   if [[ -n ${TADA_NO_START:-} ]]; then return; fi
   on platform tada-start
-  echo "deployed $version"
+  echo "deployed $version. No sandbox starts until this passes: pilot proof"
 }
 
 command=${1:-}

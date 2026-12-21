@@ -22,6 +22,7 @@ Each sandbox has an isolated network of its own. A second container in it, the [
 | A run pulls packages without the right | `PullPackages` is off by default, and `package-mirror` is refused as a normal service |
 | Data leaves through DNS | No name server. The permitted names are in `/etc/hosts` |
 | A run starts without gVisor | There is no default runtime. With `RequireGVisor`, the provider asks the kernel of the runtime and does not trust its name |
+| A sandbox starts on a pilot server that has changed since [its proof](../dockerproxy/README.md#the-proof-of-the-server) | `docker-proxy` refuses it, and the provider returns `ErrUnproven`. `Ready` asks before a run begins |
 | Code gets more rights | Not root, no capabilities, read-only root file system, no mounts of the host |
 | One run uses up the machine | Limits on CPU, memory, processes and every writable directory. The log has a limit too |
 | An image brings an unlimited directory | An image that declares a volume is refused, unless the volume is a writable directory with a size |

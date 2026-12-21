@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T18:49:00Z'
+updated_date: '2026-12-21T18:57:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -166,4 +166,6 @@ Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches
 Acceptance criteria, with evidence from the real servers: 1 ADR-0024, accepted by the owner with the merge of PR 50. 2 Terraform reports no difference, and the proof shows no secret in the user data. 4 No TCP port answers on either public address; only WireGuard's port is open. 6 Restored on an empty server in 3 minutes. 7 Metrics and logs of both servers arrive, and both alerts fired and were mailed. 8 Updated by the runbook. Open: 3, because the proof passed but tada itself does not refuse a real repository before it has; 5, because the secrets of GitHub, Mistral, Hetzner, the mail provider and the heartbeat service were not changed yet.
 
 Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) run 626cbb2, the proof passed last after the change of the SSH keys, and no alert is active but the heartbeat. Criteria 3 and 5 are open; plan steps 7 to 9 say how. Not confirmed: a login through GitHub since the client secret of Dex was changed. The private test repository tada-bot/restore-test stays in Forgejo for the next restore. The market-radar trial of this task is done and is not to be repeated. Each action that costs money, deletes something or opens access on the servers needs its own yes from the owner; no address of the servers and nothing of the private directory belongs in this repository. Do not connect a real repository before criterion 3 is met.
+
+2026-12-21, step 7 of the plan is built, asked for by the owner; nothing on the servers was changed. docker-proxy refuses networks and containers of sandboxes until the record of pilot proof fits the server: it passed, and the kernel, firewall.nft, daemon.json and images.env are the same. pilot setup, pilot deploy, the start of a proof and an open way to the internet delete the record. Only the look at the kernel with tada's own image may start before. The worker asks at the start of a run, and gives it to a person at once with what to do; the same when the server changes during a run. Known gaps, in the runbook: changes by hand on the platform server and in the Cloud Firewall, and env-builder, which the operator starts with the whole Docker. Next, step 8, with the owner's yes for each action: update both servers after the merge, show a refused sandbox on the real server before the proof, run the proof, then tick criterion 3. The record on the server now has no kernel in it, and deploy deletes it anyway.
 <!-- SECTION:NOTES:END -->
