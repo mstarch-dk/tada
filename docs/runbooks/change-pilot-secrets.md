@@ -18,7 +18,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 
 `make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, and the password of Grafana.
 
-**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`).
+**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`).
 
 ## What each one needs
 
