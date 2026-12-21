@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:51:00Z'
+updated_date: '2026-12-21T19:27:00Z'
 labels:
   - phase-1
   - security
@@ -31,7 +31,7 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 make dev-protected-paths, or the same test, passes against the Forgejo of the pilot
-- [ ] #2 The ruleset of ADR-0016 is active on main of market-radar, with CODEOWNERS made from the list
+- [x] #2 The ruleset of ADR-0016 is active on main of market-radar, with CODEOWNERS made from the list
 - [ ] #3 With the credential of tada, a merge without approval and a change to .github/workflows are refused by GitHub
 - [ ] #4 A regular check compares both hosts with the list and tells the owner about a difference, shown by changing a rule on purpose
 <!-- AC:END -->
@@ -62,4 +62,8 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 Open: the owner's yes for market-radar; the app there and the attempts of criterion 3; the timer and the alert, after TASK-12.15 is merged; the run on the pilot's Forgejo, when TASK-12.15 is done with the server; a repository on the pilot's Forgejo needs protection apply-forgejo, because only the local seed makes the rules.
 
 2026-12-21: the owner approved CODEOWNERS and the two rulesets for market-radar. https://github.com/mstarch-dk/market-radar/pull/78 adds CODEOWNERS; GitHub finds no errors in it. After its merge: GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github market-radar, then make protection-check.
+
+2026-12-21, later: criterion 2 is met. The three rulesets are active on main of market-radar, and CODEOWNERS is there (pull request 78, commit 128a69c). make protection-check finds no difference, and GitHub no error in CODEOWNERS.
+
+The owner decided that the owner can override the checks too, so the ruleset main now has the owner's exception, for pull requests only. This replaces the sentence above that the five checks still bind the owner, and step 3 of the plan. Reason: GitHub had no macOS runner for a required check, and nobody could merge. Pull request 78 was completed that way, with all three rulesets active, no approval and a pending check. tada's app has no exception.
 <!-- SECTION:NOTES:END -->

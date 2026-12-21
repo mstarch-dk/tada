@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -145,15 +144,10 @@ func TestGitHub(t *testing.T) {
 	require.Empty(t, check(owner).Differences)
 }
 
-// TestRulesets keeps what ADR-0025 demands: only the first ruleset binds the
-// owner, and nobody else than the owner has an exception.
+// TestRulesets keeps what ADR-0025 demands: nobody else than the owner has an
+// exception, and that only for pull requests.
 func TestRulesets(t *testing.T) {
-	for i, r := range (Product{Checks: []string{"x"}}).rulesets() {
-		if i == 0 {
-			require.Empty(t, *r.Exceptions)
-			continue
-		}
-		require.True(t, strings.HasPrefix(r.Name, "tada: "))
+	for _, r := range (Product{Checks: []string{"x"}}).rulesets() {
 		require.Equal(t, []exception{{5, "RepositoryRole", "pull_request"}}, *r.Exceptions)
 	}
 }

@@ -83,9 +83,9 @@ type ruleset struct {
 
 const githubActions = 15368 // the number of the app, the same for everybody
 
-// rulesets are the rules of ADR-0016 and ADR-0025. GitHub applies all of them,
-// and an exception covers one whole ruleset. So what must also bind the owner is
-// in the first, which has no exceptions.
+// rulesets are the rules of ADR-0016 and ADR-0025. GitHub applies all of them.
+// The owner can complete a pull request against each, also when a check fails or
+// GitHub has no machine to run it. Nobody else can.
 func (p Product) rulesets() []ruleset {
 	checks := func(upToDate bool) rule {
 		var list []any
@@ -112,7 +112,7 @@ func (p Product) rulesets() []ruleset {
 		}
 	}
 	return []ruleset{
-		made("main", []exception{}, rule{Type: "deletion"}, rule{Type: "non_fast_forward"}, pull(0), checks(false)),
+		made("main", owner, rule{Type: "deletion"}, rule{Type: "non_fast_forward"}, pull(0), checks(false)),
 		made("tada: only people change main", owner, rule{Type: "update"}),
 		made("tada: pull requests", owner, rule{Type: "required_signatures"}, pull(1), checks(true)),
 	}

@@ -12,11 +12,11 @@ For tada (Think, Architect, Develop, Assure): the git hosts stop an agent that c
 
 ## The rules on GitHub
 
-GitHub applies every ruleset, and an exception covers a whole ruleset. So there are three:
+GitHub applies every ruleset. The owner can complete a pull request against all of them, but not push to `main`:
 
 | Ruleset | What it demands | Exception |
 | --- | --- | --- |
-| `main` | A pull request, the checks, no force push, no deletion | None, so the checks bind the owner too |
+| `main` | A pull request, the checks, no force push, no deletion | The owner, for pull requests: a check can fail because GitHub has no machine to run it |
 | `tada: only people change main` | Nobody updates `main`. This stops a merge by tada's app, also after an approval ([ADR-0025](../../docs/adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)) | The owner, for pull requests |
 | `tada: pull requests` | One approval, by a code owner and after the last push; signed commits; an up-to-date branch | The owner, for pull requests, because nobody can approve their own |
 
