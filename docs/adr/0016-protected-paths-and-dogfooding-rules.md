@@ -79,7 +79,7 @@ A ruleset on `main`, for each product repository:
 | Force push and deletion | Refused |
 | Exceptions (bypass) | Never tada's app. The owner, because nobody else can approve the owner's own pull requests: *for pull requests only* on market-radar, *always* on tada, where changes to `backlog/` go to `main` directly |
 
-**tada's GitHub App** has write access to contents and pull requests, and *not* to workflows or administration. Without the workflows permission, GitHub should also refuse every push that changes `.github/workflows`, on any branch. That still has to be shown with the real app. *Note 2026-12-21: [ADR-0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) proposes the app, and two more rules on `main`: only the owner updates it, because the right to push also allows a merge, and a branch must be up to date.*
+**tada's GitHub App** has write access to contents and pull requests, and *not* to workflows or administration. Without the workflows permission, GitHub should also refuse every push that changes `.github/workflows`, on any branch. That still has to be shown with the real app. *Note 2026-12-21: [ADR-0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) chooses the app, and adds two rules on `main`: only the owner updates it, because the right to push also allows a merge, and a branch must be up to date.*
 
 **The plan:** market-radar needs nothing new. For tada, **GitHub Pro** makes all of this possible on a private repository. The owner chose it with this decision; it must be active, with the ruleset, before the first run on tada.
 

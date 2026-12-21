@@ -1,6 +1,6 @@
 # ADR-0025: A small private GitHub App is tada's only credential for GitHub
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Deciders:** Martin Starch
 

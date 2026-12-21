@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T12:52:00Z'
+updated_date: '2026-12-21T13:07:00Z'
 labels:
   - phase-1
   - promotion
@@ -85,4 +85,6 @@ Limits:
 - After a rebase merge of several commits only the last one is recorded; see TASK-11 [Record merges and reverts].
 - integrations does not know the pauses of TASK-12.14 [Limits and stop switches] yet.
 - market-radar is public, so a promotion publishes the change.
+
+2026-12-21: the owner accepted ADR-0025, the private GitHub App, and not a personal token. Nothing has been tried at GitHub yet: make github-contract-test waits for the app. Until it passes on the test repository, the app is not installed on a product, and #1 and #6 stay open.
 <!-- SECTION:NOTES:END -->
