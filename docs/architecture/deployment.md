@@ -54,7 +54,7 @@ flowchart LR
   class agentgw,github planned
 ```
 
-**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is not on them yet: it needs a [GitHub App](../runbooks/github-app.md) first. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as proposed in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
+**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is not on them yet: it needs a [GitHub App](../runbooks/github-app.md) first. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
@@ -124,4 +124,4 @@ In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for th
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 
-Sources: [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0012](../adr/0012-mvp-infrastructure-cut-list-and-growth-path.md), [ADR-0013](../adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md), [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md) (proposed), plan section [14](../../plans/01-platform-plan-v3.md#14-infrastructure-mvp-cut-list-and-growth-path).
+Sources: [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0012](../adr/0012-mvp-infrastructure-cut-list-and-growth-path.md), [ADR-0013](../adr/0013-four-test-tiers-with-the-inner-loop-on-one-machine.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md), [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md), plan section [14](../../plans/01-platform-plan-v3.md#14-infrastructure-mvp-cut-list-and-growth-path).

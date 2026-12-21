@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:22:00Z'
+updated_date: '2026-12-21T18:52:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -32,14 +32,14 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 It is decided and recorded how the platform server runs tada's services
-- [ ] #2 Both servers, the private network and both firewalls are created from Terraform, and no secret is in its files or in user data
+- [x] #1 It is decided and recorded how the platform server runs tada's services
+- [x] #2 Both servers, the private network and both firewalls are created from Terraform, and no secret is in its files or in user data
 - [ ] #3 The proof of ADR-0005 passes on the servers themselves, also with the firewall of the sandbox server switched off, and the provider refuses real repositories until it has
-- [ ] #4 Nothing is reachable from the internet; people use a VPN
+- [x] #4 Nothing is reachable from the internet; people use a VPN
 - [ ] #5 Secrets are kept with SOPS, and changing each of them is described and was tried
-- [ ] #6 A backup of Postgres and Forgejo was restored on an empty server, and the time is recorded
-- [ ] #7 Metrics and logs of both servers are visible, and a full disk or a stopped service raises an alert
-- [ ] #8 An update of both servers was done by following a written procedure
+- [x] #6 A backup of Postgres and Forgejo was restored on an empty server, and the time is recorded
+- [x] #7 Metrics and logs of both servers are visible, and a full disk or a stopped service raises an alert
+- [x] #8 An update of both servers was done by following a written procedure
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -51,6 +51,17 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 4. Local tests in throwaway containers
 5. Order plan with prices, runbooks for secrets, restore and updates, diagrams
 6. Pull request; then the owner decides about the order. Nothing is ordered before that
+
+7. Criterion 3, planned 2026-12-21 and shown to the owner, who has not yet said to build it. docker-proxy on the sandbox server refuses every sandbox until the proof has passed for the current state of the server. It applies to all repositories on the pilot: tada cannot tell a real one, and a forgotten mark would open the gap. Only the pilot switches it on, by a setting of docker-proxy; compose, kind and the tests stay as they are.
+   a. internal/dockerproxy: refuse networks/create, and containers/create except the probe of the kernel, unless the record of the proof is there and fits. Listing and removing stay allowed. Read the record at each request.
+   b. deploy/pilot/proof.sh writes /etc/tada/proof already: the time, and sha256 of firewall.nft, daemon.json and images.env. Add the release of the kernel. Give docker-proxy the directories read-only, not single files, which would be stale after a replacement. images.env on that server is written with umask 077, so docker-proxy cannot read it yet; it holds no secret.
+   c. The record is deleted by pilot setup, by pilot deploy (for both servers), by common/metrics.sh when the sandbox server reaches the internet, and by proof.sh when it begins. A restart alone keeps it.
+   d. The worker asks at the start of a run and ends it at once with a clear message for a person, without tries: the server has not passed the proof since its last change, run pilot proof.
+   e. Tests: unit tests; in deploy/pilot/test/run.sh a sandbox is refused before the proof, allowed after it, and refused again after a changed firewall, a deployment and an open internet access.
+   f. set-up-pilot.md (the contract of the sandboxes then comes after the proof), update-pilot.md, deploy/pilot/README.md, threat model, deployment.md.
+   Not caught: changes by hand on the platform server or in its Cloud Firewall. The runbook keeps asking for the proof after those, and the data level none stays a second barrier.
+8. After the merge, with the owner's yes: update both servers by update-pilot.md, run the proof, and show on the real server that a sandbox is refused before it. Then tick criterion 3.
+9. Criterion 5, together with the owner: new values for github/client_secret, provider_keys/mistral, backup/s3_*, alerts/smtp_password and alerts/heartbeat_url. The owner makes them and puts them in with pilot edit secrets; then pilot secrets, and a test that the new one works and the old one is refused.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -141,4 +152,20 @@ Shown on the real servers:
 Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches]. api now needs object storage: own user with read access to artifacts/changes, own network, new secret minio/api, which the installation gets at its next update. integrations is left out on the pilot until there is a GitHub App. Still open here: update by the written procedure, alerts for a stopped service and a full disk on the real servers, changing each secret.
 
 2026-12-21, later: tada-sandbox was replaced too, by a CX43 (the owner chose it; 43 euros a month less). It had no data. Set-up and image took 156 s, the proof passed again (36 checks), no alert but the heartbeat. The market-radar trial was on the CPX42 and was not repeated, so its time on the CX43 is not known. Both servers cost about 25.50 euros a month now, without VAT and backup storage.
+
+2026-12-21, first update by docs/runbooks/update-pilot.md, after PR 50 was merged: 813a542 to 626cbb2, 10 minutes. Backup, Debian on both servers with a restart each, tada with migrations 9 and 10, internet access of tada-sandbox closed again, proof passed (36 checks), data as before, no alert but the heartbeat. Following it to the letter showed a gap: the new secret has to be brought with pilot secrets before deploy. deploy stopped with the message it should, the old version ran on, and pilot secrets finished the update. The runbook is corrected. Still open: alerts for a stopped service and a full disk on the real servers, and changing each secret.
+
+2026-12-21, alerts tried on tada-platform: Grafana stopped and the disk filled to 83 percent at 17:50:53 UTC. ServiceDown fired within 3 minutes and its mail went out within 3.5; DiskFillsUp fired within 6 and its mail within 6.5, neither with a failed delivery. Both cleared within a minute after the undo, and all 16 services run. The owner still has to confirm that the mails arrived. Still open: changing each secret.
+
+2026-12-21: the owner confirmed the mails of the alert test: both alerts were reported as resolved.
+
+2026-12-21, secrets changed on tada-platform by docs/runbooks/change-pilot-secrets.md, with a fresh backup first and no run active: the six database passwords in use, four keys of the object storage, the client secret of Dex, Grafana's password, both Forgejo tokens (old ones deleted), the key for run tokens, the CA with all certificates of Temporal, and the password of the backup (old key removed after a backup with the new one, all data read back). For each, the new value was accepted and the old one refused by the service itself. All services run, data as before. The runbook now says how to bring new certificates and that Temporal and its clients need a restart. Not tried yet: the SSH keys to tada-sandbox (setup needs its internet access for that; both keys were new on the same day through the restore), and the secrets that GitHub, Mistral, Hetzner, the mail provider and the heartbeat service give out.
+
+2026-12-21: both SSH keys from tada-platform to tada-sandbox changed; new ones accepted, old ones refused; the internet access of tada-sandbox was open for 70 seconds. The proof passed again (36 checks).
+
+Acceptance criteria, with evidence from the real servers: 1 ADR-0024, accepted by the owner with the merge of PR 50. 2 Terraform reports no difference, and the proof shows no secret in the user data. 4 No TCP port answers on either public address; only WireGuard's port is open. 6 Restored on an empty server in 3 minutes. 7 Metrics and logs of both servers arrive, and both alerts fired and were mailed. 8 Updated by the runbook. Open: 3, because the proof passed but tada itself does not refuse a real repository before it has; 5, because the secrets of GitHub, Mistral, Hetzner, the mail provider and the heartbeat service were not changed yet.
+
+Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) run 626cbb2, the proof passed last after the change of the SSH keys, and no alert is active but the heartbeat. Criteria 3 and 5 are open; plan steps 7 to 9 say how. Not confirmed: a login through GitHub since the client secret of Dex was changed. The private test repository tada-bot/restore-test stays in Forgejo for the next restore. The market-radar trial of this task is done and is not to be repeated. Each action that costs money, deletes something or opens access on the servers needs its own yes from the owner; no address of the servers and nothing of the private directory belongs in this repository. Do not connect a real repository before criterion 3 is met.
+
+2026-12-21: the owner tested the login through GitHub after the change of Dex's client secret.
 <!-- SECTION:NOTES:END -->
