@@ -1,0 +1,50 @@
+# Packages for sandboxes (ADR-0021). Only they reach it: see tada-sandboxes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: package-mirror
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: package-mirror}
+  template:
+    metadata:
+      labels: {app: package-mirror}
+      annotations: {tada/config-version: {{ .Values.packageMirror.configVersion | quote }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: package-mirror
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf, readOnly: true}
+            - {name: config, mountPath: /etc/nginx/go-hosts.conf, subPath: go-hosts.conf, readOnly: true}
+            - {name: cache, mountPath: /var/cache/nginx}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Values.packageMirror.configMap }}}
+        - name: cache
+          emptyDir: {sizeLimit: {{ .Values.packageMirror.cacheSize }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: package-mirror
+spec:
+  selector: {app: package-mirror}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

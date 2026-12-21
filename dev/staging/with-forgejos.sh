@@ -4,8 +4,8 @@
 # branch rules are the same. The local stack is not touched and does not have
 # to run.
 # Usage: dev/staging/with-forgejos.sh command...
-# Sets for the command: DATABASE_URL, STACK (the name of the compose project), and
-# what `make dev-seed` writes.
+# Sets for the command: what dev/schema/database-urls.sh exports, STACK (the name
+# of the compose project), and what `make dev-seed` writes.
 # STACK_FILE is one more compose file, and STACK_SERVICES are more services to start.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -43,6 +43,7 @@ set -a
 # shellcheck source=/dev/null
 source "$work/env"
 STACK=$project
-DATABASE_URL="postgres://tada:tada@$(stack port postgres 5432)/tada?sslmode=disable"
 set +a
+source dev/schema/database-urls.sh
+database_urls "$(stack port postgres 5432)"
 "$@"

@@ -46,10 +46,13 @@ func TestCredentialsEnd(t *testing.T) {
 	pool, err := pgxpool.New(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer pool.Close()
+	cleaner, err := pgxpool.New(t.Context(), env(t, "ADMIN_DATABASE_URL")) // a service cannot delete events
+	require.NoError(t, err)
+	defer cleaner.Close()
 	id := uuid.New() // of every row
 	exec := func(sql string) {
 		t.Helper()
-		_, err := pool.Exec(context.Background(), sql, id)
+		_, err := cleaner.Exec(context.Background(), sql, id)
 		require.NoError(t, err, sql)
 	}
 
@@ -109,7 +112,7 @@ func TestCredentialsEnd(t *testing.T) {
 func searchSandbox(t *testing.T, c runcreds.Credentials) {
 	network := os.Getenv("SANDBOX_NETWORK")
 	if network == "" {
-		t.Skip("no Docker sandboxes here") // the cluster follows with TASK-12.6
+		t.Skip("only with Docker: what is in a sandbox does not depend on the provider")
 	}
 	p, err := docker.New(t.Context(), docker.Config{
 		Namespace: fmt.Sprintf("e2e-credentials-%d", os.Getpid()), Runtime: "runc", Image: env(t, "SANDBOX_IMAGE"), Network: network,

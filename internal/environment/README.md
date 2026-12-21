@@ -32,7 +32,16 @@ How a snapshot is made:
 
 The ID of that image covers the toolchain, the dependencies, the specification, the commit and the agent. `Snapshot.SHA256()` is this hash, for `run_manifests.environment_sha256`. Every build gives a new one, also from the same commit.
 
-Remove the image to withdraw a snapshot; `run_manifests` shows which runs used it.
+### Where snapshots are
+
+| | Docker: `Images` | A cluster: `Registry` |
+| --- | --- | --- |
+| **Place** | The daemon that runs the sandboxes | A repository in an image registry |
+| **The newest** | The newest image with the label `tada.environment.latest` | The tag with the name of the specification |
+| **Hash** | The ID of the image | The digest in the registry, so another one for the same snapshot |
+| **Withdraw** | Remove the image | Move or remove the tag |
+
+`run_manifests` shows which runs used a snapshot. `make kind-snapshots` builds and pushes them for kind. **Nothing pushes them for a real cluster yet,** and `Registry` cannot log in, which a registry with private code needs.
 
 ## Use it
 

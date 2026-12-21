@@ -7,7 +7,7 @@ Local development environment (plan v3 section 15):
 - `affected/`: the tool behind `make check`, `make check-plan` and `make e2e-full`. `rules.go` says which files each slow check depends on; add a rule there with every new service, slow test or directory.
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
-- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
+- `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-snapshots`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
 - `live/`: development images that restart a Go service after an edit, with air in compose and with Tilt in kind; see [Hot reload](../docs/dev-setup.md#hot-reload) and [Live update in the cluster](../docs/dev-setup.md#live-update-in-the-cluster).
 - `sample/`: a small HTTP service that shows both.
 - `fixtures/`: small repositories with known bugs, flaky tests, conflicts and bad diffs; see [fixtures/README.md](fixtures/README.md).
@@ -16,7 +16,7 @@ Local development environment (plan v3 section 15):
 - `sandbox/`: the script behind `make sandbox-test`, which tests the Docker sandboxes, also over SSH; see [internal/sandbox](../internal/sandbox/README.md#tests).
 - `environment/`: starts a throwaway package mirror for `make environment` and `make environment-test`; see [internal/environment](../internal/environment/README.md).
 - `seed/`: the scripts behind `make dev-seed` and `make dev-seed-check`, which fill both Forgejos, and behind `make dev-protected-paths`; see [docs/dev-setup.md](../docs/dev-setup.md#seed-the-forgejos).
-- `schema/`: writes the diagram of the database for `make generate`, and tests the migrations for `make migrations-test`, both on a throwaway Postgres.
+- `schema/`: writes the diagram of the database for `make generate`, and tests the migrations and the rights of the roles for `make migrations-test`, both on a throwaway Postgres. `database-urls.sh` has the local address for each role.
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched.
 - `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `bind-tools.sh`: puts the pinned tools, such as `kubectl` and `helm`, on the `PATH` of one shell; run it with `source dev/bind-tools.sh`.

@@ -1,0 +1,39 @@
+# Nothing in and nothing out, not even DNS, for every pod here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ include "sandboxes.namespace" . }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- range $name, $port := .Values.services }}
+---
+# Only for sandboxes whose run asks for this service: the provider sets the label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "sandboxes.namespace" $ }}
+spec:
+  podSelector: {matchLabels: {service.tada.sandbox/{{ $name }}: "true"}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $.Release.Namespace }}}}
+          podSelector: {matchLabels: {app: {{ $name }}}}
+      ports: [{protocol: TCP, port: {{ $port }}}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-from-{{ include "sandboxes.namespace" $ }}
+spec:
+  podSelector: {matchLabels: {app: {{ $name }}}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ include "sandboxes.namespace" $ }}}}
+          podSelector: {matchLabels: {service.tada.sandbox/{{ $name }}: "true"}}
+      ports: [{protocol: TCP, port: {{ $port }}}]
+{{- end }}

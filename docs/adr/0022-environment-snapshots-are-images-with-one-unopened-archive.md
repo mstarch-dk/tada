@@ -39,6 +39,6 @@ Two things narrow the choice. Sandboxes have a read-only root, and writable dire
 
 ## Revisit trigger
 
-- A second sandbox server, or Kubernetes (TASK-12.6): then snapshots need a registry.
+- A second sandbox server, or Kubernetes: then snapshots need a registry. *Note 2026-12-20, TASK-12.6 [Sandbox provider for Kubernetes]: a worker in a cluster [reads them from one](../../internal/environment/README.md#where-snapshots-are). The pilot does not change.*
 - Unpacking takes more than 30 seconds, or memory limits the number of runs.
 - The disk of the sandbox server fills up.

@@ -28,7 +28,8 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 - **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
 - **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, and it counts as a try.
 - **A run has one trace.** Its id is the id of the run without hyphens ([tracing](../tracing/tracing.go)).
-- **In the cluster** a worker has no sandboxes before TASK-12.6 [Sandbox provider for Kubernetes]. There a run ends at once with a message for a person.
+- **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person.
+- **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
 
 ## Change the workflow
 

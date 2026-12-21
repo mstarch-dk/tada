@@ -187,7 +187,7 @@ func inDockerfile(file, content string) []reference {
 
 var (
 	templateImage = regexp.MustCompile(`(?:^|[\s{,-])\w*[iI]mage:\s*([^\s#{][^\s#,}]*|\{\{.*?\}\})`)
-	templateValue = regexp.MustCompile(`^\{\{-?\s*(\.Values\.[\w.]+|include "tada\.image" \.)\s*-?\}\}$`)
+	templateValue = regexp.MustCompile(`^\{\{-?\s*(\.Values\.[\w.]+|include "tada\.(image|workerImage)" \.)\s*-?\}\}$`)
 )
 
 // inTemplate finds images written into a chart's template. An image from the

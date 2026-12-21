@@ -15,7 +15,7 @@ template:
     containers:
       - name: databases
         image: {{ .Values.image }}
-        command: ["bash", "-c", {{ .Files.Get "files/databases.sh" | toJson }}]
+        command: ["bash", "-c", {{ printf "%s\n%s" (.Files.Get "files/databases.sh") (.Files.Get "files/roles.sh") | toJson }}]
         env:
           - name: DATABASES
             value: "{{ range .Values.databases }}{{ .name }}:{{ .owner }} {{ end }}"
@@ -25,6 +25,13 @@ template:
           - name: PGPASSWORD
             valueFrom:
               secretKeyRef: {name: {{ .Values.auth.secretName }}, key: {{ .Values.auth.user }}}
+          # For roles.sh.
+          - name: TADA_MIGRATOR_PASSWORD
+            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_migrator}}
+          - name: TADA_SERVICE_PASSWORD
+            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_service}}
+          - name: TADA_AUDIT_PASSWORD
+            valueFrom: {secretKeyRef: {name: {{ .Values.auth.secretName }}, key: tada_audit}}
         securityContext:
           allowPrivilegeEscalation: false
           capabilities: {drop: [ALL]}
@@ -36,7 +43,6 @@ template:
           secretName: {{ .Values.auth.secretName }}
           defaultMode: 0440
 {{- end }}
-{{- if .Values.databases }}
 {{- $spec := include "postgres.databasesJobSpec" . }}
 # A Job cannot be changed, so each version of it has its own name. Helm deletes
 # the previous one.
@@ -46,4 +52,3 @@ metadata:
   name: {{ .Chart.Name }}-databases-{{ $spec | sha256sum | trunc 8 }}
 spec:
   {{- $spec | nindent 2 }}
-{{- end }}

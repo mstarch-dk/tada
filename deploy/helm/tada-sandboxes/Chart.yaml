@@ -1,0 +1,4 @@
+apiVersion: v2
+name: tada-sandboxes
+description: The namespace where tada (Think, Architect, Develop, Assure) runs sandboxes, and what keeps them in
+version: 0.1.0

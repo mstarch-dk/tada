@@ -3,7 +3,10 @@
 
 devSecrets:
   postgres-credentials: # role: password
-    tada: tada
+    tada: tada # the administrator
+    tada_migrator: tada-migrator
+    tada_service: tada-service
+    tada_audit: tada-audit
     temporal: temporal
     forgejo: forgejo
     github_standin: github_standin
@@ -16,6 +19,9 @@ devSecrets:
   object-storage-model-gateway:
     user: model-gateway
     password: model-gateway-minio
+  object-storage-audit-copier:
+    user: audit-copier
+    password: audit-copier-minio
 
 environment: dev
 login: {auth: dev}
@@ -25,6 +31,14 @@ modelGateway:
 
 orchestratorWorker:
   cleanUpInterval: 2s
+  sandboxes:
+    namespace: tada-sandboxes
+    allowWithoutGVisor: true
+    # The registry of dev/kind/up.sh, which has another name for a pod than for a node.
+    snapshots: {registry: "http://tada-registry:5000", repository: "localhost:5001/tada-environment"}
+
+# Of the chart tada-sandboxes. There is no gVisor in kind (docs/dev-parity.md).
+handler: runc
 
 postgres:
   databases:

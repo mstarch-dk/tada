@@ -13,7 +13,8 @@ export FORGEJO_TOKEN FORGEJO_RUN_ADMIN_TOKEN FORGEJO_ADMIN_TOKEN
 export API_URL=${API_URL:-http://localhost:8080}
 export MODEL_GATEWAY_URL=${MODEL_GATEWAY_URL:-http://localhost:8081}
 export RUN_TOKEN_KEY=${RUN_TOKEN_KEY:-$PWD/dev/.run-token/private.pem}
-export DATABASE_URL=${DATABASE_URL:-postgres://tada:tada@localhost:5432/tada?sslmode=disable}
+source dev/schema/database-urls.sh
+database_urls "${POSTGRES:-localhost:5432}"
 export S3_ENDPOINT=${S3_ENDPOINT:-http://localhost:9000}
 # The administrator. The services have users of their own.
 export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-minio}
@@ -28,7 +29,8 @@ export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 
 export GRAFANA_URL=${GRAFANA_URL-http://localhost:3002} # the profile obs; empty for none
 
-# The sandboxes join this network. The cluster has none of them yet (TASK-12.6).
+# Docker sandboxes join this network. In kind it is empty, and e2e.sh there
+# gives the tests the Kubernetes API.
 export SANDBOX_NETWORK=${SANDBOX_NETWORK-tada_default}
 if [[ -n $SANDBOX_NETWORK ]]; then
   SANDBOX_IMAGE=$(docker build --quiet --file deploy/Dockerfile .)

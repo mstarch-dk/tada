@@ -1,0 +1,25 @@
+# Stand-ins for sandbox-test.sh: three permitted services, another one, and a
+# pod without egress policies on the node of the sandboxes. Each service prints
+# its name. The script fills in the names.
+apiVersion: v1
+kind: Pod
+metadata: {name: NAME, labels: {app: NAME, tada/test: sandbox}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: service
+      image: &image alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+      command: [nc, -lk, -p, "8080", -e, echo, NAME]
+    # A port of the same pod that nobody may use.
+    - name: other-port
+      image: *image
+      command: [nc, -lk, -p, "9090", -e, echo, other port]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: NAME}
+spec:
+  selector: {app: NAME}
+  ports: [{port: 8080}]

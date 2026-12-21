@@ -17,7 +17,10 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 ALLOWED='
 api:temporal:7233 api:postgres:5432
 orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000
+orchestrator-worker:registry:5000 orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
 model-gateway:postgres:5432 model-gateway:minio:9000 model-gateway:external:443
+package-mirror:external:443
+audit-copier:postgres:5432 audit-copier:minio:9000
 temporal:postgres:5432
 temporal-ui:temporal:7233
 temporal-namespace:temporal:7233
@@ -84,6 +87,7 @@ targets+="
 kubernetes-service:443=$(kubectl --namespace default get service kubernetes --output 'jsonpath={.spec.clusterIP}'):443
 kubernetes-api:6443=$control_plane:6443
 kubelet:10250=$node:10250
+registry:5000=$(registry_address):5000
 external:443=$EXTERNAL"
 
 # connect <namespace> <pod> : "target open|blocked|<error>" for each target.
@@ -132,7 +136,7 @@ wait
 
 expect 'a sandbox' '' "$(<"$answers/sandbox")"
 # Shows that the Kubernetes API and the internet do answer when nothing denies them.
-expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 external:443' "$(<"$answers/outsider")"
+expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 registry:5000 external:443' "$(<"$answers/outsider")"
 for client in $clients; do
   allowed=$(tr -s ' ' '\n' <<<"$ALLOWED" | sed -n "s/^$client://p" | tr '\n' ' ')
   expect "$client" "$allowed" "$(<"$answers/$client")"

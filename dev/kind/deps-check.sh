@@ -59,12 +59,12 @@ forgejo_health() { in_pod minio curl -fsS --max-time 10 "http://$1:3000/api/heal
 # The databases and their owners, as compose creates them.
 databases=$(
   {
-    echo 'tada tada' # from POSTGRES_DB and POSTGRES_USER
+    echo 'tada tada_migrator' # from POSTGRES_DB and roles.sh
     sed -nE 's/^CREATE DATABASE ([a-z_]+) OWNER ([a-z_]+);$/\1 \2/p' ../compose/init/postgres.sql
   } | sort
 )
 bucket_script=../../deploy/helm/tada-deps/charts/minio/files/buckets.sh # also mounted by compose
-expected_buckets=$(sed -nE 's#^[[:space:]]*local/([a-z-]+).*#\1#p' "$bucket_script" | sort)
+expected_buckets=$(sed -nE '/^mc mb/,/[^\\]$/s#.*local/([a-z-]+).*#\1#p' "$bucket_script" | sort -u)
 [ -n "$expected_buckets" ] || die "found no buckets in $bucket_script"
 
 check 'Postgres has the databases and owners of compose' "$databases" psql_as tada tada \
