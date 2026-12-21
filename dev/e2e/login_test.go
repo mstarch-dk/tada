@@ -65,6 +65,7 @@ func TestLogin(t *testing.T) {
 	api := exec.Command(filepath.Join(bin, "api"))
 	api.Env = []string{
 		"LISTEN=" + address, "DATABASE_URL=" + env(t, "DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
+		"S3_ENDPOINT=" + env(t, "S3_ENDPOINT"), "S3_ACCESS_KEY=api", "S3_SECRET_KEY=api-minio",
 		"AUTH=oidc", "OIDC_ISSUER=" + dex, "OIDC_URL=" + dex, "OIDC_CLIENT_ID=tada", "OIDC_CLIENT_SECRET=tada-dev", "FIRST_ADMIN=local:admin",
 	}
 	api.Stderr = t.Output()

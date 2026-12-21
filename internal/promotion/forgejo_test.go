@@ -501,9 +501,9 @@ func TestIncompleteEvidence(t *testing.T) {
 		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 		require.ErrorContains(t, err, why)
 	}
-	w.exec(t, `UPDATE gate_results SET outcome = 'error' WHERE tree_hash = $1 AND gate = 'tests'`, c.Tree)
+	w.exec(t, `UPDATE gate_results SET outcome = 'error' WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = 'tests'`, c.run)
 	refused("The gate tests has not passed")
-	w.exec(t, `UPDATE gate_results SET outcome = 'passed' WHERE tree_hash = $1`, c.Tree)
+	w.exec(t, `UPDATE gate_results SET outcome = 'passed' WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)
 	w.exec(t, `UPDATE artifacts SET type = 'change_cut' WHERE type = 'change' AND step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)
 	refused("cannot see all")
 	w.exec(t, `UPDATE artifacts SET type = 'other' WHERE type = 'change_cut' AND step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)

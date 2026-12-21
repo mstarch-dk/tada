@@ -83,7 +83,7 @@ func TestFlow(t *testing.T) {
 	// send it to the product. A rejection takes it out of staging.
 	text, err = tada("review", id)
 	require.NoError(t, err)
-	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing-tests", "A script or a recording did a part of this work"} {
+	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing_tests", "A script or a recording did a part of this work"} {
 		assert.Contains(t, text, part)
 	}
 	var tree string
