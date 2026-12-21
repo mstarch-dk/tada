@@ -112,8 +112,8 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/run_controls.sql",
-			"db/migrations/*_promotion.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/run_controls.sql",
+			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{
