@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T18:22:00Z'
+updated_date: '2026-12-21T18:49:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -51,6 +51,17 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 4. Local tests in throwaway containers
 5. Order plan with prices, runbooks for secrets, restore and updates, diagrams
 6. Pull request; then the owner decides about the order. Nothing is ordered before that
+
+7. Criterion 3, planned 2026-12-21 and shown to the owner, who has not yet said to build it. docker-proxy on the sandbox server refuses every sandbox until the proof has passed for the current state of the server. It applies to all repositories on the pilot: tada cannot tell a real one, and a forgotten mark would open the gap. Only the pilot switches it on, by a setting of docker-proxy; compose, kind and the tests stay as they are.
+   a. internal/dockerproxy: refuse networks/create, and containers/create except the probe of the kernel, unless the record of the proof is there and fits. Listing and removing stay allowed. Read the record at each request.
+   b. deploy/pilot/proof.sh writes /etc/tada/proof already: the time, and sha256 of firewall.nft, daemon.json and images.env. Add the release of the kernel. Give docker-proxy the directories read-only, not single files, which would be stale after a replacement. images.env on that server is written with umask 077, so docker-proxy cannot read it yet; it holds no secret.
+   c. The record is deleted by pilot setup, by pilot deploy (for both servers), by common/metrics.sh when the sandbox server reaches the internet, and by proof.sh when it begins. A restart alone keeps it.
+   d. The worker asks at the start of a run and ends it at once with a clear message for a person, without tries: the server has not passed the proof since its last change, run pilot proof.
+   e. Tests: unit tests; in deploy/pilot/test/run.sh a sandbox is refused before the proof, allowed after it, and refused again after a changed firewall, a deployment and an open internet access.
+   f. set-up-pilot.md (the contract of the sandboxes then comes after the proof), update-pilot.md, deploy/pilot/README.md, threat model, deployment.md.
+   Not caught: changes by hand on the platform server or in its Cloud Firewall. The runbook keeps asking for the proof after those, and the data level none stays a second barrier.
+8. After the merge, with the owner's yes: update both servers by update-pilot.md, run the proof, and show on the real server that a sandbox is refused before it. Then tick criterion 3.
+9. Criterion 5, together with the owner: new values for github/client_secret, provider_keys/mistral, backup/s3_*, alerts/smtp_password and alerts/heartbeat_url. The owner makes them and puts them in with pilot edit secrets; then pilot secrets, and a test that the new one works and the old one is refused.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -153,4 +164,6 @@ Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches
 2026-12-21: both SSH keys from tada-platform to tada-sandbox changed; new ones accepted, old ones refused; the internet access of tada-sandbox was open for 70 seconds. The proof passed again (36 checks).
 
 Acceptance criteria, with evidence from the real servers: 1 ADR-0024, accepted by the owner with the merge of PR 50. 2 Terraform reports no difference, and the proof shows no secret in the user data. 4 No TCP port answers on either public address; only WireGuard's port is open. 6 Restored on an empty server in 3 minutes. 7 Metrics and logs of both servers arrive, and both alerts fired and were mailed. 8 Updated by the runbook. Open: 3, because the proof passed but tada itself does not refuse a real repository before it has; 5, because the secrets of GitHub, Mistral, Hetzner, the mail provider and the heartbeat service were not changed yet.
+
+Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) run 626cbb2, the proof passed last after the change of the SSH keys, and no alert is active but the heartbeat. Criteria 3 and 5 are open; plan steps 7 to 9 say how. Not confirmed: a login through GitHub since the client secret of Dex was changed. The private test repository tada-bot/restore-test stays in Forgejo for the next restore. The market-radar trial of this task is done and is not to be repeated. Each action that costs money, deletes something or opens access on the servers needs its own yes from the owner; no address of the servers and nothing of the private directory belongs in this repository. Do not connect a real repository before criterion 3 is met.
 <!-- SECTION:NOTES:END -->
