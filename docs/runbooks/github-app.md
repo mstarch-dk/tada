@@ -2,7 +2,7 @@
 
 For tada (Think, Architect, Develop, Assure): how the owner gives `integrations` its credential for GitHub ([ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)), and takes it away again. Only a person can do this, because GitHub has no API for it.
 
-**Nobody has followed these steps yet.** They come from GitHub's documentation. Try them on a test repository first, and correct them here.
+Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test passed. Step 5, changing the key and revoking it have not been tried yet.
 
 ## 1. A test repository
 
@@ -35,7 +35,7 @@ If the owner's own pull requests must still be possible on a product, the owner 
 
 In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
 
-GitHub switches on one more setting by itself: *Require an additional approval for unattributed Copilot pull requests* (`require_extra_approval_for_unattributed_changes` in the API). Leave it on. [GitHub's documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (read 2026-12-21, public preview) describes it only for pull requests that **Copilot** opens without a person: they need one approval more. It says nothing about other apps, so one approval should be enough for tada. The test in step 4 has to confirm that.
+GitHub switches on one more setting by itself: *Require an additional approval for unattributed Copilot pull requests* (`require_extra_approval_for_unattributed_changes` in the API). Leave it on. [GitHub's documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (read 2026-12-21, public preview) describes it only for pull requests that **Copilot** opens without a person: they need one approval more. It says nothing about other apps. In the test, one approval was enough for tada's app; the test in step 4 fails if that changes.
 
 ## 3. The app
 
@@ -52,7 +52,7 @@ GitHub switches on one more setting by itself: *Require an additional approval f
    install -d -m 700 ~/.config/tada && install -m 600 <downloaded file>.pem ~/.config/tada/github-app-test.pem && rm <downloaded file>.pem
    ```
 
-7. *Install App → Install → Only select repositories*: the test repository, and nothing else. The address of the page that follows ends with the **installation number**.
+7. *Install App → Install → Only select repositories*: the test repository, and nothing else. The address of the page that follows ends with the **installation number**. A list of repositories that was opened earlier may not show a new one: search for its name.
 
 ## 4. Show that it can do nothing else
 
