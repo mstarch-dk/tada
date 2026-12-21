@@ -9,6 +9,7 @@
 package promotion
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -74,7 +75,12 @@ func TestGitHubContract(t *testing.T) {
 	change := with("contract/"+id.String(), "x")
 	require.NoError(t, clone.Replace(ctx, remote(branch), change.Hash))
 	t.Cleanup(func() {
-		if err := clone.Replace(t.Context(), remote(branch), ""); err != nil {
+		ctx := context.Background() // that of the test has ended
+		r, err := g.Remote(ctx, repository, branch)
+		if err == nil {
+			err = clone.Replace(ctx, r, "")
+		}
+		if err != nil {
 			t.Logf("delete %s by hand: %v", branch, err)
 		}
 	})
