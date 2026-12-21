@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T11:34:00Z'
+updated_date: '2026-12-21T11:57:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -118,4 +118,13 @@ Shown on the real servers:
 `tada-audit.service` failed once, while MinIO was being replaced, and passed afterwards.
 
 **Open, in this order:** login with GitHub by the owner; remove `sandbox_maintenance` and `apply`, so that the sandbox server has no internet (the alert SandboxServerOpen warns until then); `pilot proof`; the trials of step 7 of the runbook, with market-radar once; a restore on an empty server; a restart of both servers. No real repository before the proof has passed.
+
+## 2026-12-21, afternoon: the proof and the contract passed on the servers
+
+- The owner confirmed: the test mail arrived, the heartbeat is up, Grafana opens, and the login with GitHub gives the role admin.
+- `sandbox_maintenance` is removed and applied: the sandbox server has no internet.
+- **`pilot proof` passed** on the real server at 11:47 UTC, also with its firewall off: exactly three open ports on the platform server, nothing on its VPN and public address, no way to the internet, no secret in the user data. The result is in /etc/tada/proof there.
+- **The contract of the sandboxes passed** over SSH with gVisor, all five tests (TestContract in 224 s; create 2.7 s, a command 0.44 s from the owner's computer over the VPN). The closed server needs `SANDBOX_HOST_CLOSED=1`, which is new: a normal container there reaches neither the host nor the internet, and the test wanted both. Images must be brought there by digest; the server cannot download them.
+
+**Open:** the trial with market-radar, one run (waits for the owner's yes: it puts real code on the server); a restore on an empty server (costs money, ask first); a restart of both servers; alerts for a stopped service and a full disk; changing each secret; an update by the procedure. tada still does not refuse a real repository on a server without a passed proof.
 <!-- SECTION:NOTES:END -->
