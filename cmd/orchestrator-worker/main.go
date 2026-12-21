@@ -25,6 +25,7 @@ import (
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/runcreds"
 	"tada/internal/sandbox"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
@@ -38,10 +39,7 @@ func main() {
 
 func run() error {
 	if len(os.Args) > 1 {
-		if os.Args[1] != "stop-all-runs" {
-			return fmt.Errorf("unknown command %q", os.Args[1])
-		}
-		return stopAllRuns(os.Args[2:])
+		return console{getenv: os.Getenv, out: os.Stdout}.run(os.Args[1:])
 	}
 	// Without these the worker would start and every activity would fail.
 	env := map[string]string{}
@@ -75,12 +73,7 @@ func run() error {
 		return err
 	}
 
-	objects := s3.New(s3.Options{
-		BaseEndpoint: aws.String(env["S3_ENDPOINT"]),
-		Region:       "us-east-1", // MinIO's default; part of the signature
-		Credentials:  credentials.NewStaticCredentialsProvider(env["S3_ACCESS_KEY"], env["S3_SECRET_KEY"], ""),
-		UsePathStyle: true, // the bucket is not part of the host name
-	})
+	objects := newObjects(os.Getenv)
 
 	temporal, err := temporalclient.Dial(ctx)
 	if err != nil {
@@ -104,7 +97,17 @@ func run() error {
 	w.RegisterWorkflow(bugfix.BugFix)
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal)
+	go watch(ctx, pool, interval, log.Printf)
 	return w.Run(worker.InterruptCh())
+}
+
+func newObjects(getenv func(string) string) *s3.Client {
+	return s3.New(s3.Options{
+		BaseEndpoint: aws.String(getenv("S3_ENDPOINT")),
+		Region:       "us-east-1", // MinIO's default; part of the signature
+		Credentials:  credentials.NewStaticCredentialsProvider(getenv("S3_ACCESS_KEY"), getenv("S3_SECRET_KEY"), ""),
+		UsePathStyle: true, // the bucket is not part of the host name
+	})
 }
 
 // newGates is a variable only for a test, which does not want to wait for the
@@ -144,7 +147,7 @@ func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activi
 	flow.SandboxForgejo = address("forgejo")
 	flow.Images = place.snapshots
 	go func() {
-		for ; ; time.Sleep(cmp.Or(interval, time.Minute)) {
+		for ; ; time.Sleep(cmp.Or(interval, runcreds.SweepInterval)) {
 			removed, err := agentrun.Sweep(ctx, provider, store)
 			if len(removed) > 0 {
 				log.Printf("removed sandboxes that nobody needs: %v", removed)

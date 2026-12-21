@@ -21,16 +21,14 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/tracing"
 )
 
 // API implements tada.v1.RunService. internal/auth refuses people without the
 // right before it is called.
-type API struct {
-	Pool     *pgxpool.Pool
-	Temporal client.Client
-}
+type API struct{ Pool *pgxpool.Pool }
 
 func invalid(message string) error {
 	return connect.NewError(connect.CodeInvalidArgument, errors.New(message))
@@ -97,7 +95,8 @@ func hiddenIn(title, body string) *tadav1.HiddenText {
 	return &tadav1.HiddenText{Characters: int32(hidden.Count), CodePoints: hidden.Kinds} //nolint:gosec // below 70000
 }
 
-// StartRun implements tadav1connect.RunServiceHandler.
+// StartRun implements tadav1connect.RunServiceHandler. The run waits in the
+// database until the worker lets it begin: StartQueued.
 func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunRequest]) (*connect.Response[tadav1.StartRunResponse], error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
@@ -116,19 +115,14 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 		return nil, internal(err)
 	}
 	var hidden *tadav1.HiddenText
+	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		hidden, err = start(ctx, db.New(tx), caller.ID, item, run, settings)
 		return err
 	})
-	if err != nil {
-		return nil, internal(err)
-	}
-	ctx, end := tracing.Run(ctx, run, "api: start the run")
-	err = Begin(ctx, a.Temporal, run)
 	end(err)
 	if err != nil {
-		// The run is queued, and the worker begins it: StartQueued.
-		log.Printf("run %s waits for the worker: %v", run, err)
+		return nil, internal(err)
 	}
 	return connect.NewResponse(&tadav1.StartRunResponse{RunId: run.String(), HiddenText: hidden}), nil
 }
@@ -172,7 +166,7 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body,
-		CostLimitMicroeuro: costLimit, StartedBy: pgUUID(person), Settings: stored,
+		StartedBy: pgUUID(person), Settings: stored,
 	}); err != nil {
 		return nil, err
 	}
@@ -201,12 +195,23 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 	return err
 }
 
-// StartQueued begins the runs that api could not, until the context ends.
+// StartQueued begins the runs that wait, as soon as the limits and the pauses
+// allow it, until the context ends.
 func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client) {
-	for {
-		runs, err := db.New(pool).ListRunsToBegin(ctx)
+	for round := 0; ; round++ {
+		runs, err := runcontrol.Admit(ctx, pool)
+		if round%5 == 0 { // those that were admitted, but whose workflow did not start
+			missed, failed := db.New(pool).ListRunsToBegin(ctx)
+			err = errors.Join(err, failed)
+			for _, run := range missed {
+				runs = append(runs, run.Bytes)
+			}
+		}
 		for _, run := range runs {
-			err = errors.Join(err, Begin(ctx, temporal, run.Bytes))
+			traced, end := tracing.Run(ctx, run, "worker: begin the run")
+			failed := Begin(traced, temporal, run)
+			end(failed)
+			err = errors.Join(err, failed)
 		}
 		if err != nil && ctx.Err() == nil {
 			log.Printf("begin queued runs: %v", err)
@@ -214,7 +219,7 @@ func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(10 * time.Second):
+		case <-time.After(2 * time.Second):
 		}
 	}
 }

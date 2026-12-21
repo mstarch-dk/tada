@@ -42,6 +42,10 @@ var checks = []check{
 		paths: []string{"internal/auth/", "db/queries/auth.sql"},
 	},
 	{
+		name: "runcontrol-test", run: []string{"runcontrol-test"},
+		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql"},
+	},
+	{
 		name: "migrations-test", run: []string{"migrations-test"},
 		paths: []string{
 			"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/rights_test.go", "dev/schema/with-postgres.sh", "dev/schema/database-urls.sh",
@@ -137,7 +141,7 @@ var checks = []check{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		paths: []string{
 			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
-			"internal/stagingsync/sync.go", "db/queries/runs.sql",
+			"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
 		},
 	},
 	{

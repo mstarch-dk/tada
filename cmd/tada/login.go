@@ -98,6 +98,7 @@ func whoami(ctx context.Context, _ []string) error {
 	}
 	p := resp.Msg.Person
 	fmt.Printf("%s, with the roles: %s\n", p.Login, strings.Join(p.Roles, ", "))
+	tellPauses(ctx, tadav1connect.NewControlServiceClient(httpClient, url, session))
 	return nil
 }
 

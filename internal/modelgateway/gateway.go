@@ -63,7 +63,7 @@ func NewClient() *http.Client {
 type refusal struct {
 	status  int
 	message string
-	budget  bool // the run has no money left for the call
+	stop    string // for model_calls.stop_reason, such as StopBudget
 }
 
 func (r refusal) Error() string { return r.message }
@@ -275,8 +275,13 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	p.highest = route.Price.highest(p.body, req.MaxTokens)
 	if run.Spent+p.highest > run.Limit {
 		// Not 429, because clients try that again.
-		return p, call, refusal{status: http.StatusForbidden, budget: true, message: fmt.Sprintf(
+		return p, call, refusal{status: http.StatusForbidden, stop: StopBudget, message: fmt.Sprintf(
 			"the budget of the run does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)", run.Spent, p.highest, run.Limit)}
+	}
+	// An agent counts its own calls and ends in a good way. This is for one that
+	// does not, and leaves room for calls that it tried again.
+	if run.StepLimit > 0 && run.Calls >= run.StepLimit+run.StepLimit/4 {
+		return p, call, refusal{status: http.StatusForbidden, stop: StopSteps, message: fmt.Sprintf("the step has made %d calls, and the limit is %d", run.Calls, run.StepLimit)}
 	}
 	call.Highest = p.highest
 	return p, call, nil

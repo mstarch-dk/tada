@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +18,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/attribute"
@@ -33,6 +31,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
 	"tada/internal/stagingsync"
@@ -122,7 +121,7 @@ func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context
 }
 
 // sweep removes the sandboxes of steps that have ended. The worker does the same
-// every minute, so a problem here is not one of the run.
+// often, so a problem here is not one of the run.
 func (a *Activities) sweep(ctx context.Context) {
 	if a.Runner == nil {
 		return
@@ -401,21 +400,25 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
+		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
-		runner.Issuer = issuer{a.Keeper, settings, in.Run}
+		runner.Issuer = issuer{a.Keeper, settings, in.Run, limit + 10*time.Minute}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel,
 			Environment: agentrun.Environment{
-				Spec: snapshot.Sandbox(maxTime, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
+				Spec: snapshot.Sandbox(limit, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
 					return environment.Prepare(ctx, sandboxes, id, snapshot)
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
 			Context: instructions, Task: task(run.Title, run.Body, feedback),
-			MaxSteps: maxSteps, MaxTime: maxTime,
+			MaxSteps: int(run.StepLimit), MaxTime: limit, MaxQuiet: time.Duration(run.QuietSeconds) * time.Second, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)
+		if outcome.Reason != agentrun.Finished && outcome.Patch != "" {
+			outcome.Detail += "; what it changed is kept: `orchestrator-worker patch " + in.Run.String() + "` shows it"
+		}
 		return err
 	})
 	return outcome, err
@@ -426,11 +429,12 @@ type issuer struct {
 	keeper   *runcreds.Keeper
 	settings Settings
 	run      uuid.UUID
+	lifetime time.Duration
 }
 
 // Credentials implements agentrun.Issuer.
 func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Credentials, error) {
-	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), maxTime+10*time.Minute)
+	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), i.lifetime)
 	return agentrun.Credentials{ModelToken: c.ModelToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
 }
 
@@ -650,24 +654,12 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 // credentials, and no work item that waits for it.
 func (a *Activities) End(ctx context.Context, e Ending) error {
 	activity.RecordHeartbeat(ctx)
-	if err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		q := db.New(tx)
-		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(e.Run), Status: e.Status, EndReason: pgText(shorten(modelgateway.Redact(e.Reason, nil), 2000))})
-		if err != nil {
-			return err
-		}
-		if count > 0 {
-			about, err := json.Marshal(map[string]string{"reason": shorten(modelgateway.Redact(e.Reason, nil), 1000)})
-			if err != nil {
-				return err
-			}
-			if err := q.WriteEvent(ctx, db.WriteEventParams{Type: "run." + e.Status, Service: "orchestrator-worker", RunID: pgUUID(e.Run), Data: about}); err != nil {
-				return err
-			}
-		}
-		return errors.Join(q.EndStepsOfRun(ctx, pgUUID(e.Run)), q.ReleaseWorkItem(ctx, pgUUID(e.Run)))
-	}); err != nil {
+	paused, err := runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(modelgateway.Redact(e.Reason, nil), 2000))
+	if err != nil {
 		return err
+	}
+	if paused != "" {
+		log.Printf("PAUSED %s", paused)
 	}
 	activity.RecordHeartbeat(ctx)
 	a.sweep(ctx)

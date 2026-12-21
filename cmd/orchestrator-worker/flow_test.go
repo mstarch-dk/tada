@@ -9,6 +9,8 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -40,7 +42,10 @@ import (
 	"tada/internal/bugfix"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
+	"tada/internal/modelgateway"
+	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
+	"tada/internal/runtoken"
 	"tada/internal/sandbox"
 	"tada/internal/stagingsync"
 	"tada/internal/temporalclient"
@@ -115,6 +120,9 @@ type world struct {
 	login    func(user string) connect.ClientOption
 	url      string
 	env      []string
+	control  tadav1connect.ControlServiceClient
+	server   *httptest.Server
+	kill     func() // the worker, which does not start again
 }
 
 func newWorld(t *testing.T) *world {
@@ -139,11 +147,13 @@ func newWorld(t *testing.T) *world {
 	options := connect.WithInterceptors(sessions.Check())
 	mux := http.NewServeMux()
 	mux.Handle(method.Handler(sessions, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool, Temporal: w.temporal}, options))
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-	w.url = server.URL
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool}, options))
+	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: w.pool}, options))
+	w.server = httptest.NewServer(mux)
+	t.Cleanup(w.server.Close)
+	w.url = w.server.URL
 	w.runs = w.as(t, "operator")
+	w.control = tadav1connect.NewControlServiceClient(http.DefaultClient, w.url, w.session(t, "operator"))
 
 	key := filepath.Join(t.TempDir(), "private.pem")
 	out, err := exec.Command("openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072", "-out", key).CombinedOutput()
@@ -165,14 +175,19 @@ func newWorld(t *testing.T) *world {
 // as returns the client of a person with this role.
 func (w *world) as(t *testing.T, user string) tadav1connect.RunServiceClient {
 	t.Helper()
+	return tadav1connect.NewRunServiceClient(http.DefaultClient, w.url, w.session(t, user))
+}
+
+func (w *world) session(t *testing.T, user string) connect.ClientOption {
+	t.Helper()
 	answer, err := tadav1connect.NewDevLoginServiceClient(http.DefaultClient, w.url).DevLogin(t.Context(), connect.NewRequest(&tadav1.DevLoginRequest{User: user}))
 	require.NoError(t, err)
-	return tadav1connect.NewRunServiceClient(http.DefaultClient, w.url, connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set("Authorization", "Bearer "+answer.Msg.SessionToken)
 			return next(ctx, req)
 		}
-	})))
+	}))
 }
 
 // worker runs until the test ends. One that was killed starts again, as in
@@ -182,6 +197,7 @@ func (w *world) worker(t *testing.T, env ...string) (restarts func() int) {
 	ctx, stop := context.WithCancel(context.Background())
 	var out bytes.Buffer
 	var count atomic.Int32
+	var killed atomic.Bool
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -189,7 +205,12 @@ func (w *world) worker(t *testing.T, env ...string) (restarts func() int) {
 			cmd := exec.CommandContext(ctx, os.Args[0])
 			cmd.Env = append(append([]string{}, w.env...), env...)
 			cmd.Stdout, cmd.Stderr = &out, &out
-			cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+			cmd.Cancel = func() error {
+				if killed.Load() {
+					return cmd.Process.Kill()
+				}
+				return cmd.Process.Signal(syscall.SIGTERM)
+			}
 			cmd.WaitDelay = 20 * time.Second
 			err := cmd.Run()
 			if ctx.Err() == nil {
@@ -199,6 +220,11 @@ func (w *world) worker(t *testing.T, env ...string) (restarts func() int) {
 			}
 		}
 	}()
+	w.kill = func() {
+		killed.Store(true)
+		stop()
+		<-done
+	}
 	t.Cleanup(func() {
 		stop()
 		<-done
@@ -331,6 +357,12 @@ func (w *world) count(t *testing.T, query string, args ...any) (n int) {
 	return n
 }
 
+func (w *world) text(t *testing.T, query string, args ...any) (text string) {
+	t.Helper()
+	require.NoError(t, w.pool.QueryRow(t.Context(), query, args...).Scan(&text))
+	return text
+}
+
 func names(state *tadav1.GetRunResponse) (names []string) {
 	for _, step := range state.Steps {
 		names = append(names, fmt.Sprintf("%s %d %s", step.Name, step.Attempt, step.Status))
@@ -364,6 +396,14 @@ func (w *world) syncer(t *testing.T) *stagingsync.Syncer {
 // closed their pull requests.
 func (w *world) reset(t *testing.T) {
 	t.Helper()
+	// And the limits and pauses.
+	for _, sql := range []string{
+		"UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now()",
+		"UPDATE run_controls SET paused_at = NULL, paused_reason = NULL, try_seconds = DEFAULT, quiet_seconds = DEFAULT",
+	} {
+		_, err := w.pool.Exec(t.Context(), sql)
+		require.NoError(t, err)
+	}
 	_, err := w.syncer(t).Sync(t.Context(), func(context.Context, string) (stagingsync.Promotion, error) {
 		return stagingsync.Promotion{State: stagingsync.Closed}, nil
 	})
@@ -495,28 +535,171 @@ func TestGates(t *testing.T) {
 	assert.GreaterOrEqual(t, w.count(t, "SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.gate = 'secrets' AND g.outcome <> 'passed'", run), 1)
 }
 
-// TestStop: the command for emergencies ends a run with a working agent, and the
-// sandbox with it.
-func TestStop(t *testing.T) {
-	w := newWorld(t)
-	w.reset(t)
-	w.worker(t, "TEST_GATES=quick")
-	run := w.start(t, "slow", issue)
-	state := w.until(t, run, "the agent", func(r *tadav1.GetRunResponse) bool { return len(r.Steps) == 2 })
-	step := state.Steps[1].Id
+// slow starts a run and waits until its agent works.
+func (w *world) slow(t *testing.T) (run uuid.UUID, step string) {
+	t.Helper()
+	run = w.start(t, "slow", issue)
+	step = w.until(t, run, "the agent", func(r *tadav1.GetRunResponse) bool { return len(r.Steps) == 2 }).Steps[1].Id
 	require.Eventually(t, func() bool {
 		return w.count(t, "SELECT count(*) FROM agent_events WHERE step_id = $1 AND data->>'text' = 'sleep 600'", step) == 1
 	}, 2*time.Minute, 300*time.Millisecond)
+	return run, step
+}
 
-	t.Setenv("DATABASE_URL", os.Getenv("DATABASE_URL"))
-	require.NoError(t, stopAllRuns([]string{"test"}))
-	stopped := time.Now()
-	state = w.end(t, run)
-	assert.Less(t, time.Since(stopped), 45*time.Second)
-	assert.Equal(t, "stopped", state.Status)
-	assert.Equal(t, "stopped on the server: test", state.EndReason)
-	assert.Equal(t, "needs_person", state.WorkItemState)
-	assert.Empty(t, w.own(t, run))
+// console runs a command on the server.
+func (w *world) console(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	var out bytes.Buffer
+	err := console{getenv: w.getenv, out: &out}.run(args)
+	t.Logf("orchestrator-worker %s:\n%s", strings.Join(args, " "), out.String())
+	return out.String(), err
+}
+
+func (w *world) getenv(name string) (value string) {
+	for _, line := range w.env { // the last one counts
+		if v, ok := strings.CutPrefix(line, name+"="); ok {
+			value = v
+		}
+	}
+	return value
+}
+
+// model asks model-gateway as the agent would, and returns the refusal.
+func (w *world) model(t *testing.T, run uuid.UUID, step string) string {
+	t.Helper()
+	key, err := runtoken.ReadSigningKey(w.getenv("RUN_TOKEN_SIGNING_KEY"))
+	require.NoError(t, err)
+	public, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	require.NoError(t, err)
+	keys := filepath.Join(t.TempDir(), "public.pem")
+	require.NoError(t, os.WriteFile(keys, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public}), 0o600))
+	token, err := runtoken.Sign(key, runtoken.ModelGateway, time.Minute, runtoken.Claims{
+		RunID: run, StepID: uuid.MustParse(step), Models: []string{"claude-sonnet-5-5"}, Mode: runtoken.Fake, Script: "none",
+	})
+	require.NoError(t, err)
+	gateway := &modelgateway.Gateway{Store: modelgateway.Postgres{Pool: w.pool}, RunTokens: keys, Modes: []string{runtoken.Fake}, Scripts: t.TempDir()}
+	req := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(
+		`{"model":"claude-sonnet-5-5","max_tokens":100,"messages":[{"role":"user","content":"Hello"}]}`))
+	req.Header.Set("X-Api-Key", token)
+	answer := httptest.NewRecorder()
+	gateway.ServeHTTP(answer, req)
+	return answer.Body.String()
+}
+
+// TestStop tries each stop with an agent that works: with the client, and on
+// the server when neither api nor the worker is there. Within 30 seconds nothing
+// of the run may be left that can do or cost something.
+func TestStop(t *testing.T) {
+	const notActive = "the run is not active"
+	for _, target := range []string{"run", "repository", "everything"} {
+		for _, down := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, api and worker down: %t", target, down), func(t *testing.T) {
+				w := newWorld(t)
+				w.reset(t)
+				w.worker(t, "TEST_GATES=quick")
+				run, step := w.slow(t)
+				require.NotContains(t, w.model(t, run, step), notActive)
+				require.NotEmpty(t, w.left(t, run, step))
+				if down {
+					w.kill()
+					w.server.Close()
+				}
+
+				began, why := time.Now(), "stopped by dev-operator: a test"
+				if down {
+					args := map[string][]string{"run": {"run", run.String()}, "repository": {"repository", repository}, "everything": {"all"}}[target]
+					out, err := w.console(t, append(append([]string{"stop"}, args...), "a test")...)
+					require.NoError(t, err)
+					assert.Contains(t, out, run.String())
+					why = "stopped on the server: a test"
+				} else {
+					req := map[string]*tadav1.StopRequest{
+						"run":        {Target: &tadav1.StopRequest_RunId{RunId: run.String()}},
+						"repository": {Target: &tadav1.StopRequest_Repository{Repository: repository}},
+						"everything": {Target: &tadav1.StopRequest_Everything{Everything: &tadav1.Everything{}}},
+					}[target]
+					req.Reason = "a test"
+					answer, err := w.control.Stop(t.Context(), connect.NewRequest(req))
+					require.NoError(t, err)
+					assert.Equal(t, []string{run.String()}, answer.Msg.RunIds)
+				}
+				assert.Contains(t, w.model(t, run, step), notActive)
+				t.Logf("no model answers after %s", time.Since(began))
+				for left := w.left(t, run, step); len(left) > 0; left = w.left(t, run, step) {
+					require.Less(t, time.Since(began), 30*time.Second, "%v", left)
+					time.Sleep(200 * time.Millisecond)
+				}
+				t.Logf("STOPPED %s: nothing is left after %s", t.Name(), time.Since(began))
+				assert.Less(t, time.Since(began), 30*time.Second)
+				assert.Equal(t, why, w.text(t, "SELECT end_reason FROM runs WHERE id = $1", run))
+				assert.Equal(t, "needs_person", w.text(t, "SELECT w.state FROM work_items w JOIN runs r ON r.work_item_id = w.id WHERE r.id = $1", run))
+				if down {
+					return
+				}
+
+				// The workflow ends too. After a stop of more than one run, the next waits.
+				state := w.end(t, run)
+				assert.Equal(t, "stopped", state.Status)
+				assert.Empty(t, w.own(t, run))
+				if target == "run" {
+					return
+				}
+				next := w.start(t, "fix", issue)
+				time.Sleep(5 * time.Second)
+				assert.Equal(t, "queued", w.get(t, next).Status)
+				status, err := w.control.GetStatus(t.Context(), connect.NewRequest(&tadav1.GetStatusRequest{}))
+				require.NoError(t, err)
+				require.Len(t, status.Msg.Waiting, 1)
+				assert.Contains(t, status.Msg.Waiting[0].Reason, "paused: "+why)
+				_, err = w.console(t, map[string][]string{"repository": {"resume", "repository", repository, "a test"}, "everything": {"resume", "all", "a test"}}[target]...)
+				require.NoError(t, err)
+				w.delivered(t, next)
+			})
+		}
+	}
+}
+
+// left is what a run has that could still do something.
+func (w *world) left(t *testing.T, run uuid.UUID, step string) (left []string) {
+	t.Helper()
+	out, err := exec.Command("docker", "ps", "--all", "--format", "{{.Names}}", "--filter", "name="+step).CombinedOutput()
+	require.NoError(t, err)
+	left = strings.Fields(string(out))
+	var users []struct {
+		Login    string `json:"login"`
+		IsActive bool   `json:"active"`
+		Prohibit bool   `json:"prohibit_login"`
+	}
+	w.forgejo(t, "/admin/users?limit=50", &users)
+	for _, user := range users {
+		if strings.Contains(user.Login, strings.ReplaceAll(run.String(), "-", "")) && !user.Prohibit && user.IsActive {
+			left = append(left, user.Login)
+		}
+	}
+	return left
+}
+
+// TestLimitsOnTime: what an agent has changed until its limit stays available,
+// and a person gets the work item with the reason.
+func TestLimitsOnTime(t *testing.T) {
+	w := newWorld(t)
+	w.worker(t, "TEST_GATES=quick")
+	for limit, reason := range map[string]string{
+		"try_seconds = 25":   "the time limit of 25s for one try",
+		"quiet_seconds = 15": "no progress for 15s",
+	} {
+		w.reset(t)
+		_, err := w.pool.Exec(t.Context(), "UPDATE run_controls SET "+limit)
+		require.NoError(t, err)
+		run := w.start(t, "slow", issue)
+		state := w.end(t, run)
+		assert.Equal(t, "failed", state.Status)
+		assert.Equal(t, "needs_person", state.WorkItemState)
+		assert.Equal(t, "the agent did not finish (over_limit): "+reason+"; what it changed is kept: `orchestrator-worker patch "+run.String()+"` shows it", state.EndReason)
+		patch, err := w.console(t, "patch", run.String())
+		require.NoError(t, err)
+		assert.Contains(t, patch, "+	return (total + size - 1) / size")
+	}
 }
 
 // TestTwoRunsAtOnce: the second one to arrive is judged again, together with the

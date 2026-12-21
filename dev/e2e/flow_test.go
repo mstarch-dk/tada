@@ -153,6 +153,9 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 // closed the pull requests.
 func takeBack(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
+	// Earlier failures can have paused the repository.
+	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
+	require.NoError(t, err)
 	remote := func(branch string) stagingsync.Remote {
 		return stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: branch, User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
 	}

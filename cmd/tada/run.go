@@ -67,7 +67,7 @@ func startRun(ctx context.Context, args []string) error {
 	if *detach {
 		return nil
 	}
-	return follow(ctx, runs, started.Msg.RunId)
+	return follow(ctx, runs, tadav1connect.NewControlServiceClient(client, address, option), started.Msg.RunId)
 }
 
 func readItem(file string) (title, body string, err error) {
@@ -89,8 +89,8 @@ func readItem(file string) (title, body string, err error) {
 }
 
 // follow prints each change of a step, and the end.
-func follow(ctx context.Context, runs tadav1connect.RunServiceClient, id string) error {
-	seen, failures := map[string]string{}, 0
+func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, id string) error {
+	seen, failures, waits, begun := map[string]string{}, 0, "", time.Now()
 	for {
 		answer, err := runs.GetRun(ctx, connect.NewRequest(&tadav1.GetRunRequest{RunId: id}))
 		if err != nil {
@@ -112,6 +112,14 @@ func follow(ctx context.Context, runs tadav1connect.RunServiceClient, id string)
 				fmt.Println(line)
 			}
 			switch run.Status {
+			case "queued":
+				if time.Since(begun) < 3*time.Second {
+					break // most runs begin at once
+				}
+				if reason := waitsFor(ctx, control, id); reason != "" && reason != waits {
+					waits = reason
+					fmt.Printf("%s  the run waits: %s\n", time.Now().Format(time.TimeOnly), visible(reason))
+				}
 			case "succeeded":
 				fmt.Printf("in staging: commit %s, tree %s, for %.4f EUR\n", run.StagingCommit, run.StagingTree, float64(run.CostMicroeuro)/1e6)
 				return nil

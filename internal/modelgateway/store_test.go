@@ -122,17 +122,19 @@ func TestPostgresFlow(t *testing.T) {
 	exec(`UPDATE repositories SET data_level = 'standard' WHERE id = $1`)
 	exec(`UPDATE runs SET cost_limit_microeuro = 3924 WHERE id = $1`)
 	refused("budget", ask(run, step, body))
-	exec(`UPDATE runs SET cost_limit_microeuro = 20000, status = 'stopped', ended_at = now() WHERE id = $1`)
+	exec(`UPDATE runs SET cost_limit_microeuro = 20000, step_limit = 1 WHERE id = $1`)
+	refused("steps", ask(run, step, body))
+	exec(`UPDATE runs SET step_limit = 100, status = 'stopped', ended_at = now() WHERE id = $1`)
 	refused("run that has ended", ask(run, step, body))
 
-	var calls, free, budget int
+	var calls, free, budget, steps int
 	if err := pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE c.status = 'refused' AND c.cost_microeuro = 0 AND c.error <> ''),
-			count(*) FILTER (WHERE c.stop_reason = 'over_budget')
-		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget); err != nil {
+			count(*) FILTER (WHERE c.stop_reason = 'over_budget'), count(*) FILTER (WHERE c.stop_reason = 'over_steps')
+		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget, &steps); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 6 || free != 5 || budget != 1 { // an unknown step cannot have a call
-		t.Errorf("%d calls, %d of them refused, %d for the budget", calls, free, budget)
+	if calls != 7 || free != 6 || budget != 1 || steps != 1 { // an unknown step cannot have a call
+		t.Errorf("%d calls, %d of them refused, %d for the budget, %d for the steps", calls, free, budget, steps)
 	}
 
 	pool.Close()
