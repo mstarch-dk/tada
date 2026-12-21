@@ -12,6 +12,14 @@ service RunService {
   // it. Later changes to the work item do not reach the run.
   rpc StartRun(StartRunRequest) returns (StartRunResponse) {}
   rpc GetRun(GetRunRequest) returns (GetRunResponse) {}
+  // SendMessage gives the agent that works in the run a message. The agent
+  // reads it before its next step. Whoever sends one has steered the run, and
+  // may not approve it while somebody else could (ADR-0019).
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse) {}
+  // InterruptRun tells the agent that works in the run to stop. What it has
+  // changed is kept, and a person gets the work item. StopRequest ends the run
+  // at once instead.
+  rpc InterruptRun(InterruptRunRequest) returns (InterruptRunResponse) {}
 }
 
 message CreateWorkItemRequest {
@@ -77,6 +85,8 @@ message GetRunResponse {
   string staging_commit = 9;
   string staging_tree = 10;
   int64 cost_microeuro = 11;
+  // The agents and the gates of the run are in its steps.
+  bool transcript_deleted = 12;
 }
 
 message Step {
@@ -87,4 +97,57 @@ message Step {
   string end_reason = 5;
   google.protobuf.Timestamp started_at = 6;
   google.protobuf.Timestamp ended_at = 7;
+  // Of the model calls of this step.
+  int64 cost_microeuro = 8;
+  // Only for a step with an agent.
+  Agent agent = 9;
+  // What the gates of this step found.
+  repeated StepGate gates = 10;
+}
+
+// Agent is how far the agent of a step is, and how it ended.
+message Agent {
+  // That were stored. tada transcript shows them.
+  int64 events = 1;
+  // finished, interrupted, over_limit, failed, sandbox_limit or sandbox_lost;
+  // empty while it works.
+  string reason = 2;
+  string detail = 3;
+  // Where its change is in object storage, or empty.
+  string patch_key = 4;
+  bool interrupt_requested = 5;
+  int32 messages = 6;
+  // That it has not got, and does not get after its end.
+  int32 undelivered_messages = 7;
+}
+
+message StepGate {
+  string gate = 1;
+  string tree_hash = 2;
+  string outcome = 3;
+  string summary = 4;
+  repeated string not_checked = 5;
+  // Where the evidence is in object storage, or empty.
+  string evidence_key = 6;
+}
+
+message SendMessageRequest {
+  string run_id = 1;
+  // At most 64 KB.
+  string text = 2;
+}
+
+message SendMessageResponse {
+  // The step whose agent gets it.
+  string step_id = 1;
+  HiddenText hidden_text = 2;
+}
+
+message InterruptRunRequest {
+  string run_id = 1;
+  string reason = 2;
+}
+
+message InterruptRunResponse {
+  string step_id = 1;
 }

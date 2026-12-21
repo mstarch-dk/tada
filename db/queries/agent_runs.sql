@@ -54,3 +54,9 @@ SELECT status, stop_reason FROM model_calls
 WHERE step_id = $1 AND status <> 'pending'
 ORDER BY started_at DESC, id DESC
 LIMIT 1;
+
+-- name: ListUndeliveredMessages :many
+SELECT id, text FROM run_messages WHERE step_id = $1 AND delivered_at IS NULL ORDER BY created_at, id;
+
+-- name: SetMessageDelivered :exec
+UPDATE run_messages SET delivered_at = coalesce(delivered_at, now()) WHERE id = $1;

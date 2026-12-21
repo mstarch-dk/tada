@@ -9,6 +9,7 @@ You need the role operator, and to resume the role admin.
 | Command | What it does |
 | --- | --- |
 | `tada status` | Shows what is paused and why, which runs work, and why others wait |
+| `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
 | `tada stop run <run id> "why"` | Ends one run |
 | `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait |
 | `tada stop all "why"` | Ends every run, and pauses everything |

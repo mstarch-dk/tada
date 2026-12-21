@@ -305,6 +305,23 @@ func (j *job) status(t *testing.T) string {
 	return status
 }
 
+// leave stores a message for the agent, as api does.
+func (j *job) leave(t *testing.T, text string) {
+	t.Helper()
+	_, err := j.pool.Exec(t.Context(), `WITH person AS (
+			INSERT INTO people (issuer, subject, login) VALUES ('test', 'steers', 'steers')
+			ON CONFLICT (issuer, subject) DO UPDATE SET login = excluded.login RETURNING id)
+		INSERT INTO run_messages (step_id, person_id, text) SELECT $1, id, $2 FROM person`, j.attempt.Step, text)
+	require.NoError(t, err)
+}
+
+func (j *job) undelivered(t *testing.T) int {
+	t.Helper()
+	var count int
+	require.NoError(t, j.pool.QueryRow(t.Context(), "SELECT count(*) FROM run_messages WHERE step_id = $1 AND delivered_at IS NULL", j.attempt.Step).Scan(&count))
+	return count
+}
+
 // events in the database, each as type and text.
 func (j *job) events(t *testing.T) []string {
 	t.Helper()
@@ -422,9 +439,10 @@ func (c *contract) testWork(t *testing.T, start starter) {
 func (c *contract) testSteer(t *testing.T, start starter) {
 	j := start(t, "steered")
 	j.waitForEvent(t, "tool_call", "until [ -e /tmp/go ]")
-	require.NoError(t, j.runner.Message(t.Context(), j.attempt.Step, "Look at the last page."))
+	j.leave(t, "Look at the last page.")
 	j.exec(t, "touch /tmp/go")
 	j.waitForEvent(t, "message", "Look at the last page.")
+	assert.Equal(t, 0, j.undelivered(t), "the message is marked as delivered")
 	j.waitForEvent(t, "tool_call", "sleep 600")
 	started := time.Now()
 	require.NoError(t, j.runner.Interrupt(t.Context(), j.attempt.Step))
@@ -434,7 +452,11 @@ func (c *contract) testSteer(t *testing.T, start starter) {
 	assert.Equal(t, "stopped", j.status(t))
 	assert.Less(t, time.Since(started), time.Minute)
 	assert.NotContains(t, strings.Join(j.events(t), "\n"), "Nobody stopped me")
-	assert.ErrorIs(t, j.runner.Message(t.Context(), j.attempt.Step, "Hello?"), agentrun.ErrNotRunning)
+	j.leave(t, "Hello?")
+	again, err := j.runner.Run(t.Context(), j.attempt)
+	require.NoError(t, err)
+	assert.Equal(t, outcome, again)
+	assert.Equal(t, 1, j.undelivered(t), "an agent that has ended gets no message")
 	assert.ErrorIs(t, j.runner.Interrupt(t.Context(), j.attempt.Step), agentrun.ErrNotRunning)
 }
 

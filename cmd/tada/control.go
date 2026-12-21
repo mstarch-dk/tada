@@ -33,21 +33,21 @@ func status(ctx context.Context, _ []string) error {
 	}
 	s := answer.Msg
 	for _, p := range s.Pauses {
-		fmt.Println(paused(p))
+		printLine(paused(p))
 	}
 	for _, r := range s.Active {
-		fmt.Printf("active   %s  %s, since %s\n", r.RunId, r.Repository, r.Since.AsTime().Local().Format(time.DateTime))
+		printf("active   %s  %s, since %s\n", r.RunId, oneLine(r.Repository), r.Since.AsTime().Local().Format(time.DateTime))
 	}
 	for _, r := range s.Waiting {
-		fmt.Printf("waiting  %s  %s: %s\n", r.RunId, r.Repository, visible(r.Reason))
+		printf("waiting  %s  %s: %s\n", r.RunId, oneLine(r.Repository), oneLine(r.Reason))
 	}
-	fmt.Printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
+	printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
 		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
 	return nil
 }
 
 func paused(p *tadav1.Pause) string {
-	return fmt.Sprintf("PAUSED   %s, since %s: %s", cmp.Or(p.Repository, "everything"), p.Since.AsTime().Local().Format(time.DateTime), visible(p.Reason))
+	return fmt.Sprintf("PAUSED   %s, since %s: %s", oneLine(cmp.Or(p.Repository, "everything")), p.Since.AsTime().Local().Format(time.DateTime), oneLine(p.Reason))
 }
 
 // waitsFor says why a run has not begun, or nothing.
@@ -72,7 +72,7 @@ func tellPauses(ctx context.Context, c tadav1connect.ControlServiceClient) {
 		return
 	}
 	for _, p := range answer.Msg.Pauses {
-		fmt.Println(paused(p))
+		printLine(paused(p))
 	}
 }
 
@@ -87,9 +87,9 @@ func stop(ctx context.Context, req *tadav1.StopRequest, reason []string) error {
 		return fmt.Errorf("%s. If the server does not answer, an administrator can stop runs on it: docs/runbooks/stop-runs.md", message(err))
 	}
 	for _, id := range answer.Msg.RunIds {
-		fmt.Println("stopped", id)
+		printLine("stopped", id)
 	}
-	fmt.Printf("%d runs stopped; their sandboxes end within 30 seconds\n", len(answer.Msg.RunIds))
+	printf("%d runs stopped; their sandboxes end within 30 seconds\n", len(answer.Msg.RunIds))
 	return nil
 }
 
@@ -114,7 +114,7 @@ func resume(ctx context.Context, req *tadav1.ResumeRequest, reason []string) err
 	if _, err := c.Resume(ctx, connect.NewRequest(req)); err != nil {
 		return err
 	}
-	fmt.Println("runs can begin again")
+	printLine("runs can begin again")
 	return nil
 }
 

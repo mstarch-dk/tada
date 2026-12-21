@@ -1,9 +1,11 @@
 ---
 id: TASK-12.13
 title: Command line for the pilot
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-21T20:44:00Z'
 labels:
   - phase-1
   - cli
@@ -33,3 +35,16 @@ There is no UI before phase 2, so the command line is the only way to use the pi
 - [ ] #3 Text from agents and repositories cannot send control characters to the terminal
 - [ ] #4 A command without the needed role is refused with a clear message
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. API (RunService): SendMessage and Interrupt for the agent that works in a run (role operator, action steer a run); a message is stored in a new table run_messages and counts as steering (event run.steered); an interrupt sets interrupt_requested_at, as the worker already reads it, and writes run.interrupted. GetPatch returns the last patch of the run (role viewer). GetRun also returns the gate results, the progress of the agent (events, cost), the patch, the number of transcript events and the messages that did not reach the agent.
+2. Worker (internal/agentrun): the loop that follows an agent gives it the stored messages in order and marks them delivered. Runner.Message, which needed the sandbox and was not reachable from api, goes away.
+3. Migration 00012_run_messages.sql, queries, sqlc; rules in internal/auth/check.go for the new RPCs.
+4. CLI (cmd/tada): tada item (create a work item), tada start (start a run on it), tada follow, tada show (why it ended, cost, where patch, transcript and gates are), tada message, tada interrupt, tada patch. tada run stays as item + start + follow. follow ends with the same summary as show.
+5. Every line that the CLI writes, to stdout and stderr, goes through one writer that shows control characters, C1 and invalid UTF-8 as <U+...>, on top of revealed for agent text. Unit tests for the writer and for the summary.
+6. A refusal for a missing role names the role, the roles that the caller has, and how to get one.
+7. e2e test against compose (dev/e2e): item, start, follow, message delivered, interrupt ends the run with the patch kept, show; viewer refused for message and interrupt.
+8. docs/architecture (agent-run.md, schema, services if needed), dev/affected rules for new files, make check, PR.
+<!-- SECTION:PLAN:END -->

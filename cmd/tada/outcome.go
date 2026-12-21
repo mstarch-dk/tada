@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"connectrpc.com/connect"
@@ -27,7 +26,7 @@ func outcomes(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	printOutcomes(os.Stdout, answer.Msg)
+	printOutcomes(stdout, answer.Msg)
 	return nil
 }
 

@@ -228,7 +228,18 @@ go run ./cmd/tada login --dev operator
 go run ./cmd/tada run --model claude-sonnet-5-5 --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
-The command follows the run until the change is in staging or a person must look. `--detach` only starts it. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
+The command follows the run until the change is in staging or a person must look, and then says why it ended, what it cost, and where its change, transcript and gate results are. `--detach` only starts it. The same in steps, as the owner of the pilot works:
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada item <owner/name> <file>` | Stores the work item, and starts nothing | operator |
+| `tada start [flags] <work item id>` | Starts a run on it and follows it; the flags are those of `tada run` | operator |
+| `tada follow <run id>` | Follows a run live until it ends. Ctrl-C ends only the following | viewer |
+| `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
+| `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
+| `tada interrupt <run id> [why]` | Stops the agent and keeps what it changed. `tada stop run` ends the whole run at once | operator |
+
+Every line that the client writes shows control characters as `<U+001B>`, so a text from an agent or a repository cannot control the terminal. A command without the needed role is refused, with the role that it needs and the roles that you have. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
 
 ### End-to-end test
 

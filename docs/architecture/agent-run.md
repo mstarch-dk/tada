@@ -8,6 +8,7 @@
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 sequenceDiagram
   autonumber
+  participant A as api
   participant S as Stores
   participant W as orchestrator-worker
   participant R as Sandbox
@@ -24,8 +25,11 @@ sequenceDiagram
     R-->>W: events
     W->>S: events and position
   end
-  opt a person steers
+  opt a person steers with tada message or tada interrupt
+    A->>S: message, or a request to stop
+    S-->>W: read at each round of the loop
     W->>R: message or interrupt
+    W->>S: message delivered
   end
   W->>R: ask for the result
   R-->>W: reason, patch
@@ -35,7 +39,7 @@ sequenceDiagram
   W->>F: push the patch to the run's branch
 ```
 
-Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed.
+Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed. `api` cannot reach a sandbox, so it only stores what a person tells an agent (`run_messages`) and the request to stop. The worker gives the agent the messages in their order and marks them delivered; an agent that has ended or was told to stop gets none. A message counts as steering, so its sender may not approve the change while somebody else could ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
 ## While the agent works
 

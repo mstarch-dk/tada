@@ -42,6 +42,11 @@ type Store interface {
 	LastCall(ctx context.Context, step uuid.UUID) (Call, error)
 	// Interrupt fails with ErrNotRunning if the attempt has ended.
 	Interrupt(ctx context.Context, step uuid.UUID) error
+	// Messages returns those from people that the agent has not got, oldest
+	// first. api stores them.
+	Messages(ctx context.Context, step uuid.UUID) ([]Message, error)
+	// Delivered remembers that the agent has got a message.
+	Delivered(ctx context.Context, message uuid.UUID) error
 	// End stores the result and ends the step. The first one counts, and is
 	// returned.
 	End(ctx context.Context, step uuid.UUID, result Result) (Outcome, error)
@@ -68,6 +73,12 @@ type Manifest struct {
 	Tada, Executor, ExecutorVersion, Model, GatewayMode, DataLevel string
 	Image, Environment, Prompt, Agents                             string // hashes; Agents is empty without AGENTS.md
 	Tools                                                          map[string]string
+}
+
+// Message is what a person tells an agent while it works.
+type Message struct {
+	ID   uuid.UUID
+	Text string
 }
 
 // Call is the end of a model call.
@@ -200,6 +211,21 @@ func (p Postgres) Interrupt(ctx context.Context, step uuid.UUID) error {
 		err = ErrNotRunning
 	}
 	return err
+}
+
+// Messages implements Store.
+func (p Postgres) Messages(ctx context.Context, step uuid.UUID) ([]Message, error) {
+	rows, err := db.New(p.Pool).ListUndeliveredMessages(ctx, pgUUID(step))
+	messages := make([]Message, len(rows))
+	for i, row := range rows {
+		messages[i] = Message{ID: row.ID.Bytes, Text: row.Text}
+	}
+	return messages, err
+}
+
+// Delivered implements Store.
+func (p Postgres) Delivered(ctx context.Context, message uuid.UUID) error {
+	return db.New(p.Pool).SetMessageDelivered(ctx, pgUUID(message))
 }
 
 // End implements Store.

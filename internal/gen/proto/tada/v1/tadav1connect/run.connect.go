@@ -40,6 +40,10 @@ const (
 	RunServiceStartRunProcedure = "/tada.v1.RunService/StartRun"
 	// RunServiceGetRunProcedure is the fully-qualified name of the RunService's GetRun RPC.
 	RunServiceGetRunProcedure = "/tada.v1.RunService/GetRun"
+	// RunServiceSendMessageProcedure is the fully-qualified name of the RunService's SendMessage RPC.
+	RunServiceSendMessageProcedure = "/tada.v1.RunService/SendMessage"
+	// RunServiceInterruptRunProcedure is the fully-qualified name of the RunService's InterruptRun RPC.
+	RunServiceInterruptRunProcedure = "/tada.v1.RunService/InterruptRun"
 )
 
 // RunServiceClient is a client for the tada.v1.RunService service.
@@ -50,6 +54,14 @@ type RunServiceClient interface {
 	// it. Later changes to the work item do not reach the run.
 	StartRun(context.Context, *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error)
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
+	// SendMessage gives the agent that works in the run a message. The agent
+	// reads it before its next step. Whoever sends one has steered the run, and
+	// may not approve it while somebody else could (ADR-0019).
+	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// InterruptRun tells the agent that works in the run to stop. What it has
+	// changed is kept, and a person gets the work item. StopRequest ends the run
+	// at once instead.
+	InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error)
 }
 
 // NewRunServiceClient constructs a client for the tada.v1.RunService service. By default, it uses
@@ -81,6 +93,18 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(runServiceMethods.ByName("GetRun")),
 			connect.WithClientOptions(opts...),
 		),
+		sendMessage: connect.NewClient[v1.SendMessageRequest, v1.SendMessageResponse](
+			httpClient,
+			baseURL+RunServiceSendMessageProcedure,
+			connect.WithSchema(runServiceMethods.ByName("SendMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		interruptRun: connect.NewClient[v1.InterruptRunRequest, v1.InterruptRunResponse](
+			httpClient,
+			baseURL+RunServiceInterruptRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("InterruptRun")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -89,6 +113,8 @@ type runServiceClient struct {
 	createWorkItem *connect.Client[v1.CreateWorkItemRequest, v1.CreateWorkItemResponse]
 	startRun       *connect.Client[v1.StartRunRequest, v1.StartRunResponse]
 	getRun         *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
+	sendMessage    *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	interruptRun   *connect.Client[v1.InterruptRunRequest, v1.InterruptRunResponse]
 }
 
 // CreateWorkItem calls tada.v1.RunService.CreateWorkItem.
@@ -106,6 +132,16 @@ func (c *runServiceClient) GetRun(ctx context.Context, req *connect.Request[v1.G
 	return c.getRun.CallUnary(ctx, req)
 }
 
+// SendMessage calls tada.v1.RunService.SendMessage.
+func (c *runServiceClient) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
+	return c.sendMessage.CallUnary(ctx, req)
+}
+
+// InterruptRun calls tada.v1.RunService.InterruptRun.
+func (c *runServiceClient) InterruptRun(ctx context.Context, req *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error) {
+	return c.interruptRun.CallUnary(ctx, req)
+}
+
 // RunServiceHandler is an implementation of the tada.v1.RunService service.
 type RunServiceHandler interface {
 	// CreateWorkItem stores what somebody asked for. Nothing starts.
@@ -114,6 +150,14 @@ type RunServiceHandler interface {
 	// it. Later changes to the work item do not reach the run.
 	StartRun(context.Context, *connect.Request[v1.StartRunRequest]) (*connect.Response[v1.StartRunResponse], error)
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
+	// SendMessage gives the agent that works in the run a message. The agent
+	// reads it before its next step. Whoever sends one has steered the run, and
+	// may not approve it while somebody else could (ADR-0019).
+	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
+	// InterruptRun tells the agent that works in the run to stop. What it has
+	// changed is kept, and a person gets the work item. StopRequest ends the run
+	// at once instead.
+	InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error)
 }
 
 // NewRunServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -141,6 +185,18 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(runServiceMethods.ByName("GetRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServiceSendMessageHandler := connect.NewUnaryHandler(
+		RunServiceSendMessageProcedure,
+		svc.SendMessage,
+		connect.WithSchema(runServiceMethods.ByName("SendMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceInterruptRunHandler := connect.NewUnaryHandler(
+		RunServiceInterruptRunProcedure,
+		svc.InterruptRun,
+		connect.WithSchema(runServiceMethods.ByName("InterruptRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunServiceCreateWorkItemProcedure:
@@ -149,6 +205,10 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 			runServiceStartRunHandler.ServeHTTP(w, r)
 		case RunServiceGetRunProcedure:
 			runServiceGetRunHandler.ServeHTTP(w, r)
+		case RunServiceSendMessageProcedure:
+			runServiceSendMessageHandler.ServeHTTP(w, r)
+		case RunServiceInterruptRunProcedure:
+			runServiceInterruptRunHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -168,4 +228,12 @@ func (UnimplementedRunServiceHandler) StartRun(context.Context, *connect.Request
 
 func (UnimplementedRunServiceHandler) GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.GetRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.SendMessage is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.InterruptRun is not implemented"))
 }

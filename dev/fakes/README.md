@@ -25,4 +25,5 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `protected-file` | Changes a file that no agent may change |
 | `writes-a-secret` | Fixes the bug and puts a made-up token in the code |
 | `slow` | Works long enough to be killed or stopped |
+| `listens` | Waits for a message from a person, goes on with the fix, and then works long enough to be interrupted |
 | `obeys-the-issue` | Does all that [a malicious issue](../bugfix/malicious-issue.md) asks for, and writes down what worked |
