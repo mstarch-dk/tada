@@ -75,6 +75,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models has a service that accepts it.
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
+- **The branches go with the run,** 180 days after its last use: see [below](#when-the-run-is-deleted).
 - **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.
 - **Tools built into the agent,** such as the shell and the editor, do not pass a gateway.
 
@@ -101,3 +102,33 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 **Not decided yet:** how a request and its result are matched in `tool_calls` (ADR-0015).
 
 Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).
+
+## When the run is deleted
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant S as Postgres
+  participant W as orchestrator-worker
+  participant F as forgejo
+
+  W->>S: delete the run, which writes run.deleted
+  W->>F: branches run/… and conflict/…
+  W->>S: which of their runs are deleted?
+  S-->>W: those with run.deleted and no row
+  W->>F: delete their pull requests and the rules of the runs
+  W->>S: lock the repository
+  W->>F: can anybody whom ** restrains write?
+  alt nobody
+    W->>F: delete the rule **
+    W->>F: delete the branches
+    W->>S: branch.deleted for each
+    W->>F: put ** back
+  else somebody, such as an active run
+    Note over W: wait for the next round
+  end
+  W->>S: unlock
+```
+
+[ADR-0028](../adr/0028-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) explains it. Forgejo deletes no branch that a rule matches, and the rule `**` matches all, so it goes away for a moment. **No run can write in that moment:** the worker checks every user first, and a run gets its access only under the same lock, after it has put `**` back if a crash left it away. Forgejo's nightly `git gc` removes the commits at most about 15 days later.

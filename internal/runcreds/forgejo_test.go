@@ -62,6 +62,7 @@ func newBench(t *testing.T) *bench {
 	b.shell("openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem && openssl pkey -in private.pem -pubout > public.pem")
 	b.Keeper = &Keeper{
 		Queries:    db.New(pool),
+		Pool:       pool,
 		Admin:      Forgejo{URL: env("FORGEJO_URL"), Token: env("FORGEJO_RUN_ADMIN_TOKEN")},
 		Bot:        Forgejo{URL: env("FORGEJO_URL"), Token: env("FORGEJO_BOT_TOKEN")},
 		SigningKey: filepath.Join(b.keys, "private.pem"),
@@ -414,15 +415,24 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 	}
-	var claims runtoken.Claims
-	fail(json.Unmarshal([]byte(encoded), &claims))
 	pool, err := pgxpool.New(context.Background(), os.Getenv("DATABASE_URL"))
 	fail(err)
 	k := Keeper{
-		Queries: db.New(pool), SigningKey: os.Getenv("TADA_TEST_KEY"),
+		Queries: db.New(pool), Pool: pool, SigningKey: os.Getenv("TADA_TEST_KEY"),
 		Admin: Forgejo{URL: os.Getenv("FORGEJO_URL"), Token: os.Getenv("FORGEJO_RUN_ADMIN_TOKEN")},
 		Bot:   Forgejo{URL: os.Getenv("FORGEJO_URL"), Token: os.Getenv("FORGEJO_BOT_TOKEN")},
 	}
+	if encoded == deleter {
+		// It says when the rule for all branches is away, and dies there.
+		k.window = func() {
+			fmt.Println("window")
+			time.Sleep(time.Hour)
+		}
+		fail(k.DeleteBranches(context.Background()))
+		os.Exit(1)
+	}
+	var claims runtoken.Claims
+	fail(json.Unmarshal([]byte(encoded), &claims))
 	c, err := k.Issue(context.Background(), claims, time.Hour)
 	fail(err)
 	fail(json.NewEncoder(os.Stdout).Encode([]string{c.ForgejoUser, c.ForgejoToken, c.Branch}))

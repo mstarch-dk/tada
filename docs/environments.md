@@ -52,7 +52,7 @@ forgejo admin user create --admin --username tada-run-admin --email tada-run-adm
 ```
 
 ```bash
-forgejo admin user generate-access-token --username tada-run-admin --token-name tada --scopes write:admin,write:repository --raw
+forgejo admin user generate-access-token --username tada-run-admin --token-name tada --scopes write:admin,write:repository,write:issue --raw
 ```
 
 ## Roles in Postgres

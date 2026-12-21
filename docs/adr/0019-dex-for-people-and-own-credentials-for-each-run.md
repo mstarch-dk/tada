@@ -121,7 +121,7 @@ A run that waits for a person has no sandbox. Its credentials end too, and it ge
 - *The check runs every 15 seconds ([ADR-0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md)) in `orchestrator-worker`, and at its start. It finds the users in Forgejo itself. It also deletes a blocked user whose run is no longer in the database.*
 - *The users are called `run-<id>-<number>`. After a wait, a run gets a new user and not the old one: without the password nobody can delete its token, which would work again after unblocking.*
 - *Blocking works with the administrator's token. 100 users were made and blocked in a row without an error, about one per second.*
-- *The administrator is a user of its own, `tada-run-admin`, and its token has only the scopes `write:admin` and `write:repository`. It is not in the rule `**`, so `tada-bot` makes the branch. The scopes still let it change every user and rule.*
+- *The administrator is a user of its own, `tada-run-admin`, and its token has only the scopes `write:admin` and `write:repository`. It is not in the rule `**`, so `tada-bot` makes the branch. The scopes still let it change every user and rule.* *Note 2026-12-21, TASK-18: it also gets `write:issue`, to delete the pull requests of deleted runs in staging ([ADR-0028](0028-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)).*
 - *The user of a run can open a pull request and fork its repository, because a collaborator can. It cannot merge, and tada must not take a pull request for its own because it exists.*
 
 *Note 2026-12-20, TASK-2: the package mirror gets no run token. The network decides which run reaches it ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).*

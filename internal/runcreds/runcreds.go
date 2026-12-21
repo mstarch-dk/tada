@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/gen/db"
 	"tada/internal/runtoken"
@@ -32,8 +33,12 @@ var ErrNotActive = errors.New("the run or the step is not active")
 // Keeper issues and ends the credentials of runs.
 type Keeper struct {
 	Queries *db.Queries
-	// Admin is an administrator with the scopes write:admin and
-	// write:repository. It makes users and branch rules, but the rule for all
+	// Pool holds the lock that keeps runs out of a repository while
+	// DeleteBranches has taken the rule for all branches away.
+	Pool *pgxpool.Pool
+	// Admin is an administrator with the scopes write:admin, write:repository
+	// and write:issue. It makes users and branch rules, and deletes the
+	// branches and pull requests of deleted runs, but the rule for all
 	// branches does not let it push.
 	Admin Forgejo
 	// Bot is tada-bot, which makes branches and cannot change rules.
@@ -41,6 +46,8 @@ type Keeper struct {
 	SigningKey string // file with the private key for run tokens
 	// Interval between two sweeps; zero means SweepInterval.
 	Interval time.Duration
+
+	window func() // for tests: called while the rule for all branches is away
 }
 
 // Credentials are for one sandbox. Whatever is in here counts as known to the
@@ -96,10 +103,19 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 	if err := k.Bot.branch(ctx, run.StagingName, c.Branch, run.BaseCommit.String); err != nil {
 		return Credentials{}, fmt.Errorf("make the branch of run %s: %w", claims.RunID, err)
 	}
-	c.ForgejoToken, err = k.Admin.create(ctx, u, run.StagingName)
-	if err == nil {
-		err = k.Admin.open(ctx, u, run.StagingName, c.Branch)
-	}
+	// Access only under the lock, and only with the rule for all branches:
+	// DeleteBranches may have taken it away, or have died while it was away.
+	err = k.exclusive(ctx, run.StagingName, func(*db.Queries) error {
+		if _, err := k.allBranches(ctx, run.StagingName); err != nil {
+			return err
+		}
+		token, err := k.Admin.create(ctx, u, run.StagingName)
+		c.ForgejoToken = token
+		if err == nil {
+			err = k.Admin.open(ctx, u, run.StagingName, c.Branch)
+		}
+		return err
+	})
 	if err != nil {
 		// Nobody has the token, and the next call or Sweep ends the user.
 		return Credentials{}, fmt.Errorf("make the Forgejo user of run %s: %w", claims.RunID, err)

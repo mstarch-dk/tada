@@ -30,7 +30,7 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 | Traces: names, ids and times | Tempo; not on the pilot | Only through the server | 7 days |
 | **Backups of the pilot:** all databases, Forgejo and object storage, encrypted, **without transcripts** | Object storage of another project at Hetzner | Who has the key of the backup | 14 daily, 8 weekly and 6 monthly ones, so **about 6 months more** for the other data above |
 | Forgejo user of a run | Forgejo | – | Deleted with the run |
-| Branch `run/<id>` with the commits of the agent | Forgejo, staging | Whoever may read the repository there | **Not deleted yet**, see below |
+| Branches `run/<id>` and `conflict/<id>/…` with the commits of the agent, and pull requests of them in staging | Forgejo, staging | Whoever may read the repository there | Deleted with the run; the commits at most about 15 days later ([ADR-0028](0028-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)) |
 
 "Only through the server" means a person with access to the machine or its administrator credentials. Such a reading leaves no entry in the audit log.
 
@@ -70,7 +70,7 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 - `orchestrator-worker` may now list and delete in the buckets `artifacts` and `recorded-activities`. If it is compromised, it can destroy transcripts and patches early, not only overwrite them. It still cannot reach `audit-log`, or delete rows of evidence.
 - **The buckets `artifacts` and `recorded-activities` must have no versioning** in a hosted environment, or a deleted object is still there.
 - **Transcripts are not in the backups of the pilot,** because they would outlive their 30 days there by months. After a restore they are gone, and a recording cannot be replayed. Runs with their evidence stay in the backups for up to about 6 months after tada has deleted them, and longer if old versions in the bucket of the backups are not removed. After a restore, the next round deletes again what has expired.
-- The branches of runs stay in staging: the protection of all branches refuses to delete them, for the administrator of runs too. So the code of the agent is there longer than its evidence. This needs a change of the branch rules and is a separate task.
+- *Note 2026-12-21, TASK-18: the branches of runs stayed in staging, because the rule for all branches refuses to delete them. [ADR-0028](0028-delete-the-branches-of-deleted-runs-while-no-run-can-write.md) deletes them with the run, in a moment without that rule in which no run can write, and has Forgejo remove the commits by `git gc`.*
 - Roles are for all repositories in phase 1. Per repository there are the role for transcripts and the two periods, but no "this person may read only that repository". A second team needs that first.
 - After 180 days, comparisons with old runs and the rate of reverts have only the audit log.
 - Diagrams: [services.md](../architecture/services.md) and [schema.md](../architecture/schema.md).

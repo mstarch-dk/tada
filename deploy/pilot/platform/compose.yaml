@@ -171,6 +171,8 @@ services:
       # Why: dev/compose/compose.yaml
       FORGEJO__git_0X2E_config__diff_0X2E_renames: "false"
       FORGEJO__git_0X2E_config__merge_0X2E_renames: "true"
+      FORGEJO__cron_0X2E_git_gc_repos__ENABLED: "true"
+      FORGEJO__cron_0X2E_git_gc_repos__SCHEDULE: "@midnight"
     volumes: [forgejo-data:/var/lib/gitea]
     ports: ["10.77.0.2:3000:3000", "10.78.0.1:3000:3000"]
     healthcheck:
