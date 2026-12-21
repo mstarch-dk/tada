@@ -5,6 +5,10 @@ The Agentic Development Automat
 
 An agentic software-delivery platform: agents work on tasks in sandboxes, verification gates check their output, and changes are promoted through a two-tier git model. The design is in [plans/01-platform-plan-v3.md](plans/01-platform-plan-v3.md). Diagrams of the current architecture are in [docs/architecture/](docs/architecture/README.md). What can attack it, and what must stop that, is in [docs/threat-model.md](docs/threat-model.md).
 
+[![The platform of tada: two servers, their services and connections](docs/architecture/platform.svg)](docs/architecture/overview.md)
+
+Two more posters, about the security and about what this repository contains, are in the [overview](docs/architecture/overview.md).
+
 ## Repository layout
 
 | Path | Purpose |
