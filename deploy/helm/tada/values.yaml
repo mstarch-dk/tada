@@ -53,7 +53,8 @@ modelGateway:
   fakeScriptsConfigMap: fake-scripts
 
 orchestratorWorker:
-  # The stage worker of deploy/Dockerfile, which has git. With its digest, as image. Required.
+  # The stage worker of deploy/Dockerfile, which has git. With its digest, as
+  # image. Also for integrations. Required.
   image: ""
   # How often it looks for what runs left behind, at most 30s. Empty: 30s for
   # credentials and 1m for sandboxes. Only for development, where tests wait for it.
@@ -70,6 +71,20 @@ orchestratorWorker:
     snapshots:
       registry: "" # its address for the worker, such as https://registry.example
       repository: "" # the images as a node pulls them, such as registry.example/tada-environment
+
+# The only service with a credential for GitHub. Its image is that of the worker.
+integrations:
+  enabled: false # it needs a credential first (docs/runbooks/github-app.md)
+  interval: "" # between two looks at each repository; empty: 1m
+  github:
+    api: https://api.github.com
+    git: https://github.com
+    # The GitHub App of tada (ADR-0025). The Secret has private.pem.
+    appID: ""
+    installation: ""
+    keySecret: github-app
+    # Only for a stand-in for GitHub: a Secret with the key token, instead of the app.
+    tokenSecret: ""
 
 packageMirror:
   # Keys: nginx.conf and go-hosts.conf, from deploy/package-mirror, with the DNS

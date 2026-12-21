@@ -22,8 +22,7 @@ docker compose --project-name "$STACK" --file dev/compose/compose.yaml --file de
 
 TEMPORAL_ADDRESS=$(address temporal 7233)
 TEMPORAL_CERTIFICATES=$PWD/dev/.temporal-tls
-S3_ENDPOINT=http://$(address minio 9000)
-export TEMPORAL_ADDRESS TEMPORAL_CERTIFICATES S3_ENDPOINT
+export TEMPORAL_ADDRESS TEMPORAL_CERTIFICATES
 
 SANDBOX_IMAGE=$(docker build --quiet --file deploy/Dockerfile .)
 export SANDBOX_IMAGE SANDBOX_NETWORK=${STACK}_default SANDBOX_RUNTIME=${SANDBOX_RUNTIME:-runc}

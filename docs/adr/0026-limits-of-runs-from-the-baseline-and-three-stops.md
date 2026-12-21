@@ -37,7 +37,7 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 
 1. **The limits are one row in the database,** and an administrator changes them on the server. A run keeps the limits that it was started with.
 2. **At a limit the work stays available.** The patch of the agent is stored before its sandbox goes, also when the agent does not listen, and a person gets the work item with the reason. The person reads the patch with `orchestrator-worker patch`.
-3. **There are three stops:** a run, a repository, and everything. The last two are also a pause, because otherwise the next run would take the place.
+3. **There are three stops:** a run, a repository, and everything. The last two are also a pause, because otherwise the next run would take the place. A pause also holds back new pull requests on GitHub.
 4. **A stop needs only the database.** From then on `model-gateway` refuses the run. On the server the command also removes the sandbox and blocks the Forgejo user itself, through the same interface as the worker, so neither `api` nor Temporal nor the worker has to run.
 5. **Only an admin ends a pause;** an operator may stop.
 6. **A run that a person stopped** does not count as a failure, and does not end a row of failures.

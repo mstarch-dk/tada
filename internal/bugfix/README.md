@@ -16,7 +16,7 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit. Failed: the agent tries again with the results, at most 3 tries in all |
-| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging |
+| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
 | `End` | Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
 ## What to know
@@ -35,9 +35,9 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 
 ## What a stop or a pause means after `deliver`
 
-For whoever acts on a run that has ended, such as the promotion (TASK-12.12 [Promotion to GitHub]):
+The [promotion](../promotion/README.md) follows these rules, and so must everything else that acts on a run that has ended:
 
-- **A pause of the repository or of everything lets nothing new begin.** So no new pull request in GitHub is opened while one of them holds. Ask right before the step that others can see, with the query `GetPause` in [run_controls.sql](../../db/queries/run_controls.sql), and wait or tell the person why.
+- **A pause of the repository or of everything lets nothing new begin.** No new pull request opens on GitHub while one of them holds. The promotion asks `GetPause` in [run_controls.sql](../../db/queries/run_controls.sql) before each step that others can see, and goes on after the pause.
 - **What is outside already stays.** An open pull request is not closed, and following it goes on: it costs nothing and cannot harm.
 - **A run in staging has ended and cannot be stopped.** Whoever does not want its change rejects it at the approval.
 - **A stop never approves and never reverts anything.**

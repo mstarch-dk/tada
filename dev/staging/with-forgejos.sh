@@ -5,7 +5,8 @@
 # to run.
 # Usage: dev/staging/with-forgejos.sh command...
 # Sets for the command: what dev/schema/database-urls.sh exports, STACK (the name
-# of the compose project), and what `make dev-seed` writes.
+# of the compose project), what `make dev-seed` writes, and S3_ENDPOINT if minio
+# is one of STACK_SERVICES.
 # STACK_FILE is one more compose file, and STACK_SERVICES are more services to start.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -46,4 +47,8 @@ STACK=$project
 set +a
 source dev/schema/database-urls.sh
 database_urls "$(stack port postgres 5432)"
+if [[ " ${STACK_SERVICES-} " == *" minio "* ]]; then
+  S3_ENDPOINT=http://$(stack port minio 9000)
+  export S3_ENDPOINT
+fi
 "$@"

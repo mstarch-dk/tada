@@ -59,7 +59,7 @@ Trust boundaries and threats are in the [threat model](../threat-model.md#data-f
 
 - The diagrams show the **target**. A **solid border** means that the part exists today; a **dashed** one means that it is planned. Where a diagram mixes both, dotted arrows are planned connections.
 - **Colours** show the role: blue for tada's services, green for data stores, red for the untrusted sandbox, yellow for people, grey for everything outside tada.
-- "Phase" refers to the [roadmap](../../plans/01-platform-plan-v3.md#16-roadmap). A part can exist without being complete: `orchestrator-worker` leads a bug fix to staging, and the approval and the promotion are still missing.
+- "Phase" refers to the [roadmap](../../plans/01-platform-plan-v3.md#16-roadmap). A part can exist without being complete: `orchestrator-worker` leads a bug fix to staging, and the other pipelines are still missing.
 - A diagram in an ADR shows the decision on its date and is not updated. These files are.
 
 ## Keeping them current

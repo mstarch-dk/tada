@@ -1,6 +1,6 @@
 // Package stagingsync keeps staging on Forgejo in step with the product on
-// GitHub (ADR-0010). The bug-fix flow
-// uses AddTested; nothing runs Sync yet (TASK-12.12).
+// GitHub (ADR-0010). The bug-fix flow uses AddTested, and the service
+// integrations the rest (internal/promotion).
 //
 // Staging is always the product's main plus the changes that wait for their
 // promotion, one commit for each. Forgejo refuses a force push, so a reset is a
@@ -356,28 +356,58 @@ Second parent: the change as it was. The files below have markers.
 // Only the first change can be promoted. The tree of a later one also contains
 // the changes before it, so nobody tested it on its own.
 func (s *Syncer) Ready(ctx context.Context, id, tree string) (Change, error) {
-	now, err := s.Read(ctx)
+	now, err := s.ready(ctx, id, tree)
 	if err != nil {
 		return Change{}, err
+	}
+	return now.Changes[0], nil
+}
+
+func (s *Syncer) ready(ctx context.Context, id, tree string) (Staging, error) {
+	now, err := s.Read(ctx)
+	if err != nil {
+		return Staging{}, err
 	}
 	product, err := s.git.Fetch(ctx, s.product, "refs/sync/product")
 	if err != nil {
-		return Change{}, err
+		return Staging{}, err
 	}
 	if product != now.Product {
-		return Change{}, fmt.Errorf("%w: the product moved from %s to %s", ErrStale, now.Product, product)
+		return Staging{}, fmt.Errorf("%w: the product moved from %s to %s", ErrStale, now.Product, product)
 	}
 	at := slices.IndexFunc(now.Changes, func(c Change) bool { return c.ID == id })
 	switch {
 	case at < 0:
-		return Change{}, fmt.Errorf("%w: change %s is not in staging", ErrStale, id)
+		return Staging{}, fmt.Errorf("%w: change %s is not in staging", ErrStale, id)
 	case now.Changes[at].Tree != tree:
-		return Change{}, fmt.Errorf("%w: change %s has tree %s, not %s", ErrStale, id, now.Changes[at].Tree, tree)
+		return Staging{}, fmt.Errorf("%w: change %s has tree %s, not %s", ErrStale, id, now.Changes[at].Tree, tree)
 	case at > 0:
-		return Change{}, fmt.Errorf("%w: %s", ErrNotFirst, now.Changes[0].ID)
+		return Staging{}, fmt.Errorf("%w: %s", ErrNotFirst, now.Changes[0].ID)
 	}
-	return now.Changes[0], nil
+	return now, nil
 }
+
+// Prepare makes the commit that promotes a change: exactly this tree, on top of
+// the product. It checks what Ready checks, and publishes nothing. The same
+// change on the same product always gives the same commit.
+func (s *Syncer) Prepare(ctx context.Context, id, tree, message string) (gitclone.Commit, error) {
+	now, err := s.ready(ctx, id, tree)
+	if err != nil {
+		return gitclone.Commit{}, err
+	}
+	change, err := s.git.Read(ctx, now.Changes[0].Commit)
+	if err != nil {
+		return gitclone.Commit{}, err
+	}
+	hash, err := s.git.Write(ctx, tree, message, change.Date, change.Date, now.Product)
+	if err != nil {
+		return gitclone.Commit{}, err
+	}
+	return s.git.Read(ctx, hash)
+}
+
+// Clone is where Prepare leaves its commit.
+func (s *Syncer) Clone() *gitclone.Clone { return s.git }
 
 // history reads the state of staging from its commits, and refuses everything
 // that this package did not write.

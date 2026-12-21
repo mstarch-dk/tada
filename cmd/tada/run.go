@@ -122,6 +122,7 @@ func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control ta
 				}
 			case "succeeded":
 				fmt.Printf("in staging: commit %s, tree %s, for %.4f EUR\n", run.StagingCommit, run.StagingTree, float64(run.CostMicroeuro)/1e6)
+				fmt.Printf("an approver decides now: tada review %s\n", id)
 				return nil
 			case "failed", "stopped":
 				return fmt.Errorf("the run %s; a person must look at the work item: %s", run.Status, visible(run.EndReason))

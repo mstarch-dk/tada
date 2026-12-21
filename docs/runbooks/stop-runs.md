@@ -59,6 +59,10 @@ What is in staging already stays there. An open pull request in GitHub stays ope
 
 Afterwards run `stop all` once more, so that the database agrees and the Forgejo users are blocked.
 
+## What a pause does to promotions
+
+While a repository or everything is paused, tada opens no pull request on GitHub, also not for a change that a person approved. It goes on after the resume. Pull requests that are open stay open, and a person can still merge or close them. To take an approved change back, use `tada reject`.
+
 ## When tada paused a repository itself
 
 `tada status`, `tada whoami` and `tada run` show it, with the reason. **Nobody gets a message:** look there when a run waits. tada pauses a repository when several runs in a row failed, or one run had an unusual cost.

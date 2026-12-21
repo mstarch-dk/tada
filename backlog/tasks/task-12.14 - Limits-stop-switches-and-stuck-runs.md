@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T13:06:00Z'
+updated_date: '2026-12-21T13:15:00Z'
 labels:
   - phase-1
   - operations
@@ -65,6 +65,8 @@ Evidence for each criterion:
 6. ADR-0026 has the measured numbers and the reason for each limit.
 
 Differs from the plan: the migration is 00010, because 00009 is that of TASK-12.12 [Promotion to GitHub]. That one must be merged first, and then the promotion must ask GetPause before it opens a pull request.
+
+After the merge of TASK-12.12 [Promotion to GitHub]: a pause of the repository or of everything now holds back promotions, before one begins, before the push and right before the pull request opens. Following open pull requests and closing withdrawn ones goes on. Tests: TestPaused, TestPausedWithOpenPull and TestPausedEverything in promotion-test.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
@@ -75,7 +77,8 @@ Runs now wait until limits and pauses allow them, end at limits taken from the b
 - Limits: EUR 2 per run, EUR 10 per 24 hours, 2 runs at once, 150 steps, 45 minutes per try, 4 hours per run. An administrator changes them on the server.
 - What an agent changed before its limit is kept; orchestrator-worker patch shows it.
 - A repository pauses after 3 failures in a row or a run of EUR 1. Only an admin resumes it.
-- make check passed on ee64d71, and agentrun-test with gVisor.
+- A pause also holds back new pull requests on GitHub.
+- The checks and their results are in pull request 52.
 
-Remaining: a pause does not hold back promotions until TASK-12.12 [Promotion to GitHub] is merged and the check is added here. Nobody gets a message about a pause.
+Remaining: nobody gets a message about a pause.
 <!-- SECTION:FINAL_SUMMARY:END -->

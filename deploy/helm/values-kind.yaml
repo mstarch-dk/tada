@@ -22,6 +22,9 @@ devSecrets:
   object-storage-audit-copier:
     user: audit-copier
     password: audit-copier-minio
+  object-storage-api:
+    user: api
+    password: api-minio
 
 environment: dev
 login: {auth: dev}
@@ -36,6 +39,11 @@ orchestratorWorker:
     allowWithoutGVisor: true
     # The registry of dev/kind/up.sh, which has another name for a pod than for a node.
     snapshots: {registry: "http://tada-registry:5000", repository: "localhost:5001/tada-environment"}
+
+integrations:
+  enabled: true
+  interval: 5s # so that a person who tries it does not wait
+  github: {api: "http://github-standin:3000/api/v1", git: "http://github-standin:3000", tokenSecret: github-standin-bot}
 
 # Of the chart tada-sandboxes. There is no gVisor in kind (docs/dev-parity.md).
 handler: runc

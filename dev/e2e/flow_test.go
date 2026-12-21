@@ -65,6 +65,28 @@ func TestFlow(t *testing.T) {
 		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
 	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+
+	// A person looks at it. No model did the work, so not even an approver can
+	// send it to the product. A rejection takes it out of staging.
+	text, err = tada("review", id)
+	require.NoError(t, err)
+	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing_tests", "A script or a recording did a part of this work"} {
+		assert.Contains(t, text, part)
+	}
+	var tree string
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT staging_tree FROM runs WHERE id = $1", id).Scan(&tree))
+	text, err = tada("approve", id, tree)
+	require.Error(t, err)
+	assert.Contains(t, text, "you need the role approver")
+	_, err = tada("login", "--dev", "approver")
+	require.NoError(t, err)
+	text, err = tada("approve", id, tree)
+	require.Error(t, err)
+	assert.Contains(t, text, "and not a model")
+	_, err = tada("reject", id, tree, "only a test")
+	require.NoError(t, err)
+	checkAccepted(t, conn, id, "succeeded", "needs_person")
+	waitForNone(t, conn)
 }
 
 var runFlow = []string{
@@ -211,29 +233,41 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 	assert.Equal(t, item, gotItem)
 }
 
-// takeBack removes what this test has put in staging before, as if a person had
-// closed the pull requests.
+// takeBack withdraws what this test has put in staging before. The running
+// service integrations then takes it out, and makes the branch if there is none.
 func takeBack(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
 	// Earlier failures can have paused the repository.
 	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
 	require.NoError(t, err)
-	remote := func(branch string) stagingsync.Remote {
-		return stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: branch, User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
-	}
-	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote("staging/main"), remote("main"))
+	_, err = conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
+		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, flowSource)
 	require.NoError(t, err)
-	_, err = syncer.Sync(t.Context(), func(ctx context.Context, id string) (stagingsync.Promotion, error) {
-		var mine bool
-		err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1 AND w.source_url = $2)", id, flowSource).Scan(&mine)
-		if mine {
-			return stagingsync.Promotion{State: stagingsync.Closed}, err
+	waitForNone(t, conn)
+}
+
+// waitForNone waits until no change of this test is in staging.
+func waitForNone(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	remote := stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: "staging/main", User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
+	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote, remote)
+	require.NoError(t, err)
+	var last error
+	defer func() { t.Logf("the last look at staging: %v", last) }()
+	require.Eventually(t, func() bool {
+		now, err := syncer.Read(t.Context())
+		if last = err; err != nil {
+			return false
 		}
-		return stagingsync.Promotion{State: stagingsync.Waiting}, err
-	})
-	if !errors.Is(err, stagingsync.ErrNoBranch) {
-		require.NoError(t, err)
-	}
+		ids := []string{}
+		for _, change := range now.Changes {
+			ids = append(ids, change.ID)
+		}
+		var mine int
+		last = conn.QueryRow(t.Context(), `SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id
+			WHERE r.id::text = ANY($1) AND w.source_url = $2`, ids, flowSource).Scan(&mine)
+		return last == nil && mine == 0
+	}, 5*time.Minute, time.Second, "integrations does not keep staging in step") // it may still be compiling
 }
 
 // checkTrace finds the spans of all services in one trace, whose id is that of

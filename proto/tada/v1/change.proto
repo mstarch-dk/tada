@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ChangeService is for the person who decides whether a change in staging goes
+// to the product.
+service ChangeService {
+  // GetChange returns everything that a person needs for the decision.
+  rpc GetChange(GetChangeRequest) returns (GetChangeResponse) {}
+  // ApproveChange allows tada to open a pull request on the product for exactly
+  // this tree. If the tree changes afterwards, the approval is worth nothing.
+  rpc ApproveChange(ApproveChangeRequest) returns (ApproveChangeResponse) {}
+  // RejectChange takes the change out of staging and gives the work item to a
+  // person.
+  rpc RejectChange(RejectChangeRequest) returns (RejectChangeResponse) {}
+}
+
+message GetChangeRequest {
+  string run_id = 1;
+}
+
+message GetChangeResponse {
+  string repository = 1;
+  // The repository that gets the pull request.
+  string product = 2;
+  string title = 3;
+  string source_url = 4;
+  // The approval belongs to this tree and to no other.
+  string tree = 5;
+  // Why the change cannot be approved. Empty: it can.
+  repeated string problems = 6;
+  // What the agent says about the effect, with an example of before and after.
+  // Nobody has checked it. Empty: it said nothing.
+  string explanation = 7;
+  repeated ChangedFile files = 8;
+  string diff = 9;
+  repeated GateResult gates = 10;
+  int64 cost_microeuro = 11;
+  // The pull request as others will see it.
+  string pull_request_title = 12;
+  string pull_request_body = 13;
+  // Not set before a person decided.
+  Decision decision = 14;
+  // Not set before the approval.
+  Promotion promotion = 15;
+}
+
+message ChangedFile {
+  string path = 1;
+  // added, changed or deleted.
+  string kind = 2;
+  int32 added_lines = 3;
+  int32 removed_lines = 4;
+  // The diff does not show the content.
+  bool binary = 5;
+}
+
+message GateResult {
+  string gate = 1;
+  string outcome = 2;
+  string summary = 3;
+  repeated string not_checked = 4;
+}
+
+message Decision {
+  // approved or rejected.
+  string decision = 1;
+  string reason = 2;
+  string login = 3;
+  google.protobuf.Timestamp decided_at = 4;
+  // The person started or steered the run (ADR-0019).
+  bool exception = 5;
+}
+
+message Promotion {
+  // opening, open, merged or closed.
+  string status = 1;
+  int32 pull_request_number = 2;
+}
+
+message ApproveChangeRequest {
+  string run_id = 1;
+  // The tree that the person saw.
+  string tree = 2;
+  // Can be empty.
+  string reason = 3;
+}
+
+message ApproveChangeResponse {
+  bool exception = 1;
+}
+
+message RejectChangeRequest {
+  string run_id = 1;
+  string tree = 2;
+  string reason = 3;
+}
+
+message RejectChangeResponse {}
