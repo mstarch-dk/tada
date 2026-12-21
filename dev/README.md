@@ -26,6 +26,7 @@ Local development environment (plan v3 section 15):
 - `fakes/`: scripts for the mode `fake` of `model-gateway` and for fake agents; see [fakes/README.md](fakes/README.md).
 - `bugfix/`: the throwaway stack behind `make bugfix-test`; see [bugfix/README.md](bugfix/README.md).
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
+- `backlogmap/`: the tool behind `make backlog-map`, which draws the backlog by phase with its dependencies, an estimate of how much of plan v3 is done, and the next phase, in `dist/backlog-map.svg`. Graphviz lays out the graph in a container without network. `phases.yaml` holds the phases of the plan; the skill `summarize-backlog` in `.claude/skills/` runs it.
 - `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
 
 `new-adr.sh` is the script behind `make adr`.
