@@ -1,13 +1,14 @@
 ---
 id: TASK-12.13
 title: Command line for the pilot
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T22:29:43Z'
+updated_date: '2026-12-21T22:52:38Z'
 field_updated_at:
-  content: '2026-12-21T22:29:43.988Z'
+  content: '2026-12-21T22:52:38.880Z'
+  status: '2026-12-21T22:52:38.880Z'
 labels:
   - phase-1
   - cli
@@ -25,6 +26,9 @@ ordinal: 54000
 workflow_history:
   - at: '2026-12-21T22:29:43Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-21T22:52:38Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -61,6 +65,8 @@ Built as planned, except: no tada patch command. api's object-storage user may r
 Interrupt counts as stopping (role operator, event run.interrupted), not as steering; a message counts as steering (run.steered), so its sender may not approve while somebody else could.
 The agent contract test (dev/agentrun) now leaves the message in run_messages, as api does. dev/fakes/agent/listens.json waits for a message, for the e2e test TestSteerAgent, which is skipped on kind (no fake agents there).
 Migration 00012_run_messages.sql: if another branch also adds 00012, the second one to merge must renumber.
+
+Merged in PR #63.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
