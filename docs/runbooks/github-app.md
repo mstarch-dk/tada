@@ -35,6 +35,8 @@ If the owner's own pull requests must still be possible on a product, the owner 
 
 In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
 
+GitHub switches on one more setting by itself: *Require an additional approval for unattributed Copilot pull requests* (`require_extra_approval_for_unattributed_changes` in the API). Leave it on. [GitHub's documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (read 2026-12-21, public preview) describes it only for pull requests that **Copilot** opens without a person: they need one approval more. It says nothing about other apps, so one approval should be enough for tada. The test in step 4 has to confirm that.
+
 ## 3. The app
 
 *Settings of your account → Developer settings → GitHub Apps → New GitHub App*:
@@ -60,7 +62,7 @@ GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GIT
 
 It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name.
 
-Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names something else, such as a missing check, the test has not shown that *Restrict updates* works: correct that and run it again.
+Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names a missing approval or check, the test fails, because it has not shown that *Restrict updates* works. Find the cause and run it again. If it asks for a second approval although you gave one, the setting for Copilot from step 2 also counts for tada's app. Then the owner alone cannot merge tada's pull requests, and must decide whether to switch it off.
 
 **Install the app on a product only after this passes.**
 

@@ -53,7 +53,7 @@ They are two rulesets because an exception covers every rule of its ruleset. Wit
 
 ## Consequences
 
-- The owner approves and merges a pull request of tada like that of another person.
+- The owner approves and merges a pull request of tada like that of another person. *Not tried yet:* GitHub asks for a second approval for pull requests that Copilot opens without a person. Its documentation does not say whether that counts for other apps ([runbook](../runbooks/github-app.md#2-the-rules-before-the-app)).
 - **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
 - A person has to make the app, because GitHub has no API for that. It takes about ten minutes.
 - Phase 3 adds the webhooks to the same app, and nothing is thrown away.

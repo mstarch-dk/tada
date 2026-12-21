@@ -100,7 +100,13 @@ func TestGitHubContract(t *testing.T) {
 				len(reviews) > 0 && reviews[len(reviews)-1].State == "APPROVED"
 		}, 10*time.Minute, 10*time.Second)
 		time.Sleep(time.Minute) // for the check
-		refused("merge with an approval", merge())
+		err := merge()
+		refused("merge with an approval", err)
+		// Otherwise another rule stopped it, and that shows nothing about
+		// "Restrict updates".
+		for _, other := range []string{"approving review", "status check"} {
+			require.NotContains(t, strings.ToLower(err.Error()), other, "one approval and the check must be enough")
+		}
 	}
 
 	require.Error(t, clone.Push(ctx, remote("main"), change.Hash), "a push to main")
