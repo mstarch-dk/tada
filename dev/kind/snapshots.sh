@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Build the snapshots of environments, with the agent in them, and put them in
-# the registry of the cluster, where orchestrator-worker looks for them by tag.
-# A throwaway package mirror serves the build; the local stack is not touched.
-# Usage: dev/kind/snapshots.sh <name>...   (normally run as: make kind-snapshots)
+# Start the job env-builder of the cluster now, instead of at its next time,
+# and wait until it has published the snapshots of its repositories. It builds
+# only those whose default branch, toolchain or agent changed.
+# Usage: dev/kind/snapshots.sh   (normally run as: make kind-snapshots)
 set -euo pipefail
 cd "$(dirname "$0")"
 source ./lib.sh
-cd ../..
 
-echo "Building the snapshots; the first time takes some minutes"
-for name in "$@"; do
-  snapshot=$(dev/environment/with-mirror.sh dev/environment/snapshot.sh "$name" | tail -n 1)
-  echo "Pushed $(push "$snapshot" "tada-environment:$name")"
+in_namespace() { kubectl --namespace "$DEPS_NAMESPACE" "$@"; }
+in_namespace get cronjob env-builder >/dev/null 2>&1 || die "env-builder is not installed; run 'make kind-app' first"
+job=env-builder-now-$(date +%s)
+in_namespace create job "$job" --from=cronjob/env-builder >/dev/null
+echo "Started $job; the first build of a repository takes some minutes"
+for _ in $(seq 360); do
+  status=$(in_namespace get job "$job" --output 'jsonpath={.status.succeeded}/{.status.failed}')
+  [[ $status == /* ]] || break
+  sleep 5
 done
+in_namespace logs "job/$job" --all-containers || true
+[[ $status == 1/* ]] || die "$job did not succeed ($status); the snapshots before stay in use"

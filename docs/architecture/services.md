@@ -19,6 +19,7 @@ flowchart TB
   envbuilder["env-builder"]
   protection["protection"]
   sandbox["Sandbox<br/>next diagram"]
+  snapshots[("Snapshots<br/>Docker or a registry")]
   postgres[("postgres")]
   objects[("Object storage<br/>locally: minio")]
   forgejo[("forgejo")]
@@ -42,6 +43,8 @@ flowchart TB
   worker -.->|"runs"| sandbox
   github -->|"default branch"| envbuilder
   envbuilder -->|"installs in"| sandbox
+  envbuilder -->|"publishes"| snapshots
+  worker -->|"finds"| snapshots
   protection -->|"compares rules"| forgejo
   protection -->|"compares rules"| github
 
@@ -51,7 +54,7 @@ flowchart TB
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier,protection service
-  class postgres,objects,forgejo store
+  class postgres,objects,forgejo,snapshots store
   class github external
   class sandbox sandbox
   class web planned
@@ -99,7 +102,7 @@ flowchart TB
   class agentgw,mcpgw,mcp planned
 ```
 
-Snapshots are images in the Docker of the sandboxes.
+Snapshots are images in the Docker of the sandboxes, or in a cluster in an image registry. There a CronJob runs `env-builder`, which alone may write to it; the worker and the nodes only read ([ADR-0028](../adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)).
 
 Left out to keep the diagrams readable: `api` reads from object storage what an approver sees, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md). In a cluster there is neither: the worker uses the Kubernetes API, and network policies take the place of the forwarder.
 
@@ -128,6 +131,8 @@ In a cluster, these are the only connections between the services. Network polic
 | `integrations` | `forgejo:3000` | staging |
 | `integrations` | `github-standin:3000` | the product, only in kind |
 | `integrations` | `outside:443` | GitHub |
+| `env-builder` | `github-standin:3000` | the fixtures, only in kind |
+| `env-builder` | `outside:443` | the default branches on GitHub, and registries elsewhere |
 | `temporal` | `postgres:5432` | its state |
 | `temporal-ui` | `temporal:7233` | show workflows |
 | `temporal-namespace` | `temporal:7233` | set-up job |
@@ -142,7 +147,8 @@ In a cluster, these are the only connections between the services. Network polic
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
 - A pod that is not on the list reaches nothing.
 - **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000` and `package-mirror:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
-- **`orchestrator-worker` reads snapshots of environments from an image registry.** In kind that has a private address, so `network.registry` opens it. A public registry needs the way outside.
+- **`orchestrator-worker` reads snapshots of environments from an image registry, and the job `env-builder` publishes them there.** In kind the registries have private addresses, so `network.registries` opens them: that of snapshots for both, that of tada's images, with the toolchains and the agent, for `env-builder`. Only `env-builder` has the login that may write ([internal/environment](../../internal/environment/README.md#in-a-cluster)). A public registry needs the way outside.
+- **`env-builder` makes its sandboxes in a namespace of its own,** a second release of `tada-sandboxes` that opens only `package-mirror:8080`, and reaches the Kubernetes API there.
 - **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
 
 ## All services
@@ -159,7 +165,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | built | 1 | The only service that talks to GitHub: keeps staging in step with the product, opens the pull request for an approved change, records its merge, and reads the product's `main` and merged pull requests once an hour for reverts and blames. Webhooks in phase 3 | The key of the GitHub App (locally: a token for the stand-in), database, the token of `tada-bot` for Forgejo | Plan 1, 5, ADR-0018, ADR-0025 |
-| `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. No run uses them yet | None for a snapshot; for a report, a GitHub token that may see the names of secrets | ADR-0022 |
+| `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. In a cluster a CronJob that publishes the snapshots of the default branches in a registry, where runs find them | In a cluster the only login that may write snapshots, and in kind a token that reads the fixtures; none reaches a sandbox. For a report, a GitHub token that may see the names of secrets | ADR-0022, 0028 |
 | `protection` | built | 1 | A tool for a person and a timer: compares the branch rules on Forgejo and GitHub with the list of protected paths, and sets them. No timer runs it yet | None of its own. For Forgejo it is given the token of an administrator; for GitHub it reads without a login, and only a person sets rules, with their own | ADR-0016 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |

@@ -39,14 +39,41 @@ The ID of that image covers the toolchain, the dependencies, the specification, 
 | **Place** | The daemon that runs the sandboxes | A repository in an image registry |
 | **The newest** | The newest image with the label `tada.environment.latest` | The tag with the name of the specification |
 | **Hash** | The ID of the image | The digest in the registry, so another one for the same snapshot |
-| **Withdraw** | Remove the image | Move or remove the tag |
+| **Made by** | `env-builder build`, started by a person | `env-builder publish`, a CronJob in the cluster |
+| **Withdraw** | Remove the image | `env-builder withdraw`, [below](#in-a-cluster) |
 
-`run_manifests` shows which runs used a snapshot. `make kind-snapshots` builds and pushes them for kind. **Nothing pushes them for a real cluster yet,** and `Registry` cannot log in, which a registry with private code needs.
+`run_manifests` shows which runs used a snapshot. `Registry` reads without a login; one for a registry with private code is TASK-17 [Log in to the registry of snapshots].
+
+### In a cluster
+
+A CronJob runs `env-builder publish` with the repositories of `envBuilder.repositories` ([ADR-0028](../../docs/adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)). For each one it:
+
+1. clones the default branch, and stops if the newest snapshot is of its tip, with the same specification, toolchain and agent;
+2. installs in a sandbox of its own namespace (`envBuilder.namespace`, a second release of `tada-sandboxes` that opens only `package-mirror`);
+3. puts the image together without Docker, as a `Publisher`: the layers of the toolchain and of the agent, copied from the registry of tada's images, and one with `/dependencies.tar`;
+4. pushes it with a tag of its own, `<name>-<time>-<commit>`, and only then moves the tag `<name>` to it.
+
+- **A build that fails or is stopped leaves the snapshot before in use,** because the tag `<name>` moves last. The next run of the job tries again. One repository that fails does not stop the others.
+- **Only the job may write.** Its login is in the Secret `snapshot-writer`, which no other pod mounts, and the registry refuses writes without it. The worker and the nodes only read. In kind a front with nginx asks for the login ([dev/kind/snapshots-registry.sh](../../dev/kind/snapshots-registry.sh)), and `make kind-policies` shows it.
+- **The toolchains must be in the registry of tada's images,** as `tada-toolchain:<name>-<hash of the Dockerfile>`, and the agent as the stage `layer` of [images/agent/Dockerfile](../../images/agent/Dockerfile), with its digest in `envBuilder.agent`. In kind `make kind-app` pushes both. A new agent or toolchain gives new snapshots at the next run.
+- **A fixture comes from a git host there,** `envBuilder.fixtures.url`: in kind the stand-in, with a token that git sends to that address alone.
+- In kind it runs every five minutes, and `make kind-snapshots` starts it at once and waits.
+
+**To withdraw a snapshot,** delete it with the login of the job; the newest of the others with the same name then takes its place, and without one runs find none and say so:
+
+```bash
+SNAPSHOT_REGISTRY=http://localhost:5002 SNAPSHOT_REPOSITORY=localhost:5002/tada-environment SNAPSHOT_LOGIN=<directory with user and password> \
+  go run ./cmd/env-builder withdraw localhost:5002/tada-environment@sha256:...
+```
+
+In kind, the directory gets `user` and `password` from the Secret `snapshot-writer`. A repeat of a run that used the snapshot then fails. If the bad one came from the tip of the default branch, the job builds it again at its next run: take the repository out of `envBuilder.repositories`, or fix the branch, first.
+
+**Old snapshots stay,** with their own tags, because a repeat of a run needs its snapshot. Nothing deletes them by itself yet: in kind they stay until `make kind-down`, and a real registry grows by one snapshot for each change of a default branch, a toolchain or the agent. The layers of the toolchain and the agent are shared. How long they stay there is to be decided with the first real registry ([environments.md](../../docs/environments.md#to-decide-before-staging)); `run_manifests` says which runs a deletion would affect.
 
 ## Use it
 
 ```go
-snapshot, err := environment.Images{Host: host}.Latest(ctx, "market-radar")  // or Open(ctx, image)
+snapshot, err := environment.Images{Host: host}.Latest(ctx, "market-radar")  // or Registry; or Open(ctx, image)
 
 // A gate: a new sandbox with the files of a commit, as a tar such as git archive makes.
 e, err := environment.Start(ctx, provider, id, snapshot, files, lifetime, mayPull)
@@ -67,7 +94,7 @@ err = environment.Prepare(ctx, provider, id, snapshot)
 - **`Latest` ignores snapshots of older commits,** such as for an evaluation. Open those by their image.
 - **The checkout belongs in `/workspace/repo`.** After `Prepare` it already has the dependencies, so use `git init` and `fetch` there instead of `git clone`. With `git clean -ffd` they stay only if `.gitignore` names them, so the directories under `keep` must be there.
 - **`Prepare` can be called again;** it then changes nothing.
-- **`env-builder` needs Docker itself,** to build images. So it cannot run in a worker that reaches Docker through a proxy without that right. Its sandboxes have a namespace of their own (`SANDBOX_NAMESPACE`, by default `env-builder`).
+- **`env-builder build` and `report` need Docker itself,** to build images. So they cannot run in a worker that reaches Docker through a proxy without that right. Their sandboxes have a namespace of their own (`SANDBOX_NAMESPACE`, by default `env-builder`). `publish` needs no Docker, and builds in a cluster.
 - **Every file in a sandbox is in memory.** A run needs up to the sum of `memory_mb`, `disk_mb` and 1 GB for `/tmp`, and as much as its services.
 - **A worker that imports this package** needs `definitions/`, `images/` and `deploy/package-mirror/` in `deploy/Dockerfile` and its `.dockerignore`.
 

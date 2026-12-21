@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -22,10 +23,16 @@ import (
 
 const usage = `usage: env-builder <command> [options] <name>
 
-  build    build a snapshot of the default branch and print its image
-  report   build a snapshot, run everything several times and write a report
+  build     build a snapshot of the default branch and print its image
+  report    build a snapshot, run everything several times and write a report
+  publish   in a cluster: build snapshots of the default branches and publish
+            them in the registry, for each name whose newest one is older
+  withdraw  delete a snapshot of the registry, by its image; the newest of the
+            others then takes its place
 
-The names are the files in definitions/environments. Options:
+The names are the files in definitions/environments. build and report use
+Docker; publish and withdraw are configured with variables (docs/environments.md).
+Options:
 `
 
 func main() {
@@ -48,12 +55,21 @@ func run(ctx context.Context, args []string) (err error) {
 		_, _ = fmt.Fprint(flags.Output(), usage)
 		flags.PrintDefaults()
 	}
-	if len(args) == 0 || (args[0] != "build" && args[0] != "report") {
+	if len(args) == 0 || !slices.Contains([]string{"build", "report", "publish", "withdraw"}, args[0]) {
 		flags.Usage()
-		return errors.New("want the command build or report")
+		return errors.New("want the command build, report, publish or withdraw")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
+	}
+	switch args[0] {
+	case "publish":
+		return publish(ctx, os.Getenv, flags.Args())
+	case "withdraw":
+		if flags.NArg() != 1 {
+			return errors.New("want one image")
+		}
+		return withdraw(ctx, os.Getenv, flags.Arg(0))
 	}
 	if flags.NArg() != 1 {
 		return errors.New("want one name")
@@ -98,7 +114,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	started := time.Now()
-	builder := environment.Builder{Provider: provider, Images: environment.Images{Host: config.Host, Agent: *agent}}
+	builder := environment.Builder{Provider: provider, Store: environment.Images{Host: config.Host, Agent: *agent}}
 	snapshot, err := builder.Build(ctx, spec, source, *commit)
 	if err != nil {
 		return err

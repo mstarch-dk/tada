@@ -65,6 +65,7 @@ var notHere = []string{
 	"github-standin postgres",     // GitHub itself
 	// integrations is not on the pilot until it has a GitHub App.
 	"integrations postgres", "integrations forgejo", "integrations github-standin",
+	"env-builder github-standin", // the fixtures in kind
 }
 
 // TestConnections: two services share a network only if one may call the other.

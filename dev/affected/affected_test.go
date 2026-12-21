@@ -131,7 +131,7 @@ func TestSelection(t *testing.T) {
 		// Broad files only recommend.
 		{files("deploy/Dockerfile"), []string{"dev-e2e?", "kind-e2e?", "pilot-test?"}},
 		{files("go.mod"), []string{"dev-e2e?", "scan"}},
-		{files("images/agent/Dockerfile"), []string{"agentrun-test", "gates-test?", "environment-test"}},
+		{files("images/agent/Dockerfile"), []string{"kind-e2e?", "agentrun-test", "gates-test?", "environment-test"}}, // kind-app builds the agent layer for env-builder
 		{files("db/migrations/00099_something.sql"), []string{"migrations-test", "dev-e2e?", "kind-e2e?"}},
 		// A direct file wins over a broad one.
 		{files("deploy/Dockerfile", "dev/e2e/run.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test?"}},

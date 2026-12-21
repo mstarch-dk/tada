@@ -41,7 +41,7 @@ func TestEnvironment(t *testing.T) {
 	source, err := environment.Fetch(t.Context(), t.TempDir(), spec, filepath.Join(os.Getenv("FIXTURES"), "go-stockroom"))
 	require.NoError(t, err)
 	spec.Name = "test-" + c.name // or it would be the latest of the real one
-	snapshot, err := environment.Builder{Provider: mirror, Images: environment.Images{Agent: agent}}.Build(t.Context(), spec, source, "")
+	snapshot, err := environment.Builder{Provider: mirror, Store: environment.Images{Agent: agent}}.Build(t.Context(), spec, source, "")
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := command(context.Background(), nil, "docker", "image", "rm", "--force", snapshot.Image)

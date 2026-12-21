@@ -32,6 +32,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) | A small private GitHub App is tada's only credential for GitHub | Accepted |
 | [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Proposed |
 | [0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Who may read recorded data and how long it is kept | Accepted |
+| [0028](0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md) | A job in the cluster publishes snapshots, and alone may write them | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

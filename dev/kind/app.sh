@@ -33,6 +33,10 @@ secret forgejo-bot token <(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE"
 secret forgejo-run-admin token <(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
 secret github-standin-bot token <(sed -n 's/^GITHUB_STANDIN_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
 secret run-token-signing-key private.pem dev/.run-token/private.pem
+# The only login that may write snapshots, for env-builder alone.
+kubectl --namespace "$DEPS_NAMESPACE" create secret generic snapshot-writer --dry-run=client --output yaml \
+  --from-literal=user="$SNAPSHOTS_WRITER" --from-file=password=<(snapshots_password | tr -d '\n') |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 # Pods read the tokens only when they start, so a new token must give a new pod.
 token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin github-standin-bot \
   --output jsonpath='{.items[*].metadata.resourceVersion}')
@@ -61,10 +65,26 @@ docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --target 
 # equal one does not.
 image=$(push tada:kind tada:kind)
 worker_image=$(push tada-worker:kind tada-worker:kind)
+# What env-builder makes snapshots from: the toolchains of its repositories,
+# with the tag that internal/environment computes, and the agent alone.
+for name in $(sed -n 's/^  repositories: \[\(.*\)\]$/\1/p' deploy/helm/values-kind.yaml | tr ',' ' '); do
+  sed -n 's/^toolchain: *\([a-z0-9-]*\).*/\1/p' "definitions/environments/$name.yaml"
+done | sort -u | while read -r toolchain; do
+  tag=tada-toolchain:$toolchain-$(sha256sum "images/$toolchain.Dockerfile" | cut -c1-12)
+  docker build --quiet --provenance=false --tag "$tag" - <"images/$toolchain.Dockerfile" >/dev/null
+  push "$tag" "$tag" >/dev/null
+done
+docker build --quiet --file images/agent/Dockerfile --target layer --tag tada-agent-layer:kind . >/dev/null
+agent_layer=$(push tada-agent-layer:kind tada-agent-layer:kind)
 
 # The namespace of the sandboxes, with the rights of the worker there.
 "$HELM" upgrade --install tada-sandboxes deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
   --set "namespace=$DEPS_NAMESPACE-sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
+# And that of the builds of snapshots, which reach only the package mirror.
+"$HELM" upgrade --install tada-builds deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
+  --set "namespace=$DEPS_NAMESPACE-builds" --set worker=env-builder \
+  --set services.model-gateway=null --set services.forgejo=null \
+  --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set "orchestratorWorker.image=$worker_image" \
@@ -73,8 +93,10 @@ worker_image=$(push tada-worker:kind tada-worker:kind)
   --set-string "modelGateway.configVersion=$config_version" \
   --set-string "packageMirror.configVersion=$mirror_version" \
   --set "orchestratorWorker.sandboxes.namespace=$DEPS_NAMESPACE-sandboxes" \
+  --set "envBuilder.namespace=$DEPS_NAMESPACE-builds" --set "envBuilder.agent=$agent_layer" \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" --wait --timeout 5m >/dev/null || {
   kubectl --namespace "$DEPS_NAMESPACE" get pods >&2
   die "tada's services did not become ready"
 }
 echo "Installed $image"
+echo "env-builder publishes snapshots every 5 minutes; 'make kind-snapshots' starts it now"
