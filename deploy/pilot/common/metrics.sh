@@ -24,7 +24,10 @@ trap 'rm -f "$out"' EXIT
   # The sandbox server may reach the internet only during maintenance.
   if [[ -e /etc/tada/no-internet ]]; then
     open=0
-    if timeout 3 bash -c '</dev/tcp/deb.debian.org/443' 2>/dev/null; then open=1; fi
+    if timeout 3 bash -c '</dev/tcp/deb.debian.org/443' 2>/dev/null; then
+      open=1
+      rm -f /etc/tada/proof # it has to pass again when the server is closed
+    fi
     echo '# TYPE tada_internet_open gauge'
     echo "tada_internet_open $open"
   fi

@@ -1,0 +1,86 @@
+# The phases of plan v3, section 16 (Roadmap), for the backlog map.
+#
+# name and weeks must match the table in the plan: the unit tests compare them.
+# weeks is the planned duration and the weight of the phase in the completion
+# estimate; 0 means "ongoing", which the estimate leaves out.
+#
+# A phase holds the tasks of its milestone, or else those with its label.
+# active: the phase that is under way; tasks without a milestone or a phase
+# label count towards it.
+# blocks: the main building blocks, shown on the right while the phase has no
+# tasks yet and is the next one. Shorten the deliverables of the plan, about
+# 5 to 8 of them.
+# gate: the decision after the phase, from docs/research/success-criteria.md.
+plan: plans/01-platform-plan-v3.md
+phases:
+  - id: "0"
+    name: Foundations & decisions
+    weeks: 2
+    milestone: m-0
+
+  - id: "0.5"
+    name: Baseline
+    weeks: 2
+    label: phase-0.5
+
+  - id: "1"
+    name: Walking skeleton + first value
+    weeks: 3
+    milestone: m-1
+    active: true
+    gate: "Continue? Ten new tasks: at least 9 usable patches, at most 3 with wrong results, cost within the limit."
+
+  - id: "2"
+    name: Verification, definitions & intake
+    weeks: 5
+    blocks:
+      - "Definitions: YAML schemas, platform-config synced and signed"
+      - "PipelineInterpreter: agent, loop_until, gate, human_approval, await_input"
+      - "Full gate set: test integrity, frozen reproduction, changed-line coverage, CEL with evidence"
+      - "Risk tiers and a reviewer from a second model family"
+      - "Intake pipeline and clarification loop"
+      - "MCP gateway with tool pinning and per-run allowlists"
+      - "Typed artifacts, live steering, pr_followup"
+      - "UI v1 and failure classification v1"
+    gate: "Is tada better than something simpler? It must find more faults than the same agent followed by one review with a second model."
+
+  - id: "3"
+    name: Promotion & integrations
+    weeks: 4
+    blocks:
+      - "GitHub App: issues to work items, promotion pull requests, check runs"
+      - "Sync controller, promote with the authority rule, merge queue"
+      - "Warm pool of sandboxes"
+      - "Codex and Gemini CLI adapters; OpenAI and Google in the gateway"
+      - "Rate-limit queueing, fallback, kill switches and circuit breakers"
+      - "Triggers (schedules, webhooks) and the dependency-upgrade pipeline"
+
+  - id: "4"
+    name: Operator workbench & outcomes
+    weeks: 4
+    blocks:
+      - "Attention inbox and failure taxonomy dashboard"
+      - "Run to eval case, counterfactual re-run, playground and dry run"
+      - "Definition diff with eval results; reject-reason codes; human edits"
+      - "Reviewer view and seeded-defect calibration"
+      - "Outcome dashboard and unit-economics budgets"
+      - "RBAC and audit views"
+
+  - id: "5"
+    name: Experimentation & adaptation
+    weeks: 4
+    blocks:
+      - "Eval suites from real history"
+      - "Offline paired evaluation: repeats, pass^k, McNemar, regression lists"
+      - "Shadow mode and canary with guardrails"
+      - "Retrospective agent proposing changes to platform-config"
+      - "Gated and scoped memory with a review UI"
+
+  - id: "6"
+    name: Hardening, scope growth
+    weeks: 0
+    blocks:
+      - "Pen test and sandbox-escape review, DR drills"
+      - "Growth-path infrastructure and multi-tenant isolation"
+      - "Optional executors, fan-out and sub-pipelines"
+      - "Visual verification, release and incident pipelines, multi-repo changes"

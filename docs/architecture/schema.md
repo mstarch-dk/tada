@@ -28,6 +28,8 @@ erDiagram
   agent_events
   run_controls
   data_rules
+  outcome_signals
+  outcome_watch
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
@@ -38,6 +40,8 @@ erDiagram
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
   repositories |o--o| data_rules : "repository_id"
+  repositories ||--o{ outcome_signals : "repository_id"
+  repositories ||--o| outcome_watch : "repository_id"
   work_items ||--o{ runs : "work_item_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
@@ -53,7 +57,9 @@ erDiagram
   artifacts |o--o{ agent_runs : "patch_artifact_id"
   approvals ||--o| promotions : "approval_id"
   promotions ||--o| outcome_metrics : "promotion_id"
+  promotions |o--o{ outcome_signals : "promotion_id"
   events |o--o{ outcome_metrics : "revert_event_id, blame_event_id"
+  events ||--o{ outcome_signals : "event_id"
   agent_runs ||--o{ agent_events : "step_id"
 ```
 
@@ -80,6 +86,8 @@ erDiagram
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 | `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
+| `outcome_signals` | Reverts and blames found on the product, with the promotion they are linked to; no text of them | **id**, repository_id → repositories, kind, commit_sha, pull_request_number, commits, target_commits, target_pulls, author, author_can_write, occurred_at, event_id → events, link, link_reason, promotion_id → promotions |
+| `outcome_watch` | Up to which commit and time integrations has read the main branch and the pull requests of a product | **repository_id** → repositories, main_commit, pulls_until, watched_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

@@ -38,23 +38,68 @@ func (r repository) git(args ...string) (string, error) {
 
 // since returns what differs between a commit and the working tree, with
 // files that are not committed yet.
-func (r repository) since(commit string) (changes, error) {
+func (r repository) since(commit string) (changes, error) { return r.diff(commit, "") }
+
+// diff returns what differs between two commits, or between a commit and the
+// working tree when to is "". With paths, only those files count.
+func (r repository) diff(from, to string, paths ...string) (changes, error) {
+	sides := []string{from}
+	if to != "" {
+		sides = append(sides, to)
+	}
+	only := []string{"--"}
+	for _, name := range paths {
+		only = append(only, ":(literal)"+name)
+	}
 	// Without renames, a moved file counts at its old and its new place.
-	diff, err := r.git("diff", "--name-only", "--no-renames", "-z", commit, "--")
+	diff, err := r.git(slices.Concat([]string{"diff", "--name-only", "--no-renames", "-z"}, sides, only)...)
 	if err != nil {
 		return changes{}, err
 	}
-	untracked, err := r.git("ls-files", "--others", "--exclude-standard", "-z")
+	if to == "" && len(paths) == 0 {
+		untracked, err := r.git("ls-files", "--others", "--exclude-standard", "-z")
+		if err != nil {
+			return changes{}, err
+		}
+		diff += "\x00" + untracked
+	}
+	names := strings.FieldsFunc(diff, func(r rune) bool { return r == 0 })
+	if len(names) == 0 {
+		return changes{}, nil
+	}
+	if len(paths) == 0 {
+		only = append(only, ".")
+	}
+	only = append(only, ":!*.md", ":!*_test.go")
+	lines, err := r.git(slices.Concat([]string{"-c", "core.quotePath=false", "diff", "--no-renames", "--no-ext-diff", "--no-color", "--unified=0",
+		"--src-prefix=a/", "--dst-prefix=b/"}, sides, only)...)
 	if err != nil {
 		return changes{}, err
 	}
-	names := strings.FieldsFunc(diff+"\x00"+untracked, func(r rune) bool { return r == 0 })
-	lines, err := r.git("-c", "core.quotePath=false", "diff", "--no-renames", "--no-ext-diff", "--no-color", "--unified=0",
-		"--src-prefix=a/", "--dst-prefix=b/", commit, "--", ".", ":!*.md", ":!*_test.go")
-	if err != nil {
-		return changes{}, err
+	found := changes{files: names, images: images(lines)}
+	if slices.Contains(names, makefile) {
+		before, _ := r.git("show", from+":"+makefile) // none when it is new
+		after, err := r.file(to, makefile)
+		if err != nil {
+			return changes{}, err
+		}
+		found.targets = makeTargets(lines, before, after)
 	}
-	return changes{files: names, images: images(lines)}, nil
+	return found, nil
+}
+
+// file returns a file in a commit, or in the working tree when commit is "".
+// It is empty when the file does not exist.
+func (r repository) file(commit, name string) (string, error) {
+	if commit != "" {
+		content, _ := r.git("show", commit+":"+name)
+		return content, nil
+	}
+	content, err := os.ReadFile(filepath.Join(r.dir, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return string(content), err
 }
 
 var digest = regexp.MustCompile(`@sha256:[0-9a-f]{64}`)
@@ -124,7 +169,7 @@ func (r repository) record(name, commit string, now time.Time) error {
 }
 
 // records returns the runs of a check on commits that are part of another one,
-// the latest first.
+// or on every commit when of is "", the latest first.
 func (r repository) records(name, of string) ([]record, error) {
 	file, err := r.recordFile(name)
 	if err != nil {
@@ -142,7 +187,7 @@ func (r repository) records(name, of string) ([]record, error) {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		// Fails too when the commit is gone, and then the run does not count.
-		if _, err := r.git("merge-base", "--is-ancestor", commit, of); err == nil {
+		if _, err := r.git("merge-base", "--is-ancestor", commit, cmp.Or(of, commit)); err == nil {
 			found = append(found, record{commit, at})
 		}
 	}
@@ -150,8 +195,9 @@ func (r repository) records(name, of string) ([]record, error) {
 	return found, nil
 }
 
-// reminder says when the last full run on main was, or "" when it is not due.
-func (r repository) reminder(now time.Time) (string, error) {
+// reminder says when the last full run on main was, or "" when it is not due,
+// and which merges since then skipped a recommended check.
+func (r repository) reminder(now time.Time, s selector) (string, error) {
 	const how = "To run everything on main: make e2e-full. The owner decides when."
 	runs, err := r.records(fullRun, mainBranch)
 	if err != nil {
@@ -168,6 +214,75 @@ func (r repository) reminder(now time.Time) (string, error) {
 	if err != nil || merges == 0 || now.Sub(runs[0].time) < 24*time.Hour {
 		return "", err
 	}
-	return fmt.Sprintf("REMINDER: the last full end-to-end run on main was on %s, %d commits ago.\n%s",
-		runs[0].time.Local().Format("2006-01-02 15:04"), merges, how), nil
+	text := fmt.Sprintf("REMINDER: the last full end-to-end run on main was on %s, %d commits ago.\n",
+		runs[0].time.Local().Format("2006-01-02 15:04"), merges)
+	skipped, err := r.skipped(s, runs[0].commit)
+	if len(skipped) > 0 {
+		text += "These merges skipped recommended checks, and no run on this machine covers them:\n" + strings.Join(skipped, "\n") + "\n"
+	}
+	return text + how, err
+}
+
+// covering is how long before a merge a run on its branch can be.
+const covering = 14 * 24 * time.Hour
+
+// skipped lists the commits on main after from, by first parent, with the
+// recommended checks of their change that no recorded run covers. A run covers
+// a commit when the files of its change that matter to the check are the same.
+func (r repository) skipped(s selector, from string) ([]string, error) {
+	out, err := r.git("log", "--first-parent", "--reverse", "--format=%H %ct %s", from+".."+mainBranch)
+	if err != nil || out == "" {
+		return nil, err
+	}
+	var lines []string
+	for line := range strings.Lines(out) {
+		fields := strings.SplitN(strings.TrimSpace(line), " ", 3)
+		commit, subject := fields[0], fields[2]
+		seconds, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		merged := time.Unix(seconds, 0)
+		own, err := r.diff(commit+"^", commit)
+		if err != nil {
+			return nil, err
+		}
+		var missing []string
+		for _, c := range s.checks {
+			if s.reason(c, own).level != recommended {
+				continue
+			}
+			covered, err := r.covered(s, c, commit, merged, own)
+			if err != nil {
+				return nil, err
+			}
+			if !covered {
+				missing = append(missing, c.name)
+			}
+		}
+		if len(missing) > 0 {
+			lines = append(lines, fmt.Sprintf("  %.7s %s: %s", commit, subject, strings.Join(missing, ", ")))
+		}
+	}
+	return lines, nil
+}
+
+func (r repository) covered(s selector, c check, commit string, merged time.Time, own changes) (bool, error) {
+	runs, err := r.records(c.name, "")
+	if err != nil {
+		return false, err
+	}
+	for _, run := range runs {
+		if run.time.After(merged) || merged.Sub(run.time) > covering {
+			continue
+		}
+		later, err := r.diff(run.commit, commit, own.files...)
+		if err != nil {
+			continue // the commit is gone
+		}
+		if s.reason(c, later.only(own)).level == unaffected {
+			return true, nil
+		}
+	}
+	return false, nil
 }

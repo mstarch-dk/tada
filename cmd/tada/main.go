@@ -39,6 +39,7 @@ var commands = []command{
 	{"approve", "<run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver", 2, approveChange},
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
 	{"status", "", "show which runs work or wait, and what is paused", 0, status},
+	{"outcomes", "[owner/name]", "show the revert rate within 30 days of merged changes, and the reverts and blames behind it", 0, outcomes},
 	{"stop run", "<run id> <reason>", "end a run at once", 2, stopRun},
 	{"stop repository", "<owner/name> <reason>", "end the runs of a repository, and pause it", 2, stopRepository},
 	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},

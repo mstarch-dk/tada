@@ -123,6 +123,18 @@ func TestGitHubContract(t *testing.T) {
 	refused("make a ruleset", g.call(ctx, repository, http.MethodPost, "/rulesets",
 		map[string]any{"name": "contract", "target": "branch", "enforcement": "disabled"}, nil))
 
+	// TASK-11: the app may read who may write, for Caused-by.
+	owner, _, _ := strings.Cut(repository, "/")
+	can, err := g.CanWrite(ctx, repository, owner)
+	require.NoError(t, err)
+	require.True(t, can, "the owner may write")
+	can, err = g.CanWrite(ctx, repository, "tada-nobody-"+id.String()[:8])
+	require.NoError(t, err)
+	require.False(t, can)
+	merged, err := g.MergedPulls(ctx, repository, time.Now().Add(-24*time.Hour), 1)
+	require.NoError(t, err, "the app may list pull requests")
+	t.Logf("%d pull requests merged in a day", len(merged))
+
 	require.NoError(t, g.ClosePull(ctx, repository, *found, "the test is finished"))
 	after, err := clone.Fetch(ctx, remote("main"), "refs/test/after")
 	require.NoError(t, err)

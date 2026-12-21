@@ -21,7 +21,8 @@ const (
 	treeB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
-// fill puts at least one row in every table. A new table needs one here too.
+// fill puts at least one row in every table up to 00011. A new table needs one
+// in filled.
 const fill = `
 INSERT INTO hello_runs (workflow_id, greeting) VALUES ('w', 'hello') ON CONFLICT DO NOTHING;
 INSERT INTO people (id, issuer, subject, login) VALUES (id(1), 'dex', '1', 'owner');
@@ -52,6 +53,13 @@ INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit, repo
 INSERT INTO events (type, service, run_id) VALUES ('run.started', 'api', id(1));
 INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));`
 
+// filled is fill, and the tables that TestExistingDatabase does not have yet
+// when it fills a database from before the roles.
+const filled = fill + `
+INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_commits, occurred_at, event_id, promotion_id)
+    SELECT id(1), 'revert', repeat('d', 40), ARRAY[repeat('d', 40)], ARRAY[repeat('c', 40)], now(), max(id), id(1) FROM events;
+INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());`
+
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
 	goose(t, "up")
@@ -69,14 +77,14 @@ func TestFilledDatabase(t *testing.T) {
 	goose(t, "up-to", "2")
 	exec1(t, conn, "INSERT INTO hello_runs (workflow_id, greeting) VALUES ('old', 'hello')")
 	goose(t, "up")
-	exec1(t, conn, fill)
+	exec1(t, conn, filled)
 	for _, name := range tables(t, conn) {
 		var filled bool
 		if err := conn.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM "+name+")").Scan(&filled); err != nil {
 			t.Fatal(err)
 		}
 		if !filled {
-			t.Errorf("%s is empty: add a row to fill", name)
+			t.Errorf("%s is empty: add a row to filled", name)
 		}
 	}
 	goose(t, "down-to", "2")
@@ -89,7 +97,7 @@ func TestFilledDatabase(t *testing.T) {
 	}
 
 	goose(t, "up")
-	exec1(t, conn, fill)
+	exec1(t, conn, filled)
 	goose(t, "down-to", "0")
 	if left := tables(t, conn); len(left) != 0 {
 		t.Errorf("left after going down: %v", left)
@@ -100,7 +108,7 @@ func TestFilledDatabase(t *testing.T) {
 func TestRefused(t *testing.T) {
 	conn := reset(t)
 	goose(t, "up")
-	exec1(t, conn, fill)
+	exec1(t, conn, filled)
 
 	for _, test := range []struct{ name, constraint, sql string }{
 		{"promote a tree that was not approved", "promotes_the_approved_tree",

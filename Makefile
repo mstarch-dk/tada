@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test credentials-test pilot-test pilot-tool codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -82,14 +82,14 @@ app-up-locked: dev-up
 	@dev/run-token-keys.sh
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
-check: ## Before a push: the quick checks, then the slow ones that this branch affects
+check: ## Before a push: the quick checks, then the slow ones that this branch requires; WITH="a,b" or WITH=all adds recommended ones
 	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
 	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
 		$(MAKE) --no-print-directory diagrams-check; fi
-	@GO="$(GO)" $(GO) run ./dev/affected run
+	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected run
 
-check-plan: ## Show which slow checks this branch affects, and why
-	@GO="$(GO)" $(GO) run ./dev/affected plan
+check-plan: ## Show which slow checks this branch requires or recommends, and why
+	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected plan
 
 e2e-full: ## Run both end-to-end suites completely and record it, for the daily reminder of make check
 	@GO="$(GO)" $(GO) run ./dev/affected full
@@ -207,6 +207,9 @@ build: ## Build every binary in cmd/ into bin/
 
 test: ## Run unit tests
 	$(GO) test ./...
+
+backlog-map: ## Draw the backlog and the progress of the plan as an SVG in dist/; needs Docker
+	@$(GO) run ./dev/backlogmap
 
 diagrams-check: ## Render the Mermaid diagrams in docs/; OUT=directory keeps the images
 	@dev/diagrams-check.sh "$(OUT)"

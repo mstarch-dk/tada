@@ -8,9 +8,9 @@ auto_open_browser: true
 default_port: 6420
 remote_operations: false
 auto_commit: false
-filesystem_only: true
+filesystem_only: false
 bypass_git_hooks: false
-check_active_branches: false
+check_active_branches: true
 active_branch_days: 30
 task_prefix: "task"
 backlog_data_version: "v2.0.2"

@@ -15,7 +15,7 @@ The `migrate-` targets use the compose database unless `MIGRATE_DATABASE_URL` is
 
 - Migrations are append-only: never edit one that has been applied anywhere shared. The one exception is 00001, which TASK-5 changed so that it works without a superuser.
 - Every migration has a `-- +goose Down` section that undoes it. Going down deletes the data of the tables that it drops.
-- A new table needs a `COMMENT ON TABLE`, which the diagram shows, and a row in `fill` in [migrations_test.go](../../dev/schema/migrations_test.go).
+- A new table needs a `COMMENT ON TABLE`, which the diagram shows, and a row in `filled` in [migrations_test.go](../../dev/schema/migrations_test.go).
 - Contents that can be large go to object storage. The table keeps the key, the hash and the size.
 - Keep the zero-padded sequence numbers: sqlc applies files in alphabetical order and goose in numeric order, and the padding keeps the two the same.
 

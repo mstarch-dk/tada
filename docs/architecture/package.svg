@@ -146,8 +146,8 @@
     <text class="tech" x="12" y="46">before each pull request</text>
     <text class="small" x="12" y="64">unit tests, golangci-lint, Helm;</text>
     <text class="small" x="12" y="80">then the slow tests that the</text>
-    <text class="small" x="12" y="96">change affects: sandbox, gates,</text>
-    <text class="small" x="12" y="112">staging, promotion, kind ...</text>
+    <text class="small" x="12" y="96">change requires: sandbox, gates, kind ...</text>
+    <text class="small" x="12" y="112">Shared files only recommend them.</text>
   </g>
   <g class="box" transform="translate(464 546)">
     <rect class="service" width="312" height="96" rx="10"/>

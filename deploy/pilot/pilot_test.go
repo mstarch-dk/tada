@@ -5,6 +5,7 @@ package pilot_test
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	"tada/internal/dockerproxy"
 )
 
 type service struct {
@@ -158,11 +161,26 @@ func TestBothSidesOfDockerProxyAgree(t *testing.T) {
 	worker := load(t, "platform/compose.yaml").Services["orchestrator-worker"].Environment
 	proxy := load(t, "sandbox/compose.yaml").Services["docker-proxy"].Environment
 	for name, value := range proxy {
-		require.Equal(t, value, worker[name], name)
+		if name != "DOCKER_PROXY_PROOF" { // only the proxy can read it
+			require.Equal(t, value, worker[name], name)
+		}
 	}
 	require.Equal(t, "runsc", proxy["SANDBOX_RUNTIME"])
 	require.NotContains(t, worker, "SANDBOX_ALLOW_WITHOUT_GVISOR")
 	require.NotContains(t, proxy, "SANDBOX_ALLOW_WITHOUT_GVISOR")
+}
+
+// TestProofIsRequired: docker-proxy looks for the record that proof.sh writes,
+// about the same files, and sees all of them.
+func TestProofIsRequired(t *testing.T) {
+	proxy := load(t, "sandbox/compose.yaml").Services["docker-proxy"]
+	proof := dockerproxy.NewProof(proxy.Environment["DOCKER_PROXY_PROOF"])
+	script := read(t, "proof.sh")
+	require.Contains(t, script, " mv /etc/tada/proof.new "+proof.Record+" ")
+	require.Contains(t, script, "sha256sum "+strings.Join(proof.Files, " ")+")")
+	for _, file := range append(proof.Files, proof.Record) {
+		require.Contains(t, proxy.Volumes, filepath.Dir(file)+":"+filepath.Dir(file)+":ro")
+	}
 }
 
 // TestRepeatedValues: addresses and versions that stand in two places.

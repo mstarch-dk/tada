@@ -58,6 +58,7 @@ flowchart LR
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
+- **`docker-proxy` starts no sandbox until the server has passed [the proof](../../internal/dockerproxy/README.md#the-proof-of-the-server) of ADR-0005** in its present state. A set-up, a deployment, another kernel or an open way to the internet ends that.
 - **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.
 - **Metrics and logs of the sandbox server are fetched** by the platform server.
 - **`dex` also connects to GitHub,** for the login of people. 
