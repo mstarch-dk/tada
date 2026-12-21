@@ -32,14 +32,15 @@ export PILOT_DIR=~/tada-pilot && deploy/pilot/pilot setup && deploy/pilot/pilot 
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform tada-restore
 ```
 
-5. Give your VPN the new public key and address, which `setup` printed. Close the way in again as in the set-up, and remove `sandbox_maintenance = true`.
-6. Compare the audit log with its copy. Both are from the same moment, because the backup stops `audit-copier` too, so there must be no difference:
+5. Give your VPN the new public key, which `setup` printed, and the new address if it changed. Then close the way in again as in the set-up, **and only after that** remove `sandbox_maintenance = true` and run `apply`: `setup` needs the internet on both servers.
+6. Make a backup, so that the alert for an old one stays quiet: `pilot ssh platform tada-backup`.
+7. Compare the audit log with its copy. Both are from the same moment, because the backup stops `audit-copier` too, so there must be no difference:
 
 ```bash
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-audit-copier-1 audit-copier verify
 ```
 
-7. Run `pilot proof`.
+8. Run `pilot proof`. It takes 5 minutes.
 
 It prints the time for each part. An older state: `tada-restore <id>`, with the id from `restic snapshots`.
 
@@ -48,12 +49,14 @@ It prints the time for each part. An older state: `tada-restore <id>`, with the 
 | Date | Where | Data | From empty server to running services |
 | --- | --- | --- | --- |
 | 2026-12-20 | The rehearsal: containers on a workstation | Almost none | 1.5 minutes, with the images already there |
-| | The real servers | | **Not done yet** |
+| 2026-12-21 | The real platform server, replaced by an empty CX33 | 0.8 MB: 2 users of Forgejo, 1 repository, 2 entries in the audit log | **3 minutes:** 35 s for the new server, 40 s to set it up, 35 s for secrets and images (built before, on the workstation), 1 minute for the restore. Comparing the fingerprint and changing the VPN come on top |
 
 ## Try it twice a year
 
-A third server beside the pilot would work on the same GitHub and sandboxes as the real one, so try it with the platform server itself, when no run is active. The first time is before a real repository comes in.
+A third server beside the pilot would work on the same GitHub and sandboxes as the real one, so try it with the platform server itself, when no run is active. The first time was on 2026-12-21, before a real repository came in.
 
 1. `pilot ssh platform tada-backup`
 2. `pilot ssh platform poweroff`, then make a snapshot of the server in Hetzner's console. It is your way back, and it has the server's age key, so every secret: delete it when you are done.
 3. Do the steps above from step 2, and add a line to the table.
+
+To see that everything came back, compare the number of rows per table and the content of one repository with before. The rows of Temporal differ a little, because it works on while you count. A snapshot of a server with a larger disk does not fit on a type with a smaller one.

@@ -9,7 +9,7 @@ A green local run is not proof that something works in production. This document
 | T2 | kind | `make kind-up`, `make kind-test`, `make kind-policies`, `make kind-deps`, `make kind-deps-check`, `make kind-sandbox-test`, `make kind-e2e` | exists |
 | T3 | Hetzner staging | none | **does not exist**; nothing in the T3 column below is proven today |
 
-T1 and T2 test the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo), the protected paths in Forgejo, sandboxes, and the bug-fix flow with a script in place of the model. There is no GitHub integration. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
+T1 and T2 test the hello path (one request, one workflow, one activity that uses Postgres, MinIO and Forgejo), the protected paths in Forgejo, sandboxes, and the bug-fix flow with a script in place of the model. They also test the approval and the promotion with the stand-in for GitHub. In the tables, *planned* marks a proof that the tier will give once the feature and its test exist.
 
 ## Summary
 
@@ -63,7 +63,7 @@ T1 and T2 test the hello path (one request, one workflow, one activity that uses
 | `make dev-e2e`: the worker reaches Docker only through `docker-proxy`, and removes a sandbox that was left over | Docker over SSH from the deployed image, which `make pilot-test` shows |
 | `make pilot-test`: the set-up of the pilot's servers, their firewalls, the isolation after an escape, backup and restore, in two containers | Hetzner's Cloud Firewall, network and metadata address; the [list](../deploy/pilot/README.md#tests) has the rest |
 | `make dev-e2e`: a complete run from `tada run` to staging with OpenHands, a fake model, the gates and one trace | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` and `make agentrun-test` use gVisor only when asked to |
-| *Planned:* promotion to the GitHub stand-in | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits; see [below](#github) |
+| `make promotion-test`: an approved change becomes a pull request on the GitHub stand-in, also when the service stops or somebody changes something at each step; the token of the service cannot merge there. `make dev-e2e` and `make kind-e2e`: a run with a fake model cannot be approved, and a rejection takes it out of staging | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits, no apps and no signed commits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |
 | | **Hetzner storage and load balancers.** Data is in Docker volumes and MinIO; ports are published on `localhost` without TLS |
 | | **Real model behaviour.** Replayed and scripted answers are always the same; see [below](#real-models) |

@@ -51,10 +51,10 @@ flowchart LR
   class forgejo,data store
   class outside,github,registries,backup external
   class sandbox sandbox
-  class modelgw,agentgw,mirror,services,forwarder,proxy,forgejo,data,backup,outside,github,registries,sandbox,people planned
+  class agentgw,github planned
 ```
 
-**The servers are not ordered yet.** Their set-up is written and was rehearsed with two containers: [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as proposed in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
+**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is not on them yet: it needs a [GitHub App](../runbooks/github-app.md) first. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as proposed in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
@@ -110,7 +110,7 @@ flowchart TB
 
 | | Compose | kind | Pilot | Production |
 | --- | --- | --- | --- | --- |
-| **State** | Exists | Exists | Planned, phase 1 | Later |
+| **State** | Exists | Exists | Exists, without a real repository | Later |
 | **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose | `postgres`, `temporal`, `minio`, `forgejo`, `package-mirror` | As the pilot, without `minio` |
 | **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates, and one Docker network for each allowed connection | As kind |

@@ -73,7 +73,11 @@ func newPlace(ctx context.Context, getenv func(string) string) (*place, error) {
 		if attempt == 30 {
 			return nil, err
 		}
-		time.Sleep(2 * time.Second)
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(2 * time.Second):
+		}
 	}
 	log.Printf("sandboxes with the runtime %s in the namespace %s", getenv("SANDBOX_RUNTIME"), getenv("SANDBOX_NAMESPACE"))
 	return p, nil

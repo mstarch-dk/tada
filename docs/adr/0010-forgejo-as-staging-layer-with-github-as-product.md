@@ -40,9 +40,11 @@ Plan v3: [section 5, Git layering, promotion and reconciliation](../../plans/01-
 This adds four rules:
 
 1. **Promotion is in order, one change at a time for each repository.** The tree of a later change also contains the ones before it. In a row of changes, each waits until a person merged the one before.
-2. **The ruleset on GitHub must demand that a branch is up to date before the merge** (*Require branches to be up to date before merging*, a part of the required status checks). Otherwise, a person's commit after the pull request was opened leads to a merged tree that nobody approved. Forgejo has the same setting, and it refused the merge in the test. ADR-0016 does not list it yet; TASK-12.12 and TASK-12.16 must.
+2. **The ruleset on GitHub must demand that a branch is up to date before the merge** (*Require branches to be up to date before merging*, a part of the required status checks). Otherwise, a person's commit after the pull request was opened leads to a merged tree that nobody approved. Forgejo has the same setting, and it refused the merge in the test. ADR-0016 does not list it yet; TASK-12.12 and TASK-12.16 must. *Note 2026-12-21: [ADR-0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) lists it, with the status check that it needs.*
 3. **Whether a change was merged comes from its pull request,** not from git. So each change needs the number of its pull request in `promotions`.
 4. `staging/main` is the default branch on Forgejo, which then refuses to delete it even without a rule.
+
+*Note 2026-12-21: `integrations` runs this since TASK-12.12 [Promotion to GitHub] ([internal/promotion](../../internal/promotion/README.md)). When a change gets a new tree, the gates do not run again by themselves yet: a person starts a new run.*
 
 **Not shown:** anything on the real GitHub, which the tests replace with a Forgejo. The flow in a service, with Temporal and with large repositories. What happens to the branch of a run that is still working (TASK-12.10).
 

@@ -2,7 +2,7 @@
 
 The two servers on which tada (Think, Architect, Develop, Assure) works on a real repository for the first time. The decisions are in [ADR-0005](../../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) (two servers, gVisor, firewalls) and [ADR-0024](../../docs/adr/0024-run-the-platform-server-with-docker-compose.md) (Docker Compose). [deployment.md](../../docs/architecture/deployment.md) shows what reaches what.
 
-**State, 2026-12-20: nothing is ordered.** All of it was rehearsed with two containers in place of the servers.
+**State, 2026-12-21: both servers run,** without a real repository so far. The proof passed on them, and a backup was restored on an empty server. `integrations`, which opens pull requests on GitHub, is not here yet: it needs a [GitHub App](../../docs/runbooks/github-app.md) first. `test/` rehearses changes with two containers.
 
 | You want to | Read |
 | --- | --- |

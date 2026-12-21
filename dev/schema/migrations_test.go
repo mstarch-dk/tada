@@ -47,8 +47,8 @@ INSERT INTO approvals (id, run_id, tree_hash, decision, is_exception, decided_by
     VALUES (id(1), id(1), repeat('a', 40), 'approved', true, id(1));
 INSERT INTO approvals (id, run_id, tree_hash, decision, reason, is_exception, decided_by)
     VALUES (id(2), id(1), repeat('b', 40), 'rejected', 'wrong', true, id(1));
-INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit)
-    VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40));
+INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit, repository_id)
+    VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40), id(1));
 INSERT INTO events (type, service, run_id) VALUES ('run.started', 'api', id(1));
 INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));`
 
@@ -112,7 +112,14 @@ func TestRefused(t *testing.T) {
 		{"change the approved tree afterwards", "promotes_the_approved_tree",
 			"UPDATE approvals SET tree_hash = repeat('c', 40) WHERE id = id(1)"},
 		{"promote the same approval twice", "promotions_approval_id_key",
-			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "')"},
+			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, status) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "', id(1), 'closed')"},
+		{"two promotions at a time in one repository", "one_promotion_at_a_time",
+			`WITH second AS (INSERT INTO approvals (run_id, tree_hash, decision, is_exception, decided_by)
+				VALUES (id(1), repeat('d', 40), 'approved', true, id(1)) RETURNING id)
+			INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
+				SELECT id(1), id, repeat('d', 40), repeat('d', 40), id(1) FROM second`},
+		{"take a change out of staging without a reason", "withdrawn_has_reason",
+			"UPDATE runs SET withdrawn_at = now()"},
 		{"reject without a reason", "rejection_has_reason",
 			"UPDATE approvals SET reason = NULL WHERE id = id(2)"},
 		{"a gate result without a tree", "gate_results_tree_hash_check",
@@ -127,6 +134,12 @@ func TestRefused(t *testing.T) {
 			"UPDATE recorded_activities SET match_sha256 = NULL"},
 		{"a second active run on a work item", "one_active_run",
 			"INSERT INTO runs (work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES (id(1), 't', 'b', '" + treeA + "', 1, id(1))"},
+		{"a limit for a day below that of a run", "a_run_fits_in_a_day",
+			"UPDATE run_controls SET day_cost_microeuro = 1"},
+		{"a pause without a reason", "pause_has_reason",
+			"UPDATE repositories SET paused_at = now()"},
+		{"a pause of everything without a reason", "everything_pause_has_reason",
+			"UPDATE run_controls SET paused_at = now()"},
 		{"large data in an event", "events_data_check",
 			"INSERT INTO events (type, service, data) VALUES ('x', 'api', jsonb_build_object('log', repeat('x', 20000)))"},
 		{"a session with its token in clear text", "sessions_token_sha256_check",

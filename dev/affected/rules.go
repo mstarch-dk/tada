@@ -42,6 +42,10 @@ var checks = []check{
 		paths: []string{"internal/auth/", "db/queries/auth.sql"},
 	},
 	{
+		name: "runcontrol-test", run: []string{"runcontrol-test"},
+		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql"},
+	},
+	{
 		name: "migrations-test", run: []string{"migrations-test"},
 		paths: []string{
 			"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/rights_test.go", "dev/schema/with-postgres.sh", "dev/schema/database-urls.sh",
@@ -87,7 +91,7 @@ var checks = []check{
 			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/schema/database-urls.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "deploy/package-mirror/",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			"db/migrations/", "internal/temporalclient/",
-			"cmd/api/", "cmd/audit-copier/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
 	},
 	{
@@ -97,6 +101,13 @@ var checks = []check{
 	{
 		name: "staging-test", run: []string{"staging-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
+	},
+	{
+		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
+		paths: append([]string{
+			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/run_controls.sql",
+			"db/migrations/*_promotion.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		}, protectedPaths...),
 	},
 	{
 		name: "mirror-test", run: []string{"mirror-test"},
@@ -137,7 +148,7 @@ var checks = []check{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		paths: []string{
 			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
-			"internal/stagingsync/sync.go", "db/queries/runs.sql",
+			"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
 		},
 	},
 	{
@@ -169,7 +180,7 @@ var checks = []check{
 }
 
 // services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{
@@ -190,21 +201,22 @@ var quick = []string{
 // notSelected are the slow targets that `make check` never starts, with the
 // reason.
 var notSelected = map[string]string{
-	"baseline-test":       "the baseline of phase 0.5 is finished",
-	"github-login-test":   "needs a person with a GitHub account",
-	"scan-test":           "shows that the scanner works, after a change of the scanner itself",
-	"kind-test":           "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
-	"dev-e2e-locked":      "part of dev-e2e",
-	"kind-e2e-locked":     "part of kind-e2e",
-	"dev-seed-check":      "fails after an end-to-end test by design",
-	"kind-deps-check":     "kind-e2e uses the same services",
-	"release-check":       "part of dev-e2e",
-	"generate-check":      "a quick check",
-	"diagrams-check":      "started by make check when a document changed",
-	"dev-protected-paths": "part of dev-e2e",
-	"kind-policies":       "part of kind-e2e",
-	"dev-obs-smoke":       "telemetry is not used by a service yet",
-	"e2e-full":            "only the owner starts it",
+	"baseline-test":        "the baseline of phase 0.5 is finished",
+	"github-login-test":    "needs a person with a GitHub account",
+	"github-contract-test": "needs a test repository and an app at GitHub",
+	"scan-test":            "shows that the scanner works, after a change of the scanner itself",
+	"kind-test":            "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
+	"dev-e2e-locked":       "part of dev-e2e",
+	"kind-e2e-locked":      "part of kind-e2e",
+	"dev-seed-check":       "fails after an end-to-end test by design",
+	"kind-deps-check":      "kind-e2e uses the same services",
+	"release-check":        "part of dev-e2e",
+	"generate-check":       "a quick check",
+	"diagrams-check":       "started by make check when a document changed",
+	"dev-protected-paths":  "part of dev-e2e",
+	"kind-policies":        "part of kind-e2e",
+	"dev-obs-smoke":        "telemetry is not used by a service yet",
+	"e2e-full":             "only the owner starts it",
 }
 
 // matches tells whether one of the patterns names the file.

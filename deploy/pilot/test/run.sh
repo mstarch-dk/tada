@@ -218,7 +218,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
-        "api postgres" | "api temporal" | "api dex" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio") want=yes ;;
+        "api postgres" | "api temporal" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
     done

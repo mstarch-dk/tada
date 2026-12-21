@@ -68,3 +68,15 @@ if "$HELM" template sandboxes tada-sandboxes >/dev/null 2>&1; then
   exit 1
 fi
 echo "ok    sandboxes in staging and prod need gVisor"
+
+# Only integrations may have a credential for GitHub (threat T20).
+app=(--set integrations.enabled=true --set integrations.github.appID=1 --set integrations.github.installation=1)
+with_app=$("$HELM" template tada tada --values values-staging.yaml "${own_image[@]}" "${app[@]}")
+without=$("$HELM" template tada tada --values values-staging.yaml "${own_image[@]}")
+[ "$(grep -c 'secretName: github-app' <<<"$with_app")" = 1 ] && ! grep -qi 'github-app\|GITHUB_' <<<"$without" ||
+  { echo "another service than integrations has the key of the GitHub App" >&2; exit 1; }
+if "$HELM" template tada tada --values values-staging.yaml "${own_image[@]}" --set integrations.enabled=true >/dev/null 2>&1; then
+  echo "the chart tada accepts integrations without a GitHub App" >&2
+  exit 1
+fi
+echo "ok    only integrations has a credential for GitHub"

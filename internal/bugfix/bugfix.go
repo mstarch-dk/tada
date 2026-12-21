@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,12 +21,9 @@ import (
 // TaskQueue is where api puts runs and the worker takes them from.
 const TaskQueue = "orchestrator"
 
-// Limits of a run. TASK-12.14 makes them settings.
+// Limits on what is done again. Those for cost, time and steps are in the table
+// run_controls, and a run keeps the ones that it was started with (ADR-0026).
 const (
-	costLimit = 5_000_000 // microeuro, of all attempts together
-	maxSteps  = 200       // calls of the model in one attempt
-	maxTime   = time.Hour // of one attempt
-
 	maxTries = gates.MaxTries // of the agent: the first one, and those with the results of the gates
 	// gateAttempts is how often gates are called that break, or lose their worker.
 	gateAttempts = 3

@@ -10,13 +10,14 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 
 | Step | What happens |
 | --- | --- |
-| `Start` | Waits for nothing: fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
+| (waiting) | The run is only a row in the database. The worker lets it begin when nothing is paused and the limits allow it ([runcontrol](../runcontrol/runcontrol.go)) |
+| `Start` | Fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit. Failed: the agent tries again with the results, at most 3 tries in all |
-| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging |
-| `End` | Ends the run and its credentials. The work item stays `in_progress` in staging, or goes to `needs_person` |
+| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
+| `End` | Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
 ## What to know
 
@@ -24,12 +25,22 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 - **The text is data.** [prompt.go](prompt.go) puts it between two marks with a hash that the text cannot know, names its source, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
 - **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make bugfix-test RUN=TestKill` kills the worker during and after each of them.
-- **The stop is checked in each activity,** every 5 seconds. After `stop-all-runs` no step begins, and one that works is cancelled.
+- **The stop is checked in each activity,** every 5 seconds. After a [stop](../../docs/runbooks/stop-runs.md) no step begins, and one that works is cancelled.
+- **Limits come from the table `run_controls`,** and a run keeps those that it was started with ([ADR-0026](../../docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). At a limit the patch of the agent is kept, and a person gets the work item with the reason.
 - **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
 - **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, and it counts as a try.
 - **A run has one trace.** Its id is the id of the run without hyphens ([tracing](../tracing/tracing.go)).
 - **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person.
 - **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
+
+## What a stop or a pause means after `deliver`
+
+The [promotion](../promotion/README.md) follows these rules, and so must everything else that acts on a run that has ended:
+
+- **A pause of the repository or of everything lets nothing new begin.** No new pull request opens on GitHub while one of them holds. The promotion asks `GetPause` in [run_controls.sql](../../db/queries/run_controls.sql) before each step that others can see, and goes on after the pause.
+- **What is outside already stays.** An open pull request is not closed, and following it goes on: it costs nothing and cannot harm.
+- **A run in staging has ended and cannot be stopped.** Whoever does not want its change rejects it at the approval.
+- **A stop never approves and never reverts anything.**
 
 ## Change the workflow
 
@@ -39,6 +50,6 @@ Temporal repeats a workflow from its history, so a change of the order can break
 
 ```bash
 go test ./internal/bugfix                  # the order with fake activities, and the replay
-make bugfix-test                           # about 15 minutes: real worker, sandboxes and Forgejo on a throwaway stack
+make bugfix-test                           # about 20 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make bugfix-test RUN=TestMaliciousIssue    # one test
 ```

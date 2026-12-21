@@ -170,15 +170,18 @@ func (c *Clone) stream(ctx context.Context, env []string, stdin io.Reader, stdou
 }
 
 // limited keeps the start of what is written. left is below zero if something
-// is missing.
+// is missing. The buffer is not embedded: io.Copy would use its ReadFrom, which
+// knows no limit.
 type limited struct {
-	bytes.Buffer
+	kept bytes.Buffer
 	left int
 }
 
+func (l *limited) String() string { return l.kept.String() }
+
 func (l *limited) Write(data []byte) (int, error) {
 	if l.left >= 0 {
-		l.Buffer.Write(data[:min(len(data), l.left)])
+		l.kept.Write(data[:min(len(data), l.left)])
 		l.left -= len(data)
 	}
 	return len(data), nil
@@ -217,6 +220,26 @@ func (c *Clone) Push(ctx context.Context, remote Remote, commit string) error {
 	var failed *Error
 	if errors.As(err, &failed) && (strings.Contains(failed.Stderr, "(fetch first)") || strings.Contains(failed.Stderr, "(non-fast-forward)")) {
 		return fmt.Errorf("%w: %s", ErrMoved, remote.Branch)
+	}
+	return err
+}
+
+// Replace makes a branch of a remote point to a commit, whatever it had before.
+// Only for branches that nobody but tada writes. An empty commit deletes the
+// branch, which is no error if it does not exist.
+func (c *Clone) Replace(ctx context.Context, remote Remote, commit string) error {
+	if err := CheckBranch(remote.Branch); err != nil {
+		return err
+	}
+	if commit != "" {
+		if err := checkHash(commit); err != nil {
+			return err
+		}
+	}
+	_, err := c.Run(ctx, "push", "--quiet", "--force", "--", remote.URL, commit+":"+remote.Ref())
+	var failed *Error
+	if commit == "" && errors.As(err, &failed) && strings.Contains(failed.Stderr, "remote ref does not exist") {
+		return nil
 	}
 	return err
 }

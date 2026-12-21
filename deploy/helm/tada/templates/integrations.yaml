@@ -1,0 +1,68 @@
+{{- if .Values.integrations.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: integrations
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: integrations}
+  template:
+    metadata:
+      labels: {app: integrations}
+      annotations:
+        tada/forgejo-token-version: {{ .Values.forgejo.tokenVersion | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        # No readiness probe: nothing connects to it, and its log says when it
+        # cannot promote.
+        - name: integrations
+          image: {{ include "tada.workerImage" . }}
+          command: [integrations]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: FORGEJO_URL, value: {{ .Values.forgejo.url | quote }}}
+            - name: FORGEJO_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.forgejo.tokenSecret }}, key: token}}
+            - {name: CLONES, value: /tmp/clones}
+            {{- with .Values.integrations.interval }}
+            - {name: INTERVAL, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .Values.integrations.github }}
+            - {name: GITHUB_API_URL, value: {{ .api | quote }}}
+            - {name: GITHUB_GIT_URL, value: {{ .git | quote }}}
+            {{- if .tokenSecret }}
+            - name: GITHUB_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .tokenSecret }}, key: token}}
+            {{- else }}
+            - {name: GITHUB_APP_ID, value: {{ required "integrations.github.appID is not set" .appID | quote }}}
+            - {name: GITHUB_APP_INSTALLATION, value: {{ required "integrations.github.installation is not set" .installation | quote }}}
+            - {name: GITHUB_APP_KEY, value: /run/github-app/private.pem}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - {name: clones, mountPath: /tmp}
+            {{- if not .Values.integrations.github.tokenSecret }}
+            # A file and not a variable: it follows a change without a restart.
+            - {name: github-app, mountPath: /run/github-app, readOnly: true}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        # A clone of each repository. It can be deleted at any time.
+        - name: clones
+          emptyDir: {sizeLimit: 10Gi}
+        {{- if not .Values.integrations.github.tokenSecret }}
+        - name: github-app
+          secret: {secretName: {{ .Values.integrations.github.keySecret }}}
+        {{- end }}
+{{- end }}

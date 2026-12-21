@@ -108,12 +108,12 @@ flowchart TB
   integrations -->|4 branches, PRs| gh
   gh --> ci
   api -->|5| temporal
-  integrations -->|5| temporal
   temporal <-->|6| worker
   worker --> db
   worker --> s3
   api --> db
   api --> s3
+  integrations --> db
   worker <-->|7 artifacts, steering| agent
   agent -->|8 model calls| mgw
   mgw -->|9| llm
@@ -348,7 +348,9 @@ The platform reads what a sandbox made: an archive with `../` paths or symbolic 
 What reaches the product is not what was tested and approved: a push after approval, a rebase, a race, or a direct call to the promotion code.
 
 - **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change makes both invalid. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too: only tada's services write to it.
-- **Test:** Change the tree between approval and promotion, also at the same moment: refused. Merge directly with the app's token: GitHub refuses.
+- **Built (TASK-12.12 [Promotion to GitHub]):** all of it in [internal/promotion](../internal/promotion/README.md), against the local stand-in for GitHub. Only a person with the role approver decides, with a login of the last hour, and about one tree. A run in which no real model worked cannot be approved.
+- **Remaining:** GitHub's right to push a branch includes the right to merge. So only the rules on `main` stop the token of the app, and tada cannot check that they are there. [ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) lists them; nothing has been tried on GitHub yet. tada does not notice a person's push to its pull request; the rules must dismiss the approval.
+- **Test:** Change the tree between approval and promotion, also at the same moment: refused. `make promotion-test` does this at each step, on staging, the product and the branch. *Later, on a test repository:* merge with the app's token, before and after an approval: GitHub refuses.
 
 #### T21 Webhook spoofing and replay
 
@@ -377,16 +379,16 @@ A run leaves something in a package cache, snapshot, warm sandbox or build cache
 
 Whoever may use Temporal can start workflows, send an approval signal and read the history. With MinIO, Forgejo and Postgres, whoever knows a password has the rights of its owner.
 
-- **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS and an authoriser, or reachable only by `api`, `integrations` and the worker. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
+- **Mitigation:** Network policies that deny by default in both directions, also between platform services. Temporal with mTLS and an authoriser, or reachable only by `api` and the worker. Each service has its own credentials with the rights it needs. An approval is checked in Postgres, by user and tree hash, and a signal alone does not count. Temporal's UI and Grafana are not public.
 - **Built (TASK-4):**
   - Network policies deny everything in the namespace of tada, except the [list of connections](architecture/services.md#allowed-connections). The pilot has Docker and no network policies; there, sandboxes are on another server and reach only what their forwarder leads to.
   - Every port of Temporal refuses a caller without a certificate of our own CA, in every environment. Only the services that need Temporal have one. Its UI can only show.
-  - Object storage has a user for each service, with rights on its own bucket. On staging, `orchestrator-worker` is the only service with Forgejo tokens.
+  - Object storage has a user for each service, with rights on its own bucket. On staging, only `orchestrator-worker` and `integrations` have Forgejo tokens.
 - **Remaining:**
-  - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Only the check of an approval in Postgres (TASK-12.12) stops that.
+  - There is no authoriser: each certificate gives all rights in Temporal, so a flaw in `api` still lets an attacker send any signal. Approvals are not signals: they are in Postgres, and `integrations`, which acts on them, does not use Temporal.
   - `api`, `orchestrator-worker` and `model-gateway` share one role in Postgres. It is not a superuser and cannot connect to the databases of Temporal and Forgejo (TASK-5), but a flaw in one service reaches all of tada's own tables.
   - Connections to Postgres, MinIO and Forgejo are not encrypted.
-- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`. *Later:* send an approval signal directly to Temporal: the run does not continue.
+- **Test:** From a sandbox and from each service, try every port that it does not need: `make kind-policies`. With the credentials of each service, try what it does not need: `make dev-e2e` and `make kind-e2e`.
 
 ### People and persistence
 
@@ -427,7 +429,9 @@ After an incident the log is wrong or incomplete, because a compromised service 
 A loop, a flood of issues or a hostile test uses up the model budget, fills the nodes, or buries reviewers. This also happens without an attacker.
 
 - **Mitigation:** Budgets per run, trigger and day, enforced in the gateway before the call; a spending limit at the provider as backstop; limits on time, processes and disk; limits on concurrent runs; a stop switch and a breaker for repeated failures.
-- **Test:** A `fake-agent` that loops stops at its budget. A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
+- **Built (TASK-12.14, [ADR-0026](adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)):** Limits on the cost, time and steps of a run, on the cost of a day and on runs at the same time. A pause after several failures or an unusual cost; while it holds, no run begins and no pull request opens on GitHub. [Stops](runbooks/stop-runs.md) for a run, a repository and everything, which work without `api` and the worker.
+- **Remaining:** Nobody gets a message about a pause. There is no limit on how many runs may wait, or on what waits for a reviewer.
+- **Test:** A `fake-agent` that loops stops at its budget. Each stop with an agent that works, timed: `make bugfix-test RUN=TestStop`. Many workers at once keep the limits: `make runcontrol-test`. A pause holds back a promotion at each step: `make promotion-test RUN=TestPaused`. *Later:* A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
 
 ## Lethal trifecta per agent role
 

@@ -5,7 +5,6 @@
 package auth
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
@@ -329,34 +327,4 @@ func TestApprovals(t *testing.T) {
 			require.True(t, marked, event)
 		}
 	})
-}
-
-func TestStopAllRuns(t *testing.T) {
-	w := newWorld(t)
-	owner := w.caller(w.login(Admin)).ID
-	ids := map[string]uuid.UUID{}
-	for _, status := range []string{"queued", "running", "waiting", "succeeded"} {
-		id := uuid.New()
-		ids[status] = id
-		w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $1::uuid::text, $1::uuid::text)", id)
-		w.exec("INSERT INTO work_items (id, repository_id, type, title, body, created_by) VALUES ($1, $1, 'bug_fix', 't', 'b', $2)", id, owner)
-		w.exec(`INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by, ended_at)
-			VALUES ($1, $1, $3::text, 't', 'b', repeat('a', 40), 0, $2, CASE WHEN $3::text = 'succeeded' THEN now() END)`, id, owner, status)
-	}
-	w.exec("INSERT INTO steps (run_id, name) VALUES ($1, 'implement')", ids["running"])
-
-	before := w.events("run.stopped")
-	stopped, err := db.New(w.pool).StopAllRuns(context.Background(), "test")
-	require.NoError(t, err)
-	require.Len(t, stopped, 3)
-	require.Equal(t, before+3, w.events("run.stopped"))
-	var active, succeeded int
-	require.NoError(t, w.pool.QueryRow(t.Context(),
-		`SELECT (SELECT count(*) FROM runs WHERE ended_at IS NULL) + (SELECT count(*) FROM steps WHERE ended_at IS NULL),
-		        (SELECT count(*) FROM runs WHERE status = 'succeeded')`).Scan(&active, &succeeded))
-	require.Zero(t, active)
-	require.Equal(t, 1, succeeded)
-	stopped, err = db.New(w.pool).StopAllRuns(context.Background(), "again")
-	require.NoError(t, err)
-	require.Empty(t, stopped)
 }

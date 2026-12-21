@@ -10,5 +10,9 @@ include_dir = ["cmd", "dev/sample", "internal"]
 include_ext = ["go"]
 exclude_regex = ["_test\\.go$"]
 delay = 100 # ms
+# Look at the files instead of using inotify: kind next to compose leaves too few
+# instances of it for all services.
+poll = true
+poll_interval = 1000 # ms
 send_interrupt = true
 kill_delay = "2s"

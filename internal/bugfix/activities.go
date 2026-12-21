@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +32,8 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/promotion"
+	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
 	"tada/internal/stagingsync"
@@ -122,7 +123,7 @@ func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context
 }
 
 // sweep removes the sandboxes of steps that have ended. The worker does the same
-// every minute, so a problem here is not one of the run.
+// often, so a problem here is not one of the run.
 func (a *Activities) sweep(ctx context.Context) {
 	if a.Runner == nil {
 		return
@@ -401,21 +402,25 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
+		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
-		runner.Issuer = issuer{a.Keeper, settings, in.Run}
+		runner.Issuer = issuer{a.Keeper, settings, in.Run, limit + 10*time.Minute}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel,
 			Environment: agentrun.Environment{
-				Spec: snapshot.Sandbox(maxTime, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
+				Spec: snapshot.Sandbox(limit, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
 					return environment.Prepare(ctx, sandboxes, id, snapshot)
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
 			Context: instructions, Task: task(run.Title, run.Body, feedback),
-			MaxSteps: maxSteps, MaxTime: maxTime,
+			MaxSteps: int(run.StepLimit), MaxTime: limit, MaxQuiet: time.Duration(run.QuietSeconds) * time.Second, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)
+		if outcome.Reason != agentrun.Finished && outcome.Patch != "" {
+			outcome.Detail += "; what it changed is kept: `orchestrator-worker patch " + in.Run.String() + "` shows it"
+		}
 		return err
 	})
 	return outcome, err
@@ -426,11 +431,12 @@ type issuer struct {
 	keeper   *runcreds.Keeper
 	settings Settings
 	run      uuid.UUID
+	lifetime time.Duration
 }
 
 // Credentials implements agentrun.Issuer.
 func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Credentials, error) {
-	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), maxTime+10*time.Minute)
+	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), i.lifetime)
 	return agentrun.Credentials{ModelToken: c.ModelToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
 }
 
@@ -618,6 +624,11 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // Deliver puts the change in staging, if staging then has the tree that passed.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		explanation, err := a.explanation(ctx, in.Run)
+		if err != nil {
+			return err
+		}
+		var evidence promotion.Evidence
 		delivery, err = inSync(ctx, a, run.StagingName, func(s *stagingsync.Syncer) (Delivery, error) {
 			change, conflicts, err := s.AddTested(ctx, in.Run.String(), runcreds.Branch(in.Run), in.Plan.Base.Commit, in.Tree)
 			switch {
@@ -626,7 +637,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 				return Delivery{Moved: now.Tip}, err
 			case len(conflicts) > 0:
 				return Delivery{}, conflict(conflicts)
+			case err != nil:
+				return Delivery{}, err
 			}
+			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
 			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
 		})
 		if err != nil {
@@ -634,6 +648,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		}
 		if delivery.Moved != "" {
 			return a.endStep(ctx, step, "failed", "staging has a newer change; the gates judge again")
+		}
+		// First what the approver sees, so that no change waits without it.
+		if err := evidence.Store(ctx, db.New(a.Pool), a.Objects, agentrun.Bucket, in.Run, step); err != nil {
+			return err
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
 			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree),
@@ -645,29 +663,39 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 	return delivery, err
 }
 
+// explanation is the last message of the agent, or nothing. The prompt asks for
+// what the change does, with an example of before and after.
+func (a *Activities) explanation(ctx context.Context, run uuid.UUID) (string, error) {
+	q := db.New(a.Pool)
+	steps, err := q.ListSteps(ctx, pgUUID(run))
+	if err != nil {
+		return "", err
+	}
+	for _, step := range slices.Backward(steps) {
+		if step.Name != stepImplement || step.Status != "succeeded" {
+			continue
+		}
+		text, err := q.GetLastAnswer(ctx, step.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		// For another person than the one who gave the task, so no secrets.
+		return modelgateway.Redact(text, nil), err
+	}
+	return "", nil
+}
+
 // End ends a run in every way that it can end, also one that somebody has
 // stopped already. Then nothing of it may stay: no step, no sandbox, no
 // credentials, and no work item that waits for it.
 func (a *Activities) End(ctx context.Context, e Ending) error {
 	activity.RecordHeartbeat(ctx)
-	if err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		q := db.New(tx)
-		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(e.Run), Status: e.Status, EndReason: pgText(shorten(modelgateway.Redact(e.Reason, nil), 2000))})
-		if err != nil {
-			return err
-		}
-		if count > 0 {
-			about, err := json.Marshal(map[string]string{"reason": shorten(modelgateway.Redact(e.Reason, nil), 1000)})
-			if err != nil {
-				return err
-			}
-			if err := q.WriteEvent(ctx, db.WriteEventParams{Type: "run." + e.Status, Service: "orchestrator-worker", RunID: pgUUID(e.Run), Data: about}); err != nil {
-				return err
-			}
-		}
-		return errors.Join(q.EndStepsOfRun(ctx, pgUUID(e.Run)), q.ReleaseWorkItem(ctx, pgUUID(e.Run)))
-	}); err != nil {
+	paused, err := runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(modelgateway.Redact(e.Reason, nil), 2000))
+	if err != nil {
 		return err
+	}
+	if paused != "" {
+		log.Printf("PAUSED %s", paused)
 	}
 	activity.RecordHeartbeat(ctx)
 	a.sweep(ctx)

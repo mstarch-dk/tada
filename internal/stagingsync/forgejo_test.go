@@ -340,7 +340,7 @@ func TestEvidence(t *testing.T) {
 		return ok
 	}
 	promote := func(change Change) error {
-		return exec(`INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit) VALUES ($1, $1, $2, $3)`, run, change.Tree, change.Commit)
+		return exec(`INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id) VALUES ($1, $1, $2, $3, $1)`, run, change.Tree, change.Commit)
 	}
 
 	w := forgejoWorld(t)

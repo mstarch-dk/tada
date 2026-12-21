@@ -57,6 +57,7 @@ func TestServiceRole(t *testing.T) {
 		"INSERT INTO events (type, service, occurred_at) VALUES ('x', 'api', '2020-01-01')",
 		"INSERT INTO events (id, type, service) OVERRIDING SYSTEM VALUE VALUES (1000, 'x', 'api')",
 		"SELECT setval('events_id_seq', 1)",
+		"INSERT INTO run_controls DEFAULT VALUES", "DELETE FROM run_controls",
 		"SET ROLE tada_migrator", "SET ROLE tada", "SET session_replication_role = replica",
 		"CREATE TABLE mine (id int)", "CREATE TEMP TABLE mine (id int)", "SELECT * FROM goose_db_version",
 		"COPY events TO PROGRAM 'cat'", "SELECT pg_read_file('/etc/passwd')",
@@ -149,7 +150,8 @@ func TestExistingDatabase(t *testing.T) {
 	}
 	exec1(t, admin, "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM tada_service")
 	gooseAs(t, "ADMIN_DATABASE_URL", "up-to", strconv.Itoa(number-1))
-	exec1(t, admin, fill)
+	// 00009_promotion.sql adds this column, and finds the value for old rows.
+	exec1(t, admin, strings.NewReplacer("staging_commit, repository_id)", "staging_commit)", "repeat('c', 40), id(1))", "repeat('c', 40))").Replace(fill))
 
 	setUpRoles(t)
 	goose(t, "up")

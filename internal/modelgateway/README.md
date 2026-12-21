@@ -26,7 +26,7 @@ The run token names the mode of the run. Without one it is `live`.
 | `replay` | The recording of an earlier run that the token names | Allowed | `replay` |
 
 - **Two settings must agree.** The deployment lists the allowed modes in `GATEWAY_MODES`, and without it only `live` is allowed. A run in another mode is refused, and so is a token that names a script or a recording without the matching mode.
-- **Nobody can take a fake run for a real one:** its calls have the provider `fake` or `replay`, which no real provider can be called, and the log names the mode of each call. Nothing else stops such a run yet: promotion must check it (TASK-12.12).
+- **Nobody can take a fake run for a real one:** its calls have the provider `fake` or `replay`, which no real provider can be called, and the log names the mode of each call. The [promotion](../promotion/README.md) refuses such a run, and one without any call.
 - **All checks stay:** run token, active run, model, format and budget. Only the route of the data level and the provider key are not needed.
 - **The cost is simulated.** It is what the call would have cost, and counts against the budget of the run, so that limits can be tested. Leave out the providers `fake` and `replay` when you add up real costs.
 
@@ -87,4 +87,4 @@ Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](
 
 ## Not here yet
 
-Daily limits and stop switches (TASK-12.14), retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.
+Retention and access for recordings (TASK-3). A recording stays in the environment that made it; there is no export yet.

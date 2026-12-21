@@ -60,6 +60,8 @@ var notHere = []string{
 	"model-gateway minio",         // only for recordings
 	"postgres-databases postgres", // through a socket
 	"github-standin postgres",     // GitHub itself
+	// integrations is not on the pilot until it has a GitHub App.
+	"integrations postgres", "integrations forgejo", "integrations github-standin",
 }
 
 // TestConnections: two services share a network only if one may call the other.

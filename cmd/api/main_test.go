@@ -23,7 +23,7 @@ func TestNothingWithoutLogin(t *testing.T) {
 	})
 	require.NoError(t, err)
 	// Without a database: nobody may get that far.
-	mux := newMux(login, nil, nil)
+	mux := newMux(login, nil, nil, nil)
 	// The answers of what everybody may call. Dex does not exist here.
 	open := map[string]int{
 		"/tada.v1.LoginService/StartLogin": http.StatusServiceUnavailable, "/tada.v1.LoginService/FinishLogin": http.StatusBadRequest,

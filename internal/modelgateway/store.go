@@ -18,6 +18,8 @@ type Run struct {
 	Active       bool
 	Level        string
 	Limit, Spent int64 // millionths of a euro
+	// Calls that the step has made, and how many an agent may make in one.
+	Calls, StepLimit int64
 }
 
 // Call is a model call before it is sent.
@@ -45,6 +47,9 @@ const (
 	// StopBudget means that the call was refused, because the run has no money
 	// left for it.
 	StopBudget = "over_budget"
+	// StopSteps means that the call was refused, because the agent did not stop
+	// at its limit on steps.
+	StopSteps = "over_steps"
 )
 
 var errUnknownRun = errors.New("the run or the step does not exist")
@@ -89,20 +94,23 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 		}
 		// A statement of its own after the lock, so that it sees the calls of
 		// whoever had the lock before.
-		spent, err := q.GetSpentByRun(ctx, pgUUID(runID))
+		spent, err := q.GetSpentByRun(ctx, db.GetSpentByRunParams{StepID: pgUUID(stepID), RunID: pgUUID(runID)})
 		if err != nil {
 			return err
 		}
 		var call Call
-		call, refused = decide(Run{Active: row.Active, Level: row.DataLevel, Limit: row.CostLimitMicroeuro, Spent: spent})
+		call, refused = decide(Run{
+			Active: row.Active, Level: row.DataLevel, Limit: row.CostLimitMicroeuro, Spent: spent.Microeuro,
+			Calls: spent.CallsOfStep, StepLimit: int64(row.StepLimit),
+		})
 		params := db.CreateModelCallParams{
 			StepID: pgUUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model,
 			Status: "pending", CostMicroeuro: call.Highest, Settings: call.Settings,
 		}
 		if refused != nil {
 			params.Status, params.CostMicroeuro, params.Error = "refused", 0, pgText(refused.Error())
-			if r := (refusal{}); errors.As(refused, &r) && r.budget {
-				params.StopReason = pgText(StopBudget)
+			if r := (refusal{}); errors.As(refused, &r) && r.stop != "" {
+				params.StopReason = pgText(r.stop)
 			}
 		}
 		if params.Settings == nil {

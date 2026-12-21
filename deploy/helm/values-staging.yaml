@@ -9,11 +9,13 @@
 #   forgejo-run-admin     token, of an administrator with only write:admin and write:repository
 #   run-token-signing-key private.pem, the private key for run tokens
 #   dex-client            secret, which Dex knows for its client tada
-#   object-storage-orchestrator-worker, object-storage-model-gateway, object-storage-audit-copier
-#                         user and password, with the rights in charts/minio/files/buckets.sh
+#   object-storage-orchestrator-worker, object-storage-model-gateway, object-storage-audit-copier,
+#   object-storage-api    user and password, with the rights in charts/minio/files/buckets.sh
 #   temporal-certificate-<name> for temporal, temporal-ui, temporal-namespace, api
 #                         and orchestrator-worker: ca.crt, tls.crt and tls.key,
 #                         from deploy/temporal-certs.sh
+#   github-app            private.pem, the key of tada's GitHub App, once
+#                         integrations.enabled is true (docs/runbooks/github-app.md)
 # and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
 #   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it
@@ -24,7 +26,7 @@ network:
   connections:
     api: {dex: 5556}
     dex: {}
-  outside: {orchestrator-worker: true, audit-copier: true, dex: true}
+  outside: {api: true, orchestrator-worker: true, audit-copier: true, dex: true}
 
 environment: staging
 

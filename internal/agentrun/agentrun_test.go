@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,11 @@ type machine struct {
 	boxes   map[string]sandbox.State
 	created int
 	spec    sandbox.Spec
+	patch   string // what agent-runner answers
+}
+
+func (m *machine) Exec(_ context.Context, _ string, c sandbox.Command) (int, error) {
+	return 0, json.NewEncoder(c.Stdout).Encode(map[string][]byte{"Patch": []byte(m.patch)})
 }
 
 func (m *machine) Create(_ context.Context, id string, spec sandbox.Spec) error {
@@ -149,7 +155,7 @@ func (m *memory) Append(_ context.Context, _ uuid.UUID, after string, batch exec
 	if after != m.record.Position {
 		return ErrMoved
 	}
-	m.record.Position = batch.Next
+	m.record.Position, m.record.Progress = batch.Next, time.Now()
 	m.events, m.raw = append(m.events, batch.Events...), append(m.raw, batch.Raw...)
 	return nil
 }
@@ -385,6 +391,59 @@ func TestInterrupt(t *testing.T) {
 	}
 }
 
+// TestLimitsOnTime: each one ends the try, also with an agent that does not
+// listen, and what it changed is kept.
+func TestLimitsOnTime(t *testing.T) {
+	short := 20 * time.Millisecond
+	for name, test := range map[string]struct {
+		change func(*Attempt)
+		talks  bool // the agent has new events all the time
+		want   string
+	}{
+		"one try":     {func(a *Attempt) { a.MaxTime = short }, true, "the time limit of 20ms for one try"},
+		"whole run":   {func(a *Attempt) { a.Until = time.Now().Add(short) }, true, "the time limit of the whole run"},
+		"no progress": {func(a *Attempt) { a.MaxQuiet = short }, false, "no progress for 20ms"},
+	} {
+		for _, listens := range []bool{true, false} {
+			w := newWorld()
+			w.Grace = 10 * time.Millisecond
+			w.machine.patch = "half"
+			w.agent.result = executor.Result{Reason: executor.Interrupted, Patch: []byte("half")}
+			count := 0
+			w.agent.events = func(after string) (executor.Batch, error) {
+				if count++; test.talks && count%2 == 0 && w.agent.interrupts == 0 {
+					after = strconv.Itoa(count)
+				}
+				return executor.Batch{Next: after, Ended: listens && w.agent.interrupts > 0}, nil
+			}
+			a := attempt()
+			test.change(&a)
+			outcome, err := w.Run(t.Context(), a)
+			require.NoError(t, err)
+			assert.Equal(t, Outcome{Reason: OverLimit, Detail: test.want}, outcome, name)
+			assert.Equal(t, "half", w.store.patch, "%s, listens: %t", name, listens)
+			assert.Empty(t, w.machine.boxes, name)
+		}
+	}
+}
+
+// TestQuietAfterCrash: a worker that starts again does not give the agent more
+// time without progress.
+func TestQuietAfterCrash(t *testing.T) {
+	w := newWorld()
+	w.machine.boxes[active.String()] = sandbox.State{Running: true}
+	w.store.record = Record{Executor: "agent", Position: "7", Created: time.Now().Add(-30 * time.Minute), Progress: time.Now().Add(-21 * time.Minute)}
+	w.agent.events = func(after string) (executor.Batch, error) {
+		return executor.Batch{Next: after, Ended: w.agent.interrupts > 0}, nil
+	}
+	w.agent.result = executor.Result{Reason: executor.Interrupted}
+	a := attempt()
+	a.MaxQuiet = 20 * time.Minute
+	outcome, err := w.Run(t.Context(), a)
+	require.NoError(t, err)
+	assert.Equal(t, Outcome{Reason: OverLimit, Detail: "no progress for 20m0s"}, outcome)
+}
+
 func TestJudge(t *testing.T) {
 	patch := []byte("diff")
 	for _, test := range []struct {
@@ -399,11 +458,12 @@ func TestJudge(t *testing.T) {
 		{executor.Result{Reason: executor.Finished, Patch: patch}, modelgateway.StopCutOff, false, Failed},
 		{executor.Result{Reason: executor.Failed, Patch: patch}, "end_turn", false, Failed},
 		{executor.Result{Reason: executor.Failed, Patch: patch}, modelgateway.StopBudget, false, OverLimit},
+		{executor.Result{Reason: executor.Failed, Patch: patch}, modelgateway.StopSteps, false, OverLimit},
 		{executor.Result{Reason: executor.OverLimit, Patch: patch}, "tool_use", false, OverLimit},
 		{executor.Result{Reason: executor.Interrupted, Patch: patch}, "tool_use", false, OverLimit},
 		{executor.Result{Reason: "new", Patch: patch}, "end_turn", false, Failed},
 	} {
-		assert.Equal(t, test.want, judge(test.result, Call{test.stop}, test.asked, attempt()).Reason, "%+v", test)
+		assert.Equal(t, test.want, judge(test.result, Call{test.stop}, test.asked, "", attempt()).Reason, "%+v", test)
 	}
 }
 

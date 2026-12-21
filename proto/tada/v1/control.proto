@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ControlService stops runs, and shows why runs wait. The same stops work on the
+// server without this service: docs/runbooks/stop-runs.md.
+service ControlService {
+  // GetStatus shows what runs, what waits and why, and what is paused.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {}
+  // Stop ends runs at once. A repository, or everything, is also paused.
+  rpc Stop(StopRequest) returns (StopResponse) {}
+  // Resume lets runs begin again after a pause.
+  rpc Resume(ResumeRequest) returns (ResumeResponse) {}
+}
+
+message Everything {}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  // Also the pauses that tada made itself, after failures or an unusual cost.
+  repeated Pause pauses = 1;
+  repeated ActiveRun active = 2;
+  repeated WaitingRun waiting = 3;
+  int32 runs_at_once = 4;
+  // In the last 24 hours, in millionths of a euro, without fake and replay.
+  int64 spent_microeuro = 5;
+  // What the active runs may still spend.
+  int64 reserved_microeuro = 6;
+  int64 day_limit_microeuro = 7;
+}
+
+message Pause {
+  // The repository in staging, or empty for everything.
+  string repository = 1;
+  google.protobuf.Timestamp since = 2;
+  string reason = 3;
+}
+
+message ActiveRun {
+  string run_id = 1;
+  string repository = 2;
+  google.protobuf.Timestamp since = 3;
+}
+
+message WaitingRun {
+  string run_id = 1;
+  string repository = 2;
+  string reason = 3;
+}
+
+message StopRequest {
+  oneof target {
+    string run_id = 1;
+    string repository = 2;
+    Everything everything = 3;
+  }
+  string reason = 4;
+}
+
+message StopResponse {
+  repeated string run_ids = 1;
+}
+
+message ResumeRequest {
+  oneof target {
+    string repository = 1;
+    Everything everything = 2;
+  }
+  string reason = 3;
+}
+
+message ResumeResponse {}

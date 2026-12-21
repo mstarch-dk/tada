@@ -36,6 +36,8 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.userSecretPrefix }}model-gateway, key: password}}
             - name: AUDIT_COPIER_SECRET_KEY
               valueFrom: {secretKeyRef: {name: {{ .Values.userSecretPrefix }}audit-copier, key: password}}
+            - name: API_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.userSecretPrefix }}api, key: password}}
             # For the mc client in buckets.sh.
             - {name: MC_HOST_local, value: "http://$(MINIO_ROOT_USER):$(MINIO_ROOT_PASSWORD)@127.0.0.1:9000"}
             - {name: MC_CONFIG_DIR, value: /tmp/mc}

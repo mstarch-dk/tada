@@ -19,6 +19,16 @@ deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --forma
 deploy/pilot/pilot ssh platform systemctl start tada-backup.service
 ```
 
+- [ ] **The new version has all its secrets.** `deploy` stops with `secrets.sops.yaml has no …` when one is missing, and the old version runs on. Make a password like this, and nobody sees it:
+
+```bash
+source dev/bind-tools.sh && openssl rand -hex 24 | sed 's/.*/"&"/' | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml '["minio"]["api"]'
+```
+
+| Since | New secret |
+| --- | --- |
+| 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
+
 ## 1. Open the sandbox server
 
 Set `sandbox_maintenance = true` in `terraform.tfvars` and run `apply`, as in [set-up-pilot.md](set-up-pilot.md#3-look-at-the-plan). After two hours an alert reminds you to close it again.

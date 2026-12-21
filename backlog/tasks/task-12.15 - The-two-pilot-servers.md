@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T12:38:00Z'
+updated_date: '2026-12-21T16:50:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -135,4 +135,8 @@ Shown on the real servers:
 - **Restart of the platform server:** back after 43 s, but Prometheus and Alertmanager stayed away, so no alert would have been sent. Two causes, both fixed: `docker compose kill --signal SIGHUP` makes Docker take a container for stopped by hand, and the configuration of Alertmanager is in memory and was made only by `tada-start`. After the fix a second restart brought back all 16 services within a minute. The rehearsal looked at `api` only; now it starts with an empty /run and wants every service.
 
 **Next, agreed with the owner:** the restore on the platform server itself. The owner approved the replacement of the server (below 1 euro), and wants to be there for the fingerprint and WireGuard. Nothing is deleted before that. First a fresh backup, a snapshot of the server, and a look whether CPX32 can be ordered.
+
+2026-12-21, test restore on the real servers: tada-platform was deleted and created again empty, this time as CX33 (back in stock in Helsinki, 21.50 euros a month less; the owner chose it and it stays). 3 minutes of work from deleting to running services: 35 s server, 38 s set-up, 36 s secrets and images, 58 s restore. Users, role, login settings, one test repository (same commit and content) and the audit log with its copy were equal to before; only Temporal's own rows moved on. Afterwards: SSH from the internet closed again, new backup, proof passed (all checks, also with the firewall off), no alert but the heartbeat, snapshot deleted. The private test repository tada-bot/restore-test stays in Forgejo for the next test. Order matters: close SSH with setup before sandbox_maintenance goes off; the runbook says so now.
+
+Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches]. api now needs object storage: own user with read access to artifacts/changes, own network, new secret minio/api, which the installation gets at its next update. integrations is left out on the pilot until there is a GitHub App. Still open here: update by the written procedure, alerts for a stopped service and a full disk on the real servers, changing each secret.
 <!-- SECTION:NOTES:END -->

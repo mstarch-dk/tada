@@ -1,0 +1,387 @@
+//go:build postgres
+
+// Tests with a real Postgres: `make runcontrol-test` starts a throwaway one.
+package runcontrol
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
+
+	tadav1 "tada/internal/gen/proto/tada/v1"
+)
+
+const euro = 1_000_000
+
+type world struct {
+	t    *testing.T
+	pool *pgxpool.Pool
+}
+
+var tester = By{Service: "test", Command: "test"}
+
+func newWorld(t *testing.T) world {
+	t.Helper()
+	admin, err := pgxpool.New(t.Context(), os.Getenv("ADMIN_DATABASE_URL")) // a service cannot empty the audit log
+	require.NoError(t, err)
+	defer admin.Close()
+	_, err = admin.Exec(t.Context(), "TRUNCATE people CASCADE; TRUNCATE repositories CASCADE; DELETE FROM run_controls; INSERT INTO run_controls DEFAULT VALUES")
+	require.NoError(t, err)
+	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+	w := world{t, pool}
+	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', 'owner', 'owner')", owner)
+	return w
+}
+
+var owner = uuid.New()
+
+func (w world) exec(sql string, args ...any) {
+	w.t.Helper()
+	_, err := w.pool.Exec(w.t.Context(), sql, args...)
+	require.NoError(w.t, err, sql)
+}
+
+func (w world) text(sql string, args ...any) (s string) {
+	w.t.Helper()
+	require.NoError(w.t, w.pool.QueryRow(w.t.Context(), "SELECT coalesce(("+sql+")::text, '')", args...).Scan(&s), sql)
+	return s
+}
+
+// queue adds a run that waits, as bugfix.API does.
+func (w world) queue(repository, mode string) uuid.UUID {
+	w.t.Helper()
+	id := uuid.New()
+	w.exec("INSERT INTO repositories (staging_name, product_name) VALUES ($1::text, $1::text) ON CONFLICT DO NOTHING", repository)
+	w.exec(`INSERT INTO work_items (id, repository_id, type, title, body, created_by, state)
+		SELECT $1, id, 'bug_fix', 't', 'b', $2, 'in_progress' FROM repositories WHERE staging_name = $3`, id, owner, repository)
+	w.exec(`INSERT INTO runs (id, work_item_id, title, body, started_by, base_commit, cost_limit_microeuro, settings)
+		SELECT $1, $1, 't', 'b', $2, repeat('a', 40), run_cost_microeuro, jsonb_build_object('gateway_mode', $3::text) FROM run_controls`, id, owner, mode)
+	return id
+}
+
+// spend records a call of the model in a step of its own.
+func (w world) spend(run uuid.UUID, micro int64, ago time.Duration) {
+	w.t.Helper()
+	step := uuid.New()
+	w.exec("INSERT INTO steps (id, run_id, name, attempt) SELECT $1, $2, 'implement', count(*) + 1 FROM steps WHERE run_id = $2", step, run)
+	w.exec(`INSERT INTO model_calls (step_id, provider, endpoint, model, status, cost_microeuro, started_at, ended_at)
+		VALUES ($1, 'mistral', 'eu', 'm', 'succeeded', $2, now() - $3::interval, now())`, step, micro, ago)
+}
+
+func (w world) admit() []uuid.UUID {
+	w.t.Helper()
+	runs, err := Admit(w.t.Context(), w.pool)
+	require.NoError(w.t, err)
+	return runs
+}
+
+func (w world) reason(run uuid.UUID) string {
+	w.t.Helper()
+	s, err := GetStatus(w.t.Context(), w.pool)
+	require.NoError(w.t, err)
+	for _, r := range s.Waiting {
+		if r.Run == run {
+			return r.Reason
+		}
+	}
+	return ""
+}
+
+func (w world) finish(run uuid.UUID, status string) string {
+	w.t.Helper()
+	paused, err := Finish(w.t.Context(), w.pool, run, status, "because")
+	require.NoError(w.t, err)
+	return paused
+}
+
+// TestAtTheSameMoment: many workers want to begin many runs, and the limits
+// hold. Runs that end make place for exactly as many.
+func TestAtTheSameMoment(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		limits  []string
+		mode    string
+		at, end int // runs that begin at first, and at all while each spends its limit
+	}{
+		{"at once", []string{"runs-at-once=3", "day-cost=1000"}, "live", 3, 20},
+		{"a day", []string{"runs-at-once=20", "day-cost=11"}, "live", 5, 5}, // €2 each
+		{"a day without costs", []string{"runs-at-once=20", "day-cost=2"}, "fake", 20, 20},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w := newWorld(t)
+			require.NoError(t, SetLimits(t.Context(), w.pool, test.limits, tester, "test"))
+			for i := range 20 {
+				w.queue(fmt.Sprintf("acme/%d", i%4), test.mode)
+			}
+			everybody := func() (admitted []uuid.UUID) {
+				var mu sync.Mutex
+				var wg sync.WaitGroup
+				for range 16 {
+					wg.Go(func() {
+						runs, err := Admit(context.Background(), w.pool)
+						mu.Lock()
+						defer mu.Unlock()
+						if admitted = append(admitted, runs...); err != nil {
+							t.Error(err)
+						}
+					})
+				}
+				wg.Wait()
+				return admitted
+			}
+			all := map[uuid.UUID]bool{}
+			for round := 0; ; round++ {
+				runs := everybody()
+				if round == 0 {
+					require.Len(t, runs, test.at)
+				}
+				require.LessOrEqual(t, len(runs), test.at)
+				if len(runs) == 0 {
+					break
+				}
+				for _, run := range runs {
+					require.False(t, all[run], "admitted twice")
+					all[run] = true
+					if test.mode == "live" {
+						w.spend(run, 2*euro, 0)
+					}
+					w.finish(run, "succeeded")
+				}
+				w.exec("UPDATE repositories SET paused_at = NULL, paused_reason = NULL") // €2 is unusual
+			}
+			require.Len(t, all, test.end)
+		})
+	}
+}
+
+func TestWaiting(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"day-cost=5"}, tester, "test"))
+	one, two, three := w.queue("acme/a", "live"), w.queue("acme/a", "live"), w.queue("acme/b", "live")
+	require.Contains(t, w.reason(one), "a few seconds")
+	require.Equal(t, []uuid.UUID{one, two}, w.admit(), "the oldest first")
+	require.Equal(t, "2 runs work already, and the limit is 2", w.reason(three))
+	require.Equal(t, w.text("SELECT admitted_at + interval '4 hours' FROM runs WHERE id = $1", one), w.text("SELECT deadline FROM runs WHERE id = $1", one))
+
+	// What an active run has spent is not counted twice.
+	w.spend(one, euro/2, 0)
+	s, err := GetStatus(t.Context(), w.pool)
+	require.NoError(t, err)
+	require.Equal(t, int64(euro/2), s.Spent)
+	require.Equal(t, int64(4*euro-euro/2), s.Reserved)
+	require.Len(t, s.Active, 2)
+
+	w.finish(two, "succeeded")
+	require.Equal(t, []uuid.UUID{three}, w.admit(), "€0.50 + €1.50 + €2 of €5")
+	w.finish(three, "succeeded")
+	w.spend(one, euro*3/2, 0)
+	w.finish(one, "failed")
+	w.exec("UPDATE repositories SET paused_at = NULL, paused_reason = NULL")
+	four := w.queue("acme/b", "live")
+	require.Equal(t, []uuid.UUID{four}, w.admit())
+	five := w.queue("acme/b", "live")
+	require.Empty(t, w.admit())
+	require.Equal(t, "the limit of €5.00 for 24 hours: €2.00 are spent, active runs may still spend €2.00, and this one €2.00", w.reason(five))
+	w.exec("UPDATE model_calls SET started_at = now() - interval '25 hours'")
+	require.Equal(t, []uuid.UUID{five}, w.admit(), "yesterday does not count")
+}
+
+func TestStop(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=3"}, tester, "test"))
+	a1, a2, b1 := w.queue("acme/a", "fake"), w.queue("acme/a", "fake"), w.queue("acme/b", "fake")
+	a3 := w.queue("acme/a", "fake")
+	require.Len(t, w.admit(), 3)
+	w.spend(a1, 1, 0)
+	status := func(run uuid.UUID) string {
+		return w.text("SELECT r.status || ' ' || w.state FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1", run)
+	}
+
+	stopped, err := Stop(t.Context(), w.pool, Target{Run: a1}, tester, "wrong")
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{a1}, stopped)
+	require.Equal(t, "stopped needs_person", status(a1))
+	require.Equal(t, "stopped", w.text("SELECT status FROM steps WHERE run_id = $1", a1))
+	require.Equal(t, "queued in_progress", status(a2))
+	_, err = Stop(t.Context(), w.pool, Target{Run: a1}, tester, "again")
+	require.ErrorIs(t, err, ErrEnded)
+	_, err = Stop(t.Context(), w.pool, Target{Run: uuid.New()}, tester, "x")
+	require.ErrorIs(t, err, ErrNoRun)
+	_, err = Stop(t.Context(), w.pool, Target{Repository: "acme/none"}, tester, "x")
+	require.ErrorIs(t, err, ErrNoRepository)
+
+	// A repository: also the run that waits, and those that come later.
+	stopped, err = Stop(t.Context(), w.pool, Target{Repository: "acme/a"}, tester, "all of a")
+	require.NoError(t, err)
+	require.ElementsMatch(t, []uuid.UUID{a2, a3}, stopped)
+	require.Equal(t, "queued in_progress", status(b1))
+	a4, b2 := w.queue("acme/a", "fake"), w.queue("acme/b", "fake")
+	require.Equal(t, []uuid.UUID{b2}, w.admit())
+	require.Equal(t, "the repository is paused: all of a", w.reason(a4))
+
+	// Everything.
+	stopped, err = Stop(t.Context(), w.pool, Target{}, tester, "enough")
+	require.NoError(t, err)
+	require.ElementsMatch(t, []uuid.UUID{a4, b1, b2}, stopped)
+	c := w.queue("acme/c", "fake")
+	require.Empty(t, w.admit())
+	require.Equal(t, "everything is paused: enough", w.reason(c))
+	require.Equal(t, "6", w.text("SELECT count(*) FROM events WHERE type = 'run.stopped' AND run_id IS NOT NULL"))
+	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'everything.paused'"))
+
+	require.NoError(t, Resume(t.Context(), w.pool, Target{}, tester, "good"))
+	require.ErrorIs(t, Resume(t.Context(), w.pool, Target{}, tester, "good"), ErrNotPaused)
+	a5 := w.queue("acme/a", "fake")
+	require.Equal(t, []uuid.UUID{c}, w.admit(), "a is still paused")
+	require.NoError(t, Resume(t.Context(), w.pool, Target{Repository: "acme/a"}, tester, "good"))
+	require.Equal(t, []uuid.UUID{a5}, w.admit())
+}
+
+// TestStopAgainstAdmit: after a stop of everything has answered, nothing begins.
+func TestStopAgainstAdmit(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=100"}, tester, "test"))
+	for i := range 30 {
+		w.queue(fmt.Sprintf("acme/%d", i), "fake")
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, err := Admit(context.Background(), w.pool); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	_, err := Stop(t.Context(), w.pool, Target{}, tester, "now")
+	require.NoError(t, err)
+	require.Equal(t, "0", w.text("SELECT count(*) FROM runs WHERE ended_at IS NULL"))
+	wg.Wait()
+	require.Equal(t, "0", w.text("SELECT count(*) FROM runs WHERE ended_at IS NULL"))
+}
+
+func TestPauseByItself(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=50"}, tester, "test"))
+	end := func(repository, status string) string {
+		run := w.queue(repository, "fake")
+		w.admit()
+		return w.finish(run, status)
+	}
+	// Two failures, a success, two failures.
+	for _, status := range []string{"failed", "failed", "succeeded", "failed", "failed"} {
+		require.Empty(t, end("acme/a", status))
+	}
+	require.Empty(t, end("acme/b", "failed"), "another repository")
+	// A stop does not count, and does not begin again either.
+	stopped := w.queue("acme/a", "fake")
+	_, err := Stop(t.Context(), w.pool, Target{Run: stopped}, tester, "x")
+	require.NoError(t, err)
+	paused := end("acme/a", "failed")
+	require.Contains(t, paused, "acme/a: 3 runs in a row failed, the last one ")
+	require.Contains(t, paused, ": because")
+	require.Contains(t, w.reason(w.queue("acme/a", "fake")), "3 runs in a row failed")
+	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'repository.paused' AND repository_id IS NOT NULL AND run_id IS NOT NULL"))
+	require.Empty(t, end("acme/b", "succeeded"))
+
+	// After a person has looked, the count begins again.
+	require.NoError(t, Resume(t.Context(), w.pool, Target{Repository: "acme/a"}, tester, "repaired"))
+	require.Empty(t, end("acme/a", "failed"))
+
+	// An unusual cost, also of a run that succeeded.
+	run := w.queue("acme/c", "live")
+	w.admit()
+	w.spend(run, euro-1, 0)
+	require.Empty(t, w.finish(run, "succeeded"))
+	run = w.queue("acme/c", "live")
+	w.admit()
+	w.spend(run, euro, 0)
+	require.Contains(t, w.finish(run, "succeeded"), "cost €1.00, and €1.00 is unusual")
+	require.Empty(t, w.finish(run, "succeeded"), "it can be repeated")
+	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'run.succeeded' AND run_id = $1", run))
+}
+
+func TestWatch(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=50"}, tester, "test"))
+	begin := func(change string) uuid.UUID {
+		run := w.queue("acme/"+uuid.NewString(), "fake")
+		w.admit()
+		w.exec("INSERT INTO steps (id, run_id, name, started_at) VALUES ($1, $1, 'implement', now() - interval '2 hours')", run)
+		w.exec("INSERT INTO agent_runs (step_id, executor, progress_at) VALUES ($1, 'fake', now() - interval '91 minutes')", run)
+		w.exec("UPDATE runs SET admitted_at = now() - interval '2 hours' WHERE id = $1", run)
+		if change != "" {
+			w.exec(change, run)
+		}
+		return run
+	}
+	dead := begin("")
+	late := begin("UPDATE runs SET deadline = now() - interval '16 minutes' WHERE id = $1")
+	alive := []uuid.UUID{
+		begin("UPDATE agent_runs SET progress_at = now() - interval '89 minutes' WHERE step_id = $1"),
+		begin("UPDATE steps SET status = 'succeeded', ended_at = now() WHERE id = $1"),
+		begin("UPDATE runs SET admitted_at = now() WHERE id = $1"),
+	}
+	waiting := w.queue("acme/a", "fake")
+	w.exec("UPDATE runs SET created_at = now() - interval '3 days' WHERE id = $1", waiting)
+	w.exec("UPDATE agent_runs SET progress_at = now(); UPDATE agent_runs SET progress_at = now() - interval '91 minutes' WHERE step_id = '" + dead.String() + "'")
+
+	done, err := Watch(t.Context(), w.pool)
+	require.NoError(t, err)
+	require.Len(t, done, 2)
+	require.Contains(t, w.text("SELECT status || ' ' || end_reason FROM runs WHERE id = $1", dead), "failed no sign of life for 1h30m0s; if an agent has left a change, `orchestrator-worker patch "+dead.String())
+	require.Contains(t, w.text("SELECT status || ' ' || end_reason FROM runs WHERE id = $1", late), "failed it did not end within the time")
+	require.Equal(t, "needs_person", w.text("SELECT state FROM work_items WHERE id = $1", dead))
+	for _, run := range append(alive, waiting) {
+		require.Equal(t, "queued", w.text("SELECT status FROM runs WHERE id = $1", run))
+	}
+	done, err = Watch(t.Context(), w.pool)
+	require.NoError(t, err)
+	require.Empty(t, done)
+}
+
+func TestLimits(t *testing.T) {
+	w := newWorld(t)
+	lines, err := Limits(t.Context(), w.pool)
+	require.NoError(t, err)
+	text := strings.Join(lines, "\n")
+	for _, want := range []string{"run-cost              2 ", "day-cost             10 ", "steps               150 ", "try-minutes          45 ", "lost-minutes         90 "} {
+		require.Contains(t, text, want)
+	}
+	for _, wrong := range []string{"other=1", "day-cost=", "day-cost=x", "day-cost=NaN", "day-cost=-1", "steps=0", "steps=1e300", "day-cost=1.99", "run-cost=10.01"} {
+		require.Error(t, SetLimits(t.Context(), w.pool, []string{"failures=9", wrong}, tester, "test"), wrong)
+	}
+	require.Equal(t, "3", w.text("SELECT failures_in_a_row FROM run_controls"), "all or nothing")
+	before := w.queue("acme/a", "fake")
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"run-cost=2.5", "try-minutes=30"}, tester, "test"))
+	after := w.queue("acme/b", "fake")
+	require.Equal(t, "2000000", w.text("SELECT cost_limit_microeuro FROM runs WHERE id = $1", before))
+	require.Equal(t, "2500000", w.text("SELECT cost_limit_microeuro FROM runs WHERE id = $1", after))
+	require.Contains(t, w.text("SELECT data FROM events WHERE type = 'limits.changed'"), `2 to 2.5`)
+}
+
+// TestTarget: a request that names nothing must not stop everything.
+func TestTarget(t *testing.T) {
+	w := newWorld(t)
+	a := API{w.pool}
+	for _, req := range []*tadav1.StopRequest{
+		{Reason: "x"},
+		{Reason: "x", Target: &tadav1.StopRequest_Repository{}},
+		{Reason: "x", Target: &tadav1.StopRequest_RunId{}},
+		{Reason: "x", Target: &tadav1.StopRequest_RunId{RunId: uuid.Nil.String()}},
+	} {
+		_, err := a.Stop(t.Context(), connect.NewRequest(req))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+	require.Empty(t, w.text("SELECT paused_reason FROM run_controls"))
+}

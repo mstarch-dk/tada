@@ -31,23 +31,10 @@ const flowSource = "http://e2e.invalid/issue"
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
 // model. No key and no model is needed.
 func TestFlow(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "tada")
-	out, err := exec.Command(env(t, "GO"), "build", "-o", bin, "tada/cmd/tada").CombinedOutput()
-	require.NoError(t, err, string(out))
-	home := t.TempDir()
-	tada := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(t.Context(), bin, args...)
-		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "TADA_API=" + env(t, "API_URL")}
-		out, err := cmd.CombinedOutput()
-		t.Logf("tada %s:\n%s", strings.Join(args, " "), out)
-		return string(out), err
-	}
-	run := func() (string, error) {
-		return tada("run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
-			"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
-	}
+	tada := newClient(t)
+	run := func() (string, error) { return tada(runFlow...) }
 
-	_, err = tada("login", "--dev", "viewer")
+	_, err := tada("login", "--dev", "viewer")
 	require.NoError(t, err)
 	_, err = run()
 	require.Error(t, err, "a viewer must not start a run")
@@ -78,6 +65,103 @@ func TestFlow(t *testing.T) {
 		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
 	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+
+	// A person looks at it. No model did the work, so not even an approver can
+	// send it to the product. A rejection takes it out of staging.
+	text, err = tada("review", id)
+	require.NoError(t, err)
+	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing_tests", "A script or a recording did a part of this work"} {
+		assert.Contains(t, text, part)
+	}
+	var tree string
+	require.NoError(t, conn.QueryRow(t.Context(), "SELECT staging_tree FROM runs WHERE id = $1", id).Scan(&tree))
+	text, err = tada("approve", id, tree)
+	require.Error(t, err)
+	assert.Contains(t, text, "you need the role approver")
+	_, err = tada("login", "--dev", "approver")
+	require.NoError(t, err)
+	text, err = tada("approve", id, tree)
+	require.Error(t, err)
+	assert.Contains(t, text, "and not a model")
+	_, err = tada("reject", id, tree, "only a test")
+	require.NoError(t, err)
+	checkAccepted(t, conn, id, "succeeded", "needs_person")
+	waitForNone(t, conn)
+}
+
+var runFlow = []string{
+	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
+	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+}
+
+// newClient builds the client, with a home of its own.
+func newClient(t *testing.T) func(args ...string) (string, error) {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "tada")
+	out, err := exec.Command(env(t, "GO"), "build", "-o", bin, "tada/cmd/tada").CombinedOutput()
+	require.NoError(t, err, string(out))
+	home := t.TempDir()
+	return func(args ...string) (string, error) {
+		cmd := exec.CommandContext(t.Context(), bin, args...)
+		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "TADA_API=" + env(t, "API_URL")}
+		out, err := cmd.CombinedOutput()
+		t.Logf("tada %s:\n%s", strings.Join(args, " "), out)
+		return string(out), err
+	}
+}
+
+// TestStopWorkingAgent stops a run whose agent works, with the client and on the
+// server. The sandbox is a container or a pod, and goes within 30 seconds.
+func TestStopWorkingAgent(t *testing.T) {
+	tada := newClient(t)
+	_, err := tada("login", "--dev", "operator")
+	require.NoError(t, err)
+	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(context.Background()) }()
+	takeBack(t, conn)
+	exists := func(step string) bool {
+		t.Helper()
+		var out string
+		var err error
+		if os.Getenv("KUBERNETES_URL") != "" {
+			out, err = kubectl("", "--namespace", os.Getenv("SANDBOX_NAMESPACE"), "get", "pod", step, "--ignore-not-found", "--output", "name")
+		} else {
+			var data []byte
+			data, err = exec.Command("docker", "ps", "--all", "--quiet", "--filter", "name="+step).CombinedOutput()
+			out = string(data)
+		}
+		require.NoError(t, err, out)
+		return strings.TrimSpace(out) != ""
+	}
+	for _, onServer := range []bool{false, true} {
+		text, err := tada(append([]string{"run", "--detach"}, runFlow[1:]...)...)
+		require.NoError(t, err)
+		id := runID(t, text)
+		var step string
+		require.Eventually(t, func() bool {
+			return conn.QueryRow(t.Context(), `SELECT s.id FROM steps s JOIN agent_runs a ON a.step_id = s.id
+				WHERE s.run_id = $1 AND s.status = 'running' AND a.position <> ''`, id).Scan(&step) == nil
+		}, 5*time.Minute, 100*time.Millisecond, "no agent works")
+		require.True(t, exists(step))
+
+		began := time.Now()
+		if onServer {
+			server := strings.Fields(env(t, "ON_SERVER"))
+			out, err := exec.Command(server[0], append(server[1:], "stop", "run", id, "end-to-end test")...).CombinedOutput()
+			require.NoError(t, err, string(out))
+			t.Logf("%s", out)
+		} else {
+			_, err := tada("stop", "run", id, "end-to-end test")
+			require.NoError(t, err)
+		}
+		for exists(step) {
+			require.Less(t, time.Since(began), 30*time.Second, "the sandbox is still there")
+			time.Sleep(200 * time.Millisecond)
+		}
+		t.Logf("on the server: %t; the sandbox is gone after %s", onServer, time.Since(began).Round(100*time.Millisecond))
+		checkAccepted(t, conn, id, "stopped", "needs_person")
+	}
 }
 
 // deletePod deletes the pod of the next agent while it works, as a node that
@@ -149,26 +233,41 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 	assert.Equal(t, item, gotItem)
 }
 
-// takeBack removes what this test has put in staging before, as if a person had
-// closed the pull requests.
+// takeBack withdraws what this test has put in staging before. The running
+// service integrations then takes it out, and makes the branch if there is none.
 func takeBack(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
-	remote := func(branch string) stagingsync.Remote {
-		return stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: branch, User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
-	}
-	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote("staging/main"), remote("main"))
+	// Earlier failures can have paused the repository.
+	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
 	require.NoError(t, err)
-	_, err = syncer.Sync(t.Context(), func(ctx context.Context, id string) (stagingsync.Promotion, error) {
-		var mine bool
-		err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id WHERE r.id = $1 AND w.source_url = $2)", id, flowSource).Scan(&mine)
-		if mine {
-			return stagingsync.Promotion{State: stagingsync.Closed}, err
+	_, err = conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
+		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, flowSource)
+	require.NoError(t, err)
+	waitForNone(t, conn)
+}
+
+// waitForNone waits until no change of this test is in staging.
+func waitForNone(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	remote := stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: "staging/main", User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
+	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote, remote)
+	require.NoError(t, err)
+	var last error
+	defer func() { t.Logf("the last look at staging: %v", last) }()
+	require.Eventually(t, func() bool {
+		now, err := syncer.Read(t.Context())
+		if last = err; err != nil {
+			return false
 		}
-		return stagingsync.Promotion{State: stagingsync.Waiting}, err
-	})
-	if !errors.Is(err, stagingsync.ErrNoBranch) {
-		require.NoError(t, err)
-	}
+		ids := []string{}
+		for _, change := range now.Changes {
+			ids = append(ids, change.ID)
+		}
+		var mine int
+		last = conn.QueryRow(t.Context(), `SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id
+			WHERE r.id::text = ANY($1) AND w.source_url = $2`, ids, flowSource).Scan(&mine)
+		return last == nil && mine == 0
+	}, 5*time.Minute, time.Second, "integrations does not keep staging in step") // it may still be compiling
 }
 
 // checkTrace finds the spans of all services in one trace, whose id is that of

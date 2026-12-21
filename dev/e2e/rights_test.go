@@ -108,7 +108,9 @@ func TestObjectStorageRights(t *testing.T) {
 	for service, allowed := range map[string]map[string]bool{
 		"orchestrator-worker": {"write " + hello.Bucket: true, "read " + hello.Bucket: true},
 		"model-gateway":       {"write " + modelgateway.Bucket: true, "read " + modelgateway.Bucket: true},
-		"audit-copier":        {"write " + auditlog.Bucket: true, "read " + auditlog.Bucket: true},
+		// It reads only what an approver sees, which make promotion-test shows.
+		"api":          {},
+		"audit-copier": {"write " + auditlog.Bucket: true, "read " + auditlog.Bucket: true},
 	} {
 		objects := storage(service, service+"-minio")
 		for _, name := range buckets {

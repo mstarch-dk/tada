@@ -143,7 +143,7 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 | Tags | only the bot and the admin | not protected |
 | Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
 
-Nothing listens on the webhook addresses until the integrations service exists, so deliveries fail until then.
+Nothing listens on the webhook addresses, so deliveries fail: `integrations` asks both hosts every 5 seconds instead, and gets webhooks in phase 3.
 
 The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git ignores. If that file is lost, `make dev-seed` replaces them. The bot and the agent have no known password; use their tokens.
 
@@ -194,7 +194,7 @@ The users are `admin`, `approver`, `operator`, `viewer` and `stranger`, with `@t
 
 A release must not contain the development login. It is compiled only with the build tag `devauth`, and `make release-check` finds it in an image.
 
-To stop all runs without a login, see the [runbook](runbooks/stop-all-runs.md). Another one says how to [check the audit log](runbooks/check-audit-log.md).
+To stop runs, or to see why one waits, see the [runbook](runbooks/stop-runs.md). `make runcontrol-test` tests the limits and stops on a throwaway Postgres. Another one says how to [check the audit log](runbooks/check-audit-log.md).
 
 ### Keys for model providers
 
@@ -241,7 +241,7 @@ Before a push, `make check` runs them when your branch affects them; see [CI](..
 
 The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first builds the snapshot and puts it in the registry of the cluster (`make kind-snapshots`). The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
-In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 30 or 60 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
+In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
 
@@ -477,7 +477,7 @@ Start with `make doctor`, then `docker compose -f dev/compose/compose.yaml --pro
 | `permission denied while trying to connect to the docker API` | your user is not in the group `docker`, or the group is not active yet | `sudo usermod -aG docker "$USER"`, then log out and in; in WSL, run `wsl --shutdown` in PowerShell |
 | `error getting credentials` with `docker-credential-desktop.exe` | `~/.docker/config.json` names the credential helper of Docker Desktop, which is not on the `PATH` | put it on the `PATH`, or remove the `credsStore` line if you do not use Docker Desktop |
 | `port is already allocated` or `address already in use` | another program uses the port | `make doctor` names the port and the service that needs it. In WSL2 it can also be a Windows program, which `make doctor` may not see |
-| `air` stops with `too many open files`, a second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. Compose and kind together come close to it | stop one of them, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
+| A second cluster does not start, or `make sandbox-test` finds "exited" instead of "out of memory" | the limit on inotify instances, 128 per user by default and shared by all containers. One kind cluster takes most of them; the services in compose take none | stop the cluster, or `sudo sysctl fs.inotify.max_user_instances=512`; to keep it, put the setting in a file in `/etc/sysctl.d/` |
 | The end-to-end test says `the repository is not seeded`, or Forgejo answers 401 | the data was deleted or the tokens in `dev/.env.forgejo` are old | `make dev-e2e`, which seeds again; if that does not help, start from the beginning as below |
 | `kind-up` says `the cluster does not answer` | Docker or WSL was restarted | `make kind-down`, then `make kind-up` and `make kind-deps` |
 | The disk is full | old images and build cache | `docker system df` shows what uses it; `docker builder prune` deletes only build cache, of all projects |

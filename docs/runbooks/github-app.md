@@ -1,0 +1,94 @@
+# Make, change and revoke tada's GitHub App
+
+For tada (Think, Architect, Develop, Assure): how the owner gives `integrations` its credential for GitHub ([ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)), and takes it away again. Only a person can do this, because GitHub has no API for it.
+
+**Nobody has followed these steps yet.** They come from GitHub's documentation. Try them on a test repository first, and correct them here.
+
+## 1. A test repository
+
+1. Make a repository with the name `tada-promotion-test`. It must be **public**: a free account has no rulesets on private ones. It must hold nothing of value.
+2. Add a `README.md` to `main`, and the file `.github/workflows/check.yml`:
+
+   ```yaml
+   name: check
+   on: [push, pull_request]
+   permissions: {}
+   jobs:
+     check:
+       runs-on: ubuntu-latest
+       steps:
+         - run: "true"
+   ```
+
+3. Wait until this workflow has run once, under *Actions*. Only then can a rule name its check.
+
+## 2. The rules, before the app
+
+*Settings → Rules → Rulesets → New branch ruleset*, twice. Both: enforcement *Active*, target *Include default branch*.
+
+| Ruleset | Rules | Bypass list |
+| --- | --- | --- |
+| `tada: only people change main` | *Restrict updates*, and nothing else | Repository admin, *For pull requests only* |
+| `tada: pull requests` | *Restrict deletions*; *Block force pushes*; *Require signed commits*; *Require a pull request* with 1 approval, *Dismiss stale approvals*, *Require review from Code Owners* and *Require approval of the most recent push*; *Require status checks* with `check` from GitHub Actions **and** *Require branches to be up to date* | Empty |
+
+If the owner's own pull requests must still be possible on a product, the owner needs an exception in the second one too, as ADR-0016 describes. The test repository does not need it.
+
+In *Require status checks*, search for `check` with *Add checks* and choose the one from GitHub Actions. Without a named check, *Require branches to be up to date* does nothing.
+
+GitHub switches on one more setting by itself: *Require an additional approval for unattributed Copilot pull requests* (`require_extra_approval_for_unattributed_changes` in the API). Leave it on. [GitHub's documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) (read 2026-12-21, public preview) describes it only for pull requests that **Copilot** opens without a person: they need one approval more. It says nothing about other apps, so one approval should be enough for tada. The test in step 4 has to confirm that.
+
+## 3. The app
+
+*Settings of your account → Developer settings → GitHub Apps → New GitHub App*:
+
+1. Name: any that is free, such as `tada-` and your account. Homepage: the address of the tada repository.
+2. *Webhook → Active*: **off**.
+3. *Repository permissions*: *Contents* **Read and write**, *Pull requests* **Read and write**. *Metadata* is set to read by itself. Everything else stays *No access*, above all *Workflows* and *Administration*.
+4. *Where can this GitHub App be installed?* **Only on this account**.
+5. *Create*. Note the **Client ID**.
+6. *Private keys → Generate a private key*. The browser downloads a `.pem` file. Never paste it into a chat or a ticket. Move it out of the downloads, to a place outside every repository that only you can read:
+
+   ```bash
+   install -d -m 700 ~/.config/tada && install -m 600 <downloaded file>.pem ~/.config/tada/github-app-test.pem && rm <downloaded file>.pem
+   ```
+
+7. *Install App → Install → Only select repositories*: the test repository, and nothing else. The address of the page that follows ends with the **installation number**.
+
+## 4. Show that it can do nothing else
+
+```bash
+GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem WAIT_FOR_APPROVAL=1 make github-contract-test
+```
+
+It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name.
+
+Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names a missing approval or check, the test fails, because it has not shown that *Restrict updates* works. Find the cause and run it again. If it asks for a second approval although you gave one, the setting for Copilot from step 2 also counts for tada's app. Then the owner alone cannot merge tada's pull requests, and must decide whether to switch it off.
+
+**Install the app on a product only after this passes.**
+
+## 5. Give it to tada
+
+| Setting of `integrations` | Value | In a cluster |
+| --- | --- | --- |
+| `GITHUB_APP_ID` | The client ID | `integrations.github.appID` |
+| `GITHUB_APP_INSTALLATION` | The installation number | `integrations.github.installation` |
+| `GITHUB_APP_KEY` | The file with the key | The Secret `github-app`, key `private.pem` |
+
+Then set `integrations.enabled` to `true`. The client ID and the number are not secret; the key is.
+
+## Change the key
+
+Once a year, and when somebody who had access leaves.
+
+1. Generate a second key on the page of the app. Both work now.
+2. Put it in the Secret `github-app`. Wait 5 minutes: a cluster needs a while to bring the change to the pod. No restart is needed.
+3. Wait until the log of `integrations` has shown no error for an hour, which is the longest life of a token. Then delete the old key on the page of the app, and your copies of both.
+
+## If the key was stolen
+
+Do this at once, in this order:
+
+1. *Settings of your account → Applications → Installed GitHub Apps → Configure → Suspend*. All tokens stop working.
+2. Delete the key on the page of the app.
+3. Look for what was done with it: branches and pull requests on the repository that no `promotion.opened` in the audit log of tada explains.
+4. Make a new key, put it in the Secret, and end the suspension.

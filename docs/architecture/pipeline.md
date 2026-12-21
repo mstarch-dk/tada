@@ -72,7 +72,7 @@ flowchart TB
   class gates,staging,promote service
   class reproduce,fix,review sandbox
   class ci,merged external
-  class reproduce,review,approve,promote,ci,merged planned
+  class reproduce,review,ci planned
 ```
 
 Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
@@ -91,7 +91,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 
 **If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
 
-**Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12 [Promotion to GitHub]).
+**A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
 ## Gates of phase 1
 
@@ -133,7 +133,6 @@ flowchart LR
   class files,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
-  class approve planned
 ```
 
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
@@ -150,9 +149,9 @@ stateDiagram-v2
   needs_info --> declined: no answer
   draft --> declined: refused
   draft --> ready: criteria confirmed
-  ready --> in_progress: run starts
+  ready --> in_progress: run is started
   in_progress --> needs_info: agent asks
-  in_progress --> needs_person: no tries left, rejected
+  in_progress --> needs_person: no tries left, limit, stop, rejected
   in_progress --> done: merged
   needs_person --> ready: new run
   needs_person --> declined: given up
@@ -161,5 +160,37 @@ stateDiagram-v2
 ```
 
 The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, an item that a person wrote is `ready` at once, the start of a run makes it `in_progress`, and a run that fails or is stopped makes it `needs_person`.
+
+## When a run begins
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  start["Operator<br/>starts a run"]
+  waits["Run waits"]
+  allowed{"Not paused,<br/>place free,<br/>money for the day"}
+  works["Run works"]
+  ended{"Several failures or<br/>unusual cost"}
+  paused["Repository<br/>is paused"]
+  resume["Admin resumes"]
+
+  start --> waits
+  waits --> allowed
+  allowed -->|"no"| waits
+  allowed -->|"yes"| works
+  works -->|"ends"| ended
+  ended -->|"yes"| paused
+  paused --> resume
+  resume --> waits
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  class start,resume person
+  class waits,allowed,ended,paused service
+  class works sandbox
+```
+
+A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
 
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). How code moves between the repositories is in [promotion.md](promotion.md).

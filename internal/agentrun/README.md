@@ -16,7 +16,8 @@ Does one step of a run with an agent in tada (Think, Architect, Develop, Assure)
 - **The caller brings the context files from `main` of the product** in `Attempt.Context`. They replace those of the branch, as one commit on top of the checked-out commit. So the patch does not contain them, and it applies to the original commit.
 - **`Issuer` gives the credentials of a step.** [internal/runcreds](../runcreds/runcreds.go) has them, and [internal/bugfix](../bugfix/README.md) connects it. The token for git is used once, before the agent starts, and is not stored. The agent can read the run token for `model-gateway`.
 - **An environment is a value:** an image by digest, limits, and the hash of what it was built from. TASK-12.8 makes them.
-- **`Sweep` must run every minute** in the worker, which it does.
+- **`Sweep` must run every 15 seconds** in the worker, which it does. A stop takes effect within 30 seconds because of it.
+- **Limits:** `MaxSteps`, `MaxTime`, `MaxQuiet` (no event of the agent) and `Until` (the end of the whole run). An agent that does not stop within `Grace` loses its sandbox, but its patch is read before.
 
 ## Outcomes
 

@@ -234,6 +234,7 @@ services:
       ORCHESTRATOR_WORKER_SECRET_KEY: orchestrator-worker-minio
       MODEL_GATEWAY_SECRET_KEY: model-gateway-minio
       AUDIT_COPIER_SECRET_KEY: audit-copier-minio
+      API_SECRET_KEY: api-minio
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -283,6 +284,9 @@ services:
       OIDC_CLIENT_ID: tada
       OIDC_CLIENT_SECRET: tada-dev
       FIRST_ADMIN: local:admin
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: api
+      S3_SECRET_KEY: api-minio
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -366,6 +370,29 @@ services:
       FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}
       FORGEJO_RUN_ADMIN_TOKEN: ${FORGEJO_RUN_ADMIN_TOKEN:-}
       RUN_TOKEN_SIGNING_KEY: /src/dev/.run-token/private.pem # from dev/run-token-keys.sh
+
+  # The only service with a credential for GitHub, here for the stand-in. It
+  # opens the pull request for an approved change. Nothing connects to it.
+  integrations:
+    <<: *service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      forgejo:
+        condition: service_healthy
+      github-standin:
+        condition: service_healthy
+    environment:
+      PACKAGE: ./cmd/integrations
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      FORGEJO_URL: http://forgejo:3000
+      # Both from dev/.env.forgejo, which `make dev-app-up` passes to compose.
+      FORGEJO_TOKEN: ${FORGEJO_BOT_TOKEN:-}
+      GITHUB_API_URL: http://github-standin:3000/api/v1
+      GITHUB_GIT_URL: http://github-standin:3000
+      GITHUB_TOKEN: ${GITHUB_STANDIN_BOT_TOKEN:-}
+      CLONES: /tmp/clones
+      INTERVAL: 5s # so that a person who tries it does not wait
 
   # Has no healthcheck either: nothing connects to it, and its log says when it
   # cannot copy.

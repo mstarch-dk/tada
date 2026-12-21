@@ -27,6 +27,7 @@ minio:
   root: $(password)
   orchestrator-worker: $(password)
   audit-copier: $(password)
+  api: $(password)
 dex_client: $(password)
 grafana_admin: $(password)
 github:

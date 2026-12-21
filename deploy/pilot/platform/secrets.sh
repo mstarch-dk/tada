@@ -51,13 +51,13 @@ value=$(get postgres/temporal)
 env_file temporal "POSTGRES_PWD=$value"
 env_file temporal-schema "SQL_PASSWORD=$value"
 value=$(get postgres/forgejo); env_file forgejo "FORGEJO__database__PASSWD=$value"
-root=$(get minio/root); worker=$(get minio/orchestrator-worker); copier=$(get minio/audit-copier)
+root=$(get minio/root); worker=$(get minio/orchestrator-worker); copier=$(get minio/audit-copier); reader=$(get minio/api)
 env_file minio "MINIO_ROOT_USER=tada" "MINIO_ROOT_PASSWORD=$root" "MC_HOST_local=http://tada:$root@127.0.0.1:9000" \
-  "ORCHESTRATOR_WORKER_SECRET_KEY=$worker" "AUDIT_COPIER_SECRET_KEY=$copier"
+  "ORCHESTRATOR_WORKER_SECRET_KEY=$worker" "AUDIT_COPIER_SECRET_KEY=$copier" "API_SECRET_KEY=$reader"
 env_file audit-copier "$(database tada_audit "$audit")" "S3_SECRET_KEY=$copier"
 client=$(get dex_client); id=$(get github/client_id); secret=$(get github/client_secret); password=$(get postgres/dex)
 env_file dex "DEX_DATABASE_PASSWORD=$password" "DEX_CLIENT_SECRET=$client" "GITHUB_CLIENT_ID=$id" "GITHUB_CLIENT_SECRET=$secret"
-env_file api "$(database tada_service "$service")" "OIDC_CLIENT_SECRET=$client"
+env_file api "$(database tada_service "$service")" "OIDC_CLIENT_SECRET=$client" "S3_SECRET_KEY=$reader"
 env_file model-gateway "$(database tada_service "$service")"
 bot=$(get forgejo/bot_token); admin=$(get forgejo/run_admin_token)
 env_file orchestrator-worker "$(database tada_service "$service")" "S3_SECRET_KEY=$worker" "FORGEJO_TOKEN=$bot" "FORGEJO_RUN_ADMIN_TOKEN=$admin"
