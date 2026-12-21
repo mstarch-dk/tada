@@ -32,7 +32,11 @@ docker compose --file dev/compose/compose.yaml --profile core --profile app exec
 
 The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits` and `patch <run id>`. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
 
-**If the container of `orchestrator-worker` does not run,** start the same command in a new one of the same image with the same settings. Locally: the command above with `run --rm --no-deps` in place of `exec`.
+**If the container of `orchestrator-worker` does not run,** start the same command in a new container of the same image, with the same network, environment and volumes. In the local stack:
+
+```bash
+docker compose --file dev/compose/compose.yaml --profile core --profile app run --rm --no-deps --entrypoint go orchestrator-worker run ./cmd/orchestrator-worker stop all "your name, and why"
+```
 
 The command does everything itself and prints when each part was done. If it says that something did not work, the runs are stopped, but do the part that it names by hand, as below.
 
