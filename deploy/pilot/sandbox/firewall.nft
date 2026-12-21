@@ -1,0 +1,43 @@
+#!/usr/sbin/nft -f
+# Firewall of the sandbox server. Docker has tables of its own. What one table
+# accepts another can still drop, so nothing here opens what Docker closes.
+# setup.sh puts the definitions in front.
+
+table inet tada
+delete table inet tada
+
+table inet tada {
+  chain input {
+    type filter hook input priority -10; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname $private ip saddr $platform tcp dport { 22, 9100 } accept
+    iifname $private ip saddr $platform icmp type echo-request accept
+    iifname $public udp sport 67 udp dport 68 accept
+    # So also everything that comes from a network of a sandbox.
+  }
+
+  chain forward {
+    type filter hook forward priority -10; policy drop;
+    ct state established,related accept
+    # Forwarders, and nothing else, to the three services of the platform.
+    iifname "tada-forward" oifname $private ip daddr $platform tcp dport { 3000, 8080, 8082 } accept
+    # Inside the network of one run. Docker keeps the networks apart.
+    iifname "br-*" oifname "br-*" accept
+  }
+
+  chain clamp {
+    type filter hook forward priority mangle;
+    # The private network takes smaller packets than Docker's networks.
+    tcp flags & (syn|rst) == syn tcp option maxseg size set rt mtu
+  }
+
+  chain output {
+    type filter hook output priority -10; policy accept;
+    # The metadata address. cloud-init needs it, as root.
+    ip daddr 169.254.169.254 meta skuid != 0 drop
+    ip6 daddr fe80::a9fe:a9fe meta skuid != 0 drop
+    # The platform connects to this server, never the other way round.
+    oifname $private ct state new drop
+  }
+}

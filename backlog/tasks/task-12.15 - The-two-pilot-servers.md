@@ -1,10 +1,11 @@
 ---
 id: TASK-12.15
 title: The two pilot servers
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T09:57:00Z'
+updated_date: '2026-12-21T17:22:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -41,10 +42,103 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 - [ ] #8 An update of both servers was done by following a written procedure
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Proposed ADR: how the platform server runs the services, with alternatives
+2. Terraform for both servers, the private network and the firewalls; validated and tested without credentials
+3. Set-up of both servers as code: host firewalls, Docker, gVisor, docker-proxy, VPN, SOPS, backup and restore, metrics, logs, alerts
+4. Local tests in throwaway containers
+5. Order plan with prices, runbooks for secrets, restore and updates, diagrams
+6. Pull request; then the owner decides about the order. Nothing is ordered before that
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.1: repeat the trial on the sandbox server, with dev/baseline/compare-runtimes.sh and BASELINE_RUNTIME=runsc make baseline-test.
 
 From TASK-12.5: SANDBOX_HOST=ssh://... SANDBOX_IMAGE=... SANDBOX_RUNTIME=runsc go test -tags sandbox ./internal/sandbox/docker runs the contract on the sandbox server. It starts containers in the network of the host and needs alpine and postgres images there. ssh should share one connection (ControlMaster), which makes a call more than twice as fast. Files of a run are kept in memory, so plan memory for them. The provider needs an existing Docker network from which the platform server is reachable.
+
+Prepared up to the order (2026-12-20); nothing is ordered, and no criterion is ticked.
+
+Done: ADR-0024 (Proposed: Docker Compose on the platform server), Terraform, set-up, proof, backup, restore and telemetry in deploy/pilot/, four runbooks in docs/runbooks/, and make pilot-test, which rehearses all of it with two containers in place of the servers.
+
+Open, and where:
+- The order: docs/runbooks/set-up-pilot.md has the prices and the accounts that the owner makes.
+- On the real servers: Hetzner's Cloud Firewall and metadata address, GitHub login, a mail that arrives, the trial of TASK-12.1 (one single run, because market-radar's checks are heavy), the contract of the sandboxes, a restore with its time, an update by the procedure, and changing each secret.
+- The provider does not refuse real repositories before the proof has passed. proof.sh writes /etc/tada/proof on the sandbox server; nothing reads it yet. Criterion 3 needs it.
+- The role tada is still a superuser of Postgres; after TASK-5, postgres-databases in deploy/pilot/platform/compose.yaml must use its roles.
+- The sandbox server needs 16 GB, not the 8 GB of ADR-0005: files of a run are in memory.
+
+TASK-12.10 was merged without the refusal of criterion 3. Until it exists, the data level none of a new repository keeps runs away from models, and a person must not raise it before the proof has passed.
+
+After TASK-5 (2026-12-20): the platform server uses its roles. Migrations run as tada_migrator, the services as tada_service, audit-copier as tada_audit, each with its own secret; no service has the administrator. This replaces the note above about the superuser. audit-copier copies to a bucket with object lock in MinIO on the same server; backup, restore, rotation and two alerts cover it, and make pilot-test shows it.
+
+Open decision, for TASK-3: how long a hosted environment locks the copies. Until then MinIO's 30 days in the mode governance hold. A locked bucket outside the platform server needs that decision too.
+
+## Where we are, 2026-12-20 in the evening: ready to order, nothing ordered
+
+**State.** Pull request 50 has everything in the repository: conflicts with main resolved, `make check` passed, including a full `make pilot-test`. It is not merged; the owner does that. The Hetzner project has no servers, and there is no Terraform state yet.
+
+**Done by the owner:** `pilot init` made the private directory `~/tada-pilot`. The Hetzner API token is stored in `operator.sops.yaml` and works. `terraform.tfvars` has the SSH key, the owner's address and `sandbox_maintenance = true`. `pilot.env` has the first administrator, the backup bucket and the mail settings.
+
+**The plan** ran with the real token: 7 to add, 0 to change, 0 to destroy. CPX32 and CPX42 in Helsinki, 89.98 euro a month without VAT, read from Hetzner's API; the backup storage is 6.49 on top. CX33 and CX43 were sold out in Helsinki, Nuremberg and Falkenstein.
+
+**The owner has NOT approved the order yet.** They want to provision on 2026-12-21. Ask for a clear yes to the price and the SSH key before `apply`.
+
+**To resume**, with docs/runbooks/set-up-pilot.md:
+
+1. Before paying: the owner confirms that the SSH key in `terraform.tfvars` is the right one (it was chosen by its name) and knows its passphrase; that `operator.age.key` has a copy outside this machine; and that nothing which an account gives out is still `set-me` in `pilot edit secrets` (not checked; the two of `forgejo` stay).
+2. Before paying: WireGuard on the owner's computer, and its public key in `vpn-peers.conf`. Still empty.
+3. Compare the owner's public address with `bootstrap_ssh_from` in `terraform.tfvars` and `BOOTSTRAP_SSH_FROM` in `pilot.env`. It can have changed overnight.
+4. Run the plan again: 7 to add. Look whether CX33 and CX43 are back.
+5. After the owner's yes: `apply`. From here on it costs money. Put the address of the platform server in `PLATFORM_ADDRESS`.
+6. Steps 5 and later of the runbook: `pilot setup`, `secrets`, `deploy`, `forgejo-tokens`, close SSH and maintenance, `proof`.
+
+**Found on the way:** the images that only the pilot has now install Alpine's fixes at each deployment, and `make scan` still does not cover them. MinIO runs without its web console, which could take a port in use and stop it from starting.
+
+## 2026-12-21: the servers are ordered
+
+- The owner approved the order in this session: 89.98 euro a month without VAT, Helsinki, CPX32 and CPX42. Both servers run since 10:52 UTC, and cost money from then on. Delete protection is on.
+- The connection to Hetzner's API broke during `apply`. Both servers existed, but Terraform had marked them as tainted, so the next `apply` would have deleted and ordered them again. `terraform.sh untaint hcloud_server.platform` and `.sandbox`, and a second `apply` that only changed them in place, added the private network and the protection. The plan afterwards: no changes.
+- The private network was therefore attached after the first start. If `pilot setup` finds no private address, restart that server once.
+- The state is in `~/tada-pilot`, only there. `PLATFORM_ADDRESS`, the VPN key, the heartbeat and the provider's key are filled in.
+- **Next:** the owner runs `pilot setup` (step 5 of the runbook) and compares the fingerprints.
+
+## 2026-12-21, later: tada runs on the pilot servers
+
+Shown on the real servers:
+
+- `pilot setup` on both; the VPN from Windows and WSL; SSH to the platform server, and through it to the sandbox server.
+- SSH from the internet is closed, on the servers and in the Cloud Firewall; port 22 of both public addresses does not answer.
+- `pilot secrets`, `deploy` (8d0a71c) and `forgejo-tokens` passed. 16 services run, the worker reaches Docker with gVisor on the sandbox server.
+- The first backup reached the bucket in another location, in 24 seconds. The mail server accepted a test alert, and the heartbeat was sent. The owner has still to confirm that both arrived.
+
+`tada-audit.service` failed once, while MinIO was being replaced, and passed afterwards.
+
+**Open, in this order:** login with GitHub by the owner; remove `sandbox_maintenance` and `apply`, so that the sandbox server has no internet (the alert SandboxServerOpen warns until then); `pilot proof`; the trials of step 7 of the runbook, with market-radar once; a restore on an empty server; a restart of both servers. No real repository before the proof has passed.
+
+## 2026-12-21, afternoon: the proof and the contract passed on the servers
+
+- The owner confirmed: the test mail arrived, the heartbeat is up, Grafana opens, and the login with GitHub gives the role admin.
+- `sandbox_maintenance` is removed and applied: the sandbox server has no internet.
+- **`pilot proof` passed** on the real server at 11:47 UTC, also with its firewall off: exactly three open ports on the platform server, nothing on its VPN and public address, no way to the internet, no secret in the user data. The result is in /etc/tada/proof there.
+- **The contract of the sandboxes passed** over SSH with gVisor, all five tests (TestContract in 224 s; create 2.7 s, a command 0.44 s from the owner's computer over the VPN). The closed server needs `SANDBOX_HOST_CLOSED=1`, which is new: a normal container there reaches neither the host nor the internet, and the test wanted both. Images must be brought there by digest; the server cannot download them.
+
+**Open:** the trial with market-radar, one run (waits for the owner's yes: it puts real code on the server); a restore on an empty server (costs money, ask first); a restart of both servers; alerts for a stopped service and a full disk; changing each secret; an update by the procedure. tada still does not refuse a real repository on a server without a passed proof.
+
+## 2026-12-21, later: market-radar and the restarts
+
+- **market-radar, the single run,** passed on the sandbox server under gVisor (commit 432f1a4): all seven checks, 1,349 tests passed and 1 skipped, as on a workstation. pytest 372 s, peak memory 739 MB with cached files and 569 MB without, 73 processes. The image was sent from the owner's machine (5.6 GB, 227 s) and removed again.
+- **Restart of the sandbox server:** back after 37 s, everything runs, still no internet.
+- **Restart of the platform server:** back after 43 s, but Prometheus and Alertmanager stayed away, so no alert would have been sent. Two causes, both fixed: `docker compose kill --signal SIGHUP` makes Docker take a container for stopped by hand, and the configuration of Alertmanager is in memory and was made only by `tada-start`. After the fix a second restart brought back all 16 services within a minute. The rehearsal looked at `api` only; now it starts with an empty /run and wants every service.
+
+**Next, agreed with the owner:** the restore on the platform server itself. The owner approved the replacement of the server (below 1 euro), and wants to be there for the fingerprint and WireGuard. Nothing is deleted before that. First a fresh backup, a snapshot of the server, and a look whether CPX32 can be ordered.
+
+2026-12-21, test restore on the real servers: tada-platform was deleted and created again empty, this time as CX33 (back in stock in Helsinki, 21.50 euros a month less; the owner chose it and it stays). 3 minutes of work from deleting to running services: 35 s server, 38 s set-up, 36 s secrets and images, 58 s restore. Users, role, login settings, one test repository (same commit and content) and the audit log with its copy were equal to before; only Temporal's own rows moved on. Afterwards: SSH from the internet closed again, new backup, proof passed (all checks, also with the firewall off), no alert but the heartbeat, snapshot deleted. The private test repository tada-bot/restore-test stays in Forgejo for the next test. Order matters: close SSH with setup before sandbox_maintenance goes off; the runbook says so now.
+
+Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches]. api now needs object storage: own user with read access to artifacts/changes, own network, new secret minio/api, which the installation gets at its next update. integrations is left out on the pilot until there is a GitHub App. Still open here: update by the written procedure, alerts for a stopped service and a full disk on the real servers, changing each secret.
+
+2026-12-21, later: tada-sandbox was replaced too, by a CX43 (the owner chose it; 43 euros a month less). It had no data. Set-up and image took 156 s, the proof passed again (36 checks), no alert but the heartbeat. The market-radar trial was on the CPX42 and was not repeated, so its time on the CX43 is not known. Both servers cost about 25.50 euros a month now, without VAT and backup storage.
 <!-- SECTION:NOTES:END -->

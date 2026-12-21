@@ -23,6 +23,10 @@ CRANE_VERSION                 := v0.22.1
 GOVULNCHECK_VERSION           := v1.11.0
 SYFT_VERSION                  := v1.58.0
 GRYPE_VERSION                 := v0.124.0
+# The secrets of the pilot, see deploy/pilot/. Keep SOPS equal to
+# deploy/pilot/common/versions.env.
+SOPS_VERSION                  := v3.13.3
+AGE_VERSION                   := v1.4.0
 
 # All worktrees use the .tools/ of the main checkout, so that a new one does not
 # build every tool again. Without git, or with an older one, it is here.
@@ -44,6 +48,8 @@ CRANE                 := $(TOOLS_DIR)/crane-$(CRANE_VERSION)/crane
 GOVULNCHECK           := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
 SYFT                  := $(TOOLS_DIR)/syft-$(SYFT_VERSION)/syft
 GRYPE                 := $(TOOLS_DIR)/grype-$(GRYPE_VERSION)/grype
+SOPS                  := $(TOOLS_DIR)/sops-$(SOPS_VERSION)/sops
+AGE_KEYGEN            := $(TOOLS_DIR)/age-$(AGE_VERSION)/age-keygen
 
 $(BUF):                   TOOL_PKG := github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 $(PROTOC_GEN_GO):         TOOL_PKG := google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
@@ -58,9 +64,11 @@ $(CRANE):                 TOOL_PKG := github.com/google/go-containerregistry/cmd
 $(GOVULNCHECK):           TOOL_PKG := golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
 $(SYFT):                  TOOL_PKG := github.com/anchore/syft/cmd/syft@$(SYFT_VERSION)
 $(GRYPE):                 TOOL_PKG := github.com/anchore/grype/cmd/grype@$(GRYPE_VERSION)
+$(SOPS):                  TOOL_PKG := github.com/getsops/sops/v3/cmd/sops@$(SOPS_VERSION)
+$(AGE_KEYGEN):            TOOL_PKG := filippo.io/age/cmd/age-keygen@$(AGE_VERSION)
 
 GO_TOOLS := $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) \
-	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM) $(CRANE) $(GOVULNCHECK) $(SYFT) $(GRYPE)
+	$(GOLANGCI_LINT) $(GITLEAKS) $(KIND) $(HELM) $(CRANE) $(GOVULNCHECK) $(SYFT) $(GRYPE) $(SOPS) $(AGE_KEYGEN)
 TOOLS := $(GO_TOOLS) $(KUBECTL) $(TILT)
 
 $(GO_TOOLS):

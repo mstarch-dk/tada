@@ -175,14 +175,18 @@ func TestContract(t *testing.T) {
 	}
 	if os.Getenv("SANDBOXTEST_CRASHING") == "" {
 		// Every address of the host and of the services themselves, if it
-		// answers from a normal container.
+		// answers from a normal container. On a server whose firewall already
+		// stops normal containers, as that of the pilot, SANDBOX_HOST_CLOSED=1
+		// tries the addresses all the same; deploy/pilot/proof.sh is the proof
+		// that the firewall is not the only thing that stops them.
+		closed := os.Getenv("SANDBOX_HOST_CLOSED") != ""
 		addresses := w.docker(t, "exec", w.name+"-host", "ip", "-4", "-o", "addr")
 		for line := range strings.Lines(addresses) {
 			address, _, _ := strings.Cut(strings.Fields(line)[3], "/")
 			if strings.HasPrefix(address, "127.") {
 				continue
 			}
-			if out, _ := w.outside("nc", "-w", "3", address, hostPort); out == "host" {
+			if out, _ := w.outside("nc", "-w", "3", address, hostPort); out == "host" || closed {
 				target.Blocked["host at "+address] = "nc -z -w 3 " + address + " " + hostPort
 			}
 		}
@@ -194,8 +198,10 @@ func TestContract(t *testing.T) {
 			target.Blocked[name+" without the forwarder"] = "nc -z -w 3 " + address + " 8080"
 		}
 		// The lookup in the contract proves something only if it works outside.
-		_, err := w.outside("nslookup", "example.com")
-		require.NoError(t, err, "this machine cannot look up names")
+		if !closed {
+			_, err := w.outside("nslookup", "example.com")
+			require.NoError(t, err, "this machine cannot look up names")
+		}
 		t.Logf("must not answer: %v", target.Blocked)
 	}
 	sandboxtest.Run(t, target)
