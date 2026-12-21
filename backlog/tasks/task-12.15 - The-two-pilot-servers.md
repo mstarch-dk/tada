@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T18:02:00Z'
+updated_date: '2026-12-21T18:12:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -147,4 +147,6 @@ Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches
 2026-12-21, alerts tried on tada-platform: Grafana stopped and the disk filled to 83 percent at 17:50:53 UTC. ServiceDown fired within 3 minutes and its mail went out within 3.5; DiskFillsUp fired within 6 and its mail within 6.5, neither with a failed delivery. Both cleared within a minute after the undo, and all 16 services run. The owner still has to confirm that the mails arrived. Still open: changing each secret.
 
 2026-12-21: the owner confirmed the mails of the alert test: both alerts were reported as resolved.
+
+2026-12-21, secrets changed on tada-platform by docs/runbooks/change-pilot-secrets.md, with a fresh backup first and no run active: the six database passwords in use, four keys of the object storage, the client secret of Dex, Grafana's password, both Forgejo tokens (old ones deleted), the key for run tokens, the CA with all certificates of Temporal, and the password of the backup (old key removed after a backup with the new one, all data read back). For each, the new value was accepted and the old one refused by the service itself. All services run, data as before. The runbook now says how to bring new certificates and that Temporal and its clients need a restart. Not tried yet: the SSH keys to tada-sandbox (setup needs its internet access for that; both keys were new on the same day through the restore), and the secrets that GitHub, Mistral, Hetzner, the mail provider and the heartbeat service give out.
 <!-- SECTION:NOTES:END -->
