@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-20T19:55:00Z'
+updated_date: '2026-12-21T10:54:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -97,4 +97,12 @@ Open decision, for TASK-3: how long a hosted environment locks the copies. Until
 6. Steps 5 and later of the runbook: `pilot setup`, `secrets`, `deploy`, `forgejo-tokens`, close SSH and maintenance, `proof`.
 
 **Found on the way:** the images that only the pilot has now install Alpine's fixes at each deployment, and `make scan` still does not cover them. MinIO runs without its web console, which could take a port in use and stop it from starting.
+
+## 2026-12-21: the servers are ordered
+
+- The owner approved the order in this session: 89.98 euro a month without VAT, Helsinki, CPX32 and CPX42. Both servers run since 10:52 UTC, and cost money from then on. Delete protection is on.
+- The connection to Hetzner's API broke during `apply`. Both servers existed, but Terraform had marked them as tainted, so the next `apply` would have deleted and ordered them again. `terraform.sh untaint hcloud_server.platform` and `.sandbox`, and a second `apply` that only changed them in place, added the private network and the protection. The plan afterwards: no changes.
+- The private network was therefore attached after the first start. If `pilot setup` finds no private address, restart that server once.
+- The state is in `~/tada-pilot`, only there. `PLATFORM_ADDRESS`, the VPN key, the heartbeat and the provider's key are filled in.
+- **Next:** the owner runs `pilot setup` (step 5 of the runbook) and compares the fingerprints.
 <!-- SECTION:NOTES:END -->
