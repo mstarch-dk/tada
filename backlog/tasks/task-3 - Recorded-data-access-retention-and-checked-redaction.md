@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-21T16:53:00Z'
+updated_date: '2026-12-21T18:19:00Z'
 labels:
   - security
 milestone: m-1
@@ -28,11 +28,11 @@ Transcripts and recorded activities hold private code and any secret that an age
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 It is documented who may read recorded data, per repository, and how long each kind is kept
-- [ ] #2 Data past its retention period is deleted automatically, shown by a test
-- [ ] #3 Reading a transcript leaves an entry in the audit log
+- [x] #1 It is documented who may read recorded data, per repository, and how long each kind is kept
+- [x] #2 Data past its retention period is deleted automatically, shown by a test
+- [x] #3 Reading a transcript leaves an entry in the audit log
 - [ ] #4 Canary secrets placed in a repository, an environment variable and a tool result are absent from Postgres, object storage, logs and traces after a run; the test runs in CI
-- [ ] #5 It is documented what redaction does not catch
+- [x] #5 It is documented what redaction does not catch
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -46,3 +46,9 @@ Transcripts and recorded activities hold private code and any secret that an age
 6. Whole-run canary test in make dev-e2e: a secret in the repository, an environment variable and a tool result; search Postgres, object storage, logs, Temporal, Loki and Tempo.
 7. Docs: ADR, threat model T13/O3/checklist, environments, runbook, services diagram, what redaction misses.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Differs from the plan: the package is internal/recordeddata with make recorded-data-test, and the RPC is TranscriptService.GetTranscript. Evidence: 1 and 5 in ADR-0027; 2 and 3 by make recorded-data-test (TestExpiry, TestCrash, TestTranscript); 4 by TestFlow in make dev-e2e, passed on 2df7292. Criterion 4 stays open, because CI does not run dev-e2e. The owner must confirm the periods and roles, what the pilot backups keep, and whether make check is enough for criterion 4. The task stays In Progress until then.
+<!-- SECTION:NOTES:END -->
