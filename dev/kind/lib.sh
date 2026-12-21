@@ -6,7 +6,8 @@ KIND=${KIND:-kind}
 HELM=${HELM:-helm}
 KUBECTL=${KUBECTL:-kubectl}
 
-CLUSTER=tada          # also the name in cluster.yaml
+# The shared cluster of cluster.yaml, or another one such as tada-gvisor.
+CLUSTER=${KIND_CLUSTER:-tada}
 CONTEXT=kind-$CLUSTER # always passed, so another current context is never used
 REGISTRY=tada-registry
 REGISTRY_PORT=5001 # from dev/doctor/ports.go

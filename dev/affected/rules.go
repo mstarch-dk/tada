@@ -167,6 +167,15 @@ var checks = []check{
 		},
 	},
 	{
+		// A cluster of its own, with gVisor from /opt/gvisor; see dev/kind/gvisor.sh.
+		name: "kind-gvisor-test", run: []string{"kind-gvisor-test"},
+		paths: []string{
+			"internal/sandbox/sandbox.go", "internal/sandbox/sandboxtest/", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
+			"deploy/helm/tada-sandboxes/", "dev/kind/gvisor.sh", "dev/kind/gvisor-cluster.yaml", "dev/kind/sandbox-test.sh", "dev/kind/sandbox-test.yaml",
+			"dev/kind/cilium-values.yaml", "dev/kind/lib.sh", "dev/baseline/images/stockroom.Dockerfile",
+		},
+	},
+	{
 		name: "agentrun-test", run: []string{"agentrun-test"},
 		also: "with SANDBOX_RUNTIME=runsc",
 		paths: []string{

@@ -1,0 +1,42 @@
+# A second kind cluster for the test of sandboxes under gVisor (TASK-15):
+# `make kind-gvisor-test`. It lives next to the shared cluster "tada" and is
+# deleted after the test. dev/kind/gvisor.sh installs runsc on the nodes.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: tada-gvisor
+
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: none
+
+nodes:
+  # The stand-ins of the services; gvisor.sh removes the taint of the role.
+  - role: control-plane
+    image: &node kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+
+  # Sandboxes, under gVisor.
+  - role: worker
+    image: *node
+    labels:
+      tada/pool: sandbox
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - {key: tada/pool, value: sandbox, effect: NoSchedule}
+
+  # A node for sandboxes that only pretends to have gVisor: its handler runsc
+  # is runc. Only the test of this mistake tolerates the second taint.
+  - role: worker
+    image: *node
+    labels:
+      tada/pool: sandbox
+      tada/test: without-gvisor
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - {key: tada/pool, value: sandbox, effect: NoSchedule}
+            - {key: tada/test, value: without-gvisor, effect: NoSchedule}

@@ -457,13 +457,13 @@ Keep the checkout on the Linux file system. Under `/mnt/c`, file change events m
 
 ### gVisor
 
-Production runs sandboxes under gVisor. In kind it is optional and off: nothing installs it, and sandbox pods use the normal runtime (runc).
+Production runs sandboxes under gVisor. In the shared kind cluster it is off: nothing installs it, and sandbox pods use the normal runtime (runc). `make kind-gvisor-test` tests them under gVisor, in a cluster of its own; see below.
 
 The reason is WSL2. gVisor replaces the kernel interface that a container sees, and depends on details of the host kernel to do so. WSL2 has Microsoft's own kernel, and in kind gVisor would also run inside a node that is itself a container. Plan v3 calls this combination fragile, so a failing test would often say something about the laptop and not about tada. In kind it has not been tried.
 
-This means that the kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it. The staging servers are for that.
+This means that the shared kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it.
 
-To try it, put `runsc` and `containerd-shim-runsc-v1` on the sandbox node, add a `runsc` runtime to its containerd configuration and create a RuntimeClass with handler `runsc`; see the [gVisor documentation for containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/). `make kind-down` removes it again.
+**`make kind-gvisor-test`** does, as far as one machine can. It makes the kind cluster `tada-gvisor` from [gvisor-cluster.yaml](../dev/kind/gvisor-cluster.yaml), copies `runsc`, `containerd-shim-runsc-v1` and `gvisor-bin` from `/opt/gvisor/20261214.0` into its node for sandboxes, and adds them to containerd there. It then runs the tests of `make kind-sandbox-test` with the handler `runsc`, and a run of OpenHands. At the end it deletes the cluster; `KEEP=1` keeps it. It takes about 15 minutes and 4 GB of memory more than the shared cluster, and needs gVisor installed for Docker as below; `GVISOR=<directory>` names another release. Nothing on the host changes, and the shared cluster is not touched. [dev-parity.md](dev-parity.md#gvisor) says what it proves.
 
 **With plain Docker it works in WSL2**, as the trial in [gvisor.md](research/gvisor.md) showed. Install one release in its own directory, and add it as an extra runtime. The default stays runc, and a reload does not stop any container:
 

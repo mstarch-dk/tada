@@ -38,7 +38,7 @@ A sandbox is one pod, in a namespace that holds nothing else. The chart [tada-sa
 | A sandbox reaches the internet, DNS, the metadata address, a node, the Kubernetes API or another run | A network policy that denies everything in both directions, enforced by Cilium |
 | A run chooses another destination | One policy for each permitted service, in the chart. A run only gets its label. The worker looks up the address and writes it to `/etc/hosts` |
 | A worker that was taken over starts a pod that isolates nothing | The API refuses it: the Pod Security level `restricted`, and an admission policy for the runtime, the limits, the volumes and the user namespace |
-| A run starts without gVisor | There is no default runtime class. With `RequireGVisor`, each pod looks at its kernel before anything else runs |
+| A run starts without gVisor | There is no default runtime class. With `RequireGVisor`, each pod looks at its kernel before anything else runs; `make kind-gvisor-test` shows it on a node whose `runsc` is runc |
 | Code gets more rights | As with Docker, and also a user namespace of its own. No token for the API |
 | One run uses up the machine | Limits on CPU, memory and every writable directory in the pod spec. The limit on processes comes from `sandbox-launcher` |
 | Something is left after a crash | One object for each sandbox, so nothing is left in part. `Sweep`, and Kubernetes itself ends a pod after its lifetime |
@@ -54,12 +54,33 @@ What differs from Docker, for the same contract:
 - **The log of a sandbox and `/dev/termination-log` are on the disk of the node.** The kubelet ends a pod that logs more than 64 MB, but looks only every few seconds. The other file can grow to the size of the largest writable directory.
 - **A pod can wait for a node.** `Create` gives up after 5 minutes.
 
+### Under gVisor in a pod
+
+`make kind-gvisor-test` showed this on 2026-12-21, with gVisor 20261214.0 in a kind node; [dev-parity.md](../../docs/dev-parity.md#gvisor) says what is still open.
+
+| Limit | What happens when it is reached |
+| --- | --- |
+| **Processes** | Only the process that asks for more fails: a shell says it cannot fork. The sandbox goes on, also after a fork bomb, and so do its neighbours. gVisor counts `RLIMIT_NPROC` itself, for all containers of the pod with the same user |
+| **Memory** | The command that asks for more ends (with code 128 in the test), and the sandbox goes on. `State` therefore never says "out of memory" here. Only the sum for the whole pod holds, see below |
+| **CPU** | The pod gets the sum of its containers. The command is slower and ends |
+| **A writable directory** | It is full: "No space left on device". The sandbox goes on and works again after cleaning up. gVisor shows the size, so `sandbox-launcher` checks it as with runc |
+| **`/tmp`, when the spec has no directory there** | gVisor makes it itself, in the memory of the sandbox, with half of the limit on memory of the pod. Full, it says "No space left on device", as above. `sandbox-launcher -gvisor` accepts exactly this mount and no other; a volume of an image is 9p under gVisor and is still refused |
+| **One file** | `RLIMIT_FSIZE` holds: "File size limit exceeded", also for `/dev/termination-log` |
+
+What else differs from runc:
+
+- **The containers of a pod share one gVisor.** Its cgroup is that of the pod, and the cgroups of the containers stay empty. So only the sum of the limits holds, and a sidecar can use the memory or CPU that its sandbox does not use. An init container counts with its own limits, so `prepare` asks for no more CPU than its container.
+- **Swap.** Kubernetes forbids it for each container, but not for the pod. On a node with swap, a sandbox at its limit on memory would swap instead of failing. A node for sandboxes must have no swap.
+- **No user namespace:** `hostUsers` is true, because gVisor keeps the users apart. The admission policy of the chart allows that only with the handler `runsc`.
+- **Cilium needs `socketLB.hostNamespaceOnly: true`.** gVisor has a network stack of its own, so Cilium's load balancing at the socket never sees a connection to a Service. Without it, no permitted service answers. The policies hold either way.
+- **A node whose `runsc` is not gVisor** starts no command: the init container ends with "gVisor is required, but this is another kernel", the pod fails, and `Exec` returns an error.
+
 ## What a caller must know
 
 - **Files count as memory.** Writable directories are kept in memory, because that is the only limit on disk space that works on every file system of the host. The limit on memory is raised by their sizes, so one run can use `Memory` plus all `Writable`. Plan the server for that sum.
 - **Writable directories start empty** and hide what the image has there.
 - **The agent needs room in `/tmp`:** OpenHands 1.73.1 unpacks 320 MB there when it starts. With that, it runs with a read-only root file system, under runc and gVisor.
-- **At the limit on processes or memory, gVisor ends the whole sandbox.** `State` then says why, and the files are lost. With runc, only the process that asks for more fails.
+- **With Docker, at the limit on processes or memory, gVisor ends the whole sandbox.** `State` then says why, and the files are lost. With runc, and with gVisor in a pod, only the process that asks for more fails.
 - **A host that is out of inotify instances hides the limit on memory.** The limit still holds, but Docker does not notice it, so `State` says "exited" instead of "out of memory". The log of containerd then has `failed to watch oom events ... too many open files`. Every container uses an instance, and the default of 128 per user is little for a machine with a kind cluster: raise `fs.inotify.max_user_instances`.
 - **`Sweep` is the only clean-up after a crash.** The worker calls it when it starts and every 15 seconds, with the runs that are active. Until then, a sandbox that was left behind keeps using CPU, but its forwarder ends with its lifetime, and with it every way out.
 - **Two environments on one daemon or cluster need different namespaces,** or one removes the sandboxes of the other.
@@ -92,6 +113,7 @@ Measured on 2026-12-20 in WSL2, with another Docker daemon in a container on the
 
 ```bash
 make kind-sandbox-test                   # the provider for Kubernetes, about 6 minutes; needs the cluster
+make kind-gvisor-test                    # the same under gVisor, and OpenHands, in a cluster of its own; about 15 minutes
 make sandbox-test                        # about 3 minutes
 SANDBOX_RUNTIME=runsc make sandbox-test  # with gVisor
 SSH=1 make sandbox-test                  # with another Docker daemon, over SSH

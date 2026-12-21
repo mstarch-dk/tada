@@ -85,6 +85,10 @@ flowchart TB
     kbuild["env-builder<br/>CronJob"]
   end
   kreg[("Snapshot registry<br/>only env-builder writes")]
+  subgraph gvisor["kind tada-gvisor, only during a test"]
+    gbox["Sandboxes as pods<br/>gVisor"]
+    gplain["Node with a false<br/>runsc"]
+  end
   subgraph compose["Docker Compose"]
     capp["api<br/>orchestrator-worker<br/>model-gateway<br/>audit-copier"]
     cdeps[("Backing<br/>services")]
@@ -109,7 +113,7 @@ flowchart TB
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class capp,kapp,cobs,cproxy,kbuild service
   class cdeps,kdeps,kreg store
-  class cbox,kbox sandbox
+  class cbox,kbox,gbox,gplain sandbox
 ```
 
 ## Environments side by side
@@ -118,15 +122,17 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | **State** | Exists | Exists | Exists, without a real repository | Later |
 | **Backing services** | `postgres`, `temporal`, `minio`, `forgejo`, `github-standin`, `package-mirror` | As compose | `postgres`, `temporal`, `minio`, `forgejo`, `package-mirror` | As the pilot, without `minio` |
-| **Sandboxes** | Docker, runc; gVisor when chosen | Pods | Docker, gVisor, own server | Pods, gVisor node pool |
+| **Sandboxes** | Docker, runc; gVisor when chosen | Pods, runc; gVisor in the test cluster `tada-gvisor` | Docker, gVisor, own server | Pods, gVisor node pool |
 | **Between services** | Open, except Temporal's certificates | Network policies that [deny by default](services.md#allowed-connections), and certificates | Certificates, and one Docker network for each allowed connection | As kind |
-| **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium |
+| **Egress control** | Docker networks and forwarder | Cilium | Docker networks, forwarder, firewalls | Cilium, which balances Services in the packets of pods, for gVisor |
 | **Login of people** | Development login; Dex with fixed users in the profile `auth` | Development login | Dex with GitHub | Dex with GitHub |
 | **Product repositories** | `github-standin` | `github-standin` | GitHub | GitHub |
 | **Object storage** | `minio` | `minio` | `minio`; backups in Hetzner Object Storage | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana, Alertmanager | The same, with Tempo when needed |
 
 In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in a registry of their own, next to the cluster. The CronJob `env-builder` builds them there every five minutes, in sandboxes of the namespace `tada-builds`, and is the only one with the login that may write; everybody else may only read. The other entries about sandboxes and egress show the plan.
+
+`make kind-gvisor-test` makes a second kind cluster, `tada-gvisor`, next to `tada`, and deletes it after the test. One node for sandboxes runs them under gVisor. The other one has a handler `runsc` that is really runc, to show that such a node starts no sandbox. Only the image registry is shared with `tada`.
 
 Settings per environment are in [environments.md](../environments.md), and what a local test does not prove is in [dev-parity.md](../dev-parity.md).
 
