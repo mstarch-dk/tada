@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-21T21:32:07Z'
+updated_date: '2026-12-21T21:45:35Z'
 field_updated_at:
-  content: '2026-12-21T21:32:07.385Z'
+  content: '2026-12-21T21:45:35.247Z'
 labels:
   - phase-1
 milestone: m-1
@@ -78,6 +78,8 @@ Evidence (make promotion-test RUN=TestOutcomes and go test ./internal/promotion)
 - #6: a marker text in a pull request is in no signal and no event; runs and work items stay the same; integrations has no way to start a run.
 - #7: the keeper reads the stand-in, which has no webhook; integrations listens on no port.
 make check: all quick checks, auth-test, dev-e2e, kind-e2e and promotion-test passed; migrations-test failed on the fill of TestExistingDatabase, was fixed and passed alone.
+
+2026-12-21, after the merge: make github-contract-test passed at GitHub on mstarch-dk/tada-promotion-test with the app tada-mstarch (without WAIT_FOR_APPROVAL). The app may read the write access of a person (yes for the owner, no for an unknown login) and list merged pull requests. This closes the open risk of the summary.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
