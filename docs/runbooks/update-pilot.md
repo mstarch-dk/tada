@@ -1,6 +1,6 @@
 # Update the servers of the pilot
 
-For tada (Think, Architect, Develop, Assure): how the operator updates both servers. Once a week, after the [weekly round](../supply-chain.md#the-weekly-round), and at once when the scan finds something that is known to be exploited. It takes about half an hour, and runs must wait.
+For tada (Think, Architect, Develop, Assure): how the operator updates both servers. Once a week, after the [weekly round](../supply-chain.md#the-weekly-round), and at once when the scan finds something that is known to be exploited. It takes 10 to 30 minutes, and runs must wait.
 
 All commands need `export PILOT_DIR=~/tada-pilot`.
 
@@ -23,6 +23,12 @@ deploy/pilot/pilot ssh platform systemctl start tada-backup.service
 
 ```bash
 source dev/bind-tools.sh && openssl rand -hex 24 | sed 's/.*/"&"/' | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml '["minio"]["api"]'
+```
+
+Then bring it to the server; `deploy` does not do that. The version that runs now ignores it:
+
+```bash
+deploy/pilot/pilot secrets
 ```
 
 | Since | New secret |
@@ -67,6 +73,8 @@ deploy/pilot/pilot setup
 deploy/pilot/pilot deploy
 ```
 
+If it stops because of a missing secret, add the secret and run `pilot secrets`, which starts the new version too. Do not run `deploy` a second time for that: it would write over the names of the old images, which are the way back.
+
 Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private directory, under the commit.
 
 ## 5. Close, and check
@@ -90,3 +98,9 @@ deploy/pilot/pilot ssh sandbox "cp /etc/tada/images.env.old /etc/tada/images.env
 
 - **Docker or gVisor:** put the old version back in `versions.env` and run `setup`.
 - **A server does not come back after a reboot:** Hetzner Console → server → Console shows why; the rescue system opens its disk.
+
+## Times
+
+| Date | What | Time |
+| --- | --- | --- |
+| 2026-12-21 | Both servers: Debian with restarts (34 s and 43 s), and a version of tada with two migrations and a new secret | 10 minutes, of which 5 for the proof |

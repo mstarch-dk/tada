@@ -18,6 +18,8 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 
 `make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, and the password of Grafana.
 
+**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`).
+
 ## What each one needs
 
 | Secret | Where a new one comes from | What else to do |
@@ -32,7 +34,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 | `backup/s3_*` | Hetzner Console → Object Storage | Delete the old key there, then run a backup |
 | `backup/password` | – | **Not this way:** see below |
 | `forgejo/*` | See below | |
-| `run_token/*` | [change-run-token-key.md](change-run-token-key.md), with `run_token` in place of Secret and ConfigMap | The waiting times there hold here too |
+| `run_token/*` | [change-run-token-key.md](change-run-token-key.md), with `run_token` in place of Secret and ConfigMap | The waiting times there hold here too, unless no run is active |
 | `temporal_certificates/*` | See below | |
 
 A restart takes some seconds. `model-gateway` waits up to 5 minutes for calls that are under way.
@@ -57,7 +59,25 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-postgre
 
 ## Certificates for Temporal
 
-They are valid for one year; an alert comes three weeks before the end. [change-temporal-certificates.md](change-temporal-certificates.md) says how to make them. The key of the CA is `temporal_ca_key` in `operator.sops.yaml`, and goes to no server. Put each file in its place under `temporal_certificates`.
+They are valid for one year; an alert comes three weeks before the end. [change-temporal-certificates.md](change-temporal-certificates.md) says how to make them. The key of the CA is `temporal_ca_key` in `operator.sops.yaml`, and goes to no server. For a new CA, make the files in memory, and bring them into the encrypted files without an editor:
+
+```bash
+source dev/bind-tools.sh && export SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key D=/dev/shm/pilot-certs
+deploy/temporal-certs.sh $D api orchestrator-worker temporal-namespace temporal-ui
+for f in $(cd $D && ls -d */*); do jq -Rs . $D/$f | sops set --value-stdin $PILOT_DIR/secrets.sops.yaml "[\"temporal_certificates\"][\"${f%/*}\"][\"${f#*/}\"]"; done
+jq -Rs . $D/ca.key | sops set --value-stdin $PILOT_DIR/operator.sops.yaml '["temporal_ca_key"]'
+deploy/pilot/pilot secrets
+```
+
+New files alone restart nothing, so restart Temporal and its clients. Then delete the files in memory:
+
+```bash
+deploy/pilot/pilot ssh platform docker restart tada-temporal-1 tada-api-1 tada-orchestrator-worker-1 tada-temporal-ui-1
+```
+
+```bash
+rm -r /dev/shm/pilot-certs
+```
 
 ## The password of the backup
 
@@ -67,14 +87,14 @@ The old backups are encrypted with it. So add the new one first, and change the 
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform -t "bash -c 'set -a; . /etc/tada/pilot.env; . /run/tada/env/backup.env; RESTIC_REPOSITORY=\$BACKUP_REPOSITORY restic key add'"
 ```
 
-Put the same password in `secrets.sops.yaml`, bring it to the server, and remove the old one with `restic key list` and `restic key remove <id>` in the same way.
+Put the same password in `secrets.sops.yaml`, bring it to the server, and remove the old one with `restic key list` and `restic key remove <id>` in the same way. Make a backup before you remove the old one: it shows that the new one works.
 
 ## Keys that the servers made themselves
 
 | Key | How to change it |
 | --- | --- |
 | Of the server, for the secrets: `/etc/tada/age.key` | Delete it, `pilot setup`, `pilot secrets`. **If it was stolen, change every secret too:** whoever has it and an old copy of the file can read them |
-| SSH to the sandbox server: `/etc/tada/ssh/worker`, `logs` | Delete the file and its `.pub`, `pilot setup`, then `pilot secrets` |
+| SSH to the sandbox server: `/etc/tada/ssh/worker`, `logs` | Delete the file and its `.pub`, `pilot setup`, then `pilot secrets`. `setup` needs `sandbox_maintenance = true` for as long as it runs |
 | VPN: `/etc/wireguard/private.key` | Delete it, `pilot setup`, and give every device the new public key |
 
 ## Yours
