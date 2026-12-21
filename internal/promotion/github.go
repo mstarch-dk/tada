@@ -1,0 +1,259 @@
+package promotion
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+
+	"tada/internal/gitclone"
+)
+
+// GitHub is the host of the products, or the Forgejo that stands in for it.
+// Forgejo answers the same paths for pull requests.
+type GitHub struct {
+	// API is https://api.github.com, or <address>/api/v1 of a Forgejo. Git is
+	// what comes before the name of a repository in an address for git.
+	API, Git string
+	Tokens   Tokens
+}
+
+// Tokens gives the credential for one repository.
+type Tokens interface {
+	Token(ctx context.Context, repository string) (string, error)
+	// Signs says that GitHub signs commits that are made with this credential
+	// through its API. The rules of ADR-0016 demand signed commits on main.
+	Signs() bool
+}
+
+// Fixed is a token that somebody made by hand. Only for the stand-in.
+type Fixed string
+
+// Token implements Tokens.
+func (f Fixed) Token(context.Context, string) (string, error) { return string(f), nil }
+
+// Signs implements Tokens.
+func (Fixed) Signs() bool { return false }
+
+// App is a GitHub App (ADR-0025). Its key makes tokens that end after an hour,
+// each for one repository and with only the rights that a promotion needs.
+type App struct {
+	API          string
+	ID           string // the client id, or the number of the app
+	Installation string // number
+	// Key returns the private key in PEM. It is called for each token, so a new
+	// key needs no restart.
+	Key func() ([]byte, error)
+
+	mu     sync.Mutex
+	tokens map[string]appToken
+}
+
+type appToken struct {
+	Token   string    `json:"token"`
+	Expires time.Time `json:"expires_at"`
+}
+
+// permissions of a token. Not workflows and not administration, also if the app
+// has more by mistake.
+var permissions = map[string]string{"contents": "write", "pull_requests": "write"}
+
+// Signs implements Tokens.
+func (a *App) Signs() bool { return true }
+
+// Token implements Tokens.
+func (a *App) Token(ctx context.Context, repository string) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if known := a.tokens[repository]; time.Until(known.Expires) > 10*time.Minute {
+		return known.Token, nil
+	}
+	pem, err := a.Key()
+	if err != nil {
+		return "", err
+	}
+	key, err := jwt.ParseRSAPrivateKeyFromPEM(pem)
+	if err != nil {
+		return "", errors.New("the key of the GitHub App cannot be read") // without a part of it
+	}
+	now := time.Now()
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
+		Issuer: a.ID, IssuedAt: jwt.NewNumericDate(now.Add(-time.Minute)), ExpiresAt: jwt.NewNumericDate(now.Add(9 * time.Minute)),
+	}).SignedString(key)
+	if err != nil {
+		return "", err
+	}
+	_, name, _ := strings.Cut(repository, "/")
+	var answer appToken
+	if err := call(ctx, "Bearer "+signed, http.MethodPost, a.API+"/app/installations/"+a.Installation+"/access_tokens",
+		map[string]any{"repositories": []string{name}, "permissions": permissions}, &answer); err != nil {
+		return "", err
+	}
+	if answer.Token == "" {
+		return "", errors.New("GitHub gave no token")
+	}
+	if a.tokens == nil {
+		a.tokens = map[string]appToken{}
+	}
+	a.tokens[repository] = answer
+	return answer.Token, nil
+}
+
+// Remote is a branch of a product, with the credential in it.
+func (g GitHub) Remote(ctx context.Context, repository, branch string) (gitclone.Remote, error) {
+	token, err := g.Tokens.Token(ctx, repository)
+	return gitclone.Remote{URL: g.Git + "/" + repository + ".git", Branch: branch, User: "x-access-token", Token: token}, err
+}
+
+// Pull is a pull request.
+type Pull struct {
+	Number      int32      `json:"number"`
+	State       string     `json:"state"` // open or closed
+	Merged      bool       `json:"merged"`
+	MergedAt    *time.Time `json:"merged_at"`
+	MergeCommit string     `json:"merge_commit_sha"`
+	Body        string     `json:"body"`
+	Head        struct {
+		Ref string `json:"ref"`
+		SHA string `json:"sha"`
+	} `json:"head"`
+	Base struct {
+		Ref string `json:"ref"`
+	} `json:"base"`
+}
+
+// Pull returns one pull request.
+func (g GitHub) Pull(ctx context.Context, repository string, number int32) (Pull, error) {
+	var pull Pull
+	err := g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d", number), nil, &pull)
+	return pull, err
+}
+
+// FindPull returns the newest pull request from a branch, or nil. It is for a
+// service that stopped before it stored the number, so the pull request is
+// among the newest.
+func (g GitHub) FindPull(ctx context.Context, repository, branch string) (*Pull, error) {
+	var pulls []Pull
+	// GitHub reads per_page, and Forgejo limit.
+	if err := g.call(ctx, repository, http.MethodGet, "/pulls?state=all&per_page=50&limit=50", nil, &pulls); err != nil {
+		return nil, err
+	}
+	for _, pull := range pulls {
+		if pull.Head.Ref == branch {
+			// The list does not say whether it was merged.
+			full, err := g.Pull(ctx, repository, pull.Number)
+			return &full, err
+		}
+	}
+	return nil, nil
+}
+
+// OpenPull opens a pull request to main.
+func (g GitHub) OpenPull(ctx context.Context, repository, branch, title, body string) (Pull, error) {
+	var pull Pull
+	err := g.call(ctx, repository, http.MethodPost, "/pulls", map[string]any{"title": title, "body": body, "head": branch, "base": "main"}, &pull)
+	return pull, err
+}
+
+// ClosePull closes a pull request and says why in its text.
+func (g GitHub) ClosePull(ctx context.Context, repository string, pull Pull, why string) error {
+	body := pull.Body
+	if note := "**tada closed this pull request:** " + why; !strings.Contains(body, note) {
+		body = strings.TrimSpace(body) + "\n\n" + note + "\n"
+	}
+	return g.call(ctx, repository, http.MethodPatch, fmt.Sprintf("/pulls/%d", pull.Number), map[string]any{"state": "closed", "body": body}, nil)
+}
+
+type apiCommit struct {
+	SHA  string `json:"sha"`
+	Tree struct {
+		SHA string `json:"sha"`
+	} `json:"tree"`
+	Verification struct {
+		Verified bool   `json:"verified"`
+		Reason   string `json:"reason"`
+	} `json:"verification"`
+}
+
+// Sign lets GitHub make a commit like this one, which it signs. The tree must be
+// at GitHub already.
+func (g GitHub) Sign(ctx context.Context, repository string, commit gitclone.Commit) (string, error) {
+	var made apiCommit
+	// Without an author: only then does GitHub sign it.
+	if err := g.call(ctx, repository, http.MethodPost, "/git/commits",
+		map[string]any{"message": commit.Message, "tree": commit.Tree, "parents": commit.Parents}, &made); err != nil {
+		return "", err
+	}
+	if made.Tree.SHA != commit.Tree || !made.Verification.Verified {
+		return "", fmt.Errorf("GitHub made a commit with the tree %s, verified %t (%s)", made.Tree.SHA, made.Verification.Verified, made.Verification.Reason)
+	}
+	return made.SHA, nil
+}
+
+// SetBranch makes a branch point to a commit that GitHub has.
+func (g GitHub) SetBranch(ctx context.Context, repository, branch, commit string) error {
+	return g.call(ctx, repository, http.MethodPatch, "/git/refs/heads/"+branch, map[string]any{"sha": commit, "force": true}, nil)
+}
+
+func (g GitHub) call(ctx context.Context, repository, method, path string, body, answer any) error {
+	token, err := g.Tokens.Token(ctx, repository)
+	if err != nil {
+		return err
+	}
+	return call(ctx, "token "+token, method, g.API+"/repos/"+repository+path, body, answer)
+}
+
+var client = &http.Client{
+	Timeout: 30 * time.Second,
+	// A redirect would send the token to another address.
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// StatusError is an answer that is not a success.
+type StatusError struct {
+	Status int
+	text   string
+}
+
+func (e *StatusError) Error() string { return e.text }
+
+func call(ctx context.Context, authorization, method, address string, body, answer any) error {
+	var content bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&content).Encode(body); err != nil {
+			return err
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, method, address, &content)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", authorization)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "tada")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	text, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode >= 300 {
+		return &StatusError{resp.StatusCode, fmt.Sprintf("%s %s: status %d: %.500s", method, req.URL.Path, resp.StatusCode, text)}
+	}
+	if answer == nil {
+		return nil
+	}
+	return json.Unmarshal(text, answer)
+}

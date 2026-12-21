@@ -59,6 +59,7 @@ const taskText = `Fix the bug that the work item below describes.
 2. Write a new test, with a name of its own, that fails because of the bug, and run it to see it fail. It must also build and run with the old code, so it cannot use a new function.
 3. Fix the cause with a small change, and change nothing else.
 4. Run the tests again.
+5. End with a message for the person who decides about your change. This person knows the product but not its code. Write at most ten short lines in plain words: what was wrong and for whom, "Before:" with an example of what happened, and "After:" with the same example and what happens now.
 
 Do not delete, skip or loosen a test that exists.
 

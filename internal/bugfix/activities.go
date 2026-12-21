@@ -33,6 +33,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/promotion"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
 	"tada/internal/stagingsync"
@@ -618,6 +619,11 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // Deliver puts the change in staging, if staging then has the tree that passed.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		explanation, err := a.explanation(ctx, in.Run)
+		if err != nil {
+			return err
+		}
+		var evidence promotion.Evidence
 		delivery, err = inSync(ctx, a, run.StagingName, func(s *stagingsync.Syncer) (Delivery, error) {
 			change, conflicts, err := s.AddTested(ctx, in.Run.String(), runcreds.Branch(in.Run), in.Plan.Base.Commit, in.Tree)
 			switch {
@@ -626,7 +632,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 				return Delivery{Moved: now.Tip}, err
 			case len(conflicts) > 0:
 				return Delivery{}, conflict(conflicts)
+			case err != nil:
+				return Delivery{}, err
 			}
+			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
 			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
 		})
 		if err != nil {
@@ -634,6 +643,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		}
 		if delivery.Moved != "" {
 			return a.endStep(ctx, step, "failed", "staging has a newer change; the gates judge again")
+		}
+		// First what the approver sees, so that no change waits without it.
+		if err := evidence.Store(ctx, db.New(a.Pool), a.Objects, agentrun.Bucket, in.Run, step); err != nil {
+			return err
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
 			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree),
@@ -643,6 +656,28 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		return a.endStep(ctx, step, "succeeded", "")
 	})
 	return delivery, err
+}
+
+// explanation is the last message of the agent, or nothing. The prompt asks for
+// what the change does, with an example of before and after.
+func (a *Activities) explanation(ctx context.Context, run uuid.UUID) (string, error) {
+	q := db.New(a.Pool)
+	steps, err := q.ListSteps(ctx, pgUUID(run))
+	if err != nil {
+		return "", err
+	}
+	for _, step := range slices.Backward(steps) {
+		if step.Name != stepImplement || step.Status != "succeeded" {
+			continue
+		}
+		text, err := q.GetLastAnswer(ctx, step.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		// For another person than the one who gave the task, so no secrets.
+		return modelgateway.Redact(text, nil), err
+	}
+	return "", nil
 }
 
 // End ends a run in every way that it can end, also one that somebody has

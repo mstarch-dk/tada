@@ -1,0 +1,112 @@
+-- name: GetChange :one
+-- The change of a run, for the person who decides about it and for integrations.
+SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.withdrawn_reason, r.work_item_id, r.ended_at,
+       w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+WHERE r.id = $1;
+
+-- name: LockChange :one
+-- Two decisions about one change wait for each other, and a decision waits for
+-- integrations, which may take the change out of staging.
+SELECT withdrawn_at IS NULL AS waiting FROM runs WHERE id = $1 FOR UPDATE;
+
+-- name: GetOrigin :one
+-- Where the work on a change came from. Only calls to a real provider count: with
+-- the modes fake and replay, no model has worked on this change.
+SELECT (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
+         WHERE s.run_id = r.id AND c.status = 'succeeded' AND c.provider NOT IN ('fake', 'replay')) AS real_calls,
+       (SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
+         WHERE s.run_id = r.id AND c.provider IN ('fake', 'replay')) AS made_up_calls,
+       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = r.id) AS agents,
+       (SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id
+         WHERE s.run_id = r.id AND (m.gateway_mode NOT IN ('live', 'record') OR m.executor LIKE 'fake:%')) AS made_up_agents
+FROM runs r WHERE r.id = $1;
+
+-- name: ListResultsForTree :many
+-- What the last gates that ran for this tree in this run said.
+SELECT g.gate, g.outcome, g.summary, g.not_checked
+FROM gate_results g
+WHERE g.tree_hash = @tree_hash AND g.step_id = (
+    SELECT s.id FROM steps s
+    WHERE s.run_id = @run_id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id AND own.tree_hash = @tree_hash)
+    ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1)
+ORDER BY g.created_at, g.id;
+
+-- name: GetEvidence :one
+-- What a person sees before the decision: internal/promotion/evidence.go.
+SELECT a.type, a.object_key, a.sha256
+FROM artifacts a JOIN steps s ON s.id = a.step_id
+WHERE s.run_id = @run_id AND a.type = ANY(@types::text[])
+ORDER BY a.created_at DESC, a.id DESC LIMIT 1;
+
+-- name: GetLastAnswer :one
+-- The last words of the agent in a step.
+SELECT coalesce(data->>'text', '')::text AS text FROM agent_events
+WHERE step_id = $1 AND type = 'answer' ORDER BY number DESC LIMIT 1;
+
+-- name: GetApproval :one
+SELECT a.id, a.decision, a.reason, a.is_exception, a.decided_at, p.login
+FROM approvals a JOIN people p ON p.id = a.decided_by
+WHERE a.run_id = $1 AND a.tree_hash = $2;
+
+-- name: WithdrawChange :execrows
+-- The change leaves staging at the next synchronisation.
+UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = @reason::text
+WHERE r.id = @id AND r.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'merged');
+
+-- name: GiveToPerson :exec
+UPDATE work_items w SET state = 'needs_person', updated_at = now()
+FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress';
+
+-- name: ListRepositories :many
+SELECT id, staging_name, product_name FROM repositories ORDER BY staging_name;
+
+-- name: TryLockRepository :one
+-- Held by the connection, so it ends with a service that dies.
+SELECT pg_try_advisory_lock(hashtextextended('promotion ' || @repository::text, 0))::boolean;
+
+-- name: UnlockRepository :exec
+SELECT pg_advisory_unlock(hashtextextended('promotion ' || @repository::text, 0));
+
+-- name: ListWaitingChanges :many
+-- What should be in staging.
+SELECT r.id, r.staging_tree::text AS staging_tree
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+WHERE w.repository_id = $1 AND r.status = 'succeeded' AND r.staging_tree IS NOT NULL AND r.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'merged')
+ORDER BY r.created_at;
+
+-- name: GetPromotion :one
+SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at
+FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1;
+
+-- name: GetActivePromotion :one
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+FROM promotions p JOIN runs r ON r.id = p.run_id
+WHERE p.repository_id = $1 AND p.status IN ('opening', 'open');
+
+-- name: CreatePromotion :exec
+-- The keys of the table refuse a tree that nobody approved, and a second
+-- promotion in the repository.
+INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
+SELECT r.id, a.id, a.tree_hash, @staging_commit, w.repository_id
+FROM approvals a JOIN runs r ON r.id = a.run_id JOIN work_items w ON w.id = r.work_item_id
+WHERE a.id = @approval_id AND r.withdrawn_at IS NULL;
+
+-- name: OpenPromotion :execrows
+UPDATE promotions SET status = 'open', pull_request_number = $2 WHERE id = $1 AND status = 'opening';
+
+-- name: ClosePromotion :execrows
+UPDATE promotions SET status = 'closed' WHERE id = $1 AND status IN ('opening', 'open');
+
+-- name: MergePromotion :execrows
+UPDATE promotions SET status = 'merged', pull_request_number = $2, merge_commits = $3, merged_at = $4
+WHERE id = $1 AND status IN ('opening', 'open');
+
+-- name: FinishWorkItem :exec
+UPDATE work_items w SET state = 'done', updated_at = now()
+FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id;

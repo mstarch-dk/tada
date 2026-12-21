@@ -221,6 +221,26 @@ func (c *Clone) Push(ctx context.Context, remote Remote, commit string) error {
 	return err
 }
 
+// Replace makes a branch of a remote point to a commit, whatever it had before.
+// Only for branches that nobody but tada writes. An empty commit deletes the
+// branch, which is no error if it does not exist.
+func (c *Clone) Replace(ctx context.Context, remote Remote, commit string) error {
+	if err := CheckBranch(remote.Branch); err != nil {
+		return err
+	}
+	if commit != "" {
+		if err := checkHash(commit); err != nil {
+			return err
+		}
+	}
+	_, err := c.Run(ctx, "push", "--quiet", "--force", "--", remote.URL, commit+":"+remote.Ref())
+	var failed *Error
+	if commit == "" && errors.As(err, &failed) && strings.Contains(failed.Stderr, "remote ref does not exist") {
+		return nil
+	}
+	return err
+}
+
 // Resolve returns the hash of a revision.
 func (c *Clone) Resolve(ctx context.Context, revision string) (string, error) {
 	out, err := c.Run(ctx, "rev-parse", "--verify", "--end-of-options", revision)

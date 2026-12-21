@@ -2,6 +2,7 @@ package gitclone
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -63,6 +64,59 @@ func (c *Clone) Changed(ctx context.Context, base, head string) ([]File, error) 
 		files = append(files, File{Path: entry[1], OldMode: parts[0], NewMode: parts[1], Old: parts[2], New: parts[3]})
 	}
 	return files, nil
+}
+
+// Diff returns the difference between two commits as a person reads it. Nothing
+// in the repository can hide a part of it. If it is longer than the limit in
+// bytes, only the start comes back, and cut is true.
+func (c *Clone) Diff(ctx context.Context, base, head string, limit int) (diff string, cut bool, err error) {
+	if err := errors.Join(checkHash(base), checkHash(head)); err != nil {
+		return "", false, err
+	}
+	attributes, err := c.noAttributes(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	out := limited{left: limit}
+	err = c.stream(ctx, []string{attributes}, nil, &out,
+		"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--submodule=short", base, head, "--")
+	return strings.ToValidUTF8(out.String(), "\uFFFD"), out.left < 0, err
+}
+
+// Lines is how much of a file changed.
+type Lines struct {
+	Added, Removed int
+	Binary         bool // the difference does not show the content
+}
+
+// CountLines returns the changed lines by the path of the file.
+func (c *Clone) CountLines(ctx context.Context, base, head string) (map[string]Lines, error) {
+	attributes, err := c.noAttributes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.RunWith(ctx, []string{attributes}, "", "diff-tree", "-r", "-z", "--numstat", "--no-renames", "--no-commit-id", "--end-of-options", base, head)
+	if err != nil {
+		return nil, err
+	}
+	lines := map[string]Lines{}
+	for entry := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
+		parts := strings.SplitN(entry, "\t", 3)
+		if len(parts) != 3 {
+			continue // nothing changed
+		}
+		if parts[0] == "-" {
+			lines[parts[2]] = Lines{Binary: true}
+			continue
+		}
+		added, err1 := strconv.Atoi(parts[0])
+		removed, err2 := strconv.Atoi(parts[1])
+		if err := errors.Join(err1, err2); err != nil {
+			return nil, fmt.Errorf("git diff-tree: unexpected entry %q", entry)
+		}
+		lines[parts[2]] = Lines{Added: added, Removed: removed}
+	}
+	return lines, nil
 }
 
 // List returns the files of a commit.

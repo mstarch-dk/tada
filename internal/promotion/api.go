@@ -1,0 +1,199 @@
+package promotion
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"strings"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"tada/internal/auth"
+	"tada/internal/gen/db"
+	tadav1 "tada/internal/gen/proto/tada/v1"
+)
+
+// API implements tada.v1.ChangeService. internal/auth refuses people without the
+// right before it is called.
+type API struct {
+	Pool    *pgxpool.Pool
+	Objects Objects
+}
+
+// internal hides what went wrong from the client.
+func internal(err error) error {
+	if connect.CodeOf(err) != connect.CodeUnknown {
+		return err
+	}
+	log.Printf("changes: %v", err)
+	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+}
+
+func refuse(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func parseRun(id string) (uuid.UUID, error) {
+	run, err := uuid.Parse(id)
+	if err != nil {
+		return run, refuse(connect.CodeInvalidArgument, "the id is not valid")
+	}
+	return run, nil
+}
+
+func load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
+	c, err := Load(ctx, q, run)
+	if isNoRows(err) {
+		return c, refuse(connect.CodeNotFound, "there is no such run")
+	}
+	return c, err
+}
+
+// GetChange implements tadav1connect.ChangeServiceHandler.
+func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChangeRequest]) (*connect.Response[tadav1.GetChangeResponse], error) {
+	run, err := parseRun(req.Msg.RunId)
+	if err != nil {
+		return nil, err
+	}
+	q := db.New(a.Pool)
+	c, err := load(ctx, q, run)
+	if err != nil {
+		return nil, internal(err)
+	}
+	answer := &tadav1.GetChangeResponse{
+		Repository: c.StagingName, Product: c.ProductName, Title: c.Title, SourceUrl: c.SourceUrl.String,
+		Tree: c.StagingTree.String, Problems: c.Problems, CostMicroeuro: c.CostMicroeuro,
+	}
+	if !c.StagingTree.Valid {
+		return connect.NewResponse(answer), nil
+	}
+	answer.PullRequestTitle, answer.PullRequestBody = pullRequest(c)
+	for _, r := range c.Results {
+		answer.Gates = append(answer.Gates, &tadav1.GateResult{Gate: r.Gate, Outcome: r.Outcome, Summary: r.Summary, NotChecked: r.NotChecked})
+	}
+	if c.evidence.ObjectKey != "" {
+		evidence, err := a.Objects.Evidence(ctx, c)
+		if err != nil {
+			return nil, internal(err)
+		}
+		answer.Explanation, answer.Diff = evidence.Explanation, evidence.Diff
+		for _, f := range evidence.Files {
+			answer.Files = append(answer.Files, &tadav1.ChangedFile{
+				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of a diff below 1 MB
+			})
+		}
+	}
+	approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String})
+	if err == nil {
+		answer.Decision = &tadav1.Decision{
+			Decision: approval.Decision, Reason: approval.Reason.String, Login: approval.Login,
+			DecidedAt: timestamppb.New(approval.DecidedAt.Time), Exception: approval.IsException,
+		}
+	} else if !isNoRows(err) {
+		return nil, internal(err)
+	}
+	promotion, err := q.GetPromotion(ctx, pgUUID(run))
+	if err == nil {
+		answer.Promotion = &tadav1.Promotion{Status: promotion.Status, PullRequestNumber: promotion.PullRequestNumber.Int32}
+	} else if !isNoRows(err) {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(answer), nil
+}
+
+// ApproveChange implements tadav1connect.ChangeServiceHandler.
+func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.ApproveChangeRequest]) (*connect.Response[tadav1.ApproveChangeResponse], error) {
+	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true)
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&tadav1.ApproveChangeResponse{Exception: exception}), nil
+}
+
+// RejectChange implements tadav1connect.ChangeServiceHandler.
+func (a API) RejectChange(ctx context.Context, req *connect.Request[tadav1.RejectChangeRequest]) (*connect.Response[tadav1.RejectChangeResponse], error) {
+	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false); err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&tadav1.RejectChangeResponse{}), nil
+}
+
+func (a API) decide(ctx context.Context, id, tree, reason string, approved bool) (exception bool, err error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return false, refuse(connect.CodeUnauthenticated, "who are you?")
+	}
+	run, err := parseRun(id)
+	if err != nil {
+		return false, err
+	}
+	reason = strings.TrimSpace(reason)
+	switch {
+	case !approved && reason == "":
+		return false, refuse(connect.CodeInvalidArgument, "a rejection needs a reason")
+	case utf8.RuneCountInString(reason) > 1900 || strings.ContainsRune(reason, 0):
+		return false, refuse(connect.CodeInvalidArgument, "the reason is too long: at most 1900 characters")
+	}
+	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if _, err := q.LockChange(ctx, pgUUID(run)); isNoRows(err) {
+			return refuse(connect.CodeNotFound, "there is no such run")
+		} else if err != nil {
+			return err
+		}
+		c, err := load(ctx, q, run)
+		if err != nil {
+			return err
+		}
+		if !c.StagingTree.Valid || c.WithdrawnReason.Valid || c.Status != "succeeded" {
+			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+		}
+		if tree != c.StagingTree.String {
+			return refuse(connect.CodeFailedPrecondition, "the change has the tree "+c.StagingTree.String+" and not the one that you name; look at it again")
+		}
+		if _, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: tree}); err == nil {
+			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
+		} else if !isNoRows(err) {
+			return err
+		}
+		if approved && len(c.Problems) > 0 {
+			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+		}
+		if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason}); err != nil {
+			return err
+		}
+		event := "change.approved"
+		if !approved {
+			event = "change.rejected"
+			if _, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: "rejected: " + reason}); err != nil {
+				return err
+			}
+			if err := q.GiveToPerson(ctx, pgUUID(run)); err != nil {
+				return err
+			}
+		}
+		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception})
+		if err != nil {
+			return err
+		}
+		return q.WriteEvent(ctx, db.WriteEventParams{
+			Type: event, Service: "api", PersonID: pgUUID(caller.ID), RepositoryID: c.RepositoryID,
+			WorkItemID: c.WorkItemID, RunID: pgUUID(run), Data: about,
+		})
+	})
+	return exception, err
+}
+
+func shorten(s string, most int) string {
+	s = strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
+	if runes := []rune(s); len(runes) > most {
+		return string(runes[:most-1]) + "…"
+	}
+	return s
+}

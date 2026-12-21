@@ -1,0 +1,123 @@
+// Package promotion brings a change from staging to the product on GitHub, after
+// a person has approved exactly its tree (threat T20). API is for that person
+// and runs in the service api. Keeper runs in the service integrations, which
+// alone holds the credential for GitHub. See README.md.
+package promotion
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"tada/internal/gates"
+	"tada/internal/gen/db"
+)
+
+// Change is a change in staging with everything that decides whether it may go
+// to the product.
+type Change struct {
+	db.GetChangeRow
+	Results []db.ListResultsForTreeRow
+	// Problems say why the change cannot be promoted, in words for a person.
+	Problems []string
+	evidence db.GetEvidenceRow
+}
+
+// Load reads a change and judges it. The approval and the promotion both use
+// it, so that nothing that changed in between is missed. There is no setting
+// that makes it less strict.
+func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
+	var c Change
+	var err error
+	if c.GetChangeRow, err = q.GetChange(ctx, pgUUID(run)); err != nil {
+		return c, err
+	}
+	problem := func(format string, args ...any) { c.Problems = append(c.Problems, fmt.Sprintf(format, args...)) }
+	switch {
+	case c.WithdrawnReason.Valid:
+		problem("The change has left staging: %s", c.WithdrawnReason.String)
+	case c.Status != "succeeded":
+		problem("The run is %s, so it has no finished change in staging.", c.Status)
+	case !c.StagingTree.Valid:
+		problem("The run has no change in staging.")
+	case c.WorkItemState != "in_progress":
+		problem("The work item is %s.", c.WorkItemState)
+	}
+	if !c.StagingTree.Valid {
+		return c, nil
+	}
+
+	c.Results, err = q.ListResultsForTree(ctx, db.ListResultsForTreeParams{TreeHash: c.StagingTree.String, RunID: pgUUID(run)})
+	if err != nil {
+		return c, err
+	}
+	for _, gate := range gates.All {
+		if !slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
+			return r.Gate == string(gate) && r.Outcome == string(gates.Passed)
+		}) {
+			problem("The gate %s has not passed for this tree.", gate)
+		}
+	}
+
+	origin, err := q.GetOrigin(ctx, pgUUID(run))
+	if err != nil {
+		return c, err
+	}
+	switch {
+	case origin.MadeUpCalls > 0 || origin.MadeUpAgents > 0:
+		problem("A script or a recording did a part of this work, and not a model. Such a run is only a test.")
+	case origin.RealCalls == 0 || origin.Agents == 0:
+		problem("No call to a model is recorded for this run, so it is not known who did the work.")
+	}
+
+	c.evidence, err = q.GetEvidence(ctx, db.GetEvidenceParams{RunID: pgUUID(run), Types: []string{typeEvidence, typeEvidenceCut}})
+	switch {
+	case isNoRows(err):
+		problem("The difference is not stored, so nobody can look at it.")
+	case err != nil:
+		return c, err
+	case c.evidence.Type == typeEvidenceCut:
+		problem("The change is too large: a person could not see all of it.")
+	}
+	return c, nil
+}
+
+// Branch of a change on the product.
+func Branch(run uuid.UUID) string { return "tada/" + run.String() }
+
+// commitMessage has no text of a person or an agent.
+func commitMessage(run uuid.UUID) string { return "Change of tada run " + run.String() }
+
+// pullRequest is what others will see on GitHub. The person sees the same text
+// before the approval. It has no text of the agent: such a text could mention
+// people or close issues.
+func pullRequest(c Change) (title, body string) {
+	title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, c.Title)), " ")
+	if runes := []rune(title); len(runes) > 200 {
+		title = string(runes[:199]) + "…"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Run | `%s` |\n| Tree | `%s` |\n", uuid.UUID(c.ID.Bytes), c.StagingTree.String)
+	names := make([]string, 0, len(c.Results))
+	for _, result := range c.Results {
+		if result.Outcome == string(gates.Passed) {
+			names = append(names, "`"+result.Gate+"`")
+		}
+	}
+	fmt.Fprintf(&b, "| Passed in staging | %s |\n", strings.Join(names, ", "))
+	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
+	return "tada: " + title, b.String()
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
