@@ -1,0 +1,14 @@
+# Copy to your private directory of the pilot; see docs/runbooks/set-up-pilot.md.
+# No secrets belong here.
+admin_ssh_keys = {
+  me = "ssh-ed25519 AAAA... me"
+}
+
+# Until the VPN works: your own address, as curl -4 https://ifconfig.me shows it.
+# bootstrap_ssh_from = ["203.0.113.7/32"]
+# The first set-up needs the internet too.
+# sandbox_maintenance = true
+
+# Cheaper, when Hetzner has them: "cx33" and "cx43"
+# platform_server_type = "cpx32"
+# sandbox_server_type  = "cpx42"

@@ -10,6 +10,7 @@ GO-2026-6612 pgvector/pgvector 2027-03-15 # gosu is no HTTP server
 GO-2026-6604 pgvector/pgvector 2027-03-15 # only on Windows
 
 # The flaw is in contrib/infback9 of zlib, which is not part of the library.
+CVE-2026-4738 alpine 2027-03-15 # the affected code is not built
 CVE-2026-4738 codeberg.org/forgejo/forgejo 2027-03-15 # the affected code is not built
 CVE-2026-4738 grafana/grafana 2027-03-15 # the affected code is not built
 CVE-2026-4738 nginxinc/nginx-unprivileged 2027-03-15 # the affected code is not built
@@ -22,3 +23,22 @@ GO-2026-6604 ghcr.io/dexidp/dex 2027-03-15 # only on Windows
 # A client can make the HTTP/2 server use more memory. No release of Dex has the
 # fix yet. Today only the local stack runs Dex, and on the pilot only the VPN reaches it.
 GO-2026-6612 ghcr.io/dexidp/dex 2027-01-31 # waits for a release of Dex
+
+# MinIO: this is its newest release. On the pilot only orchestrator-worker
+# reaches it, over HTTP/1.1, and it has no way to the internet. curl in the image
+# only asks MinIO itself whether it is ready, without a login and without TLS.
+CVE-2026-19931 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-11856 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-92388 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-86414 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-8924 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-10536 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-9079 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-18924 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-87866 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+CVE-2026-8927 pgsty/minio 2027-03-15 # curl only asks MinIO itself whether it is ready
+GO-2026-6612 pgsty/minio 2027-03-15 # MinIO has no TLS here, so no HTTP/2
+GO-2026-6604 pgsty/minio 2027-03-15 # only on Windows
+GHSA-c5pq-fr2g-9jpf pgsty/minio 2027-03-15 # no events go to RabbitMQ
+GHSA-j497-x9hr-x34x pgsty/minio 2027-03-15 # no events go to RabbitMQ
+GHSA-33mj-cw25-m34h pgsty/minio 2027-03-15 # no events go to RabbitMQ

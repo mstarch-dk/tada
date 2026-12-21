@@ -12,6 +12,12 @@ In a cluster:
 kubectl --namespace tada exec deployment/audit-copier -- audit-copier verify
 ```
 
+On the pilot's platform server:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-audit-copier-1 audit-copier verify
+```
+
 In the local stack:
 
 ```bash
@@ -22,9 +28,11 @@ It ends with an error when something differs, and names each event that was chan
 
 **After a real incident, do not run it on the server that may be compromised.** Start the same image elsewhere, with the variables `DATABASE_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` of `audit-copier`.
 
-Also look at the log of `audit-copier`. `the audit log is not copied` means that new entries exist only in the database. There is no alert for it yet.
+Also look at the log of `audit-copier`. `the audit log is not copied` means that new entries exist only in the database. On the pilot, two alerts tell that: `AuditLogNotCopied` when an entry waits for more than 10 minutes, and `AuditLogUnknown` when nobody can tell. [audit.sh](../../deploy/pilot/platform/audit.sh) compares the database with the bucket every 2 minutes and does not rely on `audit-copier`. Elsewhere there is no alert yet.
 
 ## After the database was restored from a backup
+
+This is for a database that was restored alone. [The restore of the pilot](restore-pilot.md) brings back the database and the copy of the same moment, so nothing below is needed.
 
 The restored database is older than the copy and would give out the same numbers again. `audit-copier` notices that and stops copying: "it was replaced by an older one". The message has the number of the last copied event.
 
@@ -44,14 +52,15 @@ The restored database is older than the copy and would give out the same numbers
 | **A service of tada**, or its password `tada_service` | Add false entries, with the name of another service. Leave out its own. Read the log | Change, delete or empty `events`, `approvals`, `gate_results` and `run_manifests`. Choose the time or number of an event. Reach the copy, or another database |
 | **`audit-copier`**, or its credentials | Stop the copying, write false copies of events that are not copied yet, and write a newer version over a copy, which `verify` reports | Change the database. Remove or shorten the retention of the first version of a copy |
 | **The role for migrations**, `tada_migrator` | **Everything in tada's database:** it owns the tables, so it can change or delete entries, give rights to others, or add a trigger that falsifies new entries before they are copied | Change what is copied already: `verify` finds the difference. Reach Temporal's or Forgejo's database, read files of the server, or become a superuser |
-| **The administrator of Postgres**, `tada`, or the server itself | Everything in every database, and in the cluster also the credentials of `audit-copier` | Remove copies before the retention ends, without the administrator of the object storage |
+| **The administrator of Postgres**, `tada` (on the pilot `postgres`), or the server itself | Everything in every database, and in the cluster also the credentials of `audit-copier` | Remove copies before the retention ends, without the administrator of the object storage |
 | **The administrator of the object storage** | Remove copies, when the retention has the mode `governance` as in MinIO. With `compliance`, nobody can before the end | Change the database |
 
 So the append-only rule holds against a compromised service, not against whoever runs migrations. Against them there is only the copy, and only for entries that were copied before: about the last 10 seconds are not, and more when `audit-copier` did not run.
 
 What else it does not do:
 
-- **After the retention, 30 days locally, a copy can be deleted** by an administrator. A hosted environment keeps it for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md), proposed). The rows in the database are not deleted.
+- **After the retention, 30 days locally and on the pilot, a copy can be deleted** by an administrator. [ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) proposes 365 days for hosted environments. The rows in the database are not deleted.
+- **On the pilot, the copy is on the same server as the database.** Whoever takes over that server can delete both. The nightly backup has another copy, for which the server has the key too.
 - Only `events` is copied. `approvals`, `gate_results` and `run_manifests` are append-only for services, but have no copy.
 - **An entry can name a run that no longer exists.** Runs are deleted 180 days after their last use, and the entry `run.deleted` says when. The entries themselves stay.
 - A number that is missing is not proof of a deletion: a transaction that was undone leaves one too.

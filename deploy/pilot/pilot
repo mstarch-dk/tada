@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# Operate the two servers of the pilot from your own machine. Everything that
+# belongs to one installation is in a private directory, $PILOT_DIR: settings,
+# encrypted secrets and the state of Terraform. Nothing of it goes into this
+# repository. docs/runbooks/set-up-pilot.md says what to do in which order.
+#
+# Usage: PILOT_DIR=~/tada-pilot deploy/pilot/pilot <command>
+#   init                 make the private directory, with new secrets
+#   setup                set up both servers; can be repeated
+#   secrets              bring the secrets and settings to the platform server
+#   edit                 change the secrets in your editor, without a plain file
+#   forgejo-tokens       make the users and tokens of tada in Forgejo
+#   deploy               build tada, bring it to both servers and start it
+#   ship <image>         bring an image for sandboxes to the sandbox server
+#   proof                try to get out of a sandbox and of the sandbox server
+#   ssh platform|sandbox [command]
+set -euo pipefail
+repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+: "${PILOT_DIR:?the private directory of the pilot}"
+mkdir -p -m 700 "$PILOT_DIR"
+PILOT_DIR=$(cd "$PILOT_DIR" && pwd)
+case $PILOT_DIR/ in "$repository"/*) echo "PILOT_DIR must not be in this repository, which is public" >&2; exit 1 ;; esac
+source "$repository/deploy/pilot/common/addresses.env"
+# tool <variable of tools.mk> : install a pinned tool if it is missing, and print its path
+tool() { make -s --no-print-directory -C "$repository" pilot-tool TOOL="$1" | tail -n 1; }
+SOPS=$(tool SOPS)
+export SOPS_AGE_KEY_FILE=${SOPS_AGE_KEY_FILE:-$PILOT_DIR/operator.age.key}
+
+# The way to the servers: over the VPN, and to the sandbox server through the
+# platform server. Before the VPN works, over the public address.
+address() {
+  if [[ -n ${BOOTSTRAP_SSH_FROM:-} ]]; then echo "$PLATFORM_ADDRESS"; else echo "$VPN_IP"; fi
+}
+write_ssh_config() {
+  cat >"$PILOT_DIR/ssh_config" <<EOF
+Host tada-platform
+  HostName $(address)
+  HostKeyAlias tada-platform
+Host tada-sandbox
+  HostName $SANDBOX_IP
+  HostKeyAlias tada-sandbox
+  ProxyJump tada-platform
+Host tada-platform tada-sandbox
+  User root
+  UserKnownHostsFile $PILOT_DIR/known_hosts
+  StrictHostKeyChecking ask
+  ServerAliveInterval 15
+  ServerAliveCountMax 4
+EOF
+  # Such as IdentityFile and Port
+  if [[ -f $PILOT_DIR/ssh_config.local ]]; then cat "$PILOT_DIR/ssh_config.local" >>"$PILOT_DIR/ssh_config"; fi
+}
+on() { # on platform|sandbox <command>
+  local server=$1
+  shift
+  ssh -F "$PILOT_DIR/ssh_config" "tada-$server" "$@"
+}
+settings() {
+  [[ -f $PILOT_DIR/pilot.env ]] || { echo "$PILOT_DIR/pilot.env is missing: pilot init" >&2; exit 1; }
+  source "$PILOT_DIR/pilot.env"
+  write_ssh_config
+}
+
+# copy <server> : the files that a server needs, and no other
+copy() {
+  tar -C "$repository" -cf - deploy/pilot/{common,platform,sandbox} deploy/pilot/proof.sh deploy/package-mirror \
+    deploy/helm/tada-deps/charts/{postgres,temporal,minio}/files |
+    on "$1" 'rm -rf /opt/tada.new && mkdir -p /opt/tada.new /opt/tada /etc/tada && tar -C /opt/tada.new --no-same-owner -xf - && cp -a /opt/tada.new/. /opt/tada/ && rm -rf /opt/tada.new'
+}
+
+init() {
+  cd "$PILOT_DIR"
+  umask 077
+  local age file
+  age=$(tool AGE_KEYGEN)
+  for file in pilot.env terraform.tfvars; do
+    if [[ ! -e $file ]]; then
+      case $file in
+        pilot.env) cp "$repository/deploy/pilot/pilot.env.example" "$file" ;;
+        *) cp "$repository/deploy/pilot/terraform/terraform.tfvars.example" "$file" ;;
+      esac
+      echo "fill in $PILOT_DIR/$file"
+    fi
+  done
+  [[ -e vpn-peers.conf ]] || cat >vpn-peers.conf <<'EOF'
+# One block for each person or device. The private key stays on the device.
+# [Peer]
+# PublicKey = ...
+# AllowedIPs = 10.78.0.2/32
+EOF
+  if [[ ! -e $SOPS_AGE_KEY_FILE ]]; then
+    "$age" -o "$SOPS_AGE_KEY_FILE" 2>/dev/null
+    echo "made $SOPS_AGE_KEY_FILE. Keep a copy somewhere else: without it the backup is lost with the server."
+  fi
+  if [[ ! -e secrets.sops.yaml ]]; then
+    local me work
+    me=$("$age" -y "$SOPS_AGE_KEY_FILE")
+    printf 'creation_rules:\n  - path_regex: operator\\.sops\\.yaml$\n    age: %s\n  - path_regex: secrets\\.sops\\.yaml$\n    age: %s\n' "$me" "$me" >.sops.yaml
+    work=$(mktemp -d)
+    # shellcheck disable=SC2064
+    trap "rm -rf '$work'" EXIT
+    "$repository/deploy/temporal-certs.sh" "$work" api orchestrator-worker temporal-namespace temporal-ui >/dev/null
+    "$repository/deploy/pilot/new-secrets.sh" "$work" | "$SOPS" encrypt --filename-override secrets.sops.yaml --input-type yaml --output-type yaml /dev/stdin >secrets.sops.yaml
+    # What no server needs.
+    {
+      echo "HCLOUD_TOKEN: set-me"
+      echo "temporal_ca_key: |"
+      sed 's/^/  /' "$work/ca.key"
+    } | "$SOPS" encrypt --filename-override operator.sops.yaml --input-type yaml --output-type yaml /dev/stdin >operator.sops.yaml
+    echo "made secrets.sops.yaml for the platform server, and operator.sops.yaml for you"
+  fi
+}
+
+# The platform server gets the right to read secrets.sops.yaml with its own key.
+recipients() {
+  local me server
+  me=$(sed -n 's/^    age: \([^,]*\).*/\1/p' "$PILOT_DIR/.sops.yaml" | head -n 1)
+  server=$(on platform "sed -n 's/^# public key: //p' /etc/tada/age.key")
+  [[ $server == age1* ]] || { echo "the platform server has no age key" >&2; exit 1; }
+  printf 'creation_rules:\n  - path_regex: operator\\.sops\\.yaml$\n    age: %s\n  - path_regex: secrets\\.sops\\.yaml$\n    age: %s,%s\n' "$me" "$me" "$server" >"$PILOT_DIR/.sops.yaml"
+  (cd "$PILOT_DIR" && "$SOPS" updatekeys --yes secrets.sops.yaml) >/dev/null 2>&1
+}
+
+send_settings() {
+  on platform 'umask 077; mkdir -p /etc/tada; cat >/etc/tada/pilot.env' <"$PILOT_DIR/pilot.env"
+  on platform 'umask 077; cat >/etc/tada/vpn-peers.conf' <"$PILOT_DIR/vpn-peers.conf"
+}
+
+setup() {
+  settings
+  echo "== platform server"
+  copy platform
+  send_settings
+  on platform /opt/tada/deploy/pilot/platform/setup.sh
+  echo "== sandbox server"
+  copy sandbox
+  local name
+  for name in worker logs; do
+    on platform "cat /etc/tada/ssh/$name.pub" | on sandbox "mkdir -p /etc/tada/platform-keys && cat >/etc/tada/platform-keys/$name.pub"
+  done
+  on sandbox /opt/tada/deploy/pilot/sandbox/setup.sh
+  # Over the connection that you trust already, not from the network.
+  on sandbox cat /etc/ssh/ssh_host_ed25519_key.pub | on platform "sed 's/^/$SANDBOX_IP /' >/etc/tada/ssh/known_hosts && systemctl restart tada-sandbox-journal.service"
+  echo
+  echo "For the configuration of your VPN, see docs/runbooks/set-up-pilot.md:"
+  echo "  public key of the server: $(on platform wg pubkey '</etc/wireguard/private.key')"
+  echo "  address: $PLATFORM_ADDRESS:51820"
+}
+
+secrets() {
+  settings
+  recipients
+  send_settings
+  on platform 'umask 077; cat >/etc/tada/secrets.sops.yaml.new && mv /etc/tada/secrets.sops.yaml.new /etc/tada/secrets.sops.yaml' <"$PILOT_DIR/secrets.sops.yaml"
+  if on platform test -s /etc/tada/images.env; then on platform tada-start; else on platform tada-secrets; fi
+}
+
+# The tokens go from Forgejo into the SOPS file, and are shown nowhere.
+forgejo_tokens() {
+  settings
+  forgejo() { on platform "docker exec --user git tada-forgejo-1 forgejo $*" </dev/null; }
+  # user <name> <options> ; no password is needed, and nobody sees it
+  user() {
+    forgejo admin user list | awk '{print $2}' | grep -qx "$1" ||
+      forgejo admin user create --username "$1" --email "$1@tada.example" --random-password --must-change-password=false "${2:-}" >/dev/null
+  }
+  # token <user> <scopes> <path in the SOPS file>
+  token() {
+    local value
+    value=$(forgejo admin user generate-access-token --username "$1" --token-name "pilot-$(date +%s)" --scopes "$2" --raw)
+    [[ $value =~ ^[0-9a-f]{40}$ ]] || { echo "Forgejo gave no token for $1" >&2; exit 1; }
+    printf '"%s"' "$value" | "$SOPS" set --value-stdin "$PILOT_DIR/secrets.sops.yaml" "$3"
+    echo "new token for $1"
+  }
+  user tada-run-admin --admin
+  user tada-bot
+  token tada-run-admin write:admin,write:repository '["forgejo"]["run_admin_token"]'
+  token tada-bot write:repository '["forgejo"]["bot_token"]'
+  secrets
+  echo "Old tokens still work. Remove them: docs/runbooks/change-pilot-secrets.md#tokens-of-forgejo"
+}
+
+# load <server> <image> : bring an image to a server and print its digest there
+load() {
+  docker save "$2" | gzip -1 | on "$1" 'gunzip | docker load >/dev/null'
+  on "$1" "docker image inspect --format '{{.Id}}' '$2'"
+}
+
+deploy() {
+  settings
+  cd "$repository"
+  # What runs must be in the history, so that somebody can tell what it is.
+  [[ -z $(git status --porcelain) || -n ${TADA_TEST:-} ]] || { echo "commit your changes first" >&2; exit 1; }
+  local version goose work there tada worker migrations
+  version=$(git rev-parse --short=12 HEAD)
+  docker build --quiet --tag "tada:$version" --file deploy/Dockerfile . >/dev/null
+  deploy/release-check.sh "tada:$version"
+
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  goose=$(sed -n 's/^GOOSE_VERSION *:= *//p' tools.mk)
+  cp -r db/migrations "$work/migrations"
+  cp deploy/pilot/platform/ssh_config "$work/"
+  local container
+  container=$(docker create "tada:$version" api)
+  docker cp --quiet "$container:/usr/local/bin/orchestrator-worker" "$work/"
+  docker rm "$container" >/dev/null
+  docker build --quiet --target worker --no-cache-filter worker --tag "tada-worker:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
+  docker build --quiet --target migrations --no-cache-filter migrations --build-arg "GOOSE_VERSION=$goose" --tag "tada-migrations:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
+
+  echo "bringing the images of $version to the servers"
+  there=$(load sandbox "tada:$version")
+  tada=$(load platform "tada:$version")
+  worker=$(load platform "tada-worker:$version")
+  migrations=$(load platform "tada-migrations:$version")
+  # Both sides of docker-proxy name the image of the forwarder.
+  [[ $tada == "$there" ]] || { echo "the servers do not have the same image: $tada, $there" >&2; exit 1; }
+
+  copy sandbox
+  copy platform
+  # The old file stays, to go back: docs/runbooks/update-pilot.md
+  local keep='umask 077; if [ -s /etc/tada/images.env ]; then cp /etc/tada/images.env /etc/tada/images.env.old; fi; cat >/etc/tada/images.env'
+  printf '# %s\nTADA_IMAGE=%s\n' "$version" "$there" | on sandbox "$keep"
+  printf '# %s\nTADA_IMAGE=%s\nWORKER_IMAGE=%s\nMIGRATIONS_IMAGE=%s\n' "$version" "$tada" "$worker" "$migrations" | on platform "$keep"
+  on sandbox tada-start
+  # For a restore, which starts them with the data.
+  if [[ -n ${TADA_NO_START:-} ]]; then return; fi
+  on platform tada-start
+  echo "deployed $version"
+}
+
+command=${1:-}
+[[ $# -eq 0 ]] || shift
+case $command in
+  init) init ;;
+  setup) setup ;;
+  secrets) secrets ;;
+  edit) "$SOPS" edit "$PILOT_DIR/${1:-secrets}.sops.yaml" ;;
+  forgejo-tokens) forgejo_tokens ;;
+  deploy) deploy ;;
+  ship) settings; load sandbox "${1:?which image?}" ;;
+  proof) settings; copy sandbox; on sandbox /opt/tada/deploy/pilot/proof.sh "$PLATFORM_ADDRESS" ;;
+  ssh) settings; server=${1:?platform or sandbox}; shift; on "$server" "$@" ;;
+  *) sed -n '/^# Usage/,/^set/{/^set/d;s/^# \{0,1\}//p}' "${BASH_SOURCE[0]}"; exit 2 ;;
+esac

@@ -36,16 +36,15 @@ func TestImagesArePinned(t *testing.T) {
 	}
 }
 
-// TestPilotListHasTheCharts finds an image that a chart installs on a server,
-// but that nobody scans.
+// TestPilotListHasTheCharts finds an image that a chart or the pilot installs
+// on a server, but that nobody scans.
 func TestPilotListHasTheCharts(t *testing.T) {
 	list, err := os.ReadFile(filepath.Join(root, pilotList))
 	require.NoError(t, err)
 	refs, err := references(root)
 	require.NoError(t, err)
 	for _, ref := range refs {
-		// The pilot's object storage is not decided yet, see values-prod.yaml.
-		if strings.HasPrefix(ref.file, "deploy/helm/") && !strings.Contains(ref.file, "/minio/") {
+		if strings.HasPrefix(ref.file, "deploy/helm/") || ref.file == "deploy/pilot/platform/compose.yaml" {
 			assert.Contains(t, string(list), ref.image, "%s:%d is missing from %s", ref.file, ref.line, pilotList)
 		}
 	}
@@ -58,6 +57,9 @@ func TestFindsUnpinnedImages(t *testing.T) {
 		want          []string // found and not pinned
 	}{
 		"tag":            {"a/compose.yaml", "services: {db: {image: postgres:18}}", []string{"postgres:18"}},
+		"own name":       {"a/compose.yaml", "services: {db: {image: \"${DB_IMAGE:?}\"}}", []string{"${DB_IMAGE:?}"}},
+		"own, optional":  {"a/compose.yaml", "services: {db: {image: \"${TADA_IMAGE:-x}\"}}", []string{"${TADA_IMAGE:-x}"}},
+		"own, by digest": {"a/compose.yaml", "services: {db: {image: \"${TADA_IMAGE:?}\"}}", nil},
 		"no tag":         {"a/compose.yaml", "image: postgres", []string{"postgres"}},
 		"digest, no tag": {"a/compose.yaml", "image: postgres" + digest, []string{"postgres" + digest}},
 		"short digest":   {"a/compose.yaml", "image: postgres:18@sha256:abc", []string{"postgres:18@sha256:abc"}},

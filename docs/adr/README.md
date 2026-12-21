@@ -28,6 +28,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0020](0020-pin-images-by-digest-and-sign-them-when-a-cluster-can-check-it.md) | Pin images by digest, and sign them when a cluster can check it | Accepted |
 | [0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md) | One package mirror that fetches on demand from fixed registries | Accepted |
 | [0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) | Seven gates in phase 1 and three tries for the agent | Proposed |
+| [0024](0024-run-the-platform-server-with-docker-compose.md) | Run the platform server with Docker Compose | Proposed |
 | [0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) | A small private GitHub App is tada's only credential for GitHub | Accepted |
 | [0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) | Limits of runs from the baseline, and three stops that need only the database | Proposed |
 | [0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Who may read recorded data and how long it is kept | Proposed |

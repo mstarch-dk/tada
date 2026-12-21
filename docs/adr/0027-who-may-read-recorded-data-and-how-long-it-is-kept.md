@@ -24,10 +24,11 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 | **Transcript:** what the agent said and ran, and what tools answered; with the mode `record`, also requests to models and their answers | Postgres `agent_events`, `recorded_activities`; bucket `recorded-activities` | `operator`, with `tada transcript <run id>`. The repository can require `approver` or `admin` | **30 days** after the end of the run |
 | **Run and evidence:** steps, patches, evidence of the change, gate results and reports, baselines, approvals, promotions, outcomes, costs of calls to models | Postgres; bucket `artifacts` | `viewer`: the run and its change, for every repository. The rest only through the server | **180 days** after the last use |
 | **Work item:** title and text by a person | Postgres `work_items` | `viewer` | With its last run; without a run, 180 days after the last change |
-| **Audit log:** who did what, with ids, no contents | Postgres `events`; bucket `audit-log` | Only through the server | Rows are not deleted. Copies cannot be deleted for **30 days** locally and **365 days** in a hosted environment |
+| **Audit log:** who did what, with ids, no contents | Postgres `events`; bucket `audit-log` | Only through the server | Rows are not deleted. Copies cannot be deleted for **30 days** locally and, proposed, **365 days** in a hosted environment. The pilot has the 30 days until that is confirmed |
 | Workflow history: ids and results of steps | Temporal | Only through the server | 72 hours after the end of the workflow |
-| Logs | Loki; the output of containers | Only through the server | 7 days in Loki |
-| Traces: names, ids and times | Tempo | Only through the server | 7 days |
+| Logs | Loki; the output of containers | Only through the server | 7 days in Loki locally, 30 days on the pilot |
+| Traces: names, ids and times | Tempo; not on the pilot | Only through the server | 7 days |
+| **Backups of the pilot:** all databases, Forgejo and object storage, encrypted | Object storage of another project at Hetzner | Who has the key of the backup | 14 daily, 8 weekly and 6 monthly ones, so **about 6 months more** for everything above that is in them |
 | Forgejo user of a run | Forgejo | – | Deleted with the run |
 | Branch `run/<id>` with the commits of the agent | Forgejo, staging | Whoever may read the repository there | **Not deleted yet**, see below |
 
@@ -66,7 +67,8 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 
 - A canary test over a whole run (`make dev-e2e`) puts secrets in the repository, an environment variable and the result of a tool, and searches Postgres, object storage, Temporal, logs and traces. `make recorded-data-test` shows the deletion, a crash in the middle, and the entry for a reading.
 - `orchestrator-worker` may now list and delete in the buckets `artifacts` and `recorded-activities`. If it is compromised, it can destroy transcripts and patches early, not only overwrite them. It still cannot reach `audit-log`, or delete rows of evidence.
-- **The buckets `artifacts` and `recorded-activities` must have no versioning** in a hosted environment, or a deleted object is still there. Backups of Postgres also keep deleted rows until they expire, which TASK-12.15 [Pilot servers] has to consider.
+- **The buckets `artifacts` and `recorded-activities` must have no versioning** in a hosted environment, or a deleted object is still there.
+- **Deleted data stays in the backups of the pilot for up to about 6 months more,** transcripts too, and longer if old versions in the bucket of the backups are not removed. After a restore, the next round deletes again what has expired. To make 30 days for transcripts true there as well, the backup has to leave out the transcripts, or keep fewer months. That is a decision for the owner, together with the periods.
 - The branches of runs stay in staging: the protection of all branches refuses to delete them, for the administrator of runs too. So the code of the agent is there longer than its evidence. This needs a change of the branch rules and is a separate task.
 - Roles are for all repositories in phase 1. Per repository there are the role for transcripts and the two periods, but no "this person may read only that repository". A second team needs that first.
 - After 180 days, comparisons with old runs and the rate of reverts have only the audit log.

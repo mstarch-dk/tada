@@ -1,6 +1,6 @@
 # Configuration per environment
 
-What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml).
+What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml). **The two servers of the pilot** use neither: their settings are in [deploy/pilot/](../deploy/pilot/README.md), and their secrets in a [SOPS file](runbooks/change-pilot-secrets.md).
 
 What a test in one environment proves about another is in [dev-parity.md](dev-parity.md).
 
@@ -72,7 +72,8 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 | --- | --- | --- |
 | Compose | The container of Postgres, at every start | `make dev-app-up`, or `make migrate-up` |
 | kind | The job `postgres-databases`, with `make kind-deps` | `make kind-app`, from the host |
-| Staging and prod | The same job, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
+| The pilot's servers | The job `postgres-databases` in [deploy/pilot](../deploy/pilot/README.md), at every deployment. The administrator is `postgres` there, and there is no role `tada` | The job `migrations`, as `tada_migrator` |
+| Staging and prod | The same job as in kind, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
 | A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_SERVICE_PASSWORD=… TADA_AUDIT_PASSWORD=… bash roles.sh` | As staging |
 
 **A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.
@@ -101,5 +102,5 @@ The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts
 
 - How Dex is deployed: there is no chart for it yet. It needs a configuration as in [dev/auth/github.yaml](../dev/auth/github.yaml), with an OAuth app at GitHub of its own, its own address, and Postgres for its state.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
-- Whether the 365 days for the copies of the audit log are confirmed, see above. Decide before the bucket is made.
+- Whether the 365 days for the copies of the audit log are confirmed, see above. The pilot has the mode `governance` with 30 days until then. A new default counts only for copies that are written after it.
 - Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations with the role `tada_migrator`. In kind, `make kind-app` does both from the host.

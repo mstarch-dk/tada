@@ -140,7 +140,7 @@ In a cluster, these are the only connections between the services. Network polic
 - A pod that is not on the list reaches nothing.
 - **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000` and `package-mirror:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
 - **`orchestrator-worker` reads snapshots of environments from an image registry.** In kind that has a private address, so `network.registry` opens it. A public registry needs the way outside.
-- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too, which has Docker and no network policies.
+- **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
 
 ## All services
 
@@ -174,7 +174,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `temporal-ui` | built | 0 | Shows workflows to developers, and cannot change them | Certificate for Temporal | Plan 15 |
 | `forgejo` | built | 0 | Git for work in progress | Database | ADR-0010 |
 | `github-standin` | built | 0 | Second Forgejo that plays GitHub. Local only | Database | ADR-0013 |
-| `minio` | built | 0 | Object storage. Local only; Hetzner Object Storage elsewhere | – | ADR-0012 |
+| `minio` | built | 0 | Object storage, locally and on the pilot; Hetzner Object Storage elsewhere | – | ADR-0012 |
 | `otel-collector` | built | 0 | Receives telemetry and passes it on | None | Plan 11 |
 | `prometheus` | built | 0 | Metrics | None | ADR-0012 |
 | `loki` | built | 0 | Logs | None | ADR-0012 |
