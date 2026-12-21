@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T20:44:00Z'
+updated_date: '2026-12-21T20:54:00Z'
 labels:
   - phase-1
   - cli
@@ -48,3 +48,12 @@ There is no UI before phase 2, so the command line is the only way to use the pi
 7. e2e test against compose (dev/e2e): item, start, follow, message delivered, interrupt ends the run with the patch kept, show; viewer refused for message and interrupt.
 8. docs/architecture (agent-run.md, schema, services if needed), dev/affected rules for new files, make check, PR.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built as planned, except: no tada patch command. api's object-storage user may read only artifacts/changes, so a failed run shows the key of its patch and the command on the server (orchestrator-worker patch). Reading patches from the CLI would widen the rights of api in MinIO and on the pilot; a decision for later.
+Interrupt counts as stopping (role operator, event run.interrupted), not as steering; a message counts as steering (run.steered), so its sender may not approve while somebody else could.
+The agent contract test (dev/agentrun) now leaves the message in run_messages, as api does. dev/fakes/agent/listens.json waits for a message, for the e2e test TestSteerAgent, which is skipped on kind (no fake agents there).
+Migration 00012_run_messages.sql: if another branch also adds 00012, the second one to merge must renumber.
+<!-- SECTION:NOTES:END -->

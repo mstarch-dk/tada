@@ -60,7 +60,7 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 			}
 			line("%s", what)
 			if a.Messages > 0 {
-				line("    %d messages from people; %d did not reach the agent", a.Messages, a.UndeliveredMessages)
+				line("    %s", messages(a.Messages, a.UndeliveredMessages))
 			}
 			if a.PatchKey != "" {
 				patch = a.PatchKey
@@ -115,4 +115,18 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 	case "failed", "stopped":
 		line("\nThe work item %s has the state %s: a person decides what becomes of it", run.WorkItemId, oneLine(run.WorkItemState))
 	}
+}
+
+func messages(all, undelivered int32) string {
+	text := fmt.Sprintf("%d messages from people", all)
+	if all == 1 {
+		text = "1 message from a person"
+	}
+	switch {
+	case undelivered == 0 && all == 1:
+		return text + "; it reached the agent"
+	case undelivered == 0:
+		return text + "; all reached the agent"
+	}
+	return fmt.Sprintf("%s; %d did not reach the agent", text, undelivered)
 }

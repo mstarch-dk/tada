@@ -92,7 +92,7 @@ func TestSteerAgent(t *testing.T) {
 	}
 	require.Error(t, end.err, "the run did not reach staging")
 	for _, want := range []string{
-		"implement 1: running", "the agent has got 1 of 1 messages", "the agent is told to stop", "implement 1: failed",
+		"implement 1: running", "the agent has got 1 of 1 messages", "the agent is told to stop", "implement 1: stopped: interrupted",
 		"Why it ended:", "Cost: ", "agent: ", "interrupted", "artifacts/" + step + "/patch/", "orchestrator-worker patch " + id,
 		"tada transcript " + id, "Gate results:",
 	} {
@@ -104,7 +104,7 @@ func TestSteerAgent(t *testing.T) {
 	text, err = tada("show", id)
 	require.NoError(t, err)
 	assert.Contains(t, text, "Why it ended:")
-	assert.Contains(t, text, "1 messages from people; 0 did not reach the agent")
+	assert.Contains(t, text, "1 message from a person; it reached the agent")
 	text, err = tada("message", id, "too late")
 	require.Error(t, err)
 	assert.Contains(t, text, "no agent works in this run now")
