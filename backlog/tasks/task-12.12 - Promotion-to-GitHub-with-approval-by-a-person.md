@@ -1,11 +1,11 @@
 ---
 id: TASK-12.12
 title: Promotion to GitHub with approval by a person
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T13:07:00Z'
+updated_date: '2026-12-21T16:29:00Z'
 labels:
   - phase-1
   - promotion
@@ -34,12 +34,12 @@ This is the step with an effect outside tada: after it, code is in the product. 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 It is decided and recorded which GitHub credential phase 1 uses and what it can do; it is limited to market-radar, and tests show that it cannot merge, change a workflow or change the rules
+- [x] #1 It is decided and recorded which GitHub credential phase 1 uses and what it can do; it is limited to market-radar, and tests show that it cannot merge, change a workflow or change the rules
 - [x] #2 Only a person with the role approver can approve, and the approval belongs to one tree hash
 - [x] #3 Changing the tree after the approval, also at the last moment, stops the promotion
 - [x] #4 The approver sees the diff, the gate results, the cost, what was not checked, and the effect in plain words with an example of before and after
 - [x] #5 A rejection stores its reason, and the work item goes to a person
-- [ ] #6 The pull request opens on the stand-in for GitHub in the tests and on a test repository at GitHub
+- [x] #6 The pull request opens on the stand-in for GitHub in the tests and on a test repository at GitHub
 - [x] #7 No branch of a private repository reaches GitHub before the approval
 - [x] #8 Only integrations holds the credential
 <!-- AC:END -->
@@ -87,4 +87,18 @@ Limits:
 - market-radar is public, so a promotion publishes the change.
 
 2026-12-21: the owner accepted ADR-0025, the private GitHub App, and not a personal token. Nothing has been tried at GitHub yet: make github-contract-test waits for the app. Until it passes on the test repository, the app is not installed on a product, and #1 and #6 stay open.
+
+2026-12-21: make github-contract-test passed at GitHub, on the public repository tada-promotion-test, with the app installed only there and one approval by the owner. This closes #1 and #6. After the approval, only the rule Restrict updates refused the merge by the app. ADR-0025 has the table.
+
+Not tried: a merge by the owner, the whole service integrations against GitHub (the test uses its GitHub client; the whole way runs against the stand-in), and changing or revoking the key. The app is not installed on market-radar; its rules come first, in TASK-12.16 [Protected paths at the pilot].
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+An approver decides in tada about exactly one tree, and the service integrations opens the pull request for it. It alone holds the credential, a small private GitHub App (ADR-0025). A change that is not what was approved is withdrawn and goes to a person.
+
+Verified with make promotion-test, the end-to-end tests on compose and kind, and make github-contract-test on a test repository at GitHub.
+
+Risks: only the rules on main stop the app from merging, and tada cannot check that they are there. The gates do not run again automatically when the product moves.
+<!-- SECTION:FINAL_SUMMARY:END -->
