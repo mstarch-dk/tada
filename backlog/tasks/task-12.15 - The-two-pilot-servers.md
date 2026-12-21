@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T10:54:00Z'
+updated_date: '2026-12-21T11:34:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -105,4 +105,17 @@ Open decision, for TASK-3: how long a hosted environment locks the copies. Until
 - The private network was therefore attached after the first start. If `pilot setup` finds no private address, restart that server once.
 - The state is in `~/tada-pilot`, only there. `PLATFORM_ADDRESS`, the VPN key, the heartbeat and the provider's key are filled in.
 - **Next:** the owner runs `pilot setup` (step 5 of the runbook) and compares the fingerprints.
+
+## 2026-12-21, later: tada runs on the pilot servers
+
+Shown on the real servers:
+
+- `pilot setup` on both; the VPN from Windows and WSL; SSH to the platform server, and through it to the sandbox server.
+- SSH from the internet is closed, on the servers and in the Cloud Firewall; port 22 of both public addresses does not answer.
+- `pilot secrets`, `deploy` (8d0a71c) and `forgejo-tokens` passed. 16 services run, the worker reaches Docker with gVisor on the sandbox server.
+- The first backup reached the bucket in another location, in 24 seconds. The mail server accepted a test alert, and the heartbeat was sent. The owner has still to confirm that both arrived.
+
+`tada-audit.service` failed once, while MinIO was being replaced, and passed afterwards.
+
+**Open, in this order:** login with GitHub by the owner; remove `sandbox_maintenance` and `apply`, so that the sandbox server has no internet (the alert SandboxServerOpen warns until then); `pilot proof`; the trials of step 7 of the runbook, with market-radar once; a restore on an empty server; a restart of both servers. No real repository before the proof has passed.
 <!-- SECTION:NOTES:END -->

@@ -80,7 +80,7 @@ The same command with `apply` instead of `plan`. It asks before it does anything
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot setup
 ```
 
-- **Compare the fingerprint** that `ssh` shows for each server with the one in the Console of Hetzner (server → Console → the text while it started). Only then answer `yes`.
+- **Compare the fingerprint** that `ssh` shows for each server with the one in the Console of Hetzner (server → Console → the text while it started). Only then answer `yes`. If the text has scrolled away, reset the root password under Rescue, log in on the Console and run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. The server hangs up after two minutes without an answer (`Broken pipe`); then run `setup` again.
 - At the end it prints the public key of the VPN. Your WireGuard configuration is:
 
 ```text
@@ -119,6 +119,12 @@ The first deployment downloads about 3 GB. Until the last command, `orchestrator
 | Forgejo | `http://10.78.0.1:3000` |
 | Grafana, user `admin`, password in `secrets.sops.yaml` | `http://10.78.0.1:3002` |
 | Temporal | `http://10.78.0.1:8233` |
+
+tada has no web page yet. Build the command line with `make build`, and log in with GitHub:
+
+```bash
+TADA_API=http://10.78.0.1:8080 bin/tada login
+```
 
 It is HTTP without TLS: the VPN encrypts, and there is no public name for which to get a certificate.
 
