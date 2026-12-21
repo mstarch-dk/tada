@@ -32,7 +32,7 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 <!-- AC:BEGIN -->
 - [x] #1 make dev-protected-paths, or the same test, passes against the Forgejo of the pilot
 - [x] #2 The ruleset of ADR-0016 is active on main of market-radar, with CODEOWNERS made from the list
-- [ ] #3 With the credential of tada, a merge without approval and a change to .github/workflows are refused by GitHub
+- [x] #3 With the credential of tada, a merge without approval and a change to .github/workflows are refused by GitHub
 - [ ] #4 A regular check compares both hosts with the list and tells the owner about a difference, shown by changing a rule on purpose
 <!-- AC:END -->
 
@@ -72,4 +72,6 @@ The owner decided that the owner can override the checks too, so the ruleset mai
 The timer and the alert (criterion 4) come after step 7 of TASK-12.15 is merged: both change deploy/pilot and need a deployment and a proof, which can then be one for both.
 
 Hand-over, 2026-12-21: criterion 3 is shown too, in the commit 'TASK-12.16: GitHub refuses the app of tada on market-radar' on the local branch claude/task-12-16-app-and-alert in the repository of the owner's machine. It is not pushed and has no pull request; it ticks the criterion and has make github-product-test. Next, on that branch, after step 7 of TASK-12.15 is merged: a timer on the platform server that runs protection check with -metrics, alerts for a difference, for a changed ruleset and for a check that did not run, a pilot command for dev/seed/protected-paths-elsewhere.sh, and the rehearsal. Then one pull request, a deployment and proof with the owner's yes, and a rule changed on purpose until the mail arrives (criterion 4).
+
+2026-12-21, criterion 3: the owner installed the app on market-radar; it has contents and pull requests (write) and metadata (read), nothing else, and is not on tada. make github-product-test passed there. GitHub refused the merge of pull request 80 without an approval (status 405: approval, 5 checks, Cannot update this protected ref), moving main (422), a push to main, and a push that adds a workflow (no workflows permission). main did not move, no CI ran, both pull requests of the app (79, 80) are closed and its branches are gone. The first run stopped after the refused merge, because the test expected another wording.
 <!-- SECTION:NOTES:END -->

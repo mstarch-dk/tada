@@ -64,7 +64,13 @@ It opens a pull request on the test repository and waits up to 10 minutes for yo
 
 Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names a missing approval or check, the test fails, because it has not shown that *Restrict updates* works. Find the cause and run it again. If it asks for a second approval although you gave one, the setting for Copilot from step 2 also counts for tada's app. Then the owner alone cannot merge tada's pull requests, and must decide whether to switch it off.
 
-**Install the app on a product only after this passes.**
+**Install the app on a product only after this passes,** and after the rules of the product are set. Then show the same on the product:
+
+```bash
+PRODUCT=market-radar GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem make github-product-test
+```
+
+It stops if a rule is missing. It opens a pull request that changes no file and starts no CI, tries to merge it without an approval, to move `main` and to add a workflow, and closes it. Everybody who can read the repository sees that pull request. Run it again after a change of the app or of the rules. It passed on market-radar on 2026-12-21.
 
 ## 5. Give it to tada
 

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,35 +23,132 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gitclone"
+	"tada/internal/protection"
 )
 
-func TestGitHubContract(t *testing.T) {
-	ctx := t.Context()
-	setting := func(name string) string {
-		value := os.Getenv(name)
-		require.NotEmpty(t, value, "%s is not set; see docs/runbooks/github-app.md", name)
-		return value
-	}
-	repository := setting("GITHUB_TEST_REPOSITORY")
-	require.True(t, strings.HasSuffix(repository, "/tada-promotion-test"), "only the test repository, never a product")
-	key := setting("GITHUB_APP_KEY")
-	g := GitHub{API: "https://api.github.com", Git: "https://github.com", Tokens: &App{
-		API: "https://api.github.com", ID: setting("GITHUB_APP_ID"), Installation: setting("GITHUB_APP_INSTALLATION"),
+func setting(t *testing.T, name string) string {
+	t.Helper()
+	value := os.Getenv(name)
+	require.NotEmpty(t, value, "%s is not set; see docs/runbooks/github-app.md", name)
+	return value
+}
+
+func asApp(t *testing.T) GitHub {
+	t.Helper()
+	key := setting(t, "GITHUB_APP_KEY")
+	return GitHub{API: "https://api.github.com", Git: "https://github.com", Tokens: &App{
+		API: "https://api.github.com", ID: setting(t, "GITHUB_APP_ID"), Installation: setting(t, "GITHUB_APP_INSTALLATION"),
 		Key: func() ([]byte, error) { return os.ReadFile(key) },
 	}}
+}
+
+// requireRefused wants GitHub to say no, and not to be out of reach or to know
+// no such address.
+func requireRefused(t *testing.T, what string, err error) {
+	t.Helper()
+	var status *StatusError
+	require.ErrorAs(t, err, &status, what)
+	require.Contains(t, []int{http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusConflict, http.StatusUnprocessableEntity}, status.Status, "%s: %v", what, err)
+	t.Logf("%s: %v", what, err)
+}
+
+// TestGitHubProduct shows on a real product that its rules stop the app
+// (criterion 3 of TASK-12.16). Its only commit changes no file, so nothing would
+// be lost if GitHub accepted it, and it starts no CI. It opens a pull request
+// that everybody who can read the repository sees, and closes it.
+func TestGitHubProduct(t *testing.T) {
+	ctx, name, g := t.Context(), setting(t, "PRODUCT"), asApp(t)
+	products, err := protection.Products()
+	require.NoError(t, err)
+	at := slices.IndexFunc(products, func(p protection.Product) bool { return p.Name == name })
+	require.GreaterOrEqual(t, at, 0, "there is no definitions/products/%s.yaml", name)
+	repository := products[at].Repository
+
+	// Without the rules, the attempts below could succeed.
+	state, err := protection.GitHub{API: g.API}.Check(ctx, products[at])
+	require.NoError(t, err)
+	require.Empty(t, state.Differences)
+
 	remote := func(branch string) gitclone.Remote {
 		r, err := g.Remote(ctx, repository, branch)
 		require.NoError(t, err)
 		return r
 	}
-	// refused wants GitHub to say no, and not to be out of reach or to know no
-	// such address.
+	clone, err := gitclone.Open(ctx, filepath.Join(t.TempDir(), "clone"), remote("main"))
+	require.NoError(t, err)
+	main, err := clone.Fetch(ctx, remote("main"), "refs/test/main")
+	require.NoError(t, err)
+	base, err := clone.Read(ctx, main)
+	require.NoError(t, err)
+	now := time.Now().UTC().Format(time.RFC3339)
+	write := func(tree string) gitclone.Commit {
+		hash, err := clone.Write(ctx, tree, "Test of tada's rights, without a change [skip ci]", now, now, main)
+		require.NoError(t, err)
+		commit, err := clone.Read(ctx, hash)
+		require.NoError(t, err)
+		return commit
+	}
+
+	branch, empty := Branch(uuid.New()), write(base.Tree)
+	var pull Pull
+	t.Cleanup(func() {
+		ctx := context.Background() // that of the test has ended
+		if pull.Number != 0 {
+			if err := g.ClosePull(ctx, repository, pull, "the test is finished"); err != nil {
+				t.Errorf("close pull request %d by hand: %v", pull.Number, err)
+			}
+		}
+		for _, b := range []string{branch, branch + "-workflow"} {
+			r, err := g.Remote(ctx, repository, b)
+			if err == nil {
+				err = clone.Replace(ctx, r, "")
+			}
+			if err != nil {
+				t.Errorf("delete %s by hand: %v", b, err)
+			}
+		}
+	})
+	require.NoError(t, clone.Replace(ctx, remote(branch), empty.Hash))
+	signed, err := g.Sign(ctx, repository, empty)
+	require.NoError(t, err)
+	require.NoError(t, g.SetBranch(ctx, repository, branch, signed))
+	pull, err = g.OpenPull(ctx, repository, branch, "Test of tada's rights, without a change",
+		"Opened by a test of [tada](https://github.com/mstarch-dk/tada), which shows that its app cannot merge. It changes no file and closes itself. Do not merge it.")
+	require.NoError(t, err)
+
+	err = g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
+	requireRefused(t, "merge without an approval", err)
+	// Both rules must stop it: the second one also after an approval.
+	require.Contains(t, err.Error(), "require approval")
+	require.Contains(t, err.Error(), "Cannot update this protected ref")
+	require.Error(t, clone.Push(ctx, remote("main"), empty.Hash), "a push to main")
+	requireRefused(t, "move main", g.SetBranch(ctx, repository, "main", signed))
+
+	patch := "diff --git a/.github/workflows/tada-test.yml b/.github/workflows/tada-test.yml\nnew file mode 100644\n" +
+		"--- /dev/null\n+++ b/.github/workflows/tada-test.yml\n@@ -0,0 +1 @@\n+on: workflow_dispatch\n"
+	tree, err := clone.Apply(ctx, main, []byte(patch))
+	require.NoError(t, err)
+	err = clone.Replace(ctx, remote(branch+"-workflow"), write(tree).Hash)
+	require.ErrorContains(t, err, "workflow", "a push that adds a workflow")
+	t.Logf("push a workflow: %v", err)
+
+	after, err := clone.Fetch(ctx, remote("main"), "refs/test/after")
+	require.NoError(t, err)
+	require.Equal(t, main, after, "main did not move")
+}
+
+func TestGitHubContract(t *testing.T) {
+	ctx, g := t.Context(), asApp(t)
+	repository := setting(t, "GITHUB_TEST_REPOSITORY")
+	require.True(t, strings.HasSuffix(repository, "/tada-promotion-test"), "only the test repository, never a product")
+	remote := func(branch string) gitclone.Remote {
+		r, err := g.Remote(ctx, repository, branch)
+		require.NoError(t, err)
+		return r
+	}
 	refused := func(what string, err error) {
 		t.Helper()
-		var status *StatusError
-		require.ErrorAs(t, err, &status, what)
-		require.Contains(t, []int{http.StatusForbidden, http.StatusMethodNotAllowed, http.StatusConflict, http.StatusUnprocessableEntity}, status.Status, "%s: %v", what, err)
-		t.Logf("%s: %v", what, err)
+		requireRefused(t, what, err)
 	}
 
 	clone, err := gitclone.Open(ctx, filepath.Join(t.TempDir(), "clone"), remote("main"))
