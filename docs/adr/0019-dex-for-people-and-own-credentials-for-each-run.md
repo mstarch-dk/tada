@@ -111,7 +111,7 @@ So:
 1. **A new user for each run,** `run-<id>`, made by `orchestrator-worker` with a random password. It uses the password once, to make a token for one repository with `write:repository`, and then forgets it. The administrator's own password is never stored in tada.
 2. The user becomes a collaborator of that repository and is named in the rule of the run's branch (ADR-0016).
 3. **At the end, also after a crash, the user is blocked and loses access to the repository.** A check every 5 minutes blocks every `run-` user without an active run. This replaces the missing expiry.
-4. Blocked users are kept as long as the run's data (TASK-3), so that Forgejo still shows who pushed. Then they are deleted.
+4. Blocked users are kept as long as the run's data ([ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)), so that Forgejo still shows who pushed. Then they are deleted.
 
 A run that waits for a person has no sandbox. Its credentials end too, and it gets new ones when it goes on.
 

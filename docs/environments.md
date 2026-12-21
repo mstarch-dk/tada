@@ -1,6 +1,6 @@
 # Configuration per environment
 
-What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml).
+What differs between compose, kind, staging and prod. Anything not listed is the same everywhere. Kind, staging and prod use the same Helm charts with a values file each, in [deploy/helm/](../deploy/helm/README.md); compose has its own file, [dev/compose/compose.yaml](../dev/compose/compose.yaml). **The two servers of the pilot** use neither: their settings are in [deploy/pilot/](../deploy/pilot/README.md), and their secrets in a [SOPS file](runbooks/change-pilot-secrets.md).
 
 What a test in one environment proves about another is in [dev-parity.md](dev-parity.md).
 
@@ -72,7 +72,8 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 | --- | --- | --- |
 | Compose | The container of Postgres, at every start | `make dev-app-up`, or `make migrate-up` |
 | kind | The job `postgres-databases`, with `make kind-deps` | `make kind-app`, from the host |
-| Staging and prod | The same job, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
+| The pilot's servers | The job `postgres-databases` in [deploy/pilot](../deploy/pilot/README.md), at every deployment. The administrator is `postgres` there, and there is no role `tada` | The job `migrations`, as `tada_migrator` |
+| Staging and prod | The same job as in kind, with the passwords from `postgres-credentials` | To be decided; as `tada_migrator` |
 | A Postgres outside the chart | A person, once, as a superuser: `PGHOST=… PGUSER=… PGDATABASE=tada TADA_MIGRATOR_PASSWORD=… TADA_SERVICE_PASSWORD=… TADA_AUDIT_PASSWORD=… bash roles.sh` | As staging |
 
 **A database from before these roles needs no reset.** Run `make dev-up` (compose) or `make kind-app` (kind) once: the script gives the existing tables to `tada_migrator` and keeps their rows. Running it again changes nothing.
@@ -86,20 +87,19 @@ No two services share one, except for the role `tada_service` in Postgres and th
 | Service | Postgres | Temporal | Object storage | Forgejo, staging |
 | --- | --- | --- | --- | --- |
 | `api` | `tada_service` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
-| `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
+| `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
 | `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
 
 **GitHub:** only `integrations` has a credential for it: the key of tada's GitHub App ([ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md), [how to make one](runbooks/github-app.md)). Locally, it has the token of `tada-bot` on the stand-in, and refuses such a token for github.com. Without a credential it does not start, so the Helm chart leaves it out until `integrations.enabled` is set.
 
-The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can delete, and only `audit-copier` can list. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
+The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). Only `orchestrator-worker` can delete, because it removes [expired data](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md), and nobody can in `audit-log`. The buckets `artifacts` and `recorded-activities` must have no versioning, or deleted data is still there. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
 
-**The bucket `audit-log` needs object lock,** which can only be switched on when a bucket is made, and a default retention. `audit-copier` refuses a bucket without them. MinIO gets the mode `governance` with 30 days, so that a local administrator can still clean up. In a hosted environment, use `compliance`, which nobody can undo, and the time that TASK-3 decides: until then a wrong or personal entry cannot be removed either.
+**The bucket `audit-log` needs object lock,** which can only be switched on when a bucket is made, and a default retention. `audit-copier` refuses a bucket without them. MinIO gets the mode `governance` with 30 days, so that a local administrator can still clean up. The pilot sets `compliance` with 365 days in `AUDIT_LOG_RETENTION`, and any other hosted environment needs the same ([ADR-0027](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)). Nobody can undo or shorten that, so a wrong or personal entry cannot be removed either.
 
 ## To decide before staging
 
 - How Dex is deployed: there is no chart for it yet. It needs a configuration as in [dev/auth/github.yaml](../dev/auth/github.yaml), with an OAuth app at GitHub of its own, its own address, and Postgres for its state.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.
-- How long the copies of the audit log are kept, see above (TASK-3).
 - Who creates the Secrets `forgejo-bot` and `forgejo-run-admin`, and runs the migrations with the role `tada_migrator`. In kind, `make kind-app` does both from the host.

@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test credentials-test codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test credentials-test pilot-test pilot-tool codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -273,6 +273,9 @@ runcontrol-test: $(GOOSE) ## Test the limits, stops and pauses of runs, with man
 audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'
 
+recorded-data-test: $(GOOSE) ## Test who may read transcripts and that expired data is deleted, on a throwaway Postgres and MinIO
+	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags recordeddata,devauth -count=1 -race ./internal/recordeddata'
+
 github-login-test: $(GOOSE) ## Log in with your GitHub account, on a throwaway database; see dev/auth/README.md
 	@dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && dev/auth/github-login.sh'
 
@@ -281,6 +284,13 @@ release-check: ## Build the image as for a release and check that it has no deve
 
 agentrun-test: $(GOOSE) ## Test an agent run in the modes fake, record and replay, without internet; needs about 3 GB of images
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m ./dev/agentrun'
+
+pilot-test: $(SOPS) $(AGE_KEYGEN) ## Rehearse the set-up of the pilot's two servers in containers; QUICK=1 checks only Terraform and alerts
+	@deploy/pilot/test/run.sh $(if $(QUICK),quick)
+
+# For deploy/pilot/pilot: make pilot-tool TOOL=SOPS prints where the tool is.
+pilot-tool: $($(TOOL))
+	@echo $($(TOOL))
 
 codeowners: ## Write .github/CODEOWNERS from definitions/protected-paths
 	$(GO) test ./definitions/protected-paths -run TestCodeowners -update

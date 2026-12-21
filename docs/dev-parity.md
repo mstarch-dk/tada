@@ -60,7 +60,8 @@ T1 and T2 test the hello path (one request, one workflow, one activity that uses
 | The Forgejo user of a run is ended by the real worker | What happens while the worker is down: a user that a crash left behind stays until it starts again |
 | Forgejo refuses a push to a protected path with an agent's token | That GitHub does the same. Its rules work differently, see [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md#where-the-hosts-differ) |
 | `make agentrun-test`: OpenHands finishes a task through the real gateway in the modes `fake`, `record` and `replay`, without internet. A fake agent and OpenHands pass the same contract in real sandboxes: one agent per run, also when the worker is replaced; nothing from the branch configures it; a message and an interrupt arrive | A recording of a real provider |
-| `make dev-e2e`: the worker reaches Docker only through `docker-proxy`, and removes a sandbox that was left over | Docker over SSH from the deployed image, which has no `docker` command yet (TASK-12.15) |
+| `make dev-e2e`: the worker reaches Docker only through `docker-proxy`, and removes a sandbox that was left over | Docker over SSH from the deployed image, which `make pilot-test` shows |
+| `make pilot-test`: the set-up of the pilot's servers, their firewalls, the isolation after an escape, backup and restore, in two containers | Hetzner's Cloud Firewall, network and metadata address; the [list](../deploy/pilot/README.md#tests) has the rest |
 | `make dev-e2e`: a complete run from `tada run` to staging with OpenHands, a fake model, the gates and one trace | **gVisor.** Docker runs containers with runc, on the kernel of the machine. Isolation is weaker, and system calls work that gVisor may not support. `make sandbox-test` and `make agentrun-test` use gVisor only when asked to |
 | `make promotion-test`: an approved change becomes a pull request on the GitHub stand-in, also when the service stops or somebody changes something at each step; the token of the service cannot merge there. `make dev-e2e` and `make kind-e2e`: a run with a fake model cannot be approved, and a rejection takes it out of staging | **GitHub.** The stand-in is a second Forgejo, with no GitHub rate limits, no apps and no signed commits; see [below](#github) |
 | *Planned:* no keys in sandboxes, access to models only through the gateway | Egress rules as in production, where Cilium replaces the forwarder |
@@ -79,7 +80,7 @@ The sandbox is kept away from these services in compose too, by its own network 
 | Nothing is published on the host | Every port is published on `127.0.0.1`, so each process on the machine reaches Postgres, MinIO and Forgejo, with passwords that are in this repository |
 | Containers run without root, with a read-only file system | tada's services run as root in a development image |
 
-What compose does enforce, because the service itself does it: Temporal refuses a caller without a certificate, and Postgres, MinIO and Forgejo refuse what the credentials of a service do not allow. The pilot servers run Docker too, so there these are what protects Temporal, together with the separate server for sandboxes. The first two rows must not be copied to them (TASK-12.15).
+What compose does enforce, because the service itself does it: Temporal refuses a caller without a certificate, and Postgres, MinIO and Forgejo refuse what the credentials of a service do not allow. The pilot servers run Docker too, so there these are what protects Temporal, together with the separate server for sandboxes. The first two rows do not hold there: each connection has a network of its own, and each service gets only its own secrets ([deploy/pilot](../deploy/pilot/README.md)).
 
 ## T2: kind
 

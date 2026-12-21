@@ -1,0 +1,436 @@
+# tada's services on the platform server (ADR-0024). start.sh runs it.
+#
+# - Every connection of docs/architecture/services.md has a network of its own,
+#   so a service reaches nothing else; `go test ./deploy/pilot` compares them.
+#   Networks are internal, except t-in-* (a published port) and t-out-* (a way
+#   out), which the firewall knows by name.
+# - Ports are published on the address of the VPN for people, and on that of the
+#   private network for sandboxes. Never on another one.
+# - Secrets come from /run/tada, which secrets.sh fills from the SOPS file.
+name: tada
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Everything is in the journal, where alloy reads it.
+  logging: &logging {driver: journald, options: {tag: "{{.Name}}"}}
+
+x-job: &job
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: *logging
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 120s
+  start_interval: 1s
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: unless-stopped
+    logging: *logging
+    command: ["postgres", "-c", "max_connections=200"]
+    shm_size: 256m
+    env_file: [{path: /run/tada/env/postgres.env, format: raw}]
+    environment: {POSTGRES_USER: postgres, POSTGRES_DB: postgres}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - postgres-socket:/var/run/postgresql
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"] # over TCP: the init phase has only the socket
+    networks: [api-postgres, worker-postgres, gateway-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
+
+  # Creates roles and databases, and sets the passwords again, so that a changed
+  # one only needs start.sh. It uses the socket, where the administrator of
+  # Postgres needs none; no service connects as that one. What the roles of tada
+  # may do is in docs/environments.md.
+  postgres-databases:
+    <<: *job
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    user: postgres
+    network_mode: none
+    depends_on: {postgres: {condition: service_healthy}}
+    env_file: [{path: /run/tada/env/postgres-databases.env, format: raw}]
+    environment:
+      PGHOST: /var/run/postgresql
+      PGUSER: postgres
+      DATABASES: tada:tada_migrator temporal:temporal temporal_visibility:temporal forgejo:forgejo dex:dex
+    command: ["bash", "-c", "bash /databases.sh && PGDATABASE=tada bash /roles.sh"]
+    volumes:
+      - postgres-socket:/var/run/postgresql
+      - /run/tada/secrets/postgres:/credentials:ro
+      - ../../helm/tada-deps/charts/postgres/files/databases.sh:/databases.sh:ro
+      - ../../helm/tada-deps/charts/postgres/files/roles.sh:/roles.sh:ro
+
+  migrations:
+    <<: *job
+    image: ${MIGRATIONS_IMAGE:?deploy sets it}
+    depends_on: {postgres-databases: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/migrations.env, format: raw}]
+    networks: [migrations-postgres]
+
+  temporal-schema:
+    <<: *job
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+    depends_on: {postgres-databases: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/temporal-schema.env, format: raw}]
+    environment: {SQL_PLUGIN: postgres12, SQL_HOST: postgres, SQL_PORT: "5432", SQL_USER: temporal}
+    volumes: ["../../helm/tada-deps/charts/temporal/files/schema.sh:/init.sh:ro"]
+    command: ["sh", "/init.sh"]
+    networks: [schema-postgres]
+
+  temporal:
+    <<: *service
+    image: temporalio/server:1.32.3@sha256:58396de462cc6bba5fc9590412ca1a1e7a112f2a1ae048b1db93b0ca5d8aa3a3 # keep equal to the admin-tools version
+    depends_on: {temporal-schema: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/temporal.env, format: raw}]
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: temporal
+      BIND_ON_IP: 0.0.0.0
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamic.yaml
+      # Keep equal to the chart and to dev/compose.
+      TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: "true"
+      TEMPORAL_TLS_FRONTEND_CERT: /etc/temporal/tls/tls.crt
+      TEMPORAL_TLS_FRONTEND_KEY: /etc/temporal/tls/tls.key
+      TEMPORAL_TLS_CLIENT1_CA_CERT: /etc/temporal/tls/ca.crt
+      TEMPORAL_TLS_SERVER_CERT: /etc/temporal/tls/tls.crt
+      TEMPORAL_TLS_SERVER_KEY: /etc/temporal/tls/tls.key
+      TEMPORAL_TLS_SERVER_CA_CERT: /etc/temporal/tls/ca.crt
+      TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
+      TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
+      TEMPORAL_TLS_REFRESH_INTERVAL: 1m
+    volumes:
+      - /run/tada/secrets/temporal-certificates/temporal:/etc/temporal/tls:ro
+      - ../../helm/tada-deps/charts/temporal/files/dynamic.yaml:/etc/temporal/dynamic.yaml:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "nc", "-z", "127.0.0.1", "7233"]
+    networks: [temporal-postgres, api-temporal, worker-temporal, ui-temporal, namespace-temporal]
+
+  temporal-namespace:
+    <<: *job
+    image: temporalio/admin-tools:1.32.3@sha256:3543f8b37ea077e2a220e56644ddb87024ad1b4311d217de57faed0b49ef40d5
+    depends_on: {temporal: {condition: service_healthy}}
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS_CLIENT_CERT_PATH: /tls/tls.crt
+      TEMPORAL_TLS_CLIENT_KEY_PATH: /tls/tls.key
+      TEMPORAL_TLS_SERVER_CA_CERT_PATH: /tls/ca.crt
+    volumes:
+      - /run/tada/secrets/temporal-certificates/temporal-namespace:/tls:ro
+      - ../../helm/tada-deps/charts/temporal/files/namespace.sh:/init.sh:ro
+    command: ["sh", "/init.sh"]
+    networks: [namespace-temporal]
+
+  temporal-ui:
+    <<: *service
+    image: temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
+    depends_on: {temporal-namespace: {condition: service_completed_successfully}}
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS_CA: /tls/ca.crt
+      TEMPORAL_TLS_CERT: /tls/tls.crt
+      TEMPORAL_TLS_KEY: /tls/tls.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
+      TEMPORAL_TLS_ENABLE_HOST_VERIFICATION: "true"
+      TEMPORAL_DISABLE_WRITE_ACTIONS: "true" # it has no login, so it only shows
+    volumes: ["/run/tada/secrets/temporal-certificates/temporal-ui:/tls:ro"]
+    ports: ["10.78.0.1:8233:8080"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    networks: [ui-temporal, in-ui]
+
+  forgejo:
+    <<: *service
+    image: codeberg.org/forgejo/forgejo:15.0.14-rootless@sha256:76676e68161612c8e55fea0e85a6e7977ffd8896b997702e48b523f7a0eb4c51 # 15 is the LTS release
+    depends_on: {postgres-databases: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/forgejo.env, format: raw}]
+    environment:
+      FORGEJO__DEFAULT__APP_NAME: tada staging
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: private
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: postgres:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__server__ROOT_URL: http://10.78.0.1:3000/
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__DISABLE_SSH: "true" # git over HTTP, with the tokens of runs
+      # Why: dev/compose/compose.yaml
+      FORGEJO__git_0X2E_config__diff_0X2E_renames: "false"
+      FORGEJO__git_0X2E_config__merge_0X2E_renames: "true"
+    volumes: [forgejo-data:/var/lib/gitea]
+    ports: ["10.77.0.2:3000:3000", "10.78.0.1:3000:3000"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+    networks: [forgejo-postgres, worker-forgejo, in-forgejo]
+
+  # Object storage on this server: the names of the buckets are constants in the
+  # code, and at Hetzner a name is unique among all customers. Part of the backup.
+  minio:
+    <<: *service
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: ["server", "/data"]
+    env_file: [{path: /run/tada/env/minio.env, format: raw}]
+    environment:
+      MINIO_BROWSER: "off" # nobody uses its web console, which takes a port by chance
+      # ADR-0027. Nobody can delete a copy earlier or shorten its time, not even
+      # the administrator.
+      AUDIT_LOG_RETENTION: compliance 365d
+    volumes:
+      - minio-data:/data
+      - ../../helm/tada-deps/charts/minio/files/buckets.sh:/init.sh:ro
+    post_start:
+      - command: ["sh", "/init.sh"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
+    networks: [api-minio, worker-minio, audit-minio]
+
+  package-mirror:
+    <<: *service
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ../../package-mirror/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../../package-mirror/go-hosts.conf:/etc/nginx/go-hosts.conf:ro
+      - package-mirror-data:/var/cache/nginx
+    ports: ["10.77.0.2:8082:8080"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    networks: [out-mirror]
+
+  # No healthcheck: the image has no shell or HTTP client.
+  dex:
+    <<: *service
+    image: ghcr.io/dexidp/dex:v2.46.1-distroless@sha256:db30f7d5bcc837e8b903209a3783c751f38f480309833ec906010918ff6c4002
+    depends_on: {postgres-databases: {condition: service_completed_successfully}}
+    command: ["dex", "serve", "/etc/dex/pilot.yaml"]
+    env_file: [{path: /run/tada/env/dex.env, format: raw}]
+    volumes: ["./config/dex.yaml:/etc/dex/pilot.yaml:ro"]
+    ports: ["10.78.0.1:5556:5556"]
+    networks: [dex-postgres, api-dex, out-dex]
+
+  api:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [api]
+    read_only: true
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      temporal-namespace: {condition: service_completed_successfully}
+      minio: {condition: service_healthy}
+    env_file: [{path: /run/tada/env/api.env, format: raw}]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS: /run/temporal-certificate
+      ENVIRONMENT: pilot
+      AUTH: oidc
+      OIDC_ISSUER: http://10.78.0.1:5556/dex
+      OIDC_URL: http://dex:5556/dex
+      OIDC_CLIENT_ID: tada
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: api
+      FIRST_ADMIN: ${FIRST_ADMIN:?}
+    volumes: ["/run/tada/secrets/temporal-certificates/api:/run/temporal-certificate:ro"]
+    ports: ["10.78.0.1:8080:8080"]
+    networks: [api-postgres, api-temporal, api-dex, api-minio, in-api]
+
+  # The only service with provider keys. Only live: no mode that needs storage.
+  model-gateway:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [model-gateway]
+    read_only: true
+    stop_grace_period: 310s # calls that are under way have to be paid for
+    depends_on: {migrations: {condition: service_completed_successfully}}
+    env_file: [{path: /run/tada/env/model-gateway.env, format: raw}]
+    environment:
+      RUN_TOKEN_KEYS: /etc/run-token-keys/public.pem
+      PROVIDER_KEYS: /run/provider-keys
+      GATEWAY_MODES: live
+    volumes:
+      - /run/tada/secrets/run-token-public:/etc/run-token-keys:ro
+      - /run/tada/secrets/provider-keys:/run/provider-keys:ro
+    ports: ["10.77.0.2:8080:8080"]
+    networks: [gateway-postgres, out-gateway]
+
+  orchestrator-worker:
+    <<: *service
+    image: ${WORKER_IMAGE:?deploy sets it}
+    read_only: true
+    init: true # ends the processes of ssh
+    tmpfs: ["/tmp:mode=1777"]
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      temporal-namespace: {condition: service_completed_successfully}
+      forgejo: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    env_file: [{path: /run/tada/env/orchestrator-worker.env, format: raw}]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS: /run/temporal-certificate
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: orchestrator-worker
+      FORGEJO_URL: http://forgejo:3000
+      RUN_TOKEN_SIGNING_KEY: /run/run-token-signing-key/private.pem
+      SANDBOX_HOST: ssh://tada-worker@10.77.0.3
+      # Keep equal to docker-proxy in ../sandbox/compose.yaml.
+      SANDBOX_NAMESPACE: tada
+      SANDBOX_NETWORK: tada-forward
+      SANDBOX_FORWARDER_IMAGE: ${TADA_IMAGE:?}
+      SANDBOX_SERVICES: model-gateway:8081=10.77.0.2:8080,forgejo:3000=10.77.0.2:3000,package-mirror:8080=10.77.0.2:8082
+      SANDBOX_RUNTIME: runsc
+    volumes:
+      - /run/tada/secrets/temporal-certificates/orchestrator-worker:/run/temporal-certificate:ro
+      - /run/tada/secrets/run-token-private:/run/run-token-signing-key:ro
+      - /run/tada/secrets/worker-ssh:/run/ssh:ro
+    networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, out-worker]
+
+  # Copies the audit log to a bucket with object lock. The timer tada-audit
+  # looks from outside whether it does.
+  audit-copier:
+    <<: *service
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [audit-copier]
+    read_only: true
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      minio: {condition: service_healthy}
+    env_file: [{path: /run/tada/env/audit-copier.env, format: raw}]
+    environment:
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: audit-copier
+    networks: [audit-postgres, audit-minio]
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command: ["--config.file=/etc/prometheus/prometheus.yaml", "--storage.tsdb.path=/prometheus"]
+    volumes:
+      - ./config/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./config/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+    networks: [prometheus-alertmanager, grafana-prometheus, monitor]
+
+  alertmanager:
+    <<: *service
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    volumes:
+      - /run/tada/config:/etc/alertmanager:ro
+      - /run/tada/secrets/alerts:/run/alerts:ro
+      - alertmanager-data:/alertmanager
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+    networks: [prometheus-alertmanager, out-alerts]
+
+  loki:
+    <<: *service
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./config/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    networks: [grafana-loki, alloy-loki]
+
+  # Reads the journal of this server, which has the logs of every container and,
+  # through tada-sandbox-journal.service, of the sandbox server.
+  alloy:
+    <<: *service
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    command: ["run", "--storage.path=/data", "--disable-reporting", "/etc/alloy/config.alloy"]
+    user: "0:0"
+    volumes:
+      - ./config/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - alloy-data:/data # not the folder of the image: that one is not for root
+    networks: [alloy-loki]
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    env_file: [{path: /run/tada/env/grafana.env, format: raw}]
+    environment:
+      GF_SERVER_ROOT_URL: http://10.78.0.1:3002/
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./config/grafana:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["10.78.0.1:3002:3000"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+    networks: [grafana-prometheus, grafana-loki, in-grafana]
+
+networks:
+  api-postgres: &internal {internal: true}
+  api-temporal: *internal
+  api-dex: *internal
+  api-minio: *internal
+  worker-postgres: *internal
+  worker-temporal: *internal
+  worker-minio: *internal
+  worker-forgejo: *internal
+  gateway-postgres: *internal
+  audit-postgres: *internal
+  audit-minio: *internal
+  temporal-postgres: *internal
+  schema-postgres: *internal
+  migrations-postgres: *internal
+  forgejo-postgres: *internal
+  dex-postgres: *internal
+  ui-temporal: *internal
+  namespace-temporal: *internal
+  prometheus-alertmanager: *internal
+  grafana-prometheus: *internal
+  grafana-loki: *internal
+  alloy-loki: *internal
+  # A published port, and no way out.
+  in-api: {driver_opts: {com.docker.network.bridge.name: t-in-api}}
+  in-forgejo: {driver_opts: {com.docker.network.bridge.name: t-in-forgejo}}
+  in-ui: {driver_opts: {com.docker.network.bridge.name: t-in-ui}}
+  in-grafana: {driver_opts: {com.docker.network.bridge.name: t-in-grafana}}
+  # A way out, as far as firewall.nft allows it.
+  out-gateway: {driver_opts: {com.docker.network.bridge.name: t-out-gateway}}
+  out-mirror: {driver_opts: {com.docker.network.bridge.name: t-out-mirror}}
+  out-dex: {driver_opts: {com.docker.network.bridge.name: t-out-dex}}
+  out-alerts: {driver_opts: {com.docker.network.bridge.name: t-out-alerts}}
+  out-worker: {driver_opts: {com.docker.network.bridge.name: t-out-worker}}
+  monitor: {driver_opts: {com.docker.network.bridge.name: t-monitor}}
+
+volumes:
+  postgres-data:
+  postgres-socket:
+  forgejo-data:
+  minio-data:
+  package-mirror-data:
+  prometheus-data:
+  alertmanager-data:
+  loki-data:
+  alloy-data:
+  grafana-data:

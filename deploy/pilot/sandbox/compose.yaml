@@ -1,0 +1,26 @@
+# What runs on the sandbox server besides sandboxes. It holds no credentials.
+name: tada
+
+services:
+  # The only way for orchestrator-worker to this Docker daemon (T06). The user
+  # tada-worker owns the socket, and its SSH key opens nothing else; see setup.sh.
+  docker-proxy:
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: ["docker-proxy"]
+    user: ${WORKER_USER:?}:${DOCKER_GROUP:?}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    environment:
+      # Keep equal to orchestrator-worker in ../platform/compose.yaml.
+      SANDBOX_NAMESPACE: tada
+      SANDBOX_NETWORK: tada-forward
+      SANDBOX_FORWARDER_IMAGE: ${TADA_IMAGE:?}
+      SANDBOX_SERVICES: model-gateway:8081=10.77.0.2:8080,forgejo:3000=10.77.0.2:3000,package-mirror:8080=10.77.0.2:8082
+      SANDBOX_RUNTIME: runsc
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/docker-proxy:/run/docker-proxy
+    logging: {driver: journald, options: {tag: docker-proxy}}

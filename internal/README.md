@@ -20,6 +20,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `auditlog` copies the audit log to write-once storage and compares the two, for `audit-copier`; see [the runbook](../docs/runbooks/check-audit-log.md). `make audit-test` runs it on a real Postgres and MinIO.
 
+`recordeddata` decides who may read the transcript of a run, and deletes what has expired ([ADR-0027](../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)). `orchestrator-worker` runs the deletion. `make recorded-data-test` runs it on a real Postgres and MinIO.
+
 `runcreds` issues, renews and ends the credentials of a run: such a token, and a Forgejo user that can push only to the branch of the run. `orchestrator-worker` runs its clean-up. `make credentials-test` runs it on a real Forgejo.
 
 `temporalclient` connects a service to Temporal with the certificate of that service.

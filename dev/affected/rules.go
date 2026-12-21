@@ -60,6 +60,13 @@ var checks = []check{
 		},
 	},
 	{
+		name: "recorded-data-test", run: []string{"recorded-data-test"},
+		paths: []string{
+			"internal/recordeddata/", "db/queries/recorded_data.sql", "db/migrations/*_recorded_data.sql", "dev/environment/with-minio.sh",
+			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
 		name: "fixtures-check", run: []string{"fixtures-check"},
 		paths: []string{"dev/fixtures/"},
 	},
@@ -162,6 +169,16 @@ var checks = []check{
 			"definitions/protected-paths/protectedpaths.go", "db/queries/gates.sql", "dev/fixtures/", "dev/environment/",
 			"internal/environment/", "internal/sandbox/docker/docker.go", "images/",
 			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
+		name: "pilot-test", run: []string{"pilot-test"},
+		// What its compose file shares with the local stack, the image that it
+		// deploys, and how the worker reaches Docker on another server.
+		paths: []string{
+			"deploy/Dockerfile", "deploy/release-check.sh", "cmd/orchestrator-worker/provider.go",
+			"deploy/pilot/", "deploy/package-mirror/", "deploy/temporal-certs.sh", "deploy/helm/tada-deps/charts/postgres/files/",
+			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
 		},
 	},
 	{

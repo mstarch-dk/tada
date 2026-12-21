@@ -413,9 +413,10 @@ func (p prepared) failure(status int, err error, body []byte) *refusal {
 	return &refusal{status: http.StatusBadGateway, message: fmt.Sprintf("the provider failed with status %d", status)}
 }
 
-// redact removes the key before a text is stored.
+// redact removes the key, and secrets that the provider repeats from the
+// request, before a text is stored.
 func (p prepared) redact(s string) string {
-	return shorten(strings.ReplaceAll(s, p.key, "[key removed]"))
+	return shorten(Redact(s, []string{p.key}))
 }
 
 // shorten makes a text fit for a column and an answer.

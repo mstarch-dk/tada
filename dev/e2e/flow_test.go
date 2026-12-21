@@ -29,7 +29,8 @@ const flowSource = "http://e2e.invalid/issue"
 
 // TestFlow leads a work item to staging with one command: the api and the
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
-// model. No key and no model is needed.
+// model. No key and no model is needed. The agent sees secrets on its way, and
+// none of them may be stored.
 func TestFlow(t *testing.T) {
 	tada := newClient(t)
 	run := func() (string, error) { return tada(runFlow...) }
@@ -44,6 +45,8 @@ func TestFlow(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	takeBack(t, conn)
+	putSecretInRepository(t)
+	since := time.Now()
 	inKind := os.Getenv("KUBERNETES_URL") != ""
 	var deleted chan error
 	if inKind {
@@ -64,7 +67,8 @@ func TestFlow(t *testing.T) {
 	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
 		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
-	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+	trace := checkTrace(t, strings.ReplaceAll(id, "-", ""))
+	checkNoSecrets(t, tada, conn, id, since, trace)
 
 	// A person looks at it. No model did the work, so not even an approver can
 	// send it to the product. A rejection takes it out of staging.
@@ -90,7 +94,7 @@ func TestFlow(t *testing.T) {
 }
 
 var runFlow = []string{
-	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
+	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", flowSource,
 	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
 }
 
@@ -271,21 +275,18 @@ func waitForNone(t *testing.T, conn *pgx.Conn) {
 }
 
 // checkTrace finds the spans of all services in one trace, whose id is that of
-// the run.
-func checkTrace(t *testing.T, id string) {
+// the run, and returns it.
+func checkTrace(t *testing.T, id string) string {
 	t.Helper()
 	grafana := os.Getenv("GRAFANA_URL")
 	if grafana == "" {
-		return
+		return ""
 	}
-	var sources []struct{ Type, UID string }
-	get(t, grafana+"/api/datasources", &sources)
-	tempo := slices.IndexFunc(sources, func(s struct{ Type, UID string }) bool { return s.Type == "tempo" })
-	require.GreaterOrEqual(t, tempo, 0)
+	tempo := datasource(t, grafana, "tempo")
 	services := map[string]bool{}
 	var body string
 	require.Eventually(t, func() bool {
-		resp, err := http.Get(grafana + "/api/datasources/proxy/uid/" + sources[tempo].UID + "/api/traces/" + id)
+		resp, err := http.Get(grafana + "/api/datasources/proxy/uid/" + tempo + "/api/traces/" + id)
 		if err != nil {
 			return false
 		}
@@ -299,6 +300,17 @@ func checkTrace(t *testing.T, id string) {
 		}
 		return services["api"] && services["orchestrator-worker"] && services["model-gateway"] && strings.Contains(body, `"deliver 1"`)
 	}, time.Minute, time.Second, "services in the trace: %v", services)
+	return body
+}
+
+// datasource returns the id of the store of this type in Grafana.
+func datasource(t *testing.T, grafana, kind string) string {
+	t.Helper()
+	var sources []struct{ Type, UID string }
+	get(t, grafana+"/api/datasources", &sources)
+	at := slices.IndexFunc(sources, func(s struct{ Type, UID string }) bool { return s.Type == kind })
+	require.GreaterOrEqual(t, at, 0)
+	return sources[at].UID
 }
 
 func get(t *testing.T, address string, answer any) {
