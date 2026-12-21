@@ -31,23 +31,10 @@ const flowSource = "http://e2e.invalid/issue"
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
 // model. No key and no model is needed.
 func TestFlow(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "tada")
-	out, err := exec.Command(env(t, "GO"), "build", "-o", bin, "tada/cmd/tada").CombinedOutput()
-	require.NoError(t, err, string(out))
-	home := t.TempDir()
-	tada := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(t.Context(), bin, args...)
-		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "TADA_API=" + env(t, "API_URL")}
-		out, err := cmd.CombinedOutput()
-		t.Logf("tada %s:\n%s", strings.Join(args, " "), out)
-		return string(out), err
-	}
-	run := func() (string, error) {
-		return tada("run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
-			"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
-	}
+	tada := newClient(t)
+	run := func() (string, error) { return tada(runFlow...) }
 
-	_, err = tada("login", "--dev", "viewer")
+	_, err := tada("login", "--dev", "viewer")
 	require.NoError(t, err)
 	_, err = run()
 	require.Error(t, err, "a viewer must not start a run")
@@ -78,6 +65,81 @@ func TestFlow(t *testing.T) {
 		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
 	assert.GreaterOrEqual(t, calls, 6)
 	checkTrace(t, strings.ReplaceAll(id, "-", ""))
+}
+
+var runFlow = []string{
+	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-test", "--source", flowSource,
+	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+}
+
+// newClient builds the client, with a home of its own.
+func newClient(t *testing.T) func(args ...string) (string, error) {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "tada")
+	out, err := exec.Command(env(t, "GO"), "build", "-o", bin, "tada/cmd/tada").CombinedOutput()
+	require.NoError(t, err, string(out))
+	home := t.TempDir()
+	return func(args ...string) (string, error) {
+		cmd := exec.CommandContext(t.Context(), bin, args...)
+		cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "TADA_API=" + env(t, "API_URL")}
+		out, err := cmd.CombinedOutput()
+		t.Logf("tada %s:\n%s", strings.Join(args, " "), out)
+		return string(out), err
+	}
+}
+
+// TestStopWorkingAgent stops a run whose agent works, with the client and on the
+// server. The sandbox is a container or a pod, and goes within 30 seconds.
+func TestStopWorkingAgent(t *testing.T) {
+	tada := newClient(t)
+	_, err := tada("login", "--dev", "operator")
+	require.NoError(t, err)
+	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(context.Background()) }()
+	takeBack(t, conn)
+	exists := func(step string) bool {
+		t.Helper()
+		var out string
+		var err error
+		if os.Getenv("KUBERNETES_URL") != "" {
+			out, err = kubectl("", "--namespace", os.Getenv("SANDBOX_NAMESPACE"), "get", "pod", step, "--ignore-not-found", "--output", "name")
+		} else {
+			var data []byte
+			data, err = exec.Command("docker", "ps", "--all", "--quiet", "--filter", "name="+step).CombinedOutput()
+			out = string(data)
+		}
+		require.NoError(t, err, out)
+		return strings.TrimSpace(out) != ""
+	}
+	for _, onServer := range []bool{false, true} {
+		text, err := tada(append([]string{"run", "--detach"}, runFlow[1:]...)...)
+		require.NoError(t, err)
+		id := runID(t, text)
+		var step string
+		require.Eventually(t, func() bool {
+			return conn.QueryRow(t.Context(), `SELECT s.id FROM steps s JOIN agent_runs a ON a.step_id = s.id
+				WHERE s.run_id = $1 AND s.status = 'running' AND a.position <> ''`, id).Scan(&step) == nil
+		}, 5*time.Minute, 100*time.Millisecond, "no agent works")
+		require.True(t, exists(step))
+
+		began := time.Now()
+		if onServer {
+			server := strings.Fields(env(t, "ON_SERVER"))
+			out, err := exec.Command(server[0], append(server[1:], "stop", "run", id, "end-to-end test")...).CombinedOutput()
+			require.NoError(t, err, string(out))
+			t.Logf("%s", out)
+		} else {
+			_, err := tada("stop", "run", id, "end-to-end test")
+			require.NoError(t, err)
+		}
+		for exists(step) {
+			require.Less(t, time.Since(began), 30*time.Second, "the sandbox is still there")
+			time.Sleep(200 * time.Millisecond)
+		}
+		t.Logf("on the server: %t; the sandbox is gone after %s", onServer, time.Since(began).Round(100*time.Millisecond))
+		checkAccepted(t, conn, id, "stopped", "needs_person")
+	}
 }
 
 // deletePod deletes the pod of the next agent while it works, as a node that
