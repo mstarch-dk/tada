@@ -4,11 +4,13 @@ package kubernetes_test
 
 import (
 	"archive/tar"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -42,7 +44,7 @@ func TestOpenHands(t *testing.T) {
 	// A run in the database, which the gateway checks for every call.
 	db, err := pgx.Connect(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
-	defer db.Close(t.Context())
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	id := uuid.New()
 	for _, sql := range []string{
 		`INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'sandbox-test', $1::uuid::text, 'sandbox-test')`,
@@ -210,9 +212,8 @@ func tarDir(w io.Writer, dir string) error {
 		if err != nil {
 			return err
 		}
-		defer file.Close()
 		_, err = io.Copy(archive, file)
-		return err
+		return errors.Join(err, file.Close())
 	})
 	if err != nil {
 		return err
