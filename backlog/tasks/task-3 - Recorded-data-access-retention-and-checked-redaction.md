@@ -1,11 +1,11 @@
 ---
 id: TASK-3
 title: 'Recorded data: access, retention and checked redaction'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-21T18:19:00Z'
+updated_date: '2026-12-21T19:02:00Z'
 labels:
   - security
 milestone: m-1
@@ -31,7 +31,7 @@ Transcripts and recorded activities hold private code and any secret that an age
 - [x] #1 It is documented who may read recorded data, per repository, and how long each kind is kept
 - [x] #2 Data past its retention period is deleted automatically, shown by a test
 - [x] #3 Reading a transcript leaves an entry in the audit log
-- [ ] #4 Canary secrets placed in a repository, an environment variable and a tool result are absent from Postgres, object storage, logs and traces after a run; the test runs in CI
+- [x] #4 Canary secrets placed in a repository, an environment variable and a tool result are absent from Postgres, object storage, logs and traces after a run; the test runs in CI
 - [x] #5 It is documented what redaction does not catch
 <!-- AC:END -->
 
@@ -51,4 +51,12 @@ Transcripts and recorded activities hold private code and any secret that an age
 
 <!-- SECTION:NOTES:BEGIN -->
 Differs from the plan: the package is internal/recordeddata with make recorded-data-test, and the RPC is TranscriptService.GetTranscript. Evidence: 1 and 5 in ADR-0027; 2 and 3 by make recorded-data-test (TestExpiry, TestCrash, TestTranscript); 4 by TestFlow in make dev-e2e, passed on 2df7292. Criterion 4 stays open, because CI does not run dev-e2e. The owner must confirm the periods and roles, what the pilot backups keep, and whether make check is enough for criterion 4. The task stays In Progress until then.
+
+2026-12-21, decided by the owner: the periods and roles of ADR-0027; transcripts stay out of the pilot's backups; make check, which runs the canary test in make dev-e2e, is enough for criterion 4 instead of a job in CI. The pilot will probably be shut down before 365 days; the lock does not prevent that.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Transcripts are deleted 30 days after a run and runs with their evidence 180 days after the last use, by orchestrator-worker, with the time checked in the database. Settings per repository are in data_rules. tada transcript needs a role and writes to the audit log first. A canary test over a whole run finds no secret in Postgres, object storage, logs, Temporal or traces. The pilot locks copies of the audit log for 365 days, and its backups have no transcripts. Pull request 54. Known limit: the branches run/<id> stay in staging, because the branch protection refuses to delete them.
+<!-- SECTION:FINAL_SUMMARY:END -->
