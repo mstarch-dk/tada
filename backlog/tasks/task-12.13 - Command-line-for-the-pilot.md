@@ -5,7 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T20:54:00Z'
+updated_date: '2026-12-21T22:29:43Z'
+field_updated_at:
+  content: '2026-12-21T22:29:43.988Z'
 labels:
   - phase-1
   - cli
@@ -20,6 +22,9 @@ parent_task_id: TASK-12
 priority: medium
 type: feature
 ordinal: 54000
+workflow_history:
+  - at: '2026-12-21T22:29:43Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -30,10 +35,10 @@ There is no UI before phase 2, so the command line is the only way to use the pi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Create a work item, start a run, follow it live, send a message, interrupt, stop, approve and reject all work against compose
-- [ ] #2 A finished or failed run shows why it ended, what it cost, and where its patch, transcript and gate results are
-- [ ] #3 Text from agents and repositories cannot send control characters to the terminal
-- [ ] #4 A command without the needed role is refused with a clear message
+- [x] #1 Create a work item, start a run, follow it live, send a message, interrupt, stop, approve and reject all work against compose
+- [x] #2 A finished or failed run shows why it ended, what it cost, and where its patch, transcript and gate results are
+- [x] #3 Text from agents and repositories cannot send control characters to the terminal
+- [x] #4 A command without the needed role is refused with a clear message
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -57,3 +62,9 @@ Interrupt counts as stopping (role operator, event run.interrupted), not as stee
 The agent contract test (dev/agentrun) now leaves the message in run_messages, as api does. dev/fakes/agent/listens.json waits for a message, for the e2e test TestSteerAgent, which is skipped on kind (no fake agents there).
 Migration 00012_run_messages.sql: if another branch also adds 00012, the second one to merge must renumber.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The tada command can now be used for the whole pilot: item, start, follow, show, message and interrupt are new; run, stop, approve and reject already existed. api stores messages in run_messages and interrupt requests in agent_runs, and the worker gives them to the agent. A message counts as steering. GetRun shows the cost, the agent and the gates of each step. All output goes through one writer that cannot control the terminal, and a refusal names the role that is missing. Evidence: make check passed on 9fa5e6e (auth, migrations, recorded-data, dev-e2e with the new TestSteerAgent, kind-e2e, agentrun, bugfix), and agentrun-test with runsc passed. PR #63. Open: no tada patch, because api may not read patches in MinIO; migration 00012 may clash with another branch.
+<!-- SECTION:FINAL_SUMMARY:END -->
