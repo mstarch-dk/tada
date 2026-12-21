@@ -152,7 +152,9 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 		return k.lookup(ctx, repository, id)
 	})
 	if errors.Is(err, stagingsync.ErrNoBranch) {
-		return nil // no run has worked on it yet
+		// Before the first run, so that it starts at the product of now.
+		_, err := syncer.Create(ctx)
+		return err
 	}
 	if err != nil {
 		return err

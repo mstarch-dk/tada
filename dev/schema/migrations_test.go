@@ -47,8 +47,8 @@ INSERT INTO approvals (id, run_id, tree_hash, decision, is_exception, decided_by
     VALUES (id(1), id(1), repeat('a', 40), 'approved', true, id(1));
 INSERT INTO approvals (id, run_id, tree_hash, decision, reason, is_exception, decided_by)
     VALUES (id(2), id(1), repeat('b', 40), 'rejected', 'wrong', true, id(1));
-INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit)
-    VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40));
+INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit, repository_id)
+    VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40), id(1));
 INSERT INTO events (type, service, run_id) VALUES ('run.started', 'api', id(1));
 INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));`
 
@@ -112,7 +112,14 @@ func TestRefused(t *testing.T) {
 		{"change the approved tree afterwards", "promotes_the_approved_tree",
 			"UPDATE approvals SET tree_hash = repeat('c', 40) WHERE id = id(1)"},
 		{"promote the same approval twice", "promotions_approval_id_key",
-			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "')"},
+			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, status) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "', id(1), 'closed')"},
+		{"two promotions at a time in one repository", "one_promotion_at_a_time",
+			`WITH second AS (INSERT INTO approvals (run_id, tree_hash, decision, is_exception, decided_by)
+				VALUES (id(1), repeat('d', 40), 'approved', true, id(1)) RETURNING id)
+			INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
+				SELECT id(1), id, repeat('d', 40), repeat('d', 40), id(1) FROM second`},
+		{"take a change out of staging without a reason", "withdrawn_has_reason",
+			"UPDATE runs SET withdrawn_at = now()"},
 		{"reject without a reason", "rejection_has_reason",
 			"UPDATE approvals SET reason = NULL WHERE id = id(2)"},
 		{"a gate result without a tree", "gate_results_tree_hash_check",

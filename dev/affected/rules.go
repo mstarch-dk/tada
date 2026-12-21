@@ -87,7 +87,7 @@ var checks = []check{
 			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/schema/database-urls.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "deploy/package-mirror/",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			"db/migrations/", "internal/temporalclient/",
-			"cmd/api/", "cmd/audit-copier/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
 		},
 	},
 	{
@@ -97,6 +97,13 @@ var checks = []check{
 	{
 		name: "staging-test", run: []string{"staging-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
+	},
+	{
+		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
+		paths: append([]string{
+			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql",
+			"db/migrations/*_promotion.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		}, protectedPaths...),
 	},
 	{
 		name: "mirror-test", run: []string{"mirror-test"},
@@ -159,7 +166,7 @@ var checks = []check{
 }
 
 // services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{

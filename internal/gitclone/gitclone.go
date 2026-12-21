@@ -170,15 +170,18 @@ func (c *Clone) stream(ctx context.Context, env []string, stdin io.Reader, stdou
 }
 
 // limited keeps the start of what is written. left is below zero if something
-// is missing.
+// is missing. The buffer is not embedded: io.Copy would use its ReadFrom, which
+// knows no limit.
 type limited struct {
-	bytes.Buffer
+	kept bytes.Buffer
 	left int
 }
 
+func (l *limited) String() string { return l.kept.String() }
+
 func (l *limited) Write(data []byte) (int, error) {
 	if l.left >= 0 {
-		l.Buffer.Write(data[:min(len(data), l.left)])
+		l.kept.Write(data[:min(len(data), l.left)])
 		l.left -= len(data)
 	}
 	return len(data), nil

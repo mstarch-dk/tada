@@ -282,3 +282,61 @@ func TestLinks(t *testing.T) {
 		assert.Equal(t, ok, localLink("dir/a", target), target)
 	}
 }
+
+func TestReplace(t *testing.T) {
+	h, c := newHost(t), open(t)
+	base, err := c.Fetch(t.Context(), h.remote("main"), "refs/test/base")
+	require.NoError(t, err)
+	tree, err := c.Resolve(t.Context(), base+"^{tree}")
+	require.NoError(t, err)
+	other, err := c.Write(t.Context(), tree, "no history in common", "2026-01-02T12:00:00Z", "2026-01-02T12:00:00Z")
+	require.NoError(t, err)
+
+	branch := h.remote("tada/1")
+	require.NoError(t, c.Replace(t.Context(), branch, ""), "a branch that is not there")
+	for _, commit := range []string{base, other} {
+		require.NoError(t, c.Replace(t.Context(), branch, commit))
+		require.Equal(t, commit, h.git("", "rev-parse", "refs/heads/tada/1"))
+	}
+	require.NoError(t, c.Replace(t.Context(), branch, ""))
+	_, err = c.Fetch(t.Context(), branch, "refs/test/gone")
+	require.ErrorIs(t, err, ErrNoBranch)
+	require.Error(t, c.Replace(t.Context(), h.remote("--mirror"), base))
+	require.Error(t, c.Replace(t.Context(), branch, "main"))
+}
+
+// TestDiff shows that the author of a change cannot hide a part of it from the
+// person who decides.
+func TestDiff(t *testing.T) {
+	h, c := newHost(t), open(t)
+	base, err := c.Fetch(t.Context(), h.remote("main"), "refs/test/base")
+	require.NoError(t, err)
+	h.branch("change", h.commit(h.tree(
+		entry{modeFile, ".gitattributes", "*.go -diff linguist-generated\n*.md binary\n"},
+		entry{modeFile, "README.md", "hello\nhidden\n"},
+		entry{modeFile, "moved.go", "one\ntwo\nthree\n"},
+		entry{modeFile, "picture", "a\x00b"},
+	), base))
+	head, err := c.Fetch(t.Context(), h.remote("change"), "refs/test/head")
+	require.NoError(t, err)
+
+	diff, cut, err := c.Diff(t.Context(), base, head, 1<<20)
+	require.NoError(t, err)
+	require.False(t, cut)
+	for _, line := range []string{"+*.go -diff linguist-generated", "+hidden", "-two", "+two", "Binary files /dev/null and b/picture differ"} {
+		require.Contains(t, diff, line)
+	}
+	short, cut, err := c.Diff(t.Context(), base, head, 100)
+	require.NoError(t, err)
+	require.True(t, cut)
+	require.LessOrEqual(t, len(short), 100)
+
+	lines, err := c.CountLines(t.Context(), base, head)
+	require.NoError(t, err)
+	require.Equal(t, map[string]Lines{
+		".gitattributes": {Added: 2}, "README.md": {Added: 1}, "page.go": {Removed: 3}, "moved.go": {Added: 3}, "picture": {Binary: true},
+	}, lines)
+	none, err := c.CountLines(t.Context(), base, base)
+	require.NoError(t, err)
+	require.Empty(t, none)
+}

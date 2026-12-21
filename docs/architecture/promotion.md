@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. Its synchronisation with the product works in tests, and no service runs it yet (TASK-12.12 [Promotion to GitHub]). Everything else here is planned. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. `integrations` keeps staging in step with the product and opens the pull request for a change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. The merge queue, the CI on GitHub and the follow-up after the merge are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 
@@ -26,7 +26,6 @@ flowchart TB
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class scratch,staging store
   class pr,main external
-  class scratch,staging,pr,main planned
 ```
 
 A run's branch enters staging through the merge queue, where the gates run on the rebased tip. Only the tree that was tested is promoted. After a promotion, staging is reset to GitHub's `main`, the source of truth, and what is not promoted yet is replayed on top.
@@ -62,7 +61,6 @@ flowchart LR
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class old,reset,a,b,tip store
   class product,pr external
-  class pr planned
 ```
 
 - **Staging is the product's `main` plus the changes that wait, one commit for each.** tada calculates it again when the product moves, and publishes everything with one ordinary push: all of it or nothing.
@@ -79,39 +77,55 @@ flowchart LR
 sequenceDiagram
   autonumber
   participant F as forgejo
-  participant W as orchestrator-worker
+  participant I as integrations
   participant G as GitHub
   actor H as Person
 
-  W->>F: run gates
-  Note over F,W: results belong to this tree
-  H->>G: commit to main
-  G-->>W: webhook
-  W->>F: reset and replay
-  Note over F,W: tree changed, results are stale
-  W->>F: run gates again
-  Note over W: tested tree = tree to promote?
-  W->>G: open pull request
+  Note over F: gates passed for this tree
+  H->>I: approve this tree, in tada
+  I->>G: push a branch with this tree
+  I->>F: the same tree in staging?
+  I->>G: main and branch as expected?
+  I->>G: open pull request
   G->>G: run CI
-  H->>G: merge
-  G-->>W: webhook
-  W->>F: reset and replay the rest
+  alt nobody commits to main
+    H->>G: merge
+    I->>G: what became of it?
+    I->>F: replay the rest
+  else a person commits to main
+    I->>F: reset and replay
+    Note over F,I: another tree: the approval is worth nothing
+    I->>G: close pull request
+    Note over I,H: the work item goes to a person
+  end
 ```
 
-If the two trees differ at the comparison, nothing is promoted and the gates run again. The comparison asks both hosts at that moment, so it does not depend on how often tada looks at GitHub.
+If something differs at the comparison (steps 3 and 4), no pull request opens. The comparison asks both hosts at that moment, so it does not depend on how often tada looks at GitHub.
 
-The comparison cannot help when the person commits *after* the pull request was opened. Then GitHub must refuse the merge until the branch is up to date. [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md#result-of-the-prototype) has the setting.
+**The gates do not run again by themselves yet.** A change with a new tree leaves staging, and its work item goes to a person, who can start a new run.
 
-Webhooks come with the GitHub App in phase 3. Until then, tada asks GitHub at intervals.
+The comparison cannot help when the person commits *after* the pull request was opened. Then GitHub must refuse the merge until the branch is up to date. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
 
-All calls to GitHub and webhooks from it go through `integrations`, which is left out here. The plan calls the part that resets staging the *sync controller*. Drawing it inside `orchestrator-worker` is an assumption until TASK-12.12 decides, because only `integrations` may hold the credential for GitHub.
+Webhooks come in phase 3. Until then, tada asks GitHub once a minute.
+
+The plan calls the part that resets staging the *sync controller*. It is in `integrations`, because only this service may hold the credential for GitHub.
+
+## Who decides, and on what
+
+- **Only a person with the role approver,** with a login of the last hour. The decision belongs to one tree, which the person names.
+- `tada review` shows the effect in the words of the agent with an example of before and after, the difference, the gates and what they did not check, the cost, and the text of the pull request.
+- **Not possible to approve:** a tree for which not every gate passed, a run in which a script or a recording took the place of the model, and a change too large to show as a whole.
+- **A rejection needs a reason.** The change leaves staging and the work item goes to a person.
+- Before the approval, no branch of the change is on GitHub. Afterwards, one promotion at a time for each repository.
 
 ## What makes gate results stale
+
+This is the goal. Where it says "gates run again", a person starts a new run today.
 
 | Event | Effect |
 | --- | --- |
 | A commit to GitHub's `main` | Staging is reset and replayed; branches in progress are rebased; gates run again |
-| A person edits the promotion pull request | Stored as `human_edits`; gates run again |
+| A person edits the promotion pull request | Stored as `human_edits`; gates run again. Not built: only the rules on GitHub notice it |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
 | A conflict with a commit on GitHub's `main` | The change leaves staging and goes to a person |

@@ -15,7 +15,7 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit. Failed: the agent tries again with the results, at most 3 tries in all |
-| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging |
+| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
 | `End` | Ends the run and its credentials. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
 ## What to know

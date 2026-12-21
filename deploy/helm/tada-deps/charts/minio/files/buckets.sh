@@ -42,5 +42,7 @@ allow() {
 
 user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"
+# Only what an approver sees of a change (internal/promotion).
+user api "${API_SECRET_KEY:-}" "$(allow artifacts/changes GetObject)"
 # Without a right to delete, and to set a shorter time.
 user audit-copier "${AUDIT_COPIER_SECRET_KEY:-}" "$(allow audit-log PutObject GetObject GetObjectVersion), "'{"Effect": "Allow", "Action": ["s3:ListBucketVersions", "s3:GetBucketObjectLockConfiguration"], "Resource": ["arn:aws:s3:::audit-log"]}'

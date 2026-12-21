@@ -143,7 +143,7 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 | Tags | only the bot and the admin | not protected |
 | Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
 
-Nothing listens on the webhook addresses until the integrations service exists, so deliveries fail until then.
+Nothing listens on the webhook addresses, so deliveries fail: `integrations` asks both hosts every 5 seconds instead, and gets webhooks in phase 3.
 
 The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git ignores. If that file is lost, `make dev-seed` replaces them. The bot and the agent have no known password; use their tokens.
 

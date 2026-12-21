@@ -122,8 +122,11 @@ type Pull struct {
 	MergeCommit string     `json:"merge_commit_sha"`
 	Body        string     `json:"body"`
 	Head        struct {
-		Ref string `json:"ref"`
-		SHA string `json:"sha"`
+		Ref  string `json:"ref"`
+		SHA  string `json:"sha"`
+		Repo struct {
+			Name string `json:"full_name"`
+		} `json:"repo"`
 	} `json:"head"`
 	Base struct {
 		Ref string `json:"ref"`
@@ -147,7 +150,8 @@ func (g GitHub) FindPull(ctx context.Context, repository, branch string) (*Pull,
 		return nil, err
 	}
 	for _, pull := range pulls {
-		if pull.Head.Ref == branch {
+		// A fork can have a branch with the same name.
+		if pull.Head.Ref == branch && strings.EqualFold(pull.Head.Repo.Name, repository) {
 			// The list does not say whether it was merged.
 			full, err := g.Pull(ctx, repository, pull.Number)
 			return &full, err

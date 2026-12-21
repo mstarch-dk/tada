@@ -72,7 +72,7 @@ flowchart TB
   class gates,staging,promote service
   class reproduce,fix,review sandbox
   class ci,merged external
-  class reproduce,review,approve,promote,ci,merged planned
+  class reproduce,review,ci planned
 ```
 
 Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
@@ -91,7 +91,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 
 **If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
 
-**Not decided yet:** where a rejected approval goes. Sending it to a person is an assumption (TASK-12.12 [Promotion to GitHub]).
+**A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
 ## Gates of phase 1
 
@@ -133,7 +133,6 @@ flowchart LR
   class files,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
-  class approve planned
 ```
 
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
