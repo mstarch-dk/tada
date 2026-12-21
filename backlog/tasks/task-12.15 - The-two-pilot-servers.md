@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:22:00Z'
+updated_date: '2026-12-21T17:47:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -141,4 +141,6 @@ Shown on the real servers:
 Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches]. api now needs object storage: own user with read access to artifacts/changes, own network, new secret minio/api, which the installation gets at its next update. integrations is left out on the pilot until there is a GitHub App. Still open here: update by the written procedure, alerts for a stopped service and a full disk on the real servers, changing each secret.
 
 2026-12-21, later: tada-sandbox was replaced too, by a CX43 (the owner chose it; 43 euros a month less). It had no data. Set-up and image took 156 s, the proof passed again (36 checks), no alert but the heartbeat. The market-radar trial was on the CPX42 and was not repeated, so its time on the CX43 is not known. Both servers cost about 25.50 euros a month now, without VAT and backup storage.
+
+2026-12-21, first update by docs/runbooks/update-pilot.md, after PR 50 was merged: 813a542 to 626cbb2, 10 minutes. Backup, Debian on both servers with a restart each, tada with migrations 9 and 10, internet access of tada-sandbox closed again, proof passed (36 checks), data as before, no alert but the heartbeat. Following it to the letter showed a gap: the new secret has to be brought with pilot secrets before deploy. deploy stopped with the message it should, the old version ran on, and pilot secrets finished the update. The runbook is corrected. Still open: alerts for a stopped service and a full disk on the real servers, and changing each secret.
 <!-- SECTION:NOTES:END -->
