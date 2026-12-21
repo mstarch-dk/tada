@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -14,9 +15,11 @@ import (
 
 const usage = `usage: affected <command>, from the root of the repository
 
-  plan       show which slow checks the branch needs, and why
-  run        run them, and record those that pass
-  full       run both complete end-to-end suites, and record that`
+  plan       show which slow checks the branch needs or would profit from, and why
+  run        run the required ones, and record those that pass
+  full       run both complete end-to-end suites, and record that
+
+WITH="name,..." runs those checks too, and WITH=all every recommended one.`
 
 const fullRun = "full"
 
@@ -30,28 +33,32 @@ func main() {
 func command(name string) error {
 	r := repository{"."}
 	switch name {
-	case "plan":
-		_, err := show(r)
-		return errors.Join(err, remind(r))
-	case "run":
-		steps, err := show(r)
+	case "plan", "run":
+		s, err := newSelector(r.dir)
 		if err != nil {
 			return err
 		}
-		err = run(r, steps)
-		return errors.Join(err, remind(r))
+		steps, err := show(r, s)
+		if err != nil {
+			return err
+		}
+		chosen, err := due(steps, os.Getenv("WITH"))
+		if err != nil {
+			return err
+		}
+		if name == "run" {
+			err = run(r, chosen)
+		}
+		recommend(steps, chosen)
+		return errors.Join(err, remind(r, s))
 	case "full":
 		return full(r)
 	}
 	return errors.New(usage)
 }
 
-// show prints the plan and returns the checks that must run.
-func show(r repository) ([]step, error) {
-	s, err := newSelector(r.dir)
-	if err != nil {
-		return nil, err
-	}
+// show prints the plan and returns it.
+func show(r repository, s selector) ([]step, error) {
 	own, err := r.own()
 	if err != nil {
 		return nil, err
@@ -69,28 +76,54 @@ func show(r repository) ([]step, error) {
 	if err := errors.Join(err, failed); err != nil {
 		return nil, err
 	}
-	var due []step
 	fmt.Printf("%d files changed on this branch. The slow checks:\n", len(own.files))
 	for _, one := range steps {
 		switch {
-		case one.reason == "":
+		case one.level == unaffected:
 			fmt.Printf("  skip  %-28s not affected\n", one.name)
 		case one.passed != "":
 			fmt.Printf("  skip  %-28s passed on %.7s, and nothing for it changed since\n", one.name, one.passed)
+		case one.level == recommended:
+			fmt.Printf("  MAYBE %-28s recommended because of %s\n", one.name, one.file)
 		default:
-			fmt.Printf("  RUN   %-28s because of %s\n", one.name, one.reason)
+			fmt.Printf("  RUN   %-28s because of %s\n", one.name, one.file)
 			if one.also != "" {
 				fmt.Printf("        %-28s by hand too, before the pull request: %s\n", "", one.also)
 			}
-			due = append(due, one)
 		}
 	}
-	return due, nil
+	return steps, nil
+}
+
+// recommend names the recommended checks that do not run, and how to run them.
+func recommend(steps, chosen []step) {
+	var left []string
+	for _, one := range steps {
+		if one.level == recommended && one.passed == "" && !slices.ContainsFunc(chosen, func(c step) bool { return c.name == one.name }) {
+			left = append(left, strings.ReplaceAll(one.name, " ", "-"))
+		}
+	}
+	if len(left) == 0 {
+		return
+	}
+	fmt.Printf("\nRECOMMENDED, not run: %s.\n"+
+		"Decide from the meaning and risk of the change whether they are needed. To run them:\n"+
+		"  make check WITH=%s\n"+
+		"Say in the pull request which ran, which you skipped, and why.\n",
+		strings.Join(left, ", "), strings.Join(left, ","))
 }
 
 // newSelector asks Go what the packages in the rules import.
 func newSelector(dir string) (selector, error) {
-	s := selector{checks: checks, imports: map[string][]string{}}
+	s := selector{checks: checks, imports: map[string][]string{}, reaches: map[string]map[string]bool{}}
+	content, err := os.ReadFile(filepath.Join(dir, makefile))
+	if err != nil {
+		return s, err
+	}
+	graph := makeGraph(string(content))
+	for _, c := range checks {
+		s.reaches[c.name] = reach(graph, append([]string{c.run[0]}, c.makes...)...)
+	}
 	for _, c := range checks {
 		if len(c.packages) == 0 {
 			continue
@@ -227,8 +260,8 @@ func full(r repository) error {
 	return recordIfSame(r, names, commit, clean)
 }
 
-func remind(r repository) error {
-	text, err := r.reminder(time.Now())
+func remind(r repository, s selector) error {
+	text, err := r.reminder(time.Now(), s)
 	if text != "" {
 		fmt.Println("\n" + text)
 	}

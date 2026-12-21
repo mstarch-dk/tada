@@ -21,15 +21,16 @@ CI runs only the secret scan and the unit tests. Merge `main`, commit, and run t
 make check
 ```
 
-- It runs the quick checks, then only the slow ones that the branch affects. `make check-plan` shows which and why, without running them. Run it in the background: it can take several minutes.
-- All of them must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
-- Do not run other slow suites to be safe, and do not repeat one that `make check` skips. If you think that a rule is missing, say so and change [dev/affected/rules.go](dev/affected/rules.go) in the same pull request. While you work, run the single test that you need.
+- It runs the quick checks and the slow ones that the branch requires: those whose own code changed (RUN). Shared files such as `go.mod`, `deploy/Dockerfile`, `images/` or a variable of the `Makefile` only recommend a suite (MAYBE). `make check-plan` shows both and why, without running them. Run it in the background: it can take several minutes.
+- Decide on each recommended suite from the meaning and risk of the change: does it change what the suite tests, or only touch a shared file next to it? Run the ones you need with `make check WITH=dev-e2e,pilot-test`, or `WITH=all`. A required suite is never skipped, and the security boundaries in `pinned` of the rules are always required.
+- All the suites that ran must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
+- Do not run other slow suites to be safe, and do not repeat one that `make check` skips as passed. If you think that a rule is missing, say so and change [dev/affected/rules.go](dev/affected/rules.go) in the same pull request. While you work, run the single test that you need.
 - When only `docs/`, `backlog/`, `plans/` or Markdown files changed, `make check` has no slow checks and takes seconds.
 - When you add a file, a service or a slow test, the unit tests of `dev/affected` fail until it has a rule.
 - When a dependency changed (an image, a Go module or a tool), [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
-- `make check` can end with a REMINDER of the full run. Pass it on to the user in your last message. Never start `make e2e-full` yourself: the user decides when.
+- `make check` can end with a REMINDER of the full run, with the merges that skipped recommended suites since the last one. Pass it on to the user in your last message. Never start `make e2e-full` yourself: the user decides when.
 - Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Do not ask other sessions whether the stack is free.
-- Say in the pull request description which checks ran, which were skipped, the results and the commit.
+- Say in the pull request description which checks ran, which recommended ones you skipped and why, the results and the commit.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
 
 ## Architecture diagrams

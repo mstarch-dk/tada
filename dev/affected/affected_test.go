@@ -23,16 +23,22 @@ func rules(t *testing.T) selector {
 	return s
 }
 
-// selected returns the names of the checks that the files affect.
-func selected(s selector, files ...string) []string {
+// selected returns the names of the checks that a change requires, with those
+// that it recommends after a question mark.
+func selected(s selector, changed changes) []string {
 	var names []string
 	for _, c := range s.checks {
-		if s.reason(c, changes{files: files}) != "" {
+		switch s.reason(c, changed).level {
+		case required:
 			names = append(names, c.name)
+		case recommended:
+			names = append(names, c.name+"?")
 		}
 	}
 	return names
 }
+
+func files(names ...string) changes { return changes{files: names} }
 
 func tracked(t *testing.T) []string {
 	t.Helper()
@@ -55,9 +61,9 @@ func TestEveryFileHasARule(t *testing.T) {
 // TestNoRuleIsOld fails for a pattern that names nothing any more, because it
 // would silently stop to select its check.
 func TestNoRuleIsOld(t *testing.T) {
-	patterns := slices.Clone(quick)
+	patterns := slices.Concat(quick, pinned)
 	for _, c := range checks {
-		patterns = append(patterns, c.paths...)
+		patterns = slices.Concat(patterns, c.paths, c.broad)
 	}
 	files := tracked(t)
 	for _, pattern := range patterns {
@@ -105,32 +111,98 @@ func TestEveryServiceCounts(t *testing.T) {
 func TestSelection(t *testing.T) {
 	s := rules(t)
 	for _, test := range []struct {
-		files, want []string
+		changed changes
+		want    []string
 	}{
-		{[]string{"README.md", "docs/dev-setup.md", "backlog/config.yml"}, nil},
-		{[]string{"internal/modelgateway/gateway.go"}, []string{"gateway-test", "dev-e2e", "agentrun-test"}},
-		{[]string{"internal/hello/workflow.go"}, []string{"dev-e2e"}},
-		{[]string{"internal/hello/hello_test.go"}, nil},
-		{[]string{"docs/runbooks/repair-staging.md"}, []string{"staging-test"}}, // it runs these commands
-		{[]string{"internal/gen/db/models.go"}, []string{"dev-e2e"}},
-		{[]string{"internal/auth/dev.go"}, []string{"auth-test", "dev-e2e"}},
-		{[]string{"dev/e2e/login_test.go"}, []string{"dev-e2e"}},
-		{[]string{"cmd/api/main.go"}, []string{"dev-e2e", "kind-e2e"}},
-		{[]string{"deploy/helm/tada/values.yaml"}, []string{"kind-e2e"}},
-		{[]string{"definitions/protected-paths/common.txt"}, []string{
+		{files("README.md", "docs/dev-setup.md", "backlog/config.yml"), nil},
+		{files("internal/modelgateway/gateway.go"), []string{"gateway-test", "dev-e2e", "agentrun-test"}},
+		{files("internal/hello/workflow.go"), []string{"dev-e2e"}},
+		{files("internal/hello/hello_test.go"), nil},
+		{files("docs/runbooks/repair-staging.md"), []string{"staging-test"}}, // it runs these commands
+		{files("internal/gen/db/models.go"), []string{"dev-e2e"}},
+		{files("internal/auth/dev.go"), []string{"auth-test", "dev-e2e"}},
+		{files("dev/e2e/login_test.go"), []string{"dev-e2e"}},
+		{files("cmd/api/main.go"), []string{"dev-e2e", "kind-e2e"}},
+		{files("deploy/helm/tada/values.yaml"), []string{"kind-e2e"}},
+		{files("definitions/protected-paths/common.txt"), []string{
 			"dev-e2e", "protected paths on compose", "protected paths on kind", "staging-test", "promotion-test", "protection-test", "credentials-test", "gates-test",
 		}},
-		{[]string{"something/new.conf"}, []string{"dev-e2e", "protected paths on compose", "kind-e2e", "protected paths on kind"}},
+		{files("something/new.conf"), []string{"dev-e2e", "protected paths on compose", "kind-e2e", "protected paths on kind"}},
+		// Broad files only recommend.
+		{files("deploy/Dockerfile"), []string{"dev-e2e?", "kind-e2e?", "pilot-test?"}},
+		{files("go.mod"), []string{"dev-e2e?", "scan"}},
+		{files("images/agent/Dockerfile"), []string{"agentrun-test", "gates-test?", "environment-test"}},
+		{files("db/migrations/00099_something.sql"), []string{"migrations-test", "dev-e2e?", "kind-e2e?"}},
+		// A direct file wins over a broad one.
+		{files("deploy/Dockerfile", "dev/e2e/run.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test?"}},
+		// Pinned files are required in broad too.
+		{files("db/migrations/00004_database_roles.sql"), []string{"migrations-test", "audit-test", "dev-e2e", "kind-e2e"}},
+		// The Makefile counts by target.
+		{changes{files: []string{makefile}, targets: []string{"backlog-map"}}, nil},
+		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
+		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
+			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "dev-e2e", "protected paths on compose",
+			"staging-test", "promotion-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test",
+		}},
+		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
+		// kind-e2e calls dev/kind/snapshots.sh itself, not the target.
+		{changes{files: []string{makefile}, targets: []string{"kind-snapshots"}}, nil},
+		{changes{files: []string{makefile}, targets: []string{makeVariables}}, []string{"dev-e2e?", "kind-e2e?"}},
 	} {
-		require.Equal(t, test.want, selected(s, test.files...), test.files)
+		require.Equal(t, test.want, selected(s, test.changed), test.changed)
 	}
+}
+
+func TestMakefileTargets(t *testing.T) {
+	const before = "# a comment\nGO ?= go\n.PHONY: a b \\\n\tc\n\na: b ## A\n\t@echo a\n\nb:\n\t$(MAKE) c\nc d:\n\t@true\n"
+	require.Equal(t, [][]string{
+		nil, {makeVariables}, nil, nil, nil, {"a"}, {"a"}, nil, {"b"}, {"b"}, {"c", "d"}, {"c", "d"},
+	}, makeLines(before))
+	graph := makeGraph(before)
+	require.Equal(t, map[string][]string{"a": {"b"}, "b": {"c"}}, graph)
+	require.Equal(t, map[string]bool{"a": true, "b": true, "c": true}, reach(graph, "a"))
+
+	diff := func(hunks ...string) string {
+		return "diff --git a/Makefile b/Makefile\n--- a/Makefile\n+++ b/Makefile\n" + strings.Join(hunks, "\n") + "\n"
+	}
+	require.Empty(t, makeTargets(diff("@@ -1 +1 @@", "@@ -3,2 +3,2 @@"), before, before), "a comment and .PHONY")
+	require.Equal(t, []string{"a"}, makeTargets(diff("@@ -7 +7 @@"), before, before))
+	require.Equal(t, []string{"c", "d", makeVariables}, makeTargets(diff("@@ -2 +2 @@", "@@ -12 +12 @@"), before, before))
+	after := strings.Replace(before, "\t@echo a\n", "", 1)
+	require.Equal(t, []string{"a"}, makeTargets(diff("@@ -7 +6,0 @@"), before, after), "a deleted line")
+	require.Empty(t, makeTargets("diff --git a/x.mk b/x.mk\n@@ -1 +1 @@\n", before, before), "another file")
+}
+
+func TestWith(t *testing.T) {
+	steps := []step{
+		{check: check{name: "a"}, cause: cause{"x", required}},
+		{check: check{name: "b c"}, cause: cause{"x", recommended}},
+		{check: check{name: "d"}, cause: cause{"x", recommended}},
+		{check: check{name: "e"}},
+		{check: check{name: "f"}, cause: cause{"x", required}, passed: "abc"},
+	}
+	names := func(with string) (found []string) {
+		t.Helper()
+		chosen, err := due(steps, with)
+		require.NoError(t, err)
+		for _, one := range chosen {
+			found = append(found, one.name)
+		}
+		return found
+	}
+	require.Equal(t, []string{"a"}, names(""))
+	require.Equal(t, []string{"a", "b c"}, names("b-c"))
+	require.Equal(t, []string{"a", "b c", "d"}, names("all"))
+	require.Equal(t, []string{"a", "d", "e"}, names("d, e"))
+	_, err := due(steps, "g")
+	require.ErrorContains(t, err, "no check is called g")
 }
 
 func TestNewImageSelectsItsChecks(t *testing.T) {
 	const file = "dev/mirror/some.yaml" // only for mirror-test
 	chosen := func(diff string) (names []string) {
 		for _, c := range checks {
-			if (selector{checks: checks}).reason(c, changes{files: []string{file}, images: images(diff)}) != "" {
+			if (selector{checks: checks}).reason(c, changes{files: []string{file}, images: images(diff)}).level != unaffected {
 				names = append(names, c.name)
 			}
 		}
@@ -220,7 +292,7 @@ func (w world) due() (names []string) {
 		}, w.since)
 	require.NoError(w.t, err)
 	for _, one := range steps {
-		if one.reason != "" && one.passed == "" {
+		if one.level != unaffected && one.passed == "" {
 			names = append(names, one.name)
 		}
 	}
@@ -293,7 +365,7 @@ func TestReminder(t *testing.T) {
 	now := time.Now()
 	remind := func(at time.Time) string {
 		t.Helper()
-		text, err := w.reminder(at)
+		text, err := w.reminder(at, selector{})
 		require.NoError(t, err)
 		return text
 	}
@@ -368,4 +440,87 @@ func TestFullRun(t *testing.T) {
 		require.Equal(t, 1, count(name), name)
 	}
 	require.Zero(t, count("scan"), "a full run does not scan")
+}
+
+// TestBroadChangeAfterARunIsRecommended: a run counts as far as the files that
+// changed since then only recommend the check.
+func TestBroadChangeAfterARunIsRecommended(t *testing.T) {
+	w := newWorld(t)
+	s := selector{checks: []check{{name: "a", paths: []string{"a/"}, broad: []string{"shared/"}}}}
+	level := func() level {
+		t.Helper()
+		own, err := w.own()
+		require.NoError(t, err)
+		steps, err := s.plan(own, func(string) []string {
+			runs, err := w.records("a", "HEAD")
+			require.NoError(t, err)
+			var commits []string
+			for _, run := range runs {
+				commits = append(commits, run.commit)
+			}
+			return commits
+		}, w.since)
+		require.NoError(t, err)
+		if steps[0].passed != "" {
+			return unaffected
+		}
+		return steps[0].level
+	}
+	require.NoError(t, w.record("a", w.commit("a/1"), time.Now()))
+	require.Equal(t, unaffected, level())
+	w.commit("shared/1")
+	require.Equal(t, recommended, level())
+	w.commit("a/2")
+	require.Equal(t, required, level())
+}
+
+func TestMakefileChangesCountByTarget(t *testing.T) {
+	w := newWorld(t)
+	write := func(content string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(w.dir, makefile), []byte(content), 0o644))
+	}
+	w.do("checkout", "--quiet", "main")
+	write("A = 1\n\na:\n\t@echo a\n\nb:\n\t@echo b\n")
+	w.do("add", makefile)
+	w.do("commit", "--quiet", "--message", "makefile")
+	w.main()
+	w.do("checkout", "--quiet", "branch")
+	w.do("merge", "--quiet", "--no-edit", "main")
+	write("A = 1\n\na:\n\t@echo a\n\nb:\n\t@echo changed\n")
+	own, err := w.own()
+	require.NoError(t, err)
+	require.Equal(t, []string{"b"}, own.targets)
+	w.do("commit", "--quiet", "--all", "--message", "b")
+	write("A = 2\n\na:\n\t@echo a\n\nb:\n\t@echo changed\n")
+	w.do("commit", "--quiet", "--all", "--message", "A")
+	between, err := w.diff("main", "HEAD")
+	require.NoError(t, err)
+	require.Equal(t, []string{"b", makeVariables}, between.targets)
+}
+
+func TestReminderNamesSkippedChecks(t *testing.T) {
+	w := newWorld(t)
+	s := selector{checks: []check{{name: "a", paths: []string{"a/"}, broad: []string{"shared/"}}}}
+	now := time.Now()
+	require.NoError(t, w.record(fullRun, w.do("rev-parse", "origin/main"), now))
+	remind := func() string {
+		t.Helper()
+		text, err := w.reminder(now.Add(25*time.Hour), s)
+		require.NoError(t, err)
+		return text
+	}
+	// A branch that ran the recommended check, merged as one commit.
+	w.commit("shared/1")
+	require.NoError(t, w.record("a", w.do("rev-parse", "HEAD"), now.Add(-time.Hour)))
+	w.mergeMain("shared/1")
+	require.NotContains(t, remind(), "skipped")
+	// One that did not.
+	w.mergeMain("shared/2")
+	merged := w.do("rev-parse", "--short=7", "main")
+	require.Contains(t, remind(), "These merges skipped recommended checks")
+	require.Contains(t, remind(), merged+" test: a")
+	// One that only required checks: they ran.
+	w.mergeMain("a/1")
+	require.Equal(t, 1, strings.Count(remind(), ": a\n"))
 }
