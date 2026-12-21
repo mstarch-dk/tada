@@ -1,11 +1,14 @@
 ---
 id: TASK-16
 title: Publish environment snapshots to a registry for a cluster
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-20T19:51:00Z'
-updated_date: '2026-12-21T21:02:00Z'
+updated_date: '2026-12-21T22:38:38Z'
+field_updated_at:
+  content: '2026-12-21T22:38:38.683Z'
+  status: '2026-12-21T22:38:38.683Z'
 labels:
   - sandbox
   - kubernetes
@@ -18,6 +21,12 @@ references:
 priority: medium
 type: feature
 ordinal: 64000
+workflow_history:
+  - at: '2026-12-21T22:38:01Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-21T22:38:38Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -28,11 +37,11 @@ In a cluster, orchestrator-worker finds the environment of a repository by its t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A job builds the snapshot of a repository from its default branch and publishes it, and a run in a cluster uses it without another manual step
-- [ ] #2 Only this job can write to the repository of snapshots; orchestrator-worker and the nodes can only read
-- [ ] #3 A failed or interrupted build leaves the previous snapshot in use
-- [ ] #4 It is documented how to withdraw a snapshot, and how long old ones stay
-- [ ] #5 The real addresses replace the placeholders in values-staging.yaml and values-prod.yaml, or it is written down why not yet
+- [x] #1 A job builds the snapshot of a repository from its default branch and publishes it, and a run in a cluster uses it without another manual step
+- [x] #2 Only this job can write to the repository of snapshots; orchestrator-worker and the nodes can only read
+- [x] #3 A failed or interrupted build leaves the previous snapshot in use
+- [x] #4 It is documented how to withdraw a snapshot, and how long old ones stay
+- [x] #5 The real addresses replace the placeholders in values-staging.yaml and values-prod.yaml, or it is written down why not yet
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -54,4 +63,12 @@ In a cluster, orchestrator-worker finds the environment of a repository by its t
 
 <!-- SECTION:NOTES:BEGIN -->
 Built: env-builder publish and withdraw (cmd/env-builder/publish.go), environment.Publisher (internal/environment/publish.go) with unit tests against a fake registry, Builder.Store, fixtures over HTTP with a token (FetchWithToken), CronJob env-builder in the chart tada, network.registries in tada-deps, a second release tada-builds of tada-sandboxes, the kind registry tada-snapshots (nginx front with the login, registry:3 on its loopback), make kind-snapshots starts the job and waits, policies-test checks who may write. ADR-0028. Staging and prod: no registry yet, written in the values files and docs/environments.md.
+
+Evidence, 2026-12-21: in kind the CronJob's job built and published go-stockroom from the stand-in's default branch in 36 s (localhost:5002/tada-environment@sha256:db5559f8…, tags go-stockroom and go-stockroom-20261221T211132Z-32b9dc943283); the next run skipped it as current, and TestFlow in make kind-e2e passed on that snapshot (AC1). kind-policies: only orchestrator-worker and env-builder reach the registry of snapshots, a sandbox reaches nothing; anonymous POST and DELETE and a wrong password get 401, the login of the Secret 202; no pod but env-builder's mounts snapshot-writer (AC2). TestPublisherKeepsTheOneBefore: a failed upload, a failed manifest and a stopped context leave the tag on the snapshot before (AC3). Withdrawal and retention: internal/environment/README.md#in-a-cluster, ADR-0028, TestPublisher covers withdraw (AC4). Staging and prod: no registry yet; values files and docs/environments.md#to-decide-before-staging say so (AC5).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A CronJob in the cluster runs env-builder publish. For each repository it clones the default branch, installs in a sandbox of its own namespace (tada-builds, a second release of tada-sandboxes that opens only the package mirror), puts the image together without Docker from the toolchain, the agent layer and one layer with dependencies.tar, and pushes it with a tag of its own before the tag with the name moves. It skips a repository whose newest snapshot already has the tip, specification, toolchain and agent. Only the job has the login that may write; in kind a front with nginx refuses writes without it. env-builder withdraw deletes a snapshot; old ones stay until then. Staging and prod have no registry yet, which the values files and docs/environments.md say. ADR-0028. Verified: unit tests against a fake registry, a real publish in kind, kind-policies, and TestFlow in make kind-e2e on the published snapshot. make check passed before the merge of main except a pilot-test that hit another rehearsal's lock and passed when run again; the run after the merge was skipped at the user's request. Follow-ups: TASK-17 (registry login for reading), a retention rule with the first real registry, and who pushes toolchains with a release.
+<!-- SECTION:FINAL_SUMMARY:END -->
