@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T11:49:00Z'
+updated_date: '2026-12-21T12:52:00Z'
 labels:
   - phase-1
   - promotion
@@ -35,13 +35,13 @@ This is the step with an effect outside tada: after it, code is in the product. 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 It is decided and recorded which GitHub credential phase 1 uses and what it can do; it is limited to market-radar, and tests show that it cannot merge, change a workflow or change the rules
-- [ ] #2 Only a person with the role approver can approve, and the approval belongs to one tree hash
-- [ ] #3 Changing the tree after the approval, also at the last moment, stops the promotion
-- [ ] #4 The approver sees the diff, the gate results, the cost, what was not checked, and the effect in plain words with an example of before and after
-- [ ] #5 A rejection stores its reason, and the work item goes to a person
+- [x] #2 Only a person with the role approver can approve, and the approval belongs to one tree hash
+- [x] #3 Changing the tree after the approval, also at the last moment, stops the promotion
+- [x] #4 The approver sees the diff, the gate results, the cost, what was not checked, and the effect in plain words with an example of before and after
+- [x] #5 A rejection stores its reason, and the work item goes to a person
 - [ ] #6 The pull request opens on the stand-in for GitHub in the tests and on a test repository at GitHub
-- [ ] #7 No branch of a private repository reaches GitHub before the approval
-- [ ] #8 Only integrations holds the credential
+- [x] #7 No branch of a private repository reaches GitHub before the approval
+- [x] #8 Only integrations holds the credential
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,4 +64,25 @@ This is the step with an effect outside tada: after it, code is in the product. 
 
 <!-- SECTION:NOTES:BEGIN -->
 From TASK-12.4: refuse to promote a run that has model_calls with the provider fake or replay, or no model calls. Only a check here stops it.
+
+Built and tested against the stand-in for GitHub only. Nothing has been made or tried at GitHub.
+
+Open:
+- #1: ADR-0025 proposes a small private GitHub App, and the owner decides. make github-contract-test checks what the app cannot do; it has not run, because it needs the app and a test repository (docs/runbooks/github-app.md).
+- #6: the pull request opens on the stand-in (make promotion-test). The test repository at GitHub is missing.
+
+Evidence:
+- #2: make promotion-test, and TestFlow in the end-to-end tests, where an operator is refused.
+- #3: TestChangedAfterApproval changes staging, the product and the branch at each step; TestOtherPull has pull requests that a person opened or changed.
+- #4: TestFlow and cmd/tada, tada review. A change that cannot be shown in full cannot be approved.
+- #5: TestReject and TestFlow.
+- #7: make promotion-test, on the stand-in: the product has no branch of tada before the approval.
+- #8: make helm-lint finds the key only in integrations.
+
+Limits:
+- When the product moves, the gates do not run again automatically; the work item goes to a person.
+- tada does not notice a push by a person to an open pull request.
+- After a rebase merge of several commits only the last one is recorded; see TASK-11 [Record merges and reverts].
+- integrations does not know the pauses of TASK-12.14 [Limits and stop switches] yet.
+- market-radar is public, so a promotion publishes the change.
 <!-- SECTION:NOTES:END -->
