@@ -5,7 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T19:00:00Z'
+updated_date: '2026-12-21T22:24:44Z'
+field_updated_at:
+  content: '2026-12-21T22:24:44.149Z'
 labels:
   - phase-1
   - infrastructure
@@ -22,6 +24,9 @@ parent_task_id: TASK-12
 priority: high
 type: feature
 ordinal: 56000
+workflow_history:
+  - at: '2026-12-21T22:24:44Z'
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -34,7 +39,7 @@ A real repository may only run on the servers of ADR-0005, where sandboxes and c
 <!-- AC:BEGIN -->
 - [x] #1 It is decided and recorded how the platform server runs tada's services
 - [x] #2 Both servers, the private network and both firewalls are created from Terraform, and no secret is in its files or in user data
-- [ ] #3 The proof of ADR-0005 passes on the servers themselves, also with the firewall of the sandbox server switched off, and the provider refuses real repositories until it has
+- [x] #3 The proof of ADR-0005 passes on the servers themselves, also with the firewall of the sandbox server switched off, and the provider refuses real repositories until it has
 - [x] #4 Nothing is reachable from the internet; people use a VPN
 - [ ] #5 Secrets are kept with SOPS, and changing each of them is described and was tried
 - [x] #6 A backup of Postgres and Forgejo was restored on an empty server, and the time is recorded
@@ -170,4 +175,6 @@ Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) 
 2026-12-21: the owner tested the login through GitHub after the change of Dex's client secret.
 
 2026-12-21, step 7 of the plan is built, asked for by the owner; nothing on the servers was changed. docker-proxy refuses networks and containers of sandboxes until the record of pilot proof fits the server: it passed, and the kernel, firewall.nft, daemon.json and images.env are the same. pilot setup, pilot deploy, the start of a proof and an open way to the internet delete the record. Only the look at the kernel with tada's own image may start before. The worker asks at the start of a run, and gives it to a person at once with what to do; the same when the server changes during a run. Known gaps, in the runbook: changes by hand on the platform server and in the Cloud Firewall, and env-builder, which the operator starts with the whole Docker. Next, step 8, with the owner's yes for each action: update both servers after the merge, show a refused sandbox on the real server before the proof, run the proof, then tick criterion 3. The record on the server now has no kernel in it, and deploy deletes it anyway.
+
+2026-12-21, step 8 of the plan, with the owner's yes: both servers updated by docs/runbooks/update-pilot.md from 626cbb2 to db1fb7b, in about 15 minutes. Fresh backup (27 s), sandbox_maintenance on, Debian had nothing to upgrade but both servers restarted, no new secret needed, deploy in 2 minutes with all 16 services healthy. On the real sandbox server, before the proof, docker-proxy refused the sandbox network as the worker creates it, and the question at the start of a run, both with: this server has not passed the proof since its last change: there is no record of it; run pilot proof. sandbox_maintenance off, Terraform without difference, pilot proof passed (4 min 50 s, no failure); the record now has the kernel. Afterwards the same network could be created and was removed again. No alert but the heartbeat. Criterion 3 is met. The copy of the audit log is now written in the mode compliance for 365 days (ADR-0027): from now on nobody can delete those objects in MinIO before then. Open: criterion 5, the secrets that GitHub, Mistral, the backup storage, the mail provider and the heartbeat service give out (plan step 9).
 <!-- SECTION:NOTES:END -->
