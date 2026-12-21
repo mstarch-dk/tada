@@ -112,8 +112,8 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/run_controls.sql",
-			"db/migrations/*_promotion.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/run_controls.sql",
+			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{
@@ -202,9 +202,9 @@ var protectedPaths = []string{
 // nothing that runs uses them.
 var quick = []string{
 	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
-	".github/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
+	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
-	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
+	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
 	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
 }

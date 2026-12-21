@@ -91,6 +91,8 @@ Put the same password in `secrets.sops.yaml`, bring it to the server, and remove
 
 ## Keys that the servers made themselves
 
+**After `pilot setup`, run `pilot proof`.** Until it has passed, no sandbox starts.
+
 | Key | How to change it |
 | --- | --- |
 | Of the server, for the secrets: `/etc/tada/age.key` | Delete it, `pilot setup`, `pilot secrets`. **If it was stolen, change every secret too:** whoever has it and an old copy of the file can read them |
@@ -99,7 +101,7 @@ Put the same password in `secrets.sops.yaml`, bring it to the server, and remove
 
 ## Yours
 
-- **The key of a device for the VPN:** change its block in `vpn-peers.conf`, then `pilot setup`. Removing the block locks the device out at once.
+- **The key of a device for the VPN:** change its block in `vpn-peers.conf`, then `pilot setup` and `pilot proof`. Removing the block locks the device out at once. `setup` stops if the sandbox server does not answer; then this locks a device out until the next set-up: `pilot ssh platform wg set wg0 peer <public key> remove`.
 - **Your SSH key:** put the new one in `/root/.ssh/authorized_keys` of both servers, try it, remove the old one there and in `terraform.tfvars`. Terraform does not change running servers for this.
 - **`operator.age.key`:** make a new one, put its public half in `.sops.yaml` and run `sops updatekeys` for both files. Then change every secret if the old one was stolen.
 - **`HCLOUD_TOKEN`:** make a new one in the Console, `pilot edit operator`, delete the old one.

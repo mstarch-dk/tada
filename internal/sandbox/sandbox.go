@@ -32,11 +32,18 @@ var (
 	ErrNotFound = errors.New("there is no such sandbox")
 	// ErrStopped means that the sandbox has ended and lost its files.
 	ErrStopped = errors.New("the sandbox has stopped")
+	// ErrUnproven means that the server must first pass the proof of ADR-0005.
+	// Trying again does not help until a person has run it.
+	ErrUnproven = errors.New("the sandbox server has not passed the proof since its last change")
 )
 
 // Provider creates and removes sandboxes. Its methods can be called at the
 // same time, also from several processes.
 type Provider interface {
+	// Ready fails with ErrUnproven where Create would. A run asks before it
+	// begins; Create can still fail later, when the server has changed.
+	Ready(ctx context.Context) error
+
 	// Create makes a new sandbox and starts its command. The id is chosen by
 	// the caller, so that a second call for the same run fails with ErrExists
 	// instead of making a second sandbox. After any other error, nothing is

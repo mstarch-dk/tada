@@ -1,0 +1,2508 @@
+{
+  "schemaVersion": 2,
+  "kind": "task-list",
+  "tasks": [
+    {
+      "id": "TASK-1",
+      "title": "Phase 0: Foundations & decisions (epic)",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-0",
+        "epic"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "plans/03-adversarial-review.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 1000,
+      "createdAt": "2026-12-17T20:31:00Z",
+      "updatedAt": "2026-12-19T21:32:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.1",
+      "title": "Initialise git repo and monorepo skeleton",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "repo"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [],
+      "references": [
+        "plans/01-platform-plan.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 2000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T07:23:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.2",
+      "title": "Create ADR scaffold, template and index",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "docs"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.1"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 3000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T07:57:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.3",
+      "title": "Set up codegen and migration toolchain (buf, sqlc, goose or atlas)",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "repo",
+        "tooling"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-1.1",
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 4000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T08:10:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.4",
+      "title": "CI pipeline: lint, unit tests, codegen drift and secret scan",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "ci"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.1",
+        "TASK-1.3"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 5000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T20:40:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.5",
+      "title": "Preflight: make doctor",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "dx"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.1"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 6000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T08:29:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.6",
+      "title": "Fixture repositories with seeded scenarios",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "testing"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-1.1"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 7000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T09:08:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.7",
+      "title": "Compose core profile and make targets",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "compose"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-1.1",
+        "TASK-1.5"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 8000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T08:45:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.8",
+      "title": "Seed script: Forgejo bootstrap and fixture loading",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "compose"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.7",
+        "TASK-1.6"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 9000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T09:21:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.9",
+      "title": "Compose obs profile: OTel Collector, Prometheus, Loki, Grafana",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "low",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "compose",
+        "observability"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.7"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 10000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T09:46:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.10",
+      "title": "kind cluster with Cilium and network policy test",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "kind"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-1.1",
+        "TASK-1.5"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 11000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T10:02:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.11",
+      "title": "Spike: inner-loop tooling (Tilt vs Skaffold vs Make) and set up the winner",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "tooling"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.2",
+        "TASK-1.7",
+        "TASK-1.10"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 12000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T11:05:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.12",
+      "title": "Helm baseline and backing services in kind (values-kind)",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "kind",
+        "helm"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.10"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 13000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T11:20:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.13",
+      "title": "Hello-path integration test on compose and kind (clean-checkout proof)",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "env",
+        "testing",
+        "ci"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.3",
+        "TASK-1.4",
+        "TASK-1.8",
+        "TASK-1.12"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 14000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T15:43:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.14",
+      "title": "Write dev-setup and dev-parity docs",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "docs",
+        "env"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 3,
+      "acceptanceCriteriaCount": 3,
+      "dependencies": [
+        "TASK-1.7",
+        "TASK-1.10",
+        "TASK-1.13"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 15000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T14:49:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.15",
+      "title": "Threat model v1",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security",
+        "docs"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-1.1"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "plans/03-adversarial-review.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 16000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T13:23:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.16",
+      "title": "Study OpenHands (spike)",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "research",
+        "runtime"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.6"
+      ],
+      "references": [
+        "plans/02-landscape-review.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 17000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T16:22:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.17",
+      "title": "Study Optio (spike)",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "research",
+        "runtime"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.6"
+      ],
+      "references": [
+        "plans/02-landscape-review.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 18000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T17:06:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.18",
+      "title": "ADR: adopt, wrap or build the agent runtime layer",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "runtime"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.16",
+        "TASK-1.17",
+        "TASK-1.15",
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 19000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T19:14:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.19",
+      "title": "Evaluate MCP gateways (test matrix)",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "research",
+        "security",
+        "mcp"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.15",
+        "TASK-1.7"
+      ],
+      "references": [
+        "plans/03-adversarial-review.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 20000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T21:19:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.20",
+      "title": "ADR: MCP gateway choice",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "mcp"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 3,
+      "acceptanceCriteriaCount": 3,
+      "dependencies": [
+        "TASK-1.19",
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 21000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T07:09:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.21",
+      "title": "ADR: provider terms, credentials and data handling",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "compliance"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-1.2"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 22000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T19:27:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.22",
+      "title": "ADR: release, deploy and incident scope",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "scope"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 23000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T20:11:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.23",
+      "title": "ADR: supported and refused task types for the MVP",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "scope"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 24000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T19:48:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.24",
+      "title": "ADR: authentication and identity",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "security"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.2"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 25000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T20:11:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.25",
+      "title": "ADR: protected paths and dogfooding rules",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr",
+        "security"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.2",
+        "TASK-1.15",
+        "TASK-1.8"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 26000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T09:38:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.26",
+      "title": "Record already-made decisions as ADRs",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "adr"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.2"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 27000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-18T19:45:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.27",
+      "title": "Select pilot repo (feeds phase 0.5 baseline)",
+      "status": "Done",
+      "archived": false,
+      "type": "task",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "decision",
+        "pilot"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.21",
+        "TASK-1.23"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 28000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T20:40:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.28",
+      "title": "Phase 0 exit review",
+      "status": "Done",
+      "archived": false,
+      "type": "task",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-0",
+        "review"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-1.2",
+        "TASK-1.3",
+        "TASK-1.4",
+        "TASK-1.5",
+        "TASK-1.6",
+        "TASK-1.7",
+        "TASK-1.8",
+        "TASK-1.9",
+        "TASK-1.10",
+        "TASK-1.11",
+        "TASK-1.12",
+        "TASK-1.13",
+        "TASK-1.14",
+        "TASK-1.15",
+        "TASK-1.16",
+        "TASK-1.17",
+        "TASK-1.18",
+        "TASK-1.19",
+        "TASK-1.20",
+        "TASK-1.21",
+        "TASK-1.22",
+        "TASK-1.23",
+        "TASK-1.24",
+        "TASK-1.25",
+        "TASK-1.26",
+        "TASK-1.27",
+        "TASK-1.29"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 29000,
+      "createdAt": "2026-12-17T20:33:00Z",
+      "updatedAt": "2026-12-19T21:32:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.29",
+      "title": "ADR: sandbox isolation and egress control on the pilot server",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security",
+        "adr"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-1.15"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 30000,
+      "createdAt": "2026-12-18T13:21:00Z",
+      "updatedAt": "2026-12-18T19:38:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-2",
+      "title": "Package mirror for sandboxes: allowed sources and approval of new dependencies",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-1.15"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 31000,
+      "createdAt": "2026-12-18T13:21:00Z",
+      "updatedAt": "2026-12-20T09:07:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-3",
+      "title": "Recorded data: access, retention and checked redaction",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.15",
+        "TASK-12.2"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 32000,
+      "createdAt": "2026-12-18T13:21:00Z",
+      "updatedAt": "2026-12-21T19:02:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-4",
+      "title": "Authentication and network policies between internal services",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.15"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 33000,
+      "createdAt": "2026-12-18T13:21:00Z",
+      "updatedAt": "2026-12-20T12:57:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-5",
+      "title": "Least-privilege database role and tamper-resistant audit log",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "security"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-1.15"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 34000,
+      "createdAt": "2026-12-18T13:21:00Z",
+      "updatedAt": "2026-12-20T17:16:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-6",
+      "title": "Phase 0.5: run the baseline on market-radar with an existing agent",
+      "status": "In Progress",
+      "archived": false,
+      "type": "task",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-0.5",
+        "security"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 10,
+      "dependencies": [
+        "TASK-1.27"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/threat-model.md",
+        "docs/adr/0014-market-radar-is-the-pilot-repository.md",
+        "docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md",
+        "docs/research/pilot-candidates.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 35000,
+      "createdAt": "2026-12-19T07:31:00Z",
+      "updatedAt": "2026-12-19T21:12:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-1.30",
+      "title": "Architecture diagrams and their upkeep",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "docs"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "TASK-1",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 35000,
+      "createdAt": "2026-12-19T07:17:00Z",
+      "updatedAt": "2026-12-19T07:39:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-7",
+      "title": "Prepare the repository for going public",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [],
+      "references": [
+        "docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 36000,
+      "createdAt": "2026-12-19T09:48:00Z",
+      "updatedAt": "2026-12-19T09:57:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-8",
+      "title": "Compare Mistral 5 Flash on the baseline tasks",
+      "status": "In Progress",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-0.5"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 9,
+      "dependencies": [
+        "TASK-6"
+      ],
+      "references": [
+        "docs/research/baseline.md",
+        "docs/adr/0003-run-agents-with-the-openhands-agent-server.md",
+        "docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md",
+        "docs/adr/0017-approve-mistral-for-public-and-private-code.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 37000,
+      "createdAt": "2026-12-19T13:54:00Z",
+      "updatedAt": "2026-12-19T21:13:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-9",
+      "title": "Login through Dex, roles in tada, and a development login that releases cannot contain",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-12.2"
+      ],
+      "references": [
+        "docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 38000,
+      "createdAt": "2026-12-19T20:11:00Z",
+      "updatedAt": "2026-12-20T12:06:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-10",
+      "title": "Credentials per run: signed tokens and a Forgejo user that ends with the run",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-12.2"
+      ],
+      "references": [
+        "docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md",
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "docs/adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 39000,
+      "createdAt": "2026-12-19T20:11:00Z",
+      "updatedAt": "2026-12-20T11:07:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-11",
+      "title": "Record merges and reverts of promoted changes",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-12.12"
+      ],
+      "references": [
+        "docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 40000,
+      "createdAt": "2026-12-19T20:11:00Z",
+      "updatedAt": "2026-12-19T20:42:00Z",
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12",
+      "title": "Phase 1: Walking skeleton and first real pull request (epic)",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "epic"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 41000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.1",
+      "title": "Trial: agent and pilot repository under gVisor",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "sandbox"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [],
+      "references": [
+        "docs/adr/0003-run-agents-with-the-openhands-agent-server.md",
+        "docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md",
+        "docs/adr/0014-market-radar-is-the-pilot-repository.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 42000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T08:14:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.2",
+      "title": "Core database schema for phase 1",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "data"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 43000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T08:05:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.3",
+      "title": "model-gateway: providers, keys, budgets and data level",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "gateway",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-12.2"
+      ],
+      "references": [
+        "docs/adr/0003-run-agents-with-the-openhands-agent-server.md",
+        "docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 44000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T09:07:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.4",
+      "title": "model-gateway: fake, record and replay",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "gateway",
+        "testing"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 3,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-12.3"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 45000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T09:52:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.5",
+      "title": "Sandbox provider for Docker, with network isolation",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "sandbox",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.1"
+      ],
+      "references": [
+        "docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 46000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T10:29:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.6",
+      "title": "Sandbox provider for Kubernetes",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "sandbox"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-12.5",
+        "TASK-12.10"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 47000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T18:28:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.7",
+      "title": "Executor interface, agent-runner and OpenHands adapter",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "runtime"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-12.3",
+        "TASK-12.5"
+      ],
+      "references": [
+        "docs/adr/0003-run-agents-with-the-openhands-agent-server.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 48000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T12:14:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.8",
+      "title": "Environment per repository: specification, snapshot and readiness",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "environment"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-12.5",
+        "TASK-2"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/adr/0014-market-radar-is-the-pilot-repository.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 49000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T13:15:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.9",
+      "title": "Basic gates in a sandbox of their own",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "gates",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 7,
+      "acceptanceCriteriaCount": 7,
+      "dependencies": [
+        "TASK-12.2",
+        "TASK-12.8"
+      ],
+      "references": [
+        "docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md",
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 50000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T14:54:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.10",
+      "title": "Fixed bug-fix flow, from work item to staging",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "pipeline"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 9,
+      "acceptanceCriteriaCount": 9,
+      "dependencies": [
+        "TASK-12.4",
+        "TASK-12.7",
+        "TASK-12.9",
+        "TASK-10"
+      ],
+      "references": [
+        "plans/01-platform-plan-v3.md",
+        "docs/threat-model.md",
+        "docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 51000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T16:11:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.11",
+      "title": "Prototype: staging and product stay in step",
+      "status": "Done",
+      "archived": false,
+      "type": "spike",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "promotion"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.2"
+      ],
+      "references": [
+        "docs/adr/0010-forgejo-as-staging-layer-with-github-as-product.md",
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 52000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T09:08:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.12",
+      "title": "Promotion to GitHub with approval by a person",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "promotion",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-12.10",
+        "TASK-12.11",
+        "TASK-9"
+      ],
+      "references": [
+        "docs/adr/0010-forgejo-as-staging-layer-with-github-as-product.md",
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 53000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-21T16:29:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.13",
+      "title": "Command line for the pilot",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "cli"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-12.10",
+        "TASK-9"
+      ],
+      "references": [
+        "docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 54000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.14",
+      "title": "Limits, stop switches and stuck runs",
+      "status": "Done",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "operations",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.3",
+        "TASK-12.10"
+      ],
+      "references": [
+        "docs/threat-model.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 55000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-21T13:15:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.15",
+      "title": "The two pilot servers",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "infrastructure",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-12.5",
+        "TASK-4"
+      ],
+      "references": [
+        "docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md",
+        "docs/adr/0012-mvp-infrastructure-cut-list-and-growth-path.md",
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 56000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-21T18:52:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.16",
+      "title": "Protected paths on the pilot's Forgejo and GitHub",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 2,
+      "acceptanceCriteriaCount": 4,
+      "dependencies": [
+        "TASK-12.15",
+        "TASK-12.12"
+      ],
+      "references": [
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "docs/adr/0014-market-radar-is-the-pilot-repository.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 57000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-21T20:22:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.20",
+      "title": "integrations on the pilot, so that tada can open pull requests",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "infrastructure",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.15",
+        "TASK-12.16"
+      ],
+      "references": [
+        "docs/adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md",
+        "docs/runbooks/github-app.md",
+        "deploy/pilot/README.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 57500,
+      "createdAt": "2026-12-21T20:21:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.17",
+      "title": "Security review before the first real run",
+      "status": "To Do",
+      "archived": false,
+      "type": "task",
+      "priority": "high",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "security",
+        "review"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.14",
+        "TASK-12.15",
+        "TASK-12.16",
+        "TASK-12.19",
+        "TASK-2",
+        "TASK-3",
+        "TASK-4",
+        "TASK-9",
+        "TASK-10",
+        "TASK-12.20"
+      ],
+      "references": [
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 58000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-21T20:22:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.18",
+      "title": "Pilot: ten tasks through tada, and the decision to go on",
+      "status": "To Do",
+      "archived": false,
+      "type": "task",
+      "priority": "high",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "pilot"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.17",
+        "TASK-12.13",
+        "TASK-11"
+      ],
+      "references": [
+        "docs/adr/0014-market-radar-is-the-pilot-repository.md",
+        "docs/adr/0018-tada-ends-at-the-merged-product-pull-request.md",
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 59000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-12.19",
+      "title": "Supply chain of tada: pinned images, scanning and dependency updates",
+      "status": "In Progress",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "phase-1",
+        "security"
+      ],
+      "milestone": "m-1",
+      "parentTaskId": "TASK-12",
+      "acceptanceCriteriaCompleted": 4,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [],
+      "references": [
+        "docs/threat-model.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 60000,
+      "createdAt": "2026-12-19T20:42:00Z",
+      "updatedAt": "2026-12-20T09:34:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-13",
+      "title": "Faster end-to-end tests: parallel pushes, one run per pull request, a lock and shared tools",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 5,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 61000,
+      "createdAt": "2026-12-20T10:36:00Z",
+      "updatedAt": "2026-12-20T11:08:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-14",
+      "title": "Run only the affected end-to-end tests before a push",
+      "status": "Done",
+      "archived": false,
+      "type": "chore",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 8,
+      "acceptanceCriteriaCount": 8,
+      "dependencies": [
+        "TASK-13"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 62000,
+      "createdAt": "2026-12-20T13:38:00Z",
+      "updatedAt": "2026-12-20T14:21:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-15",
+      "title": "Show that sandboxes as pods work under gVisor",
+      "status": "To Do",
+      "archived": false,
+      "type": "task",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "sandbox",
+        "kubernetes"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.6"
+      ],
+      "references": [
+        "docs/dev-parity.md",
+        "internal/sandbox/README.md",
+        "dev/kind/sandbox-test.sh"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 63000,
+      "createdAt": "2026-12-20T19:51:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-16",
+      "title": "Publish environment snapshots to a registry for a cluster",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "sandbox",
+        "kubernetes"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-12.6"
+      ],
+      "references": [
+        "internal/environment/README.md",
+        "dev/kind/snapshots.sh",
+        "docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 64000,
+      "createdAt": "2026-12-20T19:51:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-17",
+      "title": "Log in to the registry of environment snapshots",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "sandbox",
+        "kubernetes"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [
+        "TASK-12.6"
+      ],
+      "references": [
+        "internal/environment/registry.go",
+        "deploy/helm/tada/values.yaml"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 65000,
+      "createdAt": "2026-12-20T19:51:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-18",
+      "title": "Delete the branches of deleted runs in staging",
+      "status": "To Do",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [],
+      "reporter": null,
+      "labels": [
+        "security"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 5,
+      "dependencies": [
+        "TASK-3"
+      ],
+      "references": [
+        "docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md",
+        "docs/adr/0016-protected-paths-and-dogfooding-rules.md",
+        "docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md",
+        "docs/threat-model.md",
+        "internal/recordeddata/keeper.go",
+        "internal/runcreds/"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 66000,
+      "createdAt": "2026-12-21T19:28:00Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-19",
+      "title": "Overview posters: platform, security and package",
+      "status": "Done",
+      "archived": false,
+      "type": "docs",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "docs"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 6,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [],
+      "references": [
+        "docs/architecture/README.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 67000,
+      "createdAt": "2026-12-21T19:51:00Z",
+      "updatedAt": "2026-12-21T20:03:00Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    },
+    {
+      "id": "TASK-20",
+      "title": "Backlog map: a skill that draws the backlog and plan progress as an SVG",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "dev-tools",
+        "docs"
+      ],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 6,
+      "dependencies": [],
+      "references": [
+        "plans/01-platform-plan-v3.md"
+      ],
+      "modifiedFiles": [],
+      "ordinal": 68000,
+      "createdAt": "2026-12-21T21:07:34Z",
+      "updatedAt": "2026-12-21T21:07:39Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0
+    }
+  ]
+}

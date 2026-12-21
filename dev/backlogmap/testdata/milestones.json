@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "kind": "milestone-list",
+  "milestones": [
+    {
+      "id": "m-1",
+      "title": "Phase 1: Walking skeleton and first real pull request",
+      "dueDate": null,
+      "total": 29,
+      "doneCount": 18,
+      "progress": 62,
+      "isCompleted": false
+    },
+    {
+      "id": "m-0",
+      "title": "Phase 0: Foundations & decisions",
+      "dueDate": null,
+      "total": 31,
+      "doneCount": 31,
+      "progress": 100,
+      "isCompleted": true
+    }
+  ]
+}

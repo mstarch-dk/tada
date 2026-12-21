@@ -40,6 +40,7 @@ var rules = map[string]Action{
 	tadav1connect.ChangeServiceApproveChangeProcedure: Approve,
 	tadav1connect.ChangeServiceRejectChangeProcedure:  Approve,
 	tadav1connect.ControlServiceGetStatusProcedure:    See,
+	tadav1connect.OutcomeServiceGetOutcomesProcedure:  See,
 	tadav1connect.ControlServiceStopProcedure:         StopRun,
 	tadav1connect.ControlServiceResumeProcedure:       ChangeRepositories,
 }

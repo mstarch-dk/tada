@@ -23,6 +23,21 @@ orchestrator-worker --(socket in a volume)--> docker-proxy --(/var/run/docker.so
 
 It repeats the rules of [`sandbox/docker`](../sandbox/docker/docker.go) on purpose, and each side has its own copy of the configuration.
 
+**The container without a label** is the worker's look at the kernel when it starts: `forwarder -kernel` from tada's own image, without a network. Nothing else may run that way.
+
+## The proof of the server
+
+With `DOCKER_PROXY_PROOF`, which only the pilot sets, it makes no sandbox until the server has passed [the proof](../../deploy/pilot/proof.sh) of ADR-0005. This holds for every repository, because tada cannot tell a real one from a test. The code is in [proof.go](proof.go).
+
+| | |
+| --- | --- |
+| **What must fit** | The record says that it passed, and the kernel, `firewall.nft`, `daemon.json` and `images.env` are the same as then. Everything is read again at each request |
+| **What deletes the record** | `pilot setup`, `pilot deploy`, the start of a new proof, and a way to the internet, which the server looks for every 30 seconds. A restart keeps it |
+| **What is refused** | New networks and containers. Listing, removing, and the look at the kernel still work, so the worker can start and clean up |
+| **What the worker does** | It asks at the start of a run, with a list of networks named `tada.proof`. A run that may not have a sandbox goes to a person at once |
+
+It does not see changes by hand on the platform server or in Hetzner's Cloud Firewall, rules that somebody loads without changing `firewall.nft`, or what a person starts with Docker itself, such as `env-builder`.
+
 ## What it does not do
 
 - **It does not judge what runs in a sandbox.** Whoever controls the worker can start any local image as a sandbox, read what runs in the sandboxes of its namespace, and stop them.
@@ -31,8 +46,8 @@ It repeats the rules of [`sandbox/docker`](../sandbox/docker/docker.go) on purpo
 
 ## Configuration
 
-`docker-proxy` and the worker read the same variables; see `FromEnv` in [`sandbox/docker`](../sandbox/docker/env.go) and `x-sandbox-env` in [compose](../../dev/compose/compose.yaml). The proxy also reads `DOCKER_SOCKET` and `DOCKER_PROXY_SOCKET`. gVisor is required unless `SANDBOX_ALLOW_WITHOUT_GVISOR` is `true`, as it is locally.
+`docker-proxy` and the worker read the same variables; see `FromEnv` in [`sandbox/docker`](../sandbox/docker/env.go) and `x-sandbox-env` in [compose](../../dev/compose/compose.yaml). The proxy also reads `DOCKER_SOCKET`, `DOCKER_PROXY_SOCKET` and `DOCKER_PROXY_PROOF`, the path of the record. gVisor is required unless `SANDBOX_ALLOW_WITHOUT_GVISOR` is `true`, as it is locally.
 
 ## Tests
 
-`go test ./internal/dockerproxy` tries every setting that must be refused. `SANDBOX_PROXY=1 make sandbox-test` runs the whole contract of the sandboxes through the proxy, and asks it for forbidden things with the real `docker` command.
+`go test ./internal/dockerproxy` tries every setting that must be refused. `SANDBOX_PROXY=1 make sandbox-test` runs the whole contract of the sandboxes through the proxy, and asks it for forbidden things with the real `docker` command. `make pilot-test` shows the refusal before the proof on a server.

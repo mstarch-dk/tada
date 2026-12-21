@@ -11,7 +11,7 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 | Step | What happens |
 | --- | --- |
 | (waiting) | The run is only a row in the database. The worker lets it begin when nothing is paused and the limits allow it ([runcontrol](../runcontrol/runcontrol.go)) |
-| `Start` | Fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
+| `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
@@ -30,7 +30,7 @@ The order is fixed code in [workflow.go](workflow.go), and no model decides abou
 - **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
 - **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, and it counts as a try.
 - **A run has one trace.** Its id is the id of the run without hyphens ([tracing](../tracing/tracing.go)).
-- **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person.
+- **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person. So does a sandbox server that must [pass its proof](../dockerproxy/README.md#the-proof-of-the-server) first, also in the middle of a run.
 - **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
 
 ## What a stop or a pause means after `deliver`

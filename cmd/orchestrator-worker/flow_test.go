@@ -15,12 +15,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -40,6 +42,7 @@ import (
 	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/bugfix"
+	"tada/internal/dockerproxy"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/modelgateway"
@@ -47,6 +50,7 @@ import (
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
+	"tada/internal/sandbox/docker"
 	"tada/internal/stagingsync"
 	"tada/internal/temporalclient"
 )
@@ -480,6 +484,39 @@ func TestKill(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestUnprovenServer: a run ends at once and tells a person what to do, when the
+// sandbox server must pass the proof of ADR-0005 first.
+func TestUnprovenServer(t *testing.T) {
+	w := newWorld(t)
+	config, _, err := docker.FromEnv(func(name string) string {
+		for _, entry := range slices.Backward(w.env) {
+			if value, ok := strings.CutPrefix(entry, name+"="); ok {
+				return value
+			}
+		}
+		return ""
+	})
+	require.NoError(t, err)
+	proxy, err := dockerproxy.New(config, "/var/run/docker.sock")
+	require.NoError(t, err)
+	proxy.Proof = dockerproxy.NewProof(filepath.Join(t.TempDir(), "proof"))
+	dir, err := os.MkdirTemp("", "proxy") // shorter than t.TempDir, for the limit on the name of a socket
+	require.NoError(t, err)
+	listener, err := net.Listen("unix", dir+"/docker.sock")
+	require.NoError(t, err)
+	server := &http.Server{Handler: proxy, ReadHeaderTimeout: time.Minute}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close(); _ = os.RemoveAll(dir) })
+
+	w.worker(t, "SANDBOX_HOST=unix://"+dir+"/docker.sock")
+	started := time.Now()
+	state := w.end(t, w.start(t, "fix", issue))
+	assert.Equal(t, "failed", state.Status)
+	assert.Contains(t, state.EndReason, "pilot proof")
+	assert.Empty(t, state.Steps)
+	assert.Less(t, time.Since(started), time.Minute, "without trying again")
 }
 
 func TestFeedback(t *testing.T) {

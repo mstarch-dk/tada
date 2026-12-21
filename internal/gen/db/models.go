@@ -131,6 +131,33 @@ type OutcomeMetric struct {
 	UpdatedAt     pgtype.Timestamptz
 }
 
+// Reverts and blames found on the product, with the promotion they are linked to; no text of them
+type OutcomeSignal struct {
+	ID                int64
+	RepositoryID      pgtype.UUID
+	Kind              string
+	CommitSha         pgtype.Text
+	PullRequestNumber pgtype.Int4
+	Commits           []string
+	TargetCommits     []string
+	TargetPulls       []int32
+	Author            pgtype.Text
+	AuthorCanWrite    pgtype.Bool
+	OccurredAt        pgtype.Timestamptz
+	EventID           int64
+	Link              string
+	LinkReason        string
+	PromotionID       pgtype.UUID
+}
+
+// Up to which commit and time integrations has read the main branch and the pull requests of a product
+type OutcomeWatch struct {
+	RepositoryID pgtype.UUID
+	MainCommit   string
+	PullsUntil   pgtype.Timestamptz
+	WatchedAt    pgtype.Timestamptz
+}
+
 // Who logged in, by the issuer and subject of their login
 type Person struct {
 	ID        pgtype.UUID

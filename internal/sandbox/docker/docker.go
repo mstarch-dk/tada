@@ -31,6 +31,16 @@ const (
 	labelExpires   = "tada.sandbox.expires" // seconds since 1970
 )
 
+// How docker-proxy tells that the server has not passed the proof of ADR-0005.
+// The docker command gives only text.
+const (
+	// Unproven is in the answer to every request for a sandbox then.
+	Unproven = "this server has not passed the proof since its last change"
+	// AskProof is a name in a list of networks. No network has it, so a daemon
+	// answers with nothing, and docker-proxy with Unproven if that is so.
+	AskProof = "tada.proof"
+)
+
 // Config is decided by tada and not by a run.
 type Config struct {
 	// Host is the Docker daemon, such as ssh://tada@10.0.0.3. Empty means that
@@ -143,6 +153,12 @@ func (c Config) Check() error {
 		names[service.Port] = name
 	}
 	return nil
+}
+
+// Ready implements sandbox.Provider.
+func (p *Provider) Ready(ctx context.Context) error {
+	_, err := p.docker(ctx, nil, append([]string{"network", "ls", "--quiet", "--filter", "name=" + AskProof}, p.filter("")...)...)
+	return err
 }
 
 // Create implements sandbox.Provider.
@@ -470,6 +486,9 @@ func (p *Provider) docker(ctx context.Context, stdin io.Reader, args ...string) 
 	cmd := p.command(ctx, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &stdout, &stderr
 	if err := cmd.Run(); err != nil {
+		if strings.Contains(stderr.String(), Unproven) {
+			err = sandbox.ErrUnproven
+		}
 		return "", fmt.Errorf("docker %s: %w: %s", args[0], cmp.Or(ctx.Err(), err), strings.TrimSpace(stderr.String()))
 	}
 	return strings.TrimSpace(stdout.String()), nil

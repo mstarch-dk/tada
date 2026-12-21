@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// OutcomeService shows what became of merged changes: reverts and blames, and
+// the revert rate within 30 days (ADR-0018). integrations reads them from the
+// products; nothing here starts a run.
+service OutcomeService {
+  rpc GetOutcomes(GetOutcomesRequest) returns (GetOutcomesResponse) {}
+}
+
+message GetOutcomesRequest {
+  // owner/name in staging or on the product. Empty: every repository.
+  string repository = 1;
+}
+
+message GetOutcomesResponse {
+  // Merges whose 30 days are over. Only they are in the rate.
+  int32 merges = 1;
+  // Of these, the ones reverted or blamed with a certain link within 30 days.
+  int32 reverted = 2;
+  // Merges whose 30 days are not over yet.
+  int32 waiting = 3;
+  // Every signal about a change of tada: certain, uncertain and cancelled ones.
+  repeated OutcomeSignal signals = 4;
+}
+
+message OutcomeSignal {
+  string repository = 1;
+  // revert or blame.
+  string kind = 2;
+  // Where it was found: a commit on main, or a merged pull request.
+  string commit = 3;
+  int32 pull_request_number = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+  // exact, uncertain or cancelled. Only exact ones count.
+  string link = 6;
+  // Why, in tada's words.
+  string reason = 7;
+  // The promoted change, if the signal is linked to one.
+  string run_id = 8;
+  int32 promoted_pull_request_number = 9;
+  // It is in the revert rate: exact, within 30 days after the merge, and the
+  // 30 days are over.
+  bool counted = 10;
+  // The author of the pull request.
+  string author = 11;
+}

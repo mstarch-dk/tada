@@ -30,6 +30,9 @@ import (
 
 // Proxy is the http.Handler.
 type Proxy struct {
+	// Proof must fit before a sandbox is made. Nil on a machine that needs none.
+	Proof *Proof
+
 	config  docker.Config
 	targets []string // of the services
 	client  *http.Client
@@ -144,14 +147,24 @@ func (p *Proxy) check(ctx context.Context, method, kind, name, action string, qu
 		return onward{path: "/containers/json", query: filters}, err
 	case what == "GET networks" && name == "":
 		filters, err := p.filters(query)
+		if err == nil && strings.Contains(filters.Get("filters"), docker.AskProof) {
+			err = p.proven()
+		}
 		return onward{path: "/networks", query: filters}, err
 	case what == "POST containers" && name == "create":
 		out := with("/containers/create", "name")
 		container, err := p.checkContainer(query.Get("name"), body)
+		// The worker looks at the kernel when it starts, also before the proof.
+		if err == nil && container.Labels[docker.LabelID] != "" {
+			err = p.proven()
+		}
 		out.body = container
 		return out, err
 	case what == "POST networks" && name == "create":
 		network, err := p.checkNetwork(body)
+		if err == nil {
+			err = p.proven()
+		}
 		return onward{path: "/networks/create", body: network}, err
 
 	// The worker looks for the snapshot of a repository (internal/environment).

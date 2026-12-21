@@ -37,6 +37,9 @@ type Keeper struct {
 	Dir string
 	// Interval between two rounds; one minute if it is zero.
 	Interval time.Duration
+	// Watch is how often the product is read for reverts and blames; one hour
+	// if it is zero (ADR-0018).
+	Watch time.Duration
 
 	// at is for tests, which change something or stop at the last moment.
 	at func(point) error
@@ -123,7 +126,7 @@ func created(dir string, about os.FileInfo) time.Time {
 	return about.ModTime()
 }
 
-func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, dir string) error {
+func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, dir string) (err error) {
 	q := db.New(k.Pool)
 	product, err := k.GitHub.Remote(ctx, repository.ProductName, "main")
 	if err != nil {
@@ -141,6 +144,13 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return err
 	}
+	// After the promotions, and also when one of them failed: what became of the
+	// merged changes (outcome.go).
+	defer func() {
+		if failed := k.watch(ctx, repository, syncer.Clone()); failed != nil {
+			err = errors.Join(err, fmt.Errorf("outcomes: %w", failed))
+		}
+	}()
 
 	// The list comes before staging: a change that arrives in between is then
 	// not taken for one that has left.
@@ -216,7 +226,7 @@ func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, 
 		why := ""
 		switch {
 		case pull.Merged && pull.Base.Ref == "main":
-			return k.merged(ctx, change, promotion.ID, pull)
+			return k.merged(ctx, repository, syncer, change, promotion.ID, pull)
 		case pull.Merged:
 			why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
 		case pull.State == "closed":
@@ -244,22 +254,27 @@ func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, 
 }
 
 // merged records the end that everybody wants.
-func (k *Keeper) merged(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, pull Pull) (stagingsync.Promotion, error) {
+// Every commit that the merge put on main is recorded, so that a revert of any
+// of them is linked to the promotion (outcome.go).
+func (k *Keeper) merged(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, change db.GetChangeRow, promotion pgtype.UUID, pull Pull) (stagingsync.Promotion, error) {
 	if pull.MergeCommit == "" || pull.MergedAt == nil {
 		return stagingsync.Promotion{}, fmt.Errorf("pull request %d was merged, but GitHub does not say where", pull.Number)
 	}
-	err := pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+	commits, err := k.mergeCommits(ctx, syncer.Clone(), repository.ProductName, pull)
+	if err != nil {
+		return stagingsync.Promotion{}, err
+	}
+	err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		// After a rebase of several commits, the others are missing here (TASK-11).
 		count, err := q.MergePromotion(ctx, db.MergePromotionParams{
-			ID: promotion, PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}, MergeCommits: []string{pull.MergeCommit},
+			ID: promotion, PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}, MergeCommits: commits,
 			MergedAt: pgtype.Timestamptz{Time: *pull.MergedAt, Valid: true},
 		})
 		if err != nil || count == 0 {
 			return err
 		}
-		return errors.Join(q.FinishWorkItem(ctx, change.ID),
-			event(ctx, q, change, "promotion.merged", map[string]any{"pull_request": pull.Number, "merge_commit": pull.MergeCommit}))
+		return errors.Join(q.FinishWorkItem(ctx, change.ID), q.StartOutcome(ctx, promotion),
+			event(ctx, q, change, "promotion.merged", map[string]any{"pull_request": pull.Number, "merge_commit": pull.MergeCommit, "commits": len(commits)}))
 	})
 	return stagingsync.Promotion{State: stagingsync.Merged, MergeCommit: pull.MergeCommit}, err
 }
@@ -368,7 +383,7 @@ func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, 
 	case pull == nil:
 	case pull.Merged && pull.Base.Ref == "main":
 		// A person was faster. The product has it, so that is what counts.
-		_, err := k.merged(ctx, change, promotion.ID, *pull)
+		_, err := k.merged(ctx, repository, syncer, change, promotion.ID, *pull)
 		return err
 	case pull.State == "open":
 		if err := k.GitHub.ClosePull(ctx, repository.ProductName, *pull, promotion.WithdrawnReason.String); err != nil {
