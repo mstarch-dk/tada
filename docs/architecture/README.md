@@ -46,6 +46,7 @@ Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) an
 
 | File | Question |
 | --- | --- |
+| [overview.md](overview.md) | What does tada consist of, where does it run, and what keeps it safe? Three posters |
 | [services.md](services.md) | Which services exist, and who calls whom? |
 | [pipeline.md](pipeline.md) | What happens between an issue and a merged pull request, and where do people decide? |
 | [agent-run.md](agent-run.md) | How does one agent run start, work, recover and end? |
@@ -74,6 +75,7 @@ Update the diagram **in the same change** as the thing it shows:
 | The executor, sandbox, gateways or run tokens | [agent-run.md](agent-run.md) |
 | Promotion, synchronisation, the merge queue, or who may write to a branch | [promotion.md](promotion.md) |
 | A server, a network rule or an environment | [deployment.md](deployment.md) |
+| A service, technology, connection, guard, credential, built image or environment | Also the posters in [overview.md](overview.md#changing-a-poster) |
 | A database table | Run `make generate`, which writes [schema.md](schema.md) from the migrations |
 
 - When a planned part is built, remove it from the `planned` class and change its state in the table of `services.md`.
@@ -84,7 +86,7 @@ Three checks help:
 
 | Check | Fails when |
 | --- | --- |
-| `make test` | A service in `cmd/` or compose, or an agent in `internal/executor/`, is missing from the table in `services.md`, the table calls something built that does not exist, or a file here is missing from the index above |
+| `make test` | A service in `cmd/` or compose, or an agent in `internal/executor/`, is missing from the table in `services.md`, the table calls something built that does not exist, a file here is missing from the index above, or a poster shows an unknown service, a wrong state or a connection that is not allowed |
 | `make diagrams-check` | A Mermaid diagram anywhere in `docs/` does not render. It needs Docker and does not run in CI |
 | `make generate-check` | `schema.md` does not match the migrations. It needs Docker and does not run in CI |
 
@@ -92,7 +94,7 @@ Three checks help:
 
 ### Style
 
-- One question per file, and about 15 boxes per diagram. Split a diagram that grows beyond that.
+- One question per file, and about 15 boxes per diagram. Split a diagram that grows beyond that. Only the [posters](overview.md) show more.
 - Start each diagram with the same `init` line and `classDef` lines as the others, so that they look alike in light and dark mode.
 - Keep arrow labels to about three words, and put details in the text.
 - Use the names from `cmd/` and compose, and name the sources.
