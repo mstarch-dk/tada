@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:47:00Z'
+updated_date: '2026-12-21T17:58:00Z'
 labels:
   - phase-1
   - infrastructure
@@ -143,4 +143,6 @@ Merged main with 12.12 [Promotion to GitHub] and 12.14 [Limits and stop switches
 2026-12-21, later: tada-sandbox was replaced too, by a CX43 (the owner chose it; 43 euros a month less). It had no data. Set-up and image took 156 s, the proof passed again (36 checks), no alert but the heartbeat. The market-radar trial was on the CPX42 and was not repeated, so its time on the CX43 is not known. Both servers cost about 25.50 euros a month now, without VAT and backup storage.
 
 2026-12-21, first update by docs/runbooks/update-pilot.md, after PR 50 was merged: 813a542 to 626cbb2, 10 minutes. Backup, Debian on both servers with a restart each, tada with migrations 9 and 10, internet access of tada-sandbox closed again, proof passed (36 checks), data as before, no alert but the heartbeat. Following it to the letter showed a gap: the new secret has to be brought with pilot secrets before deploy. deploy stopped with the message it should, the old version ran on, and pilot secrets finished the update. The runbook is corrected. Still open: alerts for a stopped service and a full disk on the real servers, and changing each secret.
+
+2026-12-21, alerts tried on tada-platform: Grafana stopped and the disk filled to 83 percent at 17:50:53 UTC. ServiceDown fired within 3 minutes and its mail went out within 3.5; DiskFillsUp fired within 6 and its mail within 6.5, neither with a failed delivery. Both cleared within a minute after the undo, and all 16 services run. The owner still has to confirm that the mails arrived. Still open: changing each secret.
 <!-- SECTION:NOTES:END -->
