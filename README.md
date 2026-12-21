@@ -72,6 +72,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |
 | `make migrations-test` | a migration does not run up and down on an empty and a filled database, a rule of the schema is missing, or a role of the database may do more or less than it should |
 | `make audit-test` | the copy of the audit log misses an event, can be deleted, or does not show that the database was changed. Needs Docker |
+| `make recorded-data-test` | expired data of a run is not deleted, a service can delete it too early, or somebody reads a transcript without an entry in the audit log. Needs Docker |
 | `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
@@ -83,7 +84,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make scan` | a Go module or an image of the pilot has a vulnerability to act on |
 | `make diagrams-check` | a Mermaid diagram in `docs/` does not render |
 
-| `make dev-e2e` | the services do not work together in the local stack, or an agent can change a protected path |
+| `make dev-e2e` | the services do not work together in the local stack, an agent can change a protected path, or a secret of a run is in what tada records |
 | `make kind-e2e` | the same in Kubernetes, or a network policy lets through too much. Only for a change of the charts, the image, the migrations or how a service starts |
 
 **The selection can miss something:** two changes that only fail together, or a rule that is wrong. `make e2e-full` runs both end-to-end suites completely, about 2 to 3 minutes. Run it on `main` now and then. Nothing starts it for you, but `make check` reminds you when the last one is more than a day old and `main` has changed since. From a clean checkout, the suites also run on GitHub:

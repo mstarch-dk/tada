@@ -25,6 +25,7 @@ import (
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
+	"tada/internal/recordeddata"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
 	"tada/internal/temporalclient"
@@ -97,6 +98,7 @@ func run() error {
 	w.RegisterWorkflow(bugfix.BugFix)
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal)
+	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Interval: interval}).Run(ctx)
 	go watch(ctx, pool, interval, log.Printf)
 	return w.Run(worker.InterruptCh())
 }

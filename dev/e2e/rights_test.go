@@ -106,8 +106,12 @@ func TestObjectStorageRights(t *testing.T) {
 
 	// The local passwords, equal in compose.yaml and values-kind.yaml.
 	for service, allowed := range map[string]map[string]bool{
-		"orchestrator-worker": {"write " + hello.Bucket: true, "read " + hello.Bucket: true},
-		"model-gateway":       {"write " + modelgateway.Bucket: true, "read " + modelgateway.Bucket: true},
+		// It deletes what has expired, and cannot read or change recordings.
+		"orchestrator-worker": {
+			"write " + hello.Bucket: true, "read " + hello.Bucket: true, "list " + hello.Bucket: true, "delete " + hello.Bucket: true,
+			"list " + modelgateway.Bucket: true, "delete " + modelgateway.Bucket: true,
+		},
+		"model-gateway": {"write " + modelgateway.Bucket: true, "read " + modelgateway.Bucket: true},
 		// It reads only what an approver sees, which make promotion-test shows.
 		"api":          {},
 		"audit-copier": {"write " + auditlog.Bucket: true, "read " + auditlog.Bucket: true},

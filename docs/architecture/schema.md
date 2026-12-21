@@ -27,6 +27,7 @@ erDiagram
   agent_runs
   agent_events
   run_controls
+  data_rules
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
@@ -36,12 +37,11 @@ erDiagram
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
+  repositories |o--o| data_rules : "repository_id"
   work_items ||--o{ runs : "work_item_id"
-  work_items |o--o{ events : "work_item_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
   runs ||--o{ promotions : "run_id"
-  runs |o--o{ events : "run_id"
   steps ||--o| run_manifests : "step_id"
   steps ||--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -64,7 +64,7 @@ erDiagram
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from |
 | `work_items` | What somebody asked for, and its state | **id**, repository_id → repositories, type, state, title, body, source_url, created_by → people, created_at, updated_at |
-| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds |
+| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at |
 | `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason |
@@ -73,12 +73,13 @@ erDiagram
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at |
 | `approvals` | A person's decision about one tree of a run | **id**, run_id → runs, tree_hash, decision, reason, is_exception, decided_by → people, decided_at |
 | `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories |
-| `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id → work_items, run_id → runs, data |
+| `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
 | `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 | `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
+| `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

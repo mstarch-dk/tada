@@ -35,6 +35,7 @@ var commands = []command{
 	{"role revoke", "<person id> <role>", "take a role away, from the next request on", 2, revokeRole},
 	{"run", "[flags] <owner/name> <file>", "fix the bug that a file describes, and follow the run; its first line is the title. tada run -h shows the flags", 1, startRun},
 	{"review", "<run id>", "show the change of a run and everything that you need to decide about it", 1, reviewChange},
+	{"transcript", "<run id>", "show what the agents of a run said and did; tada records that you read it", 1, showTranscript},
 	{"approve", "<run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver", 2, approveChange},
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
 	{"status", "", "show which runs work or wait, and what is paused", 0, status},

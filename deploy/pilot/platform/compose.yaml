@@ -185,7 +185,11 @@ services:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: ["server", "/data"]
     env_file: [{path: /run/tada/env/minio.env, format: raw}]
-    environment: {MINIO_BROWSER: "off"} # nobody uses its web console, which takes a port by chance
+    environment:
+      MINIO_BROWSER: "off" # nobody uses its web console, which takes a port by chance
+      # ADR-0027. Nobody can delete a copy earlier or shorten its time, not even
+      # the administrator.
+      AUDIT_LOG_RETENTION: compliance 365d
     volumes:
       - minio-data:/data
       - ../../helm/tada-deps/charts/minio/files/buckets.sh:/init.sh:ro

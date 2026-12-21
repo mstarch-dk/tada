@@ -60,6 +60,13 @@ var checks = []check{
 		},
 	},
 	{
+		name: "recorded-data-test", run: []string{"recorded-data-test"},
+		paths: []string{
+			"internal/recordeddata/", "db/queries/recorded_data.sql", "db/migrations/*_recorded_data.sql", "dev/environment/with-minio.sh",
+			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
 		name: "fixtures-check", run: []string{"fixtures-check"},
 		paths: []string{"dev/fixtures/"},
 	},
