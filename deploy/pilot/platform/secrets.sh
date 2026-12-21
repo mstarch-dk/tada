@@ -92,3 +92,12 @@ done < <(jq --raw-output '.provider_keys // {} | to_entries[] | select(.value | 
 # user to own it; 65532 is the user of the worker's image.
 file worker-ssh/id_ed25519 "$(cat /etc/tada/ssh/worker)" 400 65532:65532
 file worker-ssh/known_hosts "$(cat /etc/tada/ssh/known_hosts)"
+
+# Not a secret, but in memory too, so it has to be made at each start.
+source /etc/tada/pilot.env
+config=$(</opt/tada/deploy/pilot/platform/config/alertmanager.yaml)
+for name in ALERT_SMTP_HOST ALERT_SMTP_USER ALERT_FROM ALERT_TO; do
+  config=${config//@$name@/${!name:?$name is not set in pilot.env}}
+done
+printf '%s\n' "$config" >/run/tada/config/alertmanager.yaml
+chmod 644 /run/tada/config/alertmanager.yaml

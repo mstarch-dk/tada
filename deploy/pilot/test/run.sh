@@ -338,8 +338,15 @@ docker exec "$name-storage" mkdir /data/backup
 on platform tada-backup
 eventually 60 "the backup is encrypted at the provider" sh -c "! docker exec $name-storage grep -rqa rehearsal /data"
 eventually 120 "the services run again after the backup" visit 3000/api/healthz
-on platform systemctl restart docker
-eventually 180 "the services come back when Docker starts again" visit 8080/healthz
+# As at a reboot: /run is empty, and nobody calls tada-start.
+on platform sh -c 'systemctl stop docker.socket docker && rm -rf /run/tada && systemctl restart tada-secrets && systemctl start docker'
+all_run() {
+  on platform sh -c 'for s in $(cat /etc/tada/services); do
+    state=$(docker inspect --format "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}" "tada-$s-1") || exit 1
+    case $state in "running " | "running healthy") ;; *) exit 1 ;; esac
+  done'
+}
+eventually 240 "every service comes back after a reboot" all_run
 
 step "Restore, on an empty server"
 server platform "$platform_public"

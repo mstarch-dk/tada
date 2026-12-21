@@ -1,4 +1,4 @@
-# setup puts the values of pilot.env in the places with @.
+# tada-secrets puts the values of pilot.env in the places with @.
 global:
   smtp_smarthost: "@ALERT_SMTP_HOST@:587"
   smtp_from: "@ALERT_FROM@"

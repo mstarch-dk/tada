@@ -16,12 +16,6 @@ done
 
 tada-secrets
 [[ -s /run/tada/env/api.env ]] || { echo "there are no secrets on this server: pilot secrets" >&2; exit 1; }
-config=$(<config/alertmanager.yaml)
-for name in ALERT_SMTP_HOST ALERT_SMTP_USER ALERT_FROM ALERT_TO; do
-  config=${config//@$name@/${!name:?$name is not set in pilot.env}}
-done
-printf '%s\n' "$config" >/run/tada/config/alertmanager.yaml
-chmod 644 /run/tada/config/alertmanager.yaml
 
 # Which services must run: all but the jobs.
 docker compose config --format json | jq --raw-output '.services | to_entries[] | select(.value.restart != "no") | .key' >/etc/tada/services
@@ -29,7 +23,9 @@ docker compose config --format json | jq --raw-output '.services | to_entries[] 
 docker compose up --detach --wait --wait-timeout 600 --quiet-pull --remove-orphans "$@"
 
 # These read their files only when they start.
-docker compose kill --signal SIGHUP prometheus alertmanager >/dev/null
+# Not `docker kill`: Docker then takes them for stopped by hand, and does not start
+# them again after a reboot.
+for name in prometheus alertmanager; do docker compose exec --no-TTY "$name" kill -HUP 1; done
 # Grafana takes the password of the environment only the first time.
 sed -n 's/^GF_SECURITY_ADMIN_PASSWORD=//p' /run/tada/env/grafana.env |
   docker compose exec --no-TTY grafana grafana cli --homepath /usr/share/grafana admin reset-admin-password --password-from-stdin >/dev/null
