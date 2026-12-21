@@ -1,0 +1,12 @@
+# The product on GitHub. Its rules are the same as those of every other product
+# (internal/protection); this is what differs.
+repository: mstarch-dk/market-radar
+# Approves, and has the only exceptions (ADR-0016).
+owner: mstarch-dk
+# Checks of GitHub Actions that must pass before a merge.
+checks:
+  - emails
+  - python (ubuntu-latest)
+  - os (windows-latest)
+  - os (macos-latest)
+  - web

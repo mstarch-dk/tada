@@ -63,6 +63,8 @@ Only a person changes the list. Removing a line needs the reason in the pull req
 3. **`diff.renames = false`** in every Forgejo that tada uses.
 4. `platform-config`: nobody pushes to `main`; a person other than the author of the proposal approves; signed commits are required.
 
+*Note 2026-12-21: the user of a run ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)) can open a pull request in Forgejo, but not merge it. `make credentials-test` shows both. Nothing in tada reads such a pull request.*
+
 Staging's `main` does *not* refuse protected files, because tada must bring in what people changed on GitHub, and property 3 leaves no exception for that. There, the protection is that no agent can write to it, and that tada merges only branches of runs, which cannot contain such a change. `CODEOWNERS` has no function in Forgejo.
 
 ### Enforcement on GitHub
@@ -80,6 +82,8 @@ A ruleset on `main`, for each product repository:
 | Exceptions (bypass) | Never tada's app. The owner, because nobody else can approve the owner's own pull requests: *for pull requests only* on market-radar, *always* on tada, where changes to `backlog/` go to `main` directly |
 
 **tada's GitHub App** has write access to contents and pull requests, and *not* to workflows or administration. Without the workflows permission, GitHub should also refuse every push that changes `.github/workflows`, on any branch. *Note 2026-12-21: GitHub refused such a push by the app on a test repository. [ADR-0025](0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) chooses the app, and adds two rules on `main`: only the owner updates it, because the right to push also allows a merge, and a branch must be up to date.*
+
+*Note 2026-12-21, TASK-12.16: an exception covers a whole ruleset, so the rules are three rulesets. The one with the pull request and the status checks has no exception, and binds the owner too. The owner's exception is only in the two others: approval, signed commits and an up-to-date branch; and who updates `main`. [internal/protection](../../internal/protection/README.md) makes them from the list and [definitions/products](../../definitions/products/), and compares both hosts with them. GitHub shows exceptions only to an administrator, so the check without a login reports the time of the last change instead.*
 
 **The plan:** market-radar needs nothing new. For tada, **GitHub Pro** makes all of this possible on a private repository. The owner chose it with this decision; it must be active, with the ruleset, before the first run on tada.
 
@@ -130,7 +134,7 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 - Cleaning up old branches means removing the rule of the run and, for a moment, the rule `**`. Do it while no run is active in the repository.
 - `refs/` outside branches and tags have no protection in Forgejo. Nothing may read them, and Forgejo Actions stays off in staging, since it would run the CI file of a branch.
 - History can contain a protected change that was reverted (property 4). Promotion copies a tree, not the history.
-- Rules can drift from the list. A regular check that compares the hosts with the list belongs to phase 1; locally, `make dev-seed-check` does it.
+- Rules can drift from the list. A regular check that compares the hosts with the list belongs to phase 1: `protection check`, built in TASK-12.16 and not yet on a timer. Locally, `make dev-seed-check` does it.
 - On tada itself, agents can do little: most of `dev/`, `deploy/` and `docs/` is closed to them.
 - `docs/architecture/promotion.md` has a section on who may write where.
 

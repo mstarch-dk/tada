@@ -1,9 +1,11 @@
 ---
 id: TASK-12.16
 title: Protected paths on the pilot's Forgejo and GitHub
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-21T17:07:00Z'
 labels:
   - phase-1
   - security
@@ -33,3 +35,16 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 - [ ] #3 With the credential of tada, a merge without approval and a change to .github/workflows are refused by GitHub
 - [ ] #4 A regular check compares both hosts with the list and tells the owner about a difference, shown by changing a rule on purpose
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. definitions/products/market-radar.yaml says what differs per product: repository, owner, required checks. The rulesets of ADR-0016 and ADR-0025 and CODEOWNERS are made from it and from the list
+2. internal/protection and cmd/protection: check compares both hosts with the list and names each difference; apply-forgejo and apply-github set the rules; codeowners prints the file. No service gets new rights
+3. Three rulesets on market-radar: the existing one (pull request, five checks, no force push, no exceptions) stays, so the checks also bind the owner. The two new ones have the owner as exception, for pull requests only
+4. Tests: unit tests with answers of GitHub, and make protection-test against throwaway Forgejos, where a rule is changed on purpose
+5. The regular check on the platform server: a timer writes a metric for each difference, and an alert mails it. Needs the files of TASK-12.15. It reads GitHub without a credential; GitHub hides exceptions from such a reader, so the time of the last change of each ruleset raises an alert too
+6. make dev-protected-paths against the Forgejo of the pilot, in a temporary organisation that is removed afterwards
+7. By the owner, or after the owner's yes: the pull request with CODEOWNERS on market-radar, the rulesets, the app on market-radar, and then the attempts of criterion 3 with the app's token
+8. ADR notes, threat model, runbook, diagram
+<!-- SECTION:PLAN:END -->

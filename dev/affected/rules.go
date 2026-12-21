@@ -110,6 +110,10 @@ var checks = []check{
 		}, protectedPaths...),
 	},
 	{
+		name: "protection-test", run: []string{"protection-test"}, image: "forgejo/forgejo:",
+		paths: []string{"internal/protection/", "definitions/protected-paths/", "dev/staging/", "dev/seed/"},
+	},
+	{
 		name: "mirror-test", run: []string{"mirror-test"},
 		paths: []string{"deploy/package-mirror/", "dev/mirror/"},
 	},
@@ -170,7 +174,7 @@ var checks = []check{
 }
 
 // services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/sandbox-launcher"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{
@@ -183,7 +187,7 @@ var quick = []string{
 	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
 	".github/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
-	"definitions/protected-paths/", "dev/affected/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
+	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
 	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
 }
@@ -194,6 +198,7 @@ var notSelected = map[string]string{
 	"baseline-test":        "the baseline of phase 0.5 is finished",
 	"github-login-test":    "needs a person with a GitHub account",
 	"github-contract-test": "needs a test repository and an app at GitHub",
+	"protection-check":     "needs the owner's login at GitHub",
 	"scan-test":            "shows that the scanner works, after a change of the scanner itself",
 	"kind-test":            "shows that the cluster enforces policies; kind-policies in kind-e2e does too",
 	"dev-e2e-locked":       "part of dev-e2e",

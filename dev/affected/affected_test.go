@@ -118,7 +118,7 @@ func TestSelection(t *testing.T) {
 		{[]string{"cmd/api/main.go"}, []string{"dev-e2e", "kind-e2e"}},
 		{[]string{"deploy/helm/tada/values.yaml"}, []string{"kind-e2e"}},
 		{[]string{"definitions/protected-paths/common.txt"}, []string{
-			"dev-e2e", "protected paths on compose", "protected paths on kind", "staging-test", "promotion-test", "credentials-test", "gates-test",
+			"dev-e2e", "protected paths on compose", "protected paths on kind", "staging-test", "promotion-test", "protection-test", "credentials-test", "gates-test",
 		}},
 		{[]string{"something/new.conf"}, []string{"dev-e2e", "protected paths on compose", "kind-e2e", "protected paths on kind"}},
 	} {
@@ -140,7 +140,7 @@ func TestNewImageSelectsItsChecks(t *testing.T) {
 	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n+strings.Contains(line, \"@sha256:\")"))
 	digest := "@sha256:" + strings.Repeat("a1", 32)
 	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1"+digest))
-	require.Equal(t, []string{"staging-test", "promotion-test", "mirror-test", "scan", "credentials-test"},
+	require.Equal(t, []string{"staging-test", "promotion-test", "protection-test", "mirror-test", "scan", "credentials-test"},
 		chosen(header+"+image: codeberg.org/forgejo/forgejo:15"+digest))
 }
 
