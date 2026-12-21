@@ -121,7 +121,11 @@ type Pull struct {
 	MergedAt    *time.Time `json:"merged_at"`
 	MergeCommit string     `json:"merge_commit_sha"`
 	Body        string     `json:"body"`
-	Head        struct {
+	UpdatedAt   time.Time  `json:"updated_at"`
+	User        struct {
+		Login string `json:"login"`
+	} `json:"user"`
+	Head struct {
 		Ref  string `json:"ref"`
 		SHA  string `json:"sha"`
 		Repo struct {
@@ -174,6 +178,87 @@ func (g GitHub) ClosePull(ctx context.Context, repository string, pull Pull, why
 		body = strings.TrimSpace(body) + "\n\n" + note + "\n"
 	}
 	return g.call(ctx, repository, http.MethodPatch, fmt.Sprintf("/pulls/%d", pull.Number), map[string]any{"state": "closed", "body": body}, nil)
+}
+
+// standIn says that the API is that of a Forgejo, which sorts by other words.
+func (g GitHub) standIn() bool { return strings.HasSuffix(g.API, "/api/v1") }
+
+// MergedPulls returns the pull requests to main that were merged and changed
+// after since, newest first. It reads at most pages of 50.
+func (g GitHub) MergedPulls(ctx context.Context, repository string, since time.Time, pages int) ([]Pull, error) {
+	sort := "sort=updated&direction=desc"
+	if g.standIn() {
+		sort = "sort=recentupdate"
+	}
+	var merged []Pull
+	for page := 1; page <= pages; page++ {
+		var pulls []Pull
+		if err := g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls?state=closed&%s&per_page=50&limit=50&page=%d", sort, page), nil, &pulls); err != nil {
+			return nil, err
+		}
+		for _, pull := range pulls {
+			if pull.UpdatedAt.Before(since) {
+				return merged, nil
+			}
+			// The list of GitHub has no field merged, only the time.
+			if pull.MergedAt != nil && pull.MergeCommit != "" && pull.Base.Ref == "main" {
+				pull.Merged = true
+				merged = append(merged, pull)
+			}
+		}
+		if len(pulls) < 50 {
+			return merged, nil
+		}
+	}
+	return merged, fmt.Errorf("more than %d pull requests changed since %s", pages*50, since.Format(time.RFC3339))
+}
+
+// PullCommit is a commit of a pull request, as it was before the merge.
+type PullCommit struct {
+	SHA    string `json:"sha"`
+	Commit struct {
+		Message string `json:"message"`
+		Author  struct {
+			Date time.Time `json:"date"`
+		} `json:"author"`
+	} `json:"commit"`
+}
+
+// PullCommits returns the commits of a pull request, the oldest first. GitHub
+// gives at most 250.
+func (g GitHub) PullCommits(ctx context.Context, repository string, number int32) ([]PullCommit, error) {
+	var all []PullCommit
+	for page := 1; page <= 5; page++ {
+		var commits []PullCommit
+		if err := g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d/commits?per_page=50&limit=50&page=%d", number, page), nil, &commits); err != nil {
+			return nil, err
+		}
+		all = append(all, commits...)
+		if len(commits) < 50 {
+			break
+		}
+	}
+	return all, nil
+}
+
+// CanWrite says whether a person may push to the repository now.
+func (g GitHub) CanWrite(ctx context.Context, repository, login string) (bool, error) {
+	if !validLogin.MatchString(login) {
+		return false, nil
+	}
+	var answer struct {
+		Permission string `json:"permission"`
+	}
+	err := g.call(ctx, repository, http.MethodGet, "/collaborators/"+login+"/permission", nil, &answer)
+	var status *StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// GitHub says admin, write, read or none; Forgejo also owner.
+	return answer.Permission == "admin" || answer.Permission == "write" || answer.Permission == "owner", nil
 }
 
 type apiCommit struct {

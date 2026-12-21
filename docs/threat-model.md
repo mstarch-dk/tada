@@ -368,7 +368,7 @@ Someone sends a false "CI passed" or "approved" event to the public endpoint, or
 The webhook is real, but the person has no rights: on a public repository anyone can write an issue, and anyone can comment on tada's pull request, which `pr_followup` reads as instructions.
 
 - **Mitigation:** Only people with write access to the repository start a run or steer one; tada asks GitHub for the permission of the author at that time. Comments of others are not given to the agent. The accepted text of the issue is stored, so that an edit afterwards has no effect.
-- **Built (TASK-12.10 [Fixed bug-fix flow]):** runs start only by hand and by an operator of tada, whose text is stored. There are no webhooks yet, and tada does not ask GitHub for the permission.
+- **Built (TASK-12.10 [Fixed bug-fix flow]):** runs start only by hand and by an operator of tada, whose text is stored. There are no webhooks yet. After a merge, `integrations` reads reverts and `Caused-by` from the product (TASK-11 [Record merges and reverts]): only fixed patterns, no text kept, and `Caused-by` counts only when GitHub says that its author may write. A signal starts no run and reaches no agent.
 - **Test:** An outsider opens an issue, puts a label in its text, comments on the pull request, and edits an accepted issue. No run starts and no prompt changes.
 
 #### T23 Cache and snapshot poisoning

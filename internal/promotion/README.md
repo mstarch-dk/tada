@@ -6,6 +6,7 @@ The promotion of tada (Think, Architect, Develop, Assure): it brings a change fr
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
 go run ./cmd/tada approve <run> <tree>
 go run ./cmd/tada reject <run> <tree> "why"
+go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, and the signals behind it
 ```
 
 | Part | Runs in | Does |
@@ -15,6 +16,8 @@ go run ./cmd/tada reject <run> <tree> "why"
 | [keeper.go](keeper.go) | `integrations` | Keeps staging in step with the product, and promotes. Once a minute for each repository |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
+| [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
+| [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
 
 ## What to know
 
@@ -26,13 +29,17 @@ go run ./cmd/tada reject <run> <tree> "why"
 - **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. Staging stays in step, open pull requests are followed, and withdrawn ones are closed.
 - **What a person cannot see cannot be approved:** a difference of more than 1 MB, or a new or changed file that is not text.
 - **A staging branch that is gone is made anew only for a repository that never had a change.** Otherwise a person [repairs it](../../docs/runbooks/repair-staging.md).
+- **After the merge, tada only watches.** In the round of the keeper, once an hour, it reads the new commits on the product's `main` and the pull requests merged since the last look. Only fixed patterns count: `This reverts commit <sha>`, `Reverts #<n>` and `Caused-by: #<n>`. It keeps their hashes and numbers and the login of the author, and no text, so nothing of a signal can reach an agent; and `integrations` cannot start a run. GitHub never calls tada.
+- **Only a certain link counts** in the revert rate: a revert of a commit of the merge, or of its pull request, and `Caused-by` or `Reverts` from an author who may write. Uncertain ones are shown with `tada outcomes`. A revert of a revert cancels the first one. The links are worked out again from all signals in each look, so a late merge record or a later revert is taken into account.
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
 ## Limits
 
 - **The gates do not run again by themselves.** When the product moves, a waiting change gets a new tree, and its results and approval count no more. tada closes its pull request, takes it out of staging and gives the work item to a person, who can start a new run.
 - **A person's push to the pull request is not noticed.** The rules on GitHub have to dismiss the approval there.
-- After a rebase of several commits, only the last one is recorded (TASK-11 [Record merges and reverts]).
+- A partial revert by hand has no fixed text; a person marks it with `Caused-by`. A bad change that is quietly repaired stays invisible.
+- `main` is read only from the first promotion of a repository on. If its history is rewritten, it is read again from there.
+- The stand-in lets only its admin read the rights of other people, so the test of outcomes reads it as the admin; GitHub lets the app do it.
 - Nothing here has run against GitHub itself yet. The signed commits and the tokens of the app are tested only with made-up answers.
 
 ## Tests
@@ -41,5 +48,6 @@ go run ./cmd/tada reject <run> <tree> "why"
 go test ./internal/promotion            # tokens, texts, answers of GitHub
 make promotion-test                     # about 2 minutes: two real Forgejos, Postgres and MinIO
 make promotion-test RUN=TestStops       # one test
+make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app
 ```

@@ -50,7 +50,10 @@ INSERT INTO approvals (id, run_id, tree_hash, decision, reason, is_exception, de
 INSERT INTO promotions (id, run_id, approval_id, tree_hash, staging_commit, repository_id)
     VALUES (id(1), id(1), id(1), repeat('a', 40), repeat('c', 40), id(1));
 INSERT INTO events (type, service, run_id) VALUES ('run.started', 'api', id(1));
-INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));`
+INSERT INTO outcome_metrics (promotion_id) VALUES (id(1));
+INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_commits, occurred_at, event_id, promotion_id)
+    SELECT id(1), 'revert', repeat('d', 40), ARRAY[repeat('d', 40)], ARRAY[repeat('c', 40)], now(), max(id), id(1) FROM events;
+INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
