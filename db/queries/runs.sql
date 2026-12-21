@@ -17,11 +17,14 @@ FOR UPDATE OF w;
 UPDATE work_items SET state = $2, updated_at = now() WHERE id = $1;
 
 -- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, cost_limit_microeuro, started_by, settings)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+-- With the limits of now, which the run then keeps.
+INSERT INTO runs (id, work_item_id, title, body, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT @id, @work_item_id, @title, @body, @started_by, @settings, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+FROM run_controls c;
 
 -- name: GetRun :one
 SELECT r.status, r.title, r.body, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -33,19 +36,14 @@ WHERE r.id = $1;
 SELECT id, name, attempt, status, end_reason, started_at, ended_at FROM steps WHERE run_id = $1 ORDER BY started_at, id;
 
 -- name: ListRunsToBegin :many
--- Runs whose workflow api perhaps could not start. One that was stopped before
--- also needs it, because the workflow gives its work item back.
-SELECT r.id FROM runs r
-JOIN work_items w ON w.id = r.work_item_id
-WHERE (r.status = 'queued' OR r.status = 'stopped' AND w.state = 'in_progress' AND NOT EXISTS (SELECT FROM steps s WHERE s.run_id = r.id))
-  AND r.created_at < now() - interval '10 seconds'
-ORDER BY r.created_at LIMIT 100;
+-- Runs that may begin and whose workflow perhaps did not start.
+SELECT id FROM runs WHERE status = 'queued' AND admitted_at < now() - interval '10 seconds' ORDER BY admitted_at LIMIT 100;
 
 -- name: BeginRun :one
--- Finds nothing if the run has ended. The commit is fixed with the first step.
+-- Finds nothing if the run has ended or still waits. The commit is fixed with the first step.
 UPDATE runs r SET status = 'running',
     base_commit = CASE WHEN EXISTS (SELECT FROM steps s WHERE s.run_id = r.id) THEN r.base_commit ELSE @base_commit::text END
-WHERE r.id = @id AND r.ended_at IS NULL
+WHERE r.id = @id AND r.ended_at IS NULL AND r.admitted_at IS NOT NULL
 RETURNING r.base_commit;
 
 -- name: IsRunActive :one
@@ -75,4 +73,4 @@ UPDATE steps SET status = 'stopped', end_reason = 'the run has ended', ended_at 
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND r.status IN ('failed', 'stopped')
-  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.ended_at IS NULL);
+  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at);

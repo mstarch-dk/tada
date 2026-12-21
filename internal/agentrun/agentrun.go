@@ -4,6 +4,7 @@
 package agentrun
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -48,6 +49,8 @@ type Attempt struct {
 	MaxSteps  int           // calls of the model
 	MaxAnswer int           // tokens of one answer; 0 for the default
 	MaxTime   time.Duration // of the sandbox
+	MaxQuiet  time.Duration // without an event of the agent; 0 for no limit
+	Until     time.Time     // the end of the whole run; zero for none
 }
 
 // Environment is the machine of an agent, without the agent.
@@ -114,6 +117,8 @@ type Runner struct {
 	Gateway   string // address of model-gateway in the sandbox
 	// Poll is the time between two looks at the agent, 2 seconds by default.
 	Poll time.Duration
+	// Grace is the constant with this name by default.
+	Grace time.Duration
 }
 
 // Grace is how long an agent has to stop, and how long a sandbox that does not
@@ -304,11 +309,20 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	if err := agent.Start(ctx, id, job); err != nil {
 		return Result{}, err
 	}
-	stopped, err := r.follow(ctx, agent, a, record.Position, created.Add(a.MaxTime), credentials)
-	if err != nil || stopped.Reason != "" {
-		return Result{Outcome: stopped}, err
+	end, err := r.follow(ctx, agent, a, record, created, credentials)
+	if err != nil {
+		return Result{}, err
+	}
+	if end.broken != "" {
+		return r.salvage(ctx, id, Outcome{Reason: Failed, Detail: end.broken}), nil
 	}
 
+	if end.deaf {
+		if asked, err = r.interrupted(ctx, a.Step); err != nil {
+			return Result{}, err
+		}
+		return r.salvage(ctx, id, judge(executor.Result{Reason: executor.Interrupted}, Call{}, asked, end.limit, a)), nil
+	}
 	result, err := agent.Result(ctx, id)
 	if err != nil {
 		return Result{}, err
@@ -321,7 +335,7 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Outcome: judge(result, last, asked, a), Patch: result.Patch}, nil
+	return Result{Outcome: judge(result, last, asked, end.limit, a), Patch: result.Patch}, nil
 }
 
 func (r *Runner) interrupted(ctx context.Context, step uuid.UUID) (bool, error) {
@@ -329,61 +343,114 @@ func (r *Runner) interrupted(ctx context.Context, step uuid.UUID) (bool, error) 
 	return record.Interrupt, err
 }
 
-// follow stores the events until the agent has ended. It returns an outcome if
-// the agent does not stop.
-func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt, position string, deadline time.Time, credentials Credentials) (Outcome, error) {
-	id := a.Step.String()
+// ending is how follow left an agent.
+type ending struct {
+	limit  string // the one that it reached, or empty
+	deaf   bool   // it still works, although it was told to stop
+	broken string // why its events cannot be read any more
+}
+
+// follow stores the events until the agent has ended, or does not stop at a
+// limit.
+func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt, record Record, created time.Time, credentials Credentials) (ending, error) {
+	id, position := a.Step.String(), record.Position
 	secrets := []string{credentials.ModelToken, credentials.GitToken}
+	// Without an event the agent begins now. Otherwise a crash of this worker
+	// does not give it more time.
+	progress := time.Now()
+	if position != "" {
+		progress = record.Progress
+	}
 	var stopping time.Time
+	var limit string
 	for {
 		batch, err := agent.Events(ctx, id, position)
 		if errors.Is(err, executor.ErrHistory) {
-			return Outcome{Reason: Failed, Detail: err.Error()}, nil
+			return ending{broken: err.Error()}, nil
 		}
 		if err != nil {
-			return Outcome{}, err
+			return ending{}, err
 		}
 		if batch.Next != position {
 			if err := r.Store.Append(ctx, a.Step, position, redact(batch, secrets)); err != nil {
-				return Outcome{}, err
+				return ending{}, err
 			}
-			position = batch.Next
+			position, progress = batch.Next, time.Now()
 			continue // there can be more
 		}
 		if batch.Ended {
-			return Outcome{}, nil
+			return ending{limit: limit}, nil
 		}
 		asked, err := r.interrupted(ctx, a.Step)
 		if err != nil {
-			return Outcome{}, err
+			return ending{}, err
 		}
-		if late := time.Now().After(deadline); asked || late {
+		if limit == "" {
+			limit = a.over(created, progress)
+		}
+		if asked || limit != "" {
 			if stopping.IsZero() {
 				stopping = time.Now()
 			}
-			if time.Since(stopping) > Grace {
-				return judge(executor.Result{Reason: executor.Interrupted}, Call{}, asked, a), nil
+			if time.Since(stopping) > cmp.Or(r.Grace, Grace) {
+				return ending{limit: limit, deaf: true}, nil
 			}
 			// Every time, because it can come before the first step.
 			if err := agent.Send(ctx, id, executor.Input{Interrupt: true}); err != nil {
-				return Outcome{}, err
+				return ending{}, err
 			}
 		}
 		if err := r.wait(ctx); err != nil {
-			return Outcome{}, err
+			return ending{}, err
 		}
 	}
 }
 
+// end is when the agent must stop at the latest.
+func (a Attempt) end(created time.Time) time.Time {
+	end := created.Add(a.MaxTime)
+	if !a.Until.IsZero() && a.Until.Before(end) {
+		return a.Until
+	}
+	return end
+}
+
+// over says which limit on time is reached, or nothing.
+func (a Attempt) over(created, progress time.Time) string {
+	switch now := time.Now(); {
+	case !a.Until.IsZero() && now.After(a.Until):
+		return "the time limit of the whole run"
+	case now.After(created.Add(a.MaxTime)):
+		return fmt.Sprintf("the time limit of %s for one try", a.MaxTime)
+	case a.MaxQuiet > 0 && now.After(progress.Add(a.MaxQuiet)):
+		return fmt.Sprintf("no progress for %s", a.MaxQuiet)
+	}
+	return ""
+}
+
+// salvage adds what was changed so far by an agent that cannot end in a good
+// way. Its sandbox goes afterwards, so there is no second try.
+func (r *Runner) salvage(ctx context.Context, id string, outcome Outcome) Result {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	patch, err := executor.Runner{Sandboxes: r.Sandboxes}.Patch(ctx, id)
+	if err != nil {
+		outcome.Detail += " (what it changed cannot be read: " + err.Error() + ")"
+	}
+	return Result{Outcome: outcome, Patch: patch}
+}
+
 // judge does not believe an agent that says it has finished.
-func judge(result executor.Result, last Call, asked bool, a Attempt) Outcome {
+func judge(result executor.Result, last Call, asked bool, limit string, a Attempt) Outcome {
 	switch {
 	case asked:
 		return Outcome{Reason: Interrupted, Detail: "a person stopped the run"}
 	case result.Reason == executor.Interrupted:
-		return Outcome{Reason: OverLimit, Detail: fmt.Sprintf("the time limit of %s", a.MaxTime)}
+		return Outcome{Reason: OverLimit, Detail: cmp.Or(limit, fmt.Sprintf("the time limit of %s", a.MaxTime))}
 	case last.Stop == modelgateway.StopBudget:
 		return Outcome{Reason: OverLimit, Detail: "the cost limit of the run"}
+	case last.Stop == modelgateway.StopSteps:
+		return Outcome{Reason: OverLimit, Detail: fmt.Sprintf("the limit of %d steps", a.MaxSteps)}
 	case result.Reason == executor.OverLimit:
 		return Outcome{Reason: OverLimit, Detail: result.Detail}
 	case result.Reason != executor.Finished:
@@ -418,8 +485,8 @@ func (r *Runner) lost(ctx context.Context, id string, a Attempt, cause error) (R
 		return outcome(SandboxLimit, "the sandbox ended: "+string(state.Reason))
 	case !state.Running:
 		return outcome(SandboxLost, fmt.Sprintf("the sandbox ended with exit code %d", state.ExitCode))
-	case time.Now().After(record.Created.Add(a.MaxTime + Grace)):
-		return outcome(Failed, "the agent does not answer: "+cause.Error())
+	case time.Now().After(a.end(record.Created).Add(cmp.Or(r.Grace, Grace))):
+		return r.salvage(ctx, id, Outcome{Reason: Failed, Detail: "the agent does not answer: " + cause.Error()}), nil
 	}
 	return Result{}, cause
 }

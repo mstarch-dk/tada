@@ -39,7 +39,7 @@ if [[ ${TESTS:-} != no ]]; then
     KUBECTL_COMMAND="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE" \
     API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
     POSTGRES=localhost:$postgres \
-    STOP_ALL_RUNS="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker stop-all-runs" \
+    ON_SERVER="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker" \
     TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' GRAFANA_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
 fi
 

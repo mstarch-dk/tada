@@ -695,6 +695,123 @@ func TestTakenBack(t *testing.T) {
 	}
 }
 
+const (
+	pauseRepository  = `UPDATE repositories SET paused_at = now(), paused_reason = 'a test' WHERE id = $1`
+	resumeRepository = `UPDATE repositories SET paused_at = NULL, paused_reason = NULL WHERE id = $1`
+)
+
+// TestPaused pauses the repository at each point. No pull request opens until
+// somebody resumes it, and a change can still be taken back.
+func TestPaused(t *testing.T) {
+	t.Parallel()
+	for _, when := range []point{"approved", recorded, pushed} {
+		for _, takenBack := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, taken back %t", when, takenBack), func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t)
+				c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+				w.approve(t, c)
+				if when == "approved" {
+					w.exec(t, pauseRepository, w.id)
+				}
+				w.keeper.at = func(p point) error {
+					if p == when {
+						w.exec(t, pauseRepository, w.id)
+					}
+					return nil
+				}
+				w.round(t)
+				w.keeper.at = nil
+				w.round(t)
+				promotion := "opening"
+				if when == "approved" {
+					promotion = ""
+				}
+				w.requireStates(t, c, promotion, "in_progress")
+				require.Empty(t, w.pulls(t))
+				require.Equal(t, when == pushed, w.branches(t) != "", "nothing new reaches the product")
+
+				if takenBack {
+					_, err := w.approver.RejectChange(t.Context(), connect.NewRequest(&tadav1.RejectChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: "a mistake"}))
+					require.NoError(t, err)
+					w.round(t)
+					w.round(t)
+					if promotion != "" {
+						promotion = "closed"
+					}
+					w.requireStates(t, c, promotion, "needs_person")
+					require.Empty(t, w.branches(t))
+					require.Empty(t, w.pulls(t))
+					require.Empty(t, w.waiting(t))
+					return
+				}
+				w.exec(t, resumeRepository, w.id)
+				w.round(t)
+				w.requireStates(t, c, "open", "in_progress")
+				require.Len(t, w.pulls(t), 1)
+			})
+		}
+	}
+}
+
+// TestPausedWithOpenPull has a pause after the pull request opened: a merge and
+// a withdrawal still count.
+func TestPausedWithOpenPull(t *testing.T) {
+	t.Parallel()
+	begin := func(t *testing.T, when point) (*world, change) {
+		t.Parallel()
+		w := newWorld(t)
+		c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+		w.approve(t, c)
+		w.keeper.at = func(p point) error {
+			if p == when {
+				w.exec(t, pauseRepository, w.id)
+			}
+			return nil
+		}
+		w.round(t)
+		w.keeper.at = nil
+		w.exec(t, pauseRepository, w.id)
+		w.requireStates(t, c, "open", "in_progress")
+		return w, c
+	}
+	t.Run("merged", func(t *testing.T) {
+		w, c := begin(t, opened)
+		w.merge(t, w.pulls(t)[0].Number)
+		w.round(t)
+		w.requireStates(t, c, "merged", "done")
+		require.Empty(t, w.waiting(t), "staging follows the product")
+	})
+	t.Run("taken back", func(t *testing.T) {
+		w, c := begin(t, "")
+		_, err := w.approver.RejectChange(t.Context(), connect.NewRequest(&tadav1.RejectChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: "a mistake"}))
+		require.NoError(t, err)
+		w.round(t)
+		w.round(t)
+		w.requireStates(t, c, "closed", "needs_person")
+		require.Equal(t, "closed", w.pulls(t)[0].State)
+	})
+}
+
+// TestPausedEverything is not parallel, because its pause holds for all tests.
+func TestPausedEverything(t *testing.T) {
+	w := newWorld(t)
+	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	w.approve(t, c)
+	resume := func(ctx context.Context) error {
+		_, err := w.fixtures.Exec(ctx, "UPDATE run_controls SET paused_at = NULL, paused_reason = NULL")
+		return err
+	}
+	defer func() { _ = resume(context.Background()) }()
+	w.exec(t, "UPDATE run_controls SET paused_at = now(), paused_reason = 'a test'")
+	w.round(t)
+	w.requireStates(t, c, "", "in_progress")
+	require.Empty(t, w.branches(t))
+	require.NoError(t, resume(t.Context()))
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+}
+
 // TestOtherPull has pull requests that a person opened or changed, so that they
 // are not what was approved.
 func TestOtherPull(t *testing.T) {

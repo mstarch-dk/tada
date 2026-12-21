@@ -29,6 +29,7 @@ type AgentRun struct {
 	Detail               pgtype.Text
 	PatchArtifactID      pgtype.UUID
 	EndedAt              pgtype.Timestamptz
+	ProgressAt           pgtype.Timestamptz
 }
 
 // A person's decision about one tree of a run
@@ -162,14 +163,17 @@ type RecordedActivity struct {
 
 // A repository on staging and product, and which model providers may see its code
 type Repository struct {
-	ID              pgtype.UUID
-	StagingName     string
-	ProductName     string
-	DataLevel       string
-	DataLevelSetBy  pgtype.Text
-	DataLevelSetAt  pgtype.Timestamptz
-	DataLevelReason pgtype.Text
-	CreatedAt       pgtype.Timestamptz
+	ID                pgtype.UUID
+	StagingName       string
+	ProductName       string
+	DataLevel         string
+	DataLevelSetBy    pgtype.Text
+	DataLevelSetAt    pgtype.Timestamptz
+	DataLevelReason   pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	PausedAt          pgtype.Timestamptz
+	PausedReason      pgtype.Text
+	FailuresCountFrom pgtype.Timestamptz
 }
 
 // What a person may do. Without a row: nothing
@@ -198,6 +202,28 @@ type Run struct {
 	StagingTree        pgtype.Text
 	WithdrawnAt        pgtype.Timestamptz
 	WithdrawnReason    pgtype.Text
+	AdmittedAt         pgtype.Timestamptz
+	Deadline           pgtype.Timestamptz
+	StepLimit          int32
+	TrySeconds         int32
+	QuietSeconds       int32
+}
+
+// One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it
+type RunControl struct {
+	One                  bool
+	RunCostMicroeuro     int64
+	UnusualCostMicroeuro int64
+	DayCostMicroeuro     int64
+	RunsAtOnce           int32
+	StepLimit            int32
+	TrySeconds           int32
+	QuietSeconds         int32
+	RunSeconds           int32
+	LostSeconds          int32
+	FailuresInARow       int32
+	PausedAt             pgtype.Timestamptz
+	PausedReason         pgtype.Text
 }
 
 // Everything that decided how an agent step behaved: versions, model, hashes

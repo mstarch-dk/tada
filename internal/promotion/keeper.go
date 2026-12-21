@@ -426,6 +426,9 @@ func (k *Keeper) next(ctx context.Context, repository db.ListRepositoriesRow, sy
 		// api did not allow the approval with these, so something has changed.
 		return fmt.Errorf("the approved change %s is not promoted: %q", run, change.Problems)
 	}
+	if held, err := k.held(ctx, repository, run); err != nil || held {
+		return err
+	}
 	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: first.Commit, ApprovalID: approval.ID}); err != nil {
 		return err
 	}
@@ -457,6 +460,9 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 		return err
 	}
 	if pull == nil {
+		if held, err := k.held(ctx, repository, run); err != nil || held {
+			return err
+		}
 		if err := k.push(ctx, repository.ProductName, syncer, run, branch, tree); err != nil {
 			return stale(run, err)
 		}
@@ -469,6 +475,9 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 		}
 		if now, err := q.GetChange(ctx, pgUUID(run)); err != nil || now.WithdrawnReason.Valid {
 			return err // an approver took it back; the next round cleans up
+		}
+		if held, err := k.held(ctx, repository, run); err != nil || held {
+			return err // the branch stays, and a round after the pause goes on
 		}
 		title, body := pullRequest(change)
 		made, err := k.GitHub.OpenPull(ctx, repository.ProductName, branch, title, body)
@@ -503,6 +512,17 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 		}
 		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree})
 	})
+}
+
+// held says whether a pause of the repository or of everything keeps a change
+// from the product. Only what begins something there asks this: staging stays in
+// step, open pull requests are followed, and withdrawn ones are closed.
+func (k *Keeper) held(ctx context.Context, repository db.ListRepositoriesRow, run uuid.UUID) (bool, error) {
+	pause, err := db.New(k.Pool).GetPause(ctx, repository.ID)
+	if err == nil && pause.Paused {
+		log.Printf("promotion: the change %s waits: %s is paused: %s", run, repository.StagingName, pause.Reason)
+	}
+	return pause.Paused, err
 }
 
 // stale is no problem of the service: the next round synchronises, and gives the

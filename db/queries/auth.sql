@@ -67,19 +67,3 @@ WHERE r.id = @run_id;
 INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id;
-
--- name: StopAllRuns :many
--- One statement, so that no run is stopped without its entry in the audit log.
-WITH stopped AS (
-    UPDATE runs SET status = 'stopped', ended_at = now(), end_reason = @reason::text
-    WHERE ended_at IS NULL
-    RETURNING id
-), ended AS (
-    UPDATE steps SET status = 'stopped', ended_at = now(), end_reason = @reason::text
-    WHERE status = 'running' AND run_id IN (SELECT id FROM stopped)
-), logged AS (
-    INSERT INTO events (type, service, run_id, data)
-    SELECT 'run.stopped', 'orchestrator-worker', id, jsonb_build_object('reason', @reason::text, 'command', 'stop-all-runs')
-    FROM stopped
-)
-SELECT id FROM stopped;
