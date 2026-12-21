@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T17:34:00Z'
+updated_date: '2026-12-21T17:51:00Z'
 labels:
   - phase-1
   - security
@@ -60,4 +60,6 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 - With the new rulesets, auto-merge stops working for the owner's own pull requests on market-radar; they are merged by hand with the exception. The five checks still bind the owner.
 
 Open: the owner's yes for market-radar; the app there and the attempts of criterion 3; the timer and the alert, after TASK-12.15 is merged; the run on the pilot's Forgejo, when TASK-12.15 is done with the server; a repository on the pilot's Forgejo needs protection apply-forgejo, because only the local seed makes the rules.
+
+2026-12-21: the owner approved CODEOWNERS and the two rulesets for market-radar. https://github.com/mstarch-dk/market-radar/pull/78 adds CODEOWNERS; GitHub finds no errors in it. After its merge: GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github market-radar, then make protection-check.
 <!-- SECTION:NOTES:END -->
