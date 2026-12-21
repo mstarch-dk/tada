@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T19:27:00Z'
+updated_date: '2026-12-21T19:34:00Z'
 labels:
   - phase-1
   - security
@@ -30,7 +30,7 @@ ADR-0016 is built for the local Forgejos only. GitHub does not yet require an ap
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 make dev-protected-paths, or the same test, passes against the Forgejo of the pilot
+- [x] #1 make dev-protected-paths, or the same test, passes against the Forgejo of the pilot
 - [x] #2 The ruleset of ADR-0016 is active on main of market-radar, with CODEOWNERS made from the list
 - [ ] #3 With the credential of tada, a merge without approval and a change to .github/workflows are refused by GitHub
 - [ ] #4 A regular check compares both hosts with the list and tells the owner about a difference, shown by changing a rule on purpose
@@ -66,4 +66,8 @@ Open: the owner's yes for market-radar; the app there and the attempts of criter
 2026-12-21, later: criterion 2 is met. The three rulesets are active on main of market-radar, and CODEOWNERS is there (pull request 78, commit 128a69c). make protection-check finds no difference, and GitHub no error in CODEOWNERS.
 
 The owner decided that the owner can override the checks too, so the ruleset main now has the owner's exception, for pull requests only. This replaces the sentence above that the five checks still bind the owner, and step 3 of the plan. Reason: GitHub had no macOS runner for a required check, and nobody could merge. Pull request 78 was completed that way, with all three rulesets active, no approval and a pending check. tada's app has no exception.
+
+2026-12-21, criterion 1: dev/seed/protected-paths-elsewhere.sh ran against the Forgejo of the pilot (626cbb2 on the server, the script at 218d1fb): 221 of 221 checks in 37 s, also the moved file, so diff.renames works there. Users, organisations and repositories were the same before and after. SEED_EXEC was a small program that runs the command with pilot ssh platform in tada-forgejo-1; the alert work should add it to deploy/pilot/pilot as a command, because the test must be repeated after an update of Forgejo.
+
+The timer and the alert (criterion 4) come after step 7 of TASK-12.15 is merged: both change deploy/pilot and need a deployment and a proof, which can then be one for both.
 <!-- SECTION:NOTES:END -->
