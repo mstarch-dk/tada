@@ -105,7 +105,7 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 	}
 	// Access only under the lock, and only with the rule for all branches:
 	// DeleteBranches may have taken it away, or have died while it was away.
-	err = k.exclusive(ctx, run.StagingName, func(*db.Queries) error {
+	err = k.exclusive(ctx, run.StagingName, func() error {
 		if _, err := k.allBranches(ctx, run.StagingName); err != nil {
 			return err
 		}

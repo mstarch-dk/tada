@@ -143,7 +143,7 @@ func (k *Keeper) deleteBranches(ctx context.Context, repository string) error {
 	if len(gone) == 0 {
 		return nil
 	}
-	return k.exclusive(ctx, repository, func(q *db.Queries) error {
+	return k.exclusive(ctx, repository, func() error {
 		pushers, err := k.allBranches(ctx, repository)
 		if err != nil {
 			return err
@@ -158,7 +158,7 @@ func (k *Keeper) deleteBranches(ctx context.Context, repository string) error {
 		if err := k.Admin.call(ctx, nil, http.MethodDelete, path+"/branch_protections/"+url.PathEscape(everything), nil, nil); err != nil && !isNotFound(err) {
 			return err
 		}
-		failed := []error{k.withoutRule(ctx, q, repository, gone)}
+		failed := []error{k.withoutRule(ctx, repository, gone)}
 		// Also after an error or an ended context. If this fails too, Issue
 		// and the next round put it back before anything else.
 		failed = append(failed, k.restore(context.WithoutCancel(ctx), repository))
@@ -167,7 +167,7 @@ func (k *Keeper) deleteBranches(ctx context.Context, repository string) error {
 }
 
 // withoutRule deletes the branches while the rule for all branches is away.
-func (k *Keeper) withoutRule(ctx context.Context, q *db.Queries, repository string, gone []branch) error {
+func (k *Keeper) withoutRule(ctx context.Context, repository string, gone []branch) error {
 	if k.window != nil {
 		k.window()
 	}
@@ -182,8 +182,9 @@ func (k *Keeper) withoutRule(ctx context.Context, q *db.Queries, repository stri
 		run, _ := runOf(b.Name)
 		log.Printf("deleted the branch %s in %s, whose run is deleted", b.Name, repository)
 		// After the deletion: an entry for a branch that is still there would
-		// be wrong, a missing one only incomplete.
-		if err := q.RecordBranchDeleted(ctx, db.RecordBranchDeletedParams{
+		// be wrong, a missing one only incomplete. Not in the transaction of
+		// the lock, which a failure later on would roll back.
+		if err := k.Queries.RecordBranchDeleted(ctx, db.RecordBranchDeletedParams{
 			RunID: pgUUID(run), Branch: b.Name, Commit: b.Commit.ID, Repository: repository,
 		}); err != nil {
 			return err
@@ -213,7 +214,7 @@ func (k *Keeper) deleted(ctx context.Context, branches []string) (map[uuid.UUID]
 
 // exclusive holds the lock of the branches of a repository during work. It
 // ends with the transaction, also when the worker dies.
-func (k *Keeper) exclusive(ctx context.Context, repository string, work func(*db.Queries) error) error {
+func (k *Keeper) exclusive(ctx context.Context, repository string, work func() error) error {
 	if k.Pool == nil {
 		return errors.New("the keeper of credentials has no pool for its lock")
 	}
@@ -222,11 +223,10 @@ func (k *Keeper) exclusive(ctx context.Context, repository string, work func(*db
 		return err
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	q := db.New(tx)
-	if err := q.LockStagingBranches(ctx, repository); err != nil {
+	if err := db.New(tx).LockStagingBranches(ctx, repository); err != nil {
 		return err
 	}
-	if err := work(q); err != nil {
+	if err := work(); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
