@@ -81,14 +81,17 @@ How far the append-only rule can be trusted is in [check-audit-log.md](runbooks/
 
 ## Credentials of each service
 
-No two services share one, except for the role `tada_service` in Postgres.
+No two services share one, except for the role `tada_service` in Postgres and the token of `tada-bot`.
 
 | Service | Postgres | Temporal | Object storage | Forgejo, staging |
 | --- | --- | --- | --- | --- |
-| `api` | `tada_service` | certificate `api` | – | – |
+| `api` | `tada_service` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
 | `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, and the events of agents to `recorded-activities` | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
+| `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
+
+**GitHub:** only `integrations` has a credential for it: the key of tada's GitHub App ([ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md), [how to make one](runbooks/github-app.md)). Locally, it has the token of `tada-bot` on the stand-in, and refuses such a token for github.com. Without a credential it does not start, so the Helm chart leaves it out until `integrations.enabled` is set.
 
 The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts/minio/files/buckets.sh). No service can delete, and only `audit-copier` can list. A service that needs more, or a new one, gets its line there. Hetzner Object Storage needs a key for each service and a bucket policy with the same rights. The administrator of MinIO (`minio-credentials`) is used by no service.
 

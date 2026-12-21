@@ -31,9 +31,10 @@ secret() {
 # Tokens go through a file descriptor, where other processes cannot see them.
 secret forgejo-bot token <(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
 secret forgejo-run-admin token <(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
+secret github-standin-bot token <(sed -n 's/^GITHUB_STANDIN_BOT_TOKEN=//p' "$FORGEJO_ENV_FILE" | tr -d '\n')
 secret run-token-signing-key private.pem dev/.run-token/private.pem
 # Pods read the tokens only when they start, so a new token must give a new pod.
-token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin \
+token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin github-standin-bot \
   --output jsonpath='{.items[*].metadata.resourceVersion}')
 kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=client --output yaml \
   --from-file=public.pem=dev/.run-token/public.pem |

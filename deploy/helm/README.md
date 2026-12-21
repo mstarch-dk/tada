@@ -13,7 +13,7 @@ tada-deps/             the backing services, installed as one release
     temporal/          server, schema, default namespace, UI
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
-tada/                  tada's own services: api, model-gateway, orchestrator-worker, audit-copier and package-mirror
+tada/                  tada's own services: api, model-gateway, orchestrator-worker, integrations, audit-copier and package-mirror
 tada-sandboxes/        the namespace of the sandboxes, and what keeps them in
 ```
 

@@ -144,6 +144,7 @@ type Promotion struct {
 	MergeCommits      []string
 	CreatedAt         pgtype.Timestamptz
 	MergedAt          pgtype.Timestamptz
+	RepositoryID      pgtype.UUID
 }
 
 // Where the redacted prompts, answers and agent events are, for replay and transcripts
@@ -195,6 +196,8 @@ type Run struct {
 	Settings           []byte
 	StagingCommit      pgtype.Text
 	StagingTree        pgtype.Text
+	WithdrawnAt        pgtype.Timestamptz
+	WithdrawnReason    pgtype.Text
 }
 
 // Everything that decided how an agent step behaved: versions, model, hashes

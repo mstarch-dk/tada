@@ -6,9 +6,11 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `hello` is the hello path: a workflow that uses every backing service, to prove that an environment works. `make dev-e2e` and `make kind-e2e` run it.
 
-`stagingsync` keeps staging on Forgejo in step with the product on GitHub. The bug-fix flow puts changes in staging with it; nothing runs the synchronisation yet. `make staging-test` runs it on real Forgejos.
+`stagingsync` keeps staging on Forgejo in step with the product on GitHub. The bug-fix flow puts changes in staging with it, and `promotion` runs the synchronisation. `make staging-test` runs it on real Forgejos.
 
 `bugfix` leads a work item to a change in staging; see [its README](bugfix/README.md). `tracing` gives each run one trace through all services.
+
+`promotion` shows a change to the person who decides, and opens the pull request on the product for exactly the tree that this person approved; see [its README](promotion/README.md).
 
 `modelgateway` is the only way from a run to a model; see [its README](modelgateway/README.md). `runtoken` has the signed tokens with which a run identifies itself to tada's services (ADR-0019).
 
