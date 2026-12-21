@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// TranscriptService shows what agents said and did. A transcript can have
+// private code in it, so each reading leaves an entry in the audit log.
+service TranscriptService {
+  // GetTranscript returns the events of all agents of a run. The rule of the
+  // repository says which role may read it.
+  rpc GetTranscript(GetTranscriptRequest) returns (GetTranscriptResponse) {}
+}
+
+message GetTranscriptRequest {
+  string run_id = 1;
+}
+
+message GetTranscriptResponse {
+  repeated TranscriptEvent events = 1;
+  // There were more events than one answer can have. These are the first ones.
+  bool cut = 2;
+}
+
+message TranscriptEvent {
+  // The step and its attempt, such as implement and 1.
+  string step = 1;
+  int32 attempt = 2;
+  int64 number = 3;
+  // message, answer, tool_call, tool_result or problem.
+  string type = 4;
+  // By the clock of the sandbox.
+  google.protobuf.Timestamp occurred_at = 5;
+  string tool = 6;
+  // Shortened, and without the secrets that tada recognised.
+  string text = 7;
+  bool failed = 8;
+}

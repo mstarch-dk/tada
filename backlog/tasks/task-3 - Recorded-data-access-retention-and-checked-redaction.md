@@ -1,10 +1,11 @@
 ---
 id: TASK-3
 title: 'Recorded data: access, retention and checked redaction'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-18T13:21:00Z'
-updated_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-21T16:53:00Z'
 labels:
   - security
 milestone: m-1
@@ -33,3 +34,15 @@ Transcripts and recorded activities hold private code and any secret that an age
 - [ ] #4 Canary secrets placed in a repository, an environment variable and a tool result are absent from Postgres, object storage, logs and traces after a run; the test runs in CI
 - [ ] #5 It is documented what redaction does not catch
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Inventory of recorded data and who reads it; ADR-0027 with proposed values per kind, for the owner to confirm.
+2. Migration: table data_rules (default row and one per repository, read-only for services), runs.transcript_deleted_at, no foreign keys from events to runs and work items, and a SECURITY DEFINER function that deletes only an expired run and writes its own entry in the audit log.
+3. internal/retention: orchestrator-worker deletes objects by prefix, then rows, hourly. Rights to list and delete in two buckets. make retention-test on throwaway Postgres and MinIO.
+4. RunService.GetTranscript and tada transcript: role per repository, the audit entry is written before anything is returned.
+5. Redaction gaps found in the inventory: provider errors, summaries of gates, step end reasons.
+6. Whole-run canary test in make dev-e2e: a secret in the repository, an environment variable and a tool result; search Postgres, object storage, logs, Temporal, Loki and Tempo.
+7. Docs: ADR, threat model T13/O3/checklist, environments, runbook, services diagram, what redaction misses.
+<!-- SECTION:PLAN:END -->

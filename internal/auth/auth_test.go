@@ -25,7 +25,7 @@ import (
 // listed must be refused.
 func TestRoles(t *testing.T) {
 	viewer := []Action{See}
-	operator := append([]Action{StartRun, SteerRun, TakeOverRun, StopRun}, viewer...)
+	operator := append([]Action{ReadTranscript, StartRun, SteerRun, TakeOverRun, StopRun}, viewer...)
 	approver := append([]Action{Approve, AnswerGate}, operator...)
 	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories}, approver...)
 	require.Len(t, needs, len(admin), "an action is missing here")

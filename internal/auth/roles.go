@@ -32,6 +32,7 @@ type Action string
 // The actions of ADR-0019.
 const (
 	See                Action = "see work items, runs and results"
+	ReadTranscript     Action = "read a transcript" // a repository can want a higher role (ADR-0027)
 	StartRun           Action = "start a run"
 	SteerRun           Action = "steer a run"
 	TakeOverRun        Action = "take over a run"
@@ -46,6 +47,7 @@ const (
 // needs has the lowest role for each action.
 var needs = map[Action]Role{
 	See:                Viewer,
+	ReadTranscript:     Operator,
 	StartRun:           Operator,
 	SteerRun:           Operator,
 	TakeOverRun:        Operator,
@@ -77,13 +79,22 @@ func (c Caller) May(action Action) error {
 	if !known {
 		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("nobody may %q", action))
 	}
-	if !slices.ContainsFunc(c.Roles, func(r Role) bool { return slices.Index(roles, r) >= slices.Index(roles, least) }) {
-		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("to %s you need the role %s; you have: %s", action, least, join(c.Roles)))
+	if err := c.Needs(least, string(action)); err != nil {
+		return err
 	}
 	if action == Approve && !c.Fresh {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("an approval needs a login that is less than 1 hour old: log in again"))
 	}
 	return nil
+}
+
+// Needs returns nil if the caller has the role, or one that includes it. It is
+// for a rule that is not the same everywhere, such as that of a repository.
+func (c Caller) Needs(least Role, what string) error {
+	if slices.Contains(roles, least) && slices.ContainsFunc(c.Roles, func(r Role) bool { return slices.Index(roles, r) >= slices.Index(roles, least) }) {
+		return nil
+	}
+	return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("to %s you need the role %s; you have: %s", what, least, join(c.Roles)))
 }
 
 func join(roles []Role) string {

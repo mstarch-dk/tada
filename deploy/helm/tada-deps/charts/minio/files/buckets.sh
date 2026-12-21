@@ -40,7 +40,8 @@ allow() {
 	printf '{"Effect": "Allow", "Action": [%s], "Resource": ["%s"]}' "${actions#,}" "$resource"
 }
 
-user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject), $(allow 'recorded-activities/*/agent-events' PutObject)"
+# It also deletes what has expired (internal/recordeddata), and lists it for that.
+user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject DeleteObject), $(allow 'recorded-activities/*/agent-events' PutObject), $(allow recorded-activities DeleteObject), "'{"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::artifacts", "arn:aws:s3:::recorded-activities"]}'
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"
 # Only what an approver sees of a change (internal/promotion).
 user api "${API_SECRET_KEY:-}" "$(allow artifacts/changes GetObject)"

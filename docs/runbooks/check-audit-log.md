@@ -51,6 +51,7 @@ So the append-only rule holds against a compromised service, not against whoever
 
 What else it does not do:
 
-- **After the retention, 30 days locally, a copy can be deleted** by an administrator. How long a hosted environment keeps it is decided in TASK-3.
+- **After the retention, 30 days locally, a copy can be deleted** by an administrator. A hosted environment keeps it for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md), proposed). The rows in the database are not deleted.
 - Only `events` is copied. `approvals`, `gate_results` and `run_manifests` are append-only for services, but have no copy.
+- **An entry can name a run that no longer exists.** Runs are deleted 180 days after their last use, and the entry `run.deleted` says when. The entries themselves stay.
 - A number that is missing is not proof of a deletion: a transaction that was undone leaves one too.

@@ -9,7 +9,9 @@ env_file=${FORGEJO_ENV_FILE:-dev/.env.forgejo}
 FORGEJO_TOKEN=$(sed -n 's/^FORGEJO_BOT_TOKEN=//p' "$env_file")
 FORGEJO_RUN_ADMIN_TOKEN=$(sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' "$env_file")
 FORGEJO_ADMIN_TOKEN=$(sed -n 's/^FORGEJO_ADMIN_TOKEN=//p' "$env_file")
-export FORGEJO_TOKEN FORGEJO_RUN_ADMIN_TOKEN FORGEJO_ADMIN_TOKEN
+GITHUB_STANDIN_ADMIN_TOKEN=$(sed -n 's/^GITHUB_STANDIN_ADMIN_TOKEN=//p' "$env_file")
+GITHUB_STANDIN_BOT_TOKEN=$(sed -n 's/^GITHUB_STANDIN_BOT_TOKEN=//p' "$env_file")
+export FORGEJO_TOKEN FORGEJO_RUN_ADMIN_TOKEN FORGEJO_ADMIN_TOKEN GITHUB_STANDIN_ADMIN_TOKEN GITHUB_STANDIN_BOT_TOKEN
 export API_URL=${API_URL:-http://localhost:8080}
 export MODEL_GATEWAY_URL=${MODEL_GATEWAY_URL:-http://localhost:8081}
 export RUN_TOKEN_KEY=${RUN_TOKEN_KEY:-$PWD/dev/.run-token/private.pem}
@@ -21,9 +23,12 @@ export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-
 export TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-localhost:7233}
 export TEMPORAL_CERTIFICATES=${TEMPORAL_CERTIFICATES:-$PWD/dev/.temporal-tls}
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
+export GITHUB_STANDIN_URL=${GITHUB_STANDIN_URL:-http://localhost:3001}
 
 # As an administrator on the server does it: without api and without a login.
 export ON_SERVER=${ON_SERVER:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY orchestrator-worker /tmp/air/service}
+# The logs of all services, to look for secrets; empty for none.
+export SERVICE_LOGS=${SERVICE_LOGS-docker compose --file $PWD/dev/compose/compose.yaml --profile * logs --no-color --no-log-prefix}
 export GO=${GO:-go}
 export DEX_URL=${DEX_URL-http://localhost:5556/dex} # the profile auth
 
