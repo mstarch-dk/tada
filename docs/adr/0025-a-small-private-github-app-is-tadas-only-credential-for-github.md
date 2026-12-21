@@ -8,7 +8,7 @@
 
 tada (Think, Architect, Develop, Assure) opens a pull request on GitHub for a change that a person approved. For that it needs a credential that can push a branch and open a pull request. It must not be able to merge, change a workflow or change the rules (threat T20), and it must be limited to the pilot repository. The plan had the GitHub App in phase 3, together with webhooks, and left open what phase 1 uses.
 
-Three facts about GitHub decide this. They come from its documentation, read on 2026-12-20. **None has been tried yet.**
+Three facts about GitHub decide this. They come from its documentation, read on 2026-12-20. *Note 2026-12-21: the app has passed `make github-contract-test` on a test repository; see [Result of the test](#result-of-the-test).*
 
 1. **No permission separates "push a branch" from "merge".** The API merges a pull request with the permission *Contents: write*, which a push needs too. Only a rule on `main` can refuse the merge, whatever the credential.
 2. **Nobody can approve their own pull request.** So the author must be somebody else than the owner, or the owner can only merge with an exception to the rules.
@@ -51,9 +51,24 @@ They are two rulesets because an exception covers every rule of its ruleset. Wit
 
 **The app is not installed on a real product before a test has shown, on a test repository, that its token cannot do the four things:** merge, also after an approval; push to `main`; push a change in `.github/workflows`; change a rule.
 
+### Result of the test
+
+`make github-contract-test` on 2026-12-21, with the app installed on a test repository only, and with the rules above:
+
+| The app tries to | GitHub's answer |
+| --- | --- |
+| Open a pull request with a commit that GitHub signs | Accepted, and the tree is the same |
+| Merge it without an approval | Refused: restricted updates, no approval, check not finished |
+| **Merge it after the owner's approval, with the check passed** | **Refused, only by *Restrict updates*** |
+| Push to `main`, or move it through the API | Refused |
+| Push a branch that adds a workflow | Refused: no permission for workflows |
+| Make a ruleset | Refused: no permission |
+
+So without *Restrict updates*, nothing would have stopped the merge after an approval. tada cannot check that this rule is there. Each product needs it before the app is installed.
+
 ## Consequences
 
-- The owner approves and merges a pull request of tada like that of another person. *Not tried yet:* GitHub asks for a second approval for pull requests that Copilot opens without a person. Its documentation does not say whether that counts for other apps ([runbook](../runbooks/github-app.md#2-the-rules-before-the-app)).
+- The owner approves and merges a pull request of tada like that of another person. GitHub asks for a second approval for pull requests that Copilot opens without a person ([runbook](../runbooks/github-app.md#2-the-rules-before-the-app)). For the app, one approval was enough in the test. The merge by the owner itself has not been tried.
 - **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
 - A person has to make the app, because GitHub has no API for that. It takes about ten minutes.
 - Phase 3 adds the webhooks to the same app, and nothing is thrown away.
