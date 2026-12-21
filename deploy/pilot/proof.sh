@@ -2,9 +2,11 @@
 # The proof of ADR-0005, on the sandbox server: what can code reach from inside
 # a sandbox, and what after an escape, when the firewall of this server is gone?
 # Runs as root, on an idle server. `deploy/pilot/pilot proof` starts it, also
-# after every change to the servers. The result is in /etc/tada/proof.
+# after every change to the servers. The result is in /etc/tada/proof, and
+# docker-proxy starts no sandbox without it (internal/dockerproxy/proof.go).
 # Usage: proof.sh <public address of the platform server>
 set -uo pipefail
+rm -f /etc/tada/proof || exit 1 # so that no sandbox starts meanwhile
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/common/addresses.env"
 source /etc/tada/images.env
@@ -12,7 +14,8 @@ public=${1:?usage: $0 <public address of the platform server>}
 probe=tada-proof # busybox, from the image below, which setup.sh fetches
 IMAGE=alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
-rm -f /etc/tada/proof
+# What the proof is for. If it changes meanwhile, the record does not fit.
+state=$(echo "kernel $(uname -r)" && sha256sum /etc/tada/firewall.nft /etc/docker/daemon.json /etc/tada/images.env) || exit 1
 failed=0
 ok() { echo "ok    $*"; }
 bad() { echo "FAIL  $*"; failed=1; }
@@ -23,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT
 if [[ -n $(docker ps --quiet --filter label=tada.sandbox.id) ]]; then
-  echo "a sandbox runs; wait until it has ended" >&2
+  echo "a sandbox runs; wait until it has ended, and start the proof again. Until it passes, no new one starts" >&2
   trap - EXIT
   exit 1
 fi
@@ -113,8 +116,6 @@ if ((failed)); then
   echo "The proof FAILED. Do not let a real repository run here." >&2
   exit 1
 fi
-{
-  echo "passed $(date -u +%FT%TZ)"
-  sha256sum /etc/tada/firewall.nft /etc/docker/daemon.json /etc/tada/images.env
-} >/etc/tada/proof
+printf 'passed %s\n%s\n' "$(date -u +%FT%TZ)" "$state" >/etc/tada/proof.new
+chmod 644 /etc/tada/proof.new && mv /etc/tada/proof.new /etc/tada/proof || exit 1
 echo "The proof passed."

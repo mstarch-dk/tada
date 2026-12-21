@@ -85,6 +85,15 @@ func isPerson(err error) bool {
 	return errors.As(err, &known) && known.Type() == needsPerson
 }
 
+// unproven gives the run to a person at once if the sandbox server must pass the
+// proof first, because trying again cannot help. It can also change during a run.
+func unproven(err error) error {
+	if errors.Is(err, sandbox.ErrUnproven) {
+		return person("%v, so no sandbox starts there. Run `pilot proof` (docs/runbooks/set-up-pilot.md), then start the run again", sandbox.ErrUnproven)
+	}
+	return err
+}
+
 var errEnded = errors.New("the run has ended")
 
 // guard does work while the run is active. It tells Temporal that this worker
@@ -152,7 +161,7 @@ func (a *Activities) step(ctx context.Context, name string, in StepInput, work f
 			return err
 		}
 		ctx, end := tracing.Step(ctx, in.Run, step.ID.Bytes, "worker: "+name, attribute.Int("attempt", int(activity.GetInfo(ctx).Attempt)))
-		err = work(ctx, step.ID.Bytes, run)
+		err = unproven(work(ctx, step.ID.Bytes, run))
 		end(err)
 		if isPerson(err) {
 			return errors.Join(err, a.endStep(ctx, step.ID.Bytes, "failed", err.Error()))
@@ -223,6 +232,9 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 			return err
 		}
 		if err := a.supports(settings); err != nil {
+			return err
+		}
+		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
 		name, err := environmentOf(row.ProductName)

@@ -164,8 +164,47 @@ if on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-w
 fi
 ok "docker-proxy refuses a container with the disk of the host"
 
+# ask <arguments of docker> : what orchestrator-worker would get from docker-proxy
+ask() { on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 "$@" 2>&1; }
+net=tada.tada.rehearsal.net
+create_net() {
+  ask network create --internal --ipv6=false --opt com.docker.network.bridge.gateway_mode_ipv4=isolated --opt com.docker.network.bridge.gateway_mode_ipv6=isolated \
+    --label tada.sandbox.namespace=tada --label tada.sandbox.id=rehearsal "$net"
+}
+ready() { ask network ls --quiet --filter name=tada.proof --filter label=tada.sandbox.namespace=tada; }
+permitted() { # permitted <when>
+  local answer
+  answer=$(ready) && answer=$(create_net) || fail "no sandbox can start $1: $answer"
+  ask network rm "$net" >/dev/null || true # the worker removes it too, as left over
+  ok "sandboxes can start $1"
+}
+refused() { # refused <when> <reason> : the first part of every sandbox, and the question at the start of a run
+  local answer question
+  for question in create_net ready; do
+    if answer=$("$question"); then fail "a sandbox can start $1"; fi
+    [[ $answer == *"has not passed the proof"*"$2"* ]] || fail "$question $1: $answer"
+  done
+  ok "no sandbox can start $1"
+}
+
 step "The proof of ADR-0005"
+refused "before the proof" "no record"
 tada proof
+permitted "after the proof"
+
+step "The proof counts only for the server as it was"
+on sandbox sh -c 'cp /etc/tada/firewall.nft /root/firewall.nft && echo "# another rule" >>/etc/tada/firewall.nft'
+refused "after a change of the firewall" "firewall.nft has changed"
+on sandbox sh -c 'cat /root/firewall.nft >/etc/tada/firewall.nft'
+on sandbox cp /etc/tada/proof /root/proof
+on sandbox systemctl restart docker
+eventually 60 "docker-proxy runs again after a restart of Docker" ready
+permitted "after a restart, with the same proof"
+on sandbox nft delete table inet cloud # sandbox_maintenance = true
+no_record() { on sandbox test ! -e /etc/tada/proof; }
+eventually 60 "a way to the internet ends the proof" no_record
+no_internet
+refused "after the server was open" "no record"
 
 step "From the internet, and over the VPN"
 key=$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')
@@ -360,10 +399,12 @@ known
 started=$SECONDS
 on sandbox nft delete table inet cloud # sandbox_maintenance = true
 tada setup >/dev/null
+no_internet
 tada secrets
+on sandbox cp /root/proof /etc/tada/proof # as if it had passed since the set-up
 # As `pilot deploy`, but without starting the services on empty databases.
 TADA_NO_START=1 tada deploy
-no_internet
+no_record || fail "the proof still counts after a deployment"
 on platform tada-restore
 echo "from an empty server to running services: $((SECONDS - started)) s, with the images already there"
 [[ $(run_psql "SELECT word FROM rehearsal") == kept ]] || fail "the row is gone"
@@ -373,6 +414,8 @@ ok "the database is back"
 [[ $(on platform docker exec tada-minio-1 mc cat local/artifacts/run/patch) == rehearsal ]] || fail "the patch is gone"
 echo again | on platform docker exec -i tada-minio-1 mc pipe --quiet local/recorded-activities/run/new >/dev/null || fail "the bucket for transcripts does not work after a restore"
 ok "transcripts are not in the backup, and patches are"
+eventually 60 "the worker reaches the sandbox server again" ask version
+refused "after a set-up and a deployment" "no record"
 # shellcheck disable=SC2016
 verify || fail "the audit log and its copy differ"
 copied third || fail "the copies are gone"
