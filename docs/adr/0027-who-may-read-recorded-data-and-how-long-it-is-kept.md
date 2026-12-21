@@ -47,7 +47,7 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 
 1. **The periods and the role are in the table `data_rules`:** one row for all repositories, and one for each that differs. Services can only read it; the [runbook](../runbooks/recorded-data.md) says how to change it.
 2. **`orchestrator-worker` deletes, once an hour:** objects first and rows last, so that after a crash the next round still finds the rest.
-3. **The database checks the time itself.** Services still have no right to delete approvals, gate results or manifests. They can only call `delete_expired_run`, which refuses a run whose time is not over and writes `run.deleted` to the audit log in the same transaction. The worker cannot change these times.
+3. **The database checks the time itself.** Services still have no right to delete approvals, gate results or manifests. They can only call `delete_expired_run`, which refuses a run whose time is not over and writes `run.deleted` to the audit log in the same transaction. A service cannot change the times of approvals, results and manifests either, so it cannot make a run with evidence look older. It can do that to a run without any.
 4. **Entries in the audit log keep the ids of a deleted run.** They are no longer foreign keys, because nothing may change an entry.
 5. **`GetTranscript` writes `transcript.read` first,** with the person, the run and the repository. If that fails, there is no transcript.
 
