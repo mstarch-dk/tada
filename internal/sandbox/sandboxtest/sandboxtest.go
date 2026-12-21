@@ -347,6 +347,7 @@ func limits(t *testing.T, p sandbox.Provider, target Target) {
 		id := create(t, p, target.spec())
 		// Reads a line without an end into memory, up to 300 MB.
 		out, code, err := shell(t, p, id, "head -c 300000000 /dev/zero | tail -n 1 | wc -c")
+		t.Logf("at the limit on memory: code %d, %v", code, err) // how it ends differs by runtime
 		fine(t)
 		if err != nil {
 			require.ErrorIs(t, err, sandbox.ErrStopped)
@@ -374,6 +375,7 @@ func limits(t *testing.T, p sandbox.Provider, target Target) {
 	t.Run("Processes", func(t *testing.T) {
 		id := create(t, p, target.spec())
 		_, code, err := shell(t, p, id, "i=0; while [ $i -lt 150 ]; do sleep 20 & i=$((i+1)); done")
+		t.Logf("at the limit on processes: code %d, %v", code, err)
 		if err != nil {
 			require.ErrorIs(t, err, sandbox.ErrStopped)
 		} else {
@@ -392,6 +394,7 @@ func limits(t *testing.T, p sandbox.Provider, target Target) {
 		}
 		state, err := p.State(t.Context(), bomb)
 		require.NoError(t, err)
+		t.Logf("after the fork bomb: %+v", state)
 		if !state.Running {
 			require.Equal(t, sandbox.TooManyProcesses, state.Reason)
 		}

@@ -7,8 +7,8 @@
 // the sandbox and with no more rights than that.
 //
 //	sandbox-launcher prepare [-gvisor] [-install <file>] <directory>=<bytes>...
-//	sandbox-launcher run   -processes <n> -file-size <bytes> -mounts <path>,... -- <command>...
-//	sandbox-launcher adopt -processes <n> -file-size <bytes> -mounts <path>,...
+//	sandbox-launcher run   [-gvisor] -processes <n> -file-size <bytes> -mounts <path>,... -- <command>...
+//	sandbox-launcher adopt [-gvisor] -processes <n> -file-size <bytes> -mounts <path>,...
 //	sandbox-launcher exec [-drain] -processes <n> -file-size <bytes> -- <command>...
 //	sandbox-launcher alive
 package main
@@ -44,7 +44,7 @@ func main() {
 	}
 	mode := os.Args[1]
 	flags := flag.NewFlagSet(mode, flag.ExitOnError)
-	gvisor := flags.Bool("gvisor", false, "refuse every other kernel")
+	gvisor := flags.Bool("gvisor", false, "refuse every other kernel, and accept the /tmp of gVisor")
 	install := flags.String("install", "", "copy this program to a file")
 	var l limits
 	flags.Uint64Var(&l.processes, "processes", 0, "limit for the user of the container")
@@ -58,11 +58,11 @@ func main() {
 	case "prepare":
 		fail(prepare(*gvisor, *install, flags.Args()))
 	case "run":
-		fail(checkMounts(*mounts))
+		fail(checkMounts(*mounts, *gvisor))
 		fail(l.start(flags.Args()))
 	case "adopt":
 		fail(ready())
-		fail(checkMounts(*mounts))
+		fail(checkMounts(*mounts, *gvisor))
 		fail(l.adopt())
 	case "exec":
 		if *drainInput {
@@ -156,7 +156,7 @@ func prepare(gvisor bool, install string, dirs []string) error {
 
 // checkMounts finds volumes that the image declares: directories on the disk
 // of the node, writable and without a limit.
-func checkMounts(allowed string) error {
+func checkMounts(allowed string, gvisor bool) error {
 	info, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return err
@@ -168,13 +168,19 @@ func checkMounts(allowed string) error {
 			dirs[i] = real
 		}
 	}
-	if unknown := unknownMounts(string(info), dirs); len(unknown) > 0 {
+	if unknown := unknownMounts(string(info), dirs, gvisor); len(unknown) > 0 {
 		return fmt.Errorf("the image declares volumes; make them writable directories with a size: %s", strings.Join(unknown, " "))
 	}
 	return nil
 }
 
-func unknownMounts(info string, allowed []string) (unknown []string) {
+// gVisorTmp is how gVisor shows the /tmp that it makes itself when the image
+// has nothing there: a tmpfs in the memory of the sandbox, so its files count
+// against the limit on memory of the pod. Every directory that comes from
+// outside, also one in memory of the node, is 9p under gVisor.
+const gVisorTmp = "/tmp rw - tmpfs none rw,mode=01777"
+
+func unknownMounts(info string, allowed []string, gvisor bool) (unknown []string) {
 	// What every container has. The user cannot write to the files in /etc.
 	always := []string{"/", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev", "/proc", "/sys"}
 	seen := map[string]bool{}
@@ -182,6 +188,10 @@ func unknownMounts(info string, allowed []string) (unknown []string) {
 		fields := strings.Fields(line)
 		if len(fields) < 5 || slices.Contains(always, fields[4]) ||
 			strings.HasPrefix(fields[4], "/dev/") || strings.HasPrefix(fields[4], "/proc/") || strings.HasPrefix(fields[4], "/sys/") {
+			continue
+		}
+		if gvisor && strings.Join(fields[4:], " ") == gVisorTmp && !seen["/tmp"] {
+			seen["/tmp"] = true
 			continue
 		}
 		// A second one at the same place is a volume that a link hid.

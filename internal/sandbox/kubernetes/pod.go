@@ -125,9 +125,12 @@ func (p *Provider) container(name string, c sandbox.Container, volumes, prepare,
 		args = append(args, path+"="+strconv.FormatInt(dir.Size, 10))
 		paths = append(paths, dir.Path)
 	}
+	// Under gVisor, only the limits of the pod hold: those of the largest init
+	// container, or the sum of the others. So none asks for more CPU than its
+	// container.
 	*prepare = append(*prepare, object{
 		"name": "prepare-" + name, "image": p.config.Image, "command": append([]string{"sandbox-launcher"}, args...),
-		"volumeMounts": dirs, "securityContext": hardening(c.User), "resources": resources(1, 64<<20),
+		"volumeMounts": dirs, "securityContext": hardening(c.User), "resources": resources(min(1, c.Limits.CPU), 64<<20),
 	})
 
 	var env []object
@@ -136,6 +139,9 @@ func (p *Provider) container(name string, c sandbox.Container, volumes, prepare,
 	}
 	// One more megabyte, so that a full directory says so before this limit.
 	limits := []string{"-processes", strconv.Itoa(c.Limits.Processes), "-file-size", strconv.FormatInt(fileSize+1<<20, 10), "-mounts", strings.Join(paths, ",")}
+	if p.config.RequireGVisor { // after the limits, which Exec reads by their place
+		limits = append(limits, "-gvisor")
+	}
 	container := object{
 		"name": name, "image": c.Image, "env": env, "volumeMounts": mounts,
 		"securityContext": hardening(c.User), "resources": resources(c.Limits.CPU, memory),

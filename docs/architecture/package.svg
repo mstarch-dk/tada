@@ -230,7 +230,8 @@
     <text class="tech" x="12" y="46">local Kubernetes</text>
     <text class="small" x="12" y="64">the Helm charts, with Cilium and network</text>
     <text class="small" x="12" y="80">policies that deny by default; sandboxes</text>
-    <text class="small" x="12" y="96">as pods</text>
+    <text class="small" x="12" y="96">as pods with runc; under gVisor only in a</text>
+    <text class="small" x="12" y="112">test cluster of its own</text>
   </g>
   <g class="box" transform="translate(1284 462)">
     <rect class="service" width="372" height="150" rx="10"/>
@@ -303,7 +304,7 @@
   <path d="M30 1088H1670" stroke="#c3ccd8"/>
   <text class="strong" x="44" y="1117">Sandboxes</text>
   <text x="244" y="1117">containers; gVisor when chosen</text>
-  <text x="604" y="1117">pods</text>
+  <text x="604" y="1117">pods, runc; gVisor in a test cluster</text>
   <text x="964" y="1117">containers in gVisor, own server</text>
   <text x="1324" y="1117">pods, gVisor node pool</text>
   <path d="M30 1136H1670" stroke="#c3ccd8"/>

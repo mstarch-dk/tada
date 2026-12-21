@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,8 @@ func newWorld(t *testing.T) world {
 	w := world{services: services, config: kubernetes.Config{
 		URL: os.Getenv("KUBERNETES_URL"), CAFile: os.Getenv("KUBERNETES_CA"), TokenFile: os.Getenv("KUBERNETES_TOKEN"),
 		Namespace: services + "-sandboxes", RuntimeClass: services + "-sandboxes", Image: os.Getenv("SANDBOX_IMAGE"),
-		Services: map[string]kubernetes.Service{},
+		// Under runc, the provider must allow another kernel, as the values of kind do.
+		RequireGVisor: os.Getenv("SANDBOX_TEST_HANDLER") == "runsc", Services: map[string]kubernetes.Service{},
 	}}
 	// By address: the names of the cluster mean nothing on this machine.
 	for _, name := range []string{"model-gateway", "forgejo", sandbox.PackageMirror} {
@@ -254,6 +256,9 @@ func TestAdmission(t *testing.T) {
 		"secret":                volume(object{"secret": object{"secretName": "x"}}),
 		"projected token":       volume(object{"projected": object{"sources": []any{object{"serviceAccountToken": object{"path": "token"}}}}}),
 	} {
+		if name == "users of the node" && w.config.RequireGVisor {
+			continue // gVisor keeps the users apart, so the pod has hostUsers
+		}
 		out, err := ask(change)
 		assert.Error(t, err, name)
 		assert.Regexp(t, "denied request|violates PodSecurity|when `hostUsers` is false", out, name)
@@ -352,4 +357,115 @@ func TestDelay(t *testing.T) {
 	started = time.Now()
 	require.NoError(t, p.Remove(t.Context(), "delay"))
 	t.Logf("remove: %s", time.Since(started).Round(time.Millisecond))
+}
+
+// TestWithoutGVisor: a node whose handler runsc is in truth runc gets the same
+// pod as the node with gVisor. sandbox-launcher refuses it before the command
+// of the sandbox starts. dev/kind/gvisor.sh makes that node; only this pod
+// tolerates its taint.
+func TestWithoutGVisor(t *testing.T) {
+	if os.Getenv("SANDBOX_TEST_HANDLER") != "runsc" {
+		t.Skip("needs the cluster of dev/kind/gvisor.sh")
+	}
+	w := newWorld(t)
+	p := w.new(t)
+	spec := small(testImage, "sh", "-c", "echo started; sleep 600")
+	require.NoError(t, p.Create(t.Context(), "model", spec))
+	remove(t, p, "model")
+	require.Contains(t, kubectl(t, "--namespace", w.config.Namespace, "exec", "model", "--", "cat", "/proc/version"), "gvisor")
+	stored := kubectl(t, "--namespace", w.config.Namespace, "get", "pod", "model", "--output", "json")
+
+	type object = map[string]any
+	var pod object
+	require.NoError(t, json.Unmarshal([]byte(stored), &pod))
+	metadata := pod["metadata"].(object)
+	labels := metadata["labels"].(object)
+	labels["tada.sandbox/id"] = "without"
+	pod["metadata"] = object{"name": "without", "namespace": w.config.Namespace, "labels": labels, "annotations": metadata["annotations"]}
+	delete(pod, "status")
+	inner := pod["spec"].(object)
+	delete(inner, "nodeName")
+	delete(inner, "priority")
+	inner["nodeSelector"] = object{"tada/test": "without-gvisor"}
+	inner["tolerations"] = []any{object{"key": "tada/test", "operator": "Equal", "value": "without-gvisor", "effect": "NoSchedule"}}
+	data, err := json.Marshal(pod)
+	require.NoError(t, err)
+	// As the worker, so that the admission policy sees the pod too.
+	out, err := try(string(data), "create", "--filename", "-", "--as", "system:serviceaccount:"+w.services+":orchestrator-worker")
+	require.NoError(t, err, out)
+	remove(t, p, "without")
+
+	var status struct {
+		Spec   struct{ NodeName string }
+		Status struct {
+			Phase                 string
+			InitContainerStatuses []containerStatus
+			ContainerStatuses     []containerStatus
+		}
+	}
+	require.Eventually(t, func() bool {
+		require.NoError(t, json.Unmarshal([]byte(kubectl(t, "--namespace", w.config.Namespace, "get", "pod", "without", "--output", "json")), &status))
+		return status.Status.Phase == "Failed"
+	}, 2*time.Minute, time.Second, "the pod does not fail")
+	t.Logf("on %s: %+v", status.Spec.NodeName, status.Status)
+	require.Contains(t, status.Spec.NodeName, "worker2")
+	refused := status.Status.InitContainerStatuses[0].State.Terminated
+	require.NotNil(t, refused)
+	require.NotZero(t, refused.ExitCode)
+	require.Contains(t, refused.Message, "gVisor is required, but this is another kernel")
+	for _, c := range status.Status.ContainerStatuses {
+		require.Nil(t, c.State.Running, c.Name)
+		if ended := c.State.Terminated; ended != nil {
+			require.NotEqual(t, "Completed", ended.Reason, c.Name)
+		}
+	}
+	logs, _ := try("", "--namespace", w.config.Namespace, "logs", "without", "--container", "sandbox")
+	require.NotContains(t, logs, "started", "the command of the sandbox ran")
+
+	state, err := p.State(t.Context(), "without")
+	require.NoError(t, err)
+	require.False(t, state.Running)
+	_, err = p.Exec(t.Context(), "without", sandbox.Command{Args: []string{"true"}})
+	require.Error(t, err)
+}
+
+// TestGVisorTmp: gVisor makes /tmp itself, in the memory of the sandbox, when
+// the image has nothing there. Filling it ends only that sandbox.
+func TestGVisorTmp(t *testing.T) {
+	w := newWorld(t)
+	if !w.config.RequireGVisor {
+		t.Skip("only under gVisor")
+	}
+	p := w.new(t)
+	require.NoError(t, p.Create(t.Context(), "tmp", small(testImage, "sleep", "600")))
+	remove(t, p, "tmp")
+	require.NoError(t, p.Create(t.Context(), "neighbour", small(testImage, "sleep", "600")))
+	remove(t, p, "neighbour")
+	out, _ := run(t, p, "tmp", "grep ' /tmp ' /proc/self/mountinfo")
+	require.Contains(t, out, "tmpfs none rw,mode=01777")
+
+	// In files of 50 MB: one file has a limit of 65 MB.
+	out, code := run(t, p, "tmp", "i=0; while [ $i -lt 8 ]; do dd if=/dev/zero of=/tmp/f$i bs=1M count=50 2>/dev/null || { echo full; break; }; i=$((i+1)); done; du -sm /tmp")
+	t.Logf("filling /tmp with 400 MB, in a limit of 256: %d: %s", code, out)
+	require.Contains(t, out, "full", "400 MB fit in /tmp with a limit of 256 MB")
+	used, err := strconv.Atoi(strings.Fields(out)[1])
+	require.NoError(t, err, out)
+	require.Less(t, used, 256, "more in /tmp than the memory of the pod")
+	// It is full, and the sandbox goes on.
+	_, code = run(t, p, "tmp", "rm /tmp/f* && echo ok >/tmp/x")
+	require.Zero(t, code)
+	out, code = run(t, p, "neighbour", "echo ok")
+	require.Equal(t, "ok", out)
+	require.Zero(t, code)
+}
+
+type containerStatus struct {
+	Name  string
+	State struct {
+		Running    *struct{}
+		Terminated *struct {
+			Reason, Message string
+			ExitCode        int
+		}
+	}
 }
