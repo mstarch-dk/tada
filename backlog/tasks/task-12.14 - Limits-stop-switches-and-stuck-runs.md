@@ -1,9 +1,11 @@
 ---
 id: TASK-12.14
 title: Limits, stop switches and stuck runs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-20T16:23:00Z'
 labels:
   - phase-1
   - operations
