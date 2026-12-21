@@ -155,7 +155,7 @@ The API tokens and webhook secrets are written to `dev/.env.forgejo`, which git 
 make dev-protected-paths  # about 20 seconds; needs a seeded stack
 ```
 
-It shows that the token of `tada-agent` can push ordinary files to the branch of its run, but none of the files in [common.txt](../definitions/protected-paths/common.txt), and that the bot cannot merge such a change on the product. It removes what it makes. `make dev-e2e` and `make kind-e2e` run it too. If "move" fails, Forgejo runs without the setting `diff.renames`: run `make dev-up` to apply the current configuration, or `make kind-deps` in the cluster.
+It shows that the token of `tada-agent` can push ordinary files to the branch of its run, but none of the files in [common.txt](../definitions/protected-paths/common.txt), and that the bot cannot merge such a change on the product. It removes what it makes. [protected-paths-elsewhere.sh](../dev/seed/protected-paths-elsewhere.sh) does the same on a Forgejo without a seed. `make dev-e2e` and `make kind-e2e` run it too. If "move" fails, Forgejo runs without the setting `diff.renames`: run `make dev-up` to apply the current configuration, or `make kind-deps` in the cluster.
 
 ### Hot reload
 

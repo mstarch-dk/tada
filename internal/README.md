@@ -12,6 +12,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `promotion` shows a change to the person who decides, and opens the pull request on the product for exactly the tree that this person approved; see [its README](promotion/README.md).
 
+`protection` compares the branch rules on Forgejo and GitHub with the list of protected paths, and sets them; see [its README](protection/README.md).
+
 `modelgateway` is the only way from a run to a model; see [its README](modelgateway/README.md). `runtoken` has the signed tokens with which a run identifies itself to tada's services (ADR-0019).
 
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.

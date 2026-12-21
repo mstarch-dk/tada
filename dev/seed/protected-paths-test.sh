@@ -4,6 +4,7 @@
 #   staging: on a run branch of a seeded fixture, with the token of tada-agent
 #   product: pull requests by tada-bot, in a temporary repository
 # It removes what it makes, so it can be repeated.
+# STAGING_ONLY=1 leaves out the product, for a Forgejo elsewhere.
 # Usage: dev/seed/protected-paths-test.sh   (normally run as: make dev-protected-paths)
 set -euo pipefail
 
@@ -28,8 +29,10 @@ cleanup() {
   request DELETE "/repos/$ORG/$REPO/branch_protections/%2A%2A"
   request DELETE "/repos/$ORG/$REPO/branches/$(jq -rn --arg b "$RUN" '$b | @uri')"
   protect_staging "$REPO"
-  use github-standin
-  request DELETE "/repos/$ORG/$COPY"
+  if [[ -z ${STAGING_ONLY-} ]]; then
+    use github-standin
+    request DELETE "/repos/$ORG/$COPY"
+  fi
   rm -rf "$work"
 }
 
@@ -105,7 +108,7 @@ use forgejo
 agent_token=$(env_get FORGEJO_AGENT_TOKEN)
 token_works "$agent_token" "$AGENT" || die "the token of $AGENT does not work; run 'make dev-seed' first"
 bot_token=$(env_get GITHUB_STANDIN_BOT_TOKEN)
-[[ -n $bot_token ]] || die "the token of $BOT is missing; run 'make dev-seed' first"
+[[ -n $bot_token || -n ${STAGING_ONLY-} ]] || die "the token of $BOT is missing; run 'make dev-seed' first"
 trap cleanup EXIT
 
 # What tada does before a run: make the branch, then open it to the agent.
@@ -190,6 +193,13 @@ else
   fail 'the branch has other changes' "$changed"
 fi
 
+finish() {
+  ((failures == 0)) || die "$failures checks failed"
+  echo 'Protected paths are enforced.'
+  exit
+}
+if [[ -n ${STAGING_ONLY-} ]]; then finish; fi
+
 ### product
 
 use github-standin
@@ -238,5 +248,4 @@ fi
 pull ordinary-change allowed.txt
 if [[ $STATUS == 200 ]]; then pass 'accepted: merge an ordinary file'; else fail 'merge an ordinary file' "status $STATUS: $BODY"; fi
 
-((failures == 0)) || die "$failures checks failed"
-echo 'Protected paths are enforced.'
+finish

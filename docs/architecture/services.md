@@ -17,6 +17,7 @@ flowchart TB
   worker["orchestrator-worker"]
   auditcopier["audit-copier"]
   envbuilder["env-builder"]
+  protection["protection"]
   sandbox["Sandbox<br/>next diagram"]
   postgres[("postgres")]
   objects[("Object storage<br/>locally: minio")]
@@ -41,13 +42,15 @@ flowchart TB
   worker -.->|"runs"| sandbox
   github -->|"default branch"| envbuilder
   envbuilder -->|"installs in"| sandbox
+  protection -->|"compares rules"| forgejo
+  protection -->|"compares rules"| github
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier service
+  class web,cli,api,dex,integrations,temporal,worker,envbuilder,auditcopier,protection service
   class postgres,objects,forgejo store
   class github external
   class sandbox sandbox
@@ -157,6 +160,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `web` | planned | 2 | Operator UI | None | ADR-0007 |
 | `integrations` | built | 1 | The only service that talks to GitHub: keeps staging in step with the product, opens the pull request for an approved change and records its merge. Reverts follow in TASK-11 [Record merges and reverts], webhooks in phase 3 | The key of the GitHub App (locally: a token for the stand-in), database, the token of `tada-bot` for Forgejo | Plan 1, 5, ADR-0018, ADR-0025 |
 | `env-builder` | built | 1 | A job: builds the snapshot of the environment of a repository, and a report on its readiness. No run uses them yet | None for a snapshot; for a report, a GitHub token that may see the names of secrets | ADR-0022 |
+| `protection` | built | 1 | A tool for a person and a timer: compares the branch rules on Forgejo and GitHub with the list of protected paths, and sets them. No timer runs it yet | None of its own. For Forgejo it is given the token of an administrator; for GitHub it reads without a login, and only a person sets rules, with their own | ADR-0016 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |
 | `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |

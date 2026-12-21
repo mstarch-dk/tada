@@ -1,0 +1,31 @@
+# internal/protection
+
+For tada (Think, Architect, Develop, Assure): the git hosts stop an agent that changes a protected path, not tada's own code ([ADR-0016](../../docs/adr/0016-protected-paths-and-dogfooding-rules.md)). This package makes their rules from [the list](../../definitions/protected-paths/), and tells when a rule is no longer what it should be. `cmd/protection` is its command.
+
+| You want to | Run |
+| --- | --- |
+| Compare GitHub with the list, with everything that only the owner can see | `make protection-check` |
+| Protect a repository on Forgejo | `FORGEJO_URL=... FORGEJO_TOKEN=... go run ./cmd/protection apply-forgejo <owner>/<name>` |
+| Set the rules of a product on GitHub. **Only the owner does this** | `GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github <product>` |
+| Print `.github/CODEOWNERS` for a product | `go run ./cmd/protection codeowners <product>` |
+| Add a product | A file in [definitions/products](../../definitions/products/) |
+
+## The rules on GitHub
+
+GitHub applies every ruleset. The owner can complete a pull request against all of them, but not push to `main`:
+
+| Ruleset | What it demands | Exception |
+| --- | --- | --- |
+| `main` | A pull request, the checks, no force push, no deletion | The owner, for pull requests: a check can fail because GitHub has no machine to run it |
+| `tada: only people change main` | Nobody updates `main`. This stops a merge by tada's app, also after an approval ([ADR-0025](../../docs/adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)) | The owner, for pull requests |
+| `tada: pull requests` | One approval, by a code owner and after the last push; signed commits; an up-to-date branch | The owner, for pull requests, because nobody can approve their own |
+
+## What the check cannot see
+
+- **Who has an exception, without a login of an administrator.** GitHub hides it. The time of the last change of each ruleset is visible, and is in the metrics, so that a change raises an alert. `make protection-check` shows the exceptions.
+- **Forgejo's setting `diff.renames`,** which no API shows. Only [protected-paths-test.sh](../../dev/seed/protected-paths-test.sh) does, by moving a protected file.
+- A rule that somebody lifts and sets again between two checks. On GitHub, the time of the last change shows it.
+
+If it cannot ask one of the hosts, it fails and writes no metrics. No answer never counts as "no difference".
+
+`make protection-test` changes each rule on a throwaway Forgejo and expects the check to notice. The unit tests do the same with answers in the form of GitHub's.

@@ -8,25 +8,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	protectedpaths "tada/definitions/protected-paths"
 )
 
 const (
 	root  = "../.."
-	owner = "@mstarch-dk"
+	owner = "mstarch-dk"
 )
 
 var update = flag.Bool("update", false, "write .github/CODEOWNERS instead of checking it")
 
 // TestCodeowners compares the file with the lists; `make codeowners` writes it.
 func TestCodeowners(t *testing.T) {
-	want := "# Made from definitions/protected-paths/ by `make codeowners`; do not edit.\n" +
-		"# A change to one of these files needs the approval of the owner (ADR-0016).\n"
 	for _, list := range []string{"common.txt", "tada.txt"} {
-		want += "\n# " + list + "\n"
-		for _, pattern := range patterns(t, list) {
-			want += pattern + " " + owner + "\n"
-		}
+		patterns(t, list) // refuses what CODEOWNERS reads differently
 	}
+	want := protectedpaths.Codeowners("tada", owner)
 
 	file := filepath.Join(root, ".github/CODEOWNERS")
 	if *update {
