@@ -1,0 +1,170 @@
+// Package definition reads the definitions of agents, pipelines, gates and
+// prompts, and refuses those that are wrong or not safe. The language is
+// described in definitions/schemas and ADR-0030. See README.md.
+package definition
+
+// Artifact is a kind of thing that steps hand to each other.
+type Artifact string
+
+// The artifacts. The first three come from people, GateResults from a gate step,
+// and the others from agents.
+const (
+	WorkItem         Artifact = "work-item"
+	Answers          Artifact = "answers"
+	PRFeedback       Artifact = "pr-feedback"
+	GateResults      Artifact = "gate-results"
+	Plan             Artifact = "plan"
+	ReproductionTest Artifact = "reproduction-test"
+	Diff             Artifact = "diff"
+	ReviewFindings   Artifact = "review-findings"
+	Questions        Artifact = "questions"
+)
+
+// Need says whether an input must exist.
+type Need string
+
+// Values of Need.
+const (
+	Required Need = "required"
+	Optional Need = "optional"
+)
+
+// Inputs are what an agent or a gate reads, and nothing else.
+type Inputs map[Artifact]Need
+
+// Trifecta has the parts of the lethal trifecta (docs/threat-model.md).
+type Trifecta struct {
+	PrivateData      bool `yaml:"private_data"`
+	UntrustedContent bool `yaml:"untrusted_content"`
+	OutboundChannel  bool `yaml:"outbound_channel"`
+}
+
+// Access is a right on the repository of the run.
+type Access string
+
+// Values of Access, from the least to the most.
+const (
+	NoAccess   Access = "none"
+	Read       Access = "read"
+	WriteTests Access = "write_tests"
+	Write      Access = "write"
+)
+
+// Agent says who does a step.
+type Agent struct {
+	Name         string       `yaml:"name"`
+	Role         string       `yaml:"role"`
+	Executor     string       `yaml:"executor"`
+	Model        Model        `yaml:"model"`
+	Prompt       string       `yaml:"prompt"`
+	Inputs       Inputs       `yaml:"inputs"`
+	Outputs      []Artifact   `yaml:"outputs"`
+	Repository   Access       `yaml:"repository"`
+	Tools        []string     `yaml:"tools"` // server/tool
+	Sandbox      Sandbox      `yaml:"sandbox"`
+	Budget       Budget       `yaml:"budget"`
+	Independence Independence `yaml:"independence"`
+	Trifecta     Trifecta     `yaml:"trifecta"`
+}
+
+// Model is the policy for the model of an agent. Without ChosenAtStart, there is
+// a Primary.
+type Model struct {
+	ChosenAtStart bool   `yaml:"chosen_at_start"`
+	Primary       string `yaml:"primary"`
+	Fallback      string `yaml:"fallback"`
+}
+
+// Sandbox is where an agent works.
+type Sandbox struct {
+	Profile string `yaml:"profile"`
+	Egress  Egress `yaml:"egress"`
+}
+
+// Egress is what a sandbox reaches besides the services that every run needs.
+type Egress struct {
+	Packages  bool     `yaml:"packages"`
+	Addresses []string `yaml:"addresses"`
+}
+
+// Budget of one step of an agent.
+type Budget struct {
+	CostEUR      float64 `yaml:"cost_eur"`
+	ModelCalls   int     `yaml:"model_calls"`
+	Minutes      int     `yaml:"minutes"`
+	QuietMinutes int     `yaml:"quiet_minutes"`
+}
+
+// Independence from other roles in the same pipeline.
+type Independence struct {
+	OtherModelFamilyThan []string `yaml:"other_model_family_than"`
+}
+
+// Gate is a check that tada does and judges itself.
+type Gate struct {
+	Name   string `yaml:"name"`
+	Check  string `yaml:"check"`
+	Inputs Inputs `yaml:"inputs"`
+}
+
+// Prompt is the task of an agent.
+type Prompt struct {
+	Name     string    `yaml:"name"`
+	Sections []Section `yaml:"sections"`
+}
+
+// Section of a prompt. It is left out while the artifact When does not exist.
+type Section struct {
+	When Artifact `yaml:"when"`
+	Text string   `yaml:"text"`
+}
+
+// Pipeline has the steps of a run in their order.
+type Pipeline struct {
+	Name      string         `yaml:"name"`
+	TaskTypes []string       `yaml:"task_types"`
+	Budget    PipelineBudget `yaml:"budget"`
+	Trifecta  Trifecta       `yaml:"trifecta"`
+	Steps     []Step         `yaml:"steps"`
+}
+
+// PipelineBudget is for a whole run.
+type PipelineBudget struct {
+	CostEUR float64 `yaml:"cost_eur"`
+	Minutes int     `yaml:"minutes"`
+}
+
+// StepKind says what a step does.
+type StepKind string
+
+// The seven kinds of steps. There are no others (ADR-0030).
+const (
+	AgentStep     StepKind = "agent"
+	LoopUntil     StepKind = "loop_until"
+	GateStep      StepKind = "gate"
+	HumanApproval StepKind = "human_approval"
+	AwaitInput    StepKind = "await_input"
+	Promote       StepKind = "promote"
+	PRFollowup    StepKind = "pr_followup"
+)
+
+// Step of a pipeline. Which fields it has depends on Kind.
+type Step struct {
+	ID   string   `yaml:"id"`
+	Kind StepKind `yaml:"kind"`
+
+	Agent        string     `yaml:"agent"`         // AgentStep
+	Stages       [][]string `yaml:"stages"`        // GateStep
+	Shows        []Artifact `yaml:"shows"`         // HumanApproval
+	TimeoutHours int        `yaml:"timeout_hours"` // AwaitInput
+	MaxRounds    int        `yaml:"max_rounds"`    // LoopUntil, AwaitInput and PRFollowup
+	Steps        []Step     `yaml:"steps"`         // LoopUntil and PRFollowup
+}
+
+// Set has all definitions, by name.
+type Set struct {
+	Agents    map[string]Agent
+	Gates     map[string]Gate
+	Pipelines map[string]Pipeline
+	Prompts   map[string]Prompt
+}

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: build
+description: The commands of the environment that build the code succeed.
+check: build
+inputs: {diff: required}

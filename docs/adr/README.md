@@ -34,6 +34,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Who may read recorded data and how long it is kept | Accepted |
 | [0028](0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md) | A job in the cluster publishes snapshots, and alone may write them | Proposed |
 | [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Proposed |
+| [0030](0030-a-small-definition-language-of-four-kinds-and-seven-steps.md) | A small definition language of four kinds and seven steps | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

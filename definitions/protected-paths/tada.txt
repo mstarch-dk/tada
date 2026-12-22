@@ -23,8 +23,9 @@
 /cmd/env-builder
 /internal/environment
 
-# The gates
+# The gates, and the check of the definitions
 /internal/gates
+/internal/definition
 
 # Decisions, threats and acceptance criteria
 /backlog

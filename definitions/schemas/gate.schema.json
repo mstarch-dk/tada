@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/schemas/gate.schema.json",
+  "title": "Gate",
+  "description": "A check that tada runs and judges itself. What an agent says about its own work is never a gate.",
+  "type": "object",
+  "required": ["language", "kind", "name", "description", "check", "inputs"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {"$ref": "common.schema.json#/$defs/language"},
+    "kind": {"const": "gate"},
+    "name": {"$ref": "common.schema.json#/$defs/name"},
+    "description": {"$ref": "common.schema.json#/$defs/description"},
+    "check": {
+      "description": "The code in tada that does the check and decides. It knows where it runs and whether it compares with main.",
+      "$ref": "common.schema.json#/$defs/name"
+    },
+    "inputs": {"$ref": "common.schema.json#/$defs/inputs"}
+  }
+}

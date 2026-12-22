@@ -30,6 +30,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. The bug-fix flow uses them.
 
+`definition` reads the definitions of agents, pipelines, gates and prompts, and refuses unsafe ones; see [its README](definition/README.md). Nothing runs them yet.
+
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
 `gates` decides whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).

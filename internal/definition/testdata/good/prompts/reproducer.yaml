@@ -1,0 +1,8 @@
+language: 1
+kind: prompt
+name: reproducer
+description: A prompt for the unit tests.
+sections:
+  - text: "Write a test that fails because of this bug. {{work-item}}"
+  - when: answers
+    text: "You asked, and these are the answers. {{answers}}"

@@ -1,0 +1,24 @@
+language: 1
+kind: agent
+name: reviewer
+description: An agent for the unit tests.
+role: reviewer
+executor: openhands
+model: {primary: claude-sonnet-5-5, fallback: zai-org/GLM-5.3}
+prompt: reviewer
+inputs: {diff: required, gate-results: required}
+outputs: [review-findings]
+repository: read
+tools: []
+sandbox:
+  profile: repository
+  egress:
+    packages: false
+    addresses: []
+budget: {cost_eur: 1, model_calls: 100, minutes: 30, quiet_minutes: 10}
+independence:
+  other_model_family_than: [implementer]
+trifecta:
+  private_data: true
+  untrusted_content: true
+  outbound_channel: false

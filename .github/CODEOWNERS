@@ -70,6 +70,7 @@ ruff.toml @mstarch-dk
 /cmd/env-builder @mstarch-dk
 /internal/environment @mstarch-dk
 /internal/gates @mstarch-dk
+/internal/definition @mstarch-dk
 /backlog @mstarch-dk
 /plans @mstarch-dk
 /docs/adr @mstarch-dk
