@@ -38,6 +38,11 @@ type Config struct {
 	RequireGVisor bool
 	// Image has the command sandbox-launcher: the image of tada's services.
 	Image string
+	// PullSecret is a Secret in Namespace, of the type
+	// kubernetes.io/dockerconfigjson, with which the nodes pull the images of
+	// sandboxes. Only the kubelet reads it: no container gets it. Empty: they
+	// pull without a login.
+	PullSecret string
 	// Services are what a sandbox may reach, by the name that it uses. The
 	// network policies of the chart must name the same ones.
 	Services map[string]Service
@@ -92,6 +97,9 @@ func (c Config) Check() error {
 	}
 	if !classPattern.MatchString(c.RuntimeClass) {
 		return fmt.Errorf("the runtime class %q is not a name", c.RuntimeClass)
+	}
+	if c.PullSecret != "" && !classPattern.MatchString(c.PullSecret) {
+		return fmt.Errorf("the pull secret %q is not a name", c.PullSecret)
 	}
 	for name, service := range c.Services {
 		if err := sandbox.CheckName(name); err != nil {
@@ -184,7 +192,7 @@ var refusals = []string{
 func (s *podStatus) started() (bool, error) {
 	for _, c := range slices.Concat(s.Status.InitContainerStatuses, s.Status.ContainerStatuses) {
 		if waiting := c.State.Waiting; waiting != nil && slices.Contains(refusals, waiting.Reason) {
-			return false, fmt.Errorf("%s: %s: %s", c.Name, waiting.Reason, waiting.Message)
+			return false, fmt.Errorf("%s: %s: %s%s", c.Name, waiting.Reason, waiting.Message, s.refusedLogin(waiting.Message))
 		}
 		ended := c.State.Terminated
 		if ended == nil {
@@ -207,6 +215,22 @@ func (s *podStatus) started() (bool, error) {
 		return false, fmt.Errorf("the pod failed: %s %s", s.Status.Reason, s.Status.Message)
 	}
 	return false, nil
+}
+
+// loginRefused matches what containerd says when a registry wants another login.
+var loginRefused = regexp.MustCompile(`401 Unauthorized|403 Forbidden|authorization failed|pull access denied|no basic auth credentials`)
+
+// refusedLogin explains a failed pull, if the login is its cause. The kubelet
+// also tries without one when the Secret is missing.
+func (s *podStatus) refusedLogin(message string) string {
+	switch secrets := s.Spec.ImagePullSecrets; {
+	case !loginRefused.MatchString(message):
+		return ""
+	case len(secrets) == 0:
+		return "; the registry asks for a login, and no pull secret is configured"
+	default:
+		return fmt.Sprintf("; the registry refuses the login: the Secret %s in the namespace of the sandboxes is missing, wrong or has expired", secrets[0].Name)
+	}
 }
 
 func (s *podStatus) waitsFor() string {

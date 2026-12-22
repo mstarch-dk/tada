@@ -37,8 +37,9 @@ A sandbox is one pod, in a namespace that holds nothing else. The chart [tada-sa
 | --- | --- |
 | A sandbox reaches the internet, DNS, the metadata address, a node, the Kubernetes API or another run | A network policy that denies everything in both directions, enforced by Cilium |
 | A run chooses another destination | One policy for each permitted service, in the chart. A run only gets its label. The worker looks up the address and writes it to `/etc/hosts` |
-| A worker that was taken over starts a pod that isolates nothing | The API refuses it: the Pod Security level `restricted`, and an admission policy for the runtime, the limits, the volumes and the user namespace |
+| A worker that was taken over starts a pod that isolates nothing | The API refuses it: the Pod Security level `restricted`, and an admission policy for the runtime, the limits, the volumes, the variables and the user namespace |
 | A run starts without gVisor | There is no default runtime class. With `RequireGVisor`, each pod looks at its kernel before anything else runs; `make kind-gvisor-test` shows it on a node whose `runsc` is runc |
+| A sandbox reads the login with which its image was pulled | `PullSecret` names it for the kubelet only. No container gets it, the API refuses a pod with a Secret as a file or a variable, and no policy opens the registry |
 | Code gets more rights | As with Docker, and also a user namespace of its own. No token for the API |
 | One run uses up the machine | Limits on CPU, memory and every writable directory in the pod spec. The limit on processes comes from `sandbox-launcher` |
 | Something is left after a crash | One object for each sandbox, so nothing is left in part. `Sweep`, and Kubernetes itself ends a pod after its lifetime |

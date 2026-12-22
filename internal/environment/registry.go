@@ -3,6 +3,7 @@ package environment
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -25,9 +27,14 @@ type Registry struct {
 	// Repository is the name of the images as the nodes of the cluster pull
 	// them, such as registry.example/tada-environment.
 	Repository string
-	// Login is sent with every request, if it has a user. orchestrator-worker
-	// reads without one; the Publisher needs one to write.
+	// Login is sent with every request, if it has a user. The Publisher has one
+	// that may write.
 	Login Login
+	// LoginFile has the login in the format of Docker, as a Secret of the type
+	// kubernetes.io/dockerconfigjson is mounted, for the host of Repository. It
+	// is read for every request, so a changed login needs no restart. Empty:
+	// Login.
+	LoginFile string
 }
 
 // Login for a registry, with HTTP basic authentication.
@@ -59,7 +66,47 @@ func (r Registry) Check() error {
 	if !repositoryPattern.MatchString(r.Repository) {
 		return fmt.Errorf("the repository for snapshots is %q and not host/name", r.Repository)
 	}
-	return nil
+	_, err := r.login()
+	return err
+}
+
+// login is what the next request sends.
+func (r Registry) login() (Login, error) {
+	if r.LoginFile == "" {
+		return r.Login, nil
+	}
+	data, err := os.ReadFile(r.LoginFile)
+	if err != nil {
+		return Login{}, fmt.Errorf("the login for the registry: %w", err)
+	}
+	var config struct {
+		Auths map[string]struct{ Username, Password, Auth string }
+	}
+	// Without the error of the parser, which can quote the file.
+	if json.Unmarshal(data, &config) != nil {
+		return Login{}, fmt.Errorf("the login for the registry: %s is not a configuration of Docker", r.LoginFile)
+	}
+	host, _, _ := strings.Cut(r.Repository, "/")
+	entry, ok := config.Auths[host]
+	if !ok {
+		entry, ok = config.Auths["https://"+host]
+	}
+	if !ok {
+		return Login{}, fmt.Errorf("the login for the registry: %s has none for %s", r.LoginFile, host)
+	}
+	login := Login{User: entry.Username, Password: entry.Password}
+	if entry.Auth != "" { // the same as one value, which wins for the nodes too
+		both, err := base64.StdEncoding.DecodeString(entry.Auth)
+		user, password, ok := strings.Cut(string(both), ":")
+		if err != nil || !ok {
+			return Login{}, fmt.Errorf("the login for the registry: auth for %s in %s is not base64 of user:password", host, r.LoginFile)
+		}
+		login = Login{User: user, Password: password}
+	}
+	if login.User == "" || login.Password == "" {
+		return Login{}, fmt.Errorf("the login for the registry: %s has no user or no password for %s", r.LoginFile, host)
+	}
+	return login, nil
 }
 
 // Latest returns the snapshot that has the name as its tag.
@@ -177,8 +224,12 @@ func (r Registry) do(ctx context.Context, client *http.Client, method, address s
 	for name, values := range header {
 		request.Header[name] = values
 	}
-	if r.Login.User != "" {
-		request.SetBasicAuth(r.Login.User, r.Login.Password)
+	login, err := r.login()
+	if err != nil {
+		return nil, err
+	}
+	if login.User != "" {
+		request.SetBasicAuth(login.User, login.Password)
 	}
 	response, err := client.Do(request)
 	if err != nil {
@@ -199,9 +250,24 @@ func expect(response *http.Response, path string, want ...int) error {
 	case http.StatusNotFound:
 		return fmt.Errorf("%s: %w", path, errNotInRegistry)
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("registry: %s for %s; the login is missing or may not do this", response.Status, path)
+		return fmt.Errorf("registry: %s for %s: %s", response.Status, path, refusal(response))
 	default:
 		return fmt.Errorf("registry: %s for %s", response.Status, path)
+	}
+}
+
+// refusal says why a registry did not accept a request, without the password.
+func refusal(response *http.Response) string {
+	user, _, sent := response.Request.BasicAuth()
+	switch {
+	case !sent:
+		return "it asks for a login, and tada has none for it"
+	case response.StatusCode == http.StatusForbidden:
+		return fmt.Sprintf("the login %q may not do this", user)
+	case strings.HasPrefix(strings.ToLower(response.Header.Get("WWW-Authenticate")), "bearer"):
+		return fmt.Sprintf("it did not accept the login %q; it asks for a token, and tada only sends a user and a password", user)
+	default:
+		return fmt.Sprintf("the login %q is wrong or has expired", user)
 	}
 }
 

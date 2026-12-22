@@ -1,9 +1,15 @@
 ---
 id: TASK-17
 title: Log in to the registry of environment snapshots
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-20T19:51:00Z'
+updated_date: '2026-12-22T09:12:47Z'
+field_updated_at:
+  status: '2026-12-22T09:04:08.811Z'
+  assignee: '2026-12-22T09:04:08.811Z'
+  content: '2026-12-22T09:12:47.730Z'
 labels:
   - sandbox
   - kubernetes
@@ -12,9 +18,47 @@ dependencies:
 references:
   - internal/environment/registry.go
   - deploy/helm/tada/values.yaml
+modified_files:
+  - cmd/orchestrator-worker/provider.go
+  - deploy/helm/README.md
+  - deploy/helm/tada-sandboxes/templates/admission.yaml
+  - deploy/helm/tada/templates/orchestrator-worker.yaml
+  - deploy/helm/tada/values.yaml
+  - deploy/helm/values-prod.yaml
+  - deploy/helm/values-staging.yaml
+  - dev/affected/rules.go
+  - dev/e2e/snapshots_test.go
+  - dev/kind/app.sh
+  - dev/kind/e2e.sh
+  - dev/kind/lib.sh
+  - dev/kind/policies-test.sh
+  - dev/kind/snapshots-registry.conf
+  - dev/kind/snapshots-registry.sh
+  - dev/kind/up.sh
+  - >-
+    docs/adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md
+  - docs/architecture/deployment.md
+  - docs/architecture/services.md
+  - docs/dev-parity.md
+  - docs/dev-setup.md
+  - docs/environments.md
+  - docs/threat-model.md
+  - internal/environment/README.md
+  - internal/environment/registry.go
+  - internal/environment/registry_test.go
+  - internal/sandbox/README.md
+  - internal/sandbox/kubernetes/env.go
+  - internal/sandbox/kubernetes/kubernetes.go
+  - internal/sandbox/kubernetes/kubernetes_test.go
+  - internal/sandbox/kubernetes/pod.go
+  - internal/sandbox/kubernetes/unit_test.go
 priority: medium
 type: feature
 ordinal: 65000
+workflow_history:
+  - at: '2026-12-22T09:04:08Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -32,3 +76,21 @@ A snapshot has the dependencies of a repository in it, and later those of privat
 - [ ] #5 A wrong or expired login gives an error that names the cause, and not "there is no snapshot"
 - [ ] #6 docs/threat-model.md and docs/environments.md name the new credential
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/environment: Registry reads its login from a Docker configuration file (Secret of type kubernetes.io/dockerconfigjson) for every request, so a change needs no restart; errors say whether the login is missing, refused (wrong or expired) or may not read
+2. internal/sandbox/kubernetes: PullSecret on each pod, so that the kubelet pulls with it and no container gets it; an error of the pull names the login
+3. Chart tada: snapshots.loginSecret, mounted by orchestrator-worker, and its name for the pods. Chart tada-sandboxes: the API refuses pods that would put a Secret in a variable
+4. kind: the front of the registry refuses anonymous reads; accounts snapshot-reader (GET and HEAD) and env-builder (writes, ADR-0028); app.sh makes the Secret in both namespaces
+5. Tests: unit tests, kind-policies for the registry, dev/e2e for pull, refused login and a sandbox that looks for the login
+6. docs: environments, threat model, architecture, README files, dev-parity
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+TestSnapshotLogin and kind-policies pass in kind: the registry answers 401 without a login, the reader gets 200 for GET and 401 for POST and DELETE; the node pulls after the image was removed from it; with a wrong or missing Secret the sandbox fails with the cause; a changed Secret works at once; neither the password nor its base64 form is in the sandbox, and the registry does not answer there.
+The test registry of kind is shared: a branch without this change cannot read from it once make kind-app of this branch ran. Merging main there solves it.
+<!-- SECTION:NOTES:END -->

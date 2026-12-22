@@ -65,5 +65,5 @@ echo
 echo "Cilium              healthy on every node"
 echo "kubectl context     $CONTEXT"
 echo "Image registry      localhost:$REGISTRY_PORT"
-echo "Snapshot registry   localhost:$SNAPSHOTS_PORT, read-only without the login of env-builder"
+echo "Snapshot registry   localhost:$SNAPSHOTS_PORT, only with a login: snapshot-reader reads, env-builder writes"
 echo "Ingress ports       8088 (HTTP), 8443 (HTTPS); no ingress controller is installed"

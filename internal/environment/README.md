@@ -42,7 +42,7 @@ The ID of that image covers the toolchain, the dependencies, the specification, 
 | **Made by** | `env-builder build`, started by a person | `env-builder publish`, a CronJob in the cluster |
 | **Withdraw** | Remove the image | `env-builder withdraw`, [below](#in-a-cluster) |
 
-`run_manifests` shows which runs used a snapshot. `Registry` reads without a login; one for a registry with private code is TASK-17 [Log in to the registry of snapshots].
+`run_manifests` shows which runs used a snapshot. `Registry` reads with [a login that may do nothing else](../../docs/environments.md#the-login-for-reading-snapshots), from a file that may change at any time. A refused login is an error of its own, and never `ErrNoSnapshot`.
 
 ### In a cluster
 
@@ -54,7 +54,7 @@ A CronJob runs `env-builder publish` with the repositories of `envBuilder.reposi
 4. pushes it with a tag of its own, `<name>-<time>-<commit>`, and only then moves the tag `<name>` to it.
 
 - **A build that fails or is stopped leaves the snapshot before in use,** because the tag `<name>` moves last. The next run of the job tries again. One repository that fails does not stop the others.
-- **Only the job may write.** Its login is in the Secret `snapshot-writer`, which no other pod mounts, and the registry refuses writes without it. The worker and the nodes only read. In kind a front with nginx asks for the login ([dev/kind/snapshots-registry.sh](../../dev/kind/snapshots-registry.sh)), and `make kind-policies` shows it.
+- **Only the job may write.** Its login is in the Secret `snapshot-writer`, which no other pod mounts, and the registry refuses writes without it. The worker and the nodes read with the login in `snapshot-reader`, and without one the registry answers nothing. In kind a front with nginx asks for both ([dev/kind/snapshots-registry.sh](../../dev/kind/snapshots-registry.sh)), and `make kind-policies` shows it.
 - **The toolchains must be in the registry of tada's images,** as `tada-toolchain:<name>-<hash of the Dockerfile>`, and the agent as the stage `layer` of [images/agent/Dockerfile](../../images/agent/Dockerfile), with its digest in `envBuilder.agent`. In kind `make kind-app` pushes both. A new agent or toolchain gives new snapshots at the next run.
 - **A fixture comes from a git host there,** `envBuilder.fixtures.url`: in kind the stand-in, with a token that git sends to that address alone.
 - In kind it runs every five minutes, and `make kind-snapshots` starts it at once and waits.
