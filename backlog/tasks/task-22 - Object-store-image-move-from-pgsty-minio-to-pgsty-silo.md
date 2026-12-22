@@ -1,13 +1,14 @@
 ---
 id: TASK-22
 title: 'Object store image: move from pgsty/minio to pgsty/silo'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T09:52:16Z'
-updated_date: '2026-12-22T11:41:12Z'
+updated_date: '2026-12-22T12:37:21Z'
 field_updated_at:
-  content: '2026-12-22T11:41:12.077Z'
+  content: '2026-12-22T12:37:21.023Z'
+  status: '2026-12-22T12:37:21.023Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -22,6 +23,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T11:41:12Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8]}
+  - at: '2026-12-22T12:37:21Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -57,4 +61,6 @@ The fork of MinIO that tada uses was renamed from `pgsty/minio` to `pgsty/silo` 
 2026-12-22, evidence: make check passed on c8c2ab2 (audit-test, recorded-data-test, dev-e2e, kind-e2e, scan, agentrun-test, gates-test, pilot-test, environment-test), and make kind-deps-check. With 2026-11-12 pinned, make updates proposed 2026-12-07. Upgrade and way back were tried with throwaway volumes, and with the commands of the runbook on the servers of make pilot-test. TestObjectStorageRights failed about once in ten runs with either image, because of the random order of the services in it; fixed, 150 of 150 pass.
 
 Open: the update of the pilot by docs/runbooks/update-pilot.md, after the merge and with the yes of the owner.
+
+2026-12-22, after the merge of https://github.com/mstarch-dk/tada/pull/72 and with the owner's yes: both pilot servers updated from 4575d6a to e8f77a7 by docs/runbooks/update-pilot.md. Fresh backup, volume copied, deploy in 53 s, 4 copied events equal and no delete marker before and after, proof passed (36 checks). Then TestDeleteThroughAnotherBucket was added for SN-2026-020. Open: delete /var/lib/tada/minio-before on the platform server from 2026-12-29.
 <!-- SECTION:NOTES:END -->
