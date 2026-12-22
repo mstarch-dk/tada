@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T17:11:23Z'
-updated_date: '2026-12-22T18:14:52Z'
+updated_date: '2026-12-22T18:17:54Z'
 field_updated_at:
-  content: '2026-12-22T18:14:52.323Z'
+  content: '2026-12-22T18:17:54.733Z'
 labels: []
 dependencies: []
 references:
@@ -54,4 +54,6 @@ Chosen: steps as functions with declared dependencies, go on after a failure, ke
 Measured, two mistakes seeded in one full run: the missing program name in protection.sh, as in the real mistake of #73, and a wrong expectation in secret. One run of 1576 s found both and also ran backup. To confirm a repair: deploy 82 s, protected 61 s, secret 24 s, restore 102 s. Before, the real case took 1585 s to find one mistake and 1792 s to confirm it. A full run at the end stays necessary. A full run is about 3 minutes shorter, because both stopped services share one wait: github 117 s instead of 301 s.
 
 Repeating every step found what depends on more than the order: tokens without the right to delete, a repository of backup that protected reports, and an audit mark newer than the backup. It also found an old race: the timers of tada-protection and tada-github write the same temporary file as the check by hand; the rehearsal pauses them now.
+
+The first make check found an old mistake after 101 s: pilot forgejo-tokens names tokens by the second, and gives tada-run-admin two. On a fast machine both get the same name. The name has nanoseconds now. STEP=tokens confirmed it on the servers that were left.
 <!-- SECTION:NOTES:END -->
