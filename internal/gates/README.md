@@ -51,7 +51,7 @@ Not caught, but in the diff that a person reads:
 
 - Code of the product that notices a test run and lies.
 - Settings in files with other contents, such as `pyproject.toml`, `package.json` or a `Makefile`. The approver gets their names.
-- A lie about a failed test in a repository with known failures, because the exit code then says nothing. The approver is told.
+- A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
