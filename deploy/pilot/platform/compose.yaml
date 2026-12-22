@@ -325,7 +325,7 @@ services:
     <<: *job
     profiles: [timer]
     image: ${TADA_IMAGE:?deploy sets it}
-    command: [protection, check]
+    command: [protection, check] # docker compose run replaces it whole
     read_only: true
     env_file: [{path: /run/tada/env/protection.env, format: raw, required: false}]
     environment:

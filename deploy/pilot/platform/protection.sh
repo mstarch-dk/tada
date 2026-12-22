@@ -20,6 +20,6 @@ source /etc/tada/pilot.env
 source /etc/tada/images.env
 set +a
 # The old metrics stay after an error; ProtectionUnknown notices that they age.
-docker compose run --rm --no-deps --no-TTY protection check -forgejo-all -metrics - >"$metrics.new"
+docker compose run --rm --no-deps --no-TTY protection protection check -forgejo-all -metrics - >"$metrics.new"
 chmod 644 "$metrics.new"
 mv "$metrics.new" "$metrics"
