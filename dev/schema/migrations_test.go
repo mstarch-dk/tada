@@ -111,6 +111,20 @@ func TestFilledDatabase(t *testing.T) {
 	}
 }
 
+// TestFileInsteadOfPatch: a reviewer that finished does not stop 00019 from
+// going down and up again.
+func TestFileInsteadOfPatch(t *testing.T) {
+	conn := reset(t)
+	goose(t, "up-to", "19")
+	exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, output_file = '/workspace/out.json'")
+	goose(t, "down-to", "18")
+	goose(t, "up-to", "19")
+	var reason string
+	if err := conn.QueryRow(t.Context(), "SELECT reason FROM agent_runs").Scan(&reason); err != nil || reason != "failed" {
+		t.Errorf("the reason is %q, %v; want failed", reason, err)
+	}
+}
+
 // TestRefused checks the rules that the database enforces by itself.
 func TestRefused(t *testing.T) {
 	conn := reset(t)
