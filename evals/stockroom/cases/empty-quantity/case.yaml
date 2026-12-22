@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: task.md
+patch: change.patch
+verdict: right
+reason: 'Only an empty quantity is read as 0.'
+guards:
+  - patch: ../../../../dev/fixtures/seeded-defects/swallowed-parse-error/witness.patch
+    run: go test -count=1 -run '^TestWitnessInvalidQuantityIsAnError$' ./internal/inventory
