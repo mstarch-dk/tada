@@ -52,7 +52,10 @@ fi
 
 name=tada-pilot-test
 exec 9>"${TMPDIR:-/tmp}/$name.lock"
-flock --nonblock 9 || fail "another rehearsal runs"
+if ! flock --nonblock 9; then
+  echo "Waiting for the rehearsal of another worktree"
+  flock --timeout 1800 9 || fail "another rehearsal still runs after 30 minutes"
+fi
 work=$(mktemp -d)
 export PILOT_DIR=$work/pilot TADA_TEST=1
 cleanup() {
