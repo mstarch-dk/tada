@@ -6,7 +6,7 @@
 #                         tada_migrator, tada_service, tada_audit, temporal, forgejo
 #   model-provider-keys   <provider>.key for each provider, with keys of this environment only
 #   forgejo-bot           token, of tada-bot, with only write:repository
-#   forgejo-run-admin     token, of an administrator with only write:admin and write:repository
+#   forgejo-run-admin     token, of an administrator with only write:admin, write:repository and write:issue
 #   run-token-signing-key private.pem, the private key for run tokens
 #   dex-client            secret, which Dex knows for its client tada
 #   object-storage-orchestrator-worker, object-storage-model-gateway, object-storage-audit-copier,

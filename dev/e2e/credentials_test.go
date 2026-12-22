@@ -80,7 +80,7 @@ func TestCredentialsEnd(t *testing.T) {
 	exec("INSERT INTO steps (id, run_id, name) VALUES ($1, $1, 'implement')")
 
 	keeper := runcreds.Keeper{
-		Queries: db.New(pool), SigningKey: env(t, "RUN_TOKEN_KEY"),
+		Queries: db.New(pool), Pool: pool, SigningKey: env(t, "RUN_TOKEN_KEY"),
 		Admin: runcreds.Forgejo{URL: forgejo, Token: env(t, "FORGEJO_RUN_ADMIN_TOKEN")},
 		Bot:   runcreds.Forgejo{URL: forgejo, Token: env(t, "FORGEJO_TOKEN")},
 	}

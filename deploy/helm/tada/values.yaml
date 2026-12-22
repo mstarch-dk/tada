@@ -131,6 +131,6 @@ forgejo:
   url: http://forgejo:3000
   tokenSecret: forgejo-bot # key: token
   # Key: token, of an administrator that makes and ends the users of runs. Its
-  # scopes: write:admin and write:repository. Only orchestrator-worker gets it.
+  # scopes: write:admin, write:repository and write:issue (ADR-0029). Only orchestrator-worker gets it.
   runAdminTokenSecret: forgejo-run-admin
   tokenVersion: "" # changes when a token does, which gives new pods; empty: no restart
