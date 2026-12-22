@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-22T22:14:01Z'
+updated_date: '2026-12-22T22:52:37Z'
 field_updated_at:
   status: '2026-12-22T21:41:33.357Z'
   assignee: '2026-12-22T21:41:33.357Z'
-  content: '2026-12-22T22:14:01.533Z'
+  content: '2026-12-22T22:52:37.015Z'
 labels:
   - phase-2
   - tools
@@ -47,6 +47,8 @@ workflow_history:
   - at: '2026-12-22T21:41:33Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T22:52:37Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -57,11 +59,11 @@ Agents have no tools besides their sandbox today. ADR-0015 chose agentgateway wi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 agentgateway and mcp-gateway run in compose and kind, and a sandbox reaches tools only through them
-- [ ] #2 A call is allowed only with the token of a run and a tool on the allowlist of its agent definition; everything else is denied
-- [ ] #3 Every call is written to tool_calls with run, redacted arguments, size and trace
-- [ ] #4 A changed tool name, description or schema is blocked until a person approves it again
-- [ ] #5 T2 tests show the allowlist and the pinning, and fixtures with a malicious tool output and a changed description pass
+- [x] #1 agentgateway and mcp-gateway run in compose and kind, and a sandbox reaches tools only through them
+- [x] #2 A call is allowed only with the token of a run and a tool on the allowlist of its agent definition; everything else is denied
+- [x] #3 Every call is written to tool_calls with run, redacted arguments, size and trace
+- [x] #4 A changed tool name, description or schema is blocked until a person approves it again
+- [x] #5 T2 tests show the allowlist and the pinning, and fixtures with a malicious tool output and a changed description pass
 - [ ] #6 After the owner's yes, it runs on the pilot, and the proof covers it
 <!-- AC:END -->
 
@@ -116,4 +118,10 @@ Criterion 6, the pilot: OPEN, needs the owner's yes. Nothing was changed on the 
 - extend proof.sh and test/run.sh: from a sandbox, agentgateway answers 401 without a token, and mcp-gateway and its other ports do not answer. The proof must pass again before any run starts, because docker-proxy refuses sandboxes after such a change;
 - need make pilot-test before the deployment.
 Recommendation: do it together with TASK-29.7. Until then there is no tool to call, and the pilot would only get one more open port.
+
+Evidence for criteria 1 to 5, 2026-12-22
+- 1: kind-e2e passed on 85bc5c6: TestTools calls a tool from a sandbox, TestSandboxNetwork shows that a sandbox reaches agentgateway but not mcp-gateway or the MCP server, and kind-policies the same for the services. On compose, both tests ran once: TestSandboxNetwork passed, and in TestTools only the clean-up of its rows failed. The clean-up was rewritten after that and has not run.
+- 2, 3, 4, 5: make mcp-test with the real agentgateway (TestAccess, TestPinning, TestHostile, TestParallel), again after the merge with main.
+- Not run, because the user decided so: the full dev-e2e, and after the merge with main kind-e2e, protection-test, scan and credentials-test (they had passed before it), kind-sandbox-test, kind-gvisor-test and pilot-test.
+- Numbers of the migrations now: main has 00022, this has 00023, TASK-21.26 has 00024. Merge this one before 21.26.
 <!-- SECTION:NOTES:END -->
