@@ -1,16 +1,19 @@
 // Package gates decides whether the commit of an agent is good enough for a
 // person to look at. It runs the commands of the repository in new sandboxes
 // that the agent never saw, and judges the results outside of them (threat T18).
-// Which gates there are is decided in ADR-0023. See README.md.
+// Which gates there are is decided in ADR-0023, and their rules are in
+// definitions/gates (ADR-0034). See README.md.
 package gates
 
 import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +21,7 @@ import (
 	"github.com/google/uuid"
 
 	"tada/internal/environment"
+	"tada/internal/gates/rule"
 	"tada/internal/modelgateway"
 	"tada/internal/sandbox"
 )
@@ -25,7 +29,7 @@ import (
 // Gate is the name of a check.
 type Gate string
 
-// The gates of phase 1, in the order in which they run.
+// The gates of phase 1 and their checks, which have the same names, in the order in which they run.
 const (
 	ChangedFiles  Gate = "changed_files"  // no protected path and no refused type
 	Secrets       Gate = "secrets"        // no new secret
@@ -36,7 +40,8 @@ const (
 	ExistingTests Gate = "existing_tests" // the tests as they are on main pass with the new code
 )
 
-// All gates. A change is good only if each of them passed for its tree.
+// All gates of phase 1. A change without a plan is good only if each of them let
+// it go on for its tree.
 var All = []Gate{ChangedFiles, Secrets, Build, Lint, Tests, Reproduction, ExistingTests}
 
 // MaxTries is how often an agent may work on one work item in a run, the first
@@ -55,6 +60,8 @@ type Change struct {
 	// Pull says whether the run may pull packages. The gates then have the same
 	// right, or they could not install what the agent added (ADR-0021).
 	Pull bool
+	// Plan has the gates to run. Nil: those of phase 1.
+	Plan *Plan
 }
 
 // Outcome of a gate, as in gate_results.
@@ -64,12 +71,19 @@ type Outcome string
 const (
 	Passed Outcome = "passed"
 	Failed Outcome = "failed"
+	// Quarantined lets a change go on like Passed, but a test on the quarantine
+	// list of the repository failed. The approver must see that.
+	Quarantined Outcome = "quarantined"
 )
+
+// Good says whether a change may go on after this outcome.
+func (o Outcome) Good() bool { return o == Passed || o == Quarantined }
 
 // Result of one gate. Everything but the outcome can have text from untrusted
 // code in it.
 type Result struct {
 	Gate    Gate    `json:"gate"`
+	Check   Gate    `json:"check"` // that found what the gate judged
 	Outcome Outcome `json:"outcome"`
 	Summary string  `json:"summary"`
 	// NotChecked is for the person who approves.
@@ -77,6 +91,10 @@ type Result struct {
 	// Stop means that another try cannot help, because the work is of a type
 	// that tada refuses.
 	Stop bool `json:"stop,omitempty"`
+	// Rule is the rule of the definition, and Judged the typed result that it
+	// read. So everybody can repeat the decision.
+	Rule   string          `json:"rule"`
+	Judged json.RawMessage `json:"judged"`
 
 	Files      []string     `json:"files,omitempty"`      // that changed
 	Secrets    []Secret     `json:"secrets,omitempty"`    // where, and not what
@@ -84,14 +102,6 @@ type Result struct {
 	Comparison []Comparison `json:"comparison,omitempty"` // for each command with tests
 	// Reproduced are the new tests that failed on the old code.
 	Reproduced []string `json:"reproduced,omitempty"`
-}
-
-// judge sets the outcome and the summary.
-func (r *Result) judge(problems []string, good string) {
-	r.Outcome, r.Summary = Passed, good
-	if len(problems) > 0 {
-		r.Outcome, r.Summary = Failed, strings.Join(problems, "\n")
-	}
 }
 
 // Command that ran in a sandbox.
@@ -117,15 +127,21 @@ type Report struct {
 	Baseline    string    `json:"baseline"`    // key of the object
 	Started     time.Time `json:"started"`
 	Ended       time.Time `json:"ended"`
-	Results     []Result  `json:"results"`
+	// Gates are all that had to run. Reports of schema 1 have none: it was All.
+	Gates   []Gate   `json:"gates"`
+	Results []Result `json:"results"`
 	// NotRun are the gates after the first one that failed.
 	NotRun []Gate `json:"not_run,omitempty"`
 }
 
-// Passed says whether every gate ran and passed.
+// Passed says whether every gate ran and let the change go on.
 func (r Report) Passed() bool {
-	for _, gate := range All {
-		if !slices.ContainsFunc(r.Results, func(result Result) bool { return result.Gate == gate && result.Outcome == Passed }) {
+	gates := r.Gates
+	if len(gates) == 0 {
+		gates = All
+	}
+	for _, gate := range gates {
+		if !slices.ContainsFunc(r.Results, func(result Result) bool { return result.Gate == gate && result.Outcome.Good() }) {
 			return false
 		}
 	}
@@ -159,12 +175,12 @@ func (r Report) Feedback() string {
 	const most = 8000 // characters of each output
 	var b strings.Builder
 	for _, result := range r.Results {
-		if result.Outcome == Passed {
+		if result.Outcome.Good() {
 			continue
 		}
 		fmt.Fprintf(&b, "The check %q failed.\n%s\n", result.Gate, result.Summary)
 		for _, command := range result.Commands {
-			if command.ExitCode == 0 || result.Gate == Reproduction { // there, the old code should fail
+			if command.ExitCode == 0 || cmp.Or(result.Check, result.Gate) == Reproduction { // there, the old code should fail
 				continue
 			}
 			output := []rune(command.Output)
@@ -197,6 +213,8 @@ type Runner struct {
 	Version   string // of tada
 	Sandboxes sandbox.Provider
 	Store     Store
+	// Quarantine has the lists. Nil: QuarantineLists.
+	Quarantine fs.FS
 }
 
 var (
@@ -223,6 +241,18 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	if j.plan = change.Plan; j.plan == nil {
+		if j.plan, err = Phase1(); err != nil {
+			return Report{}, err
+		}
+	}
+	lists := r.Quarantine
+	if lists == nil {
+		lists = QuarantineLists
+	}
+	if j.quarantine, err = quarantineOf(lists, j.spec.Name); err != nil {
+		return Report{}, err
+	}
 	if j.after, err = change.Repository.tree(ctx, change.Commit); err != nil {
 		return Report{}, err
 	}
@@ -233,14 +263,15 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 	if baseline == nil || len(baseline.Commands) != len(j.spec.Tests) {
 		return Report{}, fmt.Errorf("commit %s: %w", change.Base, ErrNoBaseline)
 	}
+	j.baseline = *baseline
 	report := Report{
-		Schema: 1, Version: r.Version, Base: change.Base, Commit: change.Commit, Tree: j.after.hash,
+		Schema: 2, Gates: slices.Concat(j.plan.Stages()...), Version: r.Version, Base: change.Base, Commit: change.Commit, Tree: j.after.hash,
 		Environment: change.Snapshot.SHA256(), Baseline: key, Started: time.Now().UTC(),
 	}
-	if report.Results, err = j.run(ctx, *baseline); err != nil {
+	if report.Results, err = j.run(ctx); err != nil {
 		return Report{}, fmt.Errorf("gates of step %s: %w", change.Step, err)
 	}
-	for _, gate := range All {
+	for _, gate := range report.Gates {
 		if !slices.ContainsFunc(report.Results, func(result Result) bool { return result.Gate == gate }) {
 			report.NotRun = append(report.NotRun, gate)
 		}
@@ -288,7 +319,26 @@ type job struct {
 	spec          environment.Specification
 	before, after tree
 	date          time.Time
+
+	// Only for the gates.
+	plan       *Plan
+	baseline   Baseline
+	quarantine quarantine
+	results    []Result // of the gates so far
 }
+
+// of returns the result of a check that ran before.
+func (j *job) of(check Gate) Result {
+	for _, result := range j.results {
+		if result.Check == check {
+			return result
+		}
+	}
+	return Result{}
+}
+
+func (j *job) isTest(path string) bool { return matches(j.spec.TestFiles, path) }
+func (j *job) isCode(path string) bool { return !j.isTest(path) }
 
 func (r *Runner) open(ctx context.Context, change Change) (*job, error) {
 	j := &job{sandboxes: r.Sandboxes, change: change, spec: change.Snapshot.Specification}
@@ -430,7 +480,7 @@ func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken
 			}
 			known := baseline.Commands[i].Tests
 			passed := false
-			if problem := compare(BaselineTests{}, command.Outcomes, command.ExitCode).Unexplained; problem != "" {
+			if problem := compare(BaselineTests{}, command.Outcomes, command.ExitCode, nil).Unexplained; problem != "" {
 				broken = tests.Run + ": " + problem + "\n" + command.Output
 				return nil
 			}
@@ -453,47 +503,29 @@ func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken
 
 // run does the gates in stages. After a stage with a failure, the next ones do
 // not run: they are slow, and the change will be another one.
-func (j *job) run(ctx context.Context, baseline Baseline) ([]Result, error) {
-	isTest := func(path string) bool { return matches(j.spec.TestFiles, path) }
-	isCode := func(path string) bool { return !isTest(path) }
-	before, after := j.before.files, j.after.files
-
-	result, err := changedFiles(ctx, j.change.Repository, j.spec.Name, j.spec.TestFiles, j.spec.Keep, before, after)
-	if err != nil || result.Outcome != Passed {
-		return []Result{result}, err
+func (j *job) run(ctx context.Context) ([]Result, error) {
+	for _, stage := range j.plan.stages {
+		good := true
+		var results []Result
+		for _, c := range stage {
+			found, err := c.run(j, ctx)
+			if err != nil {
+				return nil, err
+			}
+			// What is missing did not run, because something before it failed.
+			good = good && len(found) == len(c.names) && !slices.ContainsFunc(found, func(r Result) bool { return !r.Outcome.Good() })
+			results = append(results, found...)
+		}
+		if j.results = append(j.results, results...); !good {
+			break
+		}
 	}
-	results := []Result{result}
-
-	if result, err = j.secrets(ctx, result.Files); err != nil || result.Outcome != Passed {
-		return append(results, result), err
-	}
-	results = append(results, result)
-
-	// The commit as it is.
-	install := j.change.Pull && slices.ContainsFunc(changes(before, after), func(path string) bool { return matches(steering, path) })
-	tested, err := j.whole(ctx, baseline, install)
-	results = append(results, tested...)
-	if err != nil || slices.ContainsFunc(tested, func(r Result) bool { return r.Outcome != Passed }) {
-		return results, err
-	}
-
-	// The tests of the change on the code of main.
-	found := tested[len(tested)-1]
-	if result, err = j.reproduction(ctx, baseline, found, before.filter(isCode).with(after.filter(isTest), "")); err != nil {
-		return nil, err
-	}
-	results = append(results, result)
-
-	// The tests of main on the code of the change.
-	if result, err = j.existing(ctx, baseline, install, after.filter(isCode).with(before.filter(isTest), "")); err != nil {
-		return nil, err
-	}
-	return append(results, result), nil
+	return j.results, nil
 }
 
 // installing returns the commands that get changed dependencies.
-func (j *job) installing(install bool) []string {
-	if install {
+func (j *job) installing() []string {
+	if j.change.Pull && slices.ContainsFunc(changes(j.before.files, j.after.files), func(path string) bool { return matches(steering, path) }) {
 		return j.spec.Install
 	}
 	return nil
@@ -501,33 +533,38 @@ func (j *job) installing(install bool) []string {
 
 // whole builds, lints and tests the commit, in the order of the readiness
 // report.
-func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (results []Result, err error) {
-	building := slices.Concat(j.installing(install), j.spec.Build)
-	err = j.in(ctx, j.after.files, len(building)+len(j.spec.Lint)+len(j.spec.Tests), install, func(p place) error {
-		build := Result{Gate: Build, NotChecked: []string{"Other systems and versions than those of the environment."}}
+func (j *job) whole(ctx context.Context) (results []Result, err error) {
+	installing := j.installing()
+	building := slices.Concat(installing, j.spec.Build)
+	err = j.in(ctx, j.after.files, len(building)+len(j.spec.Lint)+len(j.spec.Tests), len(installing) > 0, func(p place) error {
+		build := Result{NotChecked: []string{"Other systems and versions than those of the environment."}}
 		commands, problems, err := p.all(ctx, building)
 		if err != nil {
 			return err
 		}
 		build.Commands = commands
-		build.judge(problems, "It builds.")
+		if err := j.judge(Build, &build, ran(commands), problems, "It builds."); err != nil {
+			return err
+		}
 
-		lint := Result{Gate: Lint, NotChecked: []string{"Whether comments that switch off a linter are justified."}}
+		lint := Result{NotChecked: []string{"Whether comments that switch off a linter are justified."}}
 		if commands, problems, err = p.all(ctx, j.spec.Lint); err != nil {
 			return err
 		}
 		lint.Commands = commands
-		lint.judge(problems, "The linters find nothing.")
+		if err := j.judge(Lint, &lint, ran(commands), problems, "The linters find nothing."); err != nil {
+			return err
+		}
 		results = []Result{build, lint}
-		if len(build.Commands) == 0 || build.Outcome != Passed || lint.Outcome != Passed {
+		if !build.Outcome.Good() || !lint.Outcome.Good() {
 			return nil
 		}
 
-		tests := Result{Gate: Tests, NotChecked: []string{
+		tests := Result{NotChecked: []string{
 			"Unstable tests: each ran once.",
 			"Tests that lie about their own result. The tests as they are on main run again in another gate.",
 		}}
-		if problems, err = p.compare(ctx, baseline, &tests); err != nil {
+		if problems, err = p.compare(ctx, &tests); err != nil {
 			return err
 		}
 		reported, known, skipped := 0, []string{}, []string{}
@@ -541,18 +578,20 @@ func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (resul
 			}
 		}
 		for i, comparison := range tests.Comparison {
-			if tests.Commands[i].ExitCode != 0 && len(comparison.Known) > 0 {
-				tests.NotChecked = append(tests.NotChecked, "Failures that no test reports: a command with tests ended with an error, which was put down to the known failures.")
+			if tests.Commands[i].ExitCode != 0 && len(comparison.Known)+len(comparison.Quarantined) > 0 {
+				tests.NotChecked = append(tests.NotChecked, "Failures that no test reports: a command with tests ended with an error, which was put down to the known failures or those in quarantine.")
 				break
 			}
 		}
 		slices.Sort(skipped)
-		tests.judge(problems, fmt.Sprintf("%d tests, no worse than on main.", reported))
 		if len(known) > 0 {
 			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they fail on main too: %s.", len(known), list(known)))
 		}
 		if len(skipped) > 0 {
 			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they are skipped: %s.", len(skipped), list(skipped)))
+		}
+		if err := j.judge(Tests, &tests, rule.Tests{Comparisons: tests.Comparison}, problems, fmt.Sprintf("%d tests, no worse than on main.", reported)); err != nil {
+			return err
 		}
 		results = append(results, tests)
 		return nil
@@ -560,17 +599,26 @@ func (j *job) whole(ctx context.Context, baseline Baseline, install bool) (resul
 	return results, err
 }
 
+// ran is the typed result of commands, without their output.
+func ran(commands []Command) rule.Commands {
+	var all rule.Commands
+	for _, c := range commands {
+		all.Commands = append(all.Commands, rule.Command{Run: c.Run, ExitCode: c.ExitCode, Seconds: c.Seconds})
+	}
+	return all
+}
+
 // compare runs the tests and compares each command with main.
-func (p place) compare(ctx context.Context, baseline Baseline, result *Result) (problems []string, err error) {
+func (p place) compare(ctx context.Context, result *Result) (problems []string, err error) {
 	for i, tests := range p.job.spec.Tests {
 		command, err := p.test(ctx, tests)
 		if err != nil {
 			return nil, err
 		}
-		comparison := compare(baseline.Commands[i], command.Outcomes, command.ExitCode)
+		comparison := compare(p.job.baseline.Commands[i], command.Outcomes, command.ExitCode, p.job.quarantine)
 		result.Commands = append(result.Commands, command)
 		result.Comparison = append(result.Comparison, comparison)
-		problems = append(problems, comparison.problems()...)
+		problems = append(problems, problemsOf(comparison)...)
 	}
 	return problems, nil
 }
@@ -578,8 +626,10 @@ func (p place) compare(ctx context.Context, baseline Baseline, result *Result) (
 // reproduction runs the tests of the change on the code of main, where a new one
 // must fail. Passing afterwards is what the gate before found. A report that is
 // always good is caught here too.
-func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result, content files) (Result, error) {
-	result := Result{Gate: Reproduction, NotChecked: []string{
+func (j *job) reproduction(ctx context.Context) (Result, error) {
+	after := j.of(Tests)
+	content := j.before.files.filter(j.isCode).with(j.after.files.filter(j.isTest), "")
+	result := Result{NotChecked: []string{
 		"Whether the new test shows the problem of the work item, and whether the fix is right in other cases. Passing tests do not show that: of twelve changes in the baseline, three were wrong although every test passed. Nobody has reviewed this change yet.",
 	}}
 	var also []string // new tests that say nothing about the bug
@@ -635,16 +685,19 @@ func (j *job) reproduction(ctx context.Context, baseline Baseline, after Result,
 			problems = append(problems, "These new tests do not run on the old code, perhaps because they or their neighbours need code that is new: "+list(missing)+". Write the test with what the old code has, and keep tests of new functions apart from it.")
 		}
 	}
-	result.judge(problems, "Fail on the old code and pass now: "+list(result.Reproduced)+".")
-	return result, nil
+	found := rule.Reproduction{Failed: result.Reproduced, Passed: also, NoResult: missing}
+	err = j.judge(Reproduction, &result, found, problems, "Fail on the old code and pass now: "+list(result.Reproduced)+".")
+	return result, err
 }
 
 // existing runs the tests as they are on main on the new code. So it does not
 // matter what the change did to them.
-func (j *job) existing(ctx context.Context, baseline Baseline, install bool, content files) (Result, error) {
-	result := Result{Gate: ExistingTests, NotChecked: []string{"Behaviour that no test of main covers."}}
-	preparing := slices.Concat(j.installing(install), j.spec.Build)
-	err := j.in(ctx, content, len(preparing)+len(j.spec.Tests), install, func(p place) error {
+func (j *job) existing(ctx context.Context) (Result, error) {
+	result := Result{NotChecked: []string{"Behaviour that no test of main covers."}}
+	content := j.after.files.filter(j.isCode).with(j.before.files.filter(j.isTest), "")
+	installing := j.installing()
+	preparing := slices.Concat(installing, j.spec.Build)
+	err := j.in(ctx, content, len(preparing)+len(j.spec.Tests), len(installing) > 0, func(p place) error {
 		// It may fail, when it needs files that belong to the tests. Then the
 		// tests do, too.
 		building, unbuilt, err := p.all(ctx, preparing)
@@ -654,13 +707,15 @@ func (j *job) existing(ctx context.Context, baseline Baseline, install bool, con
 		if len(unbuilt) > 0 {
 			result.NotChecked = append(result.NotChecked, "Whether the new code builds with the tests of main. It does not, but the tests ran: "+strings.Join(unbuilt, " "))
 		}
-		problems, err := p.compare(ctx, baseline, &result)
+		problems, err := p.compare(ctx, &result)
+		if err != nil {
+			return err
+		}
 		result.Commands = append(building, result.Commands...)
 		if len(problems) > 0 {
 			problems = append([]string{"The tests as they are on main do not pass with the new code. If a test was wrong, a person must change it."}, problems...)
 		}
-		result.judge(problems, "The tests as they are on main pass with the new code.")
-		return err
+		return j.judge(ExistingTests, &result, rule.Tests{Comparisons: result.Comparison}, problems, "The tests as they are on main pass with the new code.")
 	})
 	return result, err
 }

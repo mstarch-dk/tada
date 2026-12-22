@@ -32,6 +32,8 @@ A run records a lot: what the agent said and did, its patches, the results of ga
 | Forgejo user of a run | Forgejo | – | Deleted with the run |
 | Branches `run/<id>` and `conflict/<id>/…` with the commits of the agent, and pull requests of them in staging | Forgejo, staging | Whoever may read the repository there | Deleted with the run; the commits at most about 15 days later ([ADR-0029](0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)) |
 
+*Note 2026-12-22, TASK-21.20 [UI v1]: a `viewer` may now also read the reports of gates, in the pages. They are redacted before storage, unlike the difference that a `viewer` sees already. Patches and baselines are still only for the server ([ADR-0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md)).*
+
 "Only through the server" means a person with access to the machine or its administrator credentials. Such a reading leaves no entry in the audit log.
 
 **The last use of a run** is the latest of: its end, its last gate result or manifest, a decision, its promotion, the merge, the withdrawal. A run is not deleted while its change waits in staging or its pull request is open, however old it is.

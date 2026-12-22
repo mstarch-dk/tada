@@ -1,9 +1,12 @@
 package definition
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
+
+	"tada/internal/gates/rule"
 )
 
 // check applies the rules that a schema cannot express. A file with errors in
@@ -13,8 +16,14 @@ func (c *checker) check() {
 		c.prompt(c.files["prompts/"+name+".yaml"], prompt)
 	}
 	for name, gate := range c.set.Gates {
-		if f := c.files["gates/"+name+".yaml"]; !slices.Contains(c.known.Checks, gate.Check) {
-			c.report(f.name, f.line("check"), RuleReference, "tada has no check %q; there are: %s", gate.Check, strings.Join(c.known.Checks, ", "))
+		f := c.files["gates/"+name+".yaml"]
+		result, ok := c.known.Checks[gate.Check]
+		if !ok {
+			c.report(f.name, f.line("check"), RuleReference, "tada has no check %q; there are: %s", gate.Check, strings.Join(slices.Sorted(maps.Keys(c.known.Checks)), ", "))
+			continue
+		}
+		if _, err := rule.Compile(gate.Pass, result); err != nil {
+			c.report(f.name, f.line("pass"), RulePass, "%s", err)
 		}
 	}
 	for name, agent := range c.set.Agents {

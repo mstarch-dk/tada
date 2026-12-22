@@ -5,10 +5,8 @@ package e2e
 import (
 	"bufio"
 	"context"
-	"fmt"
 	"html"
 	"io"
-	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -58,15 +56,13 @@ func TestLogin(t *testing.T) {
 	_, err = conn.Exec(t.Context(), "DELETE FROM role_bindings USING people WHERE id = person_id AND issuer = $1", dex)
 	require.NoError(t, err)
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	address := listener.Addr().String()
-	require.NoError(t, listener.Close())
+	const address = "localhost:8087" // Dex sends a browser only to addresses that it knows
 	api := exec.Command(filepath.Join(bin, "api"))
 	api.Env = []string{
 		"LISTEN=" + address, "DATABASE_URL=" + env(t, "DATABASE_URL"), "TEMPORAL_ADDRESS=127.0.0.1:1", "TEMPORAL_TLS=" + filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"),
 		"S3_ENDPOINT=" + env(t, "S3_ENDPOINT"), "S3_ACCESS_KEY=api", "S3_SECRET_KEY=api-minio",
 		"AUTH=oidc", "OIDC_ISSUER=" + dex, "OIDC_URL=" + dex, "OIDC_CLIENT_ID=tada", "OIDC_CLIENT_SECRET=tada-dev", "FIRST_ADMIN=local:admin",
+		"WEB_DIR=../../web/dist", "WEB_URL=http://" + address,
 	}
 	api.Stderr = t.Output()
 	require.NoError(t, api.Start())
@@ -141,6 +137,19 @@ func TestLogin(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, said, "you have no role in tada")
 
+	// The same people in a browser, which gets its session as a cookie.
+	admin := newBrowser(t)
+	require.Contains(t, admin.login("http://"+address+"/auth/login?back=/work-items", "admin"), `<div id="root">`)
+	require.Equal(t, "http://"+address+"/work-items", admin.at.String())
+	who, err := tadav1connect.NewSessionServiceClient(admin.client, "http://"+address).GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	require.NoError(t, err)
+	require.Equal(t, "admin", who.Msg.Person.Login)
+	stranger := newBrowser(t)
+	stranger.allowed = http.StatusForbidden
+	require.Contains(t, stranger.login("http://"+address+"/auth/login", "stranger"), "stranger has no role in tada")
+	_, err = tadav1connect.NewSessionServiceClient(stranger.client, "http://"+address).GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
 	said, err = tada("admin", "login", "--dev", "admin")
 	require.Error(t, err)
 	require.Contains(t, said, "no development login")
@@ -157,38 +166,71 @@ func TestLogin(t *testing.T) {
 // the name and password, and allow the access.
 func browse(t *testing.T, page, person string) {
 	t.Helper()
+	b := newBrowser(t)
+	b.open(page)
+	b.submit(url.Values{})
+	b.password(person)
+	require.Contains(t, b.body, "Login Successful", "at %s", b.at)
+}
+
+// browser is a person with the pages of Dex, without scripts.
+type browser struct {
+	t       *testing.T
+	client  *http.Client
+	body    string
+	at      *url.URL
+	allowed int // another status than 200 that is no surprise
+}
+
+func newBrowser(t *testing.T) *browser {
+	t.Helper()
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
-	browser := &http.Client{Jar: jar, Timeout: 30 * time.Second}
-	read := func(resp *http.Response, err error) (string, *url.URL) {
-		t.Helper()
-		require.NoError(t, err)
-		defer func() { _ = resp.Body.Close() }()
-		body, err := io.ReadAll(resp.Body)
-		require.NoError(t, err)
-		require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
-		return string(body), resp.Request.URL
+	return &browser{t: t, client: &http.Client{Jar: jar, Timeout: 30 * time.Second}}
+}
+
+// login starts at a page of tada that leads to Dex, and returns where it ends.
+func (b *browser) login(page, person string) string {
+	b.t.Helper()
+	b.open(page)
+	b.password(person)
+	return b.body
+}
+
+func (b *browser) password(person string) {
+	b.t.Helper()
+	b.submit(url.Values{"login": {person + "@tada.example"}, "password": {"tada"}})
+	b.submit(url.Values{})
+}
+
+func (b *browser) open(page string) { b.t.Helper(); b.read(b.client.Get(page)) }
+
+func (b *browser) read(resp *http.Response, err error) {
+	b.t.Helper()
+	require.NoError(b.t, err)
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(b.t, err)
+	require.Contains(b.t, []int{http.StatusOK, b.allowed}, resp.StatusCode, string(body))
+	b.body, b.at = string(body), resp.Request.URL
+}
+
+// submit sends the first form of the page, with its own values and those given.
+func (b *browser) submit(values url.Values) {
+	b.t.Helper()
+	form, _, _ := strings.Cut(b.body, "</form>")
+	_, form, found := strings.Cut(form, "<form")
+	require.True(b.t, found, b.body)
+	to := b.at
+	if action := regexp.MustCompile(`action="([^"]*)"`).FindStringSubmatch(form); action != nil {
+		var err error
+		to, err = b.at.Parse(html.UnescapeString(action[1]))
+		require.NoError(b.t, err)
 	}
-	// submit sends the first form of a page, with its own values and those given.
-	submit := func(body string, at *url.URL, values url.Values) (string, *url.URL) {
-		t.Helper()
-		form, _, _ := strings.Cut(body, "</form>")
-		_, form, found := strings.Cut(form, "<form")
-		require.True(t, found, body)
-		if action := regexp.MustCompile(`action="([^"]*)"`).FindStringSubmatch(form); action != nil {
-			at, err = at.Parse(html.UnescapeString(action[1]))
-			require.NoError(t, err)
+	for _, input := range regexp.MustCompile(`name="([^"]*)"[^>]*value="([^"]*)"`).FindAllStringSubmatch(form, -1) {
+		if !values.Has(input[1]) {
+			values.Set(input[1], html.UnescapeString(input[2]))
 		}
-		for _, input := range regexp.MustCompile(`name="([^"]*)"[^>]*value="([^"]*)"`).FindAllStringSubmatch(form, -1) {
-			if !values.Has(input[1]) {
-				values.Set(input[1], html.UnescapeString(input[2]))
-			}
-		}
-		return read(browser.PostForm(at.String(), values))
 	}
-	body, at := read(browser.Get(page))
-	body, at = submit(body, at, url.Values{})
-	body, at = submit(body, at, url.Values{"login": {person + "@tada.example"}, "password": {"tada"}})
-	body, _ = submit(body, at, url.Values{})
-	require.Contains(t, body, "Login Successful", fmt.Sprintf("at %s", at))
+	b.read(b.client.PostForm(to.String(), values))
 }

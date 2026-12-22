@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"tada/internal/environment"
+	"tada/internal/gates/rule"
 )
 
 // Baseline is how the tests of main went before the work began. It belongs to
@@ -39,26 +40,21 @@ func (b Baseline) Known() []string {
 	return known
 }
 
-// Comparison of the tests of a change with those of main. The outcomes come from
-// code of the agent, so the names of main are what counts: a test that does not
-// report is a failure.
-type Comparison struct {
-	Missing []string `json:"missing,omitempty"`
-	Failed  []string `json:"failed,omitempty"`  // and passed on main, or are new
-	Skipped []string `json:"skipped,omitempty"` // and were not on main, or are new
-	Known   []string `json:"known,omitempty"`   // failed on main too
-	New     []string `json:"new,omitempty"`     // not on main, with any outcome
-	// Unexplained is a command that failed although no test says why.
-	Unexplained string `json:"unexplained,omitempty"`
-}
+// Comparison of the tests of a change with those of main.
+type Comparison = rule.Comparison
 
-// compare the outcomes of a command with those of main.
-func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int) Comparison {
+// compare the outcomes of a command with those of main. Only a failure of a test
+// of main can be in quarantine: a listed test still has to report, and a new one
+// with its name is not the one that a person listed.
+func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int, listed quarantine) Comparison {
 	var c Comparison
 	for _, name := range slices.Sorted(maps.Keys(base.Tests)) {
 		outcome := outcomes[name]
+		_, unstable := listed[name]
 		switch {
 		case outcome == environment.Passed:
+		case outcome == environment.Failed && unstable:
+			c.Quarantined = append(c.Quarantined, name)
 		case slices.Contains(base.Tests[name], outcome):
 			if outcome == environment.Failed {
 				c.Known = append(c.Known, name)
@@ -88,14 +84,14 @@ func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int) Co
 		c.Unexplained = "the tests were ended, because they took too long or too much memory"
 	case exitCode == noExit:
 		c.Unexplained = "the sandbox ended during the tests"
-	case exitCode != 0 && len(c.Failed)+len(c.Known) == 0:
+	case exitCode != 0 && len(c.Failed)+len(c.Known)+len(c.Quarantined) == 0:
 		c.Unexplained = fmt.Sprintf("the tests ended with %d, but no test in the report failed", exitCode)
 	}
 	return c
 }
 
-// problems says what is wrong, for the agent and for people.
-func (c Comparison) problems() []string {
+// problemsOf says what is wrong, for the agent and for people.
+func problemsOf(c Comparison) []string {
 	var problems []string
 	for _, p := range []struct {
 		text  string

@@ -31,7 +31,9 @@ func (a SessionAPI) Logout(ctx context.Context, req *connect.Request[tadav1.Logo
 	if err := a.Sessions.end(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&tadav1.LogoutResponse{}), nil
+	answer := connect.NewResponse(&tadav1.LogoutResponse{})
+	a.Sessions.forget(answer.Header())
+	return answer, nil
 }
 
 // PeopleAPI implements tada.v1.PeopleService.

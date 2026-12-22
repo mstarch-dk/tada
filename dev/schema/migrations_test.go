@@ -65,7 +65,9 @@ INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)),
 INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)
     SELECT id(n), id(n), 'c', 't', 'b', repeat('a', 40), 'e', repeat('a', 64), 'p', '[]', 'wrong' FROM generate_series(1, 2) n;
 INSERT INTO eval_runs (id, suite_id, reviewer, reviewer_sha256, mode, repeats, tada_version) VALUES (id(1), id(1), 'r', repeat('a', 64), 'fake', 3, 'dev');
-INSERT INTO eval_repeats (eval_run_id, suite_id, case_id, repeat, run_id, answer, reason, seconds) VALUES (id(1), id(1), id(1), 1, id(1), 'stopped', '', 1);`
+INSERT INTO eval_repeats (eval_run_id, suite_id, case_id, repeat, run_id, answer, reason, seconds) VALUES (id(1), id(1), id(1), 1, id(1), 'stopped', '', 1);
+INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
+    VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1));`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)

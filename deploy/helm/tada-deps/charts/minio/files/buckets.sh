@@ -45,7 +45,8 @@ allow() {
 # It also deletes what has expired (internal/recordeddata), and lists it for that.
 user orchestrator-worker "${ORCHESTRATOR_WORKER_SECRET_KEY:-}" "$(allow artifacts PutObject GetObject DeleteObject), $(allow 'recorded-activities/*/agent-events' PutObject), $(allow recorded-activities DeleteObject), "'{"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::artifacts", "arn:aws:s3:::recorded-activities"]}'
 user model-gateway "${MODEL_GATEWAY_SECRET_KEY:-}" "$(allow recorded-activities PutObject GetObject)"
-# Only what an approver sees of a change (internal/promotion).
-user api "${API_SECRET_KEY:-}" "$(allow artifacts/changes GetObject)"
+# Only what a person sees: the changes (internal/promotion) and the reports of the
+# gates (internal/overview, ADR-0035). No patches, baselines or transcripts.
+user api "${API_SECRET_KEY:-}" "$(allow artifacts/changes GetObject), $(allow 'artifacts/*/gates' GetObject)"
 # Without a right to delete, and to set a shorter time.
 user audit-copier "${AUDIT_COPIER_SECRET_KEY:-}" "$(allow audit-log PutObject GetObject GetObjectVersion), "'{"Effect": "Allow", "Action": ["s3:ListBucketVersions", "s3:GetBucketObjectLockConfiguration"], "Resource": ["arn:aws:s3:::audit-log"]}'

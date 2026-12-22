@@ -4,4 +4,10 @@ kind: gate
 name: changed_files
 description: No protected path, no refused type of work, nothing that replaces an installed dependency, and not too large. Nothing is executed.
 check: changed_files
+pass: >-
+  result.changed > 0
+  && size(result.over_limits) == 0
+  && size(result.refused) == 0
+  && size(result.links) == 0
+  && size(result.installed) == 0
 inputs: {diff: required}

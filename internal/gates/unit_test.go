@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +72,17 @@ func (w world) tree(commit string) tree {
 	t, err := w.repository().tree(w.t.Context(), commit)
 	require.NoError(w.t, err)
 	return t
+}
+
+// job judges a change with the gates of phase 1.
+func (w world) job(before, after tree) *job {
+	w.t.Helper()
+	plan, err := Phase1()
+	require.NoError(w.t, err)
+	return &job{
+		change: Change{Repository: w.repository()}, before: before, after: after, plan: plan,
+		spec: environment.Specification{Name: "x", TestFiles: []string{"*_test.go"}, Keep: []string{"web/node_modules"}},
+	}
 }
 
 // TestRepository reads a commit that tries to hide a file from git archive.
@@ -171,7 +183,7 @@ func TestChangedFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			before, after := w.tree(w.commit(base)), w.tree(w.commit(test.change))
-			result, err := changedFiles(t.Context(), w.repository(), "x", []string{"*_test.go"}, []string{"web/node_modules"}, before.files, after.files)
+			result, err := w.job(before, after).changedFiles(t.Context())
 			require.NoError(t, err)
 			switch {
 			case test.refuse != "":
@@ -195,7 +207,7 @@ func TestChangedFiles(t *testing.T) {
 		before := w.tree(w.commit(base))
 		require.NoError(t, os.Symlink("/etc/passwd", filepath.Join(w.dir, "notes")))
 		after := w.tree(w.save())
-		result, err := changedFiles(t.Context(), w.repository(), "x", nil, nil, before.files, after.files)
+		result, err := w.job(before, after).changedFiles(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, Failed, result.Outcome)
 		require.Contains(t, result.Summary, "symbolic links")
@@ -224,9 +236,10 @@ func TestRefusals(t *testing.T) {
 func TestCompare(t *testing.T) {
 	const passed, failed, skipped = environment.Passed, environment.Failed, environment.Skipped
 	base := BaselineTests{Tests: map[string][]environment.Outcome{
-		"good": {passed, passed}, "bad": {failed, failed}, "flaky": {passed, failed}, "later": {skipped, skipped}, "rare": {passed, ""},
+		"good": {passed, passed}, "bad": {failed, failed}, "flaky": {passed, failed}, "later": {skipped, skipped}, "rare": {passed, ""}, "shaky": {passed, passed}, "shaky2": {passed, failed},
 	}}
-	all := environment.Outcomes{"good": passed, "bad": failed, "flaky": passed, "later": skipped, "rare": passed}
+	all := environment.Outcomes{"good": passed, "bad": failed, "flaky": passed, "later": skipped, "rare": passed, "shaky": passed, "shaky2": passed}
+	listed := quarantine{"shaky": {}, "shaky2": {}, "new": {}}
 	for name, test := range map[string]struct {
 		change environment.Outcomes // empty: the test is missing
 		exit   int
@@ -242,6 +255,14 @@ func TestCompare(t *testing.T) {
 		"skipped":                   {exit: 1, change: environment.Outcomes{"good": skipped}, want: Comparison{Known: []string{"bad"}, Skipped: []string{"good"}}},
 		"known failure is skipped":  {change: environment.Outcomes{"bad": skipped}, want: Comparison{Skipped: []string{"bad"}}},
 		"skipped before, now fails": {exit: 1, change: environment.Outcomes{"later": failed}, want: Comparison{Known: []string{"bad"}, Failed: []string{"later"}}},
+		"in quarantine": {exit: 1, change: environment.Outcomes{"bad": passed, "shaky": failed, "shaky2": failed},
+			want: Comparison{Quarantined: []string{"shaky", "shaky2"}}},
+		"in quarantine, and another fails": {exit: 1, change: environment.Outcomes{"good": failed, "shaky": failed},
+			want: Comparison{Known: []string{"bad"}, Failed: []string{"good"}, Quarantined: []string{"shaky"}}},
+		"in quarantine, but missing or skipped": {exit: 1, change: environment.Outcomes{"shaky": "", "shaky2": skipped},
+			want: Comparison{Known: []string{"bad"}, Missing: []string{"shaky"}, Skipped: []string{"shaky2"}}},
+		"new, with a name of the list": {exit: 1, change: environment.Outcomes{"new": failed},
+			want: Comparison{Known: []string{"bad"}, New: []string{"new"}, Failed: []string{"new"}}},
 		"new tests": {exit: 1, change: environment.Outcomes{"new": passed, "new2": failed, "new3": skipped},
 			want: Comparison{Known: []string{"bad"}, New: []string{"new", "new2", "new3"}, Failed: []string{"new2"}, Skipped: []string{"new3"}}},
 		"fails without a test": {exit: 2, change: environment.Outcomes{"bad": passed}, want: Comparison{Unexplained: "the tests ended with 2, but no test in the report failed"}},
@@ -251,13 +272,13 @@ func TestCompare(t *testing.T) {
 			outcomes := maps.Clone(all)
 			maps.Copy(outcomes, test.change)
 			maps.DeleteFunc(outcomes, func(_ string, o environment.Outcome) bool { return o == "" })
-			got := compare(base, outcomes, test.exit)
+			got := compare(base, outcomes, test.exit, listed)
 			require.Equal(t, test.want, got)
-			require.Equal(t, len(got.Failed)+len(got.Missing)+len(got.Skipped) > 0 || got.Unexplained != "", len(got.problems()) > 0)
+			require.Equal(t, len(got.Failed)+len(got.Missing)+len(got.Skipped) > 0 || got.Unexplained != "", len(problemsOf(got)) > 0)
 		})
 	}
-	require.Len(t, compare(base, nil, 1).Missing, 4, "no report at all")
-	require.Equal(t, []string{"bad", "flaky", "rare"}, Baseline{Commands: []BaselineTests{base}}.Known())
+	require.Len(t, compare(base, nil, 1, listed).Missing, 6, "no report at all")
+	require.Equal(t, []string{"bad", "flaky", "rare", "shaky2"}, Baseline{Commands: []BaselineTests{base}}.Known())
 }
 
 func TestNewSecrets(t *testing.T) {
@@ -268,7 +289,7 @@ func TestNewSecrets(t *testing.T) {
 		{"RuleID":"b","File":"new/x","StartLine":9,"Secret":"two"},
 		{"RuleID":"a","File":"new/x","StartLine":8,"Secret":"three"}]`))
 	require.NoError(t, err)
-	require.Equal(t, []Secret{{"a", "x", 8}, {"b", "x", 9}}, found)
+	require.Equal(t, []Secret{{Rule: "a", File: "x", Line: 8}, {Rule: "b", File: "x", Line: 9}}, found)
 	_, err = newSecrets([]byte(`…cut off, "Secret":"one"}]`))
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "one")
@@ -280,6 +301,14 @@ func TestDecide(t *testing.T) {
 		good.Results = append(good.Results, Result{Gate: gate, Outcome: Passed})
 	}
 	require.Equal(t, Continue, good.Decide(MaxTries))
+	good.Results[4].Outcome = Quarantined
+	require.Equal(t, Continue, good.Decide(MaxTries))
+	require.Empty(t, good.Feedback(), "the agent has nothing to repair")
+
+	// The gates of a plan count, also when they are more or fewer than All.
+	more := Report{Gates: append(slices.Clone(All), "coverage"), Results: good.Results}
+	require.Equal(t, TryAgain, more.Decide(1))
+	require.True(t, Report{Gates: []Gate{ChangedFiles}, Results: good.Results[:1]}.Passed())
 
 	// A gate without a result has not passed.
 	short := Report{Results: good.Results[:len(All)-1]}

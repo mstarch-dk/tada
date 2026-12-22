@@ -28,6 +28,7 @@ devSecrets:
 
 environment: dev
 login: {auth: dev}
+web: {url: "http://localhost:8080"}
 
 modelGateway:
   modes: live,record,fake,replay

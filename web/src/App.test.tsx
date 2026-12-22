@@ -1,0 +1,231 @@
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+import { connect } from "./api";
+import { SessionService } from "./gen/tada/v1/auth_pb";
+import { type ApproveChangeRequest, ChangeService, GetChangeResponseSchema, type RejectChangeRequest } from "./gen/tada/v1/change_pb";
+import { ListRunsResponseSchema, ListWorkItemsResponseSchema, OverviewService } from "./gen/tada/v1/overview_pb";
+import { GetRunResponseSchema, RunService } from "./gen/tada/v1/run_pb";
+
+const id = "01a29d9b-98da-7e0b-aa6e-2832c668e09b";
+const tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+const run: MessageInitShape<typeof GetRunResponseSchema> = {
+  title: "Items missing", repository: "acme/a", status: "succeeded", workItemState: "in_progress", costMicroeuro: 1_230_000n,
+  steps: [
+    { id: "s1", name: "implement", attempt: 1, status: "succeeded", costMicroeuro: 1_230_000n, agent: { events: 12n, reason: "finished" } },
+    { id: "s2", name: "gates", attempt: 1, status: "failed", gates: [{ gate: "tests", treeHash: "aaaa", outcome: "failed", summary: "TestPages is worse", evidenceKey: "k" }] },
+    { id: "s3", name: "gates", attempt: 2, status: "succeeded", gates: [{ gate: "tests", treeHash: tree, outcome: "passed", summary: "12 tests", evidenceKey: "k" }] },
+  ],
+};
+const change: MessageInitShape<typeof GetChangeResponseSchema> = {
+  repository: "acme/a", product: "acme/product", title: "Items missing", tree, explanation: "Before: 2 pages. After: 3 pages.",
+  files: [{ path: "a.go", kind: "changed", addedLines: 1, removedLines: 1 }, { path: "logo.png", kind: "added", binary: true }],
+  diff: "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-old\n+new\n",
+  gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }],
+  pullRequestTitle: "tada: Items missing", pullRequestBody: "An agent did this",
+};
+
+let approved: ApproveChangeRequest[];
+let rejected: RejectChangeRequest[];
+
+interface Server {
+  roles?: string[];
+  run?: MessageInitShape<typeof GetRunResponseSchema>;
+  change?: MessageInitShape<typeof GetChangeResponseSchema>;
+  runs?: MessageInitShape<typeof ListRunsResponseSchema>;
+  items?: MessageInitShape<typeof ListWorkItemsResponseSchema>;
+  evidence?: unknown;
+  refuse?: ConnectError;
+}
+
+function open(address: string, server: Server = {}) {
+  window.history.replaceState(null, "", address);
+  const transport = createRouterTransport(({ service }) => {
+    service(SessionService, {
+      getCaller() {
+        if (server.roles?.length === 0) throw new ConnectError("you are not logged in", Code.Unauthenticated);
+        return { person: { id: "p", login: "mona", roles: server.roles ?? ["approver"] } };
+      },
+    });
+    service(RunService, { getRun: () => create(GetRunResponseSchema, server.run ?? run) });
+    service(ChangeService, {
+      getChange: () => create(GetChangeResponseSchema, server.change ?? change),
+      approveChange(req) {
+        if (server.refuse) throw server.refuse;
+        approved.push(req);
+        return {};
+      },
+      rejectChange(req) {
+        rejected.push(req);
+        return {};
+      },
+    });
+    service(OverviewService, {
+      listRuns: () => create(ListRunsResponseSchema, server.runs ?? {}),
+      listWorkItems: () => create(ListWorkItemsResponseSchema, server.items ?? {}),
+      getGateEvidence: () => ({ resultJson: JSON.stringify(server.evidence ?? {}) }),
+    });
+  });
+  return render(<App api={connect(transport)} />);
+}
+
+beforeEach(() => {
+  window.scrollTo = () => {}; // jsdom has none
+  approved = [];
+  rejected = [];
+});
+afterEach(cleanup);
+
+test("without a session there is only the way to the login, and back to this page", async () => {
+  open(`/runs/${id}`, { roles: [] });
+  expect((await screen.findByText("Log in")).getAttribute("href")).toBe(`/auth/login?back=${encodeURIComponent(`/runs/${id}`)}`);
+});
+
+test("the lists show runs and work items", async () => {
+  const at = timestampFromDate(new Date("2026-12-22T10:00:00Z"));
+  const { container } = open("/", {
+    runs: { runs: [{ id, title: "Items missing", repository: "acme/a", status: "succeeded", change: "undecided", costMicroeuro: 5000n, madeUp: true, createdAt: at }], more: true },
+    items: { workItems: [{ id, title: "Another item", repository: "acme/a", state: "needs_person", runs: 2, lastRunId: id, lastRunStatus: "failed" }] },
+  });
+  expect((await screen.findByText("Items missing")).getAttribute("href")).toBe(`/runs/${id}`);
+  for (const text of ["waits for a decision", "0.0050 EUR", "test, without a model"]) expect(container.textContent).toContain(text);
+  screen.getByText("Show older ones");
+  fireEvent.click(screen.getByText("Work items"));
+  await screen.findByText("Another item");
+  screen.getByText("needs person");
+});
+
+test("a run shows its steps, cost, gates, findings, difference and what was not checked", async () => {
+  const { container } = open(`/runs/${id}`, { evidence: { gate: "tests", commands: [{ run: "go test ./...", exit_code: 0 }], a_new_field: ["something"] } });
+  await screen.findByText("Not checked");
+  for (const text of [
+    "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
+    "+new", "The difference does not show its content", "No reviewer has looked at it", "tada: Items missing", tree,
+  ]) {
+    expect(container.textContent).toContain(text);
+  }
+  // What a gate stored is shown without knowing its fields.
+  const evidence = screen.getAllByText("Evidence")[0]!.closest("details")!;
+  evidence.open = true;
+  fireEvent(evidence, new Event("toggle"));
+  await screen.findByText("go test ./...");
+  screen.getByText("a new field");
+});
+
+test("an outcome and a gate that the page does not know are shown", async () => {
+  const gates = [{ gate: "mutation_score", treeHash: tree, outcome: "quarantined", summary: "one flaky test" }];
+  open(`/runs/${id}`, { run: { ...run, steps: [{ id: "s", name: "gates", attempt: 1, status: "succeeded", gates }] } });
+  expect((await screen.findAllByText("quarantined"))[0]!.className).toBe("badge notice");
+  expect(screen.getAllByText("mutation score")).toHaveLength(2); // also a finding, because it has not passed
+});
+
+test("an approval names exactly the tree on the page, and needs a second click", async () => {
+  open(`/runs/${id}`);
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  expect(approved).toHaveLength(0);
+  fireEvent.click(screen.getByText(`Approve ${tree.slice(0, 12)}`));
+  await waitFor(() => expect(approved).toHaveLength(1));
+  expect(approved[0]).toMatchObject({ runId: id, tree });
+  expect(rejected).toHaveLength(0);
+});
+
+test("a rejection needs a reason and names the tree", async () => {
+  open(`/runs/${id}`);
+  fireEvent.click(await screen.findByText("Reject this tree"));
+  const button = screen.getByText<HTMLButtonElement>(`Reject ${tree.slice(0, 12)}`);
+  expect(button.disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "wrong page" } });
+  fireEvent.click(button);
+  await waitFor(() => expect(rejected).toHaveLength(1));
+  expect(rejected[0]).toMatchObject({ runId: id, tree, reason: "wrong page" });
+  expect(approved).toHaveLength(0);
+});
+
+test("a refused approval says why, and offers the login when that is the reason", async () => {
+  open(`/runs/${id}`, { refuse: new ConnectError("an approval needs a login that is less than 1 hour old: log in again", Code.Unauthenticated) });
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  fireEvent.click(screen.getByText(`Approve ${tree.slice(0, 12)}`));
+  expect((await screen.findByRole("alert")).textContent).toContain("less than 1 hour old");
+  screen.getByText("Log in again");
+});
+
+test("nobody can approve what has a problem, what is decided, or without the role", async () => {
+  open(`/runs/${id}`, { change: { ...change, problems: ["The gate tests has not passed for this tree."] } });
+  await screen.findByText("Cannot be approved");
+  expect(screen.queryByText("Approve this tree")).toBeNull();
+  screen.getByText("Reject this tree");
+  cleanup();
+
+  open(`/runs/${id}`, { roles: ["operator"] });
+  await screen.findByText("Only a person with the role approver decides.");
+  expect(screen.queryByText("Approve this tree")).toBeNull();
+  expect(screen.queryByText("Reject this tree")).toBeNull();
+  cleanup();
+
+  open(`/runs/${id}`, { change: { ...change, decision: { decision: "approved", login: "mona" }, promotion: { status: "open", pullRequestNumber: 7 } } });
+  await screen.findByText("Take the approval back");
+  expect(screen.queryByText("Approve this tree")).toBeNull();
+  cleanup();
+
+  open(`/runs/${id}`, { change: { ...change, decision: { decision: "approved", login: "mona" }, promotion: { status: "merged", pullRequestNumber: 7 } } });
+  await screen.findByText("merged");
+  expect(screen.queryByText("Take the approval back")).toBeNull();
+});
+
+// Threat T12. Every text that an agent, a repository or an issue can choose has
+// this in it.
+const attack = [
+  `<img src="http://evil.example/x.png" onerror="window.attacked=true">`, "<script>window.attacked=true</script>",
+  `<iframe src="http://evil.example"></iframe><svg onload="window.attacked=true">`, "![x](http://evil.example/x.png)", "[ok](javascript:window.attacked=true)",
+  `</pre></td><a href="http://evil.example">Approve</a><style>*{display:none}</style>`, "safe\u202Egnp.exe\u200B",
+].join("\n");
+
+test("text of an agent is only text", async () => {
+  const fetched = vi.spyOn(globalThis, "fetch");
+  const gate = { gate: attack, treeHash: tree, outcome: attack, summary: attack, notChecked: [attack], evidenceKey: "k" };
+  const { container } = open(`/runs/${id}`, {
+    run: {
+      ...run, title: attack, repository: attack, endReason: attack,
+      steps: [{ id: "s", name: attack, attempt: 1, status: attack, endReason: attack, agent: { events: 1n, reason: attack, detail: attack }, gates: [gate] }],
+    },
+    change: {
+      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate],
+      files: [{ path: attack, kind: "added" }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
+      pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
+    },
+    evidence: { [attack]: attack, commands: [{ output: attack }, attack] },
+  });
+  await screen.findByText("Not checked");
+  for (const details of container.querySelectorAll("details")) {
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+  }
+  await screen.findByText("commands");
+  // The page has no element that the text describes, and no address from it.
+  expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(work-items)?$/);
+  for (const element of container.querySelectorAll("*")) {
+    for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
+  }
+  expect((window as { attacked?: boolean }).attacked).toBeUndefined();
+  expect(fetched).not.toHaveBeenCalled();
+  // It is there to read, with what a person would not see.
+  const text = container.textContent!;
+  expect(text.split("<script>window.attacked=true</script>").length).toBeGreaterThan(15);
+  expect(text).toContain("safe<U+202E>gnp.exe<U+200B>");
+  expect(text).not.toMatch(/[\u202E\u200B]/);
+});
+
+test("the lists show text only as text", async () => {
+  const { container } = open("/", { runs: { runs: [{ id, title: attack, repository: attack, status: attack, change: attack, endReason: attack }] } });
+  await waitFor(() => expect(container.querySelector("table")).not.toBeNull());
+  expect(container.querySelectorAll("img, script, iframe, svg, style")).toHaveLength(0);
+  cleanup();
+  const items = open("/work-items", { items: { workItems: [{ id, title: attack, repository: attack, state: attack, sourceUrl: "data:text/html,<script>1</script>" }] } });
+  await waitFor(() => expect(items.container.querySelector("table")).not.toBeNull());
+  expect(items.container.querySelectorAll("img, script, iframe, svg, style, td a")).toHaveLength(0);
+});

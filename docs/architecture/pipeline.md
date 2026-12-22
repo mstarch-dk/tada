@@ -105,6 +105,7 @@ flowchart LR
   whole{"build, lint,<br/>tests"}
   before{"reproduction<br/>old code, new tests"}
   existing{"existing_tests<br/>new code, old tests"}
+  list["Quarantine list,<br/>kept by a person"]
   approve["Person approves"]
   again["Next try,<br/>three in all"]
   person["Person takes over"]
@@ -113,6 +114,8 @@ flowchart LR
   files -->|"passed"| secrets
   secrets -->|"passed"| whole
   main -->|"known failures"| whole
+  list -->|"unstable tests"| whole
+  list -->|"unstable tests"| existing
   whole -->|"passed"| before
   whole -->|"passed"| existing
   before -->|"passed"| approve
@@ -129,13 +132,17 @@ flowchart LR
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class approve,person person
+  class approve,person,list person
   class files,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
 ```
 
-Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check.
+
+A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason.
+
+Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
 
 ## How the workflows run a pipeline
 
@@ -225,4 +232,4 @@ flowchart LR
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
 
-Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). How code moves between the repositories is in [promotion.md](promotion.md).
+Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

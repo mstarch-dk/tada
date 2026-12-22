@@ -45,6 +45,10 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.login.clientSecret }}, key: secret}}
             - {name: FIRST_ADMIN, value: {{ required "login.firstAdmin is not set: github:<id>" .Values.login.firstAdmin | quote }}}
             {{- end }}
+            {{- with .Values.web.url }}
+            - {name: WEB_DIR, value: /usr/share/tada/web}
+            - {name: WEB_URL, value: {{ . | quote }}}
+            {{- end }}
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:

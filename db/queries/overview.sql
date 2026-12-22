@@ -1,0 +1,48 @@
+-- For the pages in web/: internal/overview. The ids are UUIDv7, so their order
+-- is that of time. The lists leave out evaluations, whose repositories have no
+-- slash (evals.sql).
+
+-- name: ListWorkItems :many
+SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
+       (SELECT count(*) FROM runs r WHERE r.work_item_id = w.id)::integer AS runs,
+       last.id AS last_run_id, coalesce(last.status, '')::text AS last_run_status
+FROM work_items w
+JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN LATERAL (SELECT r.id, r.status FROM runs r WHERE r.work_item_id = w.id ORDER BY r.id DESC LIMIT 1) last ON true
+WHERE p.staging_name LIKE '%/%'
+  AND (sqlc.narg(before)::uuid IS NULL OR w.id < sqlc.narg(before)::uuid)
+ORDER BY w.id DESC
+LIMIT @count;
+
+-- name: ListRuns :many
+-- The state of a change: a merged one is merged, whatever came later. After
+-- that, one that has left staging was rejected or withdrawn. undecided means
+-- that nobody has decided, and not that an approval would be possible.
+SELECT r.id, r.work_item_id, p.staging_name, r.title, r.status, r.end_reason, r.created_at, r.ended_at,
+       (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro,
+       (coalesce(r.settings->>'gateway_mode', 'live') IN ('fake', 'replay') OR coalesce(r.settings->>'executor', '') LIKE 'fake:%')::boolean AS made_up,
+       state.change::text AS change
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+CROSS JOIN LATERAL (SELECT CASE
+    WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
+    WHEN promotion.status = 'merged' THEN 'merged'
+    WHEN a.decision = 'rejected' THEN 'rejected'
+    WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
+    WHEN promotion.status IS NOT NULL THEN promotion.status
+    WHEN a.decision = 'approved' THEN 'approved'
+    ELSE 'undecided' END AS change) state
+WHERE p.staging_name LIKE '%/%'
+  AND (sqlc.narg(before)::uuid IS NULL OR r.id < sqlc.narg(before)::uuid)
+  AND (sqlc.narg(work_item_id)::uuid IS NULL OR r.work_item_id = sqlc.narg(work_item_id)::uuid)
+  AND (NOT @undecided::boolean OR state.change = 'undecided')
+ORDER BY r.id DESC
+LIMIT @count;
+
+-- name: GetGateEvidence :one
+SELECT a.object_key, a.sha256, a.size_bytes
+FROM gate_results g JOIN artifacts a ON a.id = g.evidence_artifact_id
+WHERE g.step_id = $1 AND g.gate = $2;

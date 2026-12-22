@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -503,6 +504,13 @@ func TestIncompleteEvidence(t *testing.T) {
 	}
 	w.exec(t, `UPDATE gate_results SET outcome = 'error' WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = 'tests'`, c.run)
 	refused("The gate tests has not passed")
+	// A test in quarantine does not stop the change, and nobody can overlook it.
+	w.exec(t, `UPDATE gate_results SET outcome = 'quarantined' WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = 'tests'`, c.run)
+	seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))
+	require.NoError(t, err)
+	require.Empty(t, seen.Msg.Problems)
+	require.True(t, slices.ContainsFunc(seen.Msg.Gates, func(g *tadav1.GateResult) bool { return g.Gate == "tests" && g.Outcome == "quarantined" }))
+	require.Contains(t, seen.Msg.PullRequestBody, "unstable failed | `tests` |")
 	w.exec(t, `UPDATE gate_results SET outcome = 'passed' WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)
 	w.exec(t, `UPDATE artifacts SET type = 'change_cut' WHERE type = 'change' AND step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)
 	refused("cannot see all")
