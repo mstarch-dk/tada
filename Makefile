@@ -267,6 +267,9 @@ github-contract-test: ## By hand: show on a test repository at GitHub that tada'
 dev-snapshot: ## Build the environments of the fixtures for sandboxes on this machine, with the agent in them; NAMES="..." for others
 	@dev/environment/snapshot.sh $(or $(NAMES),go-stockroom)
 
+eval: ## Measure a reviewer on a suite of patches with known faults, on the running stack: make eval ARGS="run -reviewer gates evals/stockroom"
+	@$(COMPOSE_LOCK) dev/evals/run.sh $(ARGS)
+
 gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'
 

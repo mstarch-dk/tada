@@ -64,6 +64,57 @@ type DataRule struct {
 	RunDays        int32
 }
 
+// A patch whose faults are known, with its frozen commit, task, environment and guard checks
+type EvalCase struct {
+	ID             pgtype.UUID
+	SuiteID        pgtype.UUID
+	Name           string
+	Title          string
+	Body           string
+	BaseCommit     string
+	Environment    string
+	SnapshotSha256 string
+	Patch          string
+	GuardChecks    []byte
+	Verdict        string
+}
+
+// What a reviewer answered about one case, one of k times
+type EvalRepeat struct {
+	EvalRunID pgtype.UUID
+	SuiteID   pgtype.UUID
+	CaseID    pgtype.UUID
+	Repeat    int32
+	RunID     pgtype.UUID
+	Answer    string
+	Reason    string
+	Seconds   float64
+}
+
+// One reviewer or pipeline on one suite, k times for each case
+type EvalRun struct {
+	ID             pgtype.UUID
+	SuiteID        pgtype.UUID
+	Reviewer       string
+	ReviewerSha256 string
+	Mode           string
+	ReplayOf       pgtype.UUID
+	Repeats        int32
+	TadaVersion    string
+	Status         string
+	Report         []byte
+	StartedAt      pgtype.Timestamptz
+	EndedAt        pgtype.Timestamptz
+}
+
+// One version of a set of eval cases. Its files are not in tada (ADR-0030)
+type EvalSuite struct {
+	ID        pgtype.UUID
+	Name      string
+	Sha256    string
+	CreatedAt pgtype.Timestamptz
+}
+
 // The audit log. Services can only add to it, and audit-copier copies it to write-once storage
 type Event struct {
 	ID           int64

@@ -64,9 +64,9 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 
 | Role | Who uses it | What it may do |
 | --- | --- | --- |
-| `tada_service` | tada's services | Read and change rows. Only add to `events`, `approvals`, `gate_results` and `run_manifests`. No tables of its own |
+| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results` and `run_manifests`. No tables of its own |
 | `tada_audit` | `audit-copier` | Read `events` |
-| `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser |
+| `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser. `tada eval` connects as it on a development machine, because no service may read the tables `eval_*` (ADR-0030) |
 | `tada` | The script below, and the local tests. **No service** | The administrator of the server, a superuser |
 
 [roles.sh](../deploy/helm/tada-deps/charts/postgres/files/roles.sh) makes the first three and the extension `vector`, which only a superuser may create. The rights on tables are in [a migration](../db/migrations/README.md#rights); a later table gets those of `tada_service` by itself.

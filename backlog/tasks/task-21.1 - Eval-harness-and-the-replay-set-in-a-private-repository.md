@@ -1,12 +1,13 @@
 ---
 id: TASK-21.1
 title: Eval harness and the replay set in a private repository
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22T07:39:01Z'
-updated_date: '2026-12-22T07:40:02Z'
+updated_date: '2026-12-22T09:05:06Z'
 field_updated_at:
-  content: '2026-12-22T07:40:02.482Z'
+  content: '2026-12-22T09:05:06.823Z'
+  status: '2026-12-22T09:05:06.823Z'
 labels:
   - phase-2
   - eval
@@ -23,6 +24,9 @@ ordinal: 67010
 workflow_history:
   - at: '2026-12-22T07:39:02Z'
     status: To Do
+  - at: '2026-12-22T09:05:06Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,3 +44,15 @@ Criterion 1 of the success criteria decides phase 2, and it is measured on the r
 - [ ] #5 A test shows that no sandbox, gate or agent credential can reach the private repository
 - [ ] #6 A public fixture suite on go-stockroom runs in make test (T0 for the scoring) and on compose (T1) with the fake model
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. ADR-0030: eval cases live in a private repository; only the owner reads them, on their own machine; tada has no address or credential of it
+2. Migration 00015: eval_suites, eval_cases, eval_runs, eval_repeats, without rights for tada_service
+3. internal/evals: suites as files, majority of k, exact 95 % intervals, targets of criterion 1 in code
+4. tada eval check|run: one review by a model from a sandbox that reaches only model-gateway, or the gates of phase 1
+5. evals/stockroom: public fixture suite, in make test and in make dev-e2e with the fake model
+6. Test that no credential of a run, a gate or a service reaches a private repository on the GitHub stand-in, and that a reviewer never gets a verdict or a guard check
+7. The 17 replay cases, first in a local directory; the private repository only after the owner confirmed name and owner
+<!-- SECTION:PLAN:END -->

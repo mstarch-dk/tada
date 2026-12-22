@@ -89,7 +89,7 @@ var checks = []check{
 		paths: []string{
 			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
-			"internal/sandbox/sandboxtest/", "cmd/tada/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
+			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "dev/evals/", "evals/", "dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},
 		broad: []string{
 			"Makefile", "go.mod", "go.sum", "db/migrations/",
@@ -243,7 +243,7 @@ var pinned = append([]string{
 // quick are the files that need no slow check: the quick checks cover them, or
 // nothing that runs uses them.
 var quick = []string{
-	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
+	"docs/", "backlog/", "plans/", "web/", "*.md",
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
 	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
