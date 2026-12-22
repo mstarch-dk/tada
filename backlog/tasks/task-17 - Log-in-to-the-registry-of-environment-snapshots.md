@@ -1,15 +1,15 @@
 ---
 id: TASK-17
 title: Log in to the registry of environment snapshots
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-20T19:51:00Z'
-updated_date: '2026-12-22T09:12:47Z'
+updated_date: '2026-12-22T10:28:50Z'
 field_updated_at:
-  status: '2026-12-22T09:04:08.811Z'
+  status: '2026-12-22T10:28:50.613Z'
   assignee: '2026-12-22T09:04:08.811Z'
-  content: '2026-12-22T09:12:47.730Z'
+  content: '2026-12-22T10:28:50.614Z'
 labels:
   - sandbox
   - kubernetes
@@ -59,6 +59,10 @@ workflow_history:
   - at: '2026-12-22T09:04:08Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T10:28:50Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -69,12 +73,12 @@ A snapshot has the dependencies of a repository in it, and later those of privat
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 orchestrator-worker reads snapshots from a registry that refuses anonymous requests
-- [ ] #2 The nodes pull the snapshot of a sandbox from the same registry
-- [ ] #3 The login can only read, is in a Secret, and can be changed without a new image
-- [ ] #4 A test shows that a sandbox can neither read the login nor reach the registry
-- [ ] #5 A wrong or expired login gives an error that names the cause, and not "there is no snapshot"
-- [ ] #6 docs/threat-model.md and docs/environments.md name the new credential
+- [x] #1 orchestrator-worker reads snapshots from a registry that refuses anonymous requests
+- [x] #2 The nodes pull the snapshot of a sandbox from the same registry
+- [x] #3 The login can only read, is in a Secret, and can be changed without a new image
+- [x] #4 A test shows that a sandbox can neither read the login nor reach the registry
+- [x] #5 A wrong or expired login gives an error that names the cause, and not "there is no snapshot"
+- [x] #6 docs/threat-model.md and docs/environments.md name the new credential
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -93,4 +97,12 @@ A snapshot has the dependencies of a repository in it, and later those of privat
 <!-- SECTION:NOTES:BEGIN -->
 TestSnapshotLogin and kind-policies pass in kind: the registry answers 401 without a login, the reader gets 200 for GET and 401 for POST and DELETE; the node pulls after the image was removed from it; with a wrong or missing Secret the sandbox fails with the cause; a changed Secret works at once; neither the password nor its base64 form is in the sandbox, and the registry does not answer there.
 The test registry of kind is shared: a branch without this change cannot read from it once make kind-app of this branch ran. Merging main there solves it.
+
+make check on 21efbac, before the merge of main: dev-e2e, kind-e2e, kind-sandbox-test, kind-gvisor-test and bugfix-test passed. The user then asked to skip the rest: gates-test was stopped before its end; pilot-test and environment-test did not run. After the merge (18e413d) only the unit tests, the build and the secret scan ran.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The registry of snapshots asks everybody for a login. orchestrator-worker reads manifests and the nodes pull with one read-only login, from a Secret of type kubernetes.io/dockerconfigjson in each of the two namespaces; the worker reads it at every request, so a change needs no new image and no restart. Errors say whether the login is missing, wrong or expired, or may not read. No container of a sandbox gets the login, and the API refuses sandbox pods that take variables from a Secret. Only the publishing job can write (ADR-0028). Only basic auth is supported, not registries that hand out tokens.
+<!-- SECTION:FINAL_SUMMARY:END -->
