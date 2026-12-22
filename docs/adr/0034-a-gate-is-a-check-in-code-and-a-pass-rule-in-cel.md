@@ -45,7 +45,7 @@ That a quarantined failure is marked is code and not a part of the rule, so no d
 - **A listed test has no end date.** Each entry has a reason and the day it was added. Nobody is reminded.
 - **A change of the list needs a new version of tada** until TASK-21.4 [platform-config] delivers definitions.
 - Gate definitions now need `pass`. `language` stays 1, because no definition exists outside this repository.
-- `gate_results` allows the outcome `quarantined` (migration 00017).
+- `gate_results` allows the outcome `quarantined` (migration 00017), and so does version 2 of the schema of the artifact `gate-results`.
 - **New dependency:** `cel.dev/cel-go`, the new name of `github.com/google/cel-go`, with `cel.dev/expr`, `antlr4-go/antlr` and `golang.org/x/exp`. It is in every service that uses the gates or their outcomes.
 - Changed diagram: [pipeline.md](../architecture/pipeline.md).
 

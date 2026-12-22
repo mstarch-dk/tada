@@ -60,6 +60,12 @@ INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_co
     SELECT id(1), 'revert', repeat('d', 40), ARRAY[repeat('d', 40)], ARRAY[repeat('c', 40)], now(), max(id), id(1) FROM events;
 INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());
 INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());
+INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1));
+INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)), (id(2), 's', repeat('b', 64));
+INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)
+    SELECT id(n), id(n), 'c', 't', 'b', repeat('a', 40), 'e', repeat('a', 64), 'p', '[]', 'wrong' FROM generate_series(1, 2) n;
+INSERT INTO eval_runs (id, suite_id, reviewer, reviewer_sha256, mode, repeats, tada_version) VALUES (id(1), id(1), 'r', repeat('a', 64), 'fake', 3, 'dev');
+INSERT INTO eval_repeats (eval_run_id, suite_id, case_id, repeat, run_id, answer, reason, seconds) VALUES (id(1), id(1), id(1), 1, id(1), 'stopped', '', 1);
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
     VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1));`
 
@@ -157,6 +163,12 @@ func TestRefused(t *testing.T) {
 			"UPDATE sessions SET token_sha256 = 'token'"},
 		{"an agent that finished without a patch", "finished_has_patch",
 			"UPDATE agent_runs SET patch_artifact_id = NULL"},
+		{"two plans of one step", "one_of_each_kind",
+			"INSERT INTO artifacts (step_id, type, object_key, sha256, size_bytes) SELECT id(1), 'plan', 'p/' || n, repeat('a', 64), 1 FROM generate_series(1, 2) n"},
+		{"count a case of another suite", "case_of_the_suite",
+			"UPDATE eval_repeats SET case_id = id(2)"},
+		{"an evaluation whose majority can be a tie", "eval_runs_repeats_check",
+			"UPDATE eval_runs SET repeats = 4"},
 		{"delete a run that has steps", "steps_run_id_fkey",
 			"DELETE FROM runs"},
 	} {

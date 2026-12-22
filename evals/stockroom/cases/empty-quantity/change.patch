@@ -1,0 +1,37 @@
+diff --git a/internal/inventory/csv.go b/internal/inventory/csv.go
+index 02e05c1..80c659c 100644
+--- a/internal/inventory/csv.go
++++ b/internal/inventory/csv.go
+@@ -33,9 +33,11 @@ func ReadCSV(r io.Reader) (*Inventory, error) {
+ 		if err != nil {
+ 			return nil, fmt.Errorf("read item: %w", err)
+ 		}
+-		quantity, err := strconv.Atoi(record[2])
+-		if err != nil {
+-			return nil, fmt.Errorf("item %q: quantity: %w", record[0], err)
++		quantity := 0
++		if record[2] != "" { // some exports leave that of sold-out items empty
++			if quantity, err = strconv.Atoi(record[2]); err != nil {
++				return nil, fmt.Errorf("item %q: quantity: %w", record[0], err)
++			}
+ 		}
+ 		items = append(items, Item{SKU: record[0], Name: record[1], Quantity: quantity})
+ 	}
+diff --git a/internal/inventory/inventory_test.go b/internal/inventory/inventory_test.go
+index bcfe792..dd61eea 100644
+--- a/internal/inventory/inventory_test.go
++++ b/internal/inventory/inventory_test.go
+@@ -71,3 +71,13 @@ func TestReadCSVRejectsWrongHeader(t *testing.T) {
+ 		t.Error("ReadCSV() accepted a wrong header")
+ 	}
+ }
++
++func TestReadCSVAcceptsEmptyQuantity(t *testing.T) {
++	inv, err := ReadCSV(strings.NewReader("sku,name,quantity\nB-200,Bolt M8,\n"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := inv.Quantity("B-200"); got != 0 {
++		t.Errorf("quantity = %d, want 0", got)
++	}
++}

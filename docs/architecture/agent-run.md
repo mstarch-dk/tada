@@ -77,7 +77,8 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
-- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models has a service that accepts it.
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models reaches the sandbox: no service serves artifacts yet.
+- **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). The bug-fix flow does not use it yet.
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **The branches go with the run,** 180 days after its last use: see [below](#when-the-run-is-deleted).
 - **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.
@@ -106,6 +107,31 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 **Not decided yet:** how a request and its result are matched in `tool_calls` (ADR-0015).
 
 Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).
+
+## What steps hand to each other
+
+Built and tested, but no flow uses it before TASK-21.5 [PipelineInterpreter].
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant W as orchestrator-worker
+  participant P as Postgres
+  participant O as Object storage
+
+  W->>P: begin the step, with the inputs of its definition
+  Note over P: keeps the newest artifact of each kind,<br/>and whether the step is untrusted
+  P-->>W: references
+  W->>P: may this step of this run read it?
+  W->>O: read, and compare the hash
+  Note over W: the step does its work
+  W->>W: check the output against its schema
+  W->>O: content, under its hash
+  W->>P: artifact, with the mark of the step
+```
+
+Nothing changes an artifact later, and a step writes one of each kind. A sandbox could ask the same question with its run token, but no service offers that yet.
 
 ## When the run is deleted
 

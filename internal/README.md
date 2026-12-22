@@ -32,8 +32,12 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `definition` reads the definitions of agents, pipelines, gates and prompts, and refuses unsafe ones; see [its README](definition/README.md). Nothing runs them yet.
 
+`artifact` keeps what steps hand to each other, and gives a step only the inputs of its definition; see [its README](artifact/README.md). `make artifacts-test` runs it on a real Postgres and MinIO. No flow uses it yet.
+
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
 `gates` decides, by the rules in `definitions/gates`, whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
+
+`evals` measures how many patches with known faults a reviewer or the gates stop; see [its README](evals/README.md).
 
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

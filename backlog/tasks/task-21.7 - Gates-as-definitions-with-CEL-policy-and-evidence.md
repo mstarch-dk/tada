@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:32Z'
-updated_date: '2026-12-22T12:05:50Z'
+updated_date: '2026-12-22T12:44:45Z'
 field_updated_at:
   status: '2026-12-22T11:57:57.155Z'
   assignee: '2026-12-22T11:57:57.155Z'
-  content: '2026-12-22T12:05:50.522Z'
+  content: '2026-12-22T12:44:45.183Z'
 labels:
   - phase-2
   - gates
@@ -72,6 +72,9 @@ modified_files:
   - internal/promotion/change.go
   - internal/promotion/forgejo_test.go
   - internal/promotion/github_test.go
+  - internal/artifact/schemas/gate-results.v2.schema.json
+  - internal/artifact/schema.go
+  - internal/evals/gates.go
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -108,3 +111,9 @@ The seven gates of ADR-0023 are code. Phase 2 adds at least five more, and plan 
 5. make gates-test: the existing scenarios unchanged, plus a quarantine scenario; unit tests for rules, plans and lists.
 6. ADR-0034, pipeline.md, READMEs, make check.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Not here: the gates do not write the artifact gate-results of internal/artifact yet. Its schema has version 2 with the outcome quarantined, so the interpreter (TASK-21.5) can write it from gates.Report. internal/promotion still asks for the gates in gates.All; a gate of a later pipeline has to be added there (TASK-21.23).
+<!-- SECTION:NOTES:END -->
