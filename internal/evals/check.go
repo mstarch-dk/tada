@@ -1,10 +1,10 @@
 package evals
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os/exec"
 	"regexp"
@@ -79,11 +79,14 @@ func guards(ctx context.Context, sandboxes sandbox.Provider, q Question, commit 
 }
 
 func runGuard(ctx context.Context, sandboxes sandbox.Provider, q Question, commit, command string) (_ environment.Result, err error) {
-	reader, writer := io.Pipe()
-	defer func() { _ = reader.Close() }() // ends git, also when the sandbox fails
-	go func() { writer.CloseWithError(q.Clone.Archive(ctx, commit, writer)) }()
+	// All of it first. git that waits until the sandbox reads is cut off five
+	// seconds after its end, and a busy machine needs longer to start a sandbox.
+	var files bytes.Buffer
+	if err := q.Clone.Archive(ctx, commit, &files); err != nil {
+		return environment.Result{}, err
+	}
 	lifetime := time.Duration(q.Snapshot.Specification.TimeoutMinutes)*time.Minute + 10*time.Minute
-	e, err := environment.Start(ctx, sandboxes, "guard-"+uuid.NewString(), q.Snapshot, reader, lifetime, false)
+	e, err := environment.Start(ctx, sandboxes, "guard-"+uuid.NewString(), q.Snapshot, &files, lifetime, false)
 	if err != nil {
 		return environment.Result{}, err
 	}

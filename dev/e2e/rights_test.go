@@ -197,6 +197,7 @@ func TestDatabaseRights(t *testing.T) {
 // TestAuditLogIsCopied waits until the running audit-copier has stored an event
 // where nobody can change it.
 func TestAuditLogIsCopied(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute) // it may still be compiling
 	defer cancel()
 	service, err := pgx.Connect(ctx, env(t, "DATABASE_URL"))

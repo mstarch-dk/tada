@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the end-to-end test. The defaults are the addresses and local credentials
 # of the compose stack; dev/kind/e2e.sh overrides them for the cluster.
-# Usage: dev/e2e/run.sh   (normally run as: make dev-e2e)
+# Usage: dev/e2e/run.sh [flags of go test]   (normally run as: make dev-e2e; for one
+# test on a stack that is up: dev/lock.sh compose dev/e2e/run.sh -run TestFlow)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -22,6 +23,7 @@ export S3_ENDPOINT=${S3_ENDPOINT:-http://localhost:9000}
 export S3_ACCESS_KEY=${S3_ACCESS_KEY:-tada} S3_SECRET_KEY=${S3_SECRET_KEY:-tada-minio}
 export TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-localhost:7233}
 export TEMPORAL_CERTIFICATES=${TEMPORAL_CERTIFICATES:-$PWD/dev/.temporal-tls}
+export TEMPORAL_TLS=$TEMPORAL_CERTIFICATES/api # who the tests are, for Temporal
 export FORGEJO_URL=${FORGEJO_URL:-http://localhost:3000}
 export GITHUB_STANDIN_URL=${GITHUB_STANDIN_URL:-http://localhost:3001}
 
@@ -45,4 +47,4 @@ if [[ -n $SANDBOX_NETWORK ]]; then
   deploy/release-check.sh "$SANDBOX_IMAGE"
 fi
 
-exec "$GO" test -tags e2e -count 1 -v ./dev/e2e
+exec "$GO" test -tags e2e -count 1 -v ./dev/e2e "$@"
