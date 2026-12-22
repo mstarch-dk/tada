@@ -29,7 +29,7 @@ var roles = []Role{Viewer, Operator, Approver, Admin}
 // Action is something that needs a role.
 type Action string
 
-// The actions of ADR-0019.
+// The actions of ADR-0019, and those on tools.
 const (
 	See                Action = "see work items, runs and results"
 	ReadTranscript     Action = "read a transcript" // a repository can want a higher role (ADR-0027)

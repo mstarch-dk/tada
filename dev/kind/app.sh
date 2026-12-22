@@ -45,6 +45,11 @@ kubectl --namespace "$DEPS_NAMESPACE" create configmap run-token-keys --dry-run=
   --from-file=public.pem=dev/.run-token/public.pem |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
+kubectl --namespace "$DEPS_NAMESPACE" create configmap agentgateway --dry-run=client --output yaml \
+  --from-file=deploy/agentgateway/config.yaml |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+kubectl --namespace "$DEPS_NAMESPACE" create secret generic mcp-keys --dry-run=client --output yaml --from-file=dev/.mcp-keys |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 kubectl --namespace "$DEPS_NAMESPACE" create configmap fake-scripts --dry-run=client --output yaml --from-file=dev/fakes/model |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 # The mirror of compose, with the DNS server of the cluster.
@@ -59,12 +64,17 @@ mirror_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap package-mir
 config_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap run-token-keys fake-scripts \
   --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}')
 
+mcp_version=$(kubectl --namespace "$DEPS_NAMESPACE" get configmap/agentgateway configmap/run-token-keys secret/mcp-keys \
+  --output jsonpath='{range .items[*]}{.metadata.resourceVersion}-{end}')
+
 echo "Building the image"
 docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --tag tada:kind . >/dev/null
 docker build --quiet --file deploy/Dockerfile --build-arg TAGS=devauth --target worker --tag tada-worker:kind . >/dev/null
 # By digest: the chart demands it, and a changed image gives new pods while an
 # equal one does not.
 image=$(push tada:kind tada:kind)
+docker build --quiet --tag tada-mcp-fixture:kind dev/fakes/mcp >/dev/null
+fixture_image=$(push tada-mcp-fixture:kind tada-mcp-fixture:kind)
 worker_image=$(push tada-worker:kind tada-worker:kind)
 # What env-builder makes snapshots from: the toolchains of its repositories,
 # with the tag that internal/environment computes, and the agent alone.
@@ -85,14 +95,19 @@ snapshot_reader "$DEPS_NAMESPACE-sandboxes" # for the nodes
 # And that of the builds of snapshots, which reach only the package mirror.
 "$HELM" upgrade --install tada-builds deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
   --set "namespace=$DEPS_NAMESPACE-builds" --set worker=env-builder \
-  --set services.model-gateway=null --set services.forgejo=null \
+  --set services.model-gateway=null --set services.forgejo=null --set services.agentgateway=null \
   --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
+
+# The MCP server for tests. It is in no chart, because only kind has it.
+sed -e "s|image: mcp-fixture|image: $fixture_image|" -e "s|VERSION|$mcp_version|" dev/kind/mcp-fixture.yaml |
+  kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
 
 "$HELM" upgrade --install tada deploy/helm/tada --values deploy/helm/values-kind.yaml --set "image=$image" \
   --set "orchestratorWorker.image=$worker_image" \
   --set-string "forgejo.tokenVersion=$token_version" \
   --set-string "temporal.certificatesVersion=$(certificates_version)" \
   --set-string "modelGateway.configVersion=$config_version" \
+  --set-string "mcpGateway.configVersion=$mcp_version" \
   --set-string "packageMirror.configVersion=$mirror_version" \
   --set "orchestratorWorker.sandboxes.namespace=$DEPS_NAMESPACE-sandboxes" \
   --set "envBuilder.namespace=$DEPS_NAMESPACE-builds" --set "envBuilder.agent=$agent_layer" \

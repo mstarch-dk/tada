@@ -106,7 +106,7 @@ var posterOnly = []string{
 	"tada to api", "web to api", // from the machine of a person
 	"orchestrator-worker to docker-proxy", "agent-runner to openhands", // only with Docker
 	"forwarder to model-gateway", "forwarder to forgejo", "forwarder to package-mirror",
-	"forwarder to agentgateway", "agentgateway to mcp-gateway", // planned
+	"forwarder to agentgateway",
 }
 
 // TestPosters compares the names, states and connections on the SVG posters
@@ -240,7 +240,7 @@ func agents(t *testing.T) []string {
 }
 
 // composeServices returns the services in compose, without the sample that only
-// demonstrates hot reload.
+// demonstrates hot reload and the MCP server that only tests use.
 func composeServices(t *testing.T) []string {
 	t.Helper()
 	var file struct {
@@ -256,7 +256,7 @@ func composeServices(t *testing.T) []string {
 	}
 	var names []string
 	for name, service := range file.Services {
-		if !slices.Contains(service.Profiles, "sample") {
+		if !slices.Contains(service.Profiles, "sample") && name != "mcp-fixture" {
 			names = append(names, name)
 		}
 	}

@@ -1,0 +1,120 @@
+{{- if .Values.mcpGateway.enabled }}
+# The only way from a sandbox to a tool (ADR-0015): agentgateway speaks MCP, and
+# asks mcp-gateway about each request and each result.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentgateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: agentgateway}
+  template:
+    metadata:
+      labels: {app: agentgateway}
+      annotations: {tada/config-version: {{ .Values.mcpGateway.configVersion | quote }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: agentgateway
+          image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+          args: [--file, /etc/agentgateway/config.yaml]
+          env:
+            - {name: MCP_GATEWAY, value: "mcp-gateway:8080"}
+            - {name: MCP_TARGETS, value: {{ .Values.mcpGateway.targets | toJson | quote }}}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: ready, containerPort: 15021}
+          readinessProbe:
+            httpGet: {path: /healthz/ready, port: ready}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: config, mountPath: /etc/agentgateway, readOnly: true}
+            - {name: keys, mountPath: /run/keys, readOnly: true}
+          resources:
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Values.mcpGateway.configMap }}}
+        - name: keys
+          secret: {secretName: {{ .Values.mcpGateway.keysSecret }}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway
+spec:
+  selector: {app: agentgateway}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mcp-gateway}
+  template:
+    metadata:
+      labels: {app: mcp-gateway}
+      annotations: {tada/config-version: {{ .Values.mcpGateway.configVersion | quote }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mcp-gateway
+          image: {{ include "tada.image" . }}
+          command: [mcp-gateway]
+          env:
+            {{- with .Values.tracesEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: RUN_TOKEN_KEYS, value: /etc/run-token-keys/public.pem}
+            - {name: HOOK_KEY, value: /run/keys/hook.key}
+            - {name: MCP_TARGETS, value: {{ .Values.mcpGateway.targets | toJson | quote }}}
+            {{- with .Values.mcpGateway.lookInterval }}
+            - {name: LOOK_INTERVAL, value: {{ . | quote }}}
+            {{- end }}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          # Files and not variables: they follow a change without a restart.
+          volumeMounts:
+            - {name: run-token-keys, mountPath: /etc/run-token-keys, readOnly: true}
+            - {name: keys, mountPath: /run/keys, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: run-token-keys
+          configMap: {name: {{ .Values.modelGateway.runTokenKeysConfigMap }}}
+        - name: keys
+          secret: {secretName: {{ .Values.mcpGateway.keysSecret }}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway
+spec:
+  selector: {app: mcp-gateway}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+{{- end }}

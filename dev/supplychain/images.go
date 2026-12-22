@@ -28,7 +28,8 @@ var notChecked = []string{
 
 // builtHere are images that are never pulled, so they have no digest to pin.
 var builtHere = []string{
-	"sample", // the Tiltfile builds it and replaces the name
+	"sample",      // the Tiltfile builds it and replaces the name
+	"mcp-fixture", // so does dev/kind/app.sh, with a digest
 }
 
 // sameTag are images of one product that only work together at one version.

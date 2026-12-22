@@ -31,6 +31,10 @@ platform alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229
 # Package mirror for sandboxes (ADR-0021), in compose already
 platform nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
 
+# The endpoint for tools of sandboxes (ADR-0015), in the charts already. The
+# pilot does not run it before the owner agrees (TASK-21.17)
+platform ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+
 # The agent (TASK-12.7); dev/baseline uses it already
 # The environment of market-radar starts from these two (images/python-node.Dockerfile)
 sandbox node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298

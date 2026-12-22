@@ -21,13 +21,13 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
-// TestRoles has, for each role, everything that ADR-0019 allows it. What is not
+// TestRoles has, for each role, everything that ADR-0019 and ADR-0015 allow it. What is not
 // listed must be refused.
 func TestRoles(t *testing.T) {
 	viewer := []Action{See}
 	operator := append([]Action{ReadTranscript, StartRun, SteerRun, TakeOverRun, StopRun}, viewer...)
 	approver := append([]Action{Approve, AnswerGate}, operator...)
-	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories}, approver...)
+	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, ApproveTool, BlockTool}, approver...)
 	require.Len(t, needs, len(admin), "an action is missing here")
 
 	for name, test := range map[string]struct {
@@ -60,7 +60,7 @@ func TestRoles(t *testing.T) {
 func TestOnlyAnApprovalNeedsAFreshLogin(t *testing.T) {
 	for action := range needs {
 		err := Caller{Roles: []Role{Admin}}.May(action)
-		if action == Approve {
+		if action == Approve || action == ApproveTool {
 			require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 		} else {
 			require.NoError(t, err, action)

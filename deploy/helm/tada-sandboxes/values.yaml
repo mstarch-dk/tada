@@ -24,3 +24,4 @@ services:
   model-gateway: 8080
   forgejo: 3000
   package-mirror: 8080
+  agentgateway: 8080

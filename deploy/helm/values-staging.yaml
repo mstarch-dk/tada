@@ -16,6 +16,9 @@
 #                         from deploy/temporal-certs.sh
 #   github-app            private.pem, the key of tada's GitHub App, once
 #                         integrations.enabled is true (docs/runbooks/github-app.md)
+#   mcp-keys              hook.key, a random text that agentgateway shows to
+#                         mcp-gateway, and the key of each MCP server, once
+#                         mcpGateway.enabled is true
 #   snapshot-writer       user and password, of the only account that may push
 #                         snapshots, once envBuilder.enabled is true (ADR-0028)
 #   snapshot-reader       in this namespace and in that of the sandboxes, of the
@@ -24,6 +27,8 @@
 # and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
 #   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it
+#   agentgateway          config.yaml, from deploy/agentgateway, once
+#                         mcpGateway.enabled is true
 
 # The object storage and GitHub, which Dex asks who somebody is, are outside the
 # cluster. There is no chart for Dex yet.

@@ -15,7 +15,7 @@ import (
 )
 
 // appendOnly are the tables that a service can only add to.
-var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions"}
+var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions", "tool_definitions"}
 
 // answers are the tables with what is known about eval cases, which no service
 // may read (ADR-0031).
@@ -86,7 +86,7 @@ func TestServiceRole(t *testing.T) {
 }
 
 // anyColumn is a column of each table, to try an UPDATE.
-var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed"}
+var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed", "tool_definitions": "definition"}
 
 // TestOtherDatabases tries every database of the server, with the Temporal and
 // Forgejo databases of compose among them.

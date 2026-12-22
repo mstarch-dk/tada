@@ -267,7 +267,7 @@
   <g class="box" data-service="sandbox-launcher" transform="translate(548 884)"><rect class="service" width="240" height="28" rx="14"/><text class="strong" x="11" y="19">sandbox-launcher</text><text class="small" x="230" y="19" text-anchor="end">Kubernetes</text></g>
   <g class="box" data-service="tada" transform="translate(46 920)"><rect class="service" width="58" height="28" rx="14"/><text class="strong" x="11" y="19">tada</text></g>
   <g class="box" data-service="web" transform="translate(112 920)"><rect class="service" width="108" height="28" rx="14"/><text class="strong" x="11" y="19">web</text></g>
-  <g class="box planned" data-service="mcp-gateway" transform="translate(228 920)"><rect class="service" width="176" height="28" rx="14"/><text class="strong" x="11" y="19">mcp-gateway</text><text class="small" x="166" y="19" text-anchor="end">phase 2</text></g>
+  <g class="box" data-service="mcp-gateway" transform="translate(228 920)"><rect class="service" width="176" height="28" rx="14"/><text class="strong" x="11" y="19">mcp-gateway</text></g>
   <g class="box" data-service="protection" transform="translate(412 920)"><rect class="service" width="104" height="28" rx="14"/><text class="strong" x="11" y="19">protection</text></g>
   <text class="sub" x="46" y="978">Libraries: Temporal SDK, Connect, pgx, go-oidc, AWS SDK for S3, OpenTelemetry</text>
   <rect class="plain" x="850" y="800" width="820" height="196" rx="14"/>
@@ -291,7 +291,7 @@
   <g class="box" data-service="tempo" transform="translate(1074 920)"><rect class="external" width="112" height="28" rx="14"/><text class="strong" x="11" y="19">tempo</text><text class="small" x="102" y="19" text-anchor="end">local</text></g>
   <g class="box" data-service="otel-collector" transform="translate(1194 920)"><rect class="external" width="188" height="28" rx="14"/><text class="strong" x="11" y="19">otel-collector</text><text class="small" x="178" y="19" text-anchor="end">local</text></g>
   <g class="box" data-service="github-standin" transform="translate(1390 920)"><rect class="store" width="188" height="28" rx="14"/><text class="strong" x="11" y="19">github-standin</text><text class="small" x="178" y="19" text-anchor="end">local</text></g>
-  <g class="box planned" data-service="agentgateway" transform="translate(866 956)"><rect class="external" width="185" height="28" rx="14"/><text class="strong" x="11" y="19">agentgateway</text><text class="small" x="175" y="19" text-anchor="end">phase 2</text></g>
+  <g class="box" data-service="agentgateway" transform="translate(866 956)"><rect class="external" width="185" height="28" rx="14"/><text class="strong" x="11" y="19">agentgateway</text></g>
 
   <!-- Environments side by side -->
   <text class="zone" x="30" y="1036">The environments side by side</text>

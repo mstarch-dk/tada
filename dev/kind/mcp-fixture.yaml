@@ -1,0 +1,47 @@
+# The MCP server for tests (dev/fakes/mcp). dev/kind/app.sh replaces the image and VERSION.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-fixture
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mcp-fixture}
+  template:
+    metadata:
+      labels: {app: mcp-fixture}
+      annotations: {tada/config-version: "VERSION"}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mcp-fixture
+          image: mcp-fixture
+          env:
+            - {name: KEY_FILE, value: /run/keys/fixture.key}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: keys, mountPath: /run/keys, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: keys
+          secret:
+            secretName: mcp-keys
+            items: [{key: fixture.key, path: fixture.key}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-fixture
+spec:
+  selector: {app: mcp-fixture}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

@@ -68,7 +68,7 @@ x-sandbox-env: &sandbox-env
   SANDBOX_NAMESPACE: ${COMPOSE_PROJECT_NAME:-tada}
   SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-tada}_default
   SANDBOX_FORWARDER_IMAGE: ${COMPOSE_PROJECT_NAME:-tada}-docker-proxy # what compose calls the image below
-  SANDBOX_SERVICES: model-gateway:8081=model-gateway:8080,forgejo:3000=forgejo:3000,package-mirror:8080=package-mirror:8080,agentgateway:8080=agentgateway:8080
+  SANDBOX_SERVICES: model-gateway:8081=model-gateway:8080,forgejo:3000=forgejo:3000,package-mirror:8080=package-mirror:8080,agentgateway:8082=agentgateway:8080
   # Docker's own runtime isolates less than gVisor. With gVisor installed, set
   # TADA_SANDBOX_RUNTIME=runsc and TADA_SANDBOX_ALLOW_WITHOUT_GVISOR=false.
   SANDBOX_RUNTIME: ${TADA_SANDBOX_RUNTIME:-runc}

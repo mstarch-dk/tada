@@ -30,6 +30,20 @@ environment: dev
 login: {auth: dev}
 web: {url: "http://localhost:8080"}
 
+# The MCP server for tests, from dev/fakes/mcp. No agent can use its tools.
+mcpGateway:
+  enabled: true
+  lookInterval: 5s
+  targets:
+    - name: fixture
+      mcp: {host: "http://mcp-fixture:8080/mcp"}
+      policies: {backendAuth: {key: {value: {file: /run/keys/fixture.key}}}}
+network:
+  connections:
+    agentgateway: {mcp-fixture: 8080}
+    mcp-gateway: {mcp-fixture: 8080}
+    mcp-fixture: {}
+
 modelGateway:
   modes: live,record,fake,replay
 
