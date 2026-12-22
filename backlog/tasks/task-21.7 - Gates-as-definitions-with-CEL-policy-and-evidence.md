@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:32Z'
-updated_date: '2026-12-22T12:44:45Z'
+updated_date: '2026-12-22T13:36:45Z'
 field_updated_at:
   status: '2026-12-22T11:57:57.155Z'
   assignee: '2026-12-22T11:57:57.155Z'
-  content: '2026-12-22T12:44:45.183Z'
+  content: '2026-12-22T13:36:45.298Z'
 labels:
   - phase-2
   - gates
@@ -75,6 +75,7 @@ modified_files:
   - internal/artifact/schemas/gate-results.v2.schema.json
   - internal/artifact/schema.go
   - internal/evals/gates.go
+  - internal/artifact/store_test.go
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -85,6 +86,8 @@ workflow_history:
   - at: '2026-12-22T11:57:57Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T13:36:45Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -95,10 +98,10 @@ The seven gates of ADR-0023 are code. Phase 2 adds at least five more, and plan 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The seven gates of ADR-0023 are gate definitions, and their pass rules are CEL expressions over typed results
-- [ ] #2 Each result keeps its evidence, the tree hash and what was not checked, as today
-- [ ] #3 On the fixture scenarios the gates decide exactly as before, shown by make gates-test or its successor
-- [ ] #4 A quarantine list per repository makes a failure of a listed test a distinct outcome, shown to the approver, and only a person changes the list
+- [x] #1 The seven gates of ADR-0023 are gate definitions, and their pass rules are CEL expressions over typed results
+- [x] #2 Each result keeps its evidence, the tree hash and what was not checked, as today
+- [x] #3 On the fixture scenarios the gates decide exactly as before, shown by make gates-test or its successor
+- [x] #4 A quarantine list per repository makes a failure of a listed test a distinct outcome, shown to the approver, and only a person changes the list
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -116,4 +119,16 @@ The seven gates of ADR-0023 are code. Phase 2 adds at least five more, and plan 
 
 <!-- SECTION:NOTES:BEGIN -->
 Not here: the gates do not write the artifact gate-results of internal/artifact yet. Its schema has version 2 with the outcome quarantined, so the interpreter (TASK-21.5) can write it from gates.Report. internal/promotion still asks for the gates in gates.All; a gate of a later pipeline has to be added there (TASK-21.23).
+
+Evidence:
+- AC1: definitions/gates/*.yaml have the rule in pass; TestShipped, TestRules, TestPlan and TestBroken (make test).
+- AC2: make gates-test checks for each row the tree, the evidence and what was not checked, and decides again from the stored rule and typed result.
+- AC3: make gates-test passed on 760ca62 with the assertions of the earlier scenarios unchanged: seven cheating changes, the seeded defects, known failures, Node and memory.
+- AC4: TestGates has a listed test that fails (quarantined in gate_results, with name and reason) and one that is deleted (still fails). TestShippedQuarantine shows that the list is a protected path; make promotion-test and TestPrintChange show what the approver sees.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The seven gates of ADR-0023 are a check in code plus a pass rule in CEL over its typed result (ADR-0034). The report keeps rule and result, so a decision can be repeated. gates.NewPlan takes the stages of a pipeline; without one, phase 1 runs as before. definitions/quarantine has a list per repository; a failure of a listed test ends as quarantined, lets the change go on and is shown to the approver. New module cel.dev/cel-go, migration 00017, version 2 of the artifact gate-results. Follow-ups: the interpreter passes its stages and writes gate-results (21.5), promotion asks for the gates of the pipeline instead of gates.All (21.23).
+<!-- SECTION:FINAL_SUMMARY:END -->

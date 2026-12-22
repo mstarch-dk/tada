@@ -152,7 +152,7 @@ func TestWrite(t *testing.T) {
 	for _, content := range examples() {
 		ref := w.write(maker, content)
 		require.Equal(t, content.kind(), ref.Kind)
-		require.Equal(t, 1, ref.Version)
+		require.Equal(t, versions[content.kind()], ref.Version)
 		inputs[content.kind()] = definition.Required
 	}
 	reader := w.step(run)
