@@ -71,7 +71,18 @@ INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environmen
 INSERT INTO eval_runs (id, suite_id, reviewer, reviewer_sha256, mode, repeats, tada_version) VALUES (id(1), id(1), 'r', repeat('a', 64), 'fake', 3, 'dev');
 INSERT INTO eval_repeats (eval_run_id, suite_id, case_id, repeat, run_id, answer, reason, seconds) VALUES (id(1), id(1), id(1), 1, id(1), 'stopped', '', 1);
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
-    VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1));`
+    VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1));
+INSERT INTO milestones (id, repository_id, key, title) VALUES (id(1), id(1), 'm-0', 'm');
+INSERT INTO work_items (id, repository_id, title, body) VALUES (id(2), id(1), 'by a run', 'b');
+INSERT INTO repositories (id, staging_name, product_name) VALUES (id(2), 'acme/b', 'acme/b');
+INSERT INTO work_items (id, repository_id, title, body) VALUES (id(3), id(2), 'elsewhere', 'b');
+INSERT INTO item_relations (repository_id, item_id, kind, other_id) VALUES (id(1), id(2), 'blocked_by', id(1));
+INSERT INTO item_assignees (item_id, name) VALUES (id(2), '@claude');
+INSERT INTO item_criteria (item_id, list, number, text) VALUES (id(2), 'acceptance', 1, 'c');
+INSERT INTO item_questions (item_id, number, text, asked_by) VALUES (id(2), 1, 'q', current_actor());
+INSERT INTO item_comments (item_id, number, text, author) VALUES (id(2), 1, 'c', current_actor());
+INSERT INTO requests (id, repository_id, number, question, reason, item_id, asked_by) VALUES (id(1), id(1), 1, 'q', 'r', id(2), current_actor());
+INSERT INTO item_waits (repository_id, item_id, request_id) VALUES (id(1), id(2), id(1));`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
@@ -131,6 +142,46 @@ func TestFileInsteadOfPatch(t *testing.T) {
 	}
 }
 
+// TestItemsFromBeforeTheBacklog: the work items and runs that exist stay valid,
+// and get what a backlog needs.
+func TestItemsFromBeforeTheBacklog(t *testing.T) {
+	conn := reset(t)
+	goose(t, "up-to", "20")
+	exec1(t, conn, fill+`
+INSERT INTO work_items (id, repository_id, type, state, title, body, created_by, created_at) VALUES
+    (id(2), id(1), 'bug_fix', 'done', 'older', 'b', id(1), now() - interval '1 year'),
+    (id(3), id(1), 'bug_fix', 'declined', 'newer', 'b', id(1), now() + interval '1 minute');
+UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
+	var runs string
+	const allRuns = "SELECT string_agg(r::text, ',' ORDER BY id) FROM runs r"
+	if err := conn.QueryRow(t.Context(), allRuns).Scan(&runs); err != nil {
+		t.Fatal(err)
+	}
+	goose(t, "up")
+	var after, items string
+	if err := conn.QueryRow(t.Context(), allRuns).Scan(&after); err != nil || after != runs {
+		t.Errorf("the runs changed (%v): %s, before %s", err, after, runs)
+	}
+	if err := conn.QueryRow(t.Context(), `SELECT string_agg(concat_ws(' ', number, type, state, title, a.kind), ', ' ORDER BY number)
+		FROM work_items w LEFT JOIN actors a ON a.id = w.taken_by`).Scan(&items); err != nil {
+		t.Fatal(err)
+	}
+	if want := "A-1 bug done older, A-2 bug in_progress t tada, A-3 bug declined newer"; items != want {
+		t.Errorf("the items are %s; want %s", items, want)
+	}
+	exec1(t, connect(t, "DATABASE_URL"), "INSERT INTO work_items (repository_id, title, body) VALUES (id(1), 'next', 'b')")
+	var next, history int
+	if err := conn.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM work_items WHERE number = 'A-4'),
+		(SELECT count(*) FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items w ON w.id = h.item_id
+		 WHERE h.field = 'created' AND a.person_id = id(1) AND h.imported AND h.occurred_at = w.created_at)`).Scan(&next, &history); err != nil || next != 1 || history != 2 {
+		t.Errorf("%d items A-4, want 1; %d first entries with the person, want 2 (%v)", next, history, err)
+	}
+	// A service from before the update still works.
+	exec1(t, connect(t, "DATABASE_URL"), "INSERT INTO work_items (repository_id, type, title, body, created_by) VALUES (id(1), 'bug_fix', 't', 'b', id(1))")
+	goose(t, "down-to", "20")
+	exec1(t, conn, "UPDATE work_items SET type = 'bug_fix', created_by = created_by WHERE created_by IS NOT NULL")
+}
+
 // TestRefused checks the rules that the database enforces by itself.
 func TestRefused(t *testing.T) {
 	conn := reset(t)
@@ -187,6 +238,28 @@ func TestRefused(t *testing.T) {
 			"UPDATE eval_repeats SET case_id = id(2)"},
 		{"an evaluation whose majority can be a tie", "eval_runs_repeats_check",
 			"UPDATE eval_runs SET repeats = 4"},
+		{"use a number twice", "item_numbers_pkey",
+			"INSERT INTO work_items (repository_id, number, title, body) VALUES (id(1), 'A-1', 't', 'b')"},
+		{"give an item another number", "item_keeps_its_number",
+			"UPDATE work_items SET number = 'A-9' WHERE id = id(1)"},
+		{"an item that is blocked by what waits for it", "no_circle_of_relations",
+			"INSERT INTO item_relations (repository_id, item_id, kind, other_id) VALUES (id(1), id(1), 'blocked_by', id(2))"},
+		{"a circle of parents, in one statement", "no_circle_of_parents",
+			"UPDATE work_items SET parent_id = CASE id WHEN id(1) THEN id(2) ELSE id(1) END WHERE id IN (id(1), id(2))"},
+		{"link to an item of another repository", "other_in_the_repository",
+			"INSERT INTO item_relations (repository_id, item_id, kind, other_id) VALUES (id(1), id(1), 'related', id(3))"},
+		{"a parent in another repository", "parent_in_the_repository",
+			"UPDATE work_items SET parent_id = id(3) WHERE id = id(1)"},
+		{"release an item that is for a person", "not_released_for_a_person",
+			"UPDATE work_items SET for_person = true, state = 'ready', released_at = now(), released_by = id(1), release_type = 'bug_fix', release_mode = 'auto' WHERE id = id(2)"},
+		{"decline without a reason", "declined_has_reason",
+			"UPDATE work_items SET state = 'declined' WHERE id = id(2)"},
+		{"an answer without a person", "answer_is_complete",
+			"UPDATE requests SET answer = 'yes'"},
+		{"let an item wait for a request about another one", "request_covers_the_item",
+			"INSERT INTO item_waits (repository_id, item_id, request_id) VALUES (id(1), id(1), id(1))"},
+		{"a history entry that is dated back", "only_imports_are_dated_back",
+			"INSERT INTO backlog_history (repository_id, field, actor_id, occurred_at) SELECT id(1), 'x', id, '2020-01-01' FROM actors LIMIT 1"},
 		{"approve a tool without a person", "approved_by_somebody",
 			"UPDATE tools SET approved_by = NULL"},
 		{"approve the definition of another tool", "tools_server_tool_approved_id_fkey",

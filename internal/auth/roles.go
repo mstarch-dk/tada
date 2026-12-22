@@ -44,6 +44,13 @@ const (
 	ChangeRepositories Action = "change repositories"
 	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
 	BlockTool          Action = "block a tool"
+
+	// Those of ADR-0038, for the backlog.
+	ChangeBacklog Action = "change the backlog"
+	ReleaseItem   Action = "release an item to tada"
+	AnswerRequest Action = "answer a request"
+	WidenRights   Action = "answer a request that widens what tada or an agent may do"
+	DeleteItem    Action = "delete an item"
 )
 
 // needs has the lowest role for each action.
@@ -61,6 +68,11 @@ var needs = map[Action]Role{
 	ChangeRepositories: Admin,
 	ApproveTool:        Admin,
 	BlockTool:          Admin,
+	ChangeBacklog:      Operator,
+	ReleaseItem:        Operator,
+	AnswerRequest:      Operator,
+	WidenRights:        Admin,
+	DeleteItem:         Admin,
 }
 
 // Caller is the person who sent a request, as the database knew them when it

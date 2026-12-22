@@ -3,18 +3,19 @@ SELECT id, data_level FROM repositories WHERE staging_name = $1;
 
 -- name: CreateWorkItem :one
 INSERT INTO work_items (repository_id, type, title, body, source_url, created_by)
-VALUES ($1, 'bug_fix', $2, $3, $4, $5)
+VALUES ($1, 'bug', $2, $3, $4, $5)
 RETURNING id;
 
 -- name: LockWorkItem :one
-SELECT w.state, w.title, w.body, w.repository_id, r.staging_name, r.data_level
+SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level
 FROM work_items w
 JOIN repositories r ON r.id = w.repository_id
 WHERE w.id = $1
 FOR UPDATE OF w;
 
--- name: SetWorkItemState :exec
-UPDATE work_items SET state = $2, updated_at = now() WHERE id = $1;
+-- name: StartWorkItem :exec
+-- From here on tada has taken it, and no person can.
+UPDATE work_items SET state = 'in_progress', taken_by = actor_id('tada', NULL, NULL, NULL), taken_at = now(), updated_at = now() WHERE id = $1;
 
 -- name: CreateRun :exec
 -- With the limits of now, which the run then keeps.
@@ -69,11 +70,12 @@ UPDATE steps SET status = 'stopped', end_reason = 'the run has ended', ended_at 
 
 -- name: ReleaseWorkItem :exec
 -- After a run that did not reach staging, a person decides about the item. Not
--- if it has a newer run, which can be when this is repeated.
+-- if it has a newer run or a person has taken it, which can be when this is repeated.
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND r.status IN ('failed', 'stopped')
-  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at);
+  AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at)
+  AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada');
 
 -- name: FindWorkingAgent :one
 -- The newest step of the run whose agent has not ended. Its run has not ended

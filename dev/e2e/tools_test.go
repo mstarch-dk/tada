@@ -60,9 +60,18 @@ func TestTools(t *testing.T) {
 	require.NoError(t, err)
 
 	id := uuid.New() // of every row
+	admin, err := pgxpool.New(t.Context(), env(t, "ADMIN_DATABASE_URL")) // a service cannot delete a work item
+	require.NoError(t, err)
+	t.Cleanup(admin.Close)
 	t.Cleanup(func() {
-		_, err := pool.Exec(context.Background(), "UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", id)
-		assert.NoError(t, err)
+		for _, statement := range []string{ // the calls go with the step
+			"DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1",
+			"DELETE FROM backlog_history WHERE repository_id = $1", "DELETE FROM work_items WHERE id = $1", "DELETE FROM item_numbers WHERE repository_id = $1",
+			"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
+		} {
+			_, err := admin.Exec(context.Background(), statement, id)
+			assert.NoError(t, err, statement)
+		}
 	})
 	for _, statement := range []string{
 		"INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'e2e', $1::uuid::text, 'e2e')",

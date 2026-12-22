@@ -580,8 +580,7 @@ func TestHundredUsers(t *testing.T) {
 	for _, c := range all[1:] {
 		u, _ := parseUser(c.ForgejoUser)
 		for _, statement := range []string{
-			"DELETE FROM model_calls WHERE step_id = $1", "DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1",
-			"DELETE FROM work_items WHERE id = $1", "DELETE FROM people WHERE id = $1",
+			"DELETE FROM model_calls WHERE step_id = $1", "DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1", // the work item stays
 		} {
 			b.sql(statement, u.run)
 		}

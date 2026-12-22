@@ -43,19 +43,6 @@ SELECT 'transcript.deleted', 'orchestrator-worker', repository_id, work_item_id,
 -- name: DeleteExpiredRun :one
 SELECT delete_expired_run(@run_id::uuid)::boolean;
 
--- name: DeleteUntouchedWorkItems :execrows
--- Those without a run that nobody has changed for as long as runs are kept.
-WITH gone AS (
-    DELETE FROM work_items w
-    USING (SELECT p.id, (SELECT d.run_days FROM data_rules d WHERE d.repository_id = p.id OR d.repository_id IS NULL
-                         ORDER BY d.repository_id NULLS LAST LIMIT 1) AS days FROM repositories p) rule
-    WHERE rule.id = w.repository_id AND w.updated_at < now() - make_interval(days => rule.days)
-      AND NOT EXISTS (SELECT FROM runs r WHERE r.work_item_id = w.id)
-    RETURNING w.id, w.repository_id, w.updated_at
-)
-INSERT INTO events (type, service, repository_id, work_item_id, data)
-SELECT 'work_item.deleted', 'orchestrator-worker', repository_id, id, jsonb_build_object('updated_at', updated_at) FROM gone;
-
 -- name: GetTranscriptRule :one
 SELECT e.repository_id, r.work_item_id, e.transcript_role, r.transcript_deleted_at
 FROM runs r JOIN run_ends e ON e.run_id = r.id WHERE r.id = $1;

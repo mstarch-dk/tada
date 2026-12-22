@@ -37,6 +37,11 @@ func TestModelGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
+	cleaner, err := pgx.Connect(ctx, env(t, "ADMIN_DATABASE_URL")) // a service cannot delete a work item
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cleaner.Close(context.Background()) }()
 	pem, err := os.ReadFile(env(t, "RUN_TOKEN_KEY"))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +52,7 @@ func TestModelGateway(t *testing.T) {
 	}
 
 	id := uuid.New() // of every row
-	exec := func(sql ...string) {
+	execAs := func(conn *pgx.Conn, sql ...string) {
 		t.Helper()
 		for _, statement := range sql {
 			if _, err := conn.Exec(context.Background(), statement, id); err != nil {
@@ -55,10 +60,12 @@ func TestModelGateway(t *testing.T) {
 			}
 		}
 	}
-	defer exec(
+	exec := func(sql ...string) { t.Helper(); execAs(conn, sql...) }
+	defer execAs(cleaner,
 		"DELETE FROM recorded_activities WHERE step_id = $1",
 		"DELETE FROM model_calls WHERE step_id = $1", "DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1",
-		"DELETE FROM work_items WHERE id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1")
+		"DELETE FROM backlog_history WHERE repository_id = $1", "DELETE FROM work_items WHERE id = $1", "DELETE FROM item_numbers WHERE repository_id = $1",
+		"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1")
 	exec(
 		"INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'e2e', $1::uuid::text, 'e2e')",
 		"INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $1::uuid::text, $1::uuid::text)",

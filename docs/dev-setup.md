@@ -198,7 +198,7 @@ The users are `admin`, `approver`, `operator`, `viewer` and `stranger`, with `@t
 
 A release must not contain the development login. It is compiled only with the build tag `devauth`, and `make release-check` finds it in an image.
 
-To stop runs, or to see why one waits, see the [runbook](runbooks/stop-runs.md). `make runcontrol-test` tests the limits and stops on a throwaway Postgres. Others say how to [check the audit log](runbooks/check-audit-log.md), and how to read the transcript of a run or [change how long data is kept](runbooks/recorded-data.md).
+To stop runs, or to see why one waits, see the [runbook](runbooks/stop-runs.md). `make runcontrol-test` tests the limits and stops on a throwaway Postgres, and `make backlog-test` the rules of the [backlog](../internal/backlog/README.md). Others say how to [check the audit log](runbooks/check-audit-log.md), and how to read the transcript of a run or [change how long data is kept](runbooks/recorded-data.md).
 
 ### Keys for model providers
 

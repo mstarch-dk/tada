@@ -72,6 +72,11 @@ var checks = []check{
 		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql"},
 	},
 	{
+		// Its triggers and view are in the migration.
+		name: "backlog-test", run: []string{"backlog-test"},
+		paths: []string{"internal/backlog/", "db/queries/backlog.sql", "db/migrations/*_backlog.sql"},
+	},
+	{
 		name: "migrations-test", run: []string{"migrations-test"},
 		paths: []string{
 			"db/migrations/", "dev/schema/migrations_test.go", "dev/schema/rights_test.go", "dev/schema/with-postgres.sh", "dev/schema/database-urls.sh",
