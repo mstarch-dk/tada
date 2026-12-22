@@ -33,6 +33,8 @@ grafana_admin: $(password)
 github:
   client_id: set-me
   client_secret: set-me
+github_app:
+  private.pem: set-me
 forgejo:
   bot_token: set-me
   run_admin_token: set-me

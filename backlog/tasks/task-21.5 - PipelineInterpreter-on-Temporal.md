@@ -1,15 +1,15 @@
 ---
 id: TASK-21.5
 title: PipelineInterpreter on Temporal
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:31Z'
-updated_date: '2026-12-22T12:51:38Z'
+updated_date: '2026-12-22T15:39:25Z'
 field_updated_at:
-  status: '2026-12-22T11:57:46.886Z'
+  status: '2026-12-22T15:39:25.147Z'
   assignee: '2026-12-22T11:57:46.886Z'
-  content: '2026-12-22T12:51:38.384Z'
+  content: '2026-12-22T15:39:25.148Z'
 labels:
   - phase-2
   - definitions
@@ -33,6 +33,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T12:51:38Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-22T15:39:25Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -77,6 +80,8 @@ Verified on f890f62, before the merge of 7c837ff:
 Left for the interpreter to wire, not part of this task:
 - internal/artifact (TASK-21.6): call Begin with the inputs of the agent or gate when a step begins, and Write for diff and gate-results before it ends. The Ref then belongs in StepInput and AgentResult. Until then supportedAgent refuses an agent with other inputs than work-item and gate-results, or other outputs than diff.
 - The budgets of pipelines and agents have no effect: only the limits in run_controls count. The prompt still comes from prompt.go.
+
+Merged as https://github.com/mstarch-dk/tada/pull/79. When this task was closed on 2026-12-22, no run of bugfix-test was known on main with TASK-21.7 [Gates as definitions] in it as well.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

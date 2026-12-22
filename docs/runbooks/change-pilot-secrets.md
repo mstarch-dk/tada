@@ -16,9 +16,9 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
 
 For a password that you choose freely, take `openssl rand -hex 24`. **Commit the encrypted file** in your private repository, so that a restore finds the right one.
 
-`make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, and the password of Grafana.
+`make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, the password of Grafana, and the key of the GitHub App.
 
-**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), and `protection/*`.
+**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `github_app/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), and `protection/*`.
 
 ## What each one needs
 
@@ -29,6 +29,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 | `minio/*`, `dex_client` | Choose it | Nothing |
 | `grafana_admin` | Choose it | Nothing |
 | `github/*` | The OAuth app at GitHub: **Generate a new client secret** | Afterwards, delete the old one at GitHub |
+| `github_app/private.pem` | The page of the GitHub App: [github-app.md](github-app.md#change-the-key), with a command that needs no editor | Nothing restarts. Only `integrations` can read it. Look whether GitHub takes it, then delete the old one there |
 | `provider_keys/*` | The provider | Nothing restarts; new calls use the new key. Then delete the old one at the provider. An empty value removes a provider |
 | `alerts/*` | Your mail provider, your heartbeat service | Nothing |
 | `backup/s3_*` | Hetzner Console → Object Storage | Delete the old key there, then run a backup |

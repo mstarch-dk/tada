@@ -47,6 +47,8 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform 'cd /opt/tada/deploy/pilo
 
 For `platform-config`, add `--env FORGEJO_OWNER=<your user>`: only this user may approve and merge definitions.
 
+If the check still says `tada-bot is not on the list of who …` after that, `tada-bot` may not write to the repository: Forgejo then leaves it out of the rule and gives no error. Give it the right in Forgejo under **Settings → Collaborators** of the repository (*Write*, never *Administrator*), and run the command again.
+
 A rule that should not be there stays after `apply-forgejo`, because only a person can say why it is there. Remove it in Forgejo. Then check again. The alert ends with the next check that finds no difference.
 
 A repository on Forgejo that nobody needs, such as one made for a test, can be deleted instead.

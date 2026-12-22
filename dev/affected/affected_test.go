@@ -525,7 +525,44 @@ func TestReminderNamesSkippedChecks(t *testing.T) {
 	merged := w.do("rev-parse", "--short=7", "main")
 	require.Contains(t, remind(), "These merges skipped recommended checks")
 	require.Contains(t, remind(), merged+" test: a")
-	// One that only required checks: they ran.
+}
+
+func TestReminderNamesSkippedRequiredChecks(t *testing.T) {
+	w := newWorld(t)
+	s := selector{checks: []check{{name: "a", paths: []string{"a/"}, broad: []string{"shared/"}}}}
+	now := time.Now()
+	remind := func(at time.Time) string {
+		t.Helper()
+		text, err := w.reminder(at, s)
+		require.NoError(t, err)
+		return text
+	}
+	const skipped = "these merges skipped required checks"
+	// A branch that ran the check, merged as one commit.
+	require.NoError(t, w.record("a", w.commit("a/1"), now.Add(-time.Hour)))
 	w.mergeMain("a/1")
-	require.Equal(t, 1, strings.Count(remind(), ": a\n"))
+	require.NoError(t, w.record(fullRun, w.do("rev-parse", "origin/main"), now))
+	require.Empty(t, remind(now))
+	// One that did not. A full run a moment ago does not hide it.
+	w.mergeMain("a/2")
+	merged := w.do("rev-parse", "--short=7", "main")
+	require.NoError(t, w.record(fullRun, w.do("rev-parse", "origin/main"), now))
+	require.Contains(t, remind(now), skipped)
+	require.Contains(t, remind(now), merged+" test: a\n")
+	require.Equal(t, 1, strings.Count(remind(now), ": a\n"))
+	// Another check that passed later says nothing about this one.
+	later := w.commit("b/1")
+	require.NoError(t, w.record("b", later, now.Add(time.Hour)))
+	require.Contains(t, remind(now), skipped)
+	// The check itself does, on any commit that contains the merge.
+	require.NoError(t, w.record("a", later, now.Add(time.Hour)))
+	require.Empty(t, remind(now))
+	// After a while, nobody needs to hear of it any more.
+	w.mergeMain("a/3")
+	require.Contains(t, remind(now), skipped)
+	require.NotContains(t, remind(now.Add(covering+time.Hour)), skipped)
+	// A recommended check is not among them.
+	w = newWorld(t)
+	w.mergeMain("shared/1")
+	require.NotContains(t, remind(now), skipped)
 }
