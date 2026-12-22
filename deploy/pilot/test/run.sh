@@ -428,7 +428,10 @@ differs() { metric 'ALERTS%7Balertname%3D%22ProtectionDiffers%22%2Calertstate%3D
 eventually 120 "a difference raises an alert" differs forgejo
 if protection protection apply-forgejo tada-run-admin/by-hand >/dev/null 2>&1; then fail "the token of the check can change rules"; fi
 ok "the token of the check cannot change rules"
-protection --env "FORGEJO_TOKEN=$admin_token" protection apply-forgejo tada-run-admin/by-hand
+# Forgejo leaves somebody who may not write out of the list of a rule, without a word.
+on laptop curl -fsS -X PUT -H "Authorization: token $admin_token" -H 'Content-Type: application/json' -d '{"permission":"write"}' \
+  http://10.78.0.1:3000/api/v1/repos/tada-run-admin/by-hand/collaborators/tada-bot
+protection --env "FORGEJO_TOKEN=$admin_token" protection protection apply-forgejo tada-run-admin/by-hand
 protection protection apply-github market-radar # the stand-in takes any token
 content=$(protection protection codeowners market-radar | base64 -w 0)
 on platform curl -fsS -X PUT -H 'Authorization: token test' -d "{\"content\":\"$content\"}" "http://$internet.50:443/repos/mstarch-dk/market-radar/contents/.github/CODEOWNERS" >/dev/null
