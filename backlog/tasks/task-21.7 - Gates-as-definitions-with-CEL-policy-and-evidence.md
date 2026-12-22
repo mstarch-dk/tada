@@ -1,9 +1,15 @@
 ---
 id: TASK-21.7
 title: Gates as definitions, with CEL policy and evidence
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:32Z'
+updated_date: '2026-12-22T11:57:57Z'
+field_updated_at:
+  status: '2026-12-22T11:57:57.155Z'
+  assignee: '2026-12-22T11:57:57.155Z'
+  content: '2026-12-22T11:57:57.156Z'
 labels:
   - phase-2
   - gates
@@ -20,6 +26,9 @@ ordinal: 67070
 workflow_history:
   - at: '2026-12-22T07:39:33Z'
     status: To Do
+  - at: '2026-12-22T11:57:57Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -35,3 +44,14 @@ The seven gates of ADR-0023 are code. Phase 2 adds at least five more, and plan 
 - [ ] #3 On the fixture scenarios the gates decide exactly as before, shown by make gates-test or its successor
 - [ ] #4 A quarantine list per repository makes a failure of a listed test a distinct outcome, shown to the approver, and only a person changes the list
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/gates/rule: the typed result of each check, and pass rules in CEL (cel-go) compiled against that type, with a cost limit. No outputs of untrusted code are visible to a rule.
+2. Definition language: a required field pass in gate definitions; the validator compiles it against the result of its check, so a wrong field is refused with file and line.
+3. internal/gates: checks in a registry with what they need; a Plan made from definitions and stages; the seven gates of phase 1 stay the default, and Runner, Change, Report and Decide keep their interface. The report keeps for each result the rule and the typed result it was applied to, so a decision can be repeated from the evidence.
+4. definitions/quarantine/<environment>.yaml: exact test names with reason and date. Only a failure of a listed test of main counts, never a missing, skipped or new one. New outcome quarantined in gate_results (migration 00017), shown by tada review and in the pull request text. The list is a protected path of tada, so only a person changes it.
+5. make gates-test: the existing scenarios unchanged, plus a quarantine scenario; unit tests for rules, plans and lists.
+6. ADR-0034, pipeline.md, READMEs, make check.
+<!-- SECTION:PLAN:END -->

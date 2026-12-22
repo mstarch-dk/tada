@@ -14,8 +14,9 @@ func TestPrintChange(t *testing.T) {
 	c := &tadav1.GetChangeResponse{
 		Repository: "acme/a", Product: "acme/product", Title: "Items missing", Tree: "abc", CostMicroeuro: 1_230_000,
 		Explanation: "Before: 2 pages. After: 3 pages.\x1b[2J", Diff: "-old\n+new\u202E\n",
-		Files:            []*tadav1.ChangedFile{{Path: "a.go", Kind: "changed", AddedLines: 1, RemovedLines: 1}, {Path: "logo.png", Kind: "added", Binary: true}},
-		Gates:            []*tadav1.GateResult{{Gate: "tests", Outcome: "passed", Summary: "12 tests", NotChecked: []string{"slow tests"}}},
+		Files: []*tadav1.ChangedFile{{Path: "a.go", Kind: "changed", AddedLines: 1, RemovedLines: 1}, {Path: "logo.png", Kind: "added", Binary: true}},
+		Gates: []*tadav1.GateResult{{Gate: "tests", Outcome: "passed", Summary: "12 tests", NotChecked: []string{"slow tests"}},
+			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
 	}
 	show := func() string {
@@ -26,7 +27,7 @@ func TestPrintChange(t *testing.T) {
 	text := show()
 	for _, want := range []string{
 		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png: the difference does NOT show",
-		"passed: 12 tests", "slow tests", "1.2300 EUR", "opens a pull request on acme/product", "tada approve run-1 abc", "tada reject run-1 abc",
+		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "1.2300 EUR", "opens a pull request on acme/product", "tada approve run-1 abc", "tada reject run-1 abc",
 	} {
 		assert.Contains(t, text, want)
 	}
