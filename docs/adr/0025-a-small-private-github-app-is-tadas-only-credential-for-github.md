@@ -72,6 +72,7 @@ So without *Restrict updates*, nothing would have stopped the merge after an app
 - **Whoever steals the key can still do this until it is revoked:** push branches other than `main`, open, edit and close pull requests, and read the code. CI runs for such a branch, so [T11](../threat-model.md#t11-agent-code-runs-in-github-ci) must hold.
 - A person has to make the app, because GitHub has no API for that. It takes about ten minutes.
 - Phase 3 adds the webhooks to the same app, and nothing is thrown away.
+- *Note 2026-12-22, TASK-12.16:* the check of the protected paths on the pilot reads the rulesets with a fine-grained token of the owner. It can only read (*Administration* and *Contents*), and only the products. No service of tada has it, and it cannot open, push or merge anything. Without a login, GitHub hides who has an exception. It expires at a date that the owner chooses; then the check fails and an alert says so.
 - GitHub's limits count for each installation. One look a minute with a few requests is far below them.
 - A free account can have rulesets only on public repositories. market-radar and tada are public; a private product needs GitHub Pro.
 - market-radar is public, so **a promotion publishes the change.** `tada review` says before the approval that whoever can read the repository will see it.

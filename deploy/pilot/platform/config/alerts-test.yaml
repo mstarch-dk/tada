@@ -51,3 +51,25 @@ tests:
       - eval_time: 3h
         alertname: SandboxServerOpen
         exp_alerts: [{exp_labels: {server: sandbox}, exp_annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over?"}}]
+  - interval: 1m
+    input_series:
+      - {series: 'tada_protection_differs{server="platform",host="github",repository="mstarch-dk/market-radar",what="the ruleset \"main\" is missing"}', values: "_x10 1x10"}
+      - {series: 'tada_ruleset_changed_seconds{server="platform",repository="mstarch-dk/market-radar",ruleset="main"}', values: "0x1600"}
+      - {series: 'tada_protection_checked_seconds{server="platform"}', values: "0+60x60 _x200"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ProtectionDiffers, exp_alerts: []}
+      - eval_time: 15m
+        alertname: ProtectionDiffers
+        exp_alerts:
+          - exp_labels: {server: platform, host: github, repository: mstarch-dk/market-radar, what: 'the ruleset "main" is missing'}
+            exp_annotations: {summary: 'github mstarch-dk/market-radar: the ruleset "main" is missing. docs/runbooks/protected-paths.md'}
+      - eval_time: 1h
+        alertname: RulesetChanged
+        exp_alerts:
+          - exp_labels: {server: platform, repository: mstarch-dk/market-radar, ruleset: main}
+            exp_annotations: {summary: 'Somebody changed the ruleset "main" of mstarch-dk/market-radar 1h 0m 0s ago. docs/runbooks/protected-paths.md'}
+      - {eval_time: 25h, alertname: RulesetChanged, exp_alerts: []}
+      - {eval_time: 1h, alertname: ProtectionUnknown, exp_alerts: []}
+      - eval_time: 2h
+        alertname: ProtectionUnknown
+        exp_alerts: [{exp_annotations: {summary: "Nobody knows whether the rules of the git hosts are those of the list. docs/runbooks/protected-paths.md"}}]

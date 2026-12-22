@@ -134,7 +134,7 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 - Cleaning up old branches means removing the rule of the run and, for a moment, the rule `**`. Do it while no run is active in the repository.
 - `refs/` outside branches and tags have no protection in Forgejo. Nothing may read them, and Forgejo Actions stays off in staging, since it would run the CI file of a branch.
 - History can contain a protected change that was reverted (property 4). Promotion copies a tree, not the history.
-- Rules can drift from the list. A regular check that compares the hosts with the list belongs to phase 1: `protection check`, built in TASK-12.16 and not yet on a timer. Locally, `make dev-seed-check` does it.
+- Rules can drift from the list. A regular check that compares the hosts with the list belongs to phase 1: `protection check`, built in TASK-12.16. On the pilot, a timer runs it every 15 minutes and an alert mails each difference ([runbook](../runbooks/protected-paths.md)). Locally, `make dev-seed-check` does it.
 - On tada itself, agents can do little: most of `dev/`, `deploy/` and `docs/` is closed to them.
 - `docs/architecture/promotion.md` has a section on who may write where.
 

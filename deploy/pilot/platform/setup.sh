@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Set up the platform server: firewall, VPN, Docker, and the timers for backup
-# and metrics. Can be repeated. `deploy/pilot/pilot setup` runs it. Needs
+# Set up the platform server: firewall, VPN, Docker, and the timers for backup,
+# metrics and the check of the protected paths. Can be repeated. `deploy/pilot/pilot setup` runs it. Needs
 # /etc/tada/pilot.env and /etc/tada/vpn-peers.conf.
 #
 # Three private keys are made here and never leave this server: of the VPN, for
@@ -64,7 +64,7 @@ if has_changed /etc/systemd/journald.conf.d/tada.conf; then
   systemctl restart systemd-journald
 fi
 
-for script in secrets start backup restore audit; do
+for script in secrets start backup restore audit protection; do
   ln -sf "/opt/tada/deploy/pilot/platform/$script.sh" "/usr/local/sbin/tada-$script"
 done
 
@@ -123,6 +123,26 @@ OnUnitActiveSec=2min
 WantedBy=timers.target
 EOF
 
+put /etc/systemd/system/tada-protection.service <<'EOF'
+[Unit]
+Description=Whether the rules on Forgejo and GitHub are those of the list of protected paths
+Wants=network-online.target
+After=network-online.target docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tada-protection
+TimeoutStartSec=10min
+EOF
+put /etc/systemd/system/tada-protection.timer <<'EOF'
+[Unit]
+Description=Whether the rules on Forgejo and GitHub are those of the list, every 15 minutes
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+[Install]
+WantedBy=timers.target
+EOF
+
 # The journal of the sandbox server becomes part of this one. This server
 # fetches it, because the sandbox server opens no connection to the platform.
 put /etc/systemd/system/tada-sandbox-journal.service <<EOF
@@ -145,7 +165,7 @@ systemctl enable --quiet --now wg-quick@wg0.service
 if has_changed /etc/wireguard/wg0.conf; then wg syncconf wg0 <(wg-quick strip wg0); fi
 systemctl enable --quiet tada-secrets.service
 finish
-systemctl enable --quiet --now tada-backup.timer tada-audit.timer
+systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer
 systemctl enable --quiet tada-sandbox-journal.service
 [[ ! -s /etc/tada/ssh/known_hosts ]] || systemctl start tada-sandbox-journal.service
 if [[ -s /etc/tada/images.env && -s /etc/tada/secrets.sops.yaml ]]; then tada-start; fi

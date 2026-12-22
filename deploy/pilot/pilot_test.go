@@ -56,6 +56,7 @@ var onlyHere = []string{
 	"api dex", "dex postgres",
 	"migrations postgres", "temporal-schema postgres",
 	"prometheus alertmanager", "grafana prometheus", "grafana loki", "alloy loki",
+	"protection forgejo", // a timer on the pilot runs it
 }
 
 // notHere are connections of the charts that the pilot does not need.

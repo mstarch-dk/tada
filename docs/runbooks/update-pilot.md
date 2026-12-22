@@ -34,6 +34,7 @@ deploy/pilot/pilot secrets
 | Since | New secret |
 | --- | --- |
 | 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
+| 2026-12-22 | `protection/github_token` and `protection/forgejo_token`, for the check of the protected paths: [change-pilot-secrets.md](change-pilot-secrets.md#the-tokens-of-the-check). `deploy` does not stop without them; the check fails and `ProtectionUnknown` fires. `pilot forgejo-tokens` makes the second one, and new tokens for the other two |
 
 ## 1. Open the sandbox server
 

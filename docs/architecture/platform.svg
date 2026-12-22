@@ -184,10 +184,11 @@
   <g class="box" transform="translate(524 680)">
     <rect class="plain" width="196" height="122" rx="10"/>
     <use href="#copy" x="10" y="9" width="22" height="22"/>
-    <text class="name" x="36" y="25">Backup</text>
-    <text class="tech" x="12" y="46">restic, every night</text>
-    <text class="small" x="12" y="64">databases, git, objects;</text>
-    <text class="small" x="12" y="80">encrypted on the server</text>
+    <text class="name" x="36" y="25">Backup and checks</text>
+    <text class="tech" x="12" y="46">systemd timers</text>
+    <text class="small" x="12" y="64">nightly backup, encrypted;</text>
+    <text class="small" x="12" y="80">rules of the git hosts</text>
+    <text class="small" x="12" y="96">checked every 15 minutes</text>
   </g>
   <g class="box planned" data-service="mcp-gateway" transform="translate(736 680)">
     <rect class="service" width="196" height="122" rx="10"/>
