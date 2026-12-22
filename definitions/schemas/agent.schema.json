@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/schemas/agent.schema.json",
+  "title": "Agent",
+  "description": "Who does a step: with which program, model, rights and limits.",
+  "type": "object",
+  "required": ["language", "kind", "name", "description", "role", "executor", "model", "prompt", "inputs", "outputs", "repository", "tools", "sandbox", "budget", "independence", "trifecta"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {"$ref": "common.schema.json#/$defs/language"},
+    "kind": {"const": "agent"},
+    "name": {"$ref": "common.schema.json#/$defs/name"},
+    "description": {"$ref": "common.schema.json#/$defs/description"},
+    "role": {
+      "description": "A starter role of plan v3. The table in docs/threat-model.md limits what each may do.",
+      "enum": ["requirements-analyst", "planner", "reproducer", "implementer", "test-writer", "reviewer", "bug-triager", "retrospective"]
+    },
+    "executor": {
+      "description": "The program that runs the agent (ADR-0003).",
+      "enum": ["openhands"]
+    },
+    "model": {
+      "description": "Either chosen_at_start, or primary and perhaps fallback. The data level of the repository applies in both cases (ADR-0004).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chosen_at_start": {
+          "description": "The person who starts the run names the model.",
+          "const": true
+        },
+        "primary": {"$ref": "#/$defs/model"},
+        "fallback": {
+          "description": "Used when the primary model cannot be. The same rules of independence apply to it.",
+          "$ref": "#/$defs/model"
+        }
+      },
+      "if": {"required": ["chosen_at_start"]},
+      "then": {"properties": {"chosen_at_start": true}, "additionalProperties": false},
+      "else": {"required": ["primary"]}
+    },
+    "prompt": {
+      "description": "Name of a prompt definition.",
+      "$ref": "common.schema.json#/$defs/name"
+    },
+    "inputs": {"$ref": "common.schema.json#/$defs/inputs"},
+    "outputs": {
+      "description": "What a step of this agent leaves. With questions, it may end with these instead of the others.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["plan", "reproduction-test", "diff", "review-findings", "questions"]}
+    },
+    "repository": {
+      "description": "Rights on the repository of the run, and never on another one. The agent does not push: tada commits its patch.",
+      "enum": ["none", "read", "write_tests", "write"]
+    },
+    "tools": {
+      "description": "Every tool that the agent may use through the MCP gateway, as server/tool. What the program does inside its own sandbox is not listed.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$"}
+    },
+    "sandbox": {
+      "type": "object",
+      "required": ["profile", "egress"],
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "description": "repository: image, resources and services of the repository in definitions/environments.",
+          "enum": ["repository"]
+        },
+        "egress": {
+          "description": "What the sandbox reaches besides model-gateway, the MCP gateway and Forgejo.",
+          "type": "object",
+          "required": ["packages", "addresses"],
+          "additionalProperties": false,
+          "properties": {
+            "packages": {"description": "The package mirror (ADR-0021).", "type": "boolean"},
+            "addresses": {
+              "description": "Extra addresses as host:port. No starter role may have one.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^[a-z0-9.-]+:[0-9]{1,5}$"}
+            }
+          }
+        }
+      }
+    },
+    "budget": {
+      "description": "Limits of one step of this agent. The limits of the installation (ADR-0026) hold too, and the lower one counts.",
+      "type": "object",
+      "required": ["cost_eur", "model_calls", "minutes", "quiet_minutes"],
+      "additionalProperties": false,
+      "properties": {
+        "cost_eur": {"$ref": "common.schema.json#/$defs/cost_eur"},
+        "model_calls": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "minutes": {"type": "integer", "minimum": 1, "maximum": 360},
+        "quiet_minutes": {"description": "Time without an event of the agent.", "type": "integer", "minimum": 1, "maximum": 360}
+      }
+    },
+    "independence": {
+      "type": "object",
+      "required": ["other_model_family_than"],
+      "additionalProperties": false,
+      "properties": {
+        "other_model_family_than": {
+          "description": "Roles in the same pipeline that must use models of another family. Both sides must then name their models.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/properties/role"}
+        }
+      }
+    },
+    "trifecta": {"$ref": "common.schema.json#/$defs/trifecta"}
+  },
+  "$defs": {
+    "model": {
+      "description": "The name at model-gateway.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-zA-Z0-9._/-]{0,99}$"
+    }
+  }
+}

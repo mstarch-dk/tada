@@ -1,6 +1,8 @@
 # definitions/
 
-JSON/YAML schemas and example agent, pipeline, gate and tool definitions. These seed the `platform-config` repository and are used by tests and `dev/seed/`.
+What tada (Think, Architect, Develop, Assure) may do, and how it is judged. These files will seed the `platform-config` repository.
+
+`agents/`, `pipelines/`, `gates/` and `prompts/` are definitions in the language of [ADR-0030](../docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md), and `schemas/` describes each field. [internal/definition](../internal/definition/README.md) checks them in `make test`. The first pipeline is the bug-fix flow of phase 1. Nothing runs it yet: the flow is still fixed code in [internal/bugfix](../internal/bugfix/README.md).
 
 `environments/` says for each repository which toolchain, commands, services and date it needs; see [internal/environment](../internal/environment/README.md#add-a-repository).
 

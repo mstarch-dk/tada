@@ -1,0 +1,57 @@
+language: 1
+kind: pipeline
+name: bugfix
+description: A pipeline with all seven kinds of steps.
+task_types: [bug_fix]
+budget: {cost_eur: 2, minutes: 240}
+trifecta:
+  private_data: true
+  untrusted_content: true
+  outbound_channel: false
+steps:
+  - id: reproduce
+    kind: agent
+    agent: reproducer
+  - id: ask
+    kind: await_input
+    timeout_hours: 72
+    max_rounds: 2
+  - id: plan
+    kind: agent
+    agent: planner
+  - id: fix
+    kind: loop_until
+    max_rounds: 3
+    steps:
+      - id: implement
+        kind: agent
+        agent: implementer
+      - id: gates
+        kind: gate
+        stages: [[secrets], [tests]]
+      - id: review
+        kind: agent
+        agent: reviewer
+      - id: verdict
+        kind: gate
+        stages: [[review]]
+  - id: approve
+    kind: human_approval
+    shows: [diff, gate-results, review-findings]
+  - id: promote
+    kind: promote
+  - id: follow-up
+    kind: pr_followup
+    max_rounds: 2
+    steps:
+      - id: answer
+        kind: agent
+        agent: implementer
+      - id: gates-again
+        kind: gate
+        stages: [[secrets, tests]]
+      - id: approve-again
+        kind: human_approval
+        shows: [pr-feedback, diff]
+      - id: promote-again
+        kind: promote

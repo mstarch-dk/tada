@@ -1,0 +1,6 @@
+language: 1
+kind: prompt
+name: reviewer
+description: A prompt for the unit tests.
+sections:
+  - text: "Find what is wrong with this change. {{diff}} {{gate-results}}"

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: changed_files
+description: No protected path, no refused type of work, nothing that replaces an installed dependency, and not too large. Nothing is executed.
+check: changed_files
+inputs: {diff: required}

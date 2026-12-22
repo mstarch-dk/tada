@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/schemas/pipeline.schema.json",
+  "title": "Pipeline",
+  "description": "The steps of a run, one after the other. A step that cannot go on gives the run to a person.",
+  "type": "object",
+  "required": ["language", "kind", "name", "description", "task_types", "budget", "trifecta", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {"$ref": "common.schema.json#/$defs/language"},
+    "kind": {"const": "pipeline"},
+    "name": {"$ref": "common.schema.json#/$defs/name"},
+    "description": {"$ref": "common.schema.json#/$defs/description"},
+    "task_types": {
+      "description": "Types of work items that this pipeline does. A type is supported only when ADR-0006 allows it.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["bug_fix"]}
+    },
+    "budget": {
+      "description": "Limits of the whole run. The limits of the installation (ADR-0026) hold too, and the lower one counts.",
+      "type": "object",
+      "required": ["cost_eur", "minutes"],
+      "additionalProperties": false,
+      "properties": {
+        "cost_eur": {"$ref": "common.schema.json#/$defs/cost_eur"},
+        "minutes": {"description": "Without the time in which the run waits for a person.", "type": "integer", "minimum": 1, "maximum": 1440}
+      }
+    },
+    "trifecta": {
+      "description": "All agents of the pipeline together.",
+      "$ref": "common.schema.json#/$defs/trifecta"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/step"}
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "description": "Unique in the pipeline.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+        },
+        "kind": {"enum": ["agent", "loop_until", "gate", "human_approval", "await_input", "promote", "pr_followup"]}
+      },
+      "allOf": [
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "agent"}}}, "then": {"$ref": "#/$defs/agent"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "loop_until"}}}, "then": {"$ref": "#/$defs/loop_until"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "gate"}}}, "then": {"$ref": "#/$defs/gate"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "human_approval"}}}, "then": {"$ref": "#/$defs/human_approval"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "await_input"}}}, "then": {"$ref": "#/$defs/await_input"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "promote"}}}, "then": {"$ref": "#/$defs/promote"}},
+        {"if": {"required": ["kind"], "properties": {"kind": {"const": "pr_followup"}}}, "then": {"$ref": "#/$defs/pr_followup"}}
+      ]
+    },
+    "agent": {
+      "description": "An agent works in a new sandbox. tada stores its outputs, and commits a diff to the branch of the run.",
+      "required": ["agent"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "agent": {"description": "Name of an agent definition.", "$ref": "common.schema.json#/$defs/name"}
+      }
+    },
+    "loop_until": {
+      "description": "Repeats its steps until every gate in it has passed. A gate that fails ends the round, and the next one starts with its results. After the last round a person takes over.",
+      "required": ["max_rounds", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "max_rounds": {"$ref": "#/$defs/max_rounds"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step",
+            "properties": {"kind": {"enum": ["agent", "gate", "await_input"]}}
+          }
+        }
+      }
+    },
+    "gate": {
+      "description": "Runs gates for one tree. Outside a loop_until, a gate that fails gives the run to a person.",
+      "required": ["stages"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "stages": {
+          "description": "Names of gate definitions. All gates of a stage run; the next stage begins only if they passed.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"$ref": "common.schema.json#/$defs/name"}
+          }
+        }
+      }
+    },
+    "human_approval": {
+      "description": "Puts the tree that passed the gates in staging, and waits for a person to approve exactly this tree. A rejection ends the run and goes to a person.",
+      "required": ["shows"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "shows": {
+          "description": "The artifacts that the person sees.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "common.schema.json#/$defs/artifact"}
+        }
+      }
+    },
+    "await_input": {
+      "description": "Follows an agent that may ask. If it asked, the run gives up its sandbox and shows the questions in tada, and only there. The agent then works again with the answers. Without questions, the run goes on at once.",
+      "required": ["timeout_hours", "max_rounds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "timeout_hours": {"description": "After this time without an answer, the work item is declined.", "type": "integer", "minimum": 1, "maximum": 720},
+        "max_rounds": {"$ref": "#/$defs/max_rounds"}
+      }
+    },
+    "promote": {
+      "description": "Opens the pull request on the product with the approved tree, and with no text of an agent.",
+      "additionalProperties": false,
+      "properties": {"id": true, "kind": true}
+    },
+    "pr_followup": {
+      "description": "Follows the pull request until it is merged or closed. A failed check or a comment of a maintainer starts its steps, with the artifact pr-feedback. After the last round a person takes over.",
+      "required": ["max_rounds", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "kind": true,
+        "max_rounds": {"$ref": "#/$defs/max_rounds"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step",
+            "properties": {"kind": {"enum": ["agent", "loop_until", "gate", "human_approval", "promote"]}}
+          }
+        }
+      }
+    },
+    "max_rounds": {
+      "description": "The first round included.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    }
+  }
+}

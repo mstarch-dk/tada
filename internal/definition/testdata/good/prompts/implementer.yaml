@@ -1,0 +1,12 @@
+language: 1
+kind: prompt
+name: implementer
+description: A prompt for the unit tests.
+sections:
+  - text: "Fix this bug. {{work-item}} {{plan}}"
+  - when: gate-results
+    text: "The gates found this. {{gate-results}}"
+  - when: review-findings
+    text: "The review found this. {{review-findings}}"
+  - when: pr-feedback
+    text: "The pull request got this. {{pr-feedback}}"
