@@ -60,7 +60,8 @@ WHERE r.id = @id AND r.withdrawn_at IS NULL
 
 -- name: GiveToPerson :exec
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
-FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress';
+FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress'
+  AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada');
 
 -- name: ListRepositories :many
 -- Those on a git host. An evaluation has some without a slash (evals.sql).

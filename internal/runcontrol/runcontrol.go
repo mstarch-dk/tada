@@ -138,6 +138,11 @@ func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason 
 			}
 			params.RepositoryID = repository
 		}
+		if by.Person != uuid.Nil { // for the history of the work items
+			if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(by.Person)}); err != nil {
+				return err
+			}
+		}
 		ids, err := q.StopRuns(ctx, params)
 		if err != nil {
 			return err

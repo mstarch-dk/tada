@@ -147,7 +147,7 @@ func TestSelection(t *testing.T) {
 		{changes{files: []string{makefile}, targets: []string{"backlog-map"}}, nil},
 		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
 		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
-			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "overview-test", "artifacts-test", "dev-e2e", "protected paths on compose",
+			"gateway-test", "auth-test", "runcontrol-test", "backlog-test", "audit-test", "recorded-data-test", "overview-test", "artifacts-test", "dev-e2e", "protected paths on compose",
 			"staging-test", "promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test", "kill-test?",
 		}},
 		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
