@@ -2,7 +2,7 @@
 
 For tada (Think, Architect, Develop, Assure): how the owner gives `integrations` its credential for GitHub ([ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)), and takes it away again. Only a person can do this, because GitHub has no API for it.
 
-Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test passed. Step 5, changing the key and revoking it have not been tried yet.
+Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test passed. `make pilot-test` rehearses step 5 on the pilot and changing the key, with a stand-in that checks the signatures. With the real GitHub, neither has been tried yet, and nor has revoking.
 
 ## 1. A test repository
 
@@ -82,13 +82,49 @@ It stops if a rule is missing. It opens a pull request that changes no file and 
 
 Then set `integrations.enabled` to `true`. The client ID and the number are not secret; the key is.
 
+**On the pilot,** the client ID and the number go into `pilot.env` in your private directory, and the key into `secrets.sops.yaml`. **Give the pilot a key of its own:** *Private keys → Generate a private key* on the page of the app. An app can have several, and then you can delete the one on your machine without stopping the pilot, and the other way round. This brings the file into the encrypted one, and shows nothing:
+
+```bash
+source dev/bind-tools.sh && jq -Rs . <downloaded file>.pem | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml '["github_app"]["private.pem"]'
+```
+
+Then delete the downloaded file: `shred -u <downloaded file>.pem`. The encrypted file is the only copy, and GitHub makes a new key at any time. [update-pilot.md](update-pilot.md#integrations-for-the-first-time) has the deployment.
+
 ## Change the key
 
 Once a year, and when somebody who had access leaves.
 
 1. Generate a second key on the page of the app. Both work now.
 2. Put it in the Secret `github-app`. Wait 5 minutes: a cluster needs a while to bring the change to the pod. No restart is needed.
+   **On the pilot:** with the command of step 5, and `deploy/pilot/pilot secrets`. The service has the new key at once and does not restart. Then look whether GitHub takes it. It must say `GitHub answers and takes the credential`:
+
+   ```bash
+   PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-integrations-1 integrations check
+   ```
+
 3. Wait until the log of `integrations` has shown no error for an hour, which is the longest life of a token. Then delete the old key on the page of the app, and your copies of both.
+
+After you deleted the old key, run the check of step 2 once more. If you deleted the wrong one, it says `status 401`; make another key.
+
+## When `GitHubUnusable` or `GitHubUnknown` fires
+
+On the pilot, a timer asks GitHub every 5 minutes with the key of the service. `GitHubUnusable` comes after 12 minutes without success. Until it is repaired, approved changes wait; nothing is lost. The reason is in the journal:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform journalctl --unit tada-github --since -30min --no-pager
+```
+
+| It says | Then |
+| --- | --- |
+| `status 401` | GitHub does not know the key: it was deleted, or `GITHUB_APP_ID` in `pilot.env` is wrong. Or the clock of the server is wrong |
+| `status 404` at `/app/installations/` | `GITHUB_APP_INSTALLATION` in `pilot.env` is wrong, or somebody removed the app |
+| `suspended since` | Somebody suspended the app. If it was not you, see below |
+| `status 422` or `404` for one repository | The app is not installed on it: *Configure → Only select repositories* |
+| `the key of the GitHub App cannot be read` | `github_app/private.pem` is not a whole PEM file: step 5 again |
+| `i/o timeout` or `context deadline exceeded` | GitHub is down ([githubstatus.com](https://www.githubstatus.com/)), or **it has new addresses.** The firewall lets `integrations` reach only those in [github-addresses.txt](../../deploy/pilot/platform/github-addresses.txt). Make that file again with the command in it, in a pull request. Until then, put the missing ones in `pilot.env`, such as `GITHUB_MORE_ADDRESSES=192.0.2.1,198.51.100.0/24`. Both need [`pilot setup` and the proof](update-pilot.md#3-docker-gvisor-sops) |
+| `container ... is not running` | `ServiceDown` fires too: `docker logs tada-integrations-1` says why |
+
+`GitHubUnknown` means that the check itself does not run: `systemctl list-timers tada-github.timer`.
 
 ## If the key was stolen
 
@@ -97,4 +133,4 @@ Do this at once, in this order:
 1. *Settings of your account → Applications → Installed GitHub Apps → Configure → Suspend*. All tokens stop working.
 2. Delete the key on the page of the app.
 3. Look for what was done with it: branches and pull requests on the repository that no `promotion.opened` in the audit log of tada explains.
-4. Make a new key, put it in the Secret, and end the suspension.
+4. Make a new key, put it in the Secret or, on the pilot, in `secrets.sops.yaml` (step 5, then `pilot secrets`), and end the suspension.

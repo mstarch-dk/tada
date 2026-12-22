@@ -201,6 +201,11 @@ deploy() {
   cd "$repository"
   # What runs must be in the history, so that somebody can tell what it is.
   [[ -z $(git status --porcelain) || -n ${TADA_TEST:-} ]] || { echo "commit your changes first" >&2; exit 1; }
+  # Found here, a missing one changes nothing on the servers.
+  [[ -n ${GITHUB_APP_ID:-} && -n ${GITHUB_APP_INSTALLATION:-} ]] ||
+    { echo "pilot.env has no GITHUB_APP_ID or GITHUB_APP_INSTALLATION: docs/runbooks/github-app.md" >&2; exit 1; }
+  "$SOPS" decrypt --extract '["github_app"]["private.pem"]' "$PILOT_DIR/secrets.sops.yaml" >/dev/null 2>&1 ||
+    { echo "secrets.sops.yaml has no github_app/private.pem: docs/runbooks/github-app.md" >&2; exit 1; }
   local version goose work there tada worker migrations
   version=$(git rev-parse --short=12 HEAD)
   docker build --quiet --tag "tada:$version" --file deploy/Dockerfile . >/dev/null
@@ -215,6 +220,7 @@ deploy() {
   local container
   container=$(docker create "tada:$version" api)
   docker cp --quiet "$container:/usr/local/bin/orchestrator-worker" "$work/"
+  docker cp --quiet "$container:/usr/local/bin/integrations" "$work/"
   docker rm "$container" >/dev/null
   docker build --quiet --target worker --no-cache-filter worker --tag "tada-worker:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null
   docker build --quiet --target migrations --no-cache-filter migrations --build-arg "GOOSE_VERSION=$goose" --tag "tada-migrations:$version" --file deploy/pilot/Dockerfile "$work" >/dev/null

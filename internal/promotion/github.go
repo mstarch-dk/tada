@@ -76,18 +76,7 @@ func (a *App) Token(ctx context.Context, repository string) (string, error) {
 	if known := a.tokens[repository]; time.Until(known.Expires) > 10*time.Minute {
 		return known.Token, nil
 	}
-	pem, err := a.Key()
-	if err != nil {
-		return "", err
-	}
-	key, err := jwt.ParseRSAPrivateKeyFromPEM(pem)
-	if err != nil {
-		return "", errors.New("the key of the GitHub App cannot be read") // without a part of it
-	}
-	now := time.Now()
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
-		Issuer: a.ID, IssuedAt: jwt.NewNumericDate(now.Add(-time.Minute)), ExpiresAt: jwt.NewNumericDate(now.Add(9 * time.Minute)),
-	}).SignedString(key)
+	signed, err := a.sign()
 	if err != nil {
 		return "", err
 	}
@@ -105,6 +94,66 @@ func (a *App) Token(ctx context.Context, repository string) (string, error) {
 	}
 	a.tokens[repository] = answer
 	return answer.Token, nil
+}
+
+// sign makes the short proof that the app is the owner of its key.
+func (a *App) sign() (string, error) {
+	pem, err := a.Key()
+	if err != nil {
+		return "", err
+	}
+	key, err := jwt.ParseRSAPrivateKeyFromPEM(pem)
+	if err != nil {
+		return "", errors.New("the key of the GitHub App cannot be read") // without a part of it
+	}
+	now := time.Now()
+	return jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.RegisteredClaims{
+		Issuer: a.ID, IssuedAt: jwt.NewNumericDate(now.Add(-time.Minute)), ExpiresAt: jwt.NewNumericDate(now.Add(9 * time.Minute)),
+	}).SignedString(key)
+}
+
+// Check says why the app cannot work now: GitHub does not answer, refuses the
+// key, or the installation is suspended.
+func (a *App) Check(ctx context.Context) error {
+	signed, err := a.sign()
+	if err != nil {
+		return err
+	}
+	var installation struct {
+		SuspendedAt *time.Time `json:"suspended_at"`
+	}
+	if err := call(ctx, "Bearer "+signed, http.MethodGet, a.API+"/app/installations/"+a.Installation, nil, &installation); err != nil {
+		return err
+	}
+	if installation.SuspendedAt != nil {
+		return fmt.Errorf("the installation of the app is suspended since %s", installation.SuspendedAt.Format(time.RFC3339))
+	}
+	return nil
+}
+
+// Check says why tada cannot work on this repository now: it gets no token for
+// it, or git does not answer. It changes nothing.
+func (g GitHub) Check(ctx context.Context, repository string) error {
+	remote, err := g.Remote(ctx, repository, "main")
+	if err != nil {
+		return err
+	}
+	// What git asks first. The addresses of git are not those of the API.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, remote.URL+"/info/refs?service=git-upload-pack", nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(remote.User, remote.Token)
+	req.Header.Set("User-Agent", "git/tada") // GitHub sends others to a page
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return &StatusError{resp.StatusCode, fmt.Sprintf("git at %s: status %d", remote.URL, resp.StatusCode)}
+	}
+	return nil
 }
 
 // Remote is a branch of a product, with the credential in it.

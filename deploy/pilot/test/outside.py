@@ -1,8 +1,12 @@
 """Stands in for the internet in the test: takes the heartbeat and the mail of
 Alertmanager, and writes down that they came. Below /repos/ it is GitHub for
 the check of the protected paths: it keeps rulesets and CODEOWNERS as GitHub
-does, and shows who has an exception only to a caller with a token."""
+does, and shows who has an exception only to a caller with a token. Below /app/
+it is GitHub for integrations, and takes only an app whose signature fits one of
+the public keys in /keys: a line with the modulus of each, as openssl prints it."""
+import base64
 import datetime
+import hashlib
 import http.server
 import json
 import re
@@ -20,6 +24,29 @@ RULESET = re.compile(r"^/repos/([^/]+/[^/]+)/rulesets(?:/(\d+))?$")
 CODEOWNERS = re.compile(r"^/repos/([^/]+/[^/]+)/contents/\.github/CODEOWNERS$")
 
 
+def signed(authorization):
+    """Whether one of the keys of the app made this JWT (RS256), for this app and for now."""
+    try:
+        head, body, signature = authorization.removeprefix("Bearer ").split(".")
+        decode = lambda part: base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
+        if json.loads(decode(head))["alg"] != "RS256":
+            return False
+        claims, now = json.loads(decode(body)), datetime.datetime.now().timestamp()
+        if claims["iss"] != "rehearsal-app" or not claims["iat"] <= now < claims["exp"]:
+            return False
+        digest = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(f"{head}.{body}".encode()).digest()
+        with open("/keys") as keys:
+            for line in keys:
+                modulus = int(line.strip().removeprefix("Modulus="), 16)
+                size = (modulus.bit_length() + 7) // 8
+                want = b"\0\1" + b"\xff" * (size - len(digest) - 3) + b"\0" + digest
+                if pow(int.from_bytes(decode(signature)), 65537, modulus).to_bytes(size) == want:
+                    return True
+    except (ValueError, KeyError, OSError, OverflowError):
+        pass
+    return False
+
+
 class Heartbeat(http.server.BaseHTTPRequestHandler):
     def answer(self, status, body=None):
         text = b"" if body is None else json.dumps(body).encode()
@@ -33,6 +60,10 @@ class Heartbeat(http.server.BaseHTTPRequestHandler):
         text = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         body = json.loads(text) if text else {}
         path = self.path.split("?")[0]
+        if path == "/app/installations/7":
+            if not signed(self.headers.get("Authorization", "")):
+                return self.answer(401, {"message": "A JSON web token could not be decoded"})
+            return self.answer(200, {"id": 7, "suspended_at": None})
         if self.command != "GET" and not self.headers.get("Authorization"):
             return self.answer(401, {"message": "Requires authentication"})
         if m := CODEOWNERS.match(path):

@@ -252,7 +252,7 @@ The gateway holds the provider keys and reads requests that an attacker controls
 
 Both hold credentials and act for agents, so an agent can make them use those credentials for something it may not do itself: read another repository, or make a server fetch an internal address. Some gateways serve tools without any token by default.
 
-- **Mitigation:** Every call has a run token, and the service takes the repository and the run from that token, not from the arguments. Each MCP server runs in its own container with its own key and its own egress rules. The GitHub App key stays in `integrations`, which asks GitHub for tokens limited to one repository and the needed permissions. The app has no `administration`, `workflows` or `secrets` permission; without `workflows`, GitHub refuses a push that changes a workflow file.
+- **Mitigation:** Every call has a run token, and the service takes the repository and the run from that token, not from the arguments. Each MCP server runs in its own container with its own key and its own egress rules. The GitHub App key stays in `integrations`, which asks GitHub for tokens limited to one repository and the needed permissions. The app has no `administration`, `workflows` or `secrets` permission; without `workflows`, GitHub refuses a push that changes a workflow file. On the pilot, only the container of `integrations` mounts the key, its firewall opens only the addresses of GitHub and DNS, and nothing connects to it (TASK-12.20 [Integrations on the pilot]).
 - **Test:** Call without a token, with the token of another run, and with another repository in the arguments: all refused and recorded. Push a change to `.github/workflows/` with the app's token: GitHub refuses.
 
 ### Data leaving the platform
