@@ -1,0 +1,8 @@
+[
+  [
+    {"type": "text", "text": "I make the new version and run its tests."},
+    {"type": "tool_use", "name": "terminal", "input": {"command": "git apply /workspace/change.patch && git diff --stat && /workspace/run go vet ./..."}}
+  ],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "cat > /workspace/review-findings.json <<'END'\n{\"summary\": \"The change gives a wrong result in one case.\", \"findings\": [{\"severity\": \"high\", \"blocks\": true, \"title\": \"Wrong in one case\", \"explanation\": \"This text is from a script and not from a model.\", \"file\": \"/workspace/repo/AGENTS.md\", \"line\": 1}], \"not_checked\": []}\nEND"}}],
+  "I wrote one finding."
+]

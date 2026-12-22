@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,7 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/environment"
+	"tada/internal/gates"
 	"tada/internal/gen/db"
+	"tada/internal/modelgateway"
 )
 
 // Postgres is the Store. Its role is tada_migrator, because the services of tada
@@ -145,6 +149,75 @@ func (p Postgres) End(ctx context.Context, evaluation uuid.UUID, report *Report)
 		params.Status, params.Report = "succeeded", data
 	}
 	return db.New(p.Pool).EndEvalRun(ctx, params)
+}
+
+// About is AgentReview.About.
+func (p Postgres) About(ctx context.Context, run uuid.UUID) (string, error) {
+	row, err := db.New(p.Pool).GetRun(ctx, pgUUID(run))
+	return row.DataLevel, err
+}
+
+// Broken is AgentReview.Broken. A call that was refused because of a limit is
+// not broken: the reviewer used too much.
+func (p Postgres) Broken(ctx context.Context, step uuid.UUID) (string, error) {
+	row, err := db.New(p.Pool).GetLastModelCall(ctx, pgUUID(step))
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return "it was never asked", nil
+	case err != nil:
+		return "", err
+	case row.Status == "succeeded" || row.StopReason.String == modelgateway.StopBudget || row.StopReason.String == modelgateway.StopSteps:
+		return "", nil
+	}
+	return "the last call has the status " + row.Status, nil
+}
+
+// GateReports returns what the gates said in an earlier evaluation of the same
+// cases, by the commit of the patch, so that heavy tests run once. Use it as
+// AgentReview.Gates.
+func (p Postgres) GateReports(store gates.Store, evaluation uuid.UUID, suite Suite) func(context.Context, Question, Work) (gates.Report, error) {
+	load := sync.OnceValues(func() (map[string]gates.Report, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		reports := map[string]gates.Report{}
+		for _, c := range suite.Cases {
+			// Only one of the repeats has them.
+			for repeat := 1; ; repeat++ {
+				run, err := p.Recorded(ctx, evaluation, c.Name, repeat)
+				if err != nil {
+					return nil, fmt.Errorf("no results of the gates: %w", err)
+				}
+				step, err := db.New(p.Pool).FindStep(ctx, db.FindStepParams{RunID: pgUUID(run), Name: stepGates, Attempt: 1})
+				if errors.Is(err, pgx.ErrNoRows) {
+					continue
+				}
+				if err != nil {
+					return nil, err
+				}
+				report, err := store.Begin(ctx, step.ID.Bytes)
+				if err != nil {
+					return nil, err
+				}
+				if report == nil {
+					return nil, errors.New("the gates of the earlier evaluation still run")
+				}
+				reports[report.Commit] = *report
+				break
+			}
+		}
+		return reports, nil
+	})
+	return func(_ context.Context, q Question, _ Work) (gates.Report, error) {
+		reports, err := load()
+		if err != nil {
+			return gates.Report{}, err
+		}
+		report, ok := reports[q.Commit]
+		if !ok || report.Base != q.Base || report.Environment != q.Snapshot.SHA256() {
+			return gates.Report{}, errors.New("the earlier evaluation judged another patch, or in another environment")
+		}
+		return report, nil
+	}
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

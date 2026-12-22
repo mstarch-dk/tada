@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"tada/internal/untrusted"
 )
 
 // stdout and stderr are where every command writes. Nothing reaches the
@@ -52,23 +54,10 @@ func safe(p []byte) string {
 // revealed shows the characters that a person would not see, or that would
 // control the terminal. An approver must know that they are there. Every text
 // from an agent, a repository or a person goes through it.
-func revealed(text string) string {
-	var b strings.Builder
-	for _, c := range text {
-		if c != '\n' && c != '\t' && (!unicode.IsGraphic(c) || c == '\u2800' || c != ' ' && unicode.Is(unicode.Zs, c) ||
-			unicode.In(c, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)) {
-			fmt.Fprintf(&b, "<U+%04X>", c)
-			continue
-		}
-		b.WriteRune(c)
-	}
-	return b.String()
-}
+func revealed(text string) string { return untrusted.Reveal(text) }
 
 // oneLine is revealed, on one line: for a name or a reason in a list.
-func oneLine(text string) string {
-	return strings.NewReplacer("\n", "<U+000A>", "\t", "<U+0009>").Replace(revealed(text))
-}
+func oneLine(text string) string { return untrusted.Line(text) }
 
 // name keeps the name of a file on one line.
 func name(path string) string { return oneLine(path) }

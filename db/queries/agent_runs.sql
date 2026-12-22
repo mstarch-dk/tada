@@ -33,7 +33,7 @@ INSERT INTO agent_events (step_id, number, type, occurred_at, data) VALUES ($1, 
 SELECT reason FROM agent_runs WHERE step_id = $1 FOR UPDATE;
 
 -- name: EndAgentRun :exec
-UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, ended_at = now()
+UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, ended_at = now()
 WHERE step_id = $1 AND reason IS NULL;
 
 -- name: EndStep :exec

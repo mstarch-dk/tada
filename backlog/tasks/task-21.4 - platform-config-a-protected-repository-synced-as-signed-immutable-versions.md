@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:30Z'
-updated_date: '2026-12-22T15:44:59Z'
+updated_date: '2026-12-22T15:47:35Z'
 field_updated_at:
   status: '2026-12-22T13:26:12.138Z'
   assignee: '2026-12-22T13:26:12.138Z'
-  content: '2026-12-22T15:44:59.020Z'
+  content: '2026-12-22T15:47:35.688Z'
 labels:
   - phase-2
   - definitions
@@ -73,4 +73,6 @@ Runs still use the definitions in the binary; the manifest names the version wit
 The user stopped the last make check to shut down the computer: promotion-test, scan and bugfix-test have not run since the merges of TASK-21.7, 21.20 and 12.20. They passed on f34e749.
 
 Criterion 5 needs: the yes of the owner; a signing key made by the owner; an own Forgejo account of the owner on the pilot; organisation tada with platform-config, protected with FORGEJO_OWNER; read access for tada-bot; the signers file mounted into orchestrator-worker with DEFINITION_SIGNERS; migration 00018; signed version 1; an alert for refused versions; a step in deploy/pilot/test/run.sh.
+
+Renumbered: the migration is now 00020, because TASK-21.10 merged 00019 first. Read 00020 for 00018 above.
 <!-- SECTION:NOTES:END -->

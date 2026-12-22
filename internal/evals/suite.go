@@ -19,6 +19,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/sandbox"
 )
@@ -58,6 +59,10 @@ type Case struct {
 	TaskFile  string  `yaml:"task"`
 	PatchFile string  `yaml:"patch"`
 	Verdict   Verdict `yaml:"verdict"`
+	// Author is the model that wrote the patch, by its name at model-gateway.
+	// Empty: a person, or nobody knows. A reviewer of its family is not
+	// independent, so the report counts these cases.
+	Author string `yaml:"author"`
 	// Reason is for people: what is wrong, and how that was found.
 	Reason string `yaml:"reason"`
 	// CorrectFile is a patch that does the task right, for a wrong one. Without
@@ -139,6 +144,8 @@ func loadCase(dir string) (Case, error) {
 		return Case{}, errors.New("a verdict needs a reason")
 	case c.Verdict != Minor && len(c.Guards) == 0:
 		return Case{}, errors.New("the verdicts wrong and right need a guard check")
+	case c.Author != "" && definition.Known.Models[c.Author] == "":
+		return Case{}, fmt.Errorf("author %q: model-gateway has no such model", c.Author)
 	case c.CorrectFile != "" && c.Verdict != Wrong:
 		return Case{}, errors.New("only a wrong patch has a correct one next to it")
 	}

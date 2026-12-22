@@ -256,15 +256,17 @@ func TestReadAnswer(t *testing.T) {
 func TestScripts(t *testing.T) {
 	suite, err := Load(publicSuite)
 	require.NoError(t, err)
-	data, err := os.ReadFile(publicSuite + "/scripts.yaml")
-	require.NoError(t, err)
-	var scripts map[string][]string
-	require.NoError(t, yaml.Unmarshal(data, &scripts))
-	require.Len(t, scripts, len(suite.Cases))
-	for _, c := range suite.Cases {
-		require.NotEmpty(t, scripts[c.Name], c.Name)
-		for _, script := range scripts[c.Name] {
-			require.FileExists(t, "../../dev/fakes/model/"+script+".json")
+	for _, file := range []string{"/scripts.yaml", "/agent-scripts.yaml"} {
+		data, err := os.ReadFile(publicSuite + file)
+		require.NoError(t, err)
+		var scripts map[string][]string
+		require.NoError(t, yaml.Unmarshal(data, &scripts))
+		require.Len(t, scripts, len(suite.Cases))
+		for _, c := range suite.Cases {
+			require.NotEmpty(t, scripts[c.Name], c.Name)
+			for _, script := range scripts[c.Name] {
+				require.FileExists(t, "../../dev/fakes/model/"+script+".json")
+			}
 		}
 	}
 }
