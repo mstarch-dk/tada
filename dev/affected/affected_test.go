@@ -139,12 +139,16 @@ func TestSelection(t *testing.T) {
 		{files("deploy/Dockerfile", "dev/e2e/run.sh"), []string{"dev-e2e", "kind-e2e", "pilot-test?"}},
 		// Pinned files are required in broad too.
 		{files("db/migrations/00004_database_roles.sql"), []string{"migrations-test", "audit-test", "dev-e2e", "kind-e2e"}},
+		// The kill test is run by hand: no change requires it, also not of its target.
+		{files("internal/bugfix/activities.go"), []string{"dev-e2e", "bugfix-test", "kill-test?"}},
+		{files("cmd/orchestrator-worker/flow_test.go"), []string{"bugfix-test", "kill-test?"}},
+		{changes{files: []string{makefile}, targets: []string{"kill-test"}}, []string{"kill-test?"}},
 		// The Makefile counts by target.
 		{changes{files: []string{makefile}, targets: []string{"backlog-map"}}, nil},
 		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
 		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
 			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "overview-test", "artifacts-test", "dev-e2e", "protected paths on compose",
-			"staging-test", "promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test",
+			"staging-test", "promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test", "kill-test?",
 		}},
 		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
 		// kind-e2e calls dev/kind/snapshots.sh itself, not the target.
@@ -152,6 +156,14 @@ func TestSelection(t *testing.T) {
 		{changes{files: []string{makefile}, targets: []string{makeVariables}}, []string{"dev-e2e?", "kind-e2e?"}},
 	} {
 		require.Equal(t, test.want, selected(s, test.changed), test.changed)
+	}
+}
+
+func TestByHandIsNeverRequired(t *testing.T) {
+	s := selector{checks: checks}
+	for _, file := range append([]string{"go.mod", "something/new.conf"}, pinned...) {
+		c := check{name: "a", byHand: true, paths: []string{file}, broad: pinned, e2e: true}
+		require.Equal(t, recommended, s.reason(c, files(file)).level, file)
 	}
 }
 

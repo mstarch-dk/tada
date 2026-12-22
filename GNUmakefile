@@ -8,7 +8,7 @@ TIMED := check e2e-full \
 	test generate-check lint helm-lint supply-chain-due secrets diagrams-check \
 	web-test gateway-test auth-test runcontrol-test migrations-test audit-test recorded-data-test overview-test \
 	artifacts-test fixtures-check dev-e2e kind-e2e staging-test promotion-test definitions-test protection-test mirror-test scan \
-	credentials-test sandbox-test kind-sandbox-test kind-gvisor-test agentrun-test bugfix-test gates-test \
+	credentials-test sandbox-test kind-sandbox-test kind-gvisor-test agentrun-test bugfix-test kill-test gates-test \
 	pilot-test environment-test baseline-test scan-test kind-test kind-policies release-check
 
 MEASURED := $(if $(CI),,$(filter $(TIMED),$(MAKECMDGOALS)))

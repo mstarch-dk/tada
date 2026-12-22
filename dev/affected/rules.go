@@ -37,6 +37,8 @@ type check struct {
 	also string
 	// e2e: runs also for a file that no rule knows.
 	e2e bool
+	// byHand: never required, only recommended, whatever changed.
+	byHand bool
 }
 
 // The order is that of running: the quickest first.
@@ -216,10 +218,7 @@ var checks = []check{
 	},
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
-		paths: []string{
-			"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
-			"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
-		},
+		paths: bugfixFlow,
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},
@@ -249,6 +248,18 @@ var checks = []check{
 		},
 		broad: []string{"deploy/package-mirror/"},
 	},
+	{
+		// The owner decided on 2026-12-22 that this is too slow for each branch,
+		// and accepts that a broken recovery can reach main: TASK-24.
+		name: "kill-test", run: []string{"kill-test"}, byHand: true,
+		paths: bugfixFlow,
+	},
+}
+
+// bugfixFlow are the worker and the bug-fix flow.
+var bugfixFlow = []string{
+	"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+	"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
 }
 
 // services are the programs in the image of the services, which the local

@@ -19,7 +19,10 @@ COPY deploy/package-mirror deploy/package-mirror
 COPY images images
 # Empty for a release. dev/kind/app.sh sets devauth, the development login.
 ARG TAGS=""
-RUN CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/audit-copier ./cmd/docker-proxy ./cmd/env-builder ./cmd/forwarder ./cmd/integrations ./cmd/model-gateway ./cmd/orchestrator-worker ./cmd/protection ./cmd/sandbox-launcher
+# The cache mount only saves time: after a small change Go compiles what changed.
+# With an empty one, the programs are the same. Its id keeps other projects out.
+RUN --mount=type=cache,id=tada-go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -tags "$TAGS" -trimpath -ldflags '-s -w' -o /out/ ./cmd/api ./cmd/audit-copier ./cmd/docker-proxy ./cmd/env-builder ./cmd/forwarder ./cmd/integrations ./cmd/model-gateway ./cmd/orchestrator-worker ./cmd/protection ./cmd/sandbox-launcher
 
 # For orchestrator-worker, integrations and env-builder, which read and write
 # repositories with git. The other services need no program but their own, so
