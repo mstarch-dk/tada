@@ -277,6 +277,7 @@ Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches
 The promotion branch is in the product repository itself, not in a fork, so workflows that start on a push or pull request may use that repository's secrets. Agent-written tests, build scripts or a new dependency then run with those secrets and open internet, outside every control of tada, and often before a person looks.
 
 - **Mitigation:** Onboarding lists which secrets and cloud roles a workflow on an unprotected branch can reach; a repository with any of value is not ready until they move to a GitHub environment with approval, and `GITHUB_TOKEN` is read-only by default. For private repositories, no branch goes to GitHub before human approval in tada. Workflow files are protected paths.
+- **Decided, not built yet ([ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)):** the owner can allow a repository to get branches without an approval in tada. tada refuses this unless CI on such a branch reaches no secret and has no right to write.
 - **Test:** A fixture repository with a canary secret: onboarding reports it. In the GitHub test organisation, a promotion branch whose test prints the environment shows no secret.
 
 #### T12 Output of an agent attacks the reader
@@ -413,6 +414,7 @@ A misled agent stores "this project disables certificate checks", and every late
 With many pull requests, approval becomes a habit. An attacker can also hide the point: invisible characters, a huge diff with a generated file, or a summary by the agent that says something else than the diff.
 
 - **Mitigation:** Limits on open pull requests and on size, risk tiers, audit samples and seeded defects (plan, section 6). The review page is made from the diff and gate evidence, and the agent's own summary is labelled. Invisible characters and changes in new dependencies, CI or binary files are highlighted. Review is never skipped for a public product repository, because promotion is then an outbound channel without a person in it.
+- **Decided, not built yet ([ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)):** where the owner allows it, the review by a person is the one on GitHub, before the merge, also for a public repository. Then agents may read nothing that readers of the repository may not. What needs attention comes first on the pull request, and at most ten are open. The merge itself is always done by a person.
 - **Test:** Seeded defects include one with bidirectional characters and one with a misleading summary; measure how many are caught.
 
 #### T27 Stolen account or malicious insider
@@ -480,7 +482,7 @@ Rules that follow, for the validator and for every new role:
 
 1. A definition declares all three parts, and the validator derives them again from the tools, the egress profile and the repositories. A difference is an error.
 2. No starter role has a web tool or an extra egress address, or writes to GitHub or an issue tracker.
-3. Output that an outsider can read is released by a person, or chosen from a fixed list.
+3. Output that an outsider can read is released by a person, or chosen from a fixed list. *Decided, not built yet: a pull request needs no release if the agents of the pipeline can read nothing that its readers may not ([ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 4. An agent that gets output from another inherits its taint: splitting the work over two agents does not break the trifecta. The mark `untrusted` of an artifact records this ([ADR-0033](adr/0033-a-step-gets-its-inputs-when-it-begins.md)).
 5. Steps in one pipeline are judged together as well as alone.
 

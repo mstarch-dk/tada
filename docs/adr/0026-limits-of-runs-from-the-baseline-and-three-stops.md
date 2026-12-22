@@ -43,6 +43,8 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 6. **A run that a person stopped** does not count as a failure, and does not end a row of failures.
 7. **tada tells about a pause where people already look:** `tada status`, `tada whoami`, `tada run`, and the log. No outside service gets anything.
 
+*Note 2026-12-22, decided and not built yet: items that were only too hard no longer pause a repository, and the unusual cost ends the run instead of pausing everything ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
 ## Consequences
 
 - **GLM 5.3 would reach the unusual cost in about half of its runs,** and its costliest run fits below €2 only with one try. Raise the limits before using it.

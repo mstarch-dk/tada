@@ -31,6 +31,8 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 5. **A failure of a sandbox is not a try.** The gates run again for the same commit. When code reaches the limit on memory or processes, that is a failed gate.
 6. **There is no exception to a gate.** If a test on `main` is wrong, a person changes it. *Note 2026-12-22, TASK-21.7 [Gates as definitions]: a person can put an unstable test on a quarantine list. Its failure then lets a change go on, and the approver sees it: [ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md).*
 
+*Note 2026-12-22, decided and not built yet: the seven gates stay for bug fixes. Other types have other checks, and a plan can name an existing test that has to change ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). After the third try, the work can become a draft pull request ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
 ## Consequences
 
 - **What was not checked is shown to the approver,** always and first of all that nobody reviewed whether the fix is right. Also: unstable tests, skipped tests and known failures by name, and changed files that can steer the gates, such as `package.json` or a `Makefile`.

@@ -4,6 +4,9 @@ title: Connect the interpreter to gate stages, typed artifacts, prompts and budg
 status: To Do
 assignee: []
 created_date: '2026-12-22T15:40:55Z'
+updated_date: '2026-12-22T21:08:20Z'
+field_updated_at:
+  content: '2026-12-22T21:08:20.958Z'
 labels:
   - phase-2
   - definitions
@@ -20,6 +23,8 @@ references:
   - >-
     docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md
   - docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md
+  - >-
+    docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -45,3 +50,9 @@ TASK-21.5 [PipelineInterpreter], 21.6 [Typed artifacts] and 21.7 [Gates as defin
 - [ ] #6 The budgets of a pipeline and an agent take effect, and no definition can raise the limits in run_controls or go around a stop switch
 - [ ] #7 With the bug-fix definition the results are as before: make bugfix-test, gates-test, artifacts-test and the e2e on compose pass with all of this together
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: the selection of gates with when is 21.27, after this task.
+<!-- SECTION:NOTES:END -->

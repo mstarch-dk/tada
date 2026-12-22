@@ -66,6 +66,8 @@ They are two rulesets because an exception covers every rule of its ruleset. Wit
 
 So without *Restrict updates*, nothing would have stopped the merge after an approval. tada cannot check that this rule is there. Each product needs it before the app is installed.
 
+*Note 2026-12-22, decided and not built yet: a pull request can open without an approval in tada, if the owner allows it for the repository. The merge stays a person's decision in every mode, so the rules on `main` matter more ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
 ## Consequences
 
 - The owner approves and merges a pull request of tada like that of another person. GitHub asks for a second approval for pull requests that Copilot opens without a person ([runbook](../runbooks/github-app.md#2-the-rules-before-the-app)). For the app, one approval was enough in the test. The merge by the owner itself has not been tried.
