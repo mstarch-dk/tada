@@ -1,9 +1,15 @@
 ---
 id: TASK-21.5
 title: PipelineInterpreter on Temporal
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:31Z'
+updated_date: '2026-12-22T11:58:47Z'
+field_updated_at:
+  status: '2026-12-22T11:57:46.886Z'
+  assignee: '2026-12-22T11:57:46.886Z'
+  content: '2026-12-22T11:58:47.327Z'
 labels:
   - phase-2
   - definitions
@@ -20,6 +26,9 @@ ordinal: 67050
 workflow_history:
   - at: '2026-12-22T07:39:31Z'
     status: To Do
+  - at: '2026-12-22T11:57:46Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -36,3 +45,16 @@ Definitions are worth nothing until something runs them. The interpreter replace
 - [ ] #4 The bug-fix definition passes make bugfix-test and the e2e on compose and kind with the same results as the fixed flow
 - [ ] #5 A loop longer than its limit continues as new, shown in a test with the Temporal test suite
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. New package internal/interpreter: walks the steps of a definition.Pipeline inside a workflow, with one handler per kind of step. It owns the order, the rounds of loop_until and pr_followup, the repeat of an agent after await_input, and continue-as-new at the start of a round. It knows nothing of git, gates or the database.
+2. internal/bugfix: a new workflow type Pipeline, with handlers for agent, gate and human_approval, and promote as the hand-over to internal/promotion, which is what the fixed flow does. await_input and pr_followup have a place and no handler, so a pipeline with them is refused before the run starts.
+3. Each agent step is a child workflow AgentStep: Implement, again after a lost sandbox, and Commit.
+4. The activity Definition returns the pipeline once, so the history keeps it and a later worker with another definition cannot change a run under way. Everything else in the workflow is a reference.
+5. The workflow BugFix stays unchanged and registered, only for runs that began before. A new type instead of GetVersion, because nearly every command differs. New runs start Pipeline.
+6. Tests: every scenario of workflow_test.go runs on both workflows and must give the same steps, inputs and ending; a loop that continues as new; plug-in places; new recorded histories v2 also for the children; bugfix-test; e2e on compose and kind, whose search for secrets must also read the histories of the children.
+7. ADR-0032, READMEs, and a diagram of the workflows in docs/architecture.
+Not in this task: budgets and prompt texts from the definitions. The limits of ADR-0026 and prompt.go still count; a unit test keeps the prompt equal.
+<!-- SECTION:PLAN:END -->

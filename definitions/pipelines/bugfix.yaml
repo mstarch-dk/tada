@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../schemas/pipeline.schema.json
 #
-# The flow of phase 1, which internal/bugfix and internal/promotion still run as
-# fixed code. Nothing reads this file yet (TASK-21.5).
+# The flow of phase 1. internal/bugfix runs it, and internal/promotion does what
+# comes after the approval. The budget has no effect yet (ADR-0032).
 language: 1
 kind: pipeline
 name: bugfix

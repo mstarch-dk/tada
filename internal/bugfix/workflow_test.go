@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,15 +14,65 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
 
+	"tada/definitions"
 	"tada/internal/agentrun"
+	"tada/internal/definition"
 )
 
-// play runs the workflow on activities that answer from lists. The last answer
-// of a list repeats. It returns the steps in their order, and how the run ended.
-func play(t *testing.T, outcomes []agentrun.Reason, commits []Committed, verdicts []Verdict, deliveries []Delivery) ([]string, []StepInput, Ending) {
+// shipped returns the definitions that belong to this version.
+func shipped(t *testing.T) *definition.Set {
+	t.Helper()
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
+	return set
+}
+
+// workflows are the fixed flow and the one that reads the definition.
+var workflows = map[string]func(*testsuite.TestWorkflowEnvironment){
+	"BugFix": func(env *testsuite.TestWorkflowEnvironment) { env.ExecuteWorkflow(BugFix, uuid.New()) },
+	"Pipeline": func(env *testsuite.TestWorkflowEnvironment) {
+		env.ExecuteWorkflow(Pipeline, PipelineInput{Run: uuid.New()})
+	},
+}
+
+func newEnvironment(t *testing.T) *testsuite.TestWorkflowEnvironment {
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterWorkflow(AgentStep)
+	env.RegisterActivity((&Activities{Definitions: shipped(t)}).Definition)
+	return env
+}
+
+// play runs both workflows on activities that answer from lists, and they must
+// do the same. The last answer of a list repeats. It returns the steps in their
+// order, and how the run ended.
+func play(t *testing.T, outcomes []agentrun.Reason, commits []Committed, verdicts []Verdict, deliveries []Delivery) ([]string, []StepInput, Ending) {
+	t.Helper()
+	steps, inputs, ending := playOn(t, workflows["BugFix"], outcomes, commits, verdicts, deliveries)
+	same, sameInputs, sameEnding := playOn(t, workflows["Pipeline"], outcomes, commits, verdicts, deliveries)
+	require.Equal(t, steps, same)
+	require.Equal(t, comparison(steps, inputs), comparison(same, sameInputs))
+	ending.Run, sameEnding.Run = uuid.Nil, uuid.Nil
+	require.Equal(t, ending, sameEnding)
+	return same, sameInputs, sameEnding
+}
+
+// comparison leaves out what differs between the workflows and has no effect.
+func comparison(steps []string, inputs []StepInput) []StepInput {
+	inputs = slices.Clone(inputs)
+	for i := range inputs {
+		inputs[i].Run, inputs[i].Name, inputs[i].Agent = uuid.Nil, "", ""
+		if steps[i] != stepImplement && steps[i] != stepCommit { // only these read it
+			inputs[i].From, inputs[i].Source = "", 0
+		}
+	}
+	return inputs
+}
+
+func playOn(t *testing.T, start func(*testsuite.TestWorkflowEnvironment), outcomes []agentrun.Reason, commits []Committed, verdicts []Verdict, deliveries []Delivery) ([]string, []StepInput, Ending) {
+	t.Helper()
+	env := newEnvironment(t)
 	var a *Activities
 	var steps []string
 	var inputs []StepInput
@@ -52,7 +103,7 @@ func play(t *testing.T, outcomes []agentrun.Reason, commits []Committed, verdict
 	})
 	var ending Ending
 	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil }).Once()
-	env.ExecuteWorkflow(BugFix, uuid.New())
+	start(env)
 	require.NoError(t, env.GetWorkflowError())
 	require.NotEmpty(t, ending.Status, "every run ends")
 	return steps, inputs, ending
@@ -154,39 +205,43 @@ func TestProblemsEndTheRun(t *testing.T) {
 		"stopped":       {ended(), "the run has ended"},
 		"a broken gate": {errors.New("docker does not answer"), "tada could not go on"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			var suite testsuite.WorkflowTestSuite
-			env := suite.NewTestWorkflowEnvironment()
-			var a *Activities
-			env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, test.err)
-			var ending Ending
-			env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
-			env.ExecuteWorkflow(BugFix, uuid.New())
-			require.NoError(t, env.GetWorkflowError())
-			assert.Equal(t, "failed", ending.Status)
-			assert.Contains(t, ending.Reason, test.reason)
-		})
+		for workflow, start := range workflows {
+			t.Run(name+" in "+workflow, func(t *testing.T) {
+				env := newEnvironment(t)
+				var a *Activities
+				env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, test.err)
+				var ending Ending
+				env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
+				start(env)
+				require.NoError(t, env.GetWorkflowError())
+				assert.Equal(t, "failed", ending.Status)
+				assert.Contains(t, ending.Reason, test.reason)
+			})
+		}
 	}
 }
 
 // TestBrokenGatesAreNotRepeatedForever: hostile code can end its own sandbox.
 func TestBrokenGatesAreNotRepeatedForever(t *testing.T) {
-	var suite testsuite.WorkflowTestSuite
-	env := suite.NewTestWorkflowEnvironment()
-	var a *Activities
-	calls := 0
-	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
-	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) error {
-		calls++
-		return errors.New("the sandbox is gone")
-	})
-	var ending Ending
-	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
-	env.ExecuteWorkflow(BugFix, uuid.New())
-	require.NoError(t, env.GetWorkflowError())
-	assert.Equal(t, gateAttempts, calls)
-	assert.Equal(t, "failed", ending.Status)
-	assert.Contains(t, ending.Reason, "the sandbox is gone")
+	for name, start := range workflows {
+		t.Run(name, func(t *testing.T) {
+			env := newEnvironment(t)
+			var a *Activities
+			calls := 0
+			env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
+			env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) error {
+				calls++
+				return errors.New("the sandbox is gone")
+			})
+			var ending Ending
+			env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
+			start(env)
+			require.NoError(t, env.GetWorkflowError())
+			assert.Equal(t, gateAttempts, calls)
+			assert.Equal(t, "failed", ending.Status)
+			assert.Contains(t, ending.Reason, "the sandbox is gone")
+		})
+	}
 }
 
 // TestReplay runs the current workflow on histories of real runs. If it fails,
@@ -200,6 +255,8 @@ func TestReplay(t *testing.T) {
 		t.Run(filepath.Base(history), func(t *testing.T) {
 			replayer := worker.NewWorkflowReplayer()
 			replayer.RegisterWorkflow(BugFix)
+			replayer.RegisterWorkflow(Pipeline)
+			replayer.RegisterWorkflow(AgentStep)
 			require.NoError(t, replayer.ReplayWorkflowHistoryFromJSONFile(nil, history))
 		})
 	}

@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -136,6 +136,38 @@ flowchart LR
 ```
 
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
+
+## How the workflows run a pipeline
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Pipeline
+  participant A as AgentStep
+  participant W as Activities
+  participant I as integrations
+
+  P->>W: Definition, once for the run
+  P->>W: Start, Baseline
+  loop loop_until, a round for each try
+    P->>A: step agent (references)
+    A->>W: Implement, again if the sandbox is lost
+    A->>W: Commit
+    A-->>P: commit, or a refused file
+    P->>W: step gate: Judge
+    W-->>P: verdict
+    Note over P: after 5 rounds,<br/>continues as new
+  end
+  P->>W: step human_approval: Deliver
+  opt staging has moved
+    P->>W: Baseline, Judge, Deliver
+  end
+  P->>W: step promote: End of the run
+  Note over I: waits for the approval,<br/>then opens the pull request
+```
+
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 ## Work item states
 

@@ -17,8 +17,10 @@ import (
 	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 
+	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
+	"tada/internal/definition"
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
@@ -82,8 +84,12 @@ func run() error {
 	}
 	defer temporal.Close()
 
+	set, err := definition.Load(definitions.Files, definition.Known)
+	if err != nil {
+		return fmt.Errorf("definitions: %w", err)
+	}
 	store := agentrun.Postgres{Pool: pool, Objects: objects}
-	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]}
+	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: set}
 	if err := sandboxes(ctx, store, flow, interval); err != nil {
 		return err
 	}
@@ -95,7 +101,9 @@ func run() error {
 		Objects: objects,
 		Forgejo: hello.Forgejo{URL: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"]},
 	})
-	w.RegisterWorkflow(bugfix.BugFix)
+	w.RegisterWorkflow(bugfix.Pipeline)
+	w.RegisterWorkflow(bugfix.AgentStep)
+	w.RegisterWorkflow(bugfix.BugFix) // for runs that began before Pipeline
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal)
 	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper, Interval: interval}).Run(ctx)
