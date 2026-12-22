@@ -1,15 +1,15 @@
 ---
 id: TASK-21.6
 title: Typed artifacts, and access to them by run
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:31Z'
-updated_date: '2026-12-22T12:19:58Z'
+updated_date: '2026-12-22T12:45:07Z'
 field_updated_at:
-  status: '2026-12-22T11:57:45.767Z'
+  status: '2026-12-22T12:45:07.698Z'
   assignee: '2026-12-22T11:57:45.767Z'
-  content: '2026-12-22T12:19:58.689Z'
+  content: '2026-12-22T12:45:07.698Z'
 labels:
   - phase-2
   - definitions
@@ -63,6 +63,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T12:19:58Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-22T12:45:07Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -110,3 +113,13 @@ Still to be wired, nothing uses the package yet:
 - The first agent that fetches or writes an artifact itself (perhaps TASK-21.10 [Independent reviewer]): a service that serves artifact.Handler, a way to it from the sandbox, and ArtifactToken into the sandbox. bugfix does not pass it on.
 - Order of merging: 00016 must come after 00015 (TASK-21.1) and before 00017 (TASK-21.7), because goose refuses a missing number.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Steps can hand work to each other as typed artifacts: six kinds with versioned JSON Schemas, fixed once written, readable only by a step whose definition declares them, with a mark for untrusted content that passes on. The token of one run is refused for an artifact of another, which closes criterion 1 of TASK-10. New: internal/artifact, migration 00016, ADR-0033, make artifacts-test.
+
+Merged as https://github.com/mstarch-dk/tada/pull/77. make check passed on 1e504c4, before main with migration 00015 was merged in. At the request of the owner it was not repeated on the combination, so migrations-test has no result there yet; the check of TASK-21.7 is to cover it. kind-e2e was skipped.
+
+Nothing uses the package yet. What TASK-21.5 [PipelineInterpreter] and TASK-21.7 [Gates as definitions] have to wire is in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->
