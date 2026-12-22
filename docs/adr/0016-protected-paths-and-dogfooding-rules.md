@@ -126,6 +126,8 @@ Nothing here has been tested against GitHub. The contract tests with a real GitH
 7. **Results on tada's own repository are reported apart** and are no evidence for tada's success criteria.
 8. **A protected change by a run on any branch that counts stops all runs on the repository** until a person has found the cause.
 
+*Note 2026-12-22, decided and not built yet: in repositories where the owner allows it, a change gets to GitHub without an approval in tada ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). tada itself is not one of them: rule 5 of the dogfooding stays. Everywhere, only a person merges.*
+
 ## Consequences
 
 - TASK-1.24 gets requirements: separate identities for agents and services, an administrator credential that sandboxes cannot reach, and **one Forgejo user per run at the same time** (or a pool). Rules name users, not tokens, so two runs of one user could write to each other's branches. This closes the open point of ADR-0010, how a run stays in its own branch.

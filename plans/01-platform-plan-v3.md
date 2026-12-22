@@ -89,6 +89,8 @@ Tooling: goose/atlas, sqlc, pgvector. Blobs in S3-compatible storage (MinIO loca
 
 ## 3. Intake, triggers and scope
 
+*(Note 2026-12-22: work items become a backlog that people, their assistants and tada's agents share: hierarchy, dependencies, priority, milestones, notes and follow-ups. It lives in Postgres, on par with Backlog.md, with a command line and MCP as ways in. tada starts released items by itself, in their order. GitHub Issues are not used. See [ADR-0038](../docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) and the [user stories](../docs/user-stories.md).)*
+
 ### 3.1 Intake pipeline
 Work items enter as `draft` and pass through:
 1. **Definition-of-ready check:** has a reproducible description, expected behaviour, and a target repo.
@@ -115,6 +117,8 @@ Pilot first on a non-critical repo with real tests and CI. Using tada's own repo
 ---
 
 ## 4. Definition layer
+*(Note 2026-12-22: all supported types share one general pipeline. The agent chooses how it works, and tada chooses the checks from the type, the criteria and the change: [ADR-0039](../docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md).)*
+
 YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgres as immutable signed versions (cosign); UI edits become PRs; `platform-config` is a protected path.
 
 **AgentDefinition:** role, I/O artifact schemas, `executor` (`claude-code` default, then `codex`, `gemini-cli`; `native` deferred), model policy (primary, fallback **in a different family where the role requires independence**), prompt template ref, tool allowlist (tool-level, by name via the MCP gateway), sandbox profile (image, resources, egress profile, **service sidecars**), budget, `independence` constraints (e.g. reviewer must differ from implementer model family). *(Note 2026-12-18, TASK-1.18: the default executor is `openhands`; see [ADR-0003](../docs/adr/0003-run-agents-with-the-openhands-agent-server.md).)*
@@ -128,6 +132,8 @@ YAML in a `platform-config` git repo, JSON-Schema validated, synced into Postgre
 ---
 
 ## 5. Git layering, promotion and reconciliation
+*(Note 2026-12-22: a person releases work with a mode, `auto`, `plan` or `manual`, and merges on GitHub. Where the owner allows it, pull requests open without an approval in tada, one for each item: [ADR-0040](../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md).)*
+
 
 **Layers:** scratch branches (per run, Forgejo) → staging (`staging/main`, Forgejo mirror of the product repo) → product (GitHub). **GitHub `main` is the source of truth.**
 
@@ -164,7 +170,7 @@ Gate checks (typed results, evidence stored, policy as CEL):
 - **Human approval** by risk tier.
 
 ### 6.2 Risk tiers
-Each change gets a tier (docs/test-only, low, medium, high) from path and diff rules. The tier sets required reviewers and whether human review can be skipped. Only the low tier may skip it, only after the repo has a positive track record in outcome metrics, and with **random audit sampling** (a fixed percentage of skipped reviews goes to a human anyway).
+Each change gets a tier (docs/test-only, low, medium, high) from path and diff rules. The tier sets required reviewers and whether human review can be skipped. Only the low tier may skip it, only after the repo has a positive track record in outcome metrics, and with **random audit sampling** (a fixed percentage of skipped reviews goes to a human anyway). *(Note 2026-12-22: the merge on GitHub is always a person's decision, also for the low tier: [ADR-0040](../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md).)*
 
 ### 6.3 Reviewer calibration and approval hygiene
 - **Seeded defects:** known-bad diffs from your own history are injected into a share of review tasks. Catch rate and false-positive rate are tracked for the reviewer agent and for human reviewers.
@@ -206,7 +212,7 @@ The only tool endpoint reachable from sandboxes. Provides:
 1. **Typed immutable artifacts** (`plan`, `reproduction-test`, `diff`, `review-findings`, `gate-results`) with schema versions are the primary handoff. Steps read declared inputs only.
 2. **The repo is shared working state:** AGENTS.md, ADRs, a per-work-item spec and **progress file plus checklist** on the scratch branch, read first by each new session for long tasks.
 3. **Summarised handoffs, not transcripts.**
-4. **Memory (pgvector)** is a read-mostly service exposed via the MCP gateway: scoped (run, work item, repo, org), with provenance, confidence, expiry and version; **write-gated** (agents propose; a check or human accepts); human-reviewable and editable in the UI; **arm-scoped** during experiments.
+4. **Memory (pgvector)** is a read-mostly service exposed via the MCP gateway: scoped (run, work item, repo, org), with provenance, confidence, expiry and version; **write-gated** (agents propose; a check or human accepts); human-reviewable and editable in the UI; **arm-scoped** during experiments. *(Note 2026-12-22: the notes of finished items in the backlog come first, see [ADR-0038](../docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md).)*
 5. **Taint and provenance:** output from agent A is untrusted input to agent B; anything derived from issue text, web content or third-party repos is untrusted. **Lethal-trifecta check on every agent definition at validation time:** no agent may have private-data access, untrusted-content exposure and an outbound channel together.
 6. **A2A** is out of scope unless federating with external agent systems.
 Free-form shared memory and agent-to-agent chat are **not** supported.

@@ -62,6 +62,8 @@ flowchart LR
 
 Dex and login belong to phase 1, with the first real run. The UI follows in phase 2.
 
+*Note 2026-12-22: [ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) adds a third kind of token, for the assistant of a person, such as Claude Code. It has no more rights than the person, and can never release work to tada, start a run or approve. It is not built yet.*
+
 *Note 2026-12-20, TASK-9: built in `internal/auth` and `cmd/tada`, for the command line. The session cookie and PKCE come with the UI. What differs from the text above, or makes it more exact:*
 
 - *`api` does the device login with Dex for the command line, which gets only a session token. Dex's client secret and identity token stay on the server, and the command line needs to know only the address of `api`.*

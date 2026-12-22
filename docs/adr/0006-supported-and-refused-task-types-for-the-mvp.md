@@ -92,6 +92,8 @@ The numbers in points 2 and 3 are starting values.
 
 Likely gates for the refused types: R1, the migration run on a copy with realistic size, and back again; R2, a person approves the output of a plan; R3, linked pull requests with a common test; R4, screenshots compared before and after; R5, a recorded design review. R6 is never added. The retrospective agent of phase 5, which proposes changes to `platform-config`, is not a task type and has its own rules (threat T17).
 
+*Note 2026-12-22, decided and not built yet: the types of phase 1 and 2 share one general pipeline ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). The refused types stay as they are.*
+
 ## Consequences
 
 - **The pilot repository is judged by this table.** TASK-1.27 counts only past issues of the supported types. A repository whose work is mostly UI or migrations is a poor pilot.

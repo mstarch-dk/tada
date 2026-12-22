@@ -56,6 +56,8 @@ This adds four rules:
 | Repair costs more time than the separation saves | Cannot be known before the pilot. Every conflict and repair must be recorded for it |
 | GitHub removes its limits, or another host is needed | Not met |
 
+*Note 2026-12-22, decided and not built yet: each change gets its own pull request, made and checked on the product's `main` alone, so the rule of one promotion at a time ends ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). A prototype comes first. Until then, everything here holds.*
+
 ## Consequences
 
 - Noise from agents stays out of GitHub. There are no rate limits on the busy layer, and sandboxes need no access to GitHub at all, so they hold no GitHub credentials.

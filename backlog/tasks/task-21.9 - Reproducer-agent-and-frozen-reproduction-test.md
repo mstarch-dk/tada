@@ -4,9 +4,9 @@ title: Reproducer agent and frozen reproduction test
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:33Z'
-updated_date: '2026-12-22T15:41:06Z'
+updated_date: '2026-12-22T21:08:18Z'
 field_updated_at:
-  content: '2026-12-22T15:41:06.521Z'
+  content: '2026-12-22T21:08:18.291Z'
 labels:
   - phase-2
   - gates
@@ -19,8 +19,10 @@ dependencies:
 references:
   - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
   - plans/01-platform-plan-v3.md
+  - >-
+    docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
 parent_task_id: TASK-21
-priority: high
+priority: low
 type: feature
 ordinal: 67090
 workflow_history:
@@ -42,3 +44,9 @@ In phase 1 the same agent writes the failing test and the fix, so it can write a
 - [ ] #4 The gate requires that the frozen test fails on main and passes with the fix, shown on compose with the fake model
 - [ ] #5 ADR-0023 has a note on the change
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22, ADR-0039: optional. The failing test stays required for a bug fix, a separate agent for it does not. Decide after 21.28 [Comparison].
+<!-- SECTION:NOTES:END -->

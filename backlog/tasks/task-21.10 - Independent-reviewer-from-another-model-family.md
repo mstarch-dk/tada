@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:34Z'
-updated_date: '2026-12-22T15:42:25Z'
+updated_date: '2026-12-22T21:08:18Z'
 field_updated_at:
   status: '2026-12-22T13:29:43.424Z'
   assignee: '2026-12-22T13:29:43.424Z'
-  content: '2026-12-22T15:42:25.108Z'
+  content: '2026-12-22T21:08:18.691Z'
 labels:
   - phase-2
   - gates
@@ -74,3 +74,15 @@ Seen on the local stack with scripts (mode fake, no cost): 7 cases, k = 3, wrong
 
 make check passed on ad84ccd: migrations-test, artifacts-test, dev-e2e, bugfix-test; agentrun-test on ca557b1, and with gVisor on 07b62b7. After the last merge of main only the unit tests ran: the owner asked to stop dev-e2e and open the pull request. kind-e2e was skipped. Criterion 5 is open: it needs the owner's yes for the costs, a key for Anthropic, and the data level standard for eval:market-radar.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+created: 2026-12-22T21:08:18Z
+
+---
+
+2026-12-22, ADR-0039 and ADR-0040: the reviewer later also gets the criteria and the plan (21.23), and its findings go on the pull request as cleaned plain text (30.3). Nothing changes for the criteria here.
+
+---
+<!-- COMMENTS:END -->

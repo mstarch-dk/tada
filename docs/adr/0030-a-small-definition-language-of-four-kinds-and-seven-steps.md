@@ -59,6 +59,8 @@ In version 1 every role is a starter role, and every input can carry text of an 
 
 **These stay code,** because a definition could only make them wrong: recording how main behaves before the first agent, the commit of a patch, a new judgement when staging has moved, delivery to staging, repeats after a lost sandbox, and credentials.
 
+*Note 2026-12-22, decided and not built yet: in the modes `auto` and `plan`, `promote` no longer needs a `human_approval` before it. The mode of an item says where a pipeline waits ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
 ## Consequences
 
 - **The first pipeline is the flow of phase 1,** in [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). Unit tests compare its gates, tries and prompt with the code. Nothing runs it before TASK-21.5 [PipelineInterpreter].

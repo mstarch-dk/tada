@@ -37,6 +37,8 @@ pass: result.complete && size(result.found) == 0
 
 That a quarantined failure is marked is code and not a part of the rule, so no definition can hide it.
 
+*Note 2026-12-22, decided and not built yet: a gate definition gets a second expression, `when`, that says whether the gate applies ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)).*
+
 ## Consequences
 
 - **A new gate** is a type for its result, a check in the registry of [internal/gates](../../internal/gates/README.md#add-a-gate), and a definition. This is how 21.8 [Test integrity], 21.11 [Coverage], 21.12 [Dependencies] and 21.16 [Traceability] plug in. Their thresholds can be in the rule.
