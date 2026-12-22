@@ -1,15 +1,15 @@
 ---
 id: TASK-30.1
 title: 'Prototype: independent changes side by side, and five merges in a row'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-22T21:59:37Z'
+updated_date: '2026-12-22T22:12:53Z'
 field_updated_at:
-  status: '2026-12-22T21:43:47.152Z'
+  status: '2026-12-22T22:12:53.911Z'
   assignee: '2026-12-22T21:43:47.152Z'
-  content: '2026-12-22T21:59:37.010Z'
+  content: '2026-12-22T22:12:53.911Z'
 labels:
   - git-layer
   - promotion
@@ -41,6 +41,10 @@ workflow_history:
   - at: '2026-12-22T21:43:47Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T22:12:53Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -51,10 +55,10 @@ Promotion is one change at a time per repository, because changes lie on top of 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Five independent changes, each made and judged on main alone, are open at the same time on the local stand-in
-- [ ] #2 Five merges in a row are measured: waiting time, repeated gates and CI, with at least two ways compared
-- [ ] #3 A conflict between two of them, and a commit by a person in between, lose nothing
-- [ ] #4 ADR-0010 has a note with the chosen way, the new role of staging and what it costs
+- [x] #1 Five independent changes, each made and judged on main alone, are open at the same time on the local stand-in
+- [x] #2 Five merges in a row are measured: waiting time, repeated gates and CI, with at least two ways compared
+- [x] #3 A conflict between two of them, and a commit by a person in between, lose nothing
+- [x] #4 ADR-0010 has a note with the chosen way, the new role of staging and what it costs
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -88,3 +92,13 @@ Before 30.2: measure how long CI on market-radar takes. With 4 min nobody waits,
 
 Also for TASK-30.2: the gates compare with a record of main (baselines by environment and tree, internal/gates/store.go), about 8 minutes for each new state. A foreseen main needs one too, unless the tests of the step before serve as it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A prototype in dev/sidebyside, apart from the promotion in use, has five independent changes open at once on the stand-in for GitHub and merges them in a row in six ways and four cases. Recommended: a prepared row. tada tests at night what main will be after each merge, and afterwards brings only the next pull request up to date: 16 min of wait instead of 1 h 36 min, 4 gates at night instead of 10 in the morning, 4 CI runs instead of 7 (waits simulated, CI of 8 min assumed).
+
+Evidence, make check on 2336c03 with side-by-side-test: #1 and #2 TestForgejo and TestLocal, each sitting compares its numbers with expected. #3 the cases 'a conflict', 'two that break only together', 'a commit on main before the merge' and 'a commit on the branch of a change'. #4 the note of 2026-12-22 in ADR-0010, a proposal until the owner merges it.
+
+Open: the real GitHub, the real gates and the duration of CI on market-radar were not tried. If a change is closed or taken out of order, or a person commits to main, the results after it are lost (34 to 43 min of wait). What the follow-up tasks build and replace is in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->
