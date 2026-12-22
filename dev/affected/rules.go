@@ -83,7 +83,8 @@ var checks = []check{
 		paths: []string{"dev/fixtures/"},
 	},
 	{
-		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true,
+		// TestLogin logs people in through Dex, wherever its image is pinned.
+		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true, image: "dexidp/dex:",
 		packages: services,
 		paths: []string{
 			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
@@ -176,7 +177,8 @@ var checks = []check{
 		},
 	},
 	{
-		name: "agentrun-test", run: []string{"agentrun-test"},
+		// The contract test of the OpenHands adapter, wherever its image is pinned.
+		name: "agentrun-test", run: []string{"agentrun-test"}, image: "openhands/agent-server:",
 		also: "with SANDBOX_RUNTIME=runsc",
 		paths: []string{
 			"dev/agentrun/", "images/agent/", "cmd/agent-runner/", "internal/agentrun/", "internal/agentrunner/", "internal/executor/",
