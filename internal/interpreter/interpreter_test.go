@@ -47,8 +47,7 @@ func run(t *testing.T, rounds int, answers map[string][]Next, steps ...definitio
 		definition.AgentStep: handle, definition.GateStep: handle, definition.HumanApproval: handle,
 		definition.AwaitInput: handle, definition.Promote: handle, definition.PRFollowup: handle,
 	}}
-	var flow func(ctx workflow.Context, from Position) error
-	flow = func(ctx workflow.Context, from Position) error {
+	flow := func(ctx workflow.Context, from Position) error {
 		var next Position
 		if next, problem = i.Run(ctx, steps, from); next != nil {
 			return workflow.NewContinueAsNewError(ctx, "flow", next)
