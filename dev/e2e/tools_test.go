@@ -59,7 +59,7 @@ func TestTools(t *testing.T) {
 	_, err = client.ApproveTool(t.Context(), devLogin(t, "admin", connect.NewRequest(approve)))
 	require.NoError(t, err)
 
-	id := uuid.New() // of every row
+	id := uuid.New()                                                     // of every row
 	admin, err := pgxpool.New(t.Context(), env(t, "ADMIN_DATABASE_URL")) // a service cannot delete a work item
 	require.NoError(t, err)
 	t.Cleanup(admin.Close)
