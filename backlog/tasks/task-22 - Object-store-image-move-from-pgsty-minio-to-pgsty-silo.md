@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T09:52:16Z'
-updated_date: '2026-12-22T10:21:10Z'
+updated_date: '2026-12-22T10:21:33Z'
 field_updated_at:
-  content: '2026-12-22T10:21:10.892Z'
+  content: '2026-12-22T10:21:33.737Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -25,7 +25,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The fork of MinIO that tada uses was renamed from `pgsty/minio` to `pgsty/silo` on 2026-08-06, and the old name has had no release since 2026-08-04. So `make updates` showed no newer version for four months, `make scan` fails on main because of GHSA-6gx8-r37x-4vw8, and the fixes that the fork published since then are missing. The user decided the move on 2026-12-22. Ceph, Hetzner Object Storage, a contract test for S3, configurable bucket names and the unused buckets are not part of it. The live pilot is updated after the merge, with a separate yes of the user.
+The fork of MinIO that tada uses was renamed from `pgsty/minio` to `pgsty/silo` on 2026-08-06, and the old name has had no release since 2026-08-04. So `make updates` showed no newer version for four months, and `make scan` fails on main because of GHSA-6gx8-r37x-4vw8. The user decided the move on 2026-12-22. Ceph, Hetzner Object Storage, a contract test for S3, configurable bucket names and the unused buckets are not part of it. The live pilot is updated after the merge, with a separate yes of the user.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

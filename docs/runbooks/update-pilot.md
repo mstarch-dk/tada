@@ -92,7 +92,7 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 
 Only when the image of `minio` changes. An older version may not understand what a newer one wrote, so the way back is **the old image with a copy of its volume from before**. The nightly backup is not enough for that: it has no transcripts.
 
-Do this right before `pilot deploy` in step 4. `minio`, `api`, `orchestrator-worker` and `audit-copier` stop for about half a minute.
+Do this right before `pilot deploy` in step 4. `minio`, `api`, `orchestrator-worker` and `audit-copier` stop for a few seconds.
 
 1. Look whether the storage is in order. The first command must find no difference, and the second must print nothing, because no service of tada makes delete markers:
 
@@ -142,7 +142,7 @@ deploy/pilot/pilot ssh platform 'set -e; test -d /var/lib/tada/minio-before; tes
 
 The same fork of MinIO under its new name (TASK-22 [Object store image]). Settings, users and the volume stay; no secret is new.
 
-Not done on the real servers yet.
+**Tried on 2026-12-22,** on the servers of `make pilot-test` with the commands above, forward, back and forward again. 604 copied events, users, rights, object lock and an artifact were the same each time, and after the way back `audit-copier` copied 600 newer events again. Copying the volume stopped the services for 7 s, the start with the new image took 14 to 27 s, and with the old one 25 to 37 s. Not done on the real servers yet: expect a minute or two without tada there, and the time for the proof, during which no run can start.
 
 ## When something is wrong
 
