@@ -35,6 +35,7 @@ erDiagram
   eval_cases
   eval_runs
   eval_repeats
+  step_inputs
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
@@ -59,9 +60,11 @@ erDiagram
   steps ||--o{ artifacts : "step_id"
   steps ||--o{ gate_results : "step_id"
   steps ||--o| agent_runs : "step_id"
+  steps ||--o{ step_inputs : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
+  artifacts |o--o{ step_inputs : "artifact_id"
   approvals ||--o| promotions : "approval_id"
   promotions ||--o| outcome_metrics : "promotion_id"
   promotions |o--o{ outcome_signals : "promotion_id"
@@ -84,11 +87,11 @@ erDiagram
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from |
 | `work_items` | What somebody asked for, and its state | **id**, repository_id → repositories, type, state, title, body, source_url, created_by → people, created_at, updated_at |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at |
-| `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at |
+| `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at |
 | `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason |
 | `recorded_activities` | Where the redacted prompts, answers and agent events are, for replay and transcripts | **id**, step_id → steps, model_call_id → model_calls, kind, object_key, sha256, size_bytes, created_at, match_sha256 |
-| `artifacts` | What a step produced: patches, reports, evidence. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at |
+| `artifacts` | What a step produced: patches, reports, evidence. Never changed. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at, untrusted |
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at |
 | `approvals` | A person's decision about one tree of a run | **id**, run_id → runs, tree_hash, decision, reason, is_exception, decided_by → people, decided_at |
 | `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories |
@@ -106,6 +109,7 @@ erDiagram
 | `eval_cases` | A patch whose faults are known, with its frozen commit, task, environment and guard checks | **id**, suite_id → eval_suites, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict |
 | `eval_runs` | One reviewer or pipeline on one suite, k times for each case | **id**, suite_id → eval_suites, reviewer, reviewer_sha256, mode, replay_of → eval_runs, repeats, tada_version, status, report, started_at, ended_at |
 | `eval_repeats` | What a reviewer answered about one case, one of k times | **eval_run_id** → eval_runs, suite_id → eval_cases, **case_id**, **repeat**, run_id → runs, answer, reason, seconds |
+| `step_inputs` | What the definition of a step lets it read, and which artifact it got. Nothing else can be read | **step_id** → steps, **type**, artifact_id → artifacts |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

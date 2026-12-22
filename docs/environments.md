@@ -65,7 +65,7 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 
 | Role | Who uses it | What it may do |
 | --- | --- | --- |
-| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results` and `run_manifests`. No tables of its own |
+| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs`. No tables of its own |
 | `tada_audit` | `audit-copier` | Read `events` |
 | `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser. `tada eval` connects as it on a development machine, because no service may read the tables `eval_*` (ADR-0031) |
 | `tada` | The script below, and the local tests. **No service** | The administrator of the server, a superuser |

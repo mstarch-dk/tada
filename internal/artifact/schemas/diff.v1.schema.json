@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/artifacts/diff.v1.schema.json",
+  "title": "Artifact diff, version 1",
+  "description": "A change of the repository, as tada committed it.",
+  "type": "object",
+  "required": [
+    "schema",
+    "base",
+    "commit",
+    "tree",
+    "files",
+    "encoding",
+    "patch"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "Version of this schema.",
+      "const": 1
+    },
+    "base": {
+      "description": "The commit below the change.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "commit": {
+      "description": "The commit with the change.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "tree": {
+      "description": "The tree of the commit. Gates and approvals are for a tree.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "files": {
+      "description": "Every file that the change touches.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100000,
+      "items": {
+        "description": "Path in the repository, without a way out of it.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "not": {
+          "pattern": "^/|(^|/)\\.\\.(/|$)|\\x00"
+        }
+      }
+    },
+    "encoding": {
+      "description": "How the patch is written. base64 if it is not valid UTF-8.",
+      "enum": [
+        "utf-8",
+        "base64"
+      ]
+    },
+    "patch": {
+      "description": "The change in the format of git diff.",
+      "type": "string",
+      "minLength": 1
+    },
+    "explanation": {
+      "description": "The words of the agent. Nobody has checked them.",
+      "type": "string",
+      "maxLength": 65536
+    }
+  }
+}
