@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:31Z'
-updated_date: '2026-12-22T11:57:45Z'
+updated_date: '2026-12-22T12:19:58Z'
 field_updated_at:
   status: '2026-12-22T11:57:45.767Z'
   assignee: '2026-12-22T11:57:45.767Z'
-  content: '2026-12-22T11:57:45.767Z'
+  content: '2026-12-22T12:19:58.689Z'
 labels:
   - phase-2
   - definitions
@@ -20,6 +20,37 @@ dependencies:
 references:
   - plans/01-platform-plan-v3.md
   - docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md
+modified_files:
+  - .golangci.yml
+  - Makefile
+  - README.md
+  - db/migrations/00016_typed_artifacts.sql
+  - db/queries/artifacts.sql
+  - dev/affected/affected_test.go
+  - dev/affected/rules.go
+  - dev/schema/migrations_test.go
+  - dev/schema/rights_test.go
+  - docs/adr/0019-dex-for-people-and-own-credentials-for-each-run.md
+  - docs/adr/0033-a-step-gets-its-inputs-when-it-begins.md
+  - docs/adr/README.md
+  - docs/architecture/agent-run.md
+  - docs/architecture/schema.md
+  - docs/environments.md
+  - docs/runbooks/check-audit-log.md
+  - docs/threat-model.md
+  - internal/README.md
+  - internal/artifact/README.md
+  - internal/artifact/artifact.go
+  - internal/artifact/handler.go
+  - internal/artifact/schema.go
+  - internal/artifact/schema_test.go
+  - internal/artifact/store_test.go
+  - internal/artifact/types.go
+  - internal/recordeddata/database_test.go
+  - internal/runcreds/forgejo_test.go
+  - internal/runcreds/runcreds.go
+  - internal/runcreds/runcreds_test.go
+  - internal/runtoken/runtoken.go
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -30,6 +61,8 @@ workflow_history:
   - at: '2026-12-22T11:57:45Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T12:19:58Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -40,11 +73,11 @@ Steps of phase 2 hand work to each other: a plan, a reproduction test, a diff, r
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Artifact types plan, reproduction-test, diff, review-findings, gate-results and questions have JSON Schemas with a version, and a write that does not match is refused
-- [ ] #2 An artifact cannot be changed after it is written
-- [ ] #3 A step reads only the artifacts that its definition declares as input
-- [ ] #4 Each artifact says whether it comes from untrusted content, and a step that reads it inherits that
-- [ ] #5 With the token of run A, an artifact of run B is refused; this closes criterion 1 of TASK-10
+- [x] #1 Artifact types plan, reproduction-test, diff, review-findings, gate-results and questions have JSON Schemas with a version, and a write that does not match is refused
+- [x] #2 An artifact cannot be changed after it is written
+- [x] #3 A step reads only the artifacts that its definition declares as input
+- [x] #4 Each artifact says whether it comes from untrusted content, and a step that reads it inherits that
+- [x] #5 With the token of run A, an artifact of run B is refused; this closes criterion 1 of TASK-10
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -58,3 +91,22 @@ Steps of phase 2 hand work to each other: a plan, a reproduction test, a diff, r
 6. ADR-0033, threat model, diagrams, rule in dev/affected.
 Not here: the interpreter (21.5) and the gates (21.7) adopt the package after merging.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence, on 2026-12-22, commit 699eb32 on origin/main e8f77a7. make artifacts-test runs on a real Postgres and MinIO with the rights of orchestrator-worker:
+- #1 TestKinds and TestRefused (unit), TestWrite: six schemas, version 1 in the content and in the table. A missing or unknown field, another version or another kind is refused, and no row is written. FuzzCheck ran 669,000 times without a finding.
+- #2 TestNoChange: the package refuses a second content, Postgres refuses UPDATE and DELETE to tada_service (also in rights_test.go), and a replaced object is noticed by its hash when read. The storage itself does not refuse the replacement.
+- #3 TestInputs: an undeclared, an older and a later artifact of the same run are refused.
+- #4 TestTaint: the mark goes on over several steps, and rows of the phase 1 writers count as untrusted.
+- #5 TestOneRunCannotReadAnother: over HTTP with tokens that internal/runcreds signed.
+
+make check passed: migrations-test, recorded-data-test, artifacts-test, dev-e2e (TestFlow uses the existing writers), credentials-test. kind-e2e was only recommended, and skipped: the migration is the same as on compose, and nothing else for the cluster changed.
+
+Still to be wired, nothing uses the package yet:
+- TASK-21.5 [PipelineInterpreter]: Store.Begin after the step is running, with Inputs and Trifecta.UntrustedContent of the agent; Read for the prompt; Write before the step ends, so before agentrun.End, which ends the step itself. work-item, answers and pr-feedback are not in the store. Carry Ref in workflows, not content.
+- TASK-21.7 [Gates as definitions]: Begin with the inputs of the gates and false, then Write GateResults before gates.Postgres.End, which ends the step. The schema has the outcomes passed, failed and error: the planned outcome quarantined has to be added to schemas/gate-results.v1.schema.json, which is safe while nothing has written one.
+- The first agent that fetches or writes an artifact itself (perhaps TASK-21.10 [Independent reviewer]): a service that serves artifact.Handler, a way to it from the sandbox, and ArtifactToken into the sandbox. bugfix does not pass it on.
+- Order of merging: 00016 must come after 00015 (TASK-21.1) and before 00017 (TASK-21.7), because goose refuses a missing number.
+<!-- SECTION:NOTES:END -->
