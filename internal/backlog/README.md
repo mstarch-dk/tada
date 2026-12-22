@@ -26,7 +26,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 ## What the database enforces
 
-[00021_backlog.sql](../../db/migrations/00021_backlog.sql) holds what must be true whoever writes, because the services that lead runs change the state of items too:
+[00022_backlog.sql](../../db/migrations/00022_backlog.sql) holds what must be true whoever writes, because the services that lead runs change the state of items too:
 
 - A number is used once, also after its item is deleted. Links stay in one repository. Parents, blockers and origins have no circles.
 - **The history has every changed field,** written by triggers. `act_as(…)` says for a transaction who makes the changes; without it, the history names `tada`.
