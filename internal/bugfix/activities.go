@@ -66,6 +66,9 @@ type Activities struct {
 	Runner *agentrun.Runner
 	Images Snapshots
 	Gates  Gates
+	// Used returns the definitions of a pipeline, for the manifest of a run. Nil
+	// if nobody wants to know.
+	Used func(ctx context.Context, pipeline string) ([]agentrun.Definition, error)
 }
 
 // Snapshots finds the environments of repositories. environment.Images and
@@ -414,11 +417,17 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
+		var used []agentrun.Definition
+		if a.Used != nil {
+			if used, err = a.Used(ctx, "bugfix"); err != nil {
+				return err
+			}
+		}
 		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limit + 10*time.Minute}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
-			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel,
+			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
 				Spec: snapshot.Sandbox(limit, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {

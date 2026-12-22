@@ -36,6 +36,7 @@ erDiagram
   eval_runs
   eval_repeats
   step_inputs
+  definition_versions
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
@@ -88,7 +89,7 @@ erDiagram
 | `work_items` | What somebody asked for, and its state | **id**, repository_id → repositories, type, state, title, body, source_url, created_by → people, created_at, updated_at |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted |
-| `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at |
+| `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
 | `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason |
 | `recorded_activities` | Where the redacted prompts, answers and agent events are, for replay and transcripts | **id**, step_id → steps, model_call_id → model_calls, kind, object_key, sha256, size_bytes, created_at, match_sha256 |
 | `artifacts` | What a step produced: patches, reports, evidence. Never changed. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at, untrusted |
@@ -110,6 +111,7 @@ erDiagram
 | `eval_runs` | One reviewer or pipeline on one suite, k times for each case | **id**, suite_id → eval_suites, reviewer, reviewer_sha256, mode, replay_of → eval_runs, repeats, tada_version, status, report, started_at, ended_at |
 | `eval_repeats` | What a reviewer answered about one case, one of k times | **eval_run_id** → eval_runs, suite_id → eval_cases, **case_id**, **repeat**, run_id → runs, answer, reason, seconds |
 | `step_inputs` | What the definition of a step lets it read, and which artifact it got. Nothing else can be read | **step_id** → steps, **type**, artifact_id → artifacts |
+| `definition_versions` | The definitions from platform-config as the owner released them. Never changed; the highest version is the current one | **version**, sha256, commit_sha, files, signed, created_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

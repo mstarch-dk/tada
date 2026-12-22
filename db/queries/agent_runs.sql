@@ -45,8 +45,8 @@ RETURNING id;
 
 -- name: CreateRunManifest :exec
 INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, model, gateway_mode, data_level,
-    image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, definitions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (step_id) DO NOTHING;
 
 -- name: GetLastModelCall :one

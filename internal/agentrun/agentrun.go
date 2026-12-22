@@ -35,6 +35,7 @@ type Attempt struct {
 	Model       string
 	GatewayMode string // as in the run token, for the manifest
 	DataLevel   string
+	Definitions []Definition // for the manifest
 
 	Environment Environment
 
@@ -578,6 +579,7 @@ func manifest(version string, a Attempt, job executor.Job, v executor.Versions) 
 		Tada: version, Executor: a.Executor, ExecutorVersion: v.Agent, Tools: v.Tools,
 		Model: a.Model, GatewayMode: a.GatewayMode, DataLevel: a.DataLevel,
 		Image: withDigest.FindStringSubmatch(a.Environment.Spec.Image)[2], Environment: a.Environment.Hash,
+		Definitions: a.Definitions,
 	}
 	// Maps are sorted, so the same input gives the same hash.
 	prompt, _ := json.Marshal([]any{job.System, job.Task, a.Context}) //nolint:errchkjson // only texts

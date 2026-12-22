@@ -73,6 +73,17 @@ type Manifest struct {
 	Tada, Executor, ExecutorVersion, Model, GatewayMode, DataLevel string
 	Image, Environment, Prompt, Agents                             string // hashes; Agents is empty without AGENTS.md
 	Tools                                                          map[string]string
+	Definitions                                                    []Definition
+}
+
+// Definition is one that a run used. Its text is that with the hash.
+type Definition struct {
+	Kind   string `json:"kind"` // agent, gate, pipeline or prompt
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
+	// Version of platform-config that has it; 0 if none does, so that only the
+	// version of tada says where it comes from.
+	Version int `json:"version,omitempty"`
 }
 
 // Message is what a person tells an agent while it works.
@@ -143,11 +154,15 @@ func (p Postgres) Manifest(ctx context.Context, step uuid.UUID, m Manifest) erro
 	if err != nil {
 		return err
 	}
+	definitions, err := json.Marshal(append([]Definition{}, m.Definitions...)) // never null
+	if err != nil {
+		return err
+	}
 	return db.New(p.Pool).CreateRunManifest(ctx, db.CreateRunManifestParams{
 		StepID: pgUUID(step), TadaVersion: m.Tada, Executor: m.Executor, ExecutorVersion: m.ExecutorVersion,
 		Model: m.Model, GatewayMode: m.GatewayMode, DataLevel: m.DataLevel,
 		ImageDigest: m.Image, EnvironmentSha256: m.Environment, PromptSha256: m.Prompt,
-		AgentsMdSha256: pgtype.Text{String: m.Agents, Valid: m.Agents != ""}, ToolVersions: tools,
+		AgentsMdSha256: pgtype.Text{String: m.Agents, Valid: m.Agents != ""}, ToolVersions: tools, Definitions: definitions,
 	})
 }
 
