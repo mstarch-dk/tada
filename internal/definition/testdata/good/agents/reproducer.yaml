@@ -1,0 +1,24 @@
+language: 1
+kind: agent
+name: reproducer
+description: An agent for the unit tests.
+role: reproducer
+executor: openhands
+model: {primary: claude-sonnet-5-5}
+prompt: reproducer
+inputs: {work-item: required, answers: optional}
+outputs: [reproduction-test, questions]
+repository: write_tests
+tools: []
+sandbox:
+  profile: repository
+  egress:
+    packages: false
+    addresses: []
+budget: {cost_eur: 1, model_calls: 100, minutes: 30, quiet_minutes: 10}
+independence:
+  other_model_family_than: [implementer]
+trifecta:
+  private_data: true
+  untrusted_content: true
+  outbound_channel: false

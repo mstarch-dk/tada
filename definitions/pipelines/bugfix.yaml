@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../schemas/pipeline.schema.json
+#
+# The flow of phase 1, which internal/bugfix and internal/promotion still run as
+# fixed code. Nothing reads this file yet (TASK-21.5).
+language: 1
+kind: pipeline
+name: bugfix
+description: One agent reproduces and fixes a bug. Seven gates judge the change, and a person decides.
+task_types: [bug_fix]
+budget: {cost_eur: 2, minutes: 240} # ADR-0026
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+steps:
+  - id: fix
+    kind: loop_until
+    max_rounds: 3 # ADR-0023
+    steps:
+      - id: implement
+        kind: agent
+        agent: implementer
+      - id: gates
+        kind: gate
+        stages:
+          - [changed_files]
+          - [secrets]
+          - [build, lint, tests]
+          - [reproduction, existing_tests]
+  - id: approve
+    kind: human_approval
+    shows: [work-item, diff, gate-results]
+  - id: promote
+    kind: promote

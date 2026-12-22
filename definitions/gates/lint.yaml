@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: lint
+description: The linters of the environment find nothing.
+check: lint
+inputs: {diff: required}
