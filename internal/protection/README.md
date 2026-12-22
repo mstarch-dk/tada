@@ -5,6 +5,7 @@ For tada (Think, Architect, Develop, Assure): the git hosts stop an agent that c
 | You want to | Run |
 | --- | --- |
 | Compare GitHub with the list, with everything that only the owner can see | `make protection-check` |
+| Compare every repository on a Forgejo, and write metrics | `protection check -forgejo-all -metrics -`, as the timer on the pilot does ([runbook](../../docs/runbooks/protected-paths.md)) |
 | Protect a repository on Forgejo | `FORGEJO_URL=... FORGEJO_TOKEN=... go run ./cmd/protection apply-forgejo <owner>/<name>` |
 | Set the rules of a product on GitHub. **Only the owner does this** | `GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github <product>` |
 | Print `.github/CODEOWNERS` for a product | `go run ./cmd/protection codeowners <product>` |
@@ -22,7 +23,7 @@ GitHub applies every ruleset. The owner can complete a pull request against all 
 
 ## What the check cannot see
 
-- **Who has an exception, without a login of an administrator.** GitHub hides it. The time of the last change of each ruleset is visible, and is in the metrics, so that a change raises an alert. `make protection-check` shows the exceptions.
+- **Who has an exception, without a login of an administrator.** GitHub hides it. The time of the last change of each ruleset is visible, and is in the metrics, so that a change raises an alert. `make protection-check` shows the exceptions, and so does the timer on the pilot, whose token can read them. With a token that cannot, that is a difference.
 - **Forgejo's setting `diff.renames`,** which no API shows. Only [protected-paths-test.sh](../../dev/seed/protected-paths-test.sh) does, by moving a protected file.
 - A rule that somebody lifts and sets again between two checks. On GitHub, the time of the last change shows it.
 

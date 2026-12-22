@@ -36,6 +36,9 @@ github:
 forgejo:
   bot_token: set-me
   run_admin_token: set-me
+protection:
+  github_token: set-me
+  forgejo_token: set-me
 provider_keys:
   mistral: ""
   anthropic: ""

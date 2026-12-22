@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -263,6 +263,9 @@ protection-check: ## Compare the rules on GitHub with the list of protected path
 
 github-contract-test: ## By hand: show on a test repository at GitHub that tada's app can promote and nothing else (docs/runbooks/github-app.md)
 	$(GO) test -tags githubcontract -count=1 -v -timeout 15m -run TestGitHubContract ./internal/promotion
+
+github-product-test: ## By hand, after a change of the app or the rules: show on a product that tada's app cannot merge, push to main or add a workflow; PRODUCT=market-radar
+	$(GO) test -tags githubcontract -count=1 -v -timeout 5m -run TestGitHubProduct ./internal/promotion
 
 dev-snapshot: ## Build the environments of the fixtures for sandboxes on this machine, with the agent in them; NAMES="..." for others
 	@dev/environment/snapshot.sh $(or $(NAMES),go-stockroom)

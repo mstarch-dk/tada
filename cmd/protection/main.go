@@ -2,13 +2,15 @@
 // the list of protected paths, and sets them (internal/protection). It is a tool
 // for a person and for a timer, not a service.
 //
-//	protection check [-metrics <file>] [<repository on Forgejo> ...]
+//	protection check [-metrics <file>|-] [-forgejo-all | <repository on Forgejo> ...]
 //	protection apply-forgejo <repository on Forgejo>
 //	protection apply-github <product>
 //	protection codeowners <product>
 //
 // FORGEJO_URL and FORGEJO_TOKEN, of an administrator, are for the repositories on
 // Forgejo. GITHUB_TOKEN is optional for check, see internal/protection/README.md.
+// The timer on the pilot runs `check -forgejo-all -metrics -`: the metrics go to
+// standard output, and what differs to standard error.
 package main
 
 import (
@@ -30,13 +32,13 @@ import (
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdout); err != nil {
+	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "protection:", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
+func run(ctx context.Context, args []string, getenv func(string) string, out, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("want check, apply-forgejo, apply-github or codeowners")
 	}
@@ -48,11 +50,26 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 	github := protection.GitHub{API: cmp.Or(getenv("GITHUB_API_URL"), "https://api.github.com"), Token: getenv("GITHUB_TOKEN")}
 	if args[0] == "check" {
 		flags := flag.NewFlagSet("check", flag.ContinueOnError)
-		metrics := flags.String("metrics", "", "write the result to this file for Prometheus")
+		metrics := flags.String("metrics", "", "write the result to this file for Prometheus, or with - to standard output")
+		everything := flags.Bool("forgejo-all", false, "check every repository on Forgejo")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
-		return check(ctx, forgejo, github, products, flags.Args(), *metrics, out)
+		staging := flags.Args()
+		if *everything {
+			if len(staging) > 0 {
+				return errors.New("-forgejo-all or repositories, not both")
+			}
+			var err error
+			if staging, err = forgejo.Repositories(ctx); err != nil {
+				return err
+			}
+		}
+		report := out
+		if *metrics == "-" {
+			report = stderr
+		}
+		return check(ctx, forgejo, github, products, staging, *metrics, out, report)
 	}
 	if len(args) != 2 {
 		return fmt.Errorf("%s wants one repository", args[0])
@@ -76,7 +93,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 
 // check looks at everything, also after an error. It writes metrics only when it
 // could see everything: a missing file raises an alert of its own.
-func check(ctx context.Context, forgejo protection.Forgejo, github protection.GitHub, products []protection.Product, staging []string, metrics string, out io.Writer) error {
+func check(ctx context.Context, forgejo protection.Forgejo, github protection.GitHub, products []protection.Product, staging []string, metrics string, out, report io.Writer) error {
 	var (
 		differences []protection.Difference
 		failed      error
@@ -92,8 +109,12 @@ func check(ctx context.Context, forgejo protection.Forgejo, github protection.Gi
 		state, err := github.Check(ctx, product)
 		differences = append(differences, state.Differences...)
 		failed = errors.Join(failed, err)
-		if state.Hidden {
-			_, _ = fmt.Fprintf(out, "github %s: this login may not see who has an exception\n", product.Repository)
+		switch {
+		case state.Hidden && github.Token != "":
+			// The token of the timer is there to see them.
+			differences = append(differences, protection.Difference{Host: "github", Repository: product.Repository, What: "the token may not see who has an exception"})
+		case state.Hidden:
+			_, _ = fmt.Fprintf(report, "github %s: this login may not see who has an exception\n", product.Repository)
 		}
 		for name, at := range state.Changed {
 			fmt.Fprintf(&text, "tada_ruleset_changed_seconds{repository=%q,ruleset=%q} %d\n", product.Repository, name, at.Unix())
@@ -101,12 +122,16 @@ func check(ctx context.Context, forgejo protection.Forgejo, github protection.Gi
 	}
 	text.WriteString("# TYPE tada_protection_differs gauge\n")
 	for _, d := range differences {
-		_, _ = fmt.Fprintln(out, d)
+		_, _ = fmt.Fprintln(report, d)
 		fmt.Fprintf(&text, "tada_protection_differs{host=%q,repository=%q,what=%q} 1\n", d.Host, d.Repository, d.What)
 	}
 	fmt.Fprintf(&text, "# TYPE tada_protection_checked_seconds gauge\ntada_protection_checked_seconds %d\n", time.Now().Unix())
 	if failed != nil {
 		return failed
+	}
+	if metrics == "-" {
+		_, err := io.WriteString(out, text.String())
+		return err
 	}
 	if metrics != "" {
 		// In one step, because the node exporter can read at any time. Differences

@@ -258,6 +258,7 @@ var notSelected = map[string]string{
 	"baseline-test":        "the baseline of phase 0.5 is finished",
 	"github-login-test":    "needs a person with a GitHub account",
 	"github-contract-test": "needs a test repository and an app at GitHub",
+	"github-product-test":  "opens a pull request on a real product",
 	"protection-check":     "needs the owner's login at GitHub",
 	"scan-test":            "shows that the scanner works, after a change of the scanner itself",
 	"kind-test":            "shows that the cluster enforces policies; kind-policies in kind-e2e does too",

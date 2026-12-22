@@ -126,6 +126,29 @@ func (f Forgejo) Check(ctx context.Context, repository string) ([]Difference, er
 	return found, nil
 }
 
+// Repositories returns every repository on this Forgejo, of users and of
+// organisations. Each needs the rules, also one that somebody made by hand.
+func (f Forgejo) Repositories(ctx context.Context) ([]string, error) {
+	const limit = 50
+	var all []string
+	for page := 1; ; page++ {
+		var found struct {
+			Data []struct {
+				Name string `json:"full_name"`
+			}
+		}
+		if err := f.host().call(ctx, http.MethodGet, fmt.Sprintf("/repos/search?private=true&limit=%d&page=%d", limit, page), nil, &found); err != nil {
+			return nil, err
+		}
+		for _, r := range found.Data {
+			all = append(all, r.Name)
+		}
+		if len(found.Data) < limit {
+			return all, nil
+		}
+	}
+}
+
 // admins are the administrators of this Forgejo, whom no rule binds for long.
 func (f Forgejo) admins(ctx context.Context) ([]string, error) {
 	const limit = 50 // the most that Forgejo gives
