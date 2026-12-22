@@ -23,6 +23,9 @@ h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
 p { margin: 0.4rem 0; }
 code, pre { font: 0.85rem/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+/* Cascadia Code draws != as one sign. A reviewer must see the characters. */
+* { font-variant-ligatures: none !important; }
+main { overflow-x: auto; }
 
 header { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; align-items: center; padding: 0.6rem 1.5rem; background: var(--card); border-bottom: 1px solid var(--line); }
 nav, .who, .choices, .actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
