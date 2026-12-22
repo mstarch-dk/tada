@@ -1,0 +1,331 @@
+package bugfix
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"go.temporal.io/sdk/workflow"
+
+	"tada/internal/agentrun"
+	"tada/internal/definition"
+	"tada/internal/gates"
+	"tada/internal/interpreter"
+)
+
+// pipelineName is the pipeline for bug fixes, the only type of work so far
+// (ADR-0006).
+const pipelineName = "bugfix"
+
+// roundsAtOnce is how many rounds of loops one execution of Pipeline does,
+// before it continues as new.
+const roundsAtOnce = 5
+
+// PipelineInput starts a run, or goes on with it.
+type PipelineInput struct {
+	Run uuid.UUID
+	// Progress is nil at the start.
+	Progress *Progress `json:",omitempty"`
+}
+
+// Progress is what a workflow takes along when it continues as new.
+type Progress struct {
+	// Pipeline is the one that the run began with.
+	Pipeline definition.Pipeline
+	Position interpreter.Position
+	// Next has what the next step gets, except its name and attempt.
+	Next StepInput
+	// Count says how often each step ran. The attempt of a step is its number in
+	// the run.
+	Count map[string]int
+	// Lost sandboxes.
+	Lost int
+	// Judged is the step of the gates that passed last.
+	Judged string
+}
+
+// Pipeline leads a run through the steps of its definition, to staging or to a
+// person. A change of it, of AgentStep or of internal/interpreter must still
+// replay the recorded histories in testdata.
+func Pipeline(ctx workflow.Context, in PipelineInput) error {
+	progress, more, err := interpret(ctx, in)
+	if more {
+		return workflow.NewContinueAsNewError(ctx, Pipeline, PipelineInput{Run: in.Run, Progress: progress})
+	}
+	return end(ctx, in.Run, err)
+}
+
+// interpret returns true if the workflow must continue as new.
+func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) {
+	r := pipelineRun{Progress: in.Progress}
+	// Hostile code can end its own sandbox, which looks like a gate that broke.
+	r.short, r.judging = activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, gateAttempts)
+	if r.Progress == nil {
+		r.Progress = &Progress{Next: StepInput{Run: in.Run}, Count: map[string]int{}}
+		if err := r.begin(); err != nil {
+			return nil, false, err
+		}
+	}
+	next, err := interpreter.Interpreter{
+		Handlers: map[definition.StepKind]interpreter.Handler{
+			definition.AgentStep:     r.agent,
+			definition.GateStep:      r.gate,
+			definition.HumanApproval: r.approval,
+			definition.Promote:       promote,
+			// AwaitInput (TASK-21.15) and PRFollowup (TASK-21.19) go here, and in
+			// supported.
+		},
+		Rounds: roundsAtOnce,
+	}.Run(ctx, r.Pipeline.Steps, r.Position)
+	var problem *interpreter.Problem
+	if errors.As(err, &problem) {
+		if problem.Kind == definition.LoopUntil {
+			err = person("the change was not good enough after %d tries of the agent: %s", problem.Rounds, problem.Text)
+		} else {
+			err = person("%v", problem)
+		}
+	}
+	r.Position = next
+	return r.Progress, next != nil, err
+}
+
+// pipelineRun does the steps of one run in the workflow.
+type pipelineRun struct {
+	*Progress
+	short, judging workflow.Context
+}
+
+// begin does what comes before the first step of every pipeline.
+func (r *pipelineRun) begin() error {
+	var a *Activities
+	// Once for the whole run, so that a newer worker cannot change its steps.
+	if err := workflow.ExecuteActivity(r.short, a.Definition).Get(r.short, &r.Pipeline); err != nil {
+		return err
+	}
+	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run).Get(r.short, &r.Next.Plan); err != nil {
+		return err
+	}
+	r.Next.Head = r.Next.Plan.Base
+	return r.do(r.judging, stepBaseline, a.Baseline, nil)
+}
+
+func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any) error {
+	r.Count[name]++
+	in := r.Next
+	in.Name, in.Attempt = name, r.Count[name]
+	return workflow.ExecuteActivity(ctx, activity, in).Get(ctx, result)
+}
+
+// again ends a round. The next agent gets what the last attempt of a step says.
+func (r *pipelineRun) again(step, problem string) interpreter.Result {
+	r.Next.From, r.Next.Source = step, r.Count[step]
+	return interpreter.Result{Next: interpreter.Again, Problem: problem}
+}
+
+func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
+	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost}
+	in.Step.Name, in.Step.Attempt = step.ID, r.Count[step.ID]+1
+	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
+	})
+	var done AgentResult
+	if err := workflow.ExecuteChildWorkflow(ctx, AgentStep, in).Get(ctx, &done); err != nil {
+		return interpreter.Result{}, err
+	}
+	r.Count[step.ID], r.Count[stepCommit], r.Lost = done.Attempt, in.Commit, done.Lost
+	if done.Committed.Refused != "" {
+		return r.again(stepCommit, done.Committed.Refused), nil
+	}
+	r.Next.Head, r.Next.Agent = done.Committed.Head, step.ID
+	r.Next.From, r.Next.Source = "", 0
+	return interpreter.Result{}, nil
+}
+
+func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
+	verdict, err := r.judge(step.ID)
+	switch {
+	case err != nil:
+		return interpreter.Result{}, err
+	case verdict.Passed:
+		return interpreter.Result{}, nil
+	case verdict.Stop:
+		return interpreter.Result{}, person("the gates refused the change: %s", verdict.Summary)
+	}
+	return r.again(step.ID, verdict.Summary), nil
+}
+
+func (r *pipelineRun) judge(step string) (Verdict, error) {
+	var a *Activities
+	var verdict Verdict
+	err := r.do(r.judging, step, a.Judge, &verdict)
+	if err == nil && verdict.Passed {
+		r.Next.Tree, r.Judged = verdict.Tree, step
+	}
+	return verdict, err
+}
+
+// approval puts the tree that passed in staging, where a person can approve it.
+// Nobody waits here: the decision is in the database, and the next step is
+// always promote.
+func (r *pipelineRun) approval(workflow.Context, definition.Step, int) (interpreter.Result, error) {
+	var a *Activities
+	for updates := 0; ; updates++ {
+		var delivery Delivery
+		if err := r.do(r.short, stepDeliver, a.Deliver, &delivery); err != nil || delivery.Moved == "" {
+			return interpreter.Result{}, err
+		}
+		// Staging would get another tree than the one that was judged. So the
+		// gates judge the change again, on the newer staging.
+		if updates >= maxUpdates {
+			return interpreter.Result{}, person("staging moved %d times while the gates ran", updates+1)
+		}
+		r.Next.Onto = delivery.Moved
+		if err := r.do(r.judging, stepBaseline, a.Baseline, nil); err != nil {
+			return interpreter.Result{}, err
+		}
+		verdict, err := r.judge(r.Judged)
+		if err != nil {
+			return interpreter.Result{}, err
+		}
+		if !verdict.Passed {
+			// The agent has not seen the newer staging, so it cannot repair this.
+			return interpreter.Result{}, person("the change passed the gates, but not together with a newer change in staging: %s", verdict.Summary)
+		}
+	}
+}
+
+// promote ends the run. internal/promotion waits for the approval and opens the
+// pull request, without a workflow.
+func promote(workflow.Context, definition.Step, int) (interpreter.Result, error) {
+	return interpreter.Result{Next: interpreter.End}, nil
+}
+
+// AgentInput is what a step of an agent begins with.
+type AgentInput struct {
+	Step StepInput
+	// Commit is the attempt of the commit.
+	Commit int
+	// Lost sandboxes of the run before this step.
+	Lost int
+}
+
+// AgentResult is what a step of an agent leaves.
+type AgentResult struct {
+	Attempt   int // the last one
+	Lost      int // of the run, with those of this step
+	Committed Committed
+}
+
+// AgentStep lets an agent work, in a new sandbox if one is lost, and commits
+// its change. It is a workflow of its own for each step of an agent.
+func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
+	var a *Activities
+	short, long := activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, 15)
+	step, lost := in.Step, in.Lost
+	for ; ; step.Attempt++ {
+		var outcome agentrun.Outcome
+		if err := workflow.ExecuteActivity(long, a.Implement, step).Get(ctx, &outcome); err != nil {
+			return AgentResult{}, err
+		}
+		if outcome.Reason == agentrun.Finished {
+			break
+		}
+		if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
+			return AgentResult{}, person("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+		}
+	}
+	result := AgentResult{Attempt: step.Attempt, Lost: lost}
+	step.From, step.Source = step.Name, step.Attempt
+	step.Name, step.Attempt = stepCommit, in.Commit
+	err := workflow.ExecuteActivity(short, a.Commit, step).Get(ctx, &result.Committed)
+	return result, err
+}
+
+// Definition returns the pipeline for a new run. Its steps are data of tada, and
+// small, so they can be in the history (ADR-0032).
+func (a *Activities) Definition(context.Context) (definition.Pipeline, error) {
+	if a.Definitions == nil {
+		return definition.Pipeline{}, errors.New("this worker has no definitions")
+	}
+	pipeline, ok := a.Definitions.Pipelines[pipelineName]
+	if !ok {
+		return definition.Pipeline{}, person("there is no pipeline %s", pipelineName)
+	}
+	if err := supported(a.Definitions, pipeline); err != nil {
+		return definition.Pipeline{}, person("the pipeline %s cannot run: %v", pipelineName, err)
+	}
+	return pipeline, nil
+}
+
+// supported refuses what the language allows and this version cannot do, so that
+// no part of a definition is ignored without a word. The budgets are the
+// exception: only the limits of ADR-0026 count so far.
+func supported(set *definition.Set, pipeline definition.Pipeline) error {
+	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
+		return errors.New("its last step must be promote, or its change stays where nobody sees it")
+	}
+	return supportedSteps(set, pipeline.Steps)
+}
+
+func supportedSteps(set *definition.Set, steps []definition.Step) error {
+	for i, step := range steps {
+		if slices.Contains([]string{stepBaseline, stepCommit, stepDeliver}, step.ID) {
+			return fmt.Errorf("the name %s belongs to a step of tada", step.ID)
+		}
+		var err error
+		switch step.Kind {
+		case definition.LoopUntil:
+			err = supportedSteps(set, step.Steps)
+		case definition.AgentStep:
+			err = supportedAgent(set.Agents[step.Agent])
+		case definition.GateStep:
+			var checks []gates.Gate
+			for _, name := range slices.Concat(step.Stages...) {
+				checks = append(checks, gates.Gate(set.Gates[name].Check))
+			}
+			if !slices.Equal(checks, gates.All) {
+				err = fmt.Errorf("the step %s must have all gates in their fixed order: %v", step.ID, gates.All)
+			}
+		case definition.HumanApproval:
+			// internal/promotion promotes every change that is approved.
+			if i+1 == len(steps) || steps[i+1].Kind != definition.Promote {
+				err = fmt.Errorf("after the step %s, the next one must be promote", step.ID)
+			}
+		case definition.Promote:
+			if i+1 < len(steps) {
+				err = fmt.Errorf("nothing can follow the step %s yet", step.ID)
+			}
+		default:
+			err = fmt.Errorf("the step %s is of the kind %s, which tada cannot do yet", step.ID, step.Kind)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// supportedAgent: the settings of the run choose the executor and the model, the
+// prompt is in prompt.go, and the only result that is stored is a patch.
+func supportedAgent(agent definition.Agent) error {
+	unknown := func(name definition.Artifact) bool {
+		return name != definition.WorkItem && name != definition.GateResults
+	}
+	switch {
+	case !slices.Equal(agent.Outputs, []definition.Artifact{definition.Diff}):
+		return fmt.Errorf("the agent %s must have a diff as its only output", agent.Name)
+	case slices.ContainsFunc(slices.Sorted(maps.Keys(agent.Inputs)), unknown):
+		return fmt.Errorf("the agent %s can only read %s and %s", agent.Name, definition.WorkItem, definition.GateResults)
+	case agent.Prompt != "implementer":
+		return fmt.Errorf("the agent %s must have the prompt implementer", agent.Name)
+	case !agent.Model.ChosenAtStart:
+		return fmt.Errorf("the model of the agent %s must be chosen at the start", agent.Name)
+	case len(agent.Tools) > 0 || agent.Sandbox.Egress.Packages || len(agent.Sandbox.Egress.Addresses) > 0:
+		return fmt.Errorf("the agent %s can have no tools, packages or extra addresses", agent.Name)
+	}
+	return nil
+}

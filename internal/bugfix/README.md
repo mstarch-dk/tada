@@ -6,18 +6,19 @@ The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work 
 go run ./cmd/tada run --model claude-sonnet-5-5 acme/go-stockroom issue.md
 ```
 
-The order is fixed code in [workflow.go](workflow.go), and no model decides about it:
+The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bugfix.yaml), and no model decides about it. The workflow `Pipeline` in [pipeline.go](pipeline.go) runs it with [internal/interpreter](../interpreter/README.md), and each step of an agent is a workflow of its own, `AgentStep` ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps `implement` and `gates` have their names from the definition; the others belong to tada:
 
 | Step | What happens |
 | --- | --- |
 | (waiting) | The run is only a row in the database. The worker lets it begin when nothing is paused and the limits allow it ([runcontrol](../runcontrol/runcontrol.go)) |
+| `Definition` | Returns the pipeline once for the whole run, or says what this version cannot do in it |
 | `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
-| `gates` | Judges the commit. Failed: the agent tries again with the results, at most 3 tries in all |
-| `deliver` | Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
-| `End` | Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
+| `gates` | Judges the commit. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
+| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
+| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
 ## What to know
 
@@ -43,6 +44,9 @@ The [promotion](../promotion/README.md) follows these rules, and so must everyth
 - **A stop never approves and never reverts anything.**
 
 ## Change the workflow
+
+- **The fixed flow `BugFix` in [workflow.go](workflow.go) is only there for runs that began with it.** Do not change it. `workflow_test.go` runs each scenario on both workflows, and they must do the same.
+- **A definition can only have what `supported` allows.** Its budgets have no effect yet: the limits in `run_controls` hold. The prompt is the one in [prompt.go](prompt.go).
 
 Temporal repeats a workflow from its history, so a change of the order can break runs that are under way. `TestReplay` repeats the recorded histories in [testdata](testdata/README.md), also in CI. When it fails, use `workflow.GetVersion` and keep the old histories.
 
