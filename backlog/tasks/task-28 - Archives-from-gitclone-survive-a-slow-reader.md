@@ -5,13 +5,17 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T18:20:51Z'
-updated_date: '2026-12-22T18:21:05Z'
+updated_date: '2026-12-22T18:22:21Z'
 field_updated_at:
   status: '2026-12-22T18:21:05.229Z'
   assignee: '2026-12-22T18:21:05.229Z'
-  content: '2026-12-22T18:21:05.229Z'
+  content: '2026-12-22T18:22:21.960Z'
 labels: []
 dependencies: []
+modified_files:
+  - internal/gitclone/gitclone.go
+  - internal/gitclone/gitclone_test.go
+  - internal/evals/check.go
 priority: medium
 type: bug
 ordinal: 72000
@@ -45,3 +49,10 @@ gitclone.Clone.stream gives git a WaitDelay of 5 s. Go counts it from the end of
 3. Test that a cancelled context ends git
 4. make check, pull request
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Fixed at the root: git archive in gitclone has no WaitDelay, as in internal/environment/source.go. The other commands write to memory and keep it.
+Users checked: internal/evals/check.go (affected; the buffer of TASK-26 is a pipe again), internal/evals/agent.go with internal/review/run.go (affected when docker exec starts slowly), internal/environment snapshot.go and readiness.go (never affected: a probe that read 7 s late got the whole tar), internal/gates read (not affected: it calls Wait only after it has read everything, and the delay starts there).
+<!-- SECTION:NOTES:END -->
