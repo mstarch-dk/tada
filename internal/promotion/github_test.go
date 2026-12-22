@@ -144,7 +144,7 @@ func TestPullRequestText(t *testing.T) {
 		GetChangeRow: db.GetChangeRow{
 			ID: pgUUID(run), Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
 		},
-		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}},
+		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}, {Gate: "existing_tests", Outcome: "quarantined"}},
 	}
 	title, body := pullRequest(c)
 	require.True(t, strings.HasPrefix(title, "tada: Totals are wrong xxx"), title)
@@ -152,5 +152,6 @@ func TestPullRequestText(t *testing.T) {
 	require.Contains(t, body, run.String())
 	require.Contains(t, body, "`abc`")
 	require.Contains(t, body, "| Passed in staging | `tests` |")
+	require.Contains(t, body, "unstable failed | `existing_tests` |")
 	require.Equal(t, "tada/"+run.String(), Branch(run))
 }

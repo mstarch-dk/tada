@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 	"testing"
@@ -33,7 +34,8 @@ func examples() []Content {
 		diff("--- a\n+++ b\n"),
 		ReviewFindings{Tree: treeA, Summary: "s", NotChecked: []string{"speed"}, Findings: []Finding{
 			{Severity: "high", Blocks: true, Title: "t", Explanation: "e", File: "a.go", Line: 3}, {Severity: "low", Title: "t", Explanation: "e"}}},
-		GateResults{Tree: treeA, Results: []GateResult{{Gate: "tests", Outcome: "failed", Summary: "s", NotChecked: []string{}}}},
+		GateResults{Tree: treeA, Results: []GateResult{{Gate: "tests", Outcome: "failed", Summary: "s", NotChecked: []string{}},
+			{Gate: "existing_tests", Outcome: "quarantined", Summary: "s", NotChecked: []string{"what the test covers"}}}},
 		Questions{Questions: []Question{{ID: "q1", Text: "t", Reason: "r", Options: []string{"yes", "no"}}}},
 	}
 }
@@ -61,7 +63,13 @@ func valid(t *testing.T, kind definition.Artifact, fields any) error {
 func TestKinds(t *testing.T) {
 	files, err := fs.Glob(schemaFiles, "schemas/*.json")
 	require.NoError(t, err)
-	require.Len(t, files, len(versions))
+	var want []string // the old versions too, because they describe what is stored
+	for kind, version := range versions {
+		for v := range version {
+			want = append(want, fmt.Sprintf("schemas/%s.v%d.schema.json", kind, v+1))
+		}
+	}
+	require.ElementsMatch(t, want, files)
 	seen := map[definition.Artifact]bool{}
 	for _, content := range examples() {
 		kind := content.kind()
@@ -75,7 +83,7 @@ func TestKinds(t *testing.T) {
 				require.ErrorAs(t, valid(t, kind, fields), &invalid, "%s is null", name)
 				require.NotEmpty(t, invalid.Problems)
 			}
-			for _, version := range []any{0, 2, "1", nil} {
+			for _, version := range []any{versions[kind] - 1, versions[kind] + 1, "1", nil} {
 				fields := versioned(t, content)
 				fields["schema"] = version
 				require.Error(t, valid(t, kind, fields), "version %v", version)
@@ -168,7 +176,7 @@ func FuzzCheck(f *testing.F) {
 	for _, content := range examples() {
 		data, err := json.Marshal(content)
 		require.NoError(f, err)
-		f.Add(string(content.kind()), append([]byte(`{"schema":1,`), data[1:]...))
+		f.Add(string(content.kind()), append([]byte(fmt.Sprintf(`{"schema":%d,`, versions[content.kind()])), data[1:]...))
 	}
 	f.Fuzz(func(t *testing.T, kind string, content []byte) {
 		stored, err := check(definition.Artifact(kind), content)

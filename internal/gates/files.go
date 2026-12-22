@@ -17,6 +17,7 @@ import (
 
 	protectedpaths "tada/definitions/protected-paths"
 	refusedfiles "tada/definitions/refused-files"
+	"tada/internal/gates/rule"
 )
 
 // refusal says how a type of work that tada refuses looks in a change.
@@ -138,17 +139,19 @@ func tooLarge(changed []string, after files) []string {
 
 // changedFiles compares the paths of a change with the lists. It runs nothing
 // of the repository, so it needs no sandbox.
-func changedFiles(ctx context.Context, repository Repository, name string, testFiles, keep []string, before, after files) (Result, error) {
-	refused, err := refusals(name)
+func (j *job) changedFiles(ctx context.Context) (Result, error) {
+	repository, before, after := j.change.Repository, j.before.files, j.after.files
+	refused, err := refusals(j.spec.Name)
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{Gate: ChangedFiles, Files: changes(before, after)}
+	result := Result{Files: changes(before, after)}
 	if problems := tooLarge(result.Files, after); len(problems) > 0 {
+		changed := len(result.Files)
 		result.Files = nil
-		result.judge(problems, "")
 		result.NotChecked = []string{"Everything else, because the change is too large."}
-		return result, nil
+		err = j.judge(ChangedFiles, &result, rule.Files{Changed: changed, OverLimits: problems}, problems, "")
+		return result, err
 	}
 	hits := map[string][]string{}
 	var links, replaced, steers, large []string
@@ -157,7 +160,7 @@ func changedFiles(ctx context.Context, repository Repository, name string, testF
 		if now.mode == link || now.mode == submodule {
 			links = append(links, path)
 		}
-		if matches(installed, path) || matchesDirectory(keep, path) {
+		if matches(installed, path) || matchesDirectory(j.spec.Keep, path) {
 			replaced = append(replaced, path)
 		}
 		if matches(steering, path) {
@@ -166,7 +169,7 @@ func changedFiles(ctx context.Context, repository Repository, name string, testF
 		var lines []string
 		for id, r := range refused {
 			hit := matches(r.Paths, path)
-			if !hit && len(r.lines) > 0 && !matches(testFiles, path) {
+			if !hit && len(r.lines) > 0 && !matches(j.spec.TestFiles, path) {
 				if lines == nil {
 					var ok bool
 					if lines, ok, err = changedLines(ctx, repository, old, now); err != nil {
@@ -201,7 +204,6 @@ func changedFiles(ctx context.Context, repository Repository, name string, testF
 	if len(result.Files) == 0 {
 		problems = append(problems, "The commit changes nothing.")
 	}
-	result.judge(problems, fmt.Sprintf("%d changed files, none of them protected or of a refused type.", len(result.Files)))
 	result.NotChecked = []string{
 		"Risks in files that no list names, such as security-sensitive code or stored data in an unusual place.",
 		"How large the change is, and whether all of it belongs to the task.",
@@ -213,7 +215,9 @@ func changedFiles(ctx context.Context, repository Repository, name string, testF
 	if len(large) > 0 {
 		result.NotChecked = append(result.NotChecked, "The content of files that are too large to be source code: "+list(large)+".")
 	}
-	return result, nil
+	found := rule.Files{Changed: len(result.Files), Refused: slices.Sorted(maps.Keys(hits)), Links: links, Installed: replaced}
+	err = j.judge(ChangedFiles, &result, found, problems, fmt.Sprintf("%d changed files, none of them protected or of a refused type.", len(result.Files)))
+	return result, err
 }
 
 // matchesDirectory says whether a path is one of the directories or below it.

@@ -47,7 +47,7 @@ func (g GatesOfPhase1) Review(ctx context.Context, q Question, w Work) (Answer, 
 	}
 	var failed []string
 	for _, result := range report.Results {
-		if result.Outcome != gates.Passed {
+		if !result.Outcome.Good() {
 			failed = append(failed, fmt.Sprintf("%s: %s", result.Gate, result.Summary))
 		}
 	}

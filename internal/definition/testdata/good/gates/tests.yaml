@@ -3,4 +3,5 @@ kind: gate
 name: tests
 description: A gate for the unit tests.
 check: tests
+pass: result.comparisons.all(c, size(c.failed) == 0)
 inputs: {diff: required}

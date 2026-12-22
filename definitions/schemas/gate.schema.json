@@ -4,7 +4,7 @@
   "title": "Gate",
   "description": "A check that tada runs and judges itself. What an agent says about its own work is never a gate.",
   "type": "object",
-  "required": ["language", "kind", "name", "description", "check", "inputs"],
+  "required": ["language", "kind", "name", "description", "check", "pass", "inputs"],
   "additionalProperties": false,
   "properties": {
     "language": {"$ref": "common.schema.json#/$defs/language"},
@@ -12,8 +12,14 @@
     "name": {"$ref": "common.schema.json#/$defs/name"},
     "description": {"$ref": "common.schema.json#/$defs/description"},
     "check": {
-      "description": "The code in tada that does the check and decides. It knows where it runs and whether it compares with main.",
+      "description": "The code in tada that does the check. It knows where it runs and whether it compares with main, and gives a typed result: internal/gates/rule/results.go.",
       "$ref": "common.schema.json#/$defs/name"
+    },
+    "pass": {
+      "description": "The gate passes if this is true: an expression in CEL that reads the typed result of the check as result.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
     },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"}
   }

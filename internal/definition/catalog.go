@@ -1,12 +1,15 @@
 package definition
 
+import "tada/internal/gates/rule"
+
 // Catalog is what tada knows about the things that definitions name. It is not
 // taken from the definitions, because these are what is checked.
 type Catalog struct {
 	// Models are the families of the models of model-gateway.
 	Models map[string]string
-	// Checks are the checks that a gate can use.
-	Checks []string
+	// Checks are the checks that a gate can use, with the type of their result,
+	// which the rule of the gate reads.
+	Checks map[string]any
 	// Tools of the MCP gateway. An unknown tool is refused, because nobody knows
 	// what it can do.
 	Tools map[string]Tool
@@ -33,7 +36,7 @@ var Known = Catalog{
 		"mistral-5-flash":   "mistral",
 		"zai-org/GLM-5.3":   "glm",
 	},
-	Checks: []string{"changed_files", "secrets", "build", "lint", "tests", "reproduction", "existing_tests"},
+	Checks: rule.Results,
 }
 
 // limit is what the table in docs/threat-model.md allows a role.
