@@ -23,7 +23,7 @@ func TestShipped(t *testing.T) {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	require.NoError(t, err)
 
-	// They describe the flow of phase 1, which is still fixed code.
+	// The gates, the tries and the prompt are also in code, and must be the same.
 	bugfix := set.Pipelines["bugfix"]
 	fix := bugfix.Steps[0]
 	require.Equal(t, definition.LoopUntil, fix.Kind)

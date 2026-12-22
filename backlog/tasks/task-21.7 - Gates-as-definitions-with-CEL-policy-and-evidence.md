@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:32Z'
-updated_date: '2026-12-22T11:57:57Z'
+updated_date: '2026-12-22T12:05:50Z'
 field_updated_at:
   status: '2026-12-22T11:57:57.155Z'
   assignee: '2026-12-22T11:57:57.155Z'
-  content: '2026-12-22T11:57:57.156Z'
+  content: '2026-12-22T12:05:50.522Z'
 labels:
   - phase-2
   - gates
@@ -19,6 +19,59 @@ dependencies:
 references:
   - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
   - internal/gates/README.md
+  - docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md
+modified_files:
+  - cmd/orchestrator-worker/gates.go
+  - cmd/tada/change_test.go
+  - db/migrations/00017_quarantined_gate_results.sql
+  - definitions/README.md
+  - definitions/gates/build.yaml
+  - definitions/gates/changed_files.yaml
+  - definitions/gates/existing_tests.yaml
+  - definitions/gates/lint.yaml
+  - definitions/gates/reproduction.yaml
+  - definitions/gates/secrets.yaml
+  - definitions/gates/tests.yaml
+  - definitions/quarantine/README.md
+  - definitions/quarantine/embed.go
+  - definitions/schemas/gate.schema.json
+  - dev/affected/rules.go
+  - dev/schema/migrations_test.go
+  - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
+  - docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md
+  - docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md
+  - docs/adr/README.md
+  - docs/architecture/pipeline.md
+  - go.mod
+  - go.sum
+  - internal/README.md
+  - internal/definition/README.md
+  - internal/definition/catalog.go
+  - internal/definition/check.go
+  - internal/definition/definition.go
+  - internal/definition/definition_test.go
+  - internal/definition/load.go
+  - internal/definition/shipped_test.go
+  - internal/definition/testdata/good/gates/review.yaml
+  - internal/definition/testdata/good/gates/secrets.yaml
+  - internal/definition/testdata/good/gates/tests.yaml
+  - internal/gates/README.md
+  - internal/gates/files.go
+  - internal/gates/gates.go
+  - internal/gates/gates_test.go
+  - internal/gates/judge.go
+  - internal/gates/plan.go
+  - internal/gates/plan_test.go
+  - internal/gates/quarantine.go
+  - internal/gates/rule/results.go
+  - internal/gates/rule/rule.go
+  - internal/gates/rule/rule_test.go
+  - internal/gates/secrets.go
+  - internal/gates/store.go
+  - internal/gates/unit_test.go
+  - internal/promotion/change.go
+  - internal/promotion/forgejo_test.go
+  - internal/promotion/github_test.go
 parent_task_id: TASK-21
 priority: high
 type: feature
