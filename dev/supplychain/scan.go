@@ -172,7 +172,11 @@ func writeSBOM(ctx context.Context, source, file string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(unpacked) }()
-	_, err = output(ctx, "env", "TMPDIR="+unpacked, "SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true", tool("syft"), "scan", "--platform", platform, "--output", "spdx-json="+part, source)
+	args := []string{"TMPDIR=" + unpacked, "SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true", tool("syft"), "scan", "--output", "spdx-json=" + part, source}
+	if !strings.HasPrefix(source, "file:") { // syft refuses it for a file
+		args = append(args, "--platform", platform)
+	}
+	_, err = output(ctx, "env", args...)
 	if err != nil {
 		return errors.Join(err, os.RemoveAll(part))
 	}
