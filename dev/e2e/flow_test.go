@@ -29,8 +29,9 @@ const flowSource = "http://e2e.invalid/issue"
 
 // TestFlow leads a work item to staging with one command: the api and the
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
-// model. No key and no model is needed. The agent sees secrets on its way, and
-// none of them may be stored.
+// model. No key and no model is needed: the gateway has none, and in kind no
+// pod of the stack reaches an address outside it during the run. The agent sees
+// secrets on its way, and none of them may be stored.
 func TestFlow(t *testing.T) {
 	tada := newClient(t)
 	run := func() (string, error) { return tada(runFlow...) }
@@ -48,8 +49,11 @@ func TestFlow(t *testing.T) {
 	putSecretInRepository(t)
 	since := time.Now()
 	inKind := os.Getenv("KUBERNETES_URL") != ""
+	checkNoProviderKey(t)
 	var deleted chan error
+	var outside func()
 	if inKind {
+		outside = cutOffOutside(t)
 		deleted = deletePod(t, conn)
 	}
 	text, err := run()
@@ -61,12 +65,14 @@ func TestFlow(t *testing.T) {
 	if inKind {
 		require.NoError(t, <-deleted)
 		checkNewAttempt(t, conn, id)
+		outside() // still cut off at the end
 	}
 
-	var calls int
-	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FROM model_calls c JOIN steps s ON s.id = c.step_id
-		WHERE s.run_id = $1 AND c.provider = 'fake' AND c.status = 'succeeded'`, id).Scan(&calls))
+	var calls, others int
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE c.provider = 'fake' AND c.status = 'succeeded'),
+		count(*) FILTER (WHERE c.provider <> 'fake') FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, id).Scan(&calls, &others))
 	assert.GreaterOrEqual(t, calls, 6)
+	assert.Zero(t, others, "calls of the run that went to a provider")
 	trace := checkTrace(t, strings.ReplaceAll(id, "-", ""))
 	checkNoSecrets(t, tada, conn, id, since, trace)
 
@@ -96,6 +102,69 @@ func TestFlow(t *testing.T) {
 var runFlow = []string{
 	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", flowSource,
 	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+}
+
+// checkNoProviderKey shows that the gateway has no key of a provider: in compose
+// its directory of keys is empty, and in kind there is no Secret for it.
+func checkNoProviderKey(t *testing.T) {
+	t.Helper()
+	command := strings.Fields(env(t, "GATEWAY_KEYS"))
+	out, err := exec.Command(command[0], command[1:]...).CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.Empty(t, strings.TrimSpace(string(out)), "the gateway has keys of providers; the flow must work without (TASK-12.4), so unset TADA_PROVIDER_KEYS")
+}
+
+// cutOffOutside forbids every pod of the stack, the gateway included, to reach
+// an address outside the cluster until the test ends. Cilium lets a rule that
+// forbids win over the rules of the chart that allow. A probe with the label of
+// the gateway, and so its rules, shows that it works. The returned function
+// checks it again.
+func cutOffOutside(t *testing.T) func() {
+	t.Helper()
+	const policy = `apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: e2e-no-outside}
+spec:
+  endpointSelector: {}
+  egressDeny:
+    - toCIDRSet:
+        - {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: e2e-outside-probe
+  # Never ready, so that the Service of the gateway sends it nothing.
+  labels: {app: model-gateway, tada/test: e2e}
+spec:
+  terminationGracePeriodSeconds: 0
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  containers:
+    - name: agnhost
+      image: registry.k8s.io/e2e-test-images/agnhost:2.68.0@sha256:bca0907778bb7505ffc553c3cc7ff58d0d532ba5529797546e080e931b25d062
+      args: [pause]
+      readinessProbe: {exec: {command: ["false"]}, periodSeconds: 3600}
+`
+	out, err := kubectl(policy, "apply", "--filename", "-")
+	require.NoError(t, err, out)
+	t.Cleanup(func() {
+		out, err := kubectl(policy, "delete", "--filename", "-", "--ignore-not-found", "--wait=false")
+		assert.NoError(t, err, out)
+	})
+	out, err = kubectl("", "wait", "--for=jsonpath={.status.phase}=Running", "pod/e2e-outside-probe", "--timeout=180s")
+	require.NoError(t, err, out)
+	check := func() {
+		t.Helper()
+		// An address, so that DNS cannot be the reason. agnhost says TIMEOUT
+		// when the packets are dropped.
+		out, err := kubectl("", "exec", "e2e-outside-probe", "--", "/agnhost", "connect", "--timeout=3s", "1.1.1.1:443")
+		require.Error(t, err, "the probe reaches an address outside")
+		require.Contains(t, out, "TIMEOUT")
+		t.Logf("outside the cluster: blocked (%s)", out)
+	}
+	check()
+	return check
 }
 
 // newClient builds the client, with a home of its own.

@@ -26,6 +26,8 @@ if [[ ${TESTS:-} != no ]]; then
   sandboxes=sbx-e2e-$$
   access=$(mktemp -d)
   remove_sandboxes() {
+    # What TestFlow leaves behind when it is killed: it cuts the stack off from outside.
+    kubectl --namespace "$DEPS_NAMESPACE" delete ciliumnetworkpolicy/e2e-no-outside pod/e2e-outside-probe --ignore-not-found --wait=false >/dev/null || true
     "$HELM" uninstall "$sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null || true
     rm -rf "$access"
     stop_forwards
@@ -40,6 +42,7 @@ if [[ ${TESTS:-} != no ]]; then
     API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
     GITHUB_STANDIN_URL=http://localhost:$standin POSTGRES=localhost:$postgres SERVICE_LOGS='' \
     ON_SERVER="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker" \
+    GATEWAY_KEYS="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE get secret model-provider-keys --ignore-not-found --output name" \
     TEMPORAL_ADDRESS=localhost:$temporal FORGEJO_ENV_FILE=$FORGEJO_ENV_FILE DEX_URL='' GRAFANA_URL='' SANDBOX_NETWORK='' ../e2e/run.sh
 fi
 
