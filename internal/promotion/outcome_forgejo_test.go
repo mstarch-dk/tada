@@ -40,16 +40,25 @@ func (w *world) sudo(t *testing.T, user, method, path string, body, answer any) 
 }
 
 // mergeAs merges a pull request in one of the ways of GitHub: merge, squash or
-// rebase.
+// rebase. The stand-in dismisses approvals when new commits arrive, and it
+// reads a push in the background: an approval given just after a push can be
+// dismissed a moment later. So each try approves again.
 func (w *world) mergeAs(t *testing.T, number int32, style string) Pull {
 	t.Helper()
 	path := fmt.Sprintf("%s/pulls/%d", w.path, number)
-	w.person.must(t, "POST", path+"/reviews", object{"event": "APPROVED", "body": "ok"}, nil)
 	var last error
-	require.Eventually(t, func() bool {
-		last = w.person.call(t.Context(), "POST", path+"/merge", object{"Do": style}, nil)
-		return last == nil
-	}, 20*time.Second, 200*time.Millisecond, "merge %s: %v", style, last)
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		last = w.person.call(t.Context(), "POST", path+"/reviews", object{"event": "APPROVED", "body": "ok"}, nil)
+		if last == nil {
+			last = w.person.call(t.Context(), "POST", path+"/merge", object{"Do": style}, nil)
+		}
+		if last == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("merge %s: %v", style, last)
+		}
+	}
 	var pull Pull
 	w.person.must(t, "GET", path, nil, &pull)
 	require.True(t, pull.Merged)
@@ -174,14 +183,32 @@ func TestOutcomes(t *testing.T) {
 	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 	w.write(t, "a person's commit on tada's pull request", files{"notes.txt": "more\n"})
 	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+Branch(c.run))
+	// The stand-in reads the push in the background. Until its list of the pull
+	// request's commits has both, tada would take the rebase for a squash.
+	require.Eventually(t, func() bool {
+		var commits []PullCommit
+		return w.person.call(t.Context(), "GET", fmt.Sprintf("%s/pulls/%d/commits", w.path, pullC.Number), nil, &commits) == nil && len(commits) == 2
+	}, 20*time.Second, 200*time.Millisecond, "the pull request lists the person's commit")
 	w.mergeAs(t, pullC.Number, "rebase")
 	w.round(t)
 	w.requireStates(t, c, "merged", "done")
 	last := w.main(t, 2)
+	if commits := w.mergeCommits(t, c); len(commits) != 2 {
+		listed, err := w.keeper.GitHub.PullCommits(t.Context(), product, pullC.Number)
+		t.Fatalf("a rebase of two commits gave %v; main has %v; the stand-in lists %d commits now (%v)", commits, last, len(listed), err)
+	}
 	require.Equal(t, []string{last[1], last[0]}, w.mergeCommits(t, c))
 
-	var runs, items int
-	require.NoError(t, w.fixtures.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM runs), (SELECT count(*) FROM work_items)`).Scan(&runs, &items))
+	// Only this repository's: the other tests of the package make runs meanwhile.
+	counts := func() []int {
+		var runs, items int
+		require.NoError(t, w.fixtures.QueryRow(t.Context(), `SELECT
+			(SELECT count(*) FROM runs r JOIN work_items i ON i.id = r.work_item_id WHERE i.repository_id = $1),
+			(SELECT count(*) FROM work_items WHERE repository_id = $1)`, w.id).Scan(&runs, &items))
+		return []int{runs, items}
+	}
+	before := counts()
+	require.Equal(t, []int{3, 3}, before, "three changes, each with its run")
 
 	// The stand-in lets only an admin read the rights of another person; GitHub
 	// lets the app do it with the right metadata: read, which every app has. No
@@ -251,9 +278,7 @@ func TestOutcomes(t *testing.T) {
 	// No text of a signal is kept, and no signal starts a run.
 	require.Equal(t, "0", w.text(t, `SELECT count(*)::text FROM outcome_signals s WHERE s::text LIKE '%' || $1 || '%'`, marker))
 	require.Equal(t, "0", w.text(t, `SELECT count(*)::text FROM events WHERE data::text LIKE '%' || $1 || '%'`, marker))
-	var runsAfter, itemsAfter int
-	require.NoError(t, w.fixtures.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM runs), (SELECT count(*) FROM work_items)`).Scan(&runsAfter, &itemsAfter))
-	require.Equal(t, []int{runs, items}, []int{runsAfter, itemsAfter})
+	require.Equal(t, before, counts())
 
 	// The rate: the 30 days are not over yet, and then they are.
 	api := OutcomeAPI{Pool: w.fixtures}
