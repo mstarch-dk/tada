@@ -175,7 +175,7 @@ forgejo_tokens() {
   # token <user> <scopes> <path in the SOPS file>
   token() {
     local value
-    value=$(forgejo admin user generate-access-token --username "$1" --token-name "pilot-$(date +%s)" --scopes "$2" --raw)
+    value=$(forgejo admin user generate-access-token --username "$1" --token-name "pilot-$(date +%s-%N)" --scopes "$2" --raw)
     [[ $value =~ ^[0-9a-f]{40}$ ]] || { echo "Forgejo gave no token for $1" >&2; exit 1; }
     printf '"%s"' "$value" | "$SOPS" set --value-stdin "$PILOT_DIR/secrets.sops.yaml" "$3"
     echo "new token for $1"

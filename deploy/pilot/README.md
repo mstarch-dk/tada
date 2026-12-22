@@ -39,9 +39,43 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 ## Tests
 
 ```bash
-make pilot-test          # about 20 minutes; needs 4 GB of memory and the internet
-QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
+make pilot-test                 # 20 to 30 minutes; needs 4 GB of memory and the internet
+QUICK=1 make pilot-test         # Terraform, alert rules and telemetry only: seconds
+make pilot-test STEP=protected  # one step again, on the servers that the last run left
+make pilot-test STEP=remove     # remove these servers
 ```
+
+### Run a step again
+
+After a failed step, the rehearsal goes on with the steps that do not need it. At the end it lists all that failed or did not run, and leaves its servers running, with about 3 GB of memory. Repair the mistakes, and run only those steps again:
+
+1. **A mistake in `test/`:** `make pilot-test STEP=protected,secret`, with the names of the steps.
+2. **A mistake in what runs on the servers** (`platform/`, `sandbox/`, `common/`, a service): put `deploy` first, as in `STEP=deploy,protected`. It builds tada and brings your changes to both servers.
+3. **At the end, a full run.** Steps that you run again never count as a passed `pilot-test`, and `make check` refuses `STEP` and `QUICK`.
+
+To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The servers belong to the worktree that started them, and the next full run of any worktree removes them. Do so yourself when you are done.
+
+| Step | What it does | Needs |
+| --- | --- | --- |
+| `terraform`, `rules` | The checks that need no servers | |
+| `servers`, `private` | Two empty servers and new secrets. Only a full run does this | `terraform`, `rules` |
+| `deploy` | Set-up and deployment | `private` |
+| `tokens` | Users and tokens in Forgejo, and the worker's way to the sandbox server | `deploy` |
+| `proof` | The proof of ADR-0005, about 6 minutes | `tokens` |
+| `proof-ends` | What ends the proof | `proof` |
+| `vpn` | Ports from the internet, and the VPN | `tokens` |
+| `between` | Which service reaches which | `tokens` |
+| `database` | Roles, and the audit log | `tokens` |
+| `metrics` | Metrics, logs, and the alerts for stopped services | `tokens` |
+| `github` | The key of the app, and its change | `tokens` |
+| `protected` | The check of the protected paths | `vpn` |
+| `secret` | Changed passwords and keys | `vpn` |
+| `backup` | A backup, and a start with an empty `/run` | `vpn` |
+| `restore` | Restore on an empty server. It replaces the platform server, so it does not run after any failure | all others |
+
+A new step in `test/run.sh` needs its name in `steps` and what it depends on in `needs`. It must also be able to run a second time, and leave nothing for later steps in a variable.
+
+### What it shows
 
 | Shown by the rehearsal | Open until the real servers |
 | --- | --- |
