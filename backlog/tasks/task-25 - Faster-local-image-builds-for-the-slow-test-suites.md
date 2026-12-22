@@ -1,15 +1,15 @@
 ---
 id: TASK-25
 title: Faster local image builds for the slow test suites
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T17:08:57Z'
-updated_date: '2026-12-22T17:16:56Z'
+updated_date: '2026-12-22T17:31:54Z'
 field_updated_at:
-  status: '2026-12-22T17:09:08.633Z'
+  status: '2026-12-22T17:31:54.331Z'
   assignee: '2026-12-22T17:09:08.633Z'
-  content: '2026-12-22T17:16:56.661Z'
+  content: '2026-12-22T17:31:54.331Z'
 labels: []
 dependencies: []
 documentation:
@@ -27,6 +27,10 @@ workflow_history:
   - at: '2026-12-22T17:09:08Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T17:31:54Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -37,12 +41,12 @@ The most expensive local suites (bugfix-test, dev-e2e, pilot-test, kind-e2e, gat
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Build times of both Dockerfiles are measured before and after, unchanged and after a one-line change in internal/
-- [ ] #2 A build after a small change of Go code compiles only what changed
-- [ ] #3 The programs in the images are identical with a full and with an empty cache, and make release-check passes
-- [ ] #4 Builds from several worktrees at once work
-- [ ] #5 No suite builds the same image twice without need, where avoiding it is simple
-- [ ] #6 The documents that describe the build are up to date
+- [x] #1 Build times of both Dockerfiles are measured before and after, unchanged and after a one-line change in internal/
+- [x] #2 A build after a small change of Go code compiles only what changed
+- [x] #3 The programs in the images are identical with a full and with an empty cache, and make release-check passes
+- [x] #4 Builds from several worktrees at once work
+- [x] #5 No suite builds the same image twice without need, where avoiding it is simple
+- [x] #6 The documents that describe the build are up to date
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -74,4 +78,12 @@ No cache mount for modules or npm: go mod download takes 4.4 s and npm ci 6 s, a
 Same programs: the SHA-256 of all programs is equal with the shared cache, with an empty cache and with the old Dockerfile. Six builds at once, both Dockerfiles from three different trees, took 18 s and gave the right programs.
 
 Second builds: every repeated build of an image within a suite (dev-snapshot and e2e/run.sh, with-mirror.sh in environment-test, the target worker in kind/app.sh) finds all layers and takes about 1 s. TestEval and snapshot.sh already get the image from the suite. So no script was changed.
+
+Checks on 4ff78b0: make check passed (agentrun-test and environment-test were required), SANDBOX_RUNTIME=runsc make agentrun-test passed, make release-check passed on the commit before the merge of main. Not run: dev-e2e, kind-e2e, gates-test and pilot-test, because the programs in the images are byte for byte the same.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+deploy/Dockerfile and images/agent/Dockerfile keep the build cache of Go in a cache mount, tada-go-build. A build after a one-line change takes 8-10 s instead of 35 s, and 5-7 s instead of 12 s for the agent. The programs do not change. An unchanged build still takes about 1 s, so a suite only saves time on its first build after a change.
+<!-- SECTION:FINAL_SUMMARY:END -->
