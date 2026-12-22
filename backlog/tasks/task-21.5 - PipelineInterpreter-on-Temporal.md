@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:31Z'
-updated_date: '2026-12-22T11:58:47Z'
+updated_date: '2026-12-22T12:05:23Z'
 field_updated_at:
   status: '2026-12-22T11:57:46.886Z'
   assignee: '2026-12-22T11:57:46.886Z'
-  content: '2026-12-22T11:58:47.327Z'
+  content: '2026-12-22T12:05:23.637Z'
 labels:
   - phase-2
   - definitions
@@ -58,3 +58,9 @@ Definitions are worth nothing until something runs them. The interpreter replace
 7. ADR-0032, READMEs, and a diagram of the workflows in docs/architecture.
 Not in this task: budgets and prompt texts from the definitions. The limits of ADR-0026 and prompt.go still count; a unit test keeps the prompt equal.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Seam to TASK-21.7 [Gates as definitions]: until it is merged, supported() in internal/bugfix/pipeline.go wants all gates in their fixed order, because the interface Gates has no stages. Afterwards a gate step can pass its stages with gates.Change.Plan.
+<!-- SECTION:NOTES:END -->

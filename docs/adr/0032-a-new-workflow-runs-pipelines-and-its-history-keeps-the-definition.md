@@ -15,7 +15,7 @@ Temporal repeats a workflow from its history. So neither a new version of the wo
 **New runs use a new type of workflow, `Pipeline`. It reads its definition once, and its history keeps it. The old type `BugFix` stays as it is, only for runs that began with it.**
 
 1. **The order is in [internal/interpreter](../../internal/interpreter/README.md),** which knows steps, rounds and continue-as-new, and nothing of git, gates or the database. What a step does is a handler for its kind, in [internal/bugfix](../../internal/bugfix/README.md).
-2. **The definition is the only content in the history.** The first activity returns the steps of the pipeline, a few hundred bytes that tada wrote itself. Everything else is a reference or a short message for a person, as before.
+2. **The definition is the only content in the history.** The first activity returns the steps of the pipeline, under 1 KB that tada wrote itself. Everything else is a reference or a short message for a person, as before.
 3. **Each step of an agent is a child workflow, `AgentStep`:** the agent works, again in a new sandbox if one is lost, and tada commits. Its id is that of the run with the step and the attempt.
 4. **A workflow continues as new only at the start of a round,** after 5 rounds, or earlier if Temporal suggests it. No child and no activity is open then. The definition, the position and the counts go along.
 5. **What this version cannot do is refused before the run begins,** with the reason for a person. An example is a pipeline with `await_input`, or an agent with tools.
@@ -41,7 +41,7 @@ Temporal repeats a workflow from its history. So neither a new version of the wo
 ## Alternatives considered
 
 - **`workflow.GetVersion` in `BugFix`.** Made for small changes. Here nearly every command differs, so it would be two workflows in one function.
-- **Only the name and hash of the definition in the history.** The workflow would have to find the same content again at each replay. The files are in the binary, so a new worker no longer has the old ones. This is possible once TASK-21.4 [platform-config] stores versions, but saves only a few hundred bytes.
+- **Only the name and hash of the definition in the history.** The workflow would have to find the same content again at each replay. The files are in the binary, so a new worker no longer has the old ones. This is possible once TASK-21.4 [platform-config] stores versions, but saves less than 1 KB.
 - **One activity for each agent step, as before.** The plan allows it. A child workflow keeps the repeats after a lost sandbox out of the parent, and can later wait or take messages by itself.
 - **A workflow that waits for the approval.** The state would be in Temporal and in Postgres, and a stop or a restore would have to keep both equal.
 
