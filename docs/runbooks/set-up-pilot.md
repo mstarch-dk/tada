@@ -31,10 +31,11 @@ You make all of them yourself. **Never paste one into a chat, an issue or a file
 | 2 | A project `tada-pilot` with nothing else in it, and an API token with read and write | [Hetzner Console](https://console.hetzner.com/) → Security → API tokens | `operator.sops.yaml` |
 | 3 | A second project `tada-backup`, with a private bucket with versioning and without object lock, which would keep old backups from being deleted, and S3 credentials. Take another location than that of the servers, such as `fsn1` for servers in Helsinki, and a name with a random end, because all customers share the names: `tada-backup-` and `openssl rand -hex 4`. A key opens every bucket of its project, so nothing else may be there | Hetzner Console → Object Storage | `secrets.sops.yaml`, and the address of the bucket in `pilot.env` |
 | 4 | An OAuth app "tada pilot", with the homepage `http://10.78.0.1:8080` and the callback `http://10.78.0.1:5556/dex/callback` | [GitHub](https://github.com/settings/applications/new) | `secrets.sops.yaml` |
-| 5 | The key of a model provider, with a spending limit. Not the key that you use elsewhere | The provider | `secrets.sops.yaml` |
-| 6 | A mail server that takes mail on port 587 with a password | Your mail provider | `secrets.sops.yaml` and `pilot.env` |
-| 7 | A check that sends you a message when nothing arrives for 15 minutes, such as a free one at [healthchecks.io](https://healthchecks.io/). It is the only thing that notices when the whole platform server is gone | Such a service | `secrets.sops.yaml` |
-| 8 | WireGuard on your machine | [wireguard.com/install](https://www.wireguard.com/install/) | Its public key: `vpn-peers.conf` |
+| 5 | tada's GitHub App, with the rules on the product first, and a key only for the pilot | [github-app.md](github-app.md) | The key: `secrets.sops.yaml`. The client ID and the installation number: `pilot.env` |
+| 6 | The key of a model provider, with a spending limit. Not the key that you use elsewhere | The provider | `secrets.sops.yaml` |
+| 7 | A mail server that takes mail on port 587 with a password | Your mail provider | `secrets.sops.yaml` and `pilot.env` |
+| 8 | A check that sends you a message when nothing arrives for 15 minutes, such as a free one at [healthchecks.io](https://healthchecks.io/). It is the only thing that notices when the whole platform server is gone | Such a service | `secrets.sops.yaml` |
+| 9 | WireGuard on your machine | [wireguard.com/install](https://www.wireguard.com/install/) | Its public key: `vpn-peers.conf` |
 
 ## 2. Your private directory
 
@@ -111,7 +112,11 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot deploy
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot forgejo-tokens
 ```
 
-The first deployment downloads about 3 GB. Until the last command, `orchestrator-worker` cannot use Forgejo.
+The first deployment downloads about 3 GB. Until the last command, `orchestrator-worker` and `integrations` cannot use Forgejo. Then look whether GitHub takes the key of the app:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-integrations-1 integrations check
+```
 
 | Over the VPN | |
 | --- | --- |

@@ -68,3 +68,14 @@ groups:
         expr: time() - tada_protection_checked_seconds > 3600 or absent(tada_protection_checked_seconds)
         for: 15m
         annotations: {summary: "Nobody knows whether the rules of the git hosts are those of the list. docs/runbooks/protected-paths.md"}
+      # A stopped integrations raises ServiceDown. This is for one that runs, and
+      # with which no approved change gets to GitHub; github.sh writes the metric
+      # every 5 minutes. A short outage of GitHub needs nobody.
+      - alert: GitHubUnusable
+        expr: tada_github_usable == 0
+        for: 12m
+        annotations: {summary: "integrations cannot reach GitHub or use the key of its app, so no approved change becomes a pull request. docs/runbooks/github-app.md"}
+      - alert: GitHubUnknown
+        expr: absent(tada_github_usable) or time() - node_textfile_mtime_seconds{file=~".*/tada-github.prom"} > 1200
+        for: 15m
+        annotations: {summary: "Nobody knows whether integrations can use GitHub. docs/runbooks/github-app.md"}

@@ -40,6 +40,9 @@ table inet tada {
     iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts", "t-out-protect" } oifname $public tcp dport { 53, 443 } accept
     iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts", "t-out-protect" } oifname $public udp dport 53 accept
     iifname "t-out-alerts" oifname $public tcp dport 587 accept
+    # integrations, the only one that can write to GitHub, reaches nothing else.
+    iifname "t-out-github" oifname $public ip daddr $github tcp dport 443 accept
+    iifname "t-out-github" oifname $public meta l4proto { tcp, udp } th dport 53 accept
     # Inside one network. Docker keeps the networks apart.
     iifname "br-*" oifname "br-*" accept
   }

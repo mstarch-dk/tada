@@ -146,7 +146,7 @@
     <text class="tech" x="12" y="46">Go, GitHub App</text>
     <text class="small" x="12" y="64">the way to the product</text>
     <g data-from="integrations" data-to="postgres"><rect x="12" y="97" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="46" y="109.5" class="mid chip">postgres</text></g>
-    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">built, not deployed yet</text>
   </g>
   <g class="box" data-service="postgres" transform="translate(312 525)">
     <rect class="store" width="196" height="122" rx="10"/>
@@ -371,7 +371,7 @@
 
   <!-- Outside -->
   <path class="line out" d="M730 980V1022" marker-end="url(#a-out)"/>
-  <text class="small halo strong" x="745" y="1006">HTTPS :443 and mail :587. The firewall lets out only model-gateway, package-mirror, dex, alertmanager and the nightly backup.</text>
+  <text class="small halo strong" x="745" y="1006">HTTPS :443 and mail :587. The firewall lets out only model-gateway, package-mirror, dex, integrations, alertmanager and the nightly backup.</text>
   <rect class="external" x="30" y="1030" width="1640" height="122" rx="14"/>
   <text class="zone" x="48" y="1055">Outside</text>
   <g class="box" transform="translate(48 1066)">

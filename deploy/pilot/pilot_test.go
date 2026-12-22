@@ -4,6 +4,7 @@ package pilot_test
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -64,9 +65,8 @@ var notHere = []string{
 	"model-gateway minio",         // only for recordings
 	"postgres-databases postgres", // through a socket
 	"github-standin postgres",     // GitHub itself
-	// integrations is not on the pilot until it has a GitHub App.
-	"integrations postgres", "integrations forgejo", "integrations github-standin",
-	"env-builder github-standin", // the fixtures in kind
+	"integrations github-standin", // GitHub itself
+	"env-builder github-standin",  // the fixtures in kind
 }
 
 // TestConnections: two services share a network only if one may call the other.
@@ -152,6 +152,32 @@ func TestNoContainerOwnsTheServer(t *testing.T) {
 			if name != "docker-proxy" {
 				require.NotContains(t, fmt.Sprint(s.Volumes), "docker.sock", name)
 			}
+		}
+	}
+}
+
+// TestOnlyIntegrationsHasTheKeyOfTheApp (T08): whoever has it can write to the
+// products. The rest of its rule is in firewall.nft: its way out ends at GitHub.
+func TestOnlyIntegrationsHasTheKeyOfTheApp(t *testing.T) {
+	const key = "/run/tada/secrets/github-app"
+	for name, s := range load(t, "platform/compose.yaml").Services {
+		for _, volume := range s.Volumes {
+			from, _, _ := strings.Cut(volume, ":")
+			require.Equal(t, name == "integrations" && from == key, strings.HasPrefix(key+"/", from+"/"), "%s: %s", name, volume)
+		}
+		require.Equal(t, name == "integrations", slices.Contains(s.Networks, "out-github"), name)
+	}
+	require.Empty(t, load(t, "platform/compose.yaml").Services["integrations"].Ports)
+	for line := range strings.Lines(read(t, "platform/firewall.nft")) {
+		if strings.Contains(line, `"t-out-github"`) && strings.Contains(line, "443") {
+			require.Contains(t, line, "ip daddr $github ")
+		}
+	}
+	for line := range strings.Lines(read(t, "platform/github-addresses.txt")) {
+		if !strings.HasPrefix(line, "#") {
+			network, err := netip.ParsePrefix(strings.TrimSpace(line))
+			require.NoError(t, err)
+			require.GreaterOrEqual(t, network.Bits(), 20, "too wide for one company")
 		}
 	}
 }

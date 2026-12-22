@@ -1,9 +1,15 @@
 ---
 id: TASK-12.20
 title: integrations on the pilot, so that tada can open pull requests
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-21T20:21:00Z'
+updated_date: '2026-12-22T13:23:42Z'
+field_updated_at:
+  status: '2026-12-22T13:23:42.902Z'
+  assignee: '2026-12-22T13:23:42.902Z'
+  content: '2026-12-22T13:23:42.902Z'
 labels:
   - phase-1
   - infrastructure
@@ -21,6 +27,10 @@ parent_task_id: TASK-12
 priority: high
 type: feature
 ordinal: 57500
+workflow_history:
+  - at: '2026-12-22T13:23:42Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -38,3 +48,15 @@ The pilot servers run without the service integrations, because it needed a GitH
 - [ ] #5 The rehearsal of the pilot covers the service, and the proof passed on the servers after its deployment
 - [ ] #6 The diagrams, the README of deploy/pilot and the runbooks for the app, the secrets and the update describe it
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Command `integrations check`: asks GitHub about the installation and a token for each repository, with the key that is there now
+2. Service in deploy/pilot/platform/compose.yaml with networks integrations-postgres, integrations-forgejo and out-github; firewall.nft lets out-github reach only the published addresses of GitHub
+3. Key github_app/private.pem in SOPS, as a file that only the container of integrations mounts; app ID and installation number in pilot.env
+4. Timer tada-github writes a metric; alert GitHubUnusable, next to ServiceDown; unit tests of the rules
+5. make pilot-test: networks, key change (old key refused), both alerts; outside.py checks the signature of the app
+6. README, runbooks, diagrams; make check WITH=pilot-test; pull request
+Left for the owner: criterion 3 and the proof on the servers of criterion 5
+<!-- SECTION:PLAN:END -->

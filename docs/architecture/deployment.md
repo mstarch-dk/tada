@@ -19,6 +19,7 @@ flowchart LR
     forgejo[("forgejo")]
     mirror["Package mirror"]
     services["tada's other services"]
+    integrations["integrations"]
     protection["protection<br/>every 15 minutes"]
     data[("postgres<br/>minio")]
   end
@@ -35,7 +36,9 @@ flowchart LR
   modelgw --> outside
   mirror --> registries
   services --> data
-  services --> github
+  integrations -->|"pull requests"| github
+  integrations -->|"synchronises"| forgejo
+  integrations --> data
   services -->|"SSH"| proxy
   proxy -->|"starts"| sandbox
   people -->|"VPN"| services
@@ -50,20 +53,21 @@ flowchart LR
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   class people person
-  class modelgw,agentgw,mirror,services,forwarder,proxy,protection service
+  class modelgw,agentgw,mirror,services,integrations,forwarder,proxy,protection service
   class forgejo,data store
   class outside,github,registries,backup external
   class sandbox sandbox
-  class agentgw,github planned
+  class agentgw planned
 ```
 
-**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is not on them yet: it needs a [GitHub App](../runbooks/github-app.md) first. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
+**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is built and rehearsed, and [its deployment](../runbooks/update-pilot.md#integrations-for-the-first-time) is still open. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
-- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `integrations`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
 - **`docker-proxy` starts no sandbox until the server has passed [the proof](../../internal/dockerproxy/README.md#the-proof-of-the-server) of ADR-0005** in its present state. A set-up, a deployment, another kernel or an open way to the internet ends that.
 - **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.
 - **Metrics and logs of the sandbox server are fetched** by the platform server.
+- **`integrations` alone can write to GitHub,** with the key of the [GitHub App](../runbooks/github-app.md). The firewall lets it reach only the published addresses of GitHub and DNS, and nothing connects to it. A timer checks every 5 minutes whether GitHub takes the key, and an alert follows if not.
 - **`dex` also connects to GitHub,** for the login of people.
 - **`protection` compares the rules** of every repository on `forgejo` and of the products on GitHub with the list of protected paths, with two tokens that can only read. A timer starts it; an alert mails each difference ([runbook](../runbooks/protected-paths.md)).
 - **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
