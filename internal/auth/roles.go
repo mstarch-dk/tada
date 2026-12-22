@@ -42,6 +42,13 @@ const (
 	ChangePeople       Action = "change people and their roles"
 	ChangeBudgets      Action = "change budgets"
 	ChangeRepositories Action = "change repositories"
+
+	// Those of ADR-0038, for the backlog.
+	ChangeBacklog Action = "change the backlog"
+	ReleaseItem   Action = "release an item to tada"
+	AnswerRequest Action = "answer a request"
+	WidenRights   Action = "answer a request that widens what tada or an agent may do"
+	DeleteItem    Action = "delete an item"
 )
 
 // needs has the lowest role for each action.
@@ -57,6 +64,11 @@ var needs = map[Action]Role{
 	ChangePeople:       Admin,
 	ChangeBudgets:      Admin,
 	ChangeRepositories: Admin,
+	ChangeBacklog:      Operator,
+	ReleaseItem:        Operator,
+	AnswerRequest:      Operator,
+	WidenRights:        Admin,
+	DeleteItem:         Admin,
 }
 
 // Caller is the person who sent a request, as the database knew them when it

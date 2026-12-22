@@ -37,20 +37,51 @@ erDiagram
   eval_repeats
   step_inputs
   definition_versions
+  actors
+  backlogs
+  item_numbers
+  milestones
+  item_relations
+  item_assignees
+  item_criteria
+  item_questions
+  item_comments
+  requests
+  item_waits
+  backlog_history
   people ||--o{ role_bindings : "person_id, granted_by"
-  people ||--o{ work_items : "created_by"
+  people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
   people ||--o{ approvals : "decided_by"
   people |o--o{ events : "person_id"
   people ||--o{ sessions : "person_id"
   people ||--o{ run_messages : "person_id"
+  people |o--o{ actors : "person_id"
+  people |o--o{ item_assignees : "person_id"
+  people |o--o{ requests : "answered_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
   repositories |o--o| data_rules : "repository_id"
   repositories ||--o{ outcome_signals : "repository_id"
   repositories ||--o| outcome_watch : "repository_id"
+  repositories ||--o| backlogs : "repository_id"
+  repositories ||--o{ item_numbers : "repository_id"
+  repositories ||--o{ milestones : "repository_id"
+  repositories ||--o{ item_relations : "repository_id"
+  repositories ||--o{ requests : "repository_id"
+  repositories ||--o{ item_waits : "repository_id"
+  repositories ||--o{ backlog_history : "repository_id"
+  work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
+  work_items ||--o{ item_relations : "item_id, other_id"
+  work_items ||--o{ item_assignees : "item_id"
+  work_items ||--o{ item_criteria : "item_id"
+  work_items ||--o{ item_questions : "item_id"
+  work_items ||--o{ item_comments : "item_id"
+  work_items |o--o{ requests : "item_id"
+  work_items ||--o{ item_waits : "item_id"
+  work_items |o--o{ backlog_history : "item_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
   runs ||--o{ promotions : "run_id"
@@ -78,6 +109,16 @@ erDiagram
   eval_cases ||--o{ eval_repeats : "suite_id"
   eval_runs |o--o{ eval_runs : "replay_of"
   eval_runs ||--o{ eval_repeats : "eval_run_id"
+  actors |o--o{ work_items : "taken_by"
+  actors ||--o{ item_questions : "asked_by, answered_by"
+  actors ||--o{ item_comments : "author"
+  actors ||--o{ requests : "asked_by"
+  actors ||--o{ backlog_history : "actor_id"
+  item_numbers ||--o{ work_items : "repository_id"
+  milestones |o--o{ work_items : "milestone_id"
+  milestones |o--o{ backlog_history : "milestone_id"
+  requests ||--o{ item_waits : "request_id"
+  requests |o--o{ backlog_history : "request_id"
 ```
 
 | Table | What it holds | Columns |
@@ -86,7 +127,7 @@ erDiagram
 | `people` | Who logged in, by the issuer and subject of their login | **id**, issuer, subject, login, created_at |
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from |
-| `work_items` | What somebody asked for, and its state | **id**, repository_id → repositories, type, state, title, body, source_url, created_by → people, created_at, updated_at |
+| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
@@ -112,7 +153,19 @@ erDiagram
 | `eval_repeats` | What a reviewer answered about one case, one of k times | **eval_run_id** → eval_runs, suite_id → eval_cases, **case_id**, **repeat**, run_id → runs, answer, reason, seconds |
 | `step_inputs` | What the definition of a step lets it read, and which artifact it got. Nothing else can be read | **step_id** → steps, **type**, artifact_id → artifacts |
 | `definition_versions` | The definitions from platform-config as the owner released them. Never changed; the highest version is the current one | **version**, sha256, commit_sha, files, signed, created_at |
+| `actors` | Who did something in the backlog: a person, the assistant of one, a run, tada, or a name from an import | **id**, kind, person_id → people, run_id, name |
+| `backlogs` | The settings of the backlog of a repository. Whoever changes numbers or relations holds its row | **repository_id** → repositories, item_prefix, done_defaults, version |
+| `item_numbers` | Every number that an item has or had. None is used again | **repository_id** → repositories, **number** |
+| `milestones` | Items that belong to one goal | **id**, repository_id → repositories, key, title, body, due_date, archived_at, version |
+| `item_relations` | Links between items of one repository. The parent is in work_items | repository_id → repositories, **item_id** → work_items, **kind**, **other_id** → work_items |
+| `item_assignees` | Who should do an item. Who does it now is in work_items | item_id → work_items, person_id → people, name |
+| `item_criteria` | The acceptance criteria and the definition of done of an item, each open or met | **item_id** → work_items, **list**, **number**, text, met |
+| `item_questions` | Questions about an item, with their answers. A yes or no that something waits for is in requests | **item_id** → work_items, **number**, text, asked_by → actors, asked_at, answer, answered_by → actors, answered_at |
+| `item_comments` | Remarks on an item. Services can only add them | **item_id** → work_items, **number**, text, author → actors, created_at |
+| `requests` | A question to a person that a yes or a no answers, for one item or the repository, with the answer | **id**, repository_id → repositories, number, question, reason, item_id → work_items, widens, asked_by → actors, asked_at, answer, answered_by → people, answered_at, answer_reason, version |
+| `item_waits` | Which items wait for the yes of which request | repository_id → repositories, **item_id** → work_items, **request_id** → requests |
+| `backlog_history` | Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it | **id**, repository_id → repositories, item_id → work_items, request_id → requests, milestone_id → milestones, field, before, after, actor_id → actors, occurred_at, recorded_at, imported |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 
-Sources: plan section [2](../../plans/01-platform-plan-v3.md#2-data-model-postgres), [ADR-0009](../adr/0009-postgres-as-the-only-database.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md). Compared with the plan, `runs`, `steps` and `model_calls` are its `pipeline_runs`, `step_runs` with `agent_runs`, and `llm_calls`. Tables that phase 1 does not use come later.
+Sources: plan section [2](../../plans/01-platform-plan-v3.md#2-data-model-postgres), [ADR-0009](../adr/0009-postgres-as-the-only-database.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md), [ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). Compared with the plan, `runs`, `steps` and `model_calls` are its `pipeline_runs`, `step_runs` with `agent_runs`, and `llm_calls`. Tables that phase 1 does not use come later.

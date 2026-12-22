@@ -8,6 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// Who did something in the backlog: a person, the assistant of one, a run, tada, or a name from an import
+type Actor struct {
+	ID       pgtype.UUID
+	Kind     string
+	PersonID pgtype.UUID
+	RunID    pgtype.UUID
+	Name     pgtype.Text
+}
+
 // What an agent said and did, shortened. Claims of the agent, not evidence
 type AgentEvent struct {
 	StepID     pgtype.UUID
@@ -57,6 +66,30 @@ type Artifact struct {
 	SizeBytes     int64
 	CreatedAt     pgtype.Timestamptz
 	Untrusted     bool
+}
+
+// The settings of the backlog of a repository. Whoever changes numbers or relations holds its row
+type Backlog struct {
+	RepositoryID pgtype.UUID
+	ItemPrefix   string
+	DoneDefaults []string
+	Version      int32
+}
+
+// Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it
+type BacklogHistory struct {
+	ID           int64
+	RepositoryID pgtype.UUID
+	ItemID       pgtype.UUID
+	RequestID    pgtype.UUID
+	MilestoneID  pgtype.UUID
+	Field        string
+	Before       []byte
+	After        []byte
+	ActorID      pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	RecordedAt   pgtype.Timestamptz
+	Imported     bool
 }
 
 // Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted
@@ -159,6 +192,87 @@ type HelloRun struct {
 	WorkflowID string
 	Greeting   string
 	CreatedAt  pgtype.Timestamptz
+}
+
+// Who should do an item. Who does it now is in work_items
+type ItemAssignee struct {
+	ItemID   pgtype.UUID
+	PersonID pgtype.UUID
+	Name     pgtype.Text
+}
+
+// Remarks on an item. Services can only add them
+type ItemComment struct {
+	ItemID    pgtype.UUID
+	Number    int32
+	Text      string
+	Author    pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+// The acceptance criteria and the definition of done of an item, each open or met
+type ItemCriterium struct {
+	ItemID pgtype.UUID
+	List   string
+	Number int32
+	Text   string
+	Met    bool
+}
+
+// Every number that an item has or had. None is used again
+type ItemNumber struct {
+	RepositoryID pgtype.UUID
+	Number       string
+}
+
+// Questions about an item, with their answers. A yes or no that something waits for is in requests
+type ItemQuestion struct {
+	ItemID     pgtype.UUID
+	Number     int32
+	Text       string
+	AskedBy    pgtype.UUID
+	AskedAt    pgtype.Timestamptz
+	Answer     pgtype.Text
+	AnsweredBy pgtype.UUID
+	AnsweredAt pgtype.Timestamptz
+}
+
+type ItemReadiness struct {
+	ItemID       pgtype.UUID
+	RepositoryID pgtype.UUID
+	OpenBlockers int32
+	OpenRequests int32
+	Children     int32
+	Blocked      pgtype.Bool
+	Ready        pgtype.Bool
+	Startable    pgtype.Bool
+}
+
+// Links between items of one repository. The parent is in work_items
+type ItemRelation struct {
+	RepositoryID pgtype.UUID
+	ItemID       pgtype.UUID
+	Kind         string
+	OtherID      pgtype.UUID
+}
+
+// Which items wait for the yes of which request
+type ItemWait struct {
+	RepositoryID pgtype.UUID
+	ItemID       pgtype.UUID
+	RequestID    pgtype.UUID
+}
+
+// Items that belong to one goal
+type Milestone struct {
+	ID           pgtype.UUID
+	RepositoryID pgtype.UUID
+	Key          string
+	Title        string
+	Body         string
+	DueDate      pgtype.Date
+	ArchivedAt   pgtype.Timestamptz
+	Version      int32
 }
 
 // Tokens, cost and settings of each model call, from model-gateway and not from the agent
@@ -273,6 +387,24 @@ type Repository struct {
 	PausedAt          pgtype.Timestamptz
 	PausedReason      pgtype.Text
 	FailuresCountFrom pgtype.Timestamptz
+}
+
+// A question to a person that a yes or a no answers, for one item or the repository, with the answer
+type Request struct {
+	ID           pgtype.UUID
+	RepositoryID pgtype.UUID
+	Number       int32
+	Question     string
+	Reason       string
+	ItemID       pgtype.UUID
+	Widens       bool
+	AskedBy      pgtype.UUID
+	AskedAt      pgtype.Timestamptz
+	Answer       pgtype.Text
+	AnsweredBy   pgtype.UUID
+	AnsweredAt   pgtype.Timestamptz
+	AnswerReason pgtype.Text
+	Version      int32
 }
 
 // What a person may do. Without a row: nothing
@@ -393,16 +525,39 @@ type StepInput struct {
 	ArtifactID pgtype.UUID
 }
 
-// What somebody asked for, and its state
+// The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada
 type WorkItem struct {
-	ID           pgtype.UUID
-	RepositoryID pgtype.UUID
-	Type         string
-	State        string
-	Title        string
-	Body         string
-	SourceUrl    pgtype.Text
-	CreatedBy    pgtype.UUID
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
+	ID            pgtype.UUID
+	RepositoryID  pgtype.UUID
+	Type          pgtype.Text
+	State         string
+	Title         string
+	Body          string
+	SourceUrl     pgtype.Text
+	CreatedBy     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+	Number        string
+	Version       int32
+	ParentID      pgtype.UUID
+	MilestoneID   pgtype.UUID
+	ForPerson     bool
+	Labels        []string
+	Priority      pgtype.Text
+	Rank          pgtype.Float8
+	DueDate       pgtype.Date
+	Plan          string
+	Notes         string
+	FinalSummary  string
+	References    []string
+	Documentation []string
+	Decisions     []string
+	ChangedFiles  []string
+	DeclineReason pgtype.Text
+	TakenBy       pgtype.UUID
+	TakenAt       pgtype.Timestamptz
+	ReleasedAt    pgtype.Timestamptz
+	ReleasedBy    pgtype.UUID
+	ReleaseType   pgtype.Text
+	ReleaseMode   pgtype.Text
 }

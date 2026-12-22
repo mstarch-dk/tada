@@ -273,6 +273,7 @@ func (q *Queries) GetPromotion(ctx context.Context, runID pgtype.UUID) (GetPromo
 const giveToPerson = `-- name: GiveToPerson :exec
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress'
+  AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada')
 `
 
 func (q *Queries) GiveToPerson(ctx context.Context, id pgtype.UUID) error {

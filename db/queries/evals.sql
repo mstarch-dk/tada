@@ -49,7 +49,7 @@ ON CONFLICT (staging_name) DO UPDATE SET staging_name = EXCLUDED.staging_name
 RETURNING id;
 
 -- name: CreateEvalWorkItem :one
-INSERT INTO work_items (repository_id, type, state, title, body, created_by) VALUES ($1, 'bug_fix', 'done', $2, $3, $4)
+INSERT INTO work_items (repository_id, type, state, title, body, created_by) VALUES ($1, 'bug', 'done', $2, $3, $4)
 RETURNING id;
 
 -- name: CreateEvalTadaRun :one

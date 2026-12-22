@@ -70,11 +70,6 @@ func (k *Keeper) Round(ctx context.Context) error {
 	for _, run := range runs {
 		failed = append(failed, about(run, k.run(ctx, q, run)))
 	}
-	items, err := q.DeleteUntouchedWorkItems(ctx)
-	if items > 0 {
-		log.Printf("deleted %d work items that have no run any more", items)
-	}
-	failed = append(failed, err)
 	// After the runs, and in every round: the database must know a run as
 	// deleted first, and a crash leaves branches that the next round finds.
 	if k.Branches != nil {

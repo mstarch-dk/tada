@@ -200,9 +200,11 @@ stateDiagram-v2
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, an item that a person wrote is `ready` at once, the start of a run makes it `in_progress`, and a run that fails or is stopped makes it `needs_person`.
+The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped makes it `needs_person`.
 
-**Decided and not built yet:** the items become a shared backlog with hierarchy, dependencies and priority. A person then releases an item, and tada starts it when nothing blocks it ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). One general pipeline replaces the flow for bugs ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
+**The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). Its data and rules exist in [internal/backlog](../../internal/backlog/README.md), and no service offers them yet. A person can also take an item, which makes it `in_progress` too, and then no run can start on it.
+
+**Decided and not built yet:** tada starts a released item by itself when nothing blocks it. One general pipeline replaces the flow for bugs ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
 ## When a run begins
 

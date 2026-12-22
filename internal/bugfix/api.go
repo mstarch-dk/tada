@@ -79,8 +79,16 @@ func (a API) CreateWorkItem(ctx context.Context, req *connect.Request[tadav1.Cre
 	if err != nil {
 		return nil, internal(err)
 	}
-	id, err := q.CreateWorkItem(ctx, db.CreateWorkItemParams{
-		RepositoryID: repository.ID, Title: m.Title, Body: m.Body, SourceUrl: pgText(m.SourceUrl), CreatedBy: pgUUID(caller.ID),
+	var id pgtype.UUID
+	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(caller.ID)}); err != nil {
+			return err
+		}
+		id, err = q.CreateWorkItem(ctx, db.CreateWorkItemParams{
+			RepositoryID: repository.ID, Title: m.Title, Body: m.Body, SourceUrl: pgText(m.SourceUrl), CreatedBy: pgUUID(caller.ID),
+		})
+		return err
 	})
 	if err != nil {
 		return nil, internal(err)
@@ -153,9 +161,12 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	}
 	switch row.State {
 	case "in_progress":
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has a run already"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has a run already, or a person works on it"))
 	case "done", "declined":
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
+	}
+	if row.ForPerson {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
 	}
 	if err := settings.check(row.DataLevel); err != nil {
 		return nil, invalid(err.Error())
@@ -170,7 +181,7 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	}); err != nil {
 		return nil, err
 	}
-	if err := q.SetWorkItemState(ctx, db.SetWorkItemStateParams{ID: pgUUID(item), State: "in_progress"}); err != nil {
+	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(person)}), q.StartWorkItem(ctx, pgUUID(item))); err != nil {
 		return nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body)

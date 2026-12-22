@@ -26,4 +26,5 @@ The `migrate-` targets use the compose database unless `MIGRATE_DATABASE_URL` is
 - A new table needs nothing: `tada_service` may read and change its rows by default, and `tada_audit` nothing.
 - Numbers come from `GENERATED ALWAYS AS IDENTITY`, or keys from `uuidv7()`. A `serial` column would need a right on its sequence.
 - A table that people rely on after an incident is append-only: add `REVOKE UPDATE, DELETE ON … FROM tada_service` to its migration and the table to `appendOnly` in [rights_test.go](../../dev/schema/rights_test.go).
+- A new column of `work_items` is in the history of the backlog by itself. A new list of an item needs the trigger `log_item_part`, as in [00022_backlog.sql](00022_backlog.sql).
 - A new column of `events` needs `GRANT INSERT (column) ON events TO tada_service`, because the time and number of an event are not for the services to choose.
