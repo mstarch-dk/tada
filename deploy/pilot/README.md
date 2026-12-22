@@ -54,6 +54,7 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 | Changed passwords and keys of the three database roles, `audit-copier` and Grafana. Those of `tada_service` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
 | Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
+| The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
 | The login leads to GitHub | The login with GitHub |
 
 ## Open

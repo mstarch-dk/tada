@@ -66,6 +66,14 @@ value=$(get backup/password)
 key=$(get backup/s3_access_key); secret=$(get backup/s3_secret_key)
 env_file backup "RESTIC_PASSWORD=$value" "AWS_ACCESS_KEY_ID=$key" "AWS_SECRET_ACCESS_KEY=$secret"
 
+# For the check of the protected paths; both tokens can only read. A file from
+# before has none, and the check then fails with a word about it.
+if github=$(get protection/github_token 2>/dev/null) && forgejo=$(get protection/forgejo_token 2>/dev/null); then
+  env_file protection "GITHUB_TOKEN=$github" "FORGEJO_TOKEN=$forgejo"
+else
+  rm -f /run/tada/env/protection.env
+fi
+
 value=$(get alerts/smtp_password); file alerts/smtp_password "$value"
 value=$(get alerts/heartbeat_url); file alerts/heartbeat_url "$value"
 value=$(get run_token/private.pem); file run-token-private/private.pem "$value"

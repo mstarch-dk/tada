@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Rehearse the pilot with two containers that stand in for its servers: set-up,
-# deployment, firewalls, VPN, isolation, a changed secret, an alert, backup, and
-# restore on an empty server. It has networks and names of its own and does not
+# deployment, firewalls, VPN, isolation, a changed secret, alerts, the check of
+# the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
 # touch the local stack. Needs about 4 GB of memory and the internet; the first
 # run downloads 3 GB of images, which stay in two volumes for the next one.
 #
 # What it cannot show: Hetzner's Cloud Firewall, network, metadata address and
-# kernel, GitHub, and mail that arrives.
+# kernel, GitHub, for which outside.py stands in, and mail that arrives.
 #
 # Usage: deploy/pilot/test/run.sh [quick]   (normally run as: make pilot-test)
 #   quick: only what needs no servers. KEEP=1 leaves everything running.
@@ -98,7 +98,7 @@ ssh-keygen -q -t ed25519 -N '' -f "$work/key"
 docker run --detach --name "$name-outside" --network "$name-internet" --ip "$internet.50" \
   --volume "$pilot/test/outside.py:/outside.py:ro" "$PYTHON_IMAGE" python /outside.py >/dev/null
 docker run --detach --name "$name-storage" --network "$name-internet" --ip "$internet.60" \
-  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/minio)" server --address :443 /data >/dev/null
+  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/silo)" server --address :443 /data >/dev/null
 server platform "$platform_public"
 server sandbox "$internet.11"
 
@@ -113,6 +113,7 @@ secret '["alerts"]["smtp_password"]' test
 secret '["alerts"]["heartbeat_url"]' "http://$internet.50:443/"
 secret '["backup"]["s3_access_key"]' backup
 secret '["backup"]["s3_secret_key"]' backup-test
+secret '["protection"]["github_token"]' test
 wg_image=$name-platform # has wg
 docker run --rm "$wg_image" wg genkey >"$work/laptop.key"
 printf '[Peer]\nPublicKey = %s\nAllowedIPs = 10.78.0.2/32\n' "$(docker run --rm -i "$wg_image" wg pubkey <"$work/laptop.key")" >"$PILOT_DIR/vpn-peers.conf"
@@ -125,6 +126,7 @@ ALERT_SMTP_USER=test
 ALERT_FROM=tada@example.com
 ALERT_TO=me@example.com
 BACKUP_REPOSITORY=s3:http://$internet.60:443/backup
+GITHUB_API_URL=http://$internet.50:443
 EOF
 printf '  IdentityFile %s\n  IdentitiesOnly yes\n' "$work/key" >"$PILOT_DIR/ssh_config.local"
 # The test knows the keys of the servers. A person compares them.
@@ -347,6 +349,34 @@ firing() { on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.
 eventually 240 "a stopped service raises an alert" firing ServiceDown forgejo
 eventually 90 "Alertmanager sends a mail" sh -c "docker logs $name-outside | grep -q mail"
 on platform docker start tada-forgejo-1 >/dev/null
+
+step "The check of the protected paths"
+on platform systemctl is-enabled --quiet tada-protection.timer || fail "no timer runs the check"
+eventually 120 "Forgejo runs again" visit 3000/api/healthz
+# protection <arguments of docker compose run> : the job of the timer, by hand
+protection() { on platform sh -c 'cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && docker compose run --rm --no-deps --no-TTY "$@"' sh "$@"; }
+checked() { on platform tada-protection && on platform cat /var/lib/prometheus/node-exporter/tada-protection.prom; }
+admin_token=$(on platform sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' /run/tada/env/orchestrator-worker.env)
+# A repository that somebody made by hand, without the rules, and a GitHub without rulesets.
+on laptop curl -fsS -H "Authorization: token $admin_token" -H 'Content-Type: application/json' -d '{"name":"by-hand","auto_init":true,"private":true}' \
+  http://10.78.0.1:3000/api/v1/admin/users/tada-run-admin/repos >/dev/null
+result=$(checked) || fail "the check does not run"
+[[ $result == *'tada_protection_differs{host="forgejo",repository="tada-run-admin/by-hand",what="the rule ** for all branches is missing"} 1'* ]] || fail "the check misses the repository without rules: $result"
+[[ $result == *'tada_protection_differs{host="github",repository="mstarch-dk/market-radar",what="the ruleset \"main\" is missing"} 1'* ]] || fail "the check misses a missing ruleset: $result"
+ok "the check names what differs, on Forgejo and on GitHub"
+differs() { metric 'ALERTS%7Balertname%3D%22ProtectionDiffers%22%2Calertstate%3D%22firing%22%7D' | jq -e "[.data.result[].metric | select(.host == \"$1\")] | length > 0"; }
+eventually 120 "a difference raises an alert" differs forgejo
+if protection protection apply-forgejo tada-run-admin/by-hand >/dev/null 2>&1; then fail "the token of the check can change rules"; fi
+ok "the token of the check cannot change rules"
+protection --env "FORGEJO_TOKEN=$admin_token" protection apply-forgejo tada-run-admin/by-hand
+protection protection apply-github market-radar # the stand-in takes any token
+content=$(protection protection codeowners market-radar | base64 -w 0)
+on platform curl -fsS -X PUT -H 'Authorization: token test' -d "{\"content\":\"$content\"}" "http://$internet.50:443/repos/mstarch-dk/market-radar/contents/.github/CODEOWNERS" >/dev/null
+result=$(checked) || fail "the check does not run"
+[[ $result != *tada_protection_differs\{* ]] || fail "the check still finds a difference: $result"
+[[ $(grep -c '^tada_ruleset_changed_seconds{' <<<"$result") == 3 ]] || fail "the check does not say when the rulesets changed: $result"
+ok "after the rules are set, nothing differs"
+eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D%22ProtectionDiffers%22%7D' | jq -e '.data.result | length > 0'"
 
 step "A changed secret"
 old=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)

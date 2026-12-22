@@ -34,10 +34,11 @@ table inet tada {
     # To the sandbox server: orchestrator-worker and Prometheus.
     iifname "t-out-worker" oifname $private ip daddr $sandbox tcp dport 22 accept
     iifname "t-monitor" oifname $private ip daddr $sandbox tcp dport 9100 accept
-    # To the internet: model-gateway, package-mirror, dex and alertmanager.
+    # To the internet: model-gateway, package-mirror, dex, alertmanager, and the
+    # check of the protected paths, to GitHub.
     ip daddr { 10.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } oifname $public drop
-    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts" } oifname $public tcp dport { 53, 443 } accept
-    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts" } oifname $public udp dport 53 accept
+    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts", "t-out-protect" } oifname $public tcp dport { 53, 443 } accept
+    iifname { "t-out-gateway", "t-out-mirror", "t-out-dex", "t-out-alerts", "t-out-protect" } oifname $public udp dport 53 accept
     iifname "t-out-alerts" oifname $public tcp dport 587 accept
     # Inside one network. Docker keeps the networks apart.
     iifname "br-*" oifname "br-*" accept

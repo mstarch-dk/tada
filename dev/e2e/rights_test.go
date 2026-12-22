@@ -119,6 +119,13 @@ func TestObjectStorageRights(t *testing.T) {
 		objects := storage(service, service+"-minio")
 		for _, name := range buckets {
 			bucket := aws.String(name)
+			// Go's maps have no fixed order: orchestrator-worker may have deleted
+			// it before model-gateway reads it.
+			if name == modelgateway.Bucket {
+				if _, err := administrator.PutObject(ctx, &s3.PutObjectInput{Bucket: bucket, Key: key, Body: strings.NewReader("x")}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			for action, try := range map[string]func() error{
 				"write": func() error {
 					_, err := objects.PutObject(ctx, &s3.PutObjectInput{Bucket: bucket, Key: key, Body: strings.NewReader("x")})

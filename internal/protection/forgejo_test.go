@@ -42,6 +42,10 @@ func TestForgejo(t *testing.T) {
 	rules, all := path+"/branch_protections", path+"/branch_protections/"+url.PathEscape(everything)
 
 	differs() // the seed
+	// The seed's repositories are private, and belong to organisations.
+	repositories, err := f.Repositories(ctx)
+	require.NoError(t, err)
+	require.Contains(t, repositories, repository)
 	require.NoError(t, f.Apply(ctx, repository))
 	differs()
 

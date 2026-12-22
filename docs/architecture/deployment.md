@@ -19,6 +19,7 @@ flowchart LR
     forgejo[("forgejo")]
     mirror["Package mirror"]
     services["tada's other services"]
+    protection["protection<br/>every 15 minutes"]
     data[("postgres<br/>minio")]
   end
   backup[("Backups<br/>Hetzner Object Storage")]
@@ -39,6 +40,8 @@ flowchart LR
   proxy -->|"starts"| sandbox
   people -->|"VPN"| services
   data -->|"every night"| backup
+  protection -->|"compares rules"| forgejo
+  protection -->|"compares rules"| github
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
@@ -47,7 +50,7 @@ flowchart LR
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   class people person
-  class modelgw,agentgw,mirror,services,forwarder,proxy service
+  class modelgw,agentgw,mirror,services,forwarder,proxy,protection service
   class forgejo,data store
   class outside,github,registries,backup external
   class sandbox sandbox
@@ -61,7 +64,8 @@ flowchart LR
 - **`docker-proxy` starts no sandbox until the server has passed [the proof](../../internal/dockerproxy/README.md#the-proof-of-the-server) of ADR-0005** in its present state. A set-up, a deployment, another kernel or an open way to the internet ends that.
 - **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.
 - **Metrics and logs of the sandbox server are fetched** by the platform server.
-- **`dex` also connects to GitHub,** for the login of people. 
+- **`dex` also connects to GitHub,** for the login of people.
+- **`protection` compares the rules** of every repository on `forgejo` and of the products on GitHub with the list of protected paths, with two tokens that can only read. A timer starts it; an alert mails each difference ([runbook](../runbooks/protected-paths.md)).
 - **Snapshots of environments** are images in the Docker of the sandbox server. `env-builder` makes them there, in a sandbox that reaches only the package mirror.
 - Backups of `postgres`, `forgejo` and `minio` go to Hetzner Object Storage, in another project, encrypted on the server.
 - **`audit-copier` copies the audit log to `minio`,** to a bucket with object lock. That is the same server, so whoever takes it over reaches the copy too; only the nightly backup is elsewhere. A locked bucket at Hetzner is still open. Copies are locked for 365 days ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)).
