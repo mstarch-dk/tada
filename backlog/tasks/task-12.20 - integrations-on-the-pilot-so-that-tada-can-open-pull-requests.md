@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-21T20:21:00Z'
-updated_date: '2026-12-22T14:48:48Z'
+updated_date: '2026-12-22T15:15:06Z'
 field_updated_at:
   status: '2026-12-22T13:23:42.902Z'
   assignee: '2026-12-22T13:23:42.902Z'
-  content: '2026-12-22T14:48:48.911Z'
+  content: '2026-12-22T15:15:06.180Z'
 labels:
   - phase-1
   - infrastructure
@@ -89,4 +89,8 @@ Open for the owner: criteria 1, 3 and 5 on the real servers, with docs/runbooks/
 Asked 2026-12-22T14:48:48Z by @claude
 
 > Does the pilot get a key of the app of its own, or the test key from the owner's machine? Recommended: its own. Each can then be deleted without stopping the other, and the pilot's key is only in SOPS.
+
+Answered 2026-12-22T15:15:06Z by @mstarch
+
+> Its own key, decided by the owner on 2026-12-22. Made on the page of the app and kept only in secrets.sops.yaml (docs/runbooks/github-app.md, step 5); the test key stays on the owner's machine.
 <!-- SECTION:QUESTIONS:END -->
