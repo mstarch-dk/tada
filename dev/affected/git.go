@@ -195,9 +195,36 @@ func (r repository) records(name, of string) ([]record, error) {
 	return found, nil
 }
 
-// reminder says when the last full run on main was, or "" when it is not due,
-// and which merges since then skipped a recommended check.
+// reminder names the merges that skipped a required check, and says when the
+// last full run is too long ago. It is "" when there is nothing to say.
 func (r repository) reminder(now time.Time, s selector) (string, error) {
+	// Not only when a full run is due: that has the end-to-end suites alone.
+	since, err := r.firstRecord(s)
+	if err != nil {
+		return "", err
+	}
+	if start := now.Add(-covering); since.Before(start) {
+		since = start
+	}
+	skipped, err := r.skipped(s, required, "--since="+since.Format(time.RFC3339), mainBranch)
+	if err != nil {
+		return "", err
+	}
+	full, err := r.fullReminder(now, s)
+	if len(skipped) == 0 {
+		return full, err
+	}
+	text := "REMINDER: these merges skipped required checks, and no run on this machine covers them:\n" + strings.Join(skipped, "\n") +
+		"\nA run of the check on a commit that contains the merge ends this."
+	if full != "" {
+		text += "\n\n" + full
+	}
+	return text, err
+}
+
+// fullReminder says when the last full run on main was, or "" when it is not
+// due, and which merges since then skipped a recommended check.
+func (r repository) fullReminder(now time.Time, s selector) (string, error) {
 	const how = "To run everything on main: make e2e-full. The owner decides when."
 	runs, err := r.records(fullRun, mainBranch)
 	if err != nil {
@@ -216,24 +243,27 @@ func (r repository) reminder(now time.Time, s selector) (string, error) {
 	}
 	text := fmt.Sprintf("REMINDER: the last full end-to-end run on main was on %s, %d commits ago.\n",
 		runs[0].time.Local().Format("2006-01-02 15:04"), merges)
-	skipped, err := r.skipped(s, runs[0].commit)
+	skipped, err := r.skipped(s, recommended, runs[0].commit+".."+mainBranch)
 	if len(skipped) > 0 {
 		text += "These merges skipped recommended checks, and no run on this machine covers them:\n" + strings.Join(skipped, "\n") + "\n"
 	}
 	return text + how, err
 }
 
-// covering is how long before a merge a run on its branch can be.
+// covering is how long before a merge a run on its branch can be, and how long
+// a merge that skipped a required check is named.
 const covering = 14 * 24 * time.Hour
 
-// skipped lists the commits on main after from, by first parent, with the
-// recommended checks of their change that no recorded run covers. A run covers
-// a commit when the files of its change that matter to the check are the same.
-func (r repository) skipped(s selector, from string) ([]string, error) {
-	out, err := r.git("log", "--first-parent", "--reverse", "--format=%H %ct %s", from+".."+mainBranch)
+// skipped lists the commits that git log finds for revisions, by first parent,
+// with the checks of their change at this level that no recorded run covers. A
+// run covers a commit when the files of its change that matter to the check are
+// the same. A required check is covered by a later run with the commit in it too.
+func (r repository) skipped(s selector, want level, revisions ...string) ([]string, error) {
+	out, err := r.git(append([]string{"log", "--first-parent", "--min-parents=1", "--reverse", "--format=%H %ct %s"}, revisions...)...)
 	if err != nil || out == "" {
 		return nil, err
 	}
+	passed := map[string][]record{}
 	var lines []string
 	for line := range strings.Lines(out) {
 		fields := strings.SplitN(strings.TrimSpace(line), " ", 3)
@@ -249,14 +279,20 @@ func (r repository) skipped(s selector, from string) ([]string, error) {
 		}
 		var missing []string
 		for _, c := range s.checks {
-			if s.reason(c, own).level != recommended {
+			if s.reason(c, own).level != want {
 				continue
 			}
-			covered, err := r.covered(s, c, commit, merged, own)
-			if err != nil {
-				return nil, err
+			runs, known := passed[c.name]
+			if !known {
+				if runs, err = r.records(c.name, ""); err != nil {
+					return nil, err
+				}
+				passed[c.name] = runs
 			}
-			if !covered {
+			if want == required && r.repeated(runs, commit) {
+				continue
+			}
+			if !r.covered(s, c, runs, commit, merged, own) {
 				missing = append(missing, c.name)
 			}
 		}
@@ -267,11 +303,8 @@ func (r repository) skipped(s selector, from string) ([]string, error) {
 	return lines, nil
 }
 
-func (r repository) covered(s selector, c check, commit string, merged time.Time, own changes) (bool, error) {
-	runs, err := r.records(c.name, "")
-	if err != nil {
-		return false, err
-	}
+// covered says whether one of the runs of a check was on the branch of a merge.
+func (r repository) covered(s selector, c check, runs []record, commit string, merged time.Time, own changes) bool {
 	for _, run := range runs {
 		if run.time.After(merged) || merged.Sub(run.time) > covering {
 			continue
@@ -281,8 +314,33 @@ func (r repository) covered(s selector, c check, commit string, merged time.Time
 			continue // the commit is gone
 		}
 		if s.reason(c, later.only(own)).level == unaffected {
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+	return false
+}
+
+// repeated says whether one of the runs was on something that contains the commit.
+func (r repository) repeated(runs []record, commit string) bool {
+	return slices.ContainsFunc(runs, func(run record) bool {
+		_, err := r.git("merge-base", "--is-ancestor", commit, run.commit)
+		return err == nil
+	})
+}
+
+// firstRecord is when this machine first noted a run, or now when it never
+// did. What was merged before that may well have been checked.
+func (r repository) firstRecord(s selector) (time.Time, error) {
+	first := time.Now()
+	for _, c := range append([]check{{name: fullRun}}, s.checks...) {
+		runs, err := r.records(c.name, "")
+		if err != nil {
+			return first, err
+		}
+		// The latest is first.
+		if len(runs) > 0 && runs[len(runs)-1].time.Before(first) {
+			first = runs[len(runs)-1].time
+		}
+	}
+	return first, nil
 }
