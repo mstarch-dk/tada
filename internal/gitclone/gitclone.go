@@ -68,6 +68,9 @@ type Clone struct {
 	dir     string
 	env     []string
 	maxPack int64
+	// waitDelay is how long the output may stay open after git has ended or
+	// was stopped.
+	waitDelay time.Duration
 }
 
 // Open makes or opens a clone in dir, which must be ours alone. It can be
@@ -108,7 +111,7 @@ func Open(ctx context.Context, dir string, remotes ...Remote) (*Clone, error) {
 	for i, entry := range config {
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, entry[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, entry[1]))
 	}
-	c := &Clone{dir: dir, env: env, maxPack: maxPack}
+	c := &Clone{dir: dir, env: env, maxPack: maxPack, waitDelay: 5 * time.Second}
 	if _, err := c.Run(ctx, "init", "--quiet", "--bare", "--template="); err != nil {
 		return nil, err
 	}
@@ -157,7 +160,9 @@ func (c *Clone) stream(ctx context.Context, env []string, stdin io.Reader, stdou
 	cmd.Stdin, cmd.Stdout = stdin, stdout
 	stderr := limited{left: 64 << 10}
 	cmd.Stderr = &stderr
-	cmd.WaitDelay = 5 * time.Second
+	if args[0] != "archive" { // whose reader may take its time after git has ended
+		cmd.WaitDelay = c.waitDelay
+	}
 	err := cmd.Run()
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -361,7 +366,9 @@ func (c *Clone) Apply(ctx context.Context, commit string, patch []byte) (string,
 	return strings.TrimSpace(tree), err
 }
 
-// Archive writes the files of a commit as a tar, all of them.
+// Archive writes the files of a commit as a tar, all of them. The reader can
+// start late and be slow. When ctx ends, git ends too, but a write that waits
+// goes on waiting: close the reader of a pipe.
 func (c *Clone) Archive(ctx context.Context, commit string, to io.Writer) error {
 	if err := checkHash(commit); err != nil {
 		return err

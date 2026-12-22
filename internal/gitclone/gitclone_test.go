@@ -3,6 +3,7 @@ package gitclone
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -191,6 +193,70 @@ func TestNothingRuns(t *testing.T) {
 	}
 	assert.Contains(t, names, "page.go")
 	assert.Contains(t, names, ".gitattributes")
+}
+
+// slowReader is a reader of an archive that starts late, such as a sandbox on a
+// busy machine. The buffer is not embedded: io.Copy would use its ReadFrom.
+type slowReader struct {
+	kept bytes.Buffer
+	wait time.Duration
+}
+
+func (s *slowReader) Write(data []byte) (int, error) {
+	time.Sleep(s.wait)
+	s.wait = 0
+	return s.kept.Write(data)
+}
+
+func TestArchiveWaitsForASlowReader(t *testing.T) {
+	h, c := newHost(t), open(t)
+	// More than one read, and less than the pipe holds: git ends before the
+	// second read.
+	content := strings.Repeat("0123456789abcde\n", 40<<10/16)
+	h.branch("main", h.commit(h.tree(entry{modeFile, "page.go", content})))
+	head, err := c.Fetch(t.Context(), h.remote("main"), "refs/test/head")
+	require.NoError(t, err)
+
+	c.waitDelay = 10 * time.Millisecond
+	archive := slowReader{wait: time.Second}
+	require.NoError(t, c.Archive(t.Context(), head, &archive))
+	files := tar.NewReader(&archive.kept)
+	for {
+		header, err := files.Next()
+		require.NoError(t, err)
+		if header.Name == "page.go" {
+			break
+		}
+	}
+	got, err := io.ReadAll(files)
+	require.NoError(t, err)
+	require.Equal(t, content, string(got))
+}
+
+func TestArchiveEndsWithItsContext(t *testing.T) {
+	h, c := newHost(t), open(t)
+	// More than the pipe holds, so git waits for the reader.
+	h.branch("main", h.commit(h.tree(entry{modeFile, "page.go", strings.Repeat("0123456789abcde\n", 4<<20/16)})))
+	head, err := c.Fetch(t.Context(), h.remote("main"), "refs/test/head")
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reader, writer := io.Pipe()
+	defer func() { _ = reader.Close() }()
+	ended := make(chan error, 1)
+	go func() {
+		err := c.Archive(ctx, head, writer)
+		writer.CloseWithError(err)
+		ended <- err
+	}()
+	_, err = io.ReadFull(reader, make([]byte, 512)) // git runs
+	require.NoError(t, err)
+	cancel()
+	rest, err := io.Copy(io.Discard, reader)
+	require.ErrorIs(t, err, context.Canceled, "a reader must not take the start for the whole")
+	require.Less(t, rest, int64(4<<20))
+	require.ErrorIs(t, <-ended, context.Canceled)
 }
 
 func TestFetchHasALimit(t *testing.T) {
