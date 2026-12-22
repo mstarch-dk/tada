@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T09:52:16Z'
-updated_date: '2026-12-22T10:21:33Z'
+updated_date: '2026-12-22T11:41:12Z'
 field_updated_at:
-  content: '2026-12-22T10:21:33.737Z'
+  content: '2026-12-22T11:41:12.077Z'
 labels: []
 milestone: m-1
 dependencies: []
@@ -20,6 +20,8 @@ ordinal: 69000
 workflow_history:
   - at: '2026-12-22T09:52:16Z'
     status: In Progress
+  - at: '2026-12-22T11:41:12Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8]}
 ---
 
 ## Description
@@ -30,12 +32,29 @@ The fork of MinIO that tada uses was renamed from `pgsty/minio` to `pgsty/silo` 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No compose file, chart, list, script or test uses pgsty/minio any more, and the new image is pinned as name:tag@sha256:digest with a release at least 7 days old
-- [ ] #2 make updates sees the releases of pgsty/silo
-- [ ] #3 make scan passes, without accepted findings for pgsty/minio; a new accepted finding has a checked reason
-- [ ] #4 An upgrade of a volume filled by the old image keeps buckets, users and object lock, and audit-copier verify passes
-- [ ] #5 A rollback to the old image with a copy of the volume is tested
-- [ ] #6 A runbook has the upgrade and the rollback with steps for the pilot, the expected downtime and the backup that comes first
-- [ ] #7 make check passes, with dev-e2e, the kind suites and pilot-test, and a pull request is open
-- [ ] #8 The suites audit-test and recorded-data-test pass with the new image
+- [x] #1 No compose file, chart, list, script or test uses pgsty/minio any more, and the new image is pinned as name:tag@sha256:digest with a release at least 7 days old
+- [x] #2 make updates sees the releases of pgsty/silo
+- [x] #3 make scan passes, without accepted findings for pgsty/minio; a new accepted finding has a checked reason
+- [x] #4 An upgrade of a volume filled by the old image keeps buckets, users and object lock, and audit-copier verify passes
+- [x] #5 A rollback to the old image with a copy of the volume is tested
+- [x] #6 A runbook has the upgrade and the rollback with steps for the pilot, the expected downtime and the backup that comes first
+- [x] #7 make check passes, with dev-e2e, the kind suites and pilot-test, and a pull request is open
+- [x] #8 The suites audit-test and recorded-data-test pass with the new image
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Release 2026-12-07: older than 7 days, unlike 2026-12-16.
+2. Replace the image and the name in the harnesses, remove the accepted findings.
+3. Rehearse the upgrade and the way back, and write them in docs/runbooks/update-pilot.md.
+4. make check, and a pull request.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22, evidence: make check passed on c8c2ab2 (audit-test, recorded-data-test, dev-e2e, kind-e2e, scan, agentrun-test, gates-test, pilot-test, environment-test), and make kind-deps-check. With 2026-11-12 pinned, make updates proposed 2026-12-07. Upgrade and way back were tried with throwaway volumes, and with the commands of the runbook on the servers of make pilot-test. TestObjectStorageRights failed about once in ten runs with either image, because of the random order of the services in it; fixed, 150 of 150 pass.
+
+Open: the update of the pilot by docs/runbooks/update-pilot.md, after the merge and with the yes of the owner.
+<!-- SECTION:NOTES:END -->
