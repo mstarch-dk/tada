@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test staging-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test mcp-test auth-test runcontrol-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test staging-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -164,6 +164,7 @@ WEB_PACKAGES := web/node_modules/.package-lock.json
 
 generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) $(WEB_PACKAGES) ## Regenerate internal/gen, web/src/gen and the schema diagram from proto/ and db/
 	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate
+	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate --template buf.gen.agentgateway.yaml
 	rm -rf internal/gen/db
 	$(SQLC) generate
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) run ./dev/schema'
@@ -302,6 +303,9 @@ eval: ## Measure a reviewer on a suite of patches with known faults, on the runn
 
 gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand-ins for the providers
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/modelgateway'
+
+mcp-test: $(GOOSE) ## Test who can use which tool, and hostile MCP servers, with the real agentgateway and a throwaway Postgres
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags mcp -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/mcpgateway'
 
 auth-test: $(GOOSE) ## Test sessions, roles and the rules on approvals, on a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres,devauth -count=1 -race ./internal/auth'

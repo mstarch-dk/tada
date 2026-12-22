@@ -37,6 +37,9 @@ erDiagram
   eval_repeats
   step_inputs
   definition_versions
+  tool_definitions
+  tools
+  tool_calls
   people ||--o{ role_bindings : "person_id, granted_by"
   people ||--o{ work_items : "created_by"
   people ||--o{ runs : "started_by"
@@ -44,6 +47,7 @@ erDiagram
   people |o--o{ events : "person_id"
   people ||--o{ sessions : "person_id"
   people ||--o{ run_messages : "person_id"
+  people |o--o{ tools : "approved_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -62,6 +66,7 @@ erDiagram
   steps ||--o{ gate_results : "step_id"
   steps ||--o| agent_runs : "step_id"
   steps ||--o{ step_inputs : "step_id"
+  steps ||--o{ tool_calls : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
@@ -78,6 +83,8 @@ erDiagram
   eval_cases ||--o{ eval_repeats : "suite_id"
   eval_runs |o--o{ eval_runs : "replay_of"
   eval_runs ||--o{ eval_repeats : "eval_run_id"
+  tool_definitions ||--o{ tools : "server, server"
+  tool_definitions |o--o{ tool_calls : "definition_id"
 ```
 
 | Table | What it holds | Columns |
@@ -112,6 +119,9 @@ erDiagram
 | `eval_repeats` | What a reviewer answered about one case, one of k times | **eval_run_id** → eval_runs, suite_id → eval_cases, **case_id**, **repeat**, run_id → runs, answer, reason, seconds |
 | `step_inputs` | What the definition of a step lets it read, and which artifact it got. Nothing else can be read | **step_id** → steps, **type**, artifact_id → artifacts |
 | `definition_versions` | The definitions from platform-config as the owner released them. Never changed; the highest version is the current one | **version**, sha256, commit_sha, files, signed, created_at |
+| `tool_definitions` | Each definition that a tool of an MCP server ever had. Never changed | **id**, server, tool, sha256, definition, seen_at |
+| `tools` | What each MCP server offers now, and what a person approved. A run can use a tool only while both are the same | **server** → tool_definitions, **tool**, offered_id, offered_at, approved_id, approved_by → people, approved_at |
+| `tool_calls` | Each tool call of a run and what mcp-gateway decided about it, written before the call is passed on | **id**, step_id → steps, server, tool, definition_id → tool_definitions, arguments, argument_bytes, status, reason, result_bytes, flags, trace_id, started_at, ended_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

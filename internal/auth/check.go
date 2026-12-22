@@ -49,6 +49,10 @@ var rules = map[string]Action{
 	tadav1connect.OutcomeServiceGetOutcomesProcedure:  See,
 	tadav1connect.ControlServiceStopProcedure:         StopRun,
 	tadav1connect.ControlServiceResumeProcedure:       ChangeRepositories,
+
+	tadav1connect.ToolServiceListToolsProcedure:   See,
+	tadav1connect.ToolServiceApproveToolProcedure: ApproveTool,
+	tadav1connect.ToolServiceBlockToolProcedure:   BlockTool,
 }
 
 // Check returns the interceptor that every handler of the API must have. It
@@ -73,7 +77,7 @@ func (c check) authorize(ctx context.Context, procedure string, header http.Head
 	if err := caller.May(action); err != nil {
 		return nil, err
 	}
-	return context.WithValue(ctx, callerKey{}, caller), nil
+	return WithCaller(ctx, caller), nil
 }
 
 func (c check) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

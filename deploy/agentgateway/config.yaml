@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+# agentgateway in front of all MCP servers (ADR-0015), the same in compose, kind
+# and production. It speaks MCP and checks the token of the run; mcp-gateway
+# decides. agentgateway puts the variables in when it starts, and does not start
+# without them:
+#   MCP_GATEWAY  host and port of mcp-gateway
+#   MCP_TARGETS  the MCP servers, in JSON; mcp-gateway gets the same value
+config:
+  # No page to look at or change the configuration.
+  adminAddr: "off"
+  statsAddr: "off"
+  readinessAddr: 0.0.0.0:15021
+frontendPolicies:
+  accessLog:
+    # What was asked and answered is in tool_calls, without secrets.
+    add:
+      run: jwt.run_id
+      mcp_target: mcp.tool.target
+      mcp_tool: mcp.tool.name
+gateways:
+  default:
+    port: 8080
+mcp:
+  gateways: [default]
+  # A tool is always server_tool, so that two servers cannot offer the same one.
+  prefixMode: always
+  # Each request stands on its own. So a run cannot use the session of another.
+  statefulMode: stateless
+  policies:
+    jwtAuth:
+      mode: strict
+      issuer: orchestrator-worker # runtoken.Issuer
+      audiences: [mcp-gateway] # runtoken.MCPGateway
+      jwks:
+        url: http://${MCP_GATEWAY}/jwks.json
+    # The identity of a run comes from mcp-gateway only (internal/mcpgateway/hook.go).
+    requestHeaderModifier:
+      remove: [X-Tada-Run, X-Tada-Step, X-Tada-Repository, traceparent, tracestate, baggage, cookie, forwarded, x-forwarded-for]
+    # Completion and subscriptions reach a server without the hook.
+    authorization:
+      rules:
+        - require: 'mcp.methodName in ["initialize", "ping", "tools/list", "tools/call", "notifications/initialized", "notifications/cancelled"]'
+    # The first look. mcp-gateway checks the same again, and more.
+    mcpAuthorization:
+      rules:
+        - 'jwt.tools.exists(t, t == mcp.tool.target + "/" + mcp.tool.name)'
+    localRateLimit:
+      - type: requests
+        maxTokens: 120
+        tokensPerFill: 120
+        fillInterval: 60s
+        key: jwt.run_id
+    mcpGuardrails:
+      processors:
+        - kind: remote
+          host: ${MCP_GATEWAY}
+          failureMode: failClosed # without mcp-gateway, nothing passes
+          methods: {"*": full}
+          metadata:
+            claims: jwt
+            call: mcpGuardrails.call # in the answer of mcp-gateway to the request
+          requestHeaders: {allowed: [content-type]}
+          policies:
+            backendAuth:
+              key:
+                value: {file: /run/keys/hook.key}
+  targets: ${MCP_TARGETS}

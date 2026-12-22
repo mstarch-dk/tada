@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ToolService shows the tools of the MCP servers, and lets a person decide which
+// of them runs can use. A tool whose definition changed is blocked until somebody
+// approves it again (ADR-0015).
+service ToolService {
+  rpc ListTools(ListToolsRequest) returns (ListToolsResponse) {}
+  // ApproveTool lets runs use a tool exactly as the caller has seen it.
+  rpc ApproveTool(ApproveToolRequest) returns (ApproveToolResponse) {}
+  // BlockTool takes the approval away. It holds from the next call on.
+  rpc BlockTool(BlockToolRequest) returns (BlockToolResponse) {}
+}
+
+message ListToolsRequest {}
+
+message ListToolsResponse {
+  repeated Tool tools = 1;
+}
+
+message Tool {
+  string server = 1;
+  string name = 2;
+  // What the server offers now. Not set: it does not have the tool any more.
+  ToolDefinition offered = 3;
+  google.protobuf.Timestamp offered_since = 4;
+  // What a person approved. Runs can use the tool while both are the same.
+  ToolDefinition approved = 5;
+  string approved_by = 6;
+  google.protobuf.Timestamp approved_at = 7;
+}
+
+message ToolDefinition {
+  string sha256 = 1;
+  // In JSON: name, description and schemas. Written by whoever runs the server.
+  string json = 2;
+}
+
+message ApproveToolRequest {
+  string server = 1;
+  string name = 2;
+  // Of the definition that the caller has seen.
+  string sha256 = 3;
+}
+
+message ApproveToolResponse {}
+
+message BlockToolRequest {
+  string server = 1;
+  string name = 2;
+  string reason = 3;
+}
+
+message BlockToolResponse {}

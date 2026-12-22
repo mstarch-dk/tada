@@ -4,9 +4,15 @@ package runtoken
 
 import (
 	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"time"
 
@@ -20,7 +26,8 @@ const Issuer = "orchestrator-worker"
 // The audiences. Each service has its own, and refuses the tokens of the others.
 const (
 	ModelGateway = "model-gateway"
-	Artifacts    = "artifacts" // artifact.Handler
+	Artifacts    = "artifacts"   // artifact.Handler
+	MCPGateway   = "mcp-gateway" // agentgateway checks it, and mcp-gateway decides
 )
 
 // Modes of model-gateway for a run. They equal run_manifests.gateway_mode.
@@ -42,6 +49,9 @@ type Claims struct {
 	Mode        string    `json:"mode,omitempty"`
 	Script      string    `json:"script,omitempty"`      // only for Fake: which script answers
 	RecordedRun uuid.UUID `json:"recorded_run,omitzero"` // only for Replay: whose recording answers
+	// Tools is the allowlist from the definition of the agent, as server/tool,
+	// and only in a token for MCPGateway. Without it, nothing is allowed.
+	Tools []string `json:"tools,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -74,7 +84,48 @@ func Sign(key *rsa.PrivateKey, audience string, lifetime time.Duration, c Claims
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(lifetime)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodRS256, c).SignedString(key)
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, c)
+	token.Header["kid"] = keyID(&key.PublicKey)
+	return token.SignedString(key)
+}
+
+// keyID names a key by its contents, so that nobody has to give it a name.
+// agentgateway finds the key with it; Verify tries them all.
+func keyID(key *rsa.PublicKey) string {
+	sum := sha256.Sum256(x509.MarshalPKCS1PublicKey(key))
+	return hex.EncodeToString(sum[:16])
+}
+
+// KeySet returns the public keys in the format of a JSON Web Key Set, which
+// agentgateway reads. The file is that of Verify.
+func KeySet(publicKeys string) ([]byte, error) {
+	keys, err := readKeys(publicKeys)
+	if err != nil {
+		return nil, err
+	}
+	type jwk struct {
+		Type      string `json:"kty"`
+		Use       string `json:"use"`
+		Algorithm string `json:"alg"`
+		ID        string `json:"kid"`
+		N         string `json:"n"`
+		E         string `json:"e"`
+	}
+	set := struct {
+		Keys []jwk `json:"keys"`
+	}{}
+	for _, key := range keys.Keys {
+		public, ok := key.(*rsa.PublicKey)
+		if !ok {
+			return nil, fmt.Errorf("%s has a key that is not RSA", publicKeys)
+		}
+		set.Keys = append(set.Keys, jwk{
+			Type: "RSA", Use: "sig", Algorithm: jwt.SigningMethodRS256.Alg(), ID: keyID(public),
+			N: base64.RawURLEncoding.EncodeToString(public.N.Bytes()),
+			E: base64.RawURLEncoding.EncodeToString(big.NewInt(int64(public.E)).Bytes()),
+		})
+	}
+	return json.Marshal(set)
 }
 
 // Verify checks the signature, the issuer, the audience and the expiry. The

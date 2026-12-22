@@ -4,6 +4,8 @@ modules:
 lint:
   use:
     - STANDARD
+  ignore:
+    - proto/agentgateway # of agentgateway, unchanged, so with its own style
 breaking:
   use:
     - FILE

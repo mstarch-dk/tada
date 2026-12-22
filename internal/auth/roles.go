@@ -42,6 +42,8 @@ const (
 	ChangePeople       Action = "change people and their roles"
 	ChangeBudgets      Action = "change budgets"
 	ChangeRepositories Action = "change repositories"
+	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
+	BlockTool          Action = "block a tool"
 )
 
 // needs has the lowest role for each action.
@@ -57,6 +59,8 @@ var needs = map[Action]Role{
 	ChangePeople:       Admin,
 	ChangeBudgets:      Admin,
 	ChangeRepositories: Admin,
+	ApproveTool:        Admin,
+	BlockTool:          Admin,
 }
 
 // Caller is the person who sent a request, as the database knew them when it
@@ -82,7 +86,7 @@ func (c Caller) May(action Action) error {
 	if err := c.Needs(least, string(action)); err != nil {
 		return err
 	}
-	if action == Approve && !c.Fresh {
+	if (action == Approve || action == ApproveTool) && !c.Fresh {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("an approval needs a login that is less than 1 hour old: log in again"))
 	}
 	return nil
@@ -106,6 +110,12 @@ func join(roles []Role) string {
 }
 
 type callerKey struct{}
+
+// WithCaller returns a context for a handler. Only the check in front of the
+// handlers and tests use it.
+func WithCaller(ctx context.Context, c Caller) context.Context {
+	return context.WithValue(ctx, callerKey{}, c)
+}
 
 // CallerFrom returns who sent the request that a handler works on. There is
 // always one, except in the RPCs to log in and out.
