@@ -184,7 +184,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `temporal-ui` | built | 0 | Shows workflows to developers, and cannot change them | Certificate for Temporal | Plan 15 |
 | `forgejo` | built | 0 | Git for work in progress | Database | ADR-0010 |
 | `github-standin` | built | 0 | Second Forgejo that plays GitHub. Local only | Database | ADR-0013 |
-| `minio` | built | 0 | Object storage, locally and on the pilot; Hetzner Object Storage elsewhere | – | ADR-0012 |
+| `minio` | built | 0 | Object storage, locally and on the pilot; Hetzner Object Storage elsewhere. Adopted: SILO, a maintained fork of MinIO (image `pgsty/silo`) | – | ADR-0012 |
 | `otel-collector` | built | 0 | Receives telemetry and passes it on | None | Plan 11 |
 | `prometheus` | built | 0 | Metrics | None | ADR-0012 |
 | `loki` | built | 0 | Logs | None | ADR-0012 |

@@ -71,6 +71,8 @@ deploy/pilot/pilot setup
 
 ## 4. tada and the adopted images
 
+**Does the image of `minio` change?** Then do [the object storage](#the-object-storage) first.
+
 ```bash
 deploy/pilot/pilot deploy
 ```
@@ -85,6 +87,62 @@ Keep the list of contents with it: `make sbom`, and copy `sbom/` to your private
 - [ ] `deploy/pilot/pilot proof` passes. It shows also that the sandbox server is closed. Without it no run can work.
 - [ ] No alert is firing, and all services are green in Grafana.
 - [ ] Write the date and what was updated in your private directory.
+
+## The object storage
+
+Only when the image of `minio` changes. An older version may not understand what a newer one wrote, so the way back is **the old image with a copy of its volume from before**. The nightly backup is not enough for that: it has no transcripts.
+
+Do this right before `pilot deploy` in step 4. `minio`, `api`, `orchestrator-worker` and `audit-copier` stop for about half a minute.
+
+1. Look whether the storage is in order. The first command must find no difference, and the second must print nothing, because no service of tada makes delete markers:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec tada-audit-copier-1 audit-copier verify
+```
+
+```bash
+deploy/pilot/pilot ssh platform 'docker exec tada-minio-1 mc ls --recursive --versions --json local | jq --compact-output "select(.isDeleteMarker) | {key, versionId, lastModified}"'
+```
+
+**If one of them finds something, stop and copy nothing over:** keep the volume as it is, and see [check-audit-log.md](check-audit-log.md).
+
+2. Copy the volume. It refuses when there is a copy already:
+
+```bash
+deploy/pilot/pilot ssh platform 'set -e; test ! -e /var/lib/tada/minio-before; docker stop tada-audit-copier-1 tada-api-1 tada-orchestrator-worker-1 tada-minio-1; cp -a "$(docker volume inspect --format "{{.Mountpoint}}" tada_minio-data)" /var/lib/tada/minio-before; docker start tada-minio-1 tada-api-1 tada-orchestrator-worker-1 tada-audit-copier-1'
+```
+
+3. Go on with step 4. `deploy` fetches the new image and starts it on the same volume.
+4. Run both commands of step 1 again. Then look for the new version, and that the bucket is still locked:
+
+```bash
+deploy/pilot/pilot ssh platform 'docker inspect --format "{{.Config.Image}} {{.State.Health.Status}}" tada-minio-1; docker exec tada-minio-1 mc retention info --default local/audit-log'
+```
+
+5. **After a week, delete the copy:** it holds transcripts, which must not outlive [their 30 days](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
+
+```bash
+deploy/pilot/pilot ssh platform rm -r /var/lib/tada/minio-before
+```
+
+**The way back.** `images.env.old` does not help here, because the image of `minio` is in `compose.yaml`. What was stored since the copy is lost, except the audit log: `audit-copier` copies those entries again from the database.
+
+1. Put the old line with the image back in `deploy/pilot/platform/compose.yaml`, and commit it on a branch.
+2. Exchange the volume. The newer data stays in `minio-after`, in case you need it:
+
+```bash
+deploy/pilot/pilot ssh platform 'set -e; test -d /var/lib/tada/minio-before; test ! -e /var/lib/tada/minio-after; docker stop tada-audit-copier-1 tada-api-1 tada-orchestrator-worker-1 tada-minio-1; data=$(docker volume inspect --format "{{.Mountpoint}}" tada_minio-data); mv "$data" /var/lib/tada/minio-after; cp -a /var/lib/tada/minio-before "$data"'
+```
+
+3. `pilot deploy` from that branch. It starts everything again.
+4. `audit-copier verify` finds no difference after about 20 seconds. Then step 5 of this runbook as always.
+5. Delete `minio-before` and `minio-after` after a week.
+
+### From `pgsty/minio` to `pgsty/silo`
+
+The same fork of MinIO under its new name (TASK-22 [Object store image]). Settings, users and the volume stay; no secret is new.
+
+Not done on the real servers yet.
 
 ## When something is wrong
 

@@ -182,7 +182,7 @@ services:
   # code, and at Hetzner a name is unique among all customers. Part of the backup.
   minio:
     <<: *service
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
     command: ["server", "/data"]
     env_file: [{path: /run/tada/env/minio.env, format: raw}]
     environment:

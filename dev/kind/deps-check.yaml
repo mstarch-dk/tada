@@ -46,7 +46,7 @@ spec:
       volumeMounts:
         - {name: temporal-certificate, mountPath: /tls, readOnly: true}
     - name: minio # also has curl
-      image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+      image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
       command: ["sleep", "600"]
       env:
         - name: MINIO_USER
