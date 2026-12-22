@@ -91,6 +91,7 @@ Not caught, but in the diff that a person reads:
 go test ./internal/gates                # without Docker
 make gates-test                         # about 5 minutes, on the fixtures
 make gates-test RUN=TestNode            # one test
+make gates-test RUN=TestOverhead        # what tada adds to the commands of a project
 SANDBOX_RUNTIME=runsc make gates-test   # with gVisor
 ```
 

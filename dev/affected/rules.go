@@ -166,6 +166,12 @@ var checks = []check{
 		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
 	},
 	{
+		// The prototype of TASK-30.1. It goes when TASK-30.2 has built the real
+		// one. Not for a new image of Forgejo: nothing in use depends on it.
+		name: "side-by-side-test", run: []string{"side-by-side-test"},
+		paths: []string{"dev/sidebyside/"},
+	},
+	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
 			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/run_controls.sql",
