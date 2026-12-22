@@ -1,15 +1,15 @@
 ---
 id: TASK-29.1
 title: 'Backlog: data model and rules'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:38Z'
-updated_date: '2026-12-22T22:07:43Z'
+updated_date: '2026-12-22T22:35:49Z'
 field_updated_at:
-  status: '2026-12-22T21:30:32.366Z'
+  status: '2026-12-22T22:35:49.756Z'
   assignee: '2026-12-22T21:30:32.366Z'
-  content: '2026-12-22T22:07:43.941Z'
+  content: '2026-12-22T22:35:49.756Z'
 labels:
   - backlog
   - data
@@ -73,6 +73,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T22:07:43Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+  - at: '2026-12-22T22:35:49Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -130,3 +133,25 @@ The model was compared with the JSON of all 124 tasks of this repository. Every 
 
 The migration was 00021 at first. It became 00022, because 21.26 [Interpreter, gates and artifacts] has a 00021 too.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Migration 00022 and the package internal/backlog hold the data and the rules of the shared backlog of ADR-0038. The database enforces what must hold whoever writes; the package decides who may do what.
+
+Evidence for the criteria, all in internal/backlog/database_test.go unless named:
+1. TestEveryField, and the migration tests in dev/schema for old items and runs
+2. TestCircles, TestCircleAtOnce, TestNumbers, TestOtherRepository
+3. TestOldVersion, TestTakeAtOnce, TestTakeAgainstRun
+4. TestHistory
+5. TestReadyAndFlow, and the view item_readiness
+6. internal/recordeddata/database_test.go
+7. docs/architecture/schema.md
+8. TestForPerson
+9. TestRequests, TestSameQuestion
+10. TestRequests, TestWhoMayDoWhat
+
+make check passed on bffcf51. Skipped although recommended: kind-e2e (dev-e2e applies the same migration and roles) and kill-test (the recovery of a run is unchanged).
+
+To know: a service can no longer delete a work item, items without a run stay, and bug_fix is now bug as the type of an item.
+<!-- SECTION:FINAL_SUMMARY:END -->
