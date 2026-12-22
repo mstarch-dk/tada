@@ -462,7 +462,7 @@ func TestStart(t *testing.T) {
 func TestKill(t *testing.T) {
 	w := newWorld(t)
 	var tree string
-	for _, name := range []string{"Start", "Baseline", "Implement", "Commit", "Judge", "Deliver", "End"} {
+	for _, name := range []string{"Definition", "Start", "Baseline", "Implement", "Commit", "Judge", "Deliver", "End"} {
 		for _, when := range []string{"during", "after"} {
 			t.Run(name+" "+when, func(t *testing.T) {
 				w.reset(t)
@@ -805,10 +805,19 @@ func TestHistory(t *testing.T) {
 		w.reset(t)
 		run := w.start(t, agent, issue)
 		w.end(t, run)
-		out, err := exec.Command("docker", "compose", "--project-name", os.Getenv("STACK"), "--file", "../../dev/compose/compose.yaml", "--profile", "core",
-			"run", "--rm", "--no-deps", "--entrypoint", "temporal", "temporal-namespace", "workflow", "show",
-			"--address", "temporal:7233", "--workflow-id", bugfix.WorkflowID(run), "--output", "json").Output()
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v1")+"-"+agent+".json"), out, 0o600))
+		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v2") + "-" + agent
+		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
+		if agent == "fix" { // the workflows of the agents are alike
+			w.history(t, bugfix.WorkflowID(run)+"-implement-1", filepath.Join(dir, version+"-implement.json"))
+		}
 	}
+}
+
+func (w *world) history(t *testing.T, workflow, file string) {
+	t.Helper()
+	out, err := exec.Command("docker", "compose", "--project-name", os.Getenv("STACK"), "--file", "../../dev/compose/compose.yaml", "--profile", "core",
+		"run", "--rm", "--no-deps", "--entrypoint", "temporal", "temporal-namespace", "workflow", "show",
+		"--address", "temporal:7233", "--workflow-id", workflow, "--output", "json").Output()
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file, out, 0o600))
 }

@@ -191,7 +191,7 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 	_, err := temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID: WorkflowID(run), TaskQueue: TaskQueue,
 		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
-	}, BugFix, run)
+	}, Pipeline, PipelineInput{Run: run})
 	return err
 }
 
