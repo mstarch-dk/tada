@@ -7,14 +7,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"tada/internal/gates/rule"
 )
 
-// Secret is a place where gitleaks found something. What it found is not here.
-type Secret struct {
-	Rule string `json:"rule"`
-	File string `json:"file"`
-	Line int    `json:"line"`
-}
+// Secret is a place where gitleaks found something.
+type Secret = rule.Secret
 
 // The scan has the changed files in two directories. So no file of the
 // repository is where gitleaks looks for its settings, and what main has already
@@ -29,10 +27,11 @@ const (
 )
 
 // secrets looks for secrets that the changed files did not have before.
-func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
+func (j *job) secrets(ctx context.Context) (Result, error) {
+	changed := changes(j.before.files, j.after.files)
 	isChanged := func(path string) bool { _, found := slices.BinarySearch(changed, path); return found }
 	content := files{}.with(j.before.files.filter(isChanged), oldFiles).with(j.after.files.filter(isChanged), newFiles)
-	result := Result{Gate: Secrets, NotChecked: []string{
+	result := Result{NotChecked: []string{
 		"Secrets without a known form, and those in images, archives and lock files.",
 		"Earlier commits of the branch, and the messages of commits.",
 	}}
@@ -44,8 +43,7 @@ func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
 		}
 		result.Commands = []Command{{Run: scan, ExitCode: found.ExitCode, Seconds: found.Duration.Seconds(), Output: "left out, because it can have the secrets"}}
 		if found.ExitCode == 124 || found.ExitCode == 137 {
-			result.judge([]string{"The scan took too long or too much memory."}, "")
-			return nil
+			return j.judge(Secrets, &result, rule.Secrets{}, []string{"The scan took too long or too much memory."}, "")
 		}
 		if found.ExitCode != 0 {
 			return fmt.Errorf("gitleaks ended with %d. Is the snapshot older than the gates? Then build it again", found.ExitCode)
@@ -55,7 +53,9 @@ func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
 			return err
 		}
 		var problems []string
-		if result.Secrets, err = newSecrets(report); err != nil || !ok {
+		result.Secrets, err = newSecrets(report)
+		complete := err == nil && ok
+		if !complete {
 			problems = []string{"The scan found too much to read."}
 		}
 		var places []string
@@ -65,8 +65,7 @@ func (j *job) secrets(ctx context.Context, changed []string) (Result, error) {
 		if len(places) > 0 {
 			problems = append(problems, "These look like secrets: "+list(places)+". Take them out. A test can put a fake one together from two parts.")
 		}
-		result.judge(problems, "No new secrets in the changed files.")
-		return nil
+		return j.judge(Secrets, &result, rule.Secrets{Complete: complete, Found: result.Secrets}, problems, "No new secrets in the changed files.")
 	})
 	return result, err
 }

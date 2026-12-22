@@ -4,4 +4,5 @@ kind: gate
 name: reproduction
 description: At least one new test fails on the code of main, and passes with the change.
 check: reproduction
+pass: size(result.failed) > 0
 inputs: {diff: required}

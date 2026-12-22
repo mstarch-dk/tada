@@ -116,7 +116,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 			}); err != nil {
 				return err
 			}
-			if result.Outcome != Passed && status == "succeeded" {
+			if !result.Outcome.Good() && status == "succeeded" {
 				status, reason = "failed", string(result.Gate)+": "+result.Summary
 			}
 		}

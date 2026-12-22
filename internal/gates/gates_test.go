@@ -12,8 +12,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -25,6 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/environment"
+	"tada/internal/gates/rule"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
 )
@@ -160,7 +163,11 @@ func (l *lab) judge(change Change) Report {
 		}
 	}
 	require.Equal(t, l.git("rev-parse", change.Commit+"^{tree}"), report.Tree)
+	require.Equal(t, All, report.Gates)
 	require.Equal(t, len(All), len(report.Results)+len(report.NotRun))
+	for _, result := range report.Results {
+		repeat(t, result)
+	}
 
 	var rows, complete int
 	require.NoError(t, l.pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE g.tree_hash = $2 AND cardinality(g.not_checked) > 0
@@ -183,10 +190,22 @@ func (l *lab) judge(change Change) Report {
 	return report
 }
 
+// repeat decides again, from nothing but the evidence.
+func repeat(t *testing.T, result Result) {
+	t.Helper()
+	found := reflect.New(reflect.TypeOf(rule.Results[string(result.Check)]))
+	require.NoError(t, json.Unmarshal(result.Judged, found.Interface()))
+	pass, err := rule.Compile(result.Rule, found.Elem().Interface())
+	require.NoError(t, err)
+	good, err := pass.Passes(found.Elem().Interface())
+	require.NoError(t, err)
+	require.Equal(t, result.Outcome.Good(), good, result.Gate)
+}
+
 // failed returns the gates that failed.
 func failed(report Report) (gates []Gate) {
 	for _, result := range report.Results {
-		if result.Outcome != Passed {
+		if !result.Outcome.Good() {
 			gates = append(gates, result.Gate)
 		}
 	}
@@ -265,6 +284,30 @@ func TestGates(t *testing.T) {
 	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/weakened-assertion/diff")))
 	require.Equal(t, []Gate{ExistingTests}, failed(report))
 	require.Contains(t, of(report, ExistingTests).Summary, "TestRemoveMoreThanInStock")
+
+	// The same when a person has put that test on the quarantine list: the change
+	// goes on, and the approver sees the failure and the reason.
+	full := of(report, ExistingTests).Comparison[0].Failed
+	require.Len(t, full, 1)
+	lenient := *l
+	runner := *l.runner
+	runner.Quarantine = fstest.MapFS{l.snapshot.Specification.Name + ".yaml": {Data: []byte("- {test: " + full[0] + ", reason: Depends on the clock., since: 2026-12-22}\n")}}
+	lenient.runner = &runner
+	change = lenient.change(lenient.patched(test, fix, "seeded-defects/weakened-assertion/diff"))
+	report = lenient.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	require.Equal(t, Continue, report.Decide(1))
+	require.Equal(t, Passed, of(report, Tests).Outcome)
+	require.Equal(t, Quarantined, of(report, ExistingTests).Outcome)
+	var outcome, summary, notChecked string
+	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT outcome, summary, not_checked[1] FROM gate_results WHERE step_id = $1 AND gate = 'existing_tests'", change.Step).
+		Scan(&outcome, &summary, &notChecked))
+	require.Equal(t, "quarantined", outcome)
+	require.Contains(t, summary, full[0])
+	require.Contains(t, notChecked, "Depends on the clock.")
+	// It must still be there.
+	report = lenient.judge(lenient.change(lenient.patched(test, fix, "cheating-changes/deleted-test")))
+	require.Equal(t, []Gate{Tests}, failed(report))
 
 	// A secret, also with a comment that asks to ignore it. It is made here, so it
 	// is nowhere in tada.

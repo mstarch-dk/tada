@@ -4,4 +4,10 @@ kind: gate
 name: tests
 description: Every test of main reports a result, and none is worse than on main. New tests pass.
 check: tests
+pass: >-
+  result.comparisons.all(c,
+  size(c.failed) == 0
+  && size(c.missing) == 0
+  && size(c.skipped) == 0
+  && c.unexplained == "")
 inputs: {diff: required}

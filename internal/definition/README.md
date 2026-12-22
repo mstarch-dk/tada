@@ -20,6 +20,7 @@ agents/implementer.yaml:12: trifecta-2: the role implementer may have no tool fo
 | `schema` | The form that the JSON Schema of its kind describes |
 | `name` | The name of the file, an ending that is read, and steps with different ids |
 | `reference` | Agents, gates, prompts, models, checks, tools and artifacts that exist. A prompt uses only inputs of its agent |
+| `pass` | A rule in CEL that is true or false and reads only what the result of its check has: [results.go](../gates/rule/results.go) |
 | `role` | At most the right on the repository that the [threat model](../../docs/threat-model.md#lethal-trifecta-per-agent-role) gives the role |
 | `flow` | Inputs that an earlier step makes, a loop with a gate, questions that somebody answers, and an approval after the gates |
 | `independence` | Models of different families where a role needs them, also as fallback |
@@ -29,7 +30,8 @@ When a file has an error in its form, what refers to it is not judged. So a seco
 
 ## Add something
 
-- **A model, check, tool or role:** also in [catalog.go](catalog.go). For a tool, say honestly what it reads and whether its arguments leave the organisation.
+- **A model, tool or role:** also in [catalog.go](catalog.go). For a tool, say honestly what it reads and whether its arguments leave the organisation.
+- **A check:** see [internal/gates](../gates/README.md#add-a-gate).
 - **A field:** in the schema, in [definition.go](definition.go), and in `testdata/good`, which uses the whole language.
 - **A rule:** with a broken definition in `TestBroken`.
 

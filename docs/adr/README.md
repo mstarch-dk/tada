@@ -38,6 +38,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Proposed |
 | [0032](0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md) | A new workflow runs pipelines, and its history keeps the definition | Proposed |
 | [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Proposed |
+| [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
