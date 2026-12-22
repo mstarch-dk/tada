@@ -1,0 +1,29 @@
+# make reads this file before the Makefile. It sends the checks through
+# dev/checktimes, which runs them with the Makefile and records how long they
+# took, for `make check-times`. Everything else goes straight to the Makefile.
+# A check that another one starts comes through here again, so it has a record
+# of its own. CI records nothing.
+
+TIMED := check e2e-full \
+	test generate-check lint helm-lint supply-chain-due secrets diagrams-check \
+	web-test gateway-test auth-test runcontrol-test migrations-test audit-test recorded-data-test overview-test \
+	artifacts-test fixtures-check dev-e2e kind-e2e staging-test promotion-test protection-test mirror-test scan \
+	credentials-test sandbox-test kind-sandbox-test kind-gvisor-test agentrun-test bugfix-test gates-test \
+	pilot-test environment-test baseline-test scan-test kind-test kind-policies release-check
+
+MEASURED := $(if $(CI),,$(filter $(TIMED),$(MAKECMDGOALS)))
+
+ifeq ($(MEASURED),)
+include Makefile
+else
+GO ?= go
+
+.NOTPARALLEL:
+.PHONY: $(MAKECMDGOALS)
+
+$(MEASURED):
+	@$(GO) run ./dev/checktimes run $@
+
+$(filter-out $(MEASURED),$(MAKECMDGOALS)):
+	@$(MAKE) --no-print-directory -f Makefile $@
+endif

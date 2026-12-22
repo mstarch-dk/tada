@@ -23,7 +23,10 @@ mkdir -p "$dir"
 exec {lock}>>"$dir/$stack.lock"
 if ! flock --nonblock "$lock"; then
   echo "Waiting for the $stack stack, in use by $(<"$dir/$stack.lock")" >&2
-  flock --timeout 1800 "$lock" || { echo "$0: the $stack stack is still in use after 30 minutes" >&2; exit 1; }
+  since=$SECONDS got=yes
+  flock --timeout 1800 "$lock" || got=no
+  echo "Waited $((SECONDS - since)) s for the $stack stack" >&2 # dev/checktimes reads this
+  [[ $got == yes ]] || { echo "$0: the $stack stack is still in use after 30 minutes" >&2; exit 1; }
 fi
 echo "$PWD since $(date +%T)" >"$dir/$stack.lock"
 # The command does not inherit the lock, so a process it leaves behind does not keep it.
