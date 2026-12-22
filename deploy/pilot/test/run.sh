@@ -98,7 +98,7 @@ ssh-keygen -q -t ed25519 -N '' -f "$work/key"
 docker run --detach --name "$name-outside" --network "$name-internet" --ip "$internet.50" \
   --volume "$pilot/test/outside.py:/outside.py:ro" "$PYTHON_IMAGE" python /outside.py >/dev/null
 docker run --detach --name "$name-storage" --network "$name-internet" --ip "$internet.60" \
-  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/minio)" server --address :443 /data >/dev/null
+  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/silo)" server --address :443 /data >/dev/null
 server platform "$platform_public"
 server sandbox "$internet.11"
 
