@@ -73,7 +73,7 @@ Update the diagram **in the same change** as the thing it shows:
 | A service, a data store, or a call between them | [services.md](services.md) |
 | A pipeline step, a gate, a human decision or a work item state | [pipeline.md](pipeline.md) |
 | The executor, sandbox, gateways or run tokens | [agent-run.md](agent-run.md) |
-| Promotion, synchronisation, the merge queue, or who may write to a branch | [promotion.md](promotion.md) |
+| Promotion, synchronisation, the merge queue, who may write to a branch, or how definitions get to tada | [promotion.md](promotion.md) |
 | A server, a network rule or an environment | [deployment.md](deployment.md) |
 | A service, technology, connection, guard, credential, built image or environment | Also the posters in [overview.md](overview.md#changing-a-poster) |
 | A database table | Run `make generate`, which writes [schema.md](schema.md) from the migrations |
@@ -106,6 +106,6 @@ Three checks help:
 | Diagram | When |
 | --- | --- |
 | Temporal workflows: parents, children and signals | The first real pipeline workflow is built (phase 1) |
-| Gates and risk tiers; how definitions are synchronised and signed | Phase 2 starts |
+| Gates and risk tiers | Phase 2 starts |
 | Telemetry | Services send telemetry from a deployed environment |
 | Evaluation and improvement | Phase 4 or 5 starts |

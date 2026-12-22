@@ -72,8 +72,8 @@ func TestVerify(t *testing.T) {
 		"another name":    {tag(mine, "release", HashLine(sum)), "not a tag v<number>"},
 		"no hash":         {tag(mine, "v4", "x"), "definitions-sha256"},
 		"two hashes":      {tag(mine, "v5", HashLine(sum)+"\n"+HashLine(sum)), "definitions-sha256"},
-		"changed hash":    {strings.Replace(good, sum, strings.Repeat("b", 64), 1), "the text was changed"},
-		"changed number":  {strings.Replace(good, "tag v1", "tag v2", 1), "the text was changed"},
+		"changed hash":    {strings.Replace(good, sum, strings.Repeat("b", 64), 1), "does not fit the text"},
+		"changed number":  {strings.Replace(good, "tag v1", "tag v2", 1), "does not fit the text"},
 		"text after":      {good + "x", "not complete"},
 		"half":            {good[:len(good)-60], "not complete"},
 		"other signature": {good[:strings.Index(good, signatureStart)] + signatureStart + "\nAAAA\n-----END SSH SIGNATURE-----", "not a signature of SSH"},
@@ -130,7 +130,7 @@ func TestSecurityKey(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 7, found.Version)
 	_, err = signers.verify(tag(0))
-	require.ErrorContains(t, err, "nobody touched")
+	require.ErrorContains(t, err, "user presence")
 }
 
 func TestParseSigners(t *testing.T) {

@@ -24,7 +24,6 @@ type mainRule struct {
 	ApproverTeams  []string `json:"approvals_whitelist_teams"`
 	BlockRejected  bool     `json:"block_on_rejected_reviews"`
 	DismissStale   bool     `json:"dismiss_stale_approvals"`
-	SignedCommits  bool     `json:"require_signed_commits"`
 	IgnoreOutdated bool     `json:"ignore_stale_approvals"`
 }
 
@@ -76,9 +75,6 @@ func (f Forgejo) checkDefinitions(ctx context.Context, repository string) ([]Dif
 				differs("main does not need an approval of the last state")
 			}
 			only("can approve", r.Approvers, r.ApproverTeams)
-			if !r.SignedCommits {
-				differs("main accepts commits without a signature")
-			}
 			if r.NeverProtected != "" {
 				differs("the rule main has files that everybody may push")
 			}
@@ -130,7 +126,9 @@ func (f Forgejo) applyDefinitions(ctx context.Context, repository string) error 
 			"enable_merge_whitelist": true, "merge_whitelist_usernames": owner, "merge_whitelist_teams": nobody,
 			"required_approvals": 1, "enable_approvals_whitelist": true, "approvals_whitelist_username": owner, "approvals_whitelist_teams": nobody,
 			"block_on_rejected_reviews": true, "dismiss_stale_approvals": true, "ignore_stale_approvals": false,
-			"require_signed_commits": true, "unprotected_file_patterns": "",
+			// Not a signature of each commit: Forgejo then merges only with a key of its
+			// own, and the owner signs each version (ADR-0036).
+			"require_signed_commits": false, "unprotected_file_patterns": "",
 		},
 	} {
 		if err := f.setBranchRule(ctx, repository, rule); err != nil {

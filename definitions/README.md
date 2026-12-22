@@ -1,6 +1,6 @@
 # definitions/
 
-What tada (Think, Architect, Develop, Assure) may do, and how it is judged. These files will seed the `platform-config` repository.
+What tada (Think, Architect, Develop, Assure) may do, and how it is judged. The first four directories below are also in the repository `platform-config`, which the local seed makes from them. There, a change counts only when the owner has signed it ([runbook](../docs/runbooks/platform-config.md)). Runs still use the files here.
 
 `agents/`, `pipelines/`, `gates/` and `prompts/` are definitions in the language of [ADR-0030](../docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md), and `schemas/` describes each field. [internal/definition](../internal/definition/README.md) checks them in `make test`. The first pipeline is the bug-fix flow of phase 1. Nothing runs it yet: the flow is still fixed code in [internal/bugfix](../internal/bugfix/README.md).
 

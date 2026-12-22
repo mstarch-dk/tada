@@ -45,6 +45,8 @@ Find out first who changed the rule and why: on GitHub in **Settings â†’ Rules â
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform 'cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && docker compose run --rm --no-deps --no-TTY --env FORGEJO_TOKEN=$(sed -n "s/^FORGEJO_RUN_ADMIN_TOKEN=//p" /run/tada/env/orchestrator-worker.env) protection protection apply-forgejo <owner>/<name>'
 ```
 
+For `platform-config`, add `--env FORGEJO_OWNER=<your user>`: only this user may approve and merge definitions.
+
 A rule that should not be there stays after `apply-forgejo`, because only a person can say why it is there. Remove it in Forgejo. Then check again. The alert ends with the next check that finds no difference.
 
 A repository on Forgejo that nobody needs, such as one made for a test, can be deleted instead.

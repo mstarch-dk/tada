@@ -19,7 +19,8 @@
       }
     ],
     "orgs": [
-      "acme"
+      "acme",
+      "tada"
     ],
     "teams": [
       {
@@ -161,6 +162,51 @@
             "whitelist_usernames": [
               "tada-admin",
               "tada-bot"
+            ]
+          }
+        ]
+      },
+      {
+        "full_name": "tada/platform-config",
+        "private": true,
+        "default_branch": "main",
+        "protection": [
+          {
+            "rule_name": "main",
+            "enable_push": false,
+            "push_whitelist_usernames": [],
+            "merge_whitelist_usernames": [
+              "tada-admin"
+            ],
+            "required_approvals": 1,
+            "approvals_whitelist_username": [
+              "tada-admin"
+            ],
+            "block_on_rejected_reviews": true,
+            "dismiss_stale_approvals": true,
+            "apply_to_admins": false
+          },
+          {
+            "rule_name": "**",
+            "enable_push": true,
+            "push_whitelist_usernames": [
+              "tada-admin"
+            ],
+            "merge_whitelist_usernames": [
+              "tada-admin"
+            ],
+            "required_approvals": 0,
+            "approvals_whitelist_username": [],
+            "block_on_rejected_reviews": false,
+            "dismiss_stale_approvals": false,
+            "apply_to_admins": false
+          }
+        ],
+        "tag_protection": [
+          {
+            "name_pattern": "*",
+            "whitelist_usernames": [
+              "tada-admin"
             ]
           }
         ]

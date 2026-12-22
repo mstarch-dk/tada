@@ -40,9 +40,47 @@ Decided in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The 
 | --- | --- | --- |
 | Scratch branch of a run | Only the agent of that run | The push is refused by Forgejo |
 | `staging/main` and all others | Only tada's services | Come only from GitHub's `main`, when a person changed them |
+| `platform-config`, on Forgejo | Only the owner, and `main` only by a pull request | The whole repository; tada's services only read it |
 | GitHub, `main` | Nobody directly; a pull request with approval | The owner must approve |
 
 Forgejo refuses a force push to any of these branches, administrators included. That is why a reset is a new commit.
+
+## How a definition gets to tada
+
+Decided in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md). It is built and runs in the local stack only.
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  proposal["Pull request"]
+  owner["Owner"]
+  subgraph config["forgejo: platform-config"]
+    main["main"]
+    tag["Tag v7<br/>signed"]
+  end
+  worker["orchestrator-worker"]
+  db[("postgres<br/>version 7")]
+  run["Manifest<br/>of a run"]
+
+  proposal -->|"1 approve, merge"| main
+  owner -->|"2 sign"| tag
+  main --- tag
+  tag -->|"3 check, copy"| worker
+  worker -->|"add only"| db
+  db -->|"4 check, name"| run
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  class owner person
+  class worker service
+  class proposal,main,tag,db,run store
+```
+
+- **A merge alone changes nothing.** Only the signature of the owner makes a version, and no service has the key.
+- **The signature is checked twice:** before a version is stored, and each time it is read. A version that does not fit its signature stops the runs.
+- **Nobody can change or delete a version.** The highest number is the current one.
+- **Runs still use the definitions in the binary of tada.** The manifest names the hash of each, and the newest version with the same text.
 
 ## How staging is reset
 

@@ -9,6 +9,7 @@ For tada (Think, Architect, Develop, Assure): the git hosts stop an agent that c
 | Protect a repository on Forgejo | `FORGEJO_URL=... FORGEJO_TOKEN=... go run ./cmd/protection apply-forgejo <owner>/<name>` |
 | Set the rules of a product on GitHub. **Only the owner does this** | `GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github <product>` |
 | Print `.github/CODEOWNERS` for a product | `go run ./cmd/protection codeowners <product>` |
+| Protect `platform-config` | The same, with `FORGEJO_OWNER=<user>`: the person who approves and merges definitions |
 | Add a product | A file in [definitions/products](../../definitions/products/) |
 
 ## The rules on GitHub
@@ -20,6 +21,10 @@ GitHub applies every ruleset. The owner can complete a pull request against all 
 | `main` | A pull request, the checks, no force push, no deletion | The owner, for pull requests: a check can fail because GitHub has no machine to run it |
 | `tada: only people change main` | Nobody updates `main`. This stops a merge by tada's app, also after an approval ([ADR-0025](../../docs/adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)) | The owner, for pull requests |
 | `tada: pull requests` | One approval, by a code owner and after the last push; signed commits; an up-to-date branch | The owner, for pull requests, because nobody can approve their own |
+
+## The rules on platform-config
+
+A repository with this name holds the definitions, and gets other rules on Forgejo ([ADR-0036](../../docs/adr/0036-the-owner-signs-each-version-of-the-definitions.md)): nobody pushes to `main`, only the owner approves, merges, and makes branches and tags, and `tada-bot` can only read. The check needs `FORGEJO_OWNER` as soon as there is such a repository; without it, that is a difference.
 
 ## What the check cannot see
 

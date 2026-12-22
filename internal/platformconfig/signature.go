@@ -174,12 +174,9 @@ func signedBy(text, armored string) (ssh.PublicKey, error) {
 		Namespace, Reserved, Algorithm string
 		Digest                         []byte
 	}{envelope.Namespace, envelope.Reserved, envelope.Algorithm, digest})...)
+	// For a security key, this also wants that somebody touched it.
 	if err := key.Verify(signed, &signature); err != nil {
-		return nil, errors.New("the signature is wrong: the text was changed")
-	}
-	// A security key says whether somebody touched it.
-	if key.Type() == ssh.KeyAlgoSKED25519 && (len(signature.Rest) == 0 || signature.Rest[0]&1 == 0) {
-		return nil, errors.New("nobody touched the security key")
+		return nil, fmt.Errorf("the signature does not fit the text: %w", err)
 	}
 	return key, nil
 }

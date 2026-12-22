@@ -71,6 +71,10 @@ ruff.toml @mstarch-dk
 /internal/environment @mstarch-dk
 /internal/gates @mstarch-dk
 /internal/definition @mstarch-dk
+/internal/platformconfig @mstarch-dk
+/internal/protection @mstarch-dk
+/cmd/orchestrator-worker/definitions.go @mstarch-dk
+/cmd/tada/definitions.go @mstarch-dk
 /backlog @mstarch-dk
 /plans @mstarch-dk
 /docs/adr @mstarch-dk

@@ -37,7 +37,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0030](0030-a-small-definition-language-of-four-kinds-and-seven-steps.md) | A small definition language of four kinds and seven steps | Proposed |
 | [0031](0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) | Eval cases live in a private repository that tada cannot read | Proposed |
 | [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Proposed |
-| [0036](0036-the-owner-signs-each-version-of-the-definitions.md) | The owner signs each version of the definitions | Proposed |
+| [0036](0036-the-owner-signs-each-version-of-the-definitions.md) | The owner signs each version of the definitions | Accepted |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

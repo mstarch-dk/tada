@@ -61,7 +61,7 @@ Only a person changes the list. Removing a line needs the reason in the pull req
 1. **One rule for all branches (`**`) and tags:** only `tada-bot` and administrators push, and only `tada-bot` merges.
 2. **One rule per run, with the exact name of its branch,** which wins over `**`: only the agent pushes, and protected files are refused. tada makes the branch first and the rule second, because of property 2.
 3. **`diff.renames = false`** in every Forgejo that tada uses.
-4. `platform-config`: nobody pushes to `main`; a person other than the author of the proposal approves; signed commits are required.
+4. `platform-config`: nobody pushes to `main`; a person other than the author of the proposal approves; signed commits are required. *Note 2026-12-22, TASK-21.4: the owner dropped the signed commits, because Forgejo then merges only with a key of its own. The owner signs each version instead ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)). tada's services only read the repository.*
 
 *Note 2026-12-21: the user of a run ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)) can open a pull request in Forgejo, but not merge it. `make credentials-test` shows both. Nothing in tada reads such a pull request.*
 

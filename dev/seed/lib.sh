@@ -222,7 +222,7 @@ protect_definitions() {
   set_rule "$DEFINITIONS" "$(jq -n --arg admin "$ADMIN" '{
     rule_name: "main", enable_push: false, enable_merge_whitelist: true, merge_whitelist_usernames: [$admin],
     required_approvals: 1, enable_approvals_whitelist: true, approvals_whitelist_username: [$admin],
-    block_on_rejected_reviews: true, dismiss_stale_approvals: true, require_signed_commits: true}')"
+    block_on_rejected_reviews: true, dismiss_stale_approvals: true}')"
   api GET "/repos/$ORG/$DEFINITIONS/tag_protections"
   if [[ $(jq length <<<"$BODY") == 0 ]]; then
     api POST "/repos/$ORG/$DEFINITIONS/tag_protections" "$(jq -n --arg admin "$ADMIN" '{name_pattern: "*", whitelist_usernames: [$admin]}')"

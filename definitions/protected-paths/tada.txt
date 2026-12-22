@@ -27,6 +27,12 @@
 /internal/gates
 /internal/definition
 
+# Who may release definitions, and what checks the signature
+/internal/platformconfig
+/internal/protection
+/cmd/orchestrator-worker/definitions.go
+/cmd/tada/definitions.go
+
 # Decisions, threats and acceptance criteria
 /backlog
 /plans
