@@ -109,7 +109,7 @@ var checks = []check{
 		paths: []string{
 			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
-			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "dev/evals/", "evals/", "dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
+			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "internal/review/", "dev/evals/", "evals/", "definitions/agents/reviewer.yaml", "definitions/prompts/reviewer.yaml", "dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},
 		broad: []string{
 			"Makefile", "go.mod", "go.sum", "db/migrations/",

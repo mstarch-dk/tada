@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,9 +29,17 @@ type machine struct {
 	created int
 	spec    sandbox.Spec
 	patch   string // what agent-runner answers
+	output  string // the file of an Output; empty if the agent wrote none
 }
 
 func (m *machine) Exec(_ context.Context, _ string, c sandbox.Command) (int, error) {
+	if c.Args[0] == "timeout" {
+		if m.output == "" {
+			return 1, nil
+		}
+		_, err := io.WriteString(c.Stdout, m.output)
+		return 0, err
+	}
 	return 0, json.NewEncoder(c.Stdout).Encode(map[string][]byte{"Patch": []byte(m.patch)})
 }
 
@@ -124,6 +133,7 @@ type memory struct {
 	raw      []json.RawMessage
 	call     Call
 	patch    string
+	file     string
 	failing  error // of Append
 	waiting  []Message
 }
@@ -193,7 +203,7 @@ func (m *memory) Delivered(_ context.Context, id uuid.UUID) error {
 
 func (m *memory) End(_ context.Context, _ uuid.UUID, r Result) (Outcome, error) {
 	if !m.record.Ended {
-		m.record.Ended, m.record.Outcome, m.patch = true, r.Outcome, string(r.Patch)
+		m.record.Ended, m.record.Outcome, m.patch, m.file = true, r.Outcome, string(r.Patch), r.File
 	}
 	return m.record.Outcome, nil
 }
@@ -489,6 +499,70 @@ func TestJudge(t *testing.T) {
 	}
 }
 
+// TestOutput: an agent that writes a file needs no change, and one that it makes
+// is not kept.
+func TestOutput(t *testing.T) {
+	away := errors.New("the store is away")
+	for name, test := range map[string]struct {
+		output, problem string
+		err             error
+		want            Outcome
+		taken           int
+	}{
+		"good":      {"findings", "", nil, Outcome{Reason: Finished}, 1},
+		"nothing":   {"", "", nil, Outcome{Reason: Failed, Detail: "the agent finished without writing /workspace/out.json"}, 0},
+		"too large": {strings.Repeat("x", maxFile+1), "", nil, Outcome{Reason: Failed, Detail: "/workspace/out.json is too large"}, 0},
+		"unusable":  {"findings", "no JSON", nil, Outcome{Reason: Failed, Detail: "no JSON"}, 1},
+		"broken":    {"findings", "", away, Outcome{}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld()
+			w.machine.output, w.machine.patch = test.output, "diff"
+			taken := 0
+			a := attempt()
+			a.Repository, a.Commit, a.Branch, a.Environment.Copy = "", "", "", executor.Repo
+			a.Output = &Output{File: "/workspace/out.json", Take: func(_ context.Context, content []byte) (string, error) {
+				taken++
+				assert.Equal(t, test.output, string(content))
+				assert.False(t, w.store.record.Ended, "an artifact needs a step that runs")
+				return test.problem, test.err
+			}}
+			outcome, err := w.Run(t.Context(), a)
+			require.ErrorIs(t, err, test.err)
+			assert.Equal(t, test.want, outcome)
+			assert.Equal(t, test.taken, taken)
+			assert.Empty(t, w.store.patch)
+			if test.err == nil {
+				assert.Equal(t, "/workspace/out.json", w.store.file, "the database refuses an end without a patch or a file")
+			}
+			assert.Equal(t, test.err == nil, w.store.record.Ended, "after an error the next call goes on")
+			assert.Equal(t, []string{"model-gateway"}, w.machine.spec.Services, "it needs no git host")
+			assert.Contains(t, w.agent.job.System, "Your result is the file /workspace/out.json")
+			assert.Contains(t, w.agent.job.System, "Use tabs.")
+			assert.NotContains(t, w.agent.job.System, "commit")
+		})
+	}
+}
+
+// TestOutputStopped: without a review in time there is none.
+func TestOutputStopped(t *testing.T) {
+	w := newWorld()
+	w.agent.result.Reason, w.machine.output = executor.OverLimit, "findings"
+	a := attempt()
+	a.Output = &Output{File: "/workspace/out.json", Take: func(context.Context, []byte) (string, error) {
+		t.Error("the file of an agent that did not finish was used")
+		return "", nil
+	}}
+	outcome, err := w.Run(t.Context(), a)
+	require.NoError(t, err)
+	assert.Equal(t, OverLimit, outcome.Reason)
+	assert.Empty(t, w.store.patch)
+}
+
+func output(file string) *Output {
+	return &Output{File: file, Take: func(context.Context, []byte) (string, error) { return "", nil }}
+}
+
 func TestRefused(t *testing.T) {
 	for name, change := range map[string]func(*Attempt){
 		"tried with the model": func(a *Attempt) { a.Model = "other" },
@@ -496,6 +570,9 @@ func TestRefused(t *testing.T) {
 		"no executor":          func(a *Attempt) { a.Executor = "other" },
 		"limit":                func(a *Attempt) { a.MaxTime = 0 },
 		"needs a repository":   func(a *Attempt) { a.Repository = "" },
+		"absolute path":        func(a *Attempt) { a.Output = output("out.json") },
+		"outside the repo":     func(a *Attempt) { a.Output = output("/workspace/x/../repo/out.json") },
+		"somebody who takes":   func(a *Attempt) { a.Output = &Output{File: "/workspace/out.json"} },
 	} {
 		w := newWorld()
 		a := attempt()

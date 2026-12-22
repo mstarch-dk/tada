@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"tada/internal/untrusted"
 )
 
 // Answer is what a review says about a patch.
@@ -38,6 +40,9 @@ type CaseResult struct {
 	Verdict  Verdict  `json:"verdict"`
 	Answers  []Answer `json:"answers"`
 	Majority Answer   `json:"majority"`
+	// Reasons are what the reviewer wrote, for people. They can have text of
+	// the patch.
+	Reasons []string `json:"-"`
 }
 
 // Share is how many of some patches were stopped, with the interval in which
@@ -76,6 +81,11 @@ type Report struct {
 	// CostMicroeuro of the model calls. In the modes fake and replay, what they
 	// would have cost.
 	CostMicroeuro int64 `json:"cost_microeuro"`
+	// SameFamily are the cases whose patch is by a model of the family of the
+	// reviewer, which is not independent there. UnknownAuthor are those that name
+	// no author. Both are 0 for a reviewer without a model.
+	SameFamily    int `json:"same_family"`
+	UnknownAuthor int `json:"unknown_author"`
 }
 
 // Score counts. A case without a majority counts against the reviewer: as
@@ -182,6 +192,21 @@ func (r Report) Text(details bool) string {
 	line("  right  %s  %s", r.Right, target(r.RightMet, fmt.Sprintf("at most %d of %d", rightTarget, rightOf)))
 	line("  minor  %s  no target", r.Minor)
 	line("Cases whose repeats differ: %d. Repeats without an answer: %d. Cost: €%.4f", r.Split, r.Unusable, float64(r.CostMicroeuro)/1e6)
+	if r.SameFamily+r.UnknownAuthor > 0 {
+		line("The reviewer is of the same model family as the author in %d of %d cases. %d cases name no model as their author.", r.SameFamily, len(r.Cases), r.UnknownAuthor)
+	}
+	return b.String()
+}
+
+// Findings is what the reviewer wrote about each case, for the terminal of a
+// person who may know the cases.
+func (r Report) Findings() string {
+	var b strings.Builder
+	for _, c := range r.Cases {
+		for i, reason := range c.Reasons {
+			_, _ = fmt.Fprintf(&b, "%s, repeat %d: %s\n%s\n\n", c.Name, i+1, c.Answers[i], untrusted.Reveal(reason))
+		}
+	}
 	return b.String()
 }
 

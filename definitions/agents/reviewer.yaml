@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../schemas/agent.schema.json
+language: 1
+kind: agent
+name: reviewer
+description: Looks for faults that the tests do not find, in a change that another model wrote.
+role: reviewer
+executor: openhands
+# Another family than the implementer. Mistral wrote nearly all patches so far.
+model: {primary: claude-sonnet-5-5}
+prompt: reviewer
+inputs:
+  work-item: required
+  gate-results: required
+  diff: required
+outputs: [review-findings]
+repository: read
+tools: []
+sandbox:
+  profile: repository
+  egress: {packages: false, addresses: []}
+budget: {cost_eur: 0.8, model_calls: 60, minutes: 40, quiet_minutes: 20}
+independence: {other_model_family_than: [implementer]}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}

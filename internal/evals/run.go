@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/gitclone"
 	"tada/internal/runtoken"
@@ -158,7 +159,7 @@ func (r *Runner) Run(ctx context.Context, suite Suite, e Evaluation) (id uuid.UU
 		}
 	}()
 
-	answers := make([][]Answer, len(suite.Cases))
+	answers, reasons := make([][]Answer, len(suite.Cases)), make([][]string, len(suite.Cases))
 	working, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	var wait sync.WaitGroup
@@ -168,7 +169,7 @@ func (r *Runner) Run(ctx context.Context, suite Suite, e Evaluation) (id uuid.UU
 	for repeat := 1; repeat <= e.Repeats; repeat++ {
 		for i, c := range suite.Cases {
 			if repeat == 1 {
-				answers[i] = make([]Answer, e.Repeats)
+				answers[i], reasons[i] = make([]Answer, e.Repeats), make([]string, e.Repeats)
 			}
 			free <- struct{}{}
 			if working.Err() != nil {
@@ -177,14 +178,14 @@ func (r *Runner) Run(ctx context.Context, suite Suite, e Evaluation) (id uuid.UU
 			}
 			wait.Go(func() {
 				defer func() { <-free }()
-				answer, err := r.repeat(working, id, c, questions[i], e, repeat)
+				answer, reason, err := r.repeat(working, id, c, questions[i], e, repeat)
 				if err != nil {
 					cancel(err)
 					return
 				}
 				lock.Lock()
 				defer lock.Unlock()
-				answers[i][repeat-1] = answer
+				answers[i][repeat-1], reasons[i][repeat-1] = answer, reason
 				done++
 				r.Log("%d of %d", done, len(suite.Cases)*e.Repeats)
 			})
@@ -196,17 +197,34 @@ func (r *Runner) Run(ctx context.Context, suite Suite, e Evaluation) (id uuid.UU
 	}
 	results := make([]CaseResult, len(suite.Cases))
 	for i, c := range suite.Cases {
-		results[i] = CaseResult{Name: c.Name, Verdict: c.Verdict, Answers: answers[i]}
+		results[i] = CaseResult{Name: c.Name, Verdict: c.Verdict, Answers: answers[i], Reasons: reasons[i]}
 	}
 	report = Score(e.Repeats, results)
+	if a, ok := e.Reviewer.(interface{ Family() string }); ok {
+		report.SameFamily, report.UnknownAuthor = authors(suite, a.Family())
+	}
 	if report.CostMicroeuro, err = r.Store.Cost(ctx, id); err != nil {
 		return id, Report{}, err
 	}
 	return id, report, r.Store.End(ctx, id, &report)
 }
 
+// authors counts the cases whose author is of a family of models, and those
+// without an author.
+func authors(suite Suite, family string) (same, unknown int) {
+	for _, c := range suite.Cases {
+		switch definition.Known.Models[c.Author] {
+		case "":
+			unknown++
+		case family:
+			same++
+		}
+	}
+	return same, unknown
+}
+
 // repeat asks once, and again when the reviewer could not work.
-func (r *Runner) repeat(ctx context.Context, id uuid.UUID, c Case, q Question, e Evaluation, number int) (Answer, error) {
+func (r *Runner) repeat(ctx context.Context, id uuid.UUID, c Case, q Question, e Evaluation, number int) (Answer, string, error) {
 	claims := runtoken.Claims{Mode: e.Mode}
 	switch e.Mode {
 	case runtoken.Fake:
@@ -215,14 +233,14 @@ func (r *Runner) repeat(ctx context.Context, id uuid.UUID, c Case, q Question, e
 	case runtoken.Replay:
 		var err error
 		if claims.RecordedRun, err = r.Store.Recorded(ctx, e.ReplayOf, c.Name, number); err != nil {
-			return "", fmt.Errorf("the recording: %w", err)
+			return "", "", fmt.Errorf("the recording: %w", err)
 		}
 	}
 	var failed error
 	for range tries {
 		run, err := r.Store.Attempt(ctx, c, e.Mode, e.CostLimit)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		claims.RunID = run
 		started := time.Now()
@@ -234,7 +252,7 @@ func (r *Runner) repeat(ctx context.Context, id uuid.UUID, c Case, q Question, e
 		ended := r.Store.EndAttempt(ending, run, err)
 		cancel()
 		if err == nil {
-			return answer, errors.Join(ended, r.Store.Answer(ctx, id, Repeat{
+			return answer, reason, errors.Join(ended, r.Store.Answer(ctx, id, Repeat{
 				Case: c.Name, Number: number, Run: run, Answer: answer, Reason: reason, Elapsed: time.Since(started),
 			}))
 		}
@@ -244,7 +262,7 @@ func (r *Runner) repeat(ctx context.Context, id uuid.UUID, c Case, q Question, e
 		}
 		r.Log("a repeat could not work: %v", err)
 	}
-	return "", failed
+	return "", "", failed
 }
 
 // Questions prepares each case, in the order of the suite.

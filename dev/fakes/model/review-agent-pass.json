@@ -1,0 +1,5 @@
+[
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "git apply /workspace/change.patch && git diff --stat && /workspace/run go vet ./..."}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "cat > /workspace/review-findings.json <<'END'\n{\"summary\": \"The change does what the task asks.\", \"findings\": [{\"severity\": \"low\", \"blocks\": false, \"title\": \"A name could be clearer\", \"explanation\": \"This text is from a script and not from a model.\"}], \"not_checked\": [\"Very large files\"]}\nEND"}}],
+  "I found nothing that blocks."
+]

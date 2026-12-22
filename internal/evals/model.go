@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/gitclone"
 	"tada/internal/runtoken"
@@ -71,6 +72,9 @@ func (m *ModelReview) SHA256() string {
 
 // UsesModel implements Reviewer.
 func (m *ModelReview) UsesModel() bool { return true }
+
+// Family is that of the model.
+func (m *ModelReview) Family() string { return definition.Known.Models[m.Model] }
 
 // Review implements Reviewer. The request leaves from a sandbox, which reaches
 // nothing but model-gateway.

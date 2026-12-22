@@ -40,6 +40,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0033](0033-a-step-gets-its-inputs-when-it-begins.md) | A step gets its inputs when it begins, and can read nothing else | Proposed |
 | [0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md) | A gate is a check in code and a pass rule in CEL | Proposed |
 | [0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) | `api` serves the pages and keeps the session in a cookie | Proposed |
+| [0037](0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md) | The independent reviewer is an agent on the code before the change | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

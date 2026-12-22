@@ -113,6 +113,20 @@ func TestFilledDatabase(t *testing.T) {
 	}
 }
 
+// TestFileInsteadOfPatch: a reviewer that finished does not stop 00019 from
+// going down and up again.
+func TestFileInsteadOfPatch(t *testing.T) {
+	conn := reset(t)
+	goose(t, "up-to", "19")
+	exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, output_file = '/workspace/out.json'")
+	goose(t, "down-to", "18")
+	goose(t, "up-to", "19")
+	var reason string
+	if err := conn.QueryRow(t.Context(), "SELECT reason FROM agent_runs").Scan(&reason); err != nil || reason != "failed" {
+		t.Errorf("the reason is %q, %v; want failed", reason, err)
+	}
+}
+
 // TestRefused checks the rules that the database enforces by itself.
 func TestRefused(t *testing.T) {
 	conn := reset(t)
@@ -161,7 +175,7 @@ func TestRefused(t *testing.T) {
 			"INSERT INTO events (type, service, data) VALUES ('x', 'api', jsonb_build_object('log', repeat('x', 20000)))"},
 		{"a session with its token in clear text", "sessions_token_sha256_check",
 			"UPDATE sessions SET token_sha256 = 'token'"},
-		{"an agent that finished without a patch", "finished_has_patch",
+		{"an agent that finished without a patch", "finished_has_result",
 			"UPDATE agent_runs SET patch_artifact_id = NULL"},
 		{"two plans of one step", "one_of_each_kind",
 			"INSERT INTO artifacts (step_id, type, object_key, sha256, size_bytes) SELECT id(1), 'plan', 'p/' || n, repeat('a', 64), 1 FROM generate_series(1, 2) n"},

@@ -1,0 +1,4 @@
+[
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "echo 'It looks good to me.' > /workspace/review-findings.json"}}],
+  "I wrote my opinion."
+]

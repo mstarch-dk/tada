@@ -30,6 +30,8 @@ type AgentRun struct {
 	PatchArtifactID      pgtype.UUID
 	EndedAt              pgtype.Timestamptz
 	ProgressAt           pgtype.Timestamptz
+	// The file that the agent had to write instead of a change. Its content is an artifact of the step
+	OutputFile pgtype.Text
 }
 
 // A person's decision about one tree of a run
