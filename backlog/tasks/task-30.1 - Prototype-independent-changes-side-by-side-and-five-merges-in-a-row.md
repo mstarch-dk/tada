@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-22T22:12:53Z'
+updated_date: '2026-12-22T22:42:08Z'
 field_updated_at:
   status: '2026-12-22T22:12:53.911Z'
   assignee: '2026-12-22T21:43:47.152Z'
-  content: '2026-12-22T22:12:53.911Z'
+  content: '2026-12-22T22:42:08.066Z'
 labels:
   - git-layer
   - promotion
@@ -31,6 +31,9 @@ modified_files:
   - GNUmakefile
   - .golangci.yml
   - dev/README.md
+  - dev/sidebyside/plumbing_test.go
+  - internal/gates/overhead_test.go
+  - internal/gates/README.md
 parent_task_id: TASK-30
 priority: high
 type: spike
@@ -91,14 +94,18 @@ TASK-30.4: manual keeps the approval in tada; it belongs to the tree of the chan
 Before 30.2: measure how long CI on market-radar takes. With 4 min nobody waits, with 15 min it is 44 min. If it hurts, CI in advance on the foreseen trees saves it, for the price that GitHub trusts a check of tada.
 
 Also for TASK-30.2: the gates compare with a record of main (baselines by environment and tree, internal/gates/store.go), about 8 minutes for each new state. A foreseen main needs one too, unless the tests of the step before serve as it.
+
+Correction after a question of the owner, 2026-12-22: the first numbers (16 min instead of 1 h 36 min, and 4 or 15 min of CI) used the test times of market-radar. They are only an example now. Measured costs of tada itself, for any project: up to 60 s until it notices a merge, about 1 s to read, calculate and push the update, and 8 s (runc) or 12 s (gVisor) in each round of gates besides the commands of the project. Wait for each merge after the first: look + tada + gates + CI when branches are updated afterwards, look + CI with the prepared row. For TASK-30.2: a shorter look while pull requests are open removes nearly all of the wait that tada causes. Evidence: TestPlumbing, TestFormula, TestOverhead.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A prototype in dev/sidebyside, apart from the promotion in use, has five independent changes open at once on the stand-in for GitHub and merges them in a row in six ways and four cases. Recommended: a prepared row. tada tests at night what main will be after each merge, and afterwards brings only the next pull request up to date: 16 min of wait instead of 1 h 36 min, 4 gates at night instead of 10 in the morning, 4 CI runs instead of 7 (waits simulated, CI of 8 min assumed).
+A prototype in dev/sidebyside, apart from the promotion in use, has five independent changes open at once on the stand-in for GitHub and merges them in a row in six ways and four cases. Recommended: a prepared row. tada tests at night what main will be after each merge, and afterwards brings only the next pull request up to date. For any project, each merge after the first then waits for the look of tada and CI, and no longer for the gates; it needs 4 more rounds of gates at night for five changes.
 
-Evidence, make check on 2336c03 with side-by-side-test: #1 and #2 TestForgejo and TestLocal, each sitting compares its numbers with expected. #3 the cases 'a conflict', 'two that break only together', 'a commit on main before the merge' and 'a commit on the branch of a change'. #4 the note of 2026-12-22 in ADR-0010, a proposal until the owner merges it.
+Costs of tada itself, measured: up to 60 s until it notices a merge, about 1 s of plumbing, and 8 to 12 s in each round of gates.
 
-Open: the real GitHub, the real gates and the duration of CI on market-radar were not tried. If a change is closed or taken out of order, or a person commits to main, the results after it are lost (34 to 43 min of wait). What the follow-up tasks build and replace is in the notes.
+Evidence: #1 and #2 TestForgejo, TestLocal, TestFormula, TestPlumbing, and TestOverhead in internal/gates. #3 the cases a conflict, two that break only together, a commit on main before the merge and a commit on the branch of a change. #4 the note of 2026-12-22 in ADR-0010, a proposal until the owner merges it.
+
+Open: GitHub itself was not tried. If a change is closed or taken out of order, or a person commits to main, the results after it are lost. What the follow-up tasks build and replace is in the notes.
 <!-- SECTION:FINAL_SUMMARY:END -->

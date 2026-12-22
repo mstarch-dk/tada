@@ -230,7 +230,7 @@ func stagingIsACopy(t *testing.T) {
 		return hash
 	}
 
-	s := night(t, h, row, marketRadar, five...)
+	s := night(t, h, row, example, five...)
 	copied := func() {
 		require.NoError(t, git.Push(ctx, onStaging("product/main"), fetch("main")), "always forward")
 	}

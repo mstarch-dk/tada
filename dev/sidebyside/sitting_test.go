@@ -39,7 +39,8 @@ const (
 
 var kases = []kase{inOrder, readAll, closed, between}
 
-// durations are simulated. README.md says where they come from.
+// durations are simulated. Those of gates, CI and reading belong to a project
+// and a person, not to tada: TestFormula shows what holds for any of them.
 type durations struct {
 	gates, ci time.Duration
 	read      time.Duration // a person reads one pull request
@@ -47,7 +48,8 @@ type durations struct {
 	sandboxes int           // gates that run at the same time
 }
 
-var marketRadar = durations{gates: 20 * time.Minute, ci: 8 * time.Minute, read: 5 * time.Minute, look: time.Minute, sandboxes: 2}
+// example is a project with slow tests, for the cases that no formula covers.
+var example = durations{gates: 20 * time.Minute, ci: 8 * time.Minute, read: 5 * time.Minute, look: time.Minute, sandboxes: 2}
 
 // measure is what a sitting took.
 type measure struct {
@@ -515,7 +517,7 @@ func sittings(t *testing.T, newHost func(*testing.T) host) {
 		for _, k := range kases {
 			t.Run(string(w)+", "+string(k), func(t *testing.T) {
 				t.Parallel()
-				got := sit(t, newHost(t), w, k, marketRadar)
+				got := sit(t, newHost(t), w, k, example)
 				t.Logf("%s; real: updates %v, approvals and merges %v", got, got.push.Round(time.Millisecond), got.answer.Round(time.Millisecond))
 				require.Equal(t, expected[w][k], got.String())
 			})
@@ -529,14 +531,20 @@ func TestLocal(t *testing.T) {
 	losses(t, newLocal)
 }
 
-// TestOtherDurations shows what the wait of a prepared row depends on: for each
-// merge the look and CI, less the time to read the next change.
-func TestOtherDurations(t *testing.T) {
-	for ci, want := range map[time.Duration]time.Duration{
-		4 * time.Minute: 0, 8 * time.Minute: 16 * time.Minute, 15 * time.Minute: 44 * time.Minute,
+// TestFormula shows the wait for five merges in order, for any project: from
+// one whose tests take no time worth naming to one with hours of them.
+func TestFormula(t *testing.T) {
+	for gates, ci := range map[time.Duration]time.Duration{
+		10 * time.Second: time.Second, 20 * time.Minute: 2 * time.Hour, 3 * time.Hour: 8 * time.Minute,
 	} {
-		d := marketRadar
-		d.ci = ci
-		require.Equal(t, want, sit(t, newLocal(t), row, inOrder, d).Wait, "CI of %v", ci)
+		t.Run(fmt.Sprintf("gates %v, CI %v", gates, ci), func(t *testing.T) {
+			t.Parallel()
+			d := durations{gates: gates, ci: ci, look: time.Minute, sandboxes: 2}
+			for w, each := range map[way]time.Duration{
+				all: d.look + gates + ci, next: d.look + gates + ci, row: d.look + ci, ahead: d.look, bundle: 0, free: 0,
+			} {
+				require.Equal(t, 4*each, sit(t, newLocal(t), w, inOrder, d).Wait, w)
+			}
+		})
 	}
 }

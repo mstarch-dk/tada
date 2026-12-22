@@ -64,18 +64,28 @@ This adds four rules:
 
 **Each change is made and judged on the product's `main` alone and has its own pull request. Before the morning, tada also tests what `main` will be after each merge: change 1, then 1 and 2, then 1 to 3, and so on. After a merge, it brings only the next pull request up to date. Its tree was tested at night, so the gates do not run again, only GitHub's CI.**
 
-Five merges in one sitting, on the stand-in for GitHub. The waits are **simulated**, with gates of 20 minutes, CI of 8, and 5 to read each change. CI is an assumption.
+**What tada itself costs,** measured on one developer machine that was also doing other work, with a local Forgejo in place of GitHub:
 
-| Way | Wait in all | Gates again, night + morning | CI again | Wait if a person commits to `main` in between |
-| --- | --- | --- | --- | --- |
-| Bring all up to date after each merge | 1 h 36 min | 0 + 10 | 7 | 1 h 41 min |
-| Only the next one | 1 h 36 min | 0 + 4 | 4 | 1 h 41 min |
-| **Prepared row** (chosen) | **16 min** | **4 + 0** | **4** | **43 min** |
-| Prepared row, with CI at night too | 0 | 4 + 0 | 4 | 39 min |
-| All in one pull request | 0 | 1 + 0 | 1 | 29 min |
-| Without the rule on up-to-date branches | 0 | none | none | 0, but `main` can break |
+| Cost of tada, whatever the project | Time |
+| --- | --- |
+| Until tada notices a merge | Up to 60 s, because it looks once a minute |
+| Then: read `main` and the branches, calculate the row, push the update | About 1 s, with 5 or 10 open changes, and with 10,000 files too |
+| Each round of gates: sandboxes, files, scan for secrets, results | About 8 s with runc, 12 s with gVisor |
 
-**Why this one:** it keeps every rule on GitHub and the merge of each pull request by a person. CI at night saves the last 16 minutes, but GitHub would then have to accept tada's word that CI passed for the same tree. One pull request for all would end the separate decision on each. Without the rule, two changes that passed alone broke `main` in the test.
+**The project adds its own times:** *gates* for one round of its commands in the gates, and *CI* for its CI on GitHub. Its tests run three times in a round, because the gates of [ADR-0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) say so.
+
+| Way | Wait for each merge after the first | Gates again for five changes, night + morning | CI again |
+| --- | --- | --- | --- |
+| Bring all up to date after each merge | 1 min + 12 s + gates + CI | 0 + up to 10 | Up to 10 |
+| Only the next one | 1 min + 12 s + gates + CI | 0 + 4 | 4 |
+| **Prepared row** (chosen) | **1 min + CI** | **4 + 0** | **4** |
+| Prepared row, with CI at night too | 1 min | 4 + 0 | 4 |
+| All in one pull request | None, there is one merge | 1 + 0 | 1 |
+| Without the rule on up-to-date branches | None, but `main` can break | none | none |
+
+What the person reads meanwhile is not waiting. A test compares these formulas with whole sittings, for gates from 10 seconds to 3 hours.
+
+**Why this one:** it keeps every rule on GitHub and the merge of each pull request by a person. It moves the gates out of the morning, however long they take, and costs no more of them than updating only the next one. CI at night would remove CI from the wait too, but GitHub would then have to accept tada's word that CI passed for the same tree. One pull request for all would end the separate decision on each. Without the rule, two changes that passed alone broke `main` in the test.
 
 **Nothing was lost.** A conflict, or two changes that break only together, is known before the morning. The later change waits on its own branch, and the others go on. After a commit by a person on `main`, GitHub refuses the merge until the branch is tested again. A person's commit on a pull request is never overwritten.
 
@@ -87,10 +97,11 @@ Five merges in one sitting, on the stand-in for GitHub. The waits are **simulate
 
 **What it costs:**
 
-- **One more round of gates for each change after the first,** about 20 minutes in a sandbox. Five changes need about 40 minutes more at night with two at a time, ten about 100. The gates also need a record of each foreseen `main`, about 8 minutes, unless the tests of the step before can serve.
-- **The order counts.** If a person closes a change or takes another one first, the results after it are lost: 34 minutes of wait in the test. A commit on `main` loses all of them.
+- **One more round of gates for each change after the first,** at night. With tests that take seconds, this is nearly free. With slow ones it is the main cost. The gates also need a record of each foreseen `main`, one more run of the tests, unless those of the step before can serve.
+- **The order counts.** If a person closes a change or takes another one first, or commits to `main`, the results after it are lost. The next merge then waits for its gates once, and the others are tested meanwhile.
+- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Calculated, not built.*
 - **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
-- **Not shown:** the real GitHub, real gates and real CI. The time of CI on market-radar has to be measured. With 4 minutes nobody waits, with 15 it is 44.
+- **Not shown:** the real GitHub, whose answers take longer than those of a local Forgejo, and which needs a few more calls for a signed commit.
 
 ## Consequences
 

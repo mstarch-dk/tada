@@ -26,7 +26,7 @@ func losses(t *testing.T, newHost func(*testing.T) host) {
 
 // conflict: pages and guard change the same line.
 func conflict(t *testing.T, h host) {
-	s := night(t, h, row, marketRadar, "pages", "total", "guard", "blank")
+	s := night(t, h, row, example, "pages", "total", "guard", "blank")
 	require.Len(t, s.left, 1, "known before the morning")
 	require.Equal(t, "guard", s.left[0].ID)
 	require.Equal(t, []string{"internal/page/page.go"}, s.left[0].Files)
@@ -64,7 +64,7 @@ func conflict(t *testing.T, h host) {
 
 // together: git merges both, and the result does not compile.
 func together(t *testing.T, h host) {
-	s := night(t, h, row, marketRadar, "rename", "empty", "pages")
+	s := night(t, h, row, example, "rename", "empty", "pages")
 	require.Len(t, s.left, 1, "known before the morning")
 	require.Equal(t, "empty", s.left[0].ID)
 	require.Empty(t, s.left[0].Files, "git sees no conflict")
@@ -74,7 +74,7 @@ func together(t *testing.T, h host) {
 }
 
 func togetherWithoutTheRule(t *testing.T, h host) {
-	s := night(t, h, free, marketRadar, "rename", "empty")
+	s := night(t, h, free, example, "rename", "empty")
 	s.merges("rename")
 	s.merges("empty")
 	require.Equal(t, 1, s.measure.Unseen)
@@ -84,7 +84,7 @@ func togetherWithoutTheRule(t *testing.T, h host) {
 
 // lateCommit: a person commits when a change is ready, and tada has not seen it.
 func lateCommit(t *testing.T, h host) {
-	s := night(t, h, row, marketRadar, five...)
+	s := night(t, h, row, example, five...)
 	s.merges(five[0])
 	for {
 		if _, ok := s.ready(five[1]); ok {
@@ -104,7 +104,7 @@ func lateCommit(t *testing.T, h host) {
 
 // commitOnBranch: a person improves a change while tada brings it up to date.
 func commitOnBranch(t *testing.T, h host) {
-	s := night(t, h, row, marketRadar, five...)
+	s := night(t, h, row, example, five...)
 	s.merges(five[0])
 	steps, _, err := Row(t.Context(), s.git, s.fetch("main"), s.waiting, func(string) bool { return false })
 	require.NoError(t, err)
