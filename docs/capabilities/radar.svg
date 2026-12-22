@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1010" width="1200" height="1010" role="img" aria-labelledby="title desc">
+  <title id="title">Capability radar of tada: strengths and weaknesses today</title>
+  <desc id="desc">Spider chart with twelve axes from 0 to 10, scored on 2026-12-22. Security and isolation 5; Verification 4; Human control 5; Agent tools and context (MCP) 2; Agent roles and pipelines 3; Models and executors 4; Intake and triggers 1; Repository and task coverage 3; Delivery to the product 4; Operator experience 3; Operations and cost control 6; Measurement and learning 2.</desc>
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 16px; }
+    .title { font-size: 32px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
+    .axis { font-size: 19px; font-weight: 700; } .group { font-size: 16px; font-weight: 600; text-anchor: middle; }
+    .tick { font-size: 14px; fill: #52617a; text-anchor: middle; stroke: #fff; stroke-width: 4; paint-order: stroke; }
+    .score { font-size: 16px; font-weight: 700; fill: #fff; text-anchor: middle; }
+    .ring, .spoke { fill: none; stroke: #d5dce6; stroke-width: 1; }
+    .ceiling { fill: none; stroke: #52617a; stroke-width: 2; stroke-dasharray: 7 5; }
+    .today { fill: #2f6fbf; fill-opacity: .2; stroke: #2f6fbf; stroke-width: 2.5; stroke-linejoin: round; }
+    .dot { fill: #2f6fbf; stroke: #fff; stroke-width: 2; }
+  </style>
+  <rect width="1200" height="1010" fill="#fbfcfe"/>
+  <text x="40" y="54" class="title">Where is tada strong, and where is it weak?</text>
+  <text x="40" y="84" class="ask">Capabilities today, from 0 to 10</text>
+  <circle cx="600" cy="520" r="300" fill="#fff"/>
+  <circle cx="600" cy="520" r="60" class="ring"/>
+  <circle cx="600" cy="520" r="120" class="ring"/>
+  <circle cx="600" cy="520" r="240" class="ring"/>
+  <circle cx="600" cy="520" r="300" class="ring"/>
+  <path d="M600 520L450.0 260.2" class="spoke"/>
+  <path d="M600 520L600.0 220.0" class="spoke"/>
+  <path d="M600 520L750.0 260.2" class="spoke"/>
+  <path d="M600 520L859.8 370.0" class="spoke"/>
+  <path d="M600 520L900.0 520.0" class="spoke"/>
+  <path d="M600 520L859.8 670.0" class="spoke"/>
+  <path d="M600 520L750.0 779.8" class="spoke"/>
+  <path d="M600 520L600.0 820.0" class="spoke"/>
+  <path d="M600 520L450.0 779.8" class="spoke"/>
+  <path d="M600 520L340.2 670.0" class="spoke"/>
+  <path d="M600 520L300.0 520.0" class="spoke"/>
+  <path d="M600 520L340.2 370.0" class="spoke"/>
+  <circle cx="600" cy="520" r="180" class="ceiling"/>
+  <path class="today" d="M525.0 390.1L600.0 400.0L675.0 390.1L652.0 490.0L690.0 520.0L703.9 580.0L615.0 546.0L600.0 610.0L540.0 623.9L522.1 565.0L420.0 520.0L548.0 490.0Z"/>
+  <text x="615.5" y="467.0" class="tick">2</text>
+  <text x="631.1" y="409.1" class="tick">4</text>
+  <text x="646.6" y="351.1" class="tick">6</text>
+  <text x="662.1" y="293.2" class="tick">8</text>
+  <text x="675.1" y="244.9" class="tick">10</text>
+  <path fill="#fff3d6" d="M386.0 298.4A308 308 0 0 1 814.0 298.4L833.4 278.3A336 336 0 0 0 366.6 278.3Z"/>
+  <path id="g0" fill="none" d="M379.8 292.0A317 317 0 0 1 820.2 292.0"/>
+  <text class="group"><textPath href="#g0" startOffset="50%">Trust</textPath></text>
+  <path fill="#fde8e1" d="M821.6 306.0A308 308 0 0 1 821.6 734.0L841.7 753.4A336 336 0 0 0 841.7 286.6Z"/>
+  <path id="g1" fill="none" d="M828.0 299.8A317 317 0 0 1 828.0 740.2"/>
+  <text class="group"><textPath href="#g1" startOffset="50%">Agent capability</textPath></text>
+  <path fill="#e2f4ea" d="M814.0 741.6A308 308 0 0 1 386.0 741.6L366.6 761.7A336 336 0 0 0 833.4 761.7Z"/>
+  <path id="g2" fill="none" d="M372.2 755.9A328 328 0 0 0 827.8 755.9"/>
+  <text class="group"><textPath href="#g2" startOffset="50%">Reach</textPath></text>
+  <path fill="#e3edfb" d="M378.4 734.0A308 308 0 0 1 378.4 306.0L358.3 286.6A336 336 0 0 0 358.3 753.4Z"/>
+  <path id="g3" fill="none" d="M372.0 740.2A317 317 0 0 1 372.0 299.8"/>
+  <text class="group"><textPath href="#g3" startOffset="50%">Operation and learning</textPath></text>
+  <g><title>Security and isolation: 5 of 10</title><circle cx="525.0" cy="390.1" r="14" class="dot"/><text x="525.0" y="395.6" class="score">5</text></g>
+  <text x="423.0" y="186.6" class="axis" text-anchor="end">Security and</text>
+  <text x="423.0" y="210.6" class="axis" text-anchor="end">isolation</text>
+  <g><title>Verification: 4 of 10</title><circle cx="600.0" cy="400.0" r="14" class="dot"/><text x="600.0" y="405.5" class="score">4</text></g>
+  <text x="600.0" y="160.0" class="axis" text-anchor="middle">Verification</text>
+  <g><title>Human control: 5 of 10</title><circle cx="675.0" cy="390.1" r="14" class="dot"/><text x="675.0" y="395.6" class="score">5</text></g>
+  <text x="777.0" y="186.6" class="axis" text-anchor="start">Human</text>
+  <text x="777.0" y="210.6" class="axis" text-anchor="start">control</text>
+  <g><title>Agent tools and context (MCP): 2 of 10</title><circle cx="652.0" cy="490.0" r="14" class="dot"/><text x="652.0" y="495.5" class="score">2</text></g>
+  <text x="906.6" y="325.0" class="axis" text-anchor="start">Agent tools and</text>
+  <text x="906.6" y="349.0" class="axis" text-anchor="start">context (MCP)</text>
+  <g><title>Agent roles and pipelines: 3 of 10</title><circle cx="690.0" cy="520.0" r="14" class="dot"/><text x="690.0" y="525.5" class="score">3</text></g>
+  <text x="954.0" y="514.0" class="axis" text-anchor="start">Agent roles</text>
+  <text x="954.0" y="538.0" class="axis" text-anchor="start">and pipelines</text>
+  <g><title>Models and executors: 4 of 10</title><circle cx="703.9" cy="580.0" r="14" class="dot"/><text x="703.9" y="585.5" class="score">4</text></g>
+  <text x="906.6" y="703.0" class="axis" text-anchor="start">Models and</text>
+  <text x="906.6" y="727.0" class="axis" text-anchor="start">executors</text>
+  <g><title>Intake and triggers: 1 of 10</title><circle cx="615.0" cy="546.0" r="14" class="dot"/><text x="615.0" y="551.5" class="score">1</text></g>
+  <text x="777.0" y="841.4" class="axis" text-anchor="start">Intake and</text>
+  <text x="777.0" y="865.4" class="axis" text-anchor="start">triggers</text>
+  <g><title>Repository and task coverage: 3 of 10</title><circle cx="600.0" cy="610.0" r="14" class="dot"/><text x="600.0" y="615.5" class="score">3</text></g>
+  <text x="600.0" y="892.0" class="axis" text-anchor="middle">Repository and task coverage</text>
+  <g><title>Delivery to the product: 4 of 10</title><circle cx="540.0" cy="623.9" r="14" class="dot"/><text x="540.0" y="629.4" class="score">4</text></g>
+  <text x="423.0" y="841.4" class="axis" text-anchor="end">Delivery to</text>
+  <text x="423.0" y="865.4" class="axis" text-anchor="end">the product</text>
+  <g><title>Operator experience: 3 of 10</title><circle cx="522.1" cy="565.0" r="14" class="dot"/><text x="522.1" y="570.5" class="score">3</text></g>
+  <text x="293.4" y="703.0" class="axis" text-anchor="end">Operator</text>
+  <text x="293.4" y="727.0" class="axis" text-anchor="end">experience</text>
+  <g><title>Operations and cost control: 6 of 10</title><circle cx="420.0" cy="520.0" r="14" class="dot"/><text x="420.0" y="525.5" class="score">6</text></g>
+  <text x="246.0" y="514.0" class="axis" text-anchor="end">Operations and</text>
+  <text x="246.0" y="538.0" class="axis" text-anchor="end">cost control</text>
+  <g><title>Measurement and learning: 2 of 10</title><circle cx="548.0" cy="490.0" r="14" class="dot"/><text x="548.0" y="495.5" class="score">2</text></g>
+  <text x="293.4" y="325.0" class="axis" text-anchor="end">Measurement</text>
+  <text x="293.4" y="349.0" class="axis" text-anchor="end">and learning</text>
+  <path d="M40 943H76" class="ceiling"/>
+  <text x="88" y="948">Ceiling of 6 until the first real use: tada has not delivered a real pull request yet</text>
+  <text x="40" y="980" class="ask" style="font-size:16px">2: a minimum or a design · 4: one narrow case works · 6: covers the pilot · 8: proven on several repositories · 10: among the best</text>
+  <text x="1160" y="54" text-anchor="end" class="ask" style="font-size:16px">2026-12-22, commit 498aaf6</text>
+</svg>
