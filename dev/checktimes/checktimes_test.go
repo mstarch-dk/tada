@@ -242,3 +242,12 @@ func TestTotals(t *testing.T) {
 	_, err = only(records, "", "yesterday")
 	require.Error(t, err)
 }
+
+func TestParallelSubtests(t *testing.T) {
+	tests := byTest([]record{{Check: "promotion-test", measured: measured{
+		Tests: []timed{{Name: "TestStops", Package: "p"}, {Name: "TestStops/pushed", Package: "p", Seconds: 6}, {Name: "TestStops/opened", Package: "p", Seconds: 5}},
+		Steps: []timed{{Name: "a/b", Seconds: 2}},
+	}}})
+	require.Len(t, tests, 2)
+	require.InDelta(t, 6, tests["promotion-test\tTestStops"].total, 0.01)
+}

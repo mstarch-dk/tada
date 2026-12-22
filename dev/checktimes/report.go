@@ -146,18 +146,30 @@ func byCheck(records []record) (checks sums, besides float64) {
 }
 
 // byTest returns the tests without their subtests, and the steps of scripts.
+// Go does not count parallel subtests in the time of their test, so a test
+// takes at least as long as its slowest subtest.
 func byTest(records []record) sums {
 	tests := sums{}
 	for _, r := range records {
-		for _, one := range slices.Concat(r.Tests, r.Steps) {
-			if one.Package != "" && strings.Contains(one.Name, "/") {
-				continue
-			}
-			s := tests.of(r.Check + "\t" + one.Name)
-			s.add(one.Seconds)
-			if one.Failed {
+		longest := map[string]float64{}
+		for _, one := range r.Tests {
+			name, _, _ := strings.Cut(one.Name, "/")
+			longest[one.Package+" "+name] = max(longest[one.Package+" "+name], one.Seconds)
+		}
+		add := func(name string, seconds float64, bad bool) {
+			s := tests.of(r.Check + "\t" + name)
+			s.add(seconds)
+			if bad {
 				s.failed++
 			}
+		}
+		for _, one := range r.Tests {
+			if !strings.Contains(one.Name, "/") {
+				add(one.Name, longest[one.Package+" "+one.Name], one.Failed)
+			}
+		}
+		for _, one := range r.Steps {
+			add(one.Name, one.Seconds, false)
 		}
 	}
 	return tests

@@ -28,6 +28,7 @@ make check
 - When only `docs/`, `backlog/`, `plans/` or Markdown files changed, `make check` has no slow checks and takes seconds.
 - When you add a file, a service or a slow test, the unit tests of `dev/affected` fail until it has a rule.
 - When a dependency changed (an image, a Go module or a tool), [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
+- Start a suite with its make target, also for a single test (`make promotion-test RUN=TestStops`), so that [its time is recorded](dev/README.md#time-of-the-checks).
 - `make check` can end with a REMINDER of the full run, with the merges that skipped recommended suites since the last one. Pass it on to the user in your last message. Never start `make e2e-full` yourself: the user decides when.
 - Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Do not ask other sessions whether the stack is free.
 - Say in the pull request description which checks ran, which recommended ones you skipped and why, the results and the commit.
