@@ -1,15 +1,15 @@
 ---
 id: TASK-21.3
 title: 'Definition language v1: schemas and validator'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:30Z'
-updated_date: '2026-12-22T09:28:32Z'
+updated_date: '2026-12-22T09:36:58Z'
 field_updated_at:
-  status: '2026-12-22T09:04:30.671Z'
+  status: '2026-12-22T09:36:58.670Z'
   assignee: '2026-12-22T09:04:30.671Z'
-  content: '2026-12-22T09:28:32.475Z'
+  content: '2026-12-22T09:36:58.670Z'
 labels:
   - phase-2
   - definitions
@@ -35,6 +35,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T09:28:32Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-22T09:36:58Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -71,3 +74,9 @@ Schemas in definitions/schemas, validator in internal/definition, the phase 1 fl
 
 make check on 3fad10b: quick checks and protection-test pass. scan fails on GHSA-6gx8-r37x-4vw8 in pgsty/minio, which this branch does not touch. dev-e2e skipped: no service imports internal/definition.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as https://github.com/mstarch-dk/tada/pull/68. JSON Schemas for agent, pipeline, gate and prompt with the seven step kinds; a validator in internal/definition with the five trifecta rules; the phase 1 bug-fix flow as the first pipeline; 45 broken definitions in make test; ADR-0030. make check passed except scan, on GHSA-6gx8-r37x-4vw8 in the MinIO image, which is not accepted and needs its own change.
+<!-- SECTION:FINAL_SUMMARY:END -->
