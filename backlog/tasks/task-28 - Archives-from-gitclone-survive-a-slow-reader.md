@@ -1,15 +1,15 @@
 ---
 id: TASK-28
 title: Archives from gitclone survive a slow reader
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T18:20:51Z'
-updated_date: '2026-12-22T18:22:21Z'
+updated_date: '2026-12-22T18:37:42Z'
 field_updated_at:
-  status: '2026-12-22T18:21:05.229Z'
+  status: '2026-12-22T18:37:42.625Z'
   assignee: '2026-12-22T18:21:05.229Z'
-  content: '2026-12-22T18:22:21.960Z'
+  content: '2026-12-22T18:37:42.625Z'
 labels: []
 dependencies: []
 modified_files:
@@ -25,6 +25,10 @@ workflow_history:
   - at: '2026-12-22T18:21:05Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T18:37:42Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -35,10 +39,10 @@ gitclone.Clone.stream gives git a WaitDelay of 5 s. Go counts it from the end of
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An archive is complete when its reader starts long after git ended
-- [ ] #2 A cancelled context still ends git, and Archive returns the error of the context
-- [ ] #3 A unit test fails without the fix
-- [ ] #4 Every user of Archive, and read in internal/gates, is checked for the same limit
+- [x] #1 An archive is complete when its reader starts long after git ended
+- [x] #2 A cancelled context still ends git, and Archive returns the error of the context
+- [x] #3 A unit test fails without the fix
+- [x] #4 Every user of Archive, and read in internal/gates, is checked for the same limit
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,3 +60,9 @@ gitclone.Clone.stream gives git a WaitDelay of 5 s. Go counts it from the end of
 Fixed at the root: git archive in gitclone has no WaitDelay, as in internal/environment/source.go. The other commands write to memory and keep it.
 Users checked: internal/evals/check.go (affected; the buffer of TASK-26 is a pipe again), internal/evals/agent.go with internal/review/run.go (affected when docker exec starts slowly), internal/environment snapshot.go and readiness.go (never affected: a probe that read 7 s late got the whole tar), internal/gates read (not affected: it calls Wait only after it has read everything, and the delay starts there).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+git archive in internal/gitclone waits for its reader without a limit, so a sandbox that starts slowly gets the whole tar. The test fails without the fix (exec: WaitDelay expired before I/O complete). A cancelled context still ends git. internal/evals/check.go streams again. make check passed on 808fa98 with dev-e2e, promotion-test, definitions-test and bugfix-test; kill-test was skipped, because the worker never calls Archive.
+<!-- SECTION:FINAL_SUMMARY:END -->
