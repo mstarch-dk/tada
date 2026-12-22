@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -137,7 +136,7 @@ func checkNoSecrets(t *testing.T, tada func(...string) (string, error), conn *pg
 		clean("the table "+table, strings.Join(found, ""))
 	}
 
-	clean("object storage", stored(t, run, since))
+	clean("object storage", stored(t, conn, run, since))
 	clean("the history in Temporal", history(t, run))
 	clean("the trace", trace)
 	if command := strings.Fields(os.Getenv("SERVICE_LOGS")); len(command) > 0 {
@@ -160,9 +159,16 @@ func checkNoSecrets(t *testing.T, tada func(...string) (string, error), conn *pg
 	}
 }
 
-// stored returns every object that was written since the run began.
-func stored(t *testing.T, run string, since time.Time) string {
+// stored returns every object that was written since the run began, also by the
+// tests beside this one. It makes sure that those of the run are among them.
+func stored(t *testing.T, conn *pgx.Conn, run string, since time.Time) string {
 	t.Helper()
+	rows, err := conn.Query(t.Context(), "SELECT id::text FROM steps WHERE run_id = $1", run)
+	require.NoError(t, err)
+	own, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	own = append(own, run)
+	redacted := false
 	objects := s3.New(s3.Options{
 		BaseEndpoint: aws.String(env(t, "S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
 		Credentials: credentials.NewStaticCredentialsProvider(env(t, "S3_ACCESS_KEY"), env(t, "S3_SECRET_KEY"), ""),
@@ -185,16 +191,20 @@ func stored(t *testing.T, run string, since time.Time) string {
 				content, err := io.ReadAll(out.Body)
 				_ = out.Body.Close()
 				require.NoError(t, err)
-				names = append(names, *bucket.Name+"/"+*object.Key)
-				all.WriteString(names[len(names)-1] + "\n")
+				name := *bucket.Name + "/" + *object.Key
+				all.WriteString(name + "\n")
 				all.Write(content)
+				if slices.ContainsFunc(own, func(id string) bool { return strings.Contains(name, id) }) {
+					names = append(names, name)
+					redacted = redacted || strings.Contains(string(content), "[secret removed]")
+				}
 			}
 		}
 	}
 	for _, part := range []string{"/agent-events/", "/patch/", "/gates/", "/changes/" + run} {
 		require.True(t, slices.ContainsFunc(names, func(name string) bool { return strings.Contains(name, part) }), "no object %s in %v", part, names)
 	}
-	require.Contains(t, all.String(), "[secret removed]")
+	require.True(t, redacted, "no object of the run has a removed secret")
 	return all.String()
 }
 
@@ -204,7 +214,6 @@ func stored(t *testing.T, run string, since time.Time) string {
 // started for its agents.
 func history(t *testing.T, run string) string {
 	t.Helper()
-	t.Setenv("TEMPORAL_TLS", filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"))
 	temporal, err := temporalclient.Dial(t.Context())
 	require.NoError(t, err)
 	defer temporal.Close()

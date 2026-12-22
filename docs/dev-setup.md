@@ -256,6 +256,8 @@ Before a push, `make check` runs them when your branch requires them, and recomm
 
 The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first starts the job `env-builder` of the cluster and waits until it has published the snapshot (`make kind-snapshots`); otherwise it runs every five minutes. The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
+The slow tests run side by side. TestFlow has one of the two places for runs, and TestStopWorkingAgent and TestSteerAgent take turns in the other one. A new test that starts a run needs a source of its own and must take its turn too; see `besideFlow` in [flow_test.go](../dev/e2e/flow_test.go). Tests without `t.Parallel()` take less than a second each and run first, because TestHelloPath compares a branch that TestFlow can move, or, as TestSnapshotLogin, change something that others need. To run one test on a compose stack that is up: `dev/lock.sh compose dev/e2e/run.sh -run TestFlow`.
+
 In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 
 `make kind-e2e` also runs `make kind-policies`. It builds an image from the source, like production would use, and reaches the cluster through temporary port forwards. The tokens of the Forgejos in the cluster are in `dev/.env.forgejo-kind`.
@@ -271,6 +273,8 @@ Measured on the reference machine, 2026-12-18. The hello path itself takes about
 | the same, repeated | 61 s | 56 s |
 | of which the Go tests; they run at the same time, and the longest is the sandbox network | 23 s | 8 s |
 | of which the protected paths | 18 s | 18 s |
+| The Go tests on 2026-12-22, with flows and evaluations: one after another, and side by side | 4 min 36 s, 1 min 44 s | not measured |
+| the same, while the kind cluster runs too, which makes many starts of sandboxes at once slower | 4 min 46 s, 2 min 59 s | not measured |
 | Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | see below |
 
 A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.
