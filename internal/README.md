@@ -18,6 +18,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
 
+`overview` lists work items and runs for the pages, and reads the evidence of gates; see [its README](overview/README.md). `webui` serves the pages of `web/` and sets the headers that protect them.
+
 `auditlog` copies the audit log to write-once storage and compares the two, for `audit-copier`; see [the runbook](../docs/runbooks/check-audit-log.md). `make audit-test` runs it on a real Postgres and MinIO.
 
 `recordeddata` decides who may read the transcript of a run, and deletes what has expired ([ADR-0027](../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)). `orchestrator-worker` runs the deletion. `make recorded-data-test` runs it on a real Postgres and MinIO.
@@ -38,7 +40,7 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 
-`gates` decides whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
+`gates` decides, by the rules in `definitions/gates`, whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
 
 `evals` measures how many patches with known faults a reviewer or the gates stop; see [its README](evals/README.md).
 

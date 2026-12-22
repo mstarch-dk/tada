@@ -31,6 +31,7 @@ var ports = []port{
 	{3002, "obs", "Grafana"},
 
 	{5556, "auth", "Dex"},
+	{8087, "auth", "api of TestLogin"},
 
 	{5557, "github-login-test", "Dex with GitHub"},
 	{8086, "github-login-test", "api"},

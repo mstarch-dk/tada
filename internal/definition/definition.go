@@ -102,8 +102,10 @@ type Independence struct {
 
 // Gate is a check that tada does and judges itself.
 type Gate struct {
-	Name   string `yaml:"name"`
-	Check  string `yaml:"check"`
+	Name  string `yaml:"name"`
+	Check string `yaml:"check"`
+	// Pass is the rule in CEL over the typed result of the check.
+	Pass   string `yaml:"pass"`
 	Inputs Inputs `yaml:"inputs"`
 }
 

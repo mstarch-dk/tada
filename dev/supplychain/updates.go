@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -205,16 +208,17 @@ func isMajor(from, to string) bool {
 }
 
 const (
-	kindImage  = "image"
-	kindModule = "module"
-	kindTool   = "tool"
-	kindAction = "action"
-	kindOther  = "other"
+	kindImage   = "image"
+	kindModule  = "module"
+	kindPackage = "package"
+	kindTool    = "tool"
+	kindAction  = "action"
+	kindOther   = "other"
 )
 
 func dependencies() ([]dependency, error) {
 	var list []dependency
-	for _, find := range []func() ([]dependency, error){images, modules, tools, actions, others} {
+	for _, find := range []func() ([]dependency, error){images, modules, packages, tools, actions, others} {
 		found, err := find()
 		if err != nil {
 			return nil, err
@@ -339,6 +343,66 @@ func goModule(kind, path, version string) dependency {
 			return time.Parse(time.RFC3339, strings.TrimSpace(out))
 		},
 	}
+}
+
+// packages returns the npm packages that web/ names itself.
+func packages() ([]dependency, error) {
+	content, err := os.ReadFile("web/package.json")
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal(content, &file); err != nil {
+		return nil, err
+	}
+	var list []dependency
+	for _, group := range []map[string]string{file.Dependencies, file.DevDependencies} {
+		for _, name := range slices.Sorted(maps.Keys(group)) {
+			times := sync.OnceValues(func() (map[string]time.Time, error) { return npmTimes(name) })
+			list = append(list, dependency{
+				kind: kindPackage, name: name, version: group[name],
+				versions: func(context.Context) ([]string, error) {
+					all, err := times()
+					return slices.Collect(maps.Keys(all)), err
+				},
+				published: func(_ context.Context, version string) (time.Time, error) {
+					all, err := times()
+					return all[version], err
+				},
+				apply: func(ctx context.Context, version string) error {
+					_, err := output(ctx, "web/node.sh", "npm", "install", name+"@"+version)
+					return err
+				},
+			})
+		}
+	}
+	return list, nil
+}
+
+// npmTimes asks the registry when each version appeared.
+func npmTimes(name string) (map[string]time.Time, error) {
+	client := http.Client{Timeout: time.Minute}
+	resp, err := client.Get("https://registry.npmjs.org/" + url.PathEscape(name))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the npm registry answered %s", resp.Status)
+	}
+	var about struct {
+		Time     map[string]time.Time `json:"time"`
+		Versions map[string]struct{}  `json:"versions"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&about); err != nil {
+		return nil, err
+	}
+	// Also has the dates of the package itself, and of versions that were withdrawn.
+	maps.DeleteFunc(about.Time, func(version string, _ time.Time) bool { _, there := about.Versions[version]; return !there })
+	return about.Time, nil
 }
 
 const (

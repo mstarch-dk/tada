@@ -108,12 +108,12 @@
     <text class="name" x="36" y="25">docs/  plans/  backlog/</text>
   </g>
   <text class="small" x="80" y="642">ADRs, threat model, runbooks, tasks</text>
-  <g class="box planned" transform="translate(44 658)">
+  <g class="box" transform="translate(44 658)">
     <rect class="service" width="342" height="48" rx="10"/>
     <use href="#browser" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">web/</text>
   </g>
-  <text class="small" x="80" y="698">React and TypeScript; empty until phase 2</text>
+  <text class="small" x="80" y="698">React and TypeScript; the pages that api serves</text>
   <g class="box planned" transform="translate(44 713)">
     <rect class="service" width="342" height="48" rx="10"/>
     <use href="#gauge" x="10" y="9" width="22" height="22"/>
@@ -266,7 +266,7 @@
   <g class="box" data-service="agent-runner" transform="translate(414 884)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">agent-runner</text></g>
   <g class="box" data-service="sandbox-launcher" transform="translate(548 884)"><rect class="service" width="240" height="28" rx="14"/><text class="strong" x="11" y="19">sandbox-launcher</text><text class="small" x="230" y="19" text-anchor="end">Kubernetes</text></g>
   <g class="box" data-service="tada" transform="translate(46 920)"><rect class="service" width="58" height="28" rx="14"/><text class="strong" x="11" y="19">tada</text></g>
-  <g class="box planned" data-service="web" transform="translate(112 920)"><rect class="service" width="108" height="28" rx="14"/><text class="strong" x="11" y="19">web</text><text class="small" x="98" y="19" text-anchor="end">phase 2</text></g>
+  <g class="box" data-service="web" transform="translate(112 920)"><rect class="service" width="108" height="28" rx="14"/><text class="strong" x="11" y="19">web</text></g>
   <g class="box planned" data-service="mcp-gateway" transform="translate(228 920)"><rect class="service" width="176" height="28" rx="14"/><text class="strong" x="11" y="19">mcp-gateway</text><text class="small" x="166" y="19" text-anchor="end">phase 2</text></g>
   <g class="box" data-service="protection" transform="translate(412 920)"><rect class="service" width="104" height="28" rx="14"/><text class="strong" x="11" y="19">protection</text></g>
   <text class="sub" x="46" y="978">Libraries: Temporal SDK, Connect, pgx, go-oidc, AWS SDK for S3, OpenTelemetry</text>

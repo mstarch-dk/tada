@@ -1,5 +1,13 @@
 # The image of tada's own services: one image, and the deployment chooses the
 # binary. Build it from the repository root; see dev/kind/app.sh.
+# The pages of web/, which api serves where WEB_DIR is set (ADR-0035).
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json web/.npmrc ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -26,3 +34,4 @@ USER 65532:65532
 # The last stage is the image of everything else.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/ /usr/local/bin/
+COPY --from=web /web/dist /usr/share/tada/web

@@ -182,6 +182,8 @@ bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
 
 The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server.
 
+**In a browser,** the pages with runs, evidence and approval are at <http://localhost:8080>, with the same users. `make web-dev` shows them at <http://localhost:5173> with every edit in `web/`; see [its README](../web/README.md).
+
 **The real login,** through Dex with fixed users instead of GitHub:
 
 ```bash

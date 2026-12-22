@@ -58,7 +58,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	}
 	for _, gate := range gates.All {
 		if !slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
-			return r.Gate == string(gate) && r.Outcome == string(gates.Passed)
+			return r.Gate == string(gate) && gates.Outcome(r.Outcome).Good()
 		}) {
 			problem("The gate %s has not passed for this tree.", gate)
 		}
@@ -109,13 +109,14 @@ func pullRequest(c Change) (title, body string) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Run | `%s` |\n| Tree | `%s` |\n", uuid.UUID(c.ID.Bytes), c.StagingTree.String)
-	names := make([]string, 0, len(c.Results))
+	names := map[string][]string{}
 	for _, result := range c.Results {
-		if result.Outcome == string(gates.Passed) {
-			names = append(names, "`"+result.Gate+"`")
-		}
+		names[result.Outcome] = append(names[result.Outcome], "`"+result.Gate+"`")
 	}
-	fmt.Fprintf(&b, "| Passed in staging | %s |\n", strings.Join(names, ", "))
+	fmt.Fprintf(&b, "| Passed in staging | %s |\n", strings.Join(names[string(gates.Passed)], ", "))
+	if quarantined := names[string(gates.Quarantined)]; len(quarantined) > 0 {
+		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
+	}
 	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
 	return "tada: " + title, b.String()
 }

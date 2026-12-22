@@ -17,7 +17,7 @@ Two more posters, about the security and about what this repository contains, ar
 | `internal/` | Go packages shared by the binaries |
 | `proto/` | buf-managed API and runner protocol definitions |
 | `db/` | Postgres schema migrations and sqlc queries |
-| `web/` | React + TypeScript operator UI |
+| `web/` | The pages for people: runs, evidence and approval. React and TypeScript |
 | `definitions/` | Schemas and example agent, pipeline and gate definitions |
 | `images/` | Sandbox and env-builder container images |
 | `deploy/` | Helm charts, values files and infrastructure code |

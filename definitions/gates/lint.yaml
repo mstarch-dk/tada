@@ -4,4 +4,5 @@ kind: gate
 name: lint
 description: The linters of the environment find nothing.
 check: lint
+pass: result.commands.all(c, c.exit_code == 0)
 inputs: {diff: required}

@@ -29,7 +29,7 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 3. **The gates stop at the first stage that fails:** `changed_files`; `secrets`; `build`, `lint` and `tests`; then the last two. The slow part runs only for a change that can still pass.
 4. **After a failure the agent tries again,** with the summary and the output. After the third try a person takes over. A refused type or a protected path goes to a person at once, because trying again cannot help. The cost limit covers all tries of a run.
 5. **A failure of a sandbox is not a try.** The gates run again for the same commit. When code reaches the limit on memory or processes, that is a failed gate.
-6. **There is no exception to a gate.** If a test on `main` is wrong, a person changes it.
+6. **There is no exception to a gate.** If a test on `main` is wrong, a person changes it. *Note 2026-12-22, TASK-21.7 [Gates as definitions]: a person can put an unstable test on a quarantine list. Its failure then lets a change go on, and the approver sees it: [ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md).*
 
 ## Consequences
 

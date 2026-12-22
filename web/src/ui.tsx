@@ -1,0 +1,96 @@
+import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
+import type { ConnectError } from "@connectrpc/connect";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { isLoggedOut } from "./api";
+import { Text } from "./text";
+
+/** The address of the page, and a way to another one without loading the app again. */
+export function useAddress(): string {
+  const here = () => window.location.pathname + window.location.search;
+  const [address, setAddress] = useState(here);
+  useEffect(() => {
+    const changed = () => setAddress(here());
+    window.addEventListener("popstate", changed);
+    return () => window.removeEventListener("popstate", changed);
+  }, []);
+  return address;
+}
+
+export function go(to: string) {
+  window.history.pushState(null, "", to);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo?.(0, 0);
+}
+
+export function Link({ to, children, current }: { to: string; children: ReactNode; current?: boolean }) {
+  const follow = (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    go(to);
+  };
+  return (
+    <a href={to} onClick={follow} aria-current={current ? "page" : undefined}>
+      {children}
+    </a>
+  );
+}
+
+// Good and bad are known. Everything else, such as an outcome that a new gate
+// brings, asks for a look.
+const good = new Set(["passed", "succeeded", "merged", "approved", "done", "finished"]);
+const bad = new Set(["failed", "error", "rejected", "stopped"]);
+const quiet = new Set(["queued", "draft", "closed", "withdrawn", "declined", ""]);
+
+export function Badge({ children }: { children: string }) {
+  const tone = good.has(children) ? "good" : bad.has(children) ? "bad" : quiet.has(children) ? "quiet" : "notice";
+  return (
+    <span className={`badge ${tone}`}>
+      <Text>{children.replaceAll("_", " ")}</Text>
+    </span>
+  );
+}
+
+export const euro = (microeuro: bigint) => `${(Number(microeuro) / 1e6).toFixed(4)} EUR`;
+
+const clock = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
+export function Time({ at }: { at?: Timestamp }) {
+  if (!at) return null;
+  const date = timestampDate(at);
+  return <time dateTime={date.toISOString()}>{clock.format(date)}</time>;
+}
+
+export function duration(from?: Timestamp, to?: Timestamp): string {
+  if (!from || !to) return "";
+  const seconds = Math.round((timestampDate(to).getTime() - timestampDate(from).getTime()) / 1000);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes} min ${seconds % 60} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+export const loginAddress = () => `/auth/login?back=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+
+/** Says what went wrong, and offers the login when that helps. */
+export function Problem({ error }: { error: ConnectError }) {
+  return (
+    <p className="problem" role="alert">
+      <Text>{error.rawMessage}</Text>
+      {isLoggedOut(error) && (
+        <>
+          {" "}
+          <a href={loginAddress()}>Log in again</a>
+        </>
+      )}
+    </p>
+  );
+}
+
+export function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {note && <p className="note">{note}</p>}
+      {children}
+    </section>
+  );
+}

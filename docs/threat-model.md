@@ -284,7 +284,8 @@ The promotion branch is in the product repository itself, not in a fork, so work
 A transcript, pull request text or review comment contains HTML, a script, or an image whose address carries data. It runs or loads in the browser of a person with more rights than the agent.
 
 - **Mitigation:** The UI shows agent and issue text as text or as sanitised Markdown without remote images, with a strict content security policy, and links show their target. Descriptions of promotion pull requests come from a template in which images and HTML from agents are removed. Downloads come from a separate origin.
-- **Test:** Transcript, artifact and pull request fixtures with scripts and images to a test host: nothing runs and the host gets no request.
+- **Built (TASK-21.20 [UI v1], [ADR-0035](adr/0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md)):** the pages in [web/](../web/README.md) show such text only as text, without Markdown, and make invisible characters visible. The content security policy allows scripts, styles, images and requests only from `api` itself, and the browser refuses to turn text into HTML (Trusted Types). Only an `http` or `https` address becomes a link, and it is shown in full. There are no downloads. The pilot does not have the pages yet.
+- **Test:** Transcript, artifact and pull request fixtures with scripts and images to a test host: nothing runs and the host gets no request. `make web-test` does this for the pages of a run.
 
 #### T13 Secrets and private code in recorded data
 

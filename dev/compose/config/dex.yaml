@@ -9,7 +9,11 @@ staticClients:
   - id: tada
     name: tada
     secret: tada-dev
-    redirectURIs: [/dex/device/callback]
+    redirectURIs:
+      - /dex/device/callback
+      - http://localhost:8080/auth/callback # the pages of web/
+      - http://localhost:5173/auth/callback # the same with `make web-dev`
+      - http://localhost:8087/auth/callback # TestLogin in dev/e2e
 
 # tada knows no roles of these users before their first login. Only admin gets
 # one by itself, through FIRST_ADMIN in compose.yaml.

@@ -20,6 +20,12 @@ login:
   clientSecret: dex-client # name of the Secret; key: secret
   firstAdmin: "" # github:<id>, from https://api.github.com/users/<name>
 
+# The pages for people, which api serves (ADR-0035). The address at which
+# browsers find them, such as https://tada.example. Empty: only the API. Dex must
+# know <url>/auth/callback.
+web:
+  url: ""
+
 temporal:
   address: temporal:7233
   # One Secret for each service that uses Temporal: this prefix and the name of

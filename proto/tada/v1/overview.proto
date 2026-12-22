@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// OverviewService shows what there is, for the pages in web/. It changes
+// nothing. Texts in the answers can be from an agent or from a repository, so
+// show them only as text (threat T12).
+service OverviewService {
+  // ListWorkItems returns the newest first.
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse) {}
+  // ListRuns returns the newest first.
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {}
+  // GetGateEvidence returns what a gate stored about its result.
+  rpc GetGateEvidence(GetGateEvidenceRequest) returns (GetGateEvidenceResponse) {}
+}
+
+message ListWorkItemsRequest {
+  // The last id of the page before. Empty: the first page.
+  string before = 1;
+}
+
+message ListWorkItemsResponse {
+  repeated WorkItemSummary work_items = 1;
+  // There are older ones.
+  bool more = 2;
+}
+
+message WorkItemSummary {
+  string id = 1;
+  string repository = 2;
+  string title = 3;
+  // draft, needs_info, ready, in_progress, needs_person, done or declined.
+  string state = 4;
+  string source_url = 5;
+  google.protobuf.Timestamp created_at = 6;
+  int32 runs = 7;
+  // The newest run, or empty.
+  string last_run_id = 8;
+  string last_run_status = 9;
+}
+
+message ListRunsRequest {
+  // The last id of the page before. Empty: the first page.
+  string before = 1;
+  // Only the runs of this work item. Empty: all.
+  string work_item_id = 2;
+  // Only runs whose change waits in staging for the decision of a person.
+  bool undecided = 3;
+}
+
+message ListRunsResponse {
+  repeated RunSummary runs = 1;
+  // There are older ones.
+  bool more = 2;
+}
+
+message RunSummary {
+  string id = 1;
+  string work_item_id = 2;
+  string repository = 3;
+  string title = 4;
+  // queued, running, waiting, succeeded, failed or stopped.
+  string status = 5;
+  string end_reason = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  int64 cost_microeuro = 9;
+  // What became of the change: undecided, approved, rejected, withdrawn, or the
+  // status of its pull request (opening, open, merged or closed). Empty: the run
+  // brought no change to staging.
+  string change = 10;
+  // A script or a recording took the place of the model. Such a run is a test
+  // and cannot be approved.
+  bool made_up = 11;
+}
+
+message GetGateEvidenceRequest {
+  string step_id = 1;
+  string gate = 2;
+}
+
+message GetGateEvidenceResponse {
+  // The result of the gate as it was stored, as JSON. Its fields depend on the
+  // gate, so show them without knowing them. Long texts and lists are cut, and
+  // say so.
+  string result_json = 1;
+  // Something was cut.
+  bool cut = 2;
+}
