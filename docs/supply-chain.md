@@ -46,6 +46,12 @@ The check reads compose, the charts, all other YAML files, Dockerfiles, and cons
 
 The pages in `web/` need them, most only to build. `web/package.json` has exact versions, and `package-lock.json` the hash of every package. `web/.npmrc` refuses a version that is less than 7 days old and never runs the install scripts of packages. npm runs only in the pinned Node image, without rights and with nothing but `web/` in reach. A new package needs a reason: what runs in the browser of an approver can act as that person.
 
+### The build cache of Go
+
+[deploy/Dockerfile](../deploy/Dockerfile) and [images/agent/Dockerfile](../images/agent/Dockerfile) keep the build cache of Go between builds, in a cache mount of Docker that all worktrees share. It only saves time and is not part of an image: with an empty cache the programs are byte for byte the same, and a release does not need it. The mount has an id of its own, `tada-go-build`, so that builds of other projects on the machine do not write to it. Only use this id in Dockerfiles of tada, and never in a build that runs code of others.
+
+Modules are not in it. `go mod download` stays a layer of its own, which Docker makes again when `go.mod` or `go.sum` changes, and then Go checks every module against `go.sum`. To build without anything from earlier: `docker builder prune` first, which deletes the build cache of all projects.
+
 ## The scan
 
 `govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own two images, with and without git, of the npm packages in `web/package-lock.json`, and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
