@@ -54,7 +54,7 @@ Temporal repeats a workflow from its history, so a change of the order can break
 
 ```bash
 go test ./internal/bugfix                  # the order with fake activities, and the replay
-make bugfix-test                           # about 10 minutes: real worker, sandboxes and Forgejo on a throwaway stack
+make bugfix-test                           # about 7 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
 ```

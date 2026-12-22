@@ -86,7 +86,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
 | `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |
-| `make bugfix-test` | a malicious issue gets a secret out, failed gates do not go back to the agent, or a stop or limit leaves something running. Needs Docker and about 10 minutes; `RUN=TestStart` is one test |
+| `make bugfix-test` | a malicious issue gets a secret out, failed gates do not go back to the agent, or a stop or limit leaves something running. Needs Docker and about 7 minutes; `RUN=TestStart` is one test |
 | `make kill-test` | a run does not survive a worker that is killed during or after a step. **By hand:** `make check` only recommends it, so run it after a change of [how a run recovers](dev/bugfix/README.md#kill-test). Needs Docker and about 15 minutes; `RUN=TestKill/Commit` is one step |
 | `make lint` | golangci-lint reports a problem, or a Go file is not formatted |
 | `make helm-lint` | a Helm chart does not render |
