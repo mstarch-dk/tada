@@ -1,0 +1,30 @@
+# internal/interpreter
+
+Does the steps of a pipeline definition in their order, inside a Temporal workflow of tada (Think, Architect, Develop, Assure). Why it is built this way is in [ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), and the language in [ADR-0030](../../docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md).
+
+It knows only the order. What a step does is a `Handler` for its kind; [internal/bugfix](../bugfix/README.md) has those of the bug-fix flow.
+
+| Kind | The interpreter | The handler |
+| --- | --- | --- |
+| `agent`, `gate`, `human_approval`, `promote` | Calls the handler once | Does the work. `Again` ends the round, `End` the pipeline |
+| `loop_until` | Begins the next round after `Again`, at most `max_rounds` | None |
+| `await_input` | After `Again`, calls the agent before it again and then asks again, at most `max_rounds` | Waits for answers. `Continue` if there were no questions |
+| `pr_followup` | Does its steps after `Continue`, and then asks again, at most `max_rounds` | Waits for feedback. `End` when the pull request is closed |
+
+`Again` outside a `loop_until`, or after the last round, becomes a `Problem`: a person takes over.
+
+## What to know
+
+- **Handlers run in the workflow,** so they must be deterministic: no clock, no random numbers, and no loop over a map.
+- **It continues as new only at the start of a round,** after `Rounds` rounds in one execution. `Run` then returns a `Position`, and the caller starts the next execution with it and its own state.
+- **A change of the order of calls can break runs under way.** `TestReplay` in `internal/bugfix` finds out.
+
+## Add a kind of step
+
+1. Write its handler, and name it in `interpret` in [pipeline.go](../bugfix/pipeline.go).
+2. Allow the kind in `supported` in the same file.
+3. Record new histories: [testdata](../bugfix/testdata/README.md).
+
+```bash
+go test ./internal/interpreter
+```

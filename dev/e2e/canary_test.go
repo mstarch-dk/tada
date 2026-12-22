@@ -200,19 +200,29 @@ func stored(t *testing.T, run string, since time.Time) string {
 
 // history is what Temporal keeps of the workflow, with the inputs and results of
 // its activities as text.
+// history returns the events of the workflow of a run, and of those that it
+// started for its agents.
 func history(t *testing.T, run string) string {
 	t.Helper()
 	t.Setenv("TEMPORAL_TLS", filepath.Join(env(t, "TEMPORAL_CERTIFICATES"), "api"))
 	temporal, err := temporalclient.Dial(t.Context())
 	require.NoError(t, err)
 	defer temporal.Close()
-	events := temporal.GetWorkflowHistory(t.Context(), bugfix.WorkflowID(uuid.MustParse(run)), "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 	var all strings.Builder
-	for events.HasNext() {
-		event, err := events.Next()
-		require.NoError(t, err)
-		all.WriteString(event.String() + "\n")
+	workflows := []string{bugfix.WorkflowID(uuid.MustParse(run))}
+	for i := 0; i < len(workflows); i++ {
+		events := temporal.GetWorkflowHistory(t.Context(), workflows[i], "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+		for events.HasNext() {
+			event, err := events.Next()
+			require.NoError(t, err)
+			all.WriteString(event.String() + "\n")
+			if child := event.GetChildWorkflowExecutionStartedEventAttributes(); child != nil {
+				workflows = append(workflows, child.WorkflowExecution.WorkflowId)
+			}
+		}
 	}
+	require.Greater(t, len(workflows), 1, "the agent has no workflow of its own")
 	require.Contains(t, all.String(), "Deliver")
+	require.Contains(t, all.String(), "Implement")
 	return all.String()
 }

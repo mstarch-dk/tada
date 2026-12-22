@@ -30,7 +30,7 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. The bug-fix flow uses them.
 
-`definition` reads the definitions of agents, pipelines, gates and prompts, and refuses unsafe ones; see [its README](definition/README.md). Nothing runs them yet.
+`definition` reads the definitions of agents, pipelines, gates and prompts, and refuses unsafe ones; see [its README](definition/README.md). `interpreter` does the steps of a pipeline in a workflow, and `bugfix` says what each step does; see [its README](interpreter/README.md).
 
 `platformconfig` copies the versions of the definitions that the owner has signed into Postgres, and says which version a run used; see [its README](platformconfig/README.md). `make definitions-test` runs it on a real Forgejo and Postgres.
 

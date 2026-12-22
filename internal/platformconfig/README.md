@@ -13,7 +13,7 @@ Copies the versions of the definitions of tada (Think, Architect, Develop, Assur
 
 ## What to know
 
-- **Runs do not take their definitions from here yet.** They use those in the binary. `Store.Used` compares these with the versions.
+- **Runs do not take their definitions from here yet.** They use those in the binary. `Store.Used` compares these with the versions. The manifest names the pipeline that the run began with, and the agent, prompt and gates of the worker of the moment.
 - **Read a version only with `Store`.** A row in Postgres is not trustworthy by itself: a service can add one.
 - **`ErrChanged` must stop a run.** Do not fall back to another version.
 - **Everything in the repository counts, except its `README.md`.** Another file is refused.
