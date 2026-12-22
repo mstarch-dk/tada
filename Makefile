@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test artifacts-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test artifacts-test release-check agentrun-test staging-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -254,6 +254,9 @@ bugfix-test: $(GOOSE) ## Lead runs to staging with fake agents in sandboxes, and
 
 promotion-test: $(GOOSE) ## Test the way from staging to the product, on throwaway Forgejos; RUN=TestStops for one test
 	STACK_SERVICES=minio dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags promotion,devauth -count=1 -v -timeout 20m -run "$(RUN)" ./internal/promotion'
+
+definitions-test: $(GOOSE) ## Test that only a signed and merged version of the definitions gets into Postgres, on a throwaway Forgejo
+	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags definitions -count=1 -v ./internal/platformconfig'
 
 protection-test: ## Test that a changed rule on staging is noticed and can be set again, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh $(GO) test -tags protection -count=1 -v -run '^Test(Forgejo|Definitions)$$' ./internal/protection

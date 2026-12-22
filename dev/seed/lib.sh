@@ -19,6 +19,9 @@ TOKEN_NAME=tada-seed
 # with the agents, have no right there.
 DEFINITIONS_ORG=tada
 DEFINITIONS=platform-config # internal/protection knows this name
+# Signs the first version. All worktrees share one stack, so also this key. For
+# development only: a real one belongs to a person (ADR-0036).
+DEFINITIONS_KEY=$HOME/.cache/tada/definitions-key
 # dev/kind/app.sh sets these to seed the cluster instead of compose.
 ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}
 FORGEJO_ADDRESS=${SEED_FORGEJO_URL:-http://localhost:3000}
@@ -29,7 +32,7 @@ die() {
   exit 1
 }
 
-for tool in curl git jq; do
+for tool in curl git jq ssh-keygen; do
   command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
@@ -103,13 +106,14 @@ token_works() {
   [[ $STATUS == 200 && $(jq -r .login <<<"$BODY") == "$2" ]]
 }
 
-# push <repo> <branch>
+# push <repo> <branch, or full name of a ref>
 push() {
-  local basic
+  local basic ref=$2
+  [[ $ref == refs/* ]] || ref=refs/heads/$ref
   basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64 -w0)
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
-    git -C "$REPOS/$1" push --quiet "$URL/$ORG/$1.git" "refs/heads/$2:refs/heads/$2" \
+    git -C "$REPOS/$1" push --quiet "$URL/$ORG/$1.git" "$ref:$ref" \
     2>"$work/log" || die "$INSTANCE: cannot push $1 $2: $(<"$work/log")"
 }
 
@@ -160,6 +164,16 @@ build_definitions() {
   "${git[@]}" init --quiet --template= --object-format=sha1 --initial-branch=main "$repo"
   "${git[@]}" -C "$repo" add --all
   "${git[@]}" -C "$repo" commit --quiet --message 'The definitions of phase 1'
+
+  if [[ ! -s $DEFINITIONS_KEY ]]; then
+    mkdir -p "$(dirname "$DEFINITIONS_KEY")"
+    ssh-keygen -q -t ed25519 -N '' -C 'local development' -f "$DEFINITIONS_KEY"
+  fi
+  # What `tada definitions sign` does, without a person.
+  local sum
+  sum=$(cd "$repo" && find agents gates pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+  "${git[@]}" -C "$repo" -c gpg.format=ssh -c user.signingkey="$DEFINITIONS_KEY" \
+    tag --sign --message "Definitions v1"$'\n\n'"definitions-sha256: $sum" v1 main
 }
 
 # set_rule <repo> <rule as json> : create or change a branch protection rule

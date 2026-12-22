@@ -119,6 +119,13 @@ seed_definitions() {
   seed_org
   seed_repo "$DEFINITIONS"
   protect_definitions
+  if ! exists "/repos/$ORG/$DEFINITIONS/tags/v1"; then
+    push "$DEFINITIONS" refs/tags/v1
+    echo "  signed version 1 of the definitions"
+  fi
+  # Who may sign, for orchestrator-worker. Only the public key.
+  mkdir -p "$ROOT/dev/.definitions"
+  echo "local 1- $(<"$DEFINITIONS_KEY.pub")" >"$ROOT/dev/.definitions/signers"
 }
 
 "$ROOT/dev/fixtures/build.sh" "$work/repos" >/dev/null

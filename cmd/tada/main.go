@@ -54,6 +54,7 @@ var commands = []command{
 	{"eval run", "[flags] <directory>", "measure how many wrong and right patches of a suite a reviewer stops. For developers, with `make eval`; tada eval run -h shows the flags", 1, evalRun},
 	{"eval check", "[flags] <directory>", "prove the verdicts of a suite with its guard checks", 1, evalCheck},
 	{"eval snapshots", "[flags] <directory>", "print the environments of a suite that have to be built first", 1, evalSnapshots},
+	{"definitions sign", "--key <file> <directory>", "show what changed on main of platform-config since the last version, and sign it as the next one. Only for the owner, in a clone of that repository", 1, signDefinitions},
 	{"version", "", "show the version of this client", 0, func(context.Context, []string) error {
 		printLine("tada", version)
 		return nil
