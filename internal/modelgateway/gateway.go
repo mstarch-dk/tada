@@ -278,6 +278,10 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 		return p, call, refusal{status: http.StatusForbidden, stop: StopBudget, message: fmt.Sprintf(
 			"the budget of the run does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)", run.Spent, p.highest, run.Limit)}
 	}
+	if run.SpentByStep+p.highest > run.StepCostLimit {
+		return p, call, refusal{status: http.StatusForbidden, stop: StopStepBudget, message: fmt.Sprintf(
+			"the budget of the step does not allow this call: spent %d, the call at most %d, limit %d (millionths of a euro)", run.SpentByStep, p.highest, run.StepCostLimit)}
+	}
 	// An agent counts its own calls and ends in a good way. This is for one that
 	// does not, and leaves room for calls that it tried again.
 	if run.StepLimit > 0 && run.Calls >= run.StepLimit+run.StepLimit/4 {

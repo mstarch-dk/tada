@@ -22,6 +22,7 @@ case gates.ToPerson: // needs_person
 ```
 
 - **Without a `Plan`, the seven gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
+- **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
 - **Both calls can be repeated** after a crash. The gates then begin again in new sandboxes, and the first report that is stored counts. Both end their step.

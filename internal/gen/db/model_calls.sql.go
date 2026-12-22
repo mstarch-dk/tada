@@ -151,6 +151,7 @@ func (q *Queries) GetRecordedAnswer(ctx context.Context, arg GetRecordedAnswerPa
 
 const getSpentByRun = `-- name: GetSpentByRun :one
 SELECT coalesce(sum(c.cost_microeuro), 0)::bigint AS microeuro,
+       coalesce(sum(c.cost_microeuro) FILTER (WHERE c.step_id = $1), 0)::bigint AS microeuro_of_step,
        count(*) FILTER (WHERE c.step_id = $1 AND c.status <> 'refused') AS calls_of_step
 FROM model_calls c
 JOIN steps s ON s.id = c.step_id
@@ -163,20 +164,23 @@ type GetSpentByRunParams struct {
 }
 
 type GetSpentByRunRow struct {
-	Microeuro   int64
-	CallsOfStep int64
+	Microeuro       int64
+	MicroeuroOfStep int64
+	CallsOfStep     int64
 }
 
 // Calls that still run count with their highest possible cost.
 func (q *Queries) GetSpentByRun(ctx context.Context, arg GetSpentByRunParams) (GetSpentByRunRow, error) {
 	row := q.db.QueryRow(ctx, getSpentByRun, arg.StepID, arg.RunID)
 	var i GetSpentByRunRow
-	err := row.Scan(&i.Microeuro, &i.CallsOfStep)
+	err := row.Scan(&i.Microeuro, &i.MicroeuroOfStep, &i.CallsOfStep)
 	return i, err
 }
 
 const lockRunForModelCall = `-- name: LockRunForModelCall :one
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, r.step_limit, p.data_level
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, p.data_level,
+       -- The lower one counts, so the budget of a step cannot raise a limit.
+       least(r.step_limit, s.call_limit)::integer AS step_limit, least(r.cost_limit_microeuro, s.cost_limit_microeuro)::bigint AS step_cost_limit_microeuro
 FROM steps s
 JOIN runs r ON r.id = s.run_id
 JOIN work_items w ON w.id = r.work_item_id
@@ -191,10 +195,11 @@ type LockRunForModelCallParams struct {
 }
 
 type LockRunForModelCallRow struct {
-	Active             bool
-	CostLimitMicroeuro int64
-	StepLimit          int32
-	DataLevel          string
+	Active                 bool
+	CostLimitMicroeuro     int64
+	DataLevel              string
+	StepLimit              int32
+	StepCostLimitMicroeuro int64
 }
 
 // What decides whether a step may call a model. The lock makes the calls of one
@@ -205,8 +210,9 @@ func (q *Queries) LockRunForModelCall(ctx context.Context, arg LockRunForModelCa
 	err := row.Scan(
 		&i.Active,
 		&i.CostLimitMicroeuro,
-		&i.StepLimit,
 		&i.DataLevel,
+		&i.StepLimit,
+		&i.StepCostLimitMicroeuro,
 	)
 	return i, err
 }

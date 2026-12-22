@@ -1,0 +1,201 @@
+package bugfix
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"tada/internal/artifact"
+	"tada/internal/definition"
+	"tada/internal/gates"
+	"tada/internal/gen/db"
+	"tada/internal/gitclone"
+	"tada/internal/modelgateway"
+	"tada/internal/runcontrol"
+	"tada/internal/runcreds"
+)
+
+// What the steps of a run hand to each other, as typed artifacts (ADR-0041).
+
+// protectedFiles is the name of the result for a commit that staging refused,
+// because of a file that no agent may change.
+const protectedFiles = "protected_files"
+
+func (a *Activities) artifacts() *artifact.Store {
+	return &artifact.Store{Pool: a.Pool, Objects: a.Objects}
+}
+
+// begin fixes the inputs of a step and returns them. A step that has ended
+// already, by an earlier call, needs none: what it found is stored.
+func (a *Activities) begin(ctx context.Context, step uuid.UUID, inputs definition.Inputs, untrusted bool) (refs []artifact.Ref, ended bool, err error) {
+	refs, err = a.artifacts().Begin(ctx, step, inputs, untrusted)
+	if errors.Is(err, artifact.ErrNotActive) {
+		return nil, true, nil
+	}
+	return refs, false, err
+}
+
+// agentOf returns the definition of the agent of a step and its prompt. This
+// worker can be newer than the run, so it checks the agent again.
+func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt, error) {
+	name := cmp.Or(in.Definition, "implementer")
+	agent, ok := a.Definitions.Agents[name]
+	if !ok {
+		return agent, definition.Prompt{}, person("there is no agent %s any more", name)
+	}
+	if err := supportedAgent(agent); err != nil {
+		return agent, definition.Prompt{}, person("%v", err)
+	}
+	return agent, a.Definitions.Prompts[agent.Prompt], nil
+}
+
+// inputs returns the texts for the prompt of an agent: what its definition names
+// as inputs, and nothing else.
+func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, agent definition.Agent) (texts map[definition.Artifact]string, ended bool, err error) {
+	texts = map[definition.Artifact]string{}
+	if _, ok := agent.Inputs[definition.WorkItem]; ok || !in.Plan.Typed {
+		texts[definition.WorkItem] = workItemText(run.Title, run.Body)
+	}
+	if !in.Plan.Typed {
+		feedback, err := a.feedback(ctx, in)
+		if feedback != "" {
+			texts[definition.GateResults] = feedback
+		}
+		return texts, false, err
+	}
+	refs, ended, err := a.begin(ctx, step, agent.Inputs, agent.Trifecta.UntrustedContent)
+	if err != nil || ended {
+		return nil, ended, err
+	}
+	for _, ref := range refs {
+		_, content, err := a.artifacts().Read(ctx, in.Run, step, ref.ID)
+		if err != nil {
+			return nil, false, err
+		}
+		if texts[ref.Kind], err = inputText(ref.Kind, content); err != nil {
+			return nil, false, fmt.Errorf("artifact %s: %w", ref.ID, err)
+		}
+	}
+	return texts, false, nil
+}
+
+// tryLimits of one step of an agent.
+type tryLimits struct {
+	calls       int
+	time, quiet time.Duration
+}
+
+// limits are those that the run was started with, or the budget of the agent if
+// that is lower.
+func (a *Activities) limits(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, agent definition.Agent) (tryLimits, error) {
+	limits := tryLimits{int(run.StepLimit), time.Duration(run.TrySeconds) * time.Second, time.Duration(run.QuietSeconds) * time.Second}
+	if !in.Plan.Typed {
+		return limits, nil
+	}
+	budget := agent.Budget
+	limits.calls = min(limits.calls, budget.ModelCalls)
+	limits.time = min(limits.time, time.Duration(budget.Minutes)*time.Minute)
+	limits.quiet = min(limits.quiet, time.Duration(budget.QuietMinutes)*time.Minute)
+	return limits, runcontrol.LimitStep(ctx, a.Pool, step, budget)
+}
+
+// keepDiff writes the change of an agent as an artifact: everything between the
+// base of the run and the commit that Commit will make. problem says that the
+// change cannot be handed over.
+func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID, repository string, patch []byte) (problem string, err error) {
+	c, _, remove, err := a.clone(ctx, a.remote(repository, runcreds.Branch(in.Run)))
+	if err != nil {
+		return "", err
+	}
+	defer remove()
+	in.Source = in.Attempt // as Commit gets it
+	commit, err := write(ctx, c, in, patch)
+	if errors.Is(err, gitclone.ErrRefused) {
+		return "", nil // Commit refuses it too, and tells a person
+	}
+	if err != nil {
+		return "", err
+	}
+	diff := artifact.Diff{Base: in.Plan.Base.Commit, Commit: commit.Commit, Tree: commit.Tree}
+	if commit.Tree == in.Plan.Base.Tree {
+		diff.Base = in.Head.Commit // this try took everything back
+	}
+	files, err := c.Changed(ctx, diff.Base, diff.Commit)
+	if err != nil {
+		return "", err
+	}
+	for _, file := range files {
+		diff.Files = append(diff.Files, file.Path)
+	}
+	whole, err := c.Patch(ctx, diff.Base, diff.Commit)
+	if err != nil {
+		return "", err
+	}
+	diff.SetPatch(whole)
+	text, err := db.New(a.Pool).GetLastAnswer(ctx, pgUUID(step))
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	diff.Explanation = shorten(modelgateway.Redact(text, nil), 60000)
+	_, err = a.artifacts().Write(ctx, step, diff)
+	var invalid *artifact.InvalidError
+	if errors.As(err, &invalid) || errors.Is(err, artifact.ErrWritten) {
+		return "the change cannot be handed to the next step: " + err.Error(), nil
+	}
+	return "", err
+}
+
+// plan returns the gates of a step, and fixes its inputs: what one of them reads.
+func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID) (*gates.Plan, error) {
+	inputs := definition.Inputs{definition.Diff: definition.Required}
+	plan, err := gates.Phase1()
+	if len(in.Stages) > 0 {
+		if plan, err = gates.NewPlan(in.Stages, a.Definitions.Gates); err != nil {
+			err = person("the gates of the step %s: %v", in.Name, err)
+		}
+		inputs = gateInputs(in.Stages, a.Definitions.Gates)
+	}
+	if err != nil || !in.Plan.Typed {
+		return plan, err
+	}
+	// The gates run the code of the change. It is as trusted as the diff; without
+	// one, nobody knows.
+	_, reads := inputs[definition.Diff]
+	_, _, err = a.begin(ctx, step, inputs, !reads)
+	return plan, err
+}
+
+func gateInputs(stages [][]string, all map[string]definition.Gate) definition.Inputs {
+	inputs := definition.Inputs{}
+	for _, stage := range stages {
+		for _, gate := range stage {
+			for name, need := range all[gate].Inputs {
+				if inputs[name] != definition.Required {
+					inputs[name] = need
+				}
+			}
+		}
+	}
+	return inputs
+}
+
+// keepRefusal writes the results of a commit that staging refused, so that the
+// next try reads them like those of the gates.
+func (a *Activities) keepRefusal(ctx context.Context, in StepInput, step uuid.UUID, tree, refused string) error {
+	if !in.Plan.Typed {
+		return nil
+	}
+	_, ended, err := a.begin(ctx, step, definition.Inputs{definition.Diff: definition.Required}, false)
+	if err != nil || ended {
+		return err
+	}
+	_, err = a.artifacts().Write(ctx, step, artifact.GateResults{Tree: tree, Results: []artifact.GateResult{{
+		Gate: protectedFiles, Outcome: string(gates.Failed), Summary: refused, NotChecked: []string{}, Feedback: refused,
+	}}})
+	return err
+}

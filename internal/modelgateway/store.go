@@ -18,6 +18,8 @@ type Run struct {
 	Active       bool
 	Level        string
 	Limit, Spent int64 // millionths of a euro
+	// The same for the step, whose limit is never above that of the run.
+	StepCostLimit, SpentByStep int64
 	// Calls that the step has made, and how many an agent may make in one.
 	Calls, StepLimit int64
 }
@@ -47,6 +49,8 @@ const (
 	// StopBudget means that the call was refused, because the run has no money
 	// left for it.
 	StopBudget = "over_budget"
+	// StopStepBudget is the same for the money of the step.
+	StopStepBudget = "over_step_budget"
 	// StopSteps means that the call was refused, because the agent did not stop
 	// at its limit on steps.
 	StopSteps = "over_steps"
@@ -101,6 +105,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 		var call Call
 		call, refused = decide(Run{
 			Active: row.Active, Level: row.DataLevel, Limit: row.CostLimitMicroeuro, Spent: spent.Microeuro,
+			StepCostLimit: row.StepCostLimitMicroeuro, SpentByStep: spent.MicroeuroOfStep,
 			Calls: spent.CallsOfStep, StepLimit: int64(row.StepLimit),
 		})
 		params := db.CreateModelCallParams{

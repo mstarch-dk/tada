@@ -1,7 +1,7 @@
 // Package bugfix leads a work item to a change in staging: a person starts a
 // run on the accepted text, an agent works in a sandbox, tada commits, the gates
-// judge, and what passes goes to staging. The order is fixed in workflow.go. See
-// README.md.
+// judge, and what passes goes to staging. The order, the gates, the prompt and the
+// budgets come from definitions. See README.md.
 package bugfix
 
 import (

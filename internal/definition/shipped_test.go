@@ -23,7 +23,7 @@ func TestShipped(t *testing.T) {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	require.NoError(t, err)
 
-	// The gates, the tries and the prompt are also in code, and must be the same.
+	// The gates and the tries are also in code, and must be the same.
 	bugfix := set.Pipelines["bugfix"]
 	fix := bugfix.Steps[0]
 	require.Equal(t, definition.LoopUntil, fix.Kind)
@@ -38,30 +38,6 @@ func TestShipped(t *testing.T) {
 	phase1, err := gates.Phase1()
 	require.NoError(t, err)
 	require.Equal(t, phase1.Stages(), plan.Stages(), "a change without a plan is judged as the pipeline says")
-
-	texts := constants(t, "../bugfix/prompt.go")
-	require.Equal(t, []definition.Section{
-		{Text: strings.Replace(texts["taskText"], "%s", "{{work-item}}", 1)},
-		{When: definition.GateResults, Text: strings.Replace(texts["feedbackText"], "%s", "{{gate-results}}", 1)},
-	}, set.Prompts["implementer"].Sections)
-}
-
-// constants reads the texts of a Go file that this package cannot use.
-func constants(t *testing.T, name string) map[string]string {
-	t.Helper()
-	parsed, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
-	require.NoError(t, err)
-	texts := map[string]string{}
-	ast.Inspect(parsed, func(n ast.Node) bool {
-		if spec, ok := n.(*ast.ValueSpec); ok && len(spec.Values) == 1 {
-			if value, ok := spec.Values[0].(*ast.BasicLit); ok && value.Kind == token.STRING {
-				texts[spec.Names[0].Name], err = strconv.Unquote(value.Value)
-				require.NoError(t, err)
-			}
-		}
-		return true
-	})
-	return texts
 }
 
 // TestKnownIsComplete compares the catalog with the code that it describes.

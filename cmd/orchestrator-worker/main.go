@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"runtime/debug"
@@ -84,7 +85,7 @@ func run() error {
 	}
 	defer temporal.Close()
 
-	set, err := definition.Load(definitions.Files, definition.Known)
+	set, err := definition.Load(definitionFiles, definition.Known)
 	if err != nil {
 		return fmt.Errorf("definitions: %w", err)
 	}
@@ -134,6 +135,9 @@ var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.
 	reports := gates.Postgres{Pool: store.Pool, Objects: store.Objects, Bucket: agentrun.Bucket}
 	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports}, reports}
 }
+
+// definitionFiles is a variable only for a test, which runs another pipeline.
+var definitionFiles fs.FS = definitions.Files
 
 // interceptors are only for a test, which kills the worker at chosen points.
 var interceptors []interceptor.WorkerInterceptor

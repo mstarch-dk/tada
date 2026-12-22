@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"tada/internal/environment"
+	"tada/internal/gates"
 )
 
 // Gates decide whether a change is good enough for a person to look at. All
@@ -15,10 +16,12 @@ type Gates interface {
 	// compared with them, and ends the step. broken says why nothing can be
 	// judged; then a person must look.
 	Baseline(ctx context.Context, change Change) (broken string, err error)
-	// Judge runs all gates and ends the step. An error means that a gate could
+	// Judge runs the gates of change.Plan, and ends the step. If the inputs of the
+	// step are fixed, it writes the artifact gate-results with that. An error means that a gate could
 	// not work, and not that the change is bad.
 	Judge(ctx context.Context, change Change) (Verdict, error)
-	// Feedback tells the agent what a step found, after Judge.
+	// Feedback tells the agent what a step found, after Judge. Only for a run from
+	// before TASK-21.26, whose gates wrote no artifact.
 	Feedback(ctx context.Context, step uuid.UUID) (string, error)
 }
 
@@ -30,6 +33,8 @@ type Change struct {
 	Clone        string
 	Base, Commit string
 	Snapshot     environment.Snapshot
+	// Plan has the gates that Judge runs. Nil for Baseline.
+	Plan *gates.Plan
 }
 
 // Verdict of all gates about one tree.

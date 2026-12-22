@@ -39,6 +39,17 @@ LIMIT 100;
 UPDATE runs SET admitted_at = now(), deadline = now() + make_interval(secs => @run_seconds::integer)
 WHERE id = @id AND admitted_at IS NULL AND ended_at IS NULL;
 
+-- name: LowerLimitsOfRun :exec
+-- A budget can only lower a limit. A run that has ended stays as it is.
+UPDATE runs SET cost_limit_microeuro = least(cost_limit_microeuro, @cost_microeuro::bigint),
+    deadline = least(deadline, admitted_at + make_interval(secs => @seconds::integer))
+WHERE id = @id AND ended_at IS NULL;
+
+-- name: LowerLimitsOfStep :exec
+-- least leaves out a limit that is not set yet.
+UPDATE steps SET cost_limit_microeuro = least(cost_limit_microeuro, @cost_microeuro::bigint), call_limit = least(call_limit, @calls::integer)
+WHERE id = @id AND status = 'running';
+
 -- name: ListActiveRuns :many
 SELECT r.id, r.status, r.admitted_at, p.staging_name
 FROM runs r

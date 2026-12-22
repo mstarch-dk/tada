@@ -14,22 +14,23 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `Definition` | Returns the pipeline once for the whole run, or says what this version cannot do in it |
 | `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
-| `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)). Its result is a patch |
+| `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifact `diff` |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
-| `gates` | Judges the commit. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
-| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, the gates judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
+| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
+| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
 ## What to know
 
 - **Only an operator starts a run.** The text that this person sends is stored in the work item and is the only text that the agent gets. Nothing reads the issue again, so a later edit has no effect.
-- **The text is data.** [prompt.go](prompt.go) puts it between two marks with a hash that the text cannot know, names its source, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
+- **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
+- **A step reads only its declared inputs,** as typed artifacts that are fixed when it begins ([handover.go](handover.go), [ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). What an agent writes is marked as untrusted, and so are the results of the gates about it.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
 - **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make kill-test` kills the worker during and after each of them; [run it by hand](../../dev/bugfix/README.md#kill-test) after a change of this.
 - **The stop is checked in each activity,** every 5 seconds. After a [stop](../../docs/runbooks/stop-runs.md) no step begins, and one that works is cancelled.
-- **Limits come from the table `run_controls`,** and a run keeps those that it was started with ([ADR-0026](../../docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). At a limit the patch of the agent is kept, and a person gets the work item with the reason.
+- **Limits come from the table `run_controls`,** and a run keeps those that it was started with ([ADR-0026](../../docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). The budgets of the pipeline and the agent can lower them, and never raise them. At a limit the patch of the agent is kept, and a person gets the work item with the reason.
 - **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
-- **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, and it counts as a try.
+- **A protected file** is refused by Forgejo when tada pushes. The agent is told which file it was, as `gate-results` of the commit, and it counts as a try.
 - **A run has one trace.** Its id is the id of the run without hyphens ([tracing](../tracing/tracing.go)).
 - **A worker without sandboxes** (no `SANDBOX_NAMESPACE`) ends a run at once with a message for a person. So does a sandbox server that must [pass its proof](../dockerproxy/README.md#the-proof-of-the-server) first, also in the middle of a run.
 - **In a cluster** the snapshot comes from a registry ([environment](../environment/README.md#where-snapshots-are)). A pod that disappears leads to a new agent in a new pod, at most `maxLost` times in a run.
@@ -46,7 +47,9 @@ The [promotion](../promotion/README.md) follows these rules, and so must everyth
 ## Change the workflow
 
 - **The fixed flow `BugFix` in [workflow.go](workflow.go) is only there for runs that began with it.** Do not change it. `workflow_test.go` runs each scenario on both workflows, and they must do the same.
-- **A definition can only have what `supported` allows.** Its budgets have no effect yet: the limits in `run_controls` hold. The prompt is the one in [prompt.go](prompt.go).
+- **A definition can only have what `supported` allows,** and the run ends before it begins if there is more. ADR-0041 has the list. A new output of an agent needs code that takes it out of the sandbox, and a new input needs words in `inputText`.
+- **`Plan.Typed` is false in runs from before artifacts and budgets.** Such a run keeps the old way to its end.
+- **After a change of the prompt `implementer`,** change the two texts in [testdata](testdata/README.md) too: a test compares them.
 
 Temporal repeats a workflow from its history, so a change of the order can break runs that are under way. `TestReplay` repeats the recorded histories in [testdata](testdata/README.md), also in CI. When it fails, use `workflow.GetVersion` and keep the old histories.
 

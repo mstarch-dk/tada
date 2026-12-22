@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -75,27 +74,12 @@ func Task(prompt definition.Prompt, in Input) (string, error) {
 		definition.GateResults: gateText(in.Gates),
 		definition.Diff:        diffText(patch),
 	}
-	var b strings.Builder
-	var missing error
-	for _, section := range prompt.Sections {
-		if _, ok := texts[section.When]; section.When != "" && !ok {
-			continue
-		}
-		// In one pass, so that a text cannot have a place for another one.
-		b.WriteString(place.ReplaceAllStringFunc(section.Text, func(found string) string {
-			name := definition.Artifact(found[2 : len(found)-2])
-			text, ok := texts[name]
-			if !ok {
-				missing = fmt.Errorf("a reviewer does not get the artifact %s", name)
-			}
-			return untrusted.Mark(string(name), untrusted.Reveal(text))
-		}))
-	}
-	fmt.Fprintf(&b, format, OutputFile)
-	return b.String(), missing
+	task, err := prompt.Fill(func(name definition.Artifact) (string, bool) {
+		text, ok := texts[name]
+		return untrusted.Mark(string(name), untrusted.Reveal(text)), ok
+	})
+	return task + fmt.Sprintf(format, OutputFile), err
 }
-
-var place = regexp.MustCompile(`\{\{[^{}]*\}\}`)
 
 func gateText(results artifact.GateResults) string {
 	var b strings.Builder

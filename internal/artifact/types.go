@@ -90,6 +90,7 @@ type Finding struct {
 type GateResults struct {
 	Tree    string       `json:"tree"`
 	Results []GateResult `json:"results"`
+	NotRun  []string     `json:"not_run,omitempty"` // because one before them failed
 }
 
 // GateResult is the decision of one gate.
@@ -98,6 +99,8 @@ type GateResult struct {
 	Outcome    string   `json:"outcome"` // passed, failed, quarantined or error
 	Summary    string   `json:"summary"`
 	NotChecked []string `json:"not_checked"`
+	// Feedback tells the next try what to repair, with the output of commands.
+	Feedback string `json:"feedback,omitempty"`
 }
 
 // Questions are what an agent must know before it can go on.

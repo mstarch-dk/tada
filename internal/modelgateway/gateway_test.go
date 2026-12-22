@@ -166,7 +166,7 @@ func newBench(t *testing.T) *bench {
 	for _, target := range targets {
 		write(target.provider.Name+".key", []byte(canary+"\n"))
 	}
-	b := &bench{store: &memory{run: Run{Active: true, Level: levelStandard, Limit: 1_000_000}}}
+	b := &bench{store: &memory{run: Run{Active: true, Level: levelStandard, Limit: 1_000_000, StepCostLimit: 1_000_000}}}
 	b.answer = always(http.StatusOK, messagesAnswer)
 	client := NewClient()
 	client.Transport = b

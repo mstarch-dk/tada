@@ -1,0 +1,4 @@
+[
+  {"run": "if [ -e NOTES.md ]; then echo More >> NOTES.md; else echo Notes > NOTES.md; fi"},
+  {"run": "if [ $(wc -l < NOTES.md) = 2 ]; then sleep 600; fi"}
+]

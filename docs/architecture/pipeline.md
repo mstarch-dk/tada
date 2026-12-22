@@ -160,9 +160,11 @@ sequenceDiagram
   loop loop_until, a round for each try
     P->>A: step agent (references)
     A->>W: Implement, again if the sandbox is lost
+    Note over W: reads its inputs,<br/>writes the artifact diff
     A->>W: Commit
     A-->>P: commit, or a refused file
-    P->>W: step gate: Judge
+    P->>W: step gate: Judge, with the gates of the step
+    Note over W: reads diff,<br/>writes gate-results
     W-->>P: verdict
     Note over P: after 5 rounds,<br/>continues as new
   end
@@ -174,7 +176,7 @@ sequenceDiagram
   Note over I: waits for the approval,<br/>then opens the pull request
 ```
 
-The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 ## Work item states
 

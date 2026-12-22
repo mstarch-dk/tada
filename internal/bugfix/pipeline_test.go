@@ -3,6 +3,7 @@ package bugfix
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -96,12 +97,15 @@ func TestUnsupported(t *testing.T) {
 		"the next one must be promote": func(_ *definition.Set, p *definition.Pipeline) {
 			p.Steps = []definition.Step{p.Steps[0], p.Steps[1], p.Steps[0], p.Steps[2]}
 		},
-		"nothing can follow":          func(_ *definition.Set, p *definition.Pipeline) { p.Steps = append(p.Steps, p.Steps[2]) },
-		"belongs to a step of tada":   func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[0].ID = stepCommit },
-		"all gates in their fixed":    func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[1].Stages = [][]string{{"tests"}} },
+		"nothing can follow":        func(_ *definition.Set, p *definition.Pipeline) { p.Steps = append(p.Steps, p.Steps[2]) },
+		"belongs to a step of tada": func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[0].ID = stepCommit },
+		"there is no gate other":    func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[1].Stages = [][]string{{"other"}} },
+		"needs changed_files in an": func(_ *definition.Set, p *definition.Pipeline) {
+			p.Steps[0].Steps[1].Stages = [][]string{{"reproduction", "existing_tests"}}
+		},
 		"a diff as its only output":   agent(func(a *definition.Agent) { a.Outputs = append(a.Outputs, definition.Plan) }),
 		"can only read":               agent(func(a *definition.Agent) { a.Inputs[definition.Plan] = definition.Required }),
-		"have the prompt implementer": agent(func(a *definition.Agent) { a.Prompt = "other" }),
+		"have the right write":        agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
 		"must be chosen at the start": agent(func(a *definition.Agent) { a.Model = definition.Model{Primary: "mistral-5-flash"} }),
 		"no tools, packages":          agent(func(a *definition.Agent) { a.Tools = []string{"web/fetch"} }),
 	} {
@@ -115,4 +119,83 @@ func TestUnsupported(t *testing.T) {
 			require.True(t, isPerson(err))
 		})
 	}
+}
+
+// TestOtherPipeline: a pipeline with two agents and gates of its own. Each step
+// gets its own agent or gates, and a newer staging is judged by all gates that
+// judged the newest change.
+func TestOtherPipeline(t *testing.T) {
+	quick, slow := [][]string{{"changed_files"}, {"secrets"}}, [][]string{{"changed_files"}, {"build", "lint", "tests"}}
+	agent := func(id, name string) definition.Step {
+		return definition.Step{ID: id, Kind: definition.AgentStep, Agent: name}
+	}
+	gate := func(id string, stages [][]string) definition.Step {
+		return definition.Step{ID: id, Kind: definition.GateStep, Stages: stages}
+	}
+	pipeline := definition.Pipeline{Name: pipelineName, Steps: []definition.Step{
+		{ID: "first", Kind: definition.LoopUntil, MaxRounds: 2, Steps: []definition.Step{agent("write", "implementer"), gate("early", quick)}},
+		{ID: "second", Kind: definition.LoopUntil, MaxRounds: 2, Steps: []definition.Step{agent("polish", "polisher"), gate("quick", quick), gate("slow", slow)}},
+		{ID: "approve", Kind: definition.HumanApproval},
+		{ID: "promote", Kind: definition.Promote},
+	}}
+	set := shipped(t)
+	polisher := set.Agents["implementer"]
+	polisher.Name, polisher.Inputs = "polisher", definition.Inputs{definition.Diff: definition.Required}
+	set.Agents["polisher"] = polisher
+	require.NoError(t, supported(set, pipeline))
+
+	env := newEnvironment(t)
+	var a *Activities
+	var steps []string
+	note := func(in StepInput) {
+		text := in.Name
+		if in.Onto != "" {
+			text += " on " + in.Onto
+		}
+		if len(in.Stages) > 0 {
+			text += fmt.Sprint(" ", in.Stages)
+		}
+		if in.Definition != "" {
+			text += " by " + in.Definition
+		}
+		steps = append(steps, text)
+	}
+	env.OnActivity(a.Definition, mock.Anything).Return(pipeline, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Typed: true}, nil)
+	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
+	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
+		note(in)
+		return agentrun.Outcome{Reason: agentrun.Finished}, nil
+	})
+	env.OnActivity(a.Commit, mock.Anything, mock.Anything).Return(first, nil)
+	env.OnActivity(a.Judge, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Verdict, error) { note(in); return good, nil })
+	env.OnActivity(a.Deliver, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Delivery, error) {
+		note(in)
+		require.Equal(t, "polish", in.Agent)
+		if in.Attempt == 1 {
+			return Delivery{Moved: "newer"}, nil
+		}
+		return delivered, nil
+	})
+	var ending Ending
+	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil })
+	env.ExecuteWorkflow(Pipeline, PipelineInput{Run: uuid.New()})
+	require.NoError(t, env.GetWorkflowError())
+	require.Equal(t, "succeeded", ending.Status, ending.Reason)
+	require.Equal(t, []string{
+		"baseline", "write by implementer", "early [[changed_files] [secrets]]",
+		"polish by polisher", "quick [[changed_files] [secrets]]", "slow [[changed_files] [build lint tests]]", "deliver",
+		"baseline on newer", "quick on newer [[changed_files] [secrets]]", "slow on newer [[changed_files] [build lint tests]]", "deliver on newer",
+	}, steps)
+}
+
+// TestGateInputs: a step reads what one of its gates reads.
+func TestGateInputs(t *testing.T) {
+	all := map[string]definition.Gate{
+		"a": {Inputs: definition.Inputs{definition.Diff: definition.Optional, definition.Plan: definition.Optional}},
+		"b": {Inputs: definition.Inputs{definition.Diff: definition.Required}},
+		"c": {Inputs: definition.Inputs{definition.Diff: definition.Optional}},
+	}
+	require.Equal(t, definition.Inputs{definition.Diff: definition.Required, definition.Plan: definition.Optional}, gateInputs([][]string{{"a"}, {"b", "c"}}, all))
+	require.Empty(t, gateInputs(nil, all))
 }
