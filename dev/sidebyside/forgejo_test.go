@@ -159,7 +159,10 @@ func (f *forgejo) approveAndMerge(t *testing.T, id, head, how string, force bool
 		err := call(t.Context(), "GITHUB_STANDIN", admin, "GET", f.pull(id), nil, &pull)
 		return err == nil && pull.Head.Sha == head
 	}, 30*time.Second, 100*time.Millisecond, "the pull request has the commit")
-	f.as(t, admin, "POST", f.pull(id)+"/reviews", object{"event": "APPROVED", "body": "ok", "commit_id": head}, nil)
+	approve := func() {
+		f.as(t, admin, "POST", f.pull(id)+"/reviews", object{"event": "APPROVED", "body": "ok", "commit_id": head}, nil)
+	}
+	approve()
 	// Forgejo looks for conflicts, and counts how far a branch is behind, a
 	// moment after a push. So "behind" is only its answer if it stays.
 	run(t, f.dir, "git", "fetch", "--quiet", "origin")
@@ -170,7 +173,15 @@ func (f *forgejo) approveAndMerge(t *testing.T, id, head, how string, force bool
 	var err error
 	for range 150 {
 		err = call(t.Context(), "GITHUB_STANDIN", admin, "POST", f.pull(id)+"/merge", object{"Do": how, "head_commit_id": head, "force_merge": force}, nil)
-		if err == nil || !wait(err.Error()) {
+		switch {
+		case err == nil:
+			return nil
+		case strings.Contains(err.Error(), "enough approvals"):
+			// Forgejo dismisses the approvals of older commits a moment after
+			// a push, and with them one that came in between. The merge names
+			// the commit, so approving again approves nothing else.
+			approve()
+		case !wait(err.Error()):
 			return err
 		}
 		time.Sleep(200 * time.Millisecond)
