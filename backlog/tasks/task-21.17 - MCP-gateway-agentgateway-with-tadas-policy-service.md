@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-22T21:44:40Z'
+updated_date: '2026-12-22T22:14:01Z'
 field_updated_at:
   status: '2026-12-22T21:41:33.357Z'
   assignee: '2026-12-22T21:41:33.357Z'
-  content: '2026-12-22T21:44:40.081Z'
+  content: '2026-12-22T22:14:01.533Z'
 labels:
   - phase-2
   - tools
@@ -20,6 +20,22 @@ dependencies:
   - TASK-21.3
 references:
   - docs/adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md
+  - docs/threat-model.md
+modified_files:
+  - cmd/mcp-gateway
+  - cmd/tada/tools.go
+  - internal/mcpgateway
+  - internal/runtoken
+  - internal/runcreds
+  - internal/auth
+  - db/migrations/00023_tool_calls.sql
+  - proto/tada/v1/tool.proto
+  - deploy/agentgateway/config.yaml
+  - deploy/helm/tada/templates/mcp-gateway.yaml
+  - dev/compose/compose.yaml
+  - dev/kind/app.sh
+  - dev/fakes/mcp
+  - dev/e2e/tools_test.go
   - docs/threat-model.md
 parent_task_id: TASK-21
 priority: medium
@@ -72,4 +88,32 @@ Experiment, 2026-12-22, agentgateway 1.8.1, stateless mode, throwaway containers
 - Methods without a rule in the configuration pass the hook by, so the rule is "*". Even so, completion/complete and resources/subscribe have no request hook (code), so the route must allow only the methods that tada uses.
 - JSON-RPC errors and notifications of an MCP server pass the hook by (code): their text is neither limited nor labelled.
 - agentgateway demands a key id (kid) in the token and in the key set.
+
+Decisions while building (details in internal/mcpgateway/README.md, results in ADR-0015)
+- The token for tools has the audience mcp-gateway and the claim tools; the model token has none. An agent without tools gets no token for them.
+- agentgateway runs stateless: no sessions. Tools are named server_tool, so the name of a server has no underscore.
+- Pinned are name, title, description, input and output schema and annotations. Definitions are read every minute (5 s in dev), and a list for an agent that shows another one blocks at once.
+- Only an administrator with a fresh login approves (tada tools show, approve, block), and approves a hash, so what was read is what is approved.
+- Limits: 120 requests a minute and 500 calls for each run, 64 KiB arguments, 256 KiB result. Agents get text only.
+- The trace id is that of the run and not the header traceparent, which a sandbox chooses.
+- A row that stays pending after its run ended means: outcome unknown.
+- supportedAgent() in internal/bugfix is unchanged: it refuses an agent with tools, and no tool exists yet.
+- The migration has number 00023, because TASK-29.1 and TASK-21.26 both have a 00021. Renumber if main has another order when this is merged.
+
+Known gap: JSON-RPC errors, notifications and own requests of an MCP server do not reach mcp-gateway. Register only servers that tada runs itself until that is closed.
+
+For TASK-29.7 [Agents read the backlog]
+- The identity of the run reaches the server in the headers X-Tada-Run, X-Tada-Step and X-Tada-Repository (the id in the table repositories). agentgateway sets them from the checked token and removes what the agent sent. The server also gets its own key as Bearer token and never the run token. It must take the repository from the header and never from the arguments, and refuse everybody without its key.
+- Answer a failure as a result with isError, and keep the list of tools on one page: agentgateway drops nextCursor.
+- Still to connect: Tools of the agent definition into runtoken.Claims (settings in internal/bugfix), Credentials.ToolToken into the sandbox and its list of secrets (internal/agentrun), the service agentgateway for the sandbox, mcp_config of OpenHands, and supportedAgent().
+- Register the server: definition.Known.Tools, MCP_TARGETS in compose, mcpGateway.targets and the connections in the charts, a key in dev/run-token-keys.sh.
+
+Criterion 6, the pilot: OPEN, needs the owner's yes. Nothing was changed on the servers. It would
+- start two more containers on the platform server, agentgateway and mcp-gateway, from images that are pinned in deploy/pilot-images.txt and built by the pilot command;
+- open one more address of the platform server for sandboxes: agentgateway on the private network. That is a third gateway port besides model-gateway and forgejo, next to package-mirror, in both firewalls, in the forwarder (SANDBOX_SERVICES of orchestrator-worker and docker-proxy) and in ADR-0005's list;
+- add one secret, the key between the two (hook.key), and later one for each MCP server, in new-secrets.sh, platform/secrets.sh and the runbook;
+- add networks for agentgateway to mcp-gateway and mcp-gateway to postgres, and the migration 00023;
+- extend proof.sh and test/run.sh: from a sandbox, agentgateway answers 401 without a token, and mcp-gateway and its other ports do not answer. The proof must pass again before any run starts, because docker-proxy refuses sandboxes after such a change;
+- need make pilot-test before the deployment.
+Recommendation: do it together with TASK-29.7. Until then there is no tool to call, and the pilot would only get one more open port.
 <!-- SECTION:NOTES:END -->

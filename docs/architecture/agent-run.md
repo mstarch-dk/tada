@@ -59,7 +59,7 @@ sequenceDiagram
   O->>T: tool call (no agent has a tool yet)
   Note over T: checks token and allowlist
   T->>P: allowed?
-  Note over P: checks run, allowlist, approved<br/>definition, arguments, limits;<br/>writes tool_calls
+  Note over P: checks run, allowlist, approved<br/>definition, arguments and limits,<br/>writes tool_calls
   P-->>T: yes or no, with the id of the call
   Note over T: calls the MCP server
   T->>P: result, with the id
