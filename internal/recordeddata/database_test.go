@@ -176,7 +176,8 @@ func (w *world) check(name string, run uuid.UUID, want int) {
 	keep := map[bool]int{true: 1}
 	rows(keep[want == everything], "agent_events WHERE step_id", "recorded_activities WHERE step_id")
 	rows(keep[want != nothing], "runs WHERE id", "steps WHERE run_id", "artifacts WHERE step_id", "step_inputs WHERE step_id", "gate_results WHERE step_id",
-		"run_manifests WHERE step_id", "model_calls WHERE step_id", "agent_runs WHERE step_id", "work_items WHERE id")
+		"run_manifests WHERE step_id", "model_calls WHERE step_id", "agent_runs WHERE step_id")
+	rows(1, "work_items WHERE id") // the backlog stays
 	var objects []string
 	if want != nothing {
 		objects = []string{"artifacts/ID/gates/without-a-row.json", "artifacts/ID/patch/1.patch", "artifacts/baselines/e/ID.json", "artifacts/changes/ID/1.json"}
@@ -261,6 +262,8 @@ func TestCrash(t *testing.T) {
 	w.check("later", run, nothing)
 }
 
+// TestWorkItems: the items are a backlog and stay, with and without runs
+// (ADR-0038). Their runs go as before.
 func TestWorkItems(t *testing.T) {
 	w := newWorld(t)
 	item := func(days int) uuid.UUID {
@@ -269,11 +272,14 @@ func TestWorkItems(t *testing.T) {
 			VALUES ($1, $2, 'bug_fix', 't', 'b', $2, now() - make_interval(days => $3))`, id, w.repository, days)
 		return id
 	}
-	fresh, old := item(179), item(181)
+	fresh, old := item(179), item(1000)
+	run := w.run(w.repository, 400)
 	w.round()
-	require.Equal(t, 1, w.count("work_items WHERE id = $1", fresh))
-	require.Equal(t, 0, w.count("work_items WHERE id = $1", old))
-	require.Equal(t, 1, w.count("events WHERE type = 'work_item.deleted' AND work_item_id = $1", old))
+	w.check("an expired run", run, nothing)
+	for _, id := range []uuid.UUID{fresh, old, run} { // the item of the run has its id
+		require.Equal(t, 1, w.count("work_items WHERE id = $1", id))
+		require.Equal(t, 0, w.count("events WHERE type = 'work_item.deleted' AND work_item_id = $1", id))
+	}
 }
 
 // TestServiceCannotDeleteEarly tries what a compromised service could.

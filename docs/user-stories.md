@@ -124,7 +124,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] I can change direction at any time, without stopping what already works well
 - [ ] I see who changed what, and when
 
-**Today:** nothing. In the [database](architecture/schema.md), a work item has no parent, priority or dependency. **This is the other large gap:** the plan for tada itself is steered this way every day, and its users cannot do it.
+**Today:** only the data and the rules, in [internal/backlog](../internal/backlog/README.md). No command and no page uses them yet. **This is the other large gap:** the plan for tada itself is steered this way every day, and its users cannot do it.
 
 ### 4. Turn a specification into items
 

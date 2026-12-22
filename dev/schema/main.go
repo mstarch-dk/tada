@@ -27,7 +27,7 @@ const mermaidInit = `%%{init: {"theme":"base","look":"classic","themeVariables":
 const footer = `
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 
-Sources: plan section [2](../../plans/01-platform-plan-v3.md#2-data-model-postgres), [ADR-0009](../adr/0009-postgres-as-the-only-database.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md). Compared with the plan, ` + "`runs`, `steps` and `model_calls`" + ` are its ` + "`pipeline_runs`, `step_runs` with `agent_runs`, and `llm_calls`" + `. Tables that phase 1 does not use come later.
+Sources: plan section [2](../../plans/01-platform-plan-v3.md#2-data-model-postgres), [ADR-0009](../adr/0009-postgres-as-the-only-database.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md), [ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). Compared with the plan, ` + "`runs`, `steps` and `model_calls`" + ` are its ` + "`pipeline_runs`, `step_runs` with `agent_runs`, and `llm_calls`" + `. Tables that phase 1 does not use come later.
 `
 
 func main() {
