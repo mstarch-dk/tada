@@ -18,7 +18,7 @@ import (
 	"tada/internal/protection"
 )
 
-// The branches of deleted runs (ADR-0028, threat T13). Forgejo deletes no
+// The branches of deleted runs (ADR-0029, threat T13). Forgejo deletes no
 // branch that a rule matches, and the rule for all branches matches every one.
 // So that rule goes away for a moment, but only while nobody whom it restrains
 // can write to the repository, and under a lock that Issue takes too.

@@ -9,6 +9,12 @@ import (
 // A check is a slow test with the files that can change its result. Change
 // this list when a check reads other files, or when there is a new check; the
 // unit tests find what is missing.
+//
+// A file in paths makes the check required: make check runs it. A file in
+// broad only recommends it, and Claude decides from the meaning and risk of the
+// change. Broad are shared files that most changes touch without changing what
+// the check tests, such as go.mod or the Dockerfile of the services. A pinned
+// file is required in broad too.
 type check struct {
 	name string
 	run  []string // the arguments of make
@@ -18,6 +24,12 @@ type check struct {
 	// paths are files, directories with a slash at the end, or patterns for
 	// path.Match. Tests in them count too, and Markdown only with its full name.
 	paths []string
+	// broad are files as in paths that only recommend the check. The Makefile
+	// here stands for its lines outside every target: a changed target counts
+	// for the checks whose target reaches it.
+	broad []string
+	// makes are targets of the Makefile that the scripts of the check start.
+	makes []string
 	// image: a changed line with the digest of an image counts too, when it
 	// contains this.
 	image string
@@ -74,11 +86,13 @@ var checks = []check{
 		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true,
 		packages: services,
 		paths: []string{
-			"Makefile", "go.mod", "go.sum", "dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/",
+			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
-			"db/migrations/", "internal/sandbox/sandboxtest/", "cmd/tada/", "definitions/protected-paths/common.txt",
-			"deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"deploy/package-mirror/",
+			"internal/sandbox/sandboxtest/", "cmd/tada/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
+		},
+		broad: []string{
+			"Makefile", "go.mod", "go.sum", "db/migrations/",
+			"deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/temporal-certs.sh", "deploy/package-mirror/",
 			// Compose uses these files of the chart.
 			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
 			"deploy/helm/tada-deps/charts/postgres/files/roles.sh",
@@ -94,11 +108,16 @@ var checks = []check{
 		// Not the packages of the services: compose tests these. The cluster
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
-			"deploy/helm/", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/e2e/run.sh", "dev/schema/database-urls.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "deploy/package-mirror/",
+			"deploy/helm/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
-			"db/migrations/", "internal/temporalclient/",
+			// env-builder publishes the snapshots there, from the toolchains and the agent.
+			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",
 			"cmd/api/", "cmd/audit-copier/", "cmd/integrations/", "cmd/model-gateway/", "cmd/orchestrator-worker/",
+		},
+		broad: []string{
+			"Makefile", "deploy/Dockerfile", "deploy/Dockerfile.dockerignore", "deploy/package-mirror/", "db/migrations/",
+			"dev/temporal-certs.sh", "dev/schema/database-urls.sh", "internal/temporalclient/", "images/",
 		},
 	},
 	{
@@ -148,6 +167,15 @@ var checks = []check{
 		},
 	},
 	{
+		// A cluster of its own, with gVisor from /opt/gvisor; see dev/kind/gvisor.sh.
+		name: "kind-gvisor-test", run: []string{"kind-gvisor-test"},
+		paths: []string{
+			"internal/sandbox/sandbox.go", "internal/sandbox/sandboxtest/", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
+			"deploy/helm/tada-sandboxes/", "dev/kind/gvisor.sh", "dev/kind/gvisor-cluster.yaml", "dev/kind/sandbox-test.sh", "dev/kind/sandbox-test.yaml",
+			"dev/kind/cilium-values.yaml", "dev/kind/lib.sh", "dev/baseline/images/stockroom.Dockerfile",
+		},
+	},
+	{
 		name: "agentrun-test", run: []string{"agentrun-test"},
 		also: "with SANDBOX_RUNTIME=runsc",
 		paths: []string{
@@ -167,17 +195,18 @@ var checks = []check{
 		paths: []string{
 			"internal/gates/", "definitions/refused-files/", "definitions/environments/", "definitions/protected-paths/common.txt",
 			"definitions/protected-paths/protectedpaths.go", "db/queries/gates.sql", "dev/fixtures/", "dev/environment/",
-			"internal/environment/", "internal/sandbox/docker/docker.go", "images/",
-			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/environment/", "internal/sandbox/docker/docker.go",
 		},
+		broad: []string{"images/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh"},
 	},
 	{
 		name: "pilot-test", run: []string{"pilot-test"},
 		// What its compose file shares with the local stack, the image that it
 		// deploys, and how the worker reaches Docker on another server.
-		paths: []string{
-			"deploy/Dockerfile", "deploy/release-check.sh", "cmd/orchestrator-worker/provider.go",
-			"deploy/pilot/", "deploy/package-mirror/", "deploy/temporal-certs.sh", "deploy/helm/tada-deps/charts/postgres/files/",
+		paths: []string{"deploy/release-check.sh", "cmd/orchestrator-worker/provider.go", "deploy/pilot/"},
+		makes: []string{"pilot-tool"},
+		broad: []string{
+			"deploy/Dockerfile", "deploy/package-mirror/", "deploy/temporal-certs.sh", "deploy/helm/tada-deps/charts/postgres/files/",
 			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
 		},
 	},
@@ -185,18 +214,29 @@ var checks = []check{
 		name: "environment-test", run: []string{"environment-test"},
 		paths: []string{
 			"internal/environment/", "cmd/env-builder/", "definitions/environments/", "images/", "dev/environment/",
-			"dev/agentrun/environment_test.go", "deploy/package-mirror/", "internal/sandbox/docker/docker.go",
+			"dev/agentrun/environment_test.go", "internal/sandbox/docker/docker.go",
 		},
+		broad: []string{"deploy/package-mirror/"},
 	},
 }
 
-// services are the programs that the local stack runs.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
+// services are the programs in the image of the services, which the local
+// stack runs; env-builder runs in a cluster.
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{
 	"definitions/protected-paths/common.txt", "dev/seed/", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
 }
+
+// pinned are the security boundaries: network policies, sandbox isolation,
+// credentials, protected paths, approvals, and the check of a release. A check
+// that names one of them in broad is required for it too.
+var pinned = append([]string{
+	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
+	"internal/runcreds/", "internal/runtoken/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
+	"internal/auth/approval.go", "deploy/release-check.sh",
+}, protectedPaths...)
 
 // quick are the files that need no slow check: the quick checks cover them, or
 // nothing that runs uses them.

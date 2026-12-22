@@ -67,10 +67,39 @@ orchestratorWorker:
     allowWithoutGVisor: false # true only for development
     services: model-gateway:8080=model-gateway,forgejo:3000=forgejo,package-mirror:8080=package-mirror
     # Where the environments of repositories are. Required with a namespace. The
-    # worker reads without a login.
+    # worker reads without a login; only envBuilder writes.
     snapshots:
       registry: "" # its address for the worker, such as https://registry.example
       repository: "" # the images as a node pulls them, such as registry.example/tada-environment
+
+# The job that builds the snapshot of each repository from its default branch
+# and publishes it in orchestratorWorker.sandboxes.snapshots, when the branch,
+# the toolchain or the agent changed. Its sandboxes are in a namespace of their
+# own: install the chart tada-sandboxes once more for it, with worker
+# env-builder and only the service package-mirror (deploy/helm/README.md).
+envBuilder:
+  enabled: false
+  schedule: "*/15 * * * *"
+  repositories: [] # names in definitions/environments. Required
+  namespace: "" # of its sandboxes. Required
+  runtimeClass: "" # empty: the name of the namespace, as that chart has it
+  allowWithoutGVisor: false # true only for development
+  # The only login that may write snapshots. Keys: user, password. No other pod
+  # gets it, and the registry must refuse writes without it.
+  loginSecret: snapshot-writer
+  # Where the toolchains are, as tada-toolchain:<name>-<hash> (dev/kind/app.sh
+  # pushes them): the address for the job, and the name as a node pulls them.
+  toolchains:
+    registry: "" # such as https://registry.example
+    repository: "" # such as registry.example/tada-toolchain
+  # The stage layer of images/agent/Dockerfile in that registry, with its
+  # digest. Empty: snapshots without the agent, which runs then cannot use.
+  agent: ""
+  # Only for development: the git host with the fixtures, and a Secret with a
+  # token that may read them (key: token).
+  fixtures: {url: "", tokenSecret: ""}
+  timeoutSeconds: 10800 # for all repositories of one run
+  tmpSize: 20Gi # the file of dependencies, twice the disk_mb of the largest
 
 # The only service with a credential for GitHub. Its image is that of the worker.
 integrations:
@@ -102,6 +131,6 @@ forgejo:
   url: http://forgejo:3000
   tokenSecret: forgejo-bot # key: token
   # Key: token, of an administrator that makes and ends the users of runs. Its
-  # scopes: write:admin, write:repository and write:issue (ADR-0028). Only orchestrator-worker gets it.
+  # scopes: write:admin, write:repository and write:issue (ADR-0029). Only orchestrator-worker gets it.
   runAdminTokenSecret: forgejo-run-admin
   tokenVersion: "" # changes when a token does, which gives new pods; empty: no restart

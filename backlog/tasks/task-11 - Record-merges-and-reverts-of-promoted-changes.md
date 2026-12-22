@@ -1,13 +1,14 @@
 ---
 id: TASK-11
 title: Record merges and reverts of promoted changes
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-21T21:45:35Z'
+updated_date: '2026-12-22T07:22:07Z'
 field_updated_at:
   content: '2026-12-21T21:45:35.247Z'
+  status: '2026-12-22T07:22:07.339Z'
 labels:
   - phase-1
 milestone: m-1
@@ -21,6 +22,9 @@ ordinal: 40000
 workflow_history:
   - at: '2026-12-21T21:32:07Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7]}
+  - at: '2026-12-22T07:22:07Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

@@ -20,7 +20,7 @@ if [[ ${TESTS:-} != no ]]; then
   if found=$(../../deploy/release-check.sh tada:kind 2>&1) || [[ $found != *devauth* ]]; then
     die "the release check does not notice the development login: $found"
   fi
-  ./snapshots.sh go-stockroom
+  ./snapshots.sh
   # Another namespace for sandboxes, because in its own the worker removes those
   # that it does not know.
   sandboxes=sbx-e2e-$$

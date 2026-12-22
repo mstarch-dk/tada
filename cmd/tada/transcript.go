@@ -28,19 +28,19 @@ func showTranscript(ctx context.Context, args []string) error {
 	for _, e := range answer.Msg.Events {
 		if name := fmt.Sprintf("%s %d", e.Step, e.Attempt); name != step {
 			step = name
-			fmt.Printf("\n== %s\n", step)
+			printf("\n== %s\n", step)
 		}
 		what := strings.TrimSpace(e.Type + " " + e.Tool)
 		if e.Failed {
 			what += " (failed)"
 		}
-		fmt.Printf("%s  %s\n%s\n", e.OccurredAt.AsTime().Local().Format(time.TimeOnly), revealed(what), indent(revealed(e.Text)))
+		printf("%s  %s\n%s\n", e.OccurredAt.AsTime().Local().Format(time.TimeOnly), revealed(what), indent(revealed(e.Text)))
 	}
 	if len(answer.Msg.Events) == 0 {
-		fmt.Println("no agent has said anything in this run")
+		printLine("no agent has said anything in this run")
 	}
 	if answer.Msg.Cut {
-		fmt.Printf("\nThere is more. These are the first %d events.\n", len(answer.Msg.Events))
+		printf("\nThere is more. These are the first %d events.\n", len(answer.Msg.Events))
 	}
 	return nil
 }

@@ -6,10 +6,17 @@ KIND=${KIND:-kind}
 HELM=${HELM:-helm}
 KUBECTL=${KUBECTL:-kubectl}
 
-CLUSTER=tada          # also the name in cluster.yaml
+# The shared cluster of cluster.yaml, or another one such as tada-gvisor.
+CLUSTER=${KIND_CLUSTER:-tada}
 CONTEXT=kind-$CLUSTER # always passed, so another current context is never used
 REGISTRY=tada-registry
 REGISTRY_PORT=5001 # from dev/doctor/ports.go
+# The registry of environment snapshots, which only env-builder may write to:
+# a front with the login, and the registry behind it (snapshots-registry.sh).
+SNAPSHOTS=tada-snapshots
+SNAPSHOTS_STORE=tada-snapshots-store
+SNAPSHOTS_PORT=5002 # from dev/doctor/ports.go
+SNAPSHOTS_WRITER=env-builder
 # The backing services and tada's own. Set another one for a trial next to them.
 DEPS_NAMESPACE=${DEPS_NAMESPACE:-tada}
 FORGEJO_ENV_FILE=dev/.env.forgejo-kind # tokens, like dev/.env.forgejo for compose
@@ -51,6 +58,16 @@ push() {
 # registry_address : where a pod reaches the registry
 registry_address() {
   docker container inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' "$REGISTRY"
+}
+
+# snapshots_address : where a pod reaches the registry of snapshots
+snapshots_address() {
+  docker container inspect --format '{{.NetworkSettings.Networks.kind.IPAddress}}' "$SNAPSHOTS"
+}
+
+# snapshots_password : the password of env-builder for that registry
+snapshots_password() {
+  docker exec "$SNAPSHOTS" sed -n "s/^$SNAPSHOTS_WRITER:{PLAIN}//p" /tmp/writers
 }
 
 cluster_exists() {

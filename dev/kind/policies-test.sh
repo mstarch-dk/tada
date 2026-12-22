@@ -2,7 +2,8 @@
 # Show what the network policies of tada allow, from pods that stand in the place
 # of a sandbox and of each service: every port of every service, and the
 # Kubernetes API. Then show that Temporal refuses a caller that the network lets
-# through but that has no certificate.
+# through but that has no certificate, and that only env-builder may write to
+# the registry of snapshots.
 # The services must be installed; the test changes nothing in them.
 # Usage: dev/kind/policies-test.sh   (normally run as: make kind-policies)
 set -euo pipefail
@@ -17,7 +18,9 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 ALLOWED='
 api:temporal:7233 api:postgres:5432 api:minio:9000
 orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000
-orchestrator-worker:registry:5000 orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
+orchestrator-worker:snapshots:5000 orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
+env-builder:snapshots:5000 env-builder:registry:5000 env-builder:github-standin:3000 env-builder:external:443
+env-builder:kubernetes-service:443 env-builder:kubernetes-api:6443
 model-gateway:postgres:5432 model-gateway:minio:9000 model-gateway:external:443
 package-mirror:external:443
 audit-copier:postgres:5432 audit-copier:minio:9000
@@ -89,6 +92,7 @@ kubernetes-service:443=$(kubectl --namespace default get service kubernetes --ou
 kubernetes-api:6443=$control_plane:6443
 kubelet:10250=$node:10250
 registry:5000=$(registry_address):5000
+snapshots:5000=$(snapshots_address):5000
 external:443=$EXTERNAL"
 
 # connect <namespace> <pod> : "target open|blocked|<error>" for each target.
@@ -137,7 +141,7 @@ wait
 
 expect 'a sandbox' '' "$(<"$answers/sandbox")"
 # Shows that the Kubernetes API and the internet do answer when nothing denies them.
-expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 registry:5000 external:443' "$(<"$answers/outsider")"
+expect 'another namespace' 'kubernetes-service:443 kubernetes-api:6443 kubelet:10250 registry:5000 snapshots:5000 external:443' "$(<"$answers/outsider")"
 for client in $clients; do
   allowed=$(tr -s ' ' '\n' <<<"$ALLOWED" | sed -n "s/^$client://p" | tr '\n' ' ')
   expect "$client" "$allowed" "$(<"$answers/$client")"
@@ -174,5 +178,36 @@ for port in $ports; do
     failed=1
   fi
 done
+
+# Everybody that reaches the registry of snapshots may read, as the nodes do;
+# only the login of env-builder may write. The registry behind the front
+# listens only on its loopback, so this is the only way in.
+# status <method> <user:password|-> : what the registry answers
+status() {
+  local login=()
+  [[ $2 == - ]] || login=(--user "$2")
+  curl --silent --output /dev/null --write-out '%{http_code}' --request "$1" "${login[@]}" \
+    "http://localhost:$SNAPSHOTS_PORT/v2/tada-environment/blobs/uploads/"
+}
+writer=$SNAPSHOTS_WRITER:$(in_namespace get secret snapshot-writer --output 'jsonpath={.data.password}' | base64 --decode)
+got="read $(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:$SNAPSHOTS_PORT/v2/")"
+got+=" write $(status POST -) wrong $(status POST "$SNAPSHOTS_WRITER:guessed") delete $(status DELETE -)"
+got+=" writer $(status POST "$writer")"
+if [[ $got == 'read 200 write 401 wrong 401 delete 401 writer 202' ]]; then
+  echo "ok    the registry of snapshots lets everybody read, and only env-builder write"
+else
+  echo "FAIL  the registry of snapshots: $got, want read 200 write 401 wrong 401 delete 401 writer 202"
+  failed=1
+fi
+# No other pod gets the login.
+holders=$(in_namespace get deployments,statefulsets,daemonsets,cronjobs,jobs,pods --output json | jq -r '
+  .items[] | select(tostring | contains("\"snapshot-writer\"")) | .metadata.name' |
+  grep -v '^env-builder\(-.*\)\?$' || true)
+if [[ -z $holders ]]; then
+  echo "ok    only env-builder has the login for the registry of snapshots"
+else
+  echo "FAIL  the login for the registry of snapshots is also in:" $holders
+  failed=1
+fi
 
 ((failed == 0)) || die "the connections are not as documented in docs/architecture/services.md"

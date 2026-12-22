@@ -3,9 +3,12 @@
 #
 #   COPY --from=<this image> /opt/tada /opt/tada
 #
-# and needs only git and bash itself. Build it from the repository root:
+# and needs only git and bash itself. In a cluster, env-builder appends the
+# layers of the stage layer instead, which has nothing else. Build it from the
+# repository root:
 #
 #   docker build -f images/agent/Dockerfile .
+#   docker build -f images/agent/Dockerfile --target layer .
 FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG VERSION=dev
 WORKDIR /src
@@ -33,9 +36,12 @@ RUN set -eu; \
     done; \
     chmod -R a+rX,go-w /out; chmod 755 /out/bin/*
 
-FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
+FROM scratch AS layer
 COPY --from=openhands /out/ /opt/tada/
 COPY --from=build /out/agent-runner /opt/tada/bin/
 COPY THIRD_PARTY_NOTICES.md /opt/tada/licenses/
+
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
+COPY --from=layer /opt/tada /opt/tada
 USER 10001:10001
 CMD ["/opt/tada/bin/agent-runner", "init"]

@@ -34,6 +34,9 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `network.connections` | not enforced | the default | also `api` to `dex` | as staging |
 | `network.outside` | not enforced | `model-gateway`, the default | also `orchestrator-worker` and `audit-copier`, for the object storage, and `dex`, for GitHub | as staging |
 | `minio.enabled` | always runs | `true` | `false`: Hetzner Object Storage | `false`: Hetzner Object Storage |
+| `orchestratorWorker.sandboxes.snapshots` | not used: snapshots in Docker, from `make dev-snapshot` | `http://tada-snapshots:5000`, as nodes `localhost:5002/tada-environment` | placeholder: no registry yet | as staging |
+| `envBuilder.*` | not used | on, every 5 minutes, for `go-stockroom`; toolchains in the registry of `make kind-up`; the fixtures from `github-standin` | off: no registry yet | as staging |
+| `snapshot-writer` (Secret) | not used | made by `make kind-app` from the front of the registry | the login of a robot account that may push to the snapshots and nothing else | as staging |
 
 Kind's local disk does not enforce the volume sizes.
 
@@ -91,6 +94,9 @@ No two services share one, except for the role `tada_service` in Postgres and th
 | `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
 | `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
+| `env-builder` | – | – | – | – |
+
+**The registry of snapshots:** only `env-builder` may write, with the Secret `snapshot-writer`; only its pod mounts it, and no sandbox sees it. `orchestrator-worker` and the nodes read without a login (TASK-17 [Log in to the registry of snapshots] adds one for reading). In kind, `env-builder` also gets the token of `tada-bot` on the stand-in, to clone the fixtures, which are private there; git sends it only to that address. `make kind-policies` shows that nobody else may write.
 
 **GitHub:** only `integrations` has a credential for it: the key of tada's GitHub App ([ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md), [how to make one](runbooks/github-app.md)). Locally, it has the token of `tada-bot` on the stand-in, and refuses such a token for github.com. Without a credential it does not start, so the Helm chart leaves it out until `integrations.enabled` is set.
 
@@ -99,6 +105,8 @@ The rights in object storage are in [buckets.sh](../deploy/helm/tada-deps/charts
 **The bucket `audit-log` needs object lock,** which can only be switched on when a bucket is made, and a default retention. `audit-copier` refuses a bucket without them. MinIO gets the mode `governance` with 30 days, so that a local administrator can still clean up. The pilot sets `compliance` with 365 days in `AUDIT_LOG_RETENTION`, and any other hosted environment needs the same ([ADR-0027](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)). Nobody can undo or shorten that, so a wrong or personal entry cannot be removed either.
 
 ## To decide before staging
+
+- **The registry for snapshots and toolchains.** Until there is one, `values-staging.yaml` and `values-prod.yaml` have placeholder addresses and `envBuilder` is off. It needs a robot account that may push only to the snapshots, reading for the nodes and the worker (TASK-17), deleting for withdrawals, and a rule for how long old snapshots stay ([ADR-0028](adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)). Who pushes the toolchains and the agent with each release is to be decided too; in kind, `make kind-app` does.
 
 - How Dex is deployed: there is no chart for it yet. It needs a configuration as in [dev/auth/github.yaml](../dev/auth/github.yaml), with an OAuth app at GitHub of its own, its own address, and Postgres for its state.
 - The chart `tada` has keys for the endpoint and credentials of the object storage (`objectStorage.*`). Their values, the region and the bucket names are to be decided; the last two are constants in the code.

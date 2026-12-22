@@ -228,7 +228,18 @@ go run ./cmd/tada login --dev operator
 go run ./cmd/tada run --model claude-sonnet-5-5 --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
-The command follows the run until the change is in staging or a person must look. `--detach` only starts it. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
+The command follows the run until the change is in staging or a person must look, and then says why it ended, what it cost, and where its change, transcript and gate results are. `--detach` only starts it. The same in steps, as the owner of the pilot works:
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada item <owner/name> <file>` | Stores the work item, and starts nothing | operator |
+| `tada start [flags] <work item id>` | Starts a run on it and follows it; the flags are those of `tada run` | operator |
+| `tada follow <run id>` | Follows a run live until it ends. Ctrl-C ends only the following | viewer |
+| `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
+| `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
+| `tada interrupt <run id> [why]` | Stops the agent and keeps what it changed. `tada stop run` ends the whole run at once | operator |
+
+Every line that the client writes shows control characters as `<U+001B>`, so a text from an agent or a repository cannot control the terminal. A command without the needed role is refused, with the role that it needs and the roles that you have. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
 
 ### End-to-end test
 
@@ -237,9 +248,9 @@ make dev-e2e   # against compose; starts and seeds what is missing
 make kind-e2e  # against the cluster, after make kind-up and make kind-deps
 ```
 
-Before a push, `make check` runs them when your branch affects them; see [CI](../README.md#ci). `PROTECTED_PATHS=no` or `TESTS=no` leaves out a part.
+Before a push, `make check` runs them when your branch requires them, and recommends them for a shared file; see [CI](../README.md#ci). `PROTECTED_PATHS=no` or `TESTS=no` leaves out a part.
 
-The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first builds the snapshot and puts it in the registry of the cluster (`make kind-snapshots`). The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
+The test in [dev/e2e/](../dev/e2e/hello_test.go) logs in, and sends one request to `api`, which starts a Temporal workflow. An activity in `orchestrator-worker` then writes a row to Postgres, writes an object to MinIO and creates a branch in the staging Forgejo. The test looks for all three there, with its own clients. Each run leaves them behind, so `make dev-seed-check` fails afterwards; `make dev-reset` gives a clean stack. A second test shows that `model-gateway` refuses a run whose repository has the data level `none`, and that it answers the same run in the modes `fake` and `replay`. It reaches no provider. [TestFlow](../dev/e2e/flow_test.go) leads a work item to staging with one `tada run`, and looks for the trace; for that, `make dev-e2e` also starts the profile `obs`. On kind it also deletes the pod of the agent while it works, and looks for a second agent; `make kind-e2e` first starts the job `env-builder` of the cluster and waits until it has published the snapshot (`make kind-snapshots`); otherwise it runs every five minutes. The test of the rights shows that Postgres, Temporal, MinIO and Forgejo refuse what a service does not need, and another one finds an entry of the audit log in its write-once copy. Another one starts sandboxes and shows that they reach only `model-gateway`, `forgejo` and, if permitted, `package-mirror`.
 
 In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left behind, instead of every 15 (`CLEAN_UP_INTERVAL`), so that the tests do not wait for it.
 
@@ -446,13 +457,13 @@ Keep the checkout on the Linux file system. Under `/mnt/c`, file change events m
 
 ### gVisor
 
-Production runs sandboxes under gVisor. In kind it is optional and off: nothing installs it, and sandbox pods use the normal runtime (runc).
+Production runs sandboxes under gVisor. In the shared kind cluster it is off: nothing installs it, and sandbox pods use the normal runtime (runc). `make kind-gvisor-test` tests them under gVisor, in a cluster of its own; see below.
 
 The reason is WSL2. gVisor replaces the kernel interface that a container sees, and depends on details of the host kernel to do so. WSL2 has Microsoft's own kernel, and in kind gVisor would also run inside a node that is itself a container. Plan v3 calls this combination fragile, so a failing test would often say something about the laptop and not about tada. In kind it has not been tried.
 
-This means that the kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it. The staging servers are for that.
+This means that the shared kind cluster does not prove that a workload runs under gVisor, or that gVisor isolates it.
 
-To try it, put `runsc` and `containerd-shim-runsc-v1` on the sandbox node, add a `runsc` runtime to its containerd configuration and create a RuntimeClass with handler `runsc`; see the [gVisor documentation for containerd](https://gvisor.dev/docs/user_guide/containerd/quick_start/). `make kind-down` removes it again.
+**`make kind-gvisor-test`** does, as far as one machine can. It makes the kind cluster `tada-gvisor` from [gvisor-cluster.yaml](../dev/kind/gvisor-cluster.yaml), copies `runsc`, `containerd-shim-runsc-v1` and `gvisor-bin` from `/opt/gvisor/20261214.0` into its node for sandboxes, and adds them to containerd there. It then runs the tests of `make kind-sandbox-test` with the handler `runsc`, and a run of OpenHands. At the end it deletes the cluster; `KEEP=1` keeps it. It takes about 15 minutes and 4 GB of memory more than the shared cluster, and needs gVisor installed for Docker as below; `GVISOR=<directory>` names another release. Nothing on the host changes, and the shared cluster is not touched. [dev-parity.md](dev-parity.md#gvisor) says what it proves.
 
 **With plain Docker it works in WSL2**, as the trial in [gvisor.md](research/gvisor.md) showed. Install one release in its own directory, and add it as an extra runtime. The default stays runc, and a reload does not stop any container:
 

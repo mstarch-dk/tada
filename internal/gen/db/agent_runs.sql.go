@@ -233,6 +233,35 @@ func (q *Queries) IsStepRunning(ctx context.Context, id pgtype.UUID) (bool, erro
 	return exists, err
 }
 
+const listUndeliveredMessages = `-- name: ListUndeliveredMessages :many
+SELECT id, text FROM run_messages WHERE step_id = $1 AND delivered_at IS NULL ORDER BY created_at, id
+`
+
+type ListUndeliveredMessagesRow struct {
+	ID   pgtype.UUID
+	Text string
+}
+
+func (q *Queries) ListUndeliveredMessages(ctx context.Context, stepID pgtype.UUID) ([]ListUndeliveredMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listUndeliveredMessages, stepID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUndeliveredMessagesRow
+	for rows.Next() {
+		var i ListUndeliveredMessagesRow
+		if err := rows.Scan(&i.ID, &i.Text); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAgentRun = `-- name: LockAgentRun :one
 SELECT reason FROM agent_runs WHERE step_id = $1 FOR UPDATE
 `
@@ -255,6 +284,15 @@ func (q *Queries) RequestInterrupt(ctx context.Context, stepID pgtype.UUID) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setMessageDelivered = `-- name: SetMessageDelivered :exec
+UPDATE run_messages SET delivered_at = coalesce(delivered_at, now()) WHERE id = $1
+`
+
+func (q *Queries) SetMessageDelivered(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, setMessageDelivered, id)
+	return err
 }
 
 const setSandboxCreated = `-- name: SetSandboxCreated :exec

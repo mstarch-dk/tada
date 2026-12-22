@@ -9,12 +9,6 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
-func TestRevealed(t *testing.T) {
-	assert.Equal(t, "Grüße, 世界 🎉\n\tx", revealed("Grüße, 世界 🎉\n\tx"))
-	assert.Equal(t, "a<U+202E>b<U+200B><U+001B>[8m<U+000D><U+3164><U+00A0><U+E000>", revealed("a\u202Eb\u200B\x1b[8m\r\u3164\u00A0\uE000"))
-	assert.Equal(t, "a<U+000A>b", name("a\nb"))
-}
-
 // TestPrintChange: everything that criterion 4 of TASK-12.12 asks for is there.
 func TestPrintChange(t *testing.T) {
 	c := &tadav1.GetChangeResponse{

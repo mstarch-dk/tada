@@ -16,6 +16,8 @@
 #                         from deploy/temporal-certs.sh
 #   github-app            private.pem, the key of tada's GitHub App, once
 #                         integrations.enabled is true (docs/runbooks/github-app.md)
+#   snapshot-writer       user and password, of the only account that may push
+#                         snapshots, once envBuilder.enabled is true (ADR-0028)
 # and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
 #   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it
@@ -34,6 +36,8 @@ environment: prod
 orchestratorWorker:
   sandboxes:
     namespace: tada-sandboxes
+    # Placeholder: there is no registry for this environment yet, so envBuilder is
+    # off. docs/environments.md#to-decide-before-staging says what it needs.
     snapshots: {registry: "https://registry.tada.example", repository: registry.tada.example/tada-environment}
 handler: runsc # of the chart tada-sandboxes
 

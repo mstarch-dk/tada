@@ -443,8 +443,10 @@ type GetRunResponse struct {
 	StagingCommit string  `protobuf:"bytes,9,opt,name=staging_commit,json=stagingCommit,proto3" json:"staging_commit,omitempty"`
 	StagingTree   string  `protobuf:"bytes,10,opt,name=staging_tree,json=stagingTree,proto3" json:"staging_tree,omitempty"`
 	CostMicroeuro int64   `protobuf:"varint,11,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The agents and the gates of the run are in its steps.
+	TranscriptDeleted bool `protobuf:"varint,12,opt,name=transcript_deleted,json=transcriptDeleted,proto3" json:"transcript_deleted,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetRunResponse) Reset() {
@@ -554,15 +556,28 @@ func (x *GetRunResponse) GetCostMicroeuro() int64 {
 	return 0
 }
 
+func (x *GetRunResponse) GetTranscriptDeleted() bool {
+	if x != nil {
+		return x.TranscriptDeleted
+	}
+	return false
+}
+
 type Step struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Attempt       int32                  `protobuf:"varint,3,opt,name=attempt,proto3" json:"attempt,omitempty"`
-	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	EndReason     string                 `protobuf:"bytes,5,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
-	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Attempt   int32                  `protobuf:"varint,3,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	Status    string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	EndReason string                 `protobuf:"bytes,5,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// Of the model calls of this step.
+	CostMicroeuro int64 `protobuf:"varint,8,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
+	// Only for a step with an agent.
+	Agent *Agent `protobuf:"bytes,9,opt,name=agent,proto3" json:"agent,omitempty"`
+	// What the gates of this step found.
+	Gates         []*StepGate `protobuf:"bytes,10,rep,name=gates,proto3" json:"gates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -646,6 +661,412 @@ func (x *Step) GetEndedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Step) GetCostMicroeuro() int64 {
+	if x != nil {
+		return x.CostMicroeuro
+	}
+	return 0
+}
+
+func (x *Step) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
+func (x *Step) GetGates() []*StepGate {
+	if x != nil {
+		return x.Gates
+	}
+	return nil
+}
+
+// Agent is how far the agent of a step is, and how it ended.
+type Agent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// That were stored. tada transcript shows them.
+	Events int64 `protobuf:"varint,1,opt,name=events,proto3" json:"events,omitempty"`
+	// finished, interrupted, over_limit, failed, sandbox_limit or sandbox_lost;
+	// empty while it works.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Detail string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	// Where its change is in object storage, or empty.
+	PatchKey           string `protobuf:"bytes,4,opt,name=patch_key,json=patchKey,proto3" json:"patch_key,omitempty"`
+	InterruptRequested bool   `protobuf:"varint,5,opt,name=interrupt_requested,json=interruptRequested,proto3" json:"interrupt_requested,omitempty"`
+	Messages           int32  `protobuf:"varint,6,opt,name=messages,proto3" json:"messages,omitempty"`
+	// That it has not got, and does not get after its end.
+	UndeliveredMessages int32 `protobuf:"varint,7,opt,name=undelivered_messages,json=undeliveredMessages,proto3" json:"undelivered_messages,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *Agent) Reset() {
+	*x = Agent{}
+	mi := &file_tada_v1_run_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Agent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Agent) ProtoMessage() {}
+
+func (x *Agent) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Agent.ProtoReflect.Descriptor instead.
+func (*Agent) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Agent) GetEvents() int64 {
+	if x != nil {
+		return x.Events
+	}
+	return 0
+}
+
+func (x *Agent) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Agent) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *Agent) GetPatchKey() string {
+	if x != nil {
+		return x.PatchKey
+	}
+	return ""
+}
+
+func (x *Agent) GetInterruptRequested() bool {
+	if x != nil {
+		return x.InterruptRequested
+	}
+	return false
+}
+
+func (x *Agent) GetMessages() int32 {
+	if x != nil {
+		return x.Messages
+	}
+	return 0
+}
+
+func (x *Agent) GetUndeliveredMessages() int32 {
+	if x != nil {
+		return x.UndeliveredMessages
+	}
+	return 0
+}
+
+type StepGate struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Gate       string                 `protobuf:"bytes,1,opt,name=gate,proto3" json:"gate,omitempty"`
+	TreeHash   string                 `protobuf:"bytes,2,opt,name=tree_hash,json=treeHash,proto3" json:"tree_hash,omitempty"`
+	Outcome    string                 `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Summary    string                 `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	NotChecked []string               `protobuf:"bytes,5,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	// Where the evidence is in object storage, or empty.
+	EvidenceKey   string `protobuf:"bytes,6,opt,name=evidence_key,json=evidenceKey,proto3" json:"evidence_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepGate) Reset() {
+	*x = StepGate{}
+	mi := &file_tada_v1_run_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepGate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepGate) ProtoMessage() {}
+
+func (x *StepGate) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepGate.ProtoReflect.Descriptor instead.
+func (*StepGate) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *StepGate) GetGate() string {
+	if x != nil {
+		return x.Gate
+	}
+	return ""
+}
+
+func (x *StepGate) GetTreeHash() string {
+	if x != nil {
+		return x.TreeHash
+	}
+	return ""
+}
+
+func (x *StepGate) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *StepGate) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *StepGate) GetNotChecked() []string {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+func (x *StepGate) GetEvidenceKey() string {
+	if x != nil {
+		return x.EvidenceKey
+	}
+	return ""
+}
+
+type SendMessageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// At most 64 KB.
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendMessageRequest) Reset() {
+	*x = SendMessageRequest{}
+	mi := &file_tada_v1_run_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendMessageRequest) ProtoMessage() {}
+
+func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
+func (*SendMessageRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SendMessageRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *SendMessageRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SendMessageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The step whose agent gets it.
+	StepId        string      `protobuf:"bytes,1,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
+	HiddenText    *HiddenText `protobuf:"bytes,2,opt,name=hidden_text,json=hiddenText,proto3" json:"hidden_text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendMessageResponse) Reset() {
+	*x = SendMessageResponse{}
+	mi := &file_tada_v1_run_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendMessageResponse) ProtoMessage() {}
+
+func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
+func (*SendMessageResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SendMessageResponse) GetStepId() string {
+	if x != nil {
+		return x.StepId
+	}
+	return ""
+}
+
+func (x *SendMessageResponse) GetHiddenText() *HiddenText {
+	if x != nil {
+		return x.HiddenText
+	}
+	return nil
+}
+
+type InterruptRunRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InterruptRunRequest) Reset() {
+	*x = InterruptRunRequest{}
+	mi := &file_tada_v1_run_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InterruptRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InterruptRunRequest) ProtoMessage() {}
+
+func (x *InterruptRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InterruptRunRequest.ProtoReflect.Descriptor instead.
+func (*InterruptRunRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *InterruptRunRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *InterruptRunRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type InterruptRunResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StepId        string                 `protobuf:"bytes,1,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InterruptRunResponse) Reset() {
+	*x = InterruptRunResponse{}
+	mi := &file_tada_v1_run_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InterruptRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InterruptRunResponse) ProtoMessage() {}
+
+func (x *InterruptRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_run_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InterruptRunResponse.ProtoReflect.Descriptor instead.
+func (*InterruptRunResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_run_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *InterruptRunResponse) GetStepId() string {
+	if x != nil {
+		return x.StepId
+	}
+	return ""
+}
+
 var File_tada_v1_run_proto protoreflect.FileDescriptor
 
 const file_tada_v1_run_proto_rawDesc = "" +
@@ -687,7 +1108,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\vhidden_text\x18\x02 \x01(\v2\x13.tada.v1.HiddenTextR\n" +
 	"hiddenText\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xf5\x02\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xa4\x03\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -704,7 +1125,8 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x0estaging_commit\x18\t \x01(\tR\rstagingCommit\x12!\n" +
 	"\fstaging_tree\x18\n" +
 	" \x01(\tR\vstagingTree\x12%\n" +
-	"\x0ecost_microeuro\x18\v \x01(\x03R\rcostMicroeuro\"\xed\x01\n" +
+	"\x0ecost_microeuro\x18\v \x01(\x03R\rcostMicroeuro\x12-\n" +
+	"\x12transcript_deleted\x18\f \x01(\bR\x11transcriptDeleted\"\xe3\x02\n" +
 	"\x04Step\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -714,12 +1136,46 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"end_reason\x18\x05 \x01(\tR\tendReason\x129\n" +
 	"\n" +
 	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
-	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt2\xe1\x01\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12%\n" +
+	"\x0ecost_microeuro\x18\b \x01(\x03R\rcostMicroeuro\x12$\n" +
+	"\x05agent\x18\t \x01(\v2\x0e.tada.v1.AgentR\x05agent\x12'\n" +
+	"\x05gates\x18\n" +
+	" \x03(\v2\x11.tada.v1.StepGateR\x05gates\"\xec\x01\n" +
+	"\x05Agent\x12\x16\n" +
+	"\x06events\x18\x01 \x01(\x03R\x06events\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x1b\n" +
+	"\tpatch_key\x18\x04 \x01(\tR\bpatchKey\x12/\n" +
+	"\x13interrupt_requested\x18\x05 \x01(\bR\x12interruptRequested\x12\x1a\n" +
+	"\bmessages\x18\x06 \x01(\x05R\bmessages\x121\n" +
+	"\x14undelivered_messages\x18\a \x01(\x05R\x13undeliveredMessages\"\xb3\x01\n" +
+	"\bStepGate\x12\x12\n" +
+	"\x04gate\x18\x01 \x01(\tR\x04gate\x12\x1b\n" +
+	"\ttree_hash\x18\x02 \x01(\tR\btreeHash\x12\x18\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x1f\n" +
+	"\vnot_checked\x18\x05 \x03(\tR\n" +
+	"notChecked\x12!\n" +
+	"\fevidence_key\x18\x06 \x01(\tR\vevidenceKey\"?\n" +
+	"\x12SendMessageRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"d\n" +
+	"\x13SendMessageResponse\x12\x17\n" +
+	"\astep_id\x18\x01 \x01(\tR\x06stepId\x124\n" +
+	"\vhidden_text\x18\x02 \x01(\v2\x13.tada.v1.HiddenTextR\n" +
+	"hiddenText\"D\n" +
+	"\x13InterruptRunRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"/\n" +
+	"\x14InterruptRunResponse\x12\x17\n" +
+	"\astep_id\x18\x01 \x01(\tR\x06stepId2\xfc\x02\n" +
 	"\n" +
 	"RunService\x12S\n" +
 	"\x0eCreateWorkItem\x12\x1e.tada.v1.CreateWorkItemRequest\x1a\x1f.tada.v1.CreateWorkItemResponse\"\x00\x12A\n" +
 	"\bStartRun\x12\x18.tada.v1.StartRunRequest\x1a\x19.tada.v1.StartRunResponse\"\x00\x12;\n" +
-	"\x06GetRun\x12\x16.tada.v1.GetRunRequest\x1a\x17.tada.v1.GetRunResponse\"\x00B|\n" +
+	"\x06GetRun\x12\x16.tada.v1.GetRunRequest\x1a\x17.tada.v1.GetRunResponse\"\x00\x12J\n" +
+	"\vSendMessage\x12\x1b.tada.v1.SendMessageRequest\x1a\x1c.tada.v1.SendMessageResponse\"\x00\x12M\n" +
+	"\fInterruptRun\x12\x1c.tada.v1.InterruptRunRequest\x1a\x1d.tada.v1.InterruptRunResponse\"\x00B|\n" +
 	"\vcom.tada.v1B\bRunProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
 var (
@@ -734,7 +1190,7 @@ func file_tada_v1_run_proto_rawDescGZIP() []byte {
 	return file_tada_v1_run_proto_rawDescData
 }
 
-var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_tada_v1_run_proto_goTypes = []any{
 	(*CreateWorkItemRequest)(nil),  // 0: tada.v1.CreateWorkItemRequest
 	(*CreateWorkItemResponse)(nil), // 1: tada.v1.CreateWorkItemResponse
@@ -745,26 +1201,39 @@ var file_tada_v1_run_proto_goTypes = []any{
 	(*GetRunRequest)(nil),          // 6: tada.v1.GetRunRequest
 	(*GetRunResponse)(nil),         // 7: tada.v1.GetRunResponse
 	(*Step)(nil),                   // 8: tada.v1.Step
-	(*timestamppb.Timestamp)(nil),  // 9: google.protobuf.Timestamp
+	(*Agent)(nil),                  // 9: tada.v1.Agent
+	(*StepGate)(nil),               // 10: tada.v1.StepGate
+	(*SendMessageRequest)(nil),     // 11: tada.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),    // 12: tada.v1.SendMessageResponse
+	(*InterruptRunRequest)(nil),    // 13: tada.v1.InterruptRunRequest
+	(*InterruptRunResponse)(nil),   // 14: tada.v1.InterruptRunResponse
+	(*timestamppb.Timestamp)(nil),  // 15: google.protobuf.Timestamp
 }
 var file_tada_v1_run_proto_depIdxs = []int32{
-	2, // 0: tada.v1.CreateWorkItemResponse.hidden_text:type_name -> tada.v1.HiddenText
-	4, // 1: tada.v1.StartRunRequest.settings:type_name -> tada.v1.RunSettings
-	2, // 2: tada.v1.StartRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	8, // 3: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
-	9, // 4: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	9, // 5: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
-	0, // 6: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
-	3, // 7: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
-	6, // 8: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
-	1, // 9: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
-	5, // 10: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
-	7, // 11: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	2,  // 0: tada.v1.CreateWorkItemResponse.hidden_text:type_name -> tada.v1.HiddenText
+	4,  // 1: tada.v1.StartRunRequest.settings:type_name -> tada.v1.RunSettings
+	2,  // 2: tada.v1.StartRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	8,  // 3: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
+	15, // 4: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	15, // 5: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
+	9,  // 6: tada.v1.Step.agent:type_name -> tada.v1.Agent
+	10, // 7: tada.v1.Step.gates:type_name -> tada.v1.StepGate
+	2,  // 8: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
+	0,  // 9: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
+	3,  // 10: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
+	6,  // 11: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
+	11, // 12: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
+	13, // 13: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
+	1,  // 14: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
+	5,  // 15: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
+	7,  // 16: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
+	12, // 17: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
+	14, // 18: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_run_proto_init() }
@@ -778,7 +1247,7 @@ func file_tada_v1_run_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_run_proto_rawDesc), len(file_tada_v1_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

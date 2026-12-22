@@ -247,13 +247,59 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		Title: run.Title, Status: run.Status, EndReason: run.EndReason.String, Branch: runcreds.Branch(id),
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
 	}
+	byStep := map[uuid.UUID]*tadav1.Step{}
 	for _, s := range steps {
-		answer.Steps = append(answer.Steps, &tadav1.Step{
+		step := &tadav1.Step{
 			Id: uuid.UUID(s.ID.Bytes).String(), Name: s.Name, Attempt: s.Attempt, Status: s.Status, EndReason: s.EndReason.String,
 			StartedAt: at(s.StartedAt), EndedAt: at(s.EndedAt),
-		})
+		}
+		byStep[s.ID.Bytes] = step
+		answer.Steps = append(answer.Steps, step)
+	}
+	if err := details(ctx, q, id, byStep); err != nil {
+		return nil, internal(err)
+	}
+	if answer.TranscriptDeleted, err = q.IsTranscriptDeleted(ctx, pgUUID(id)); err != nil {
+		return nil, internal(err)
 	}
 	return connect.NewResponse(answer), nil
+}
+
+// details adds to each step its cost, its agent and its gates.
+func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.UUID]*tadav1.Step) error {
+	costs, err := q.ListStepCosts(ctx, pgUUID(run))
+	if err != nil {
+		return err
+	}
+	for _, c := range costs {
+		if step := steps[c.StepID.Bytes]; step != nil {
+			step.CostMicroeuro = c.CostMicroeuro
+		}
+	}
+	agents, err := q.ListAgentsOfRun(ctx, pgUUID(run))
+	if err != nil {
+		return err
+	}
+	for _, a := range agents {
+		if step := steps[a.StepID.Bytes]; step != nil {
+			step.Agent = &tadav1.Agent{
+				Events: a.EventCount, Reason: a.Reason.String, Detail: a.Detail.String, PatchKey: a.PatchKey.String,
+				InterruptRequested: a.InterruptRequested, Messages: a.Messages, UndeliveredMessages: a.UndeliveredMessages,
+			}
+		}
+	}
+	gates, err := q.ListGateResultsOfRun(ctx, pgUUID(run))
+	if err != nil {
+		return err
+	}
+	for _, g := range gates {
+		if step := steps[g.StepID.Bytes]; step != nil {
+			step.Gates = append(step.Gates, &tadav1.StepGate{
+				Gate: g.Gate, TreeHash: g.TreeHash, Outcome: g.Outcome, Summary: g.Summary, NotChecked: g.NotChecked, EvidenceKey: g.EvidenceKey.String,
+			})
+		}
+	}
+	return nil
 }
 
 func at(t pgtype.Timestamptz) *timestamppb.Timestamp {

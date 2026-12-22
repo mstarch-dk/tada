@@ -1,4 +1,4 @@
--- The branches of deleted runs in staging (TASK-18, ADR-0028).
+-- The branches of deleted runs in staging (TASK-18, ADR-0029).
 
 -- +goose Up
 -- Which of these runs are deleted: the audit log says so, and the run has no

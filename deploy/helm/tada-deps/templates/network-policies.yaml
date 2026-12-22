@@ -66,18 +66,20 @@ spec:
       ports: [{protocol: TCP, port: 443}]
 {{- end }}
 {{- end }}
-{{- with .Values.network.registry }}
-{{- if .address }}
+{{- range $name, $registry := .Values.network.registries }}
+{{- if $registry.address }}
+{{- range $client := $registry.clients }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: orchestrator-worker-registry
+  name: {{ $client }}-registry-{{ $name }}
 spec:
-  podSelector: {matchLabels: {app: orchestrator-worker}}
+  podSelector: {matchLabels: {app: {{ $client }}}}
   policyTypes: [Egress]
   egress:
-    - to: [{ipBlock: {cidr: {{ .address }}/32}}]
-      ports: [{protocol: TCP, port: {{ .port }}}]
+    - to: [{ipBlock: {cidr: {{ $registry.address }}/32}}]
+      ports: [{protocol: TCP, port: {{ $registry.port }}}]
+{{- end }}
 {{- end }}
 {{- end }}

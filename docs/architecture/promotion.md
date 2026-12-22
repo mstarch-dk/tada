@@ -67,7 +67,7 @@ flowchart LR
 - **The history says what staging consists of.** The reset has the product's commit as last parent, and each change has its id. A commit that does not fit this format is damage: tada then changes and promotes nothing, and a person follows [repair-staging.md](../runbooks/repair-staging.md).
 - **Only the first change can be promoted.** The tree of B contains A too, so nobody tested B alone. When A is merged and nothing else happened, the tree of B stays the same and its gate results still count.
 - **A change counts as merged when its pull request says so.** After a squash or a rebase, no hash shows it.
-- **A conflict leaves staging, and the other changes go on.** The branch `conflict/<change>/<commit>` on Forgejo has staging as first parent, the change as second parent, and markers in the files. It is deleted with the run ([ADR-0028](../adr/0028-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)).
+- **A conflict leaves staging, and the other changes go on.** The branch `conflict/<change>/<commit>` on Forgejo has staging as first parent, the change as second parent, and markers in the files. It is deleted with the run ([ADR-0029](../adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)).
 - If somebody rewrote the history of GitHub's `main`, tada stops and asks a person.
 
 ## A person commits at a bad moment

@@ -45,6 +45,11 @@ type Snapshot struct {
 	Day string `json:"day"`
 	// DependenciesSHA256 is the hash of the file with the dependencies.
 	DependenciesSHA256 string `json:"dependencies_sha256"`
+	// Toolchain and Agent are the images that it was made from: in a registry
+	// with their digest, so that the job sees when one changed. Empty in older
+	// snapshots, and Agent when there is none.
+	Toolchain string `json:"toolchain,omitempty"`
+	Agent     string `json:"agent,omitempty"`
 }
 
 // SHA256 covers the toolchain, the dependencies, the specification and the
@@ -127,17 +132,34 @@ func (s Snapshot) Clock(now time.Time) (map[string]string, error) {
 	}, nil
 }
 
-// Builder makes snapshots. It is a job of its own and needs no credentials.
+// Builder makes snapshots. It is a job of its own, and only a Publisher has a
+// credential: that to write to the registry.
 type Builder struct {
 	// Provider must lead to the package mirror.
 	Provider sandbox.Provider
-	Images   Images
+	// Store is Images, for the Docker of the sandboxes, or a Publisher, for a
+	// registry. Empty means Images of this machine, without the agent.
+	Store Store
+}
+
+// Store keeps toolchains and snapshots where sandboxes can start them.
+type Store interface {
+	// toolchain returns the image that a specification names.
+	toolchain(ctx context.Context, name string) (string, error)
+	// agent returns the image of the agent that each snapshot gets, or empty.
+	agent() string
+	// snapshot puts the file with the dependencies in a new image, which is
+	// the newest of its repository when latest is true, and returns its name.
+	snapshot(ctx context.Context, toolchain string, snapshot Snapshot, latest bool, file *os.File) (string, error)
 }
 
 // Build makes a snapshot of a commit on the default branch; empty means its
 // tip. What Install runs is code of others, so it runs in a sandbox that
 // reaches nothing but the package mirror.
 func (b Builder) Build(ctx context.Context, spec Specification, source *Source, commit string) (_ Snapshot, err error) {
+	if b.Store == nil {
+		b.Store = Images{}
+	}
 	snapshot := Snapshot{Specification: spec}
 	if snapshot.Commit, err = source.Commit(ctx, commit); err != nil {
 		return Snapshot{}, err
@@ -145,10 +167,11 @@ func (b Builder) Build(ctx context.Context, spec Specification, source *Source, 
 	if snapshot.Day, err = source.day(ctx, snapshot.Commit); err != nil {
 		return Snapshot{}, err
 	}
-	toolchain, err := b.Images.toolchain(ctx, spec.Toolchain)
+	toolchain, err := b.Store.toolchain(ctx, spec.Toolchain)
 	if err != nil {
 		return Snapshot{}, err
 	}
+	snapshot.Toolchain, snapshot.Agent = toolchain, b.Store.agent()
 
 	snapshot.Image = toolchain
 	e := &Environment{provider: b.Provider, id: "build-" + strings.ToLower(rand.Text())[:16], snapshot: snapshot}
@@ -188,7 +211,7 @@ func (b Builder) Build(ctx context.Context, spec Specification, source *Source, 
 		return Snapshot{}, errors.New("the dependencies are larger than the workspace")
 	}
 	snapshot.DependenciesSHA256 = hex.EncodeToString(hash.Sum(nil))
-	snapshot.Image, err = b.Images.snapshot(ctx, toolchain, snapshot, snapshot.Commit == source.tip, file)
+	snapshot.Image, err = b.Store.snapshot(ctx, toolchain, snapshot, snapshot.Commit == source.tip, file)
 	return snapshot, err
 }
 

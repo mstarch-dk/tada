@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -17,57 +16,139 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
 
-// startRun makes a work item from a file, starts a run on it and follows it
-// until it ends. The text that the person sees in the file is what they accept.
-func startRun(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("tada run", flag.ContinueOnError)
-	flags.SetOutput(os.Stderr)
-	settings := &tadav1.RunSettings{}
-	flags.StringVar(&settings.Executor, "executor", "openhands", "the agent; fake:<script> in a development environment")
-	flags.StringVar(&settings.Model, "model", "", "the model, required")
-	flags.StringVar(&settings.GatewayMode, "mode", "live", "live, record, fake or replay")
-	flags.StringVar(&settings.FakeScript, "script", "", "the script that answers instead of a model, for the mode fake")
-	flags.StringVar(&settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
-	source := flags.String("source", "", "the address of the issue that the text is from")
-	detach := flags.Bool("detach", false, "do not wait for the end")
-	err := flags.Parse(args)
+func runs() (tadav1connect.RunServiceClient, tadav1connect.ControlServiceClient, error) {
+	client, address, option, err := connection()
+	if err != nil {
+		return nil, nil, err
+	}
+	return tadav1connect.NewRunServiceClient(client, address, option), tadav1connect.NewControlServiceClient(client, address, option), nil
+}
+
+// runFlags are those of the commands that start a run.
+type runFlags struct {
+	set      *flag.FlagSet
+	settings *tadav1.RunSettings
+	source   *string // only with a work item
+	detach   *bool
+}
+
+func newRunFlags(name string, item bool) runFlags {
+	f := runFlags{set: flag.NewFlagSet("tada "+name, flag.ContinueOnError), settings: &tadav1.RunSettings{}}
+	f.set.SetOutput(stderr)
+	if name != "item" {
+		f.set.StringVar(&f.settings.Executor, "executor", "openhands", "the agent; fake:<script> in a development environment")
+		f.set.StringVar(&f.settings.Model, "model", "", "the model, required")
+		f.set.StringVar(&f.settings.GatewayMode, "mode", "live", "live, record, fake or replay")
+		f.set.StringVar(&f.settings.FakeScript, "script", "", "the script that answers instead of a model, for the mode fake")
+		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
+		f.detach = f.set.Bool("detach", false, "do not wait for the end")
+	}
+	if item {
+		f.source = f.set.String("source", "", "the address of the issue that the text is from")
+	}
+	return f
+}
+
+// parse returns flag.ErrHelp after -h, which is no failure.
+func (f runFlags) parse(args []string, want int, what string) error {
+	if err := f.set.Parse(args); err != nil {
+		return err
+	}
+	if f.set.NArg() != want {
+		return errors.New(what)
+	}
+	return nil
+}
+
+func helped(err error) error {
 	if errors.Is(err, flag.ErrHelp) {
 		return nil
 	}
+	return err
+}
+
+// startRun makes a work item from a file, starts a run on it and follows it
+// until it ends. The text that the person sees in the file is what they accept.
+func startRun(ctx context.Context, args []string) error {
+	f := newRunFlags("run", true)
+	if err := f.parse(args, 2, "want a repository and a file with the text (- for the standard input)"); err != nil {
+		return helped(err)
+	}
+	client, control, err := runs()
 	if err != nil {
 		return err
 	}
-	if flags.NArg() != 2 {
-		return errors.New("want a repository and a file with the text (- for the standard input)")
-	}
-	title, body, err := readItem(flags.Arg(1))
+	item, err := createItem(ctx, client, f.set.Arg(0), f.set.Arg(1), *f.source)
 	if err != nil {
 		return err
 	}
-	client, address, option, err := connection()
+	return begin(ctx, client, control, item, f)
+}
+
+// newItem only stores the work item. tada start begins a run on it.
+func newItem(ctx context.Context, args []string) error {
+	f := newRunFlags("item", true)
+	if err := f.parse(args, 2, "want a repository and a file with the text (- for the standard input)"); err != nil {
+		return helped(err)
+	}
+	client, _, err := runs()
 	if err != nil {
 		return err
 	}
-	runs := tadav1connect.NewRunServiceClient(client, address, option)
-	item, err := runs.CreateWorkItem(ctx, connect.NewRequest(&tadav1.CreateWorkItemRequest{
-		Repository: flags.Arg(0), Title: title, Body: body, SourceUrl: *source,
+	item, err := createItem(ctx, client, f.set.Arg(0), f.set.Arg(1), *f.source)
+	if err != nil {
+		return err
+	}
+	say("work item %s", item)
+	say("to start a run on it: tada start --model <model> %s", item)
+	return nil
+}
+
+func startItem(ctx context.Context, args []string) error {
+	f := newRunFlags("start", false)
+	if err := f.parse(args, 1, "want the id of a work item"); err != nil {
+		return helped(err)
+	}
+	client, control, err := runs()
+	if err != nil {
+		return err
+	}
+	return begin(ctx, client, control, f.set.Arg(0), f)
+}
+
+func createItem(ctx context.Context, client tadav1connect.RunServiceClient, repository, file, source string) (string, error) {
+	title, body, err := readItem(file)
+	if err != nil {
+		return "", err
+	}
+	item, err := client.CreateWorkItem(ctx, connect.NewRequest(&tadav1.CreateWorkItemRequest{
+		Repository: repository, Title: title, Body: body, SourceUrl: source,
 	}))
 	if err != nil {
-		return err
+		return "", err
 	}
-	if hidden := item.Msg.HiddenText; hidden.GetCharacters() > 0 {
-		fmt.Fprintf(os.Stderr, "Careful: the text has %d characters that cannot be seen (%s). The agent does not get them.\n",
-			hidden.Characters, strings.Join(hidden.CodePoints, ", "))
+	warnHidden(item.Msg.HiddenText, "text")
+	return item.Msg.WorkItemId, nil
+}
+
+func warnHidden(hidden *tadav1.HiddenText, what string) {
+	if hidden.GetCharacters() > 0 {
+		_, _ = fmt.Fprintf(stderr, "Careful: the %s has %d characters that cannot be seen (%s). The agent does not get them.\n",
+			what, hidden.Characters, oneLine(strings.Join(hidden.CodePoints, ", ")))
 	}
-	started, err := runs.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.Msg.WorkItemId, Settings: settings}))
+}
+
+func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f runFlags) error {
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings}))
 	if err != nil {
-		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item.Msg.WorkItemId, message(err))
+		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}
-	fmt.Println("run", started.Msg.RunId)
-	if *detach {
+	say("run %s", started.Msg.RunId)
+	if *f.detach {
+		say("to follow it: tada follow %s", started.Msg.RunId)
 		return nil
 	}
-	return follow(ctx, runs, tadav1connect.NewControlServiceClient(client, address, option), started.Msg.RunId)
+	return follow(ctx, client, control, started.Msg.RunId)
 }
 
 func readItem(file string) (title, body string, err error) {
@@ -88,28 +169,34 @@ func readItem(file string) (title, body string, err error) {
 	return strings.TrimSpace(strings.TrimLeft(title, "# ")), strings.TrimSpace(body), nil
 }
 
-// follow prints each change of a step, and the end.
+func followRun(ctx context.Context, args []string) error {
+	client, control, err := runs()
+	if err != nil {
+		return err
+	}
+	return follow(ctx, client, control, args[0])
+}
+
+// follow prints what changes in a run until it ends, and then what became of
+// it. Ctrl-C ends only the following.
 func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, id string) error {
 	seen, failures, waits, begun := map[string]string{}, 0, "", time.Now()
 	for {
 		answer, err := runs.GetRun(ctx, connect.NewRequest(&tadav1.GetRunRequest{RunId: id}))
-		if err != nil {
-			if failures++; failures > 10 || ctx.Err() != nil || connect.CodeOf(err) != connect.CodeUnavailable {
+		switch {
+		case ctx.Err() != nil:
+			return fmt.Errorf("the run %s goes on; tada follow %s follows it again", id, id)
+		case err != nil:
+			if failures++; failures > 10 || connect.CodeOf(err) != connect.CodeUnavailable {
 				return fmt.Errorf("the run goes on, but its state is unknown: %s", message(err))
 			}
-		} else {
+		default:
 			failures = 0
 			run := answer.Msg
 			for _, step := range run.Steps {
-				if seen[step.Id] == step.Status {
-					continue
+				for _, line := range news(step, seen) {
+					say("%s  %s", time.Now().Format(time.TimeOnly), line)
 				}
-				seen[step.Id] = step.Status
-				line := fmt.Sprintf("%s  %s %d: %s", time.Now().Format(time.TimeOnly), step.Name, step.Attempt, step.Status)
-				if step.EndReason != "" {
-					line += ": " + visible(step.EndReason)
-				}
-				fmt.Println(line)
 			}
 			switch run.Status {
 			case "queued":
@@ -118,30 +205,55 @@ func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control ta
 				}
 				if reason := waitsFor(ctx, control, id); reason != "" && reason != waits {
 					waits = reason
-					fmt.Printf("%s  the run waits: %s\n", time.Now().Format(time.TimeOnly), visible(reason))
+					say("%s  the run waits: %s", time.Now().Format(time.TimeOnly), oneLine(reason))
 				}
-			case "succeeded":
-				fmt.Printf("in staging: commit %s, tree %s, for %.4f EUR\n", run.StagingCommit, run.StagingTree, float64(run.CostMicroeuro)/1e6)
-				fmt.Printf("an approver decides now: tada review %s\n", id)
+			case "succeeded", "failed", "stopped":
+				say("")
+				printRun(stdout, id, run)
+				if run.Status != "succeeded" {
+					return fmt.Errorf("the run %s; a person must look at the work item", run.Status)
+				}
 				return nil
-			case "failed", "stopped":
-				return fmt.Errorf("the run %s; a person must look at the work item: %s", run.Status, visible(run.EndReason))
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the run %s goes on", id)
 		case <-time.After(time.Second):
 		}
 	}
 }
 
-// visible keeps a text from a sandbox from controlling the terminal.
-func visible(text string) string {
-	return strings.Map(func(c rune) rune {
-		if c != '\n' && c != '\t' && (unicode.IsControl(c) || unicode.Is(unicode.Cf, c)) {
-			return -1
+// news returns a line for each thing about a step that the person has not
+// seen yet, and remembers it.
+func news(step *tadav1.Step, seen map[string]string) []string {
+	var lines []string
+	tell := func(key, value, line string) {
+		if key = step.Id + " " + key; seen[key] != value {
+			seen[key] = value
+			lines = append(lines, line)
 		}
-		return c
-	}, text)
+	}
+	title := fmt.Sprintf("%s %d", oneLine(step.Name), step.Attempt)
+	status := title + ": " + oneLine(step.Status)
+	if step.EndReason != "" {
+		status += ": " + oneLine(step.EndReason)
+	}
+	tell("status", step.Status, status)
+	if a := step.Agent; a != nil {
+		// Each ten events, so that a busy agent does not fill the screen.
+		if a.Events > 0 && step.Status == "running" {
+			tell("events", fmt.Sprint(a.Events/10), fmt.Sprintf("%s: the agent works: %d events, %s so far", title, a.Events, euro(step.CostMicroeuro)))
+		}
+		if a.InterruptRequested {
+			tell("interrupt", "yes", title+": the agent is told to stop")
+		}
+		if a.Messages > 0 {
+			read := a.Messages - a.UndeliveredMessages
+			tell("messages", fmt.Sprint(a.Messages, read), fmt.Sprintf("%s: the agent has got %d of %d messages", title, read, a.Messages))
+		}
+	}
+	for _, g := range step.Gates {
+		tell("gate "+g.Gate+" "+g.TreeHash, g.Outcome, fmt.Sprintf("%s: gate %s %s: %s", title, oneLine(g.Gate), oneLine(g.Outcome), oneLine(g.Summary)))
+	}
+	return lines
 }

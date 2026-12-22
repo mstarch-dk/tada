@@ -1,4 +1,4 @@
-# ADR-0028: Delete the branches of deleted runs while no run can write
+# ADR-0029: Delete the branches of deleted runs while no run can write
 
 - **Status:** Proposed
 - **Date:** 2026-12-21

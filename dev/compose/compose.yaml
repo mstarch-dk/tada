@@ -35,7 +35,7 @@ x-forgejo-env: &forgejo-env
   FORGEJO__git_0X2E_config__diff_0X2E_renames: "false"
   FORGEJO__git_0X2E_config__merge_0X2E_renames: "true"
   # Removes the commits of deleted branches, two weeks after they became
-  # unreachable (gc.pruneExpire). Off by default (ADR-0028).
+  # unreachable (gc.pruneExpire). Off by default (ADR-0029).
   FORGEJO__cron_0X2E_git_gc_repos__ENABLED: "true"
   FORGEJO__cron_0X2E_git_gc_repos__SCHEDULE: "@midnight"
 

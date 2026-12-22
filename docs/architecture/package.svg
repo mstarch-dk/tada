@@ -146,8 +146,8 @@
     <text class="tech" x="12" y="46">before each pull request</text>
     <text class="small" x="12" y="64">unit tests, golangci-lint, Helm;</text>
     <text class="small" x="12" y="80">then the slow tests that the</text>
-    <text class="small" x="12" y="96">change affects: sandbox, gates,</text>
-    <text class="small" x="12" y="112">staging, promotion, kind ...</text>
+    <text class="small" x="12" y="96">change requires: sandbox, gates, kind ...</text>
+    <text class="small" x="12" y="112">Shared files only recommend them.</text>
   </g>
   <g class="box" transform="translate(464 546)">
     <rect class="service" width="312" height="96" rx="10"/>
@@ -192,8 +192,8 @@
     <use href="#layers" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Environment snapshots</text>
     <text class="tech" x="12" y="46">made by env-builder</text>
-    <text class="small" x="12" y="64">one for each product repository: toolchain</text>
-    <text class="small" x="12" y="80">and dependencies, ready for a sandbox</text>
+    <text class="small" x="12" y="64">toolchain and dependencies of a repository;</text>
+    <text class="small" x="12" y="80">in a cluster published to a registry</text>
   </g>
   <g class="box" data-service="tada" transform="translate(854 550)">
     <rect class="service" width="352" height="80" rx="10"/>
@@ -230,7 +230,8 @@
     <text class="tech" x="12" y="46">local Kubernetes</text>
     <text class="small" x="12" y="64">the Helm charts, with Cilium and network</text>
     <text class="small" x="12" y="80">policies that deny by default; sandboxes</text>
-    <text class="small" x="12" y="96">as pods</text>
+    <text class="small" x="12" y="96">as pods with runc; under gVisor only in a</text>
+    <text class="small" x="12" y="112">test cluster of its own</text>
   </g>
   <g class="box" transform="translate(1284 462)">
     <rect class="service" width="372" height="150" rx="10"/>
@@ -303,7 +304,7 @@
   <path d="M30 1088H1670" stroke="#c3ccd8"/>
   <text class="strong" x="44" y="1117">Sandboxes</text>
   <text x="244" y="1117">containers; gVisor when chosen</text>
-  <text x="604" y="1117">pods</text>
+  <text x="604" y="1117">pods, runc; gVisor in a test cluster</text>
   <text x="964" y="1117">containers in gVisor, own server</text>
   <text x="1324" y="1117">pods, gVisor node pool</text>
   <path d="M30 1136H1670" stroke="#c3ccd8"/>
@@ -350,6 +351,6 @@
   <text x="323.0" y="1482">adopted data store</text>
   <rect class="service planned" x="480.6" y="1468" width="24" height="18" rx="4"/>
   <text x="511.6" y="1482">planned</text>
-  <text class="sub" x="30" y="1514">The programs of tada come in one image, except agent-runner, which is part of the agent image, and env-builder and tada, which people start on their own machine.</text>
+  <text class="sub" x="30" y="1514">The programs of tada come in one image, except agent-runner, which is part of the agent image, and tada, which people start on their own machine. env-builder is a job: in a cluster on a timer, elsewhere started by people.</text>
   <text class="sub" x="30" y="1534">&quot;local&quot; means only in Compose or kind, not on the pilot.</text>
 </svg>

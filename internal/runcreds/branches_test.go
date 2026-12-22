@@ -1,6 +1,6 @@
 //go:build credentials
 
-// The branches of deleted runs on a real Forgejo (TASK-18, ADR-0028). Run them
+// The branches of deleted runs on a real Forgejo (TASK-18, ADR-0029). Run them
 // with `make credentials-test`.
 package runcreds
 
@@ -97,7 +97,7 @@ func TestDeleteBranches(t *testing.T) {
 	require.Equal(t, len(gone.branches), b.audit(t, "branch.deleted", gone.run))
 
 	// Criterion 4: nothing keeps the commits, but Forgejo removes them only with
-	// git gc (ADR-0028). Here they go at once, which the daily one does after two weeks.
+	// git gc (ADR-0029). Here they go at once, which the daily one does after two weeks.
 	require.Equal(t, http.StatusOK, b.status("GET", "/repos/"+repository+"/git/commits/"+gone.commit))
 	var crons []struct{ Name, Schedule string }
 	require.NoError(t, b.owner.call(t.Context(), nil, "GET", "/admin/cron?limit=50", nil, &crons))

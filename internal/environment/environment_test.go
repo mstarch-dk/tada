@@ -115,7 +115,7 @@ func TestSnapshot(t *testing.T) {
 	out, err := agent.CombinedOutput()
 	require.NoError(t, err, string(out))
 	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", image).Run() })
-	with, err := Builder{Provider: provider, Images: Images{Agent: image}}.Build(t.Context(), snapshot.Specification, source, "")
+	with, err := Builder{Provider: provider, Store: Images{Agent: image}}.Build(t.Context(), snapshot.Specification, source, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", with.Image).Run() })
 	e := start(t, provider, "agent", with, source, false)

@@ -288,6 +288,16 @@ type RunManifest struct {
 	CreatedAt         pgtype.Timestamptz
 }
 
+// What a person told the agent of a step, and when the agent got it
+type RunMessage struct {
+	ID          pgtype.UUID
+	StepID      pgtype.UUID
+	PersonID    pgtype.UUID
+	Text        string
+	CreatedAt   pgtype.Timestamptz
+	DeliveredAt pgtype.Timestamptz
+}
+
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use
 type Session struct {
 	TokenSha256 []byte

@@ -68,6 +68,9 @@ func TestPod(t *testing.T) {
 		require.Contains(t, pod, part)
 	}
 	require.Less(t, strings.Index(pod, `"name":"sidecar-postgres"`), strings.Index(pod, `"name":"sandbox"`), "sidecars start first")
+	// The init container of the sandbox asks for no more CPU than the sandbox,
+	// because under gVisor only the limits of the pod hold.
+	require.Equal(t, 2, strings.Count(pod, `"cpu":"250m"`))
 
 	var status podStatus
 	require.NoError(t, json.Unmarshal(data, &status))
@@ -77,6 +80,11 @@ func TestPod(t *testing.T) {
 	data, err = json.Marshal(p.pod("id", spec, nil, nil))
 	require.NoError(t, err)
 	require.Equal(t, 2, strings.Count(string(data), `"prepare","-gvisor"`))
+	// run and adopt accept the /tmp of gVisor; Exec still finds the limits.
+	require.Contains(t, string(data), `"run","-processes","50","-file-size","105906176","-mounts","/tada-launcher,/work","-gvisor","--"`)
+	require.Equal(t, 2, strings.Count(string(data), `"-gvisor"]`), "adopt, for the sidecar and the sandbox")
+	require.NoError(t, json.Unmarshal(data, &status))
+	require.Equal(t, []string{"-processes", "50", "-file-size", "105906176"}, status.limits())
 }
 
 func parse(t *testing.T, text string) *podStatus {

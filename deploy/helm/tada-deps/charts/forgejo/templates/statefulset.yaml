@@ -58,7 +58,7 @@ spec:
             - {name: FORGEJO__git_0X2E_config__diff_0X2E_renames, value: "false"}
             - {name: FORGEJO__git_0X2E_config__merge_0X2E_renames, value: "true"}
             # Removes the commits of deleted branches, two weeks after they
-            # became unreachable. Off by default (ADR-0028).
+            # became unreachable. Off by default (ADR-0029).
             - {name: FORGEJO__cron_0X2E_git_gc_repos__ENABLED, value: "true"}
             - {name: FORGEJO__cron_0X2E_git_gc_repos__SCHEDULE, value: "@midnight"}
           ports:

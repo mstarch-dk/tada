@@ -1,0 +1,132 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"connectrpc.com/connect"
+
+	tadav1 "tada/internal/gen/proto/tada/v1"
+)
+
+func showRun(ctx context.Context, args []string) error {
+	client, _, err := runs()
+	if err != nil {
+		return err
+	}
+	answer, err := client.GetRun(ctx, connect.NewRequest(&tadav1.GetRunRequest{RunId: args[0]}))
+	if err != nil {
+		return err
+	}
+	printRun(stdout, args[0], answer.Msg)
+	return nil
+}
+
+// printRun says what became of a run: why it ended, what it cost, and where
+// its change, its transcript and the results of its gates are.
+func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
+	line := func(format string, args ...any) { _, _ = fmt.Fprintf(to, format+"\n", args...) }
+	ended := run.Status == "succeeded" || run.Status == "failed" || run.Status == "stopped"
+	line("%s", oneLine(run.Title))
+	line("run %s in %s: %s", id, oneLine(run.Repository), oneLine(run.Status))
+	switch {
+	case run.Status == "succeeded":
+		line("Why it ended: the change is in staging. No person has approved it yet")
+	case ended:
+		line("Why it ended: %s", oneLine(run.EndReason))
+	default:
+		line("It has not ended. tada follow %s follows it", id)
+	}
+	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
+
+	line("\n== Steps")
+	var patch, evidence string
+	var events int64
+	for _, s := range run.Steps {
+		text := fmt.Sprintf("  %-12s %-10s %s", fmt.Sprintf("%s %d", oneLine(s.Name), s.Attempt), oneLine(s.Status), euro(s.CostMicroeuro))
+		if s.EndReason != "" {
+			text += "  " + oneLine(s.EndReason)
+		}
+		line("%s", text)
+		if a := s.Agent; a != nil {
+			events += a.Events
+			what := fmt.Sprintf("    agent: %d events", a.Events)
+			if a.Reason != "" {
+				what += ", " + oneLine(a.Reason)
+				if a.Detail != "" {
+					what += ": " + oneLine(a.Detail)
+				}
+			}
+			line("%s", what)
+			if a.Messages > 0 {
+				line("    %s", messages(a.Messages, a.UndeliveredMessages))
+			}
+			if a.PatchKey != "" {
+				patch = a.PatchKey
+			}
+		}
+		for _, g := range s.Gates {
+			line("    gate %s: %s for the tree %s: %s", oneLine(g.Gate), oneLine(g.Outcome), oneLine(g.TreeHash), oneLine(g.Summary))
+			for _, n := range g.NotChecked {
+				line("      not checked: %s", oneLine(n))
+			}
+			if g.EvidenceKey != "" {
+				evidence = g.EvidenceKey
+			}
+		}
+	}
+	if len(run.Steps) == 0 {
+		line("  none yet")
+	}
+
+	line("\n== Where it is")
+	switch {
+	case run.StagingCommit != "":
+		line("  Change: in staging, commit %s with the tree %s, on the branch %s. tada review %s shows it",
+			oneLine(run.StagingCommit), oneLine(run.StagingTree), oneLine(run.Branch), id)
+	case patch != "":
+		line("  Change: not in staging. The last agent left one in object storage: artifacts/%s", oneLine(patch))
+		line("          On the server: orchestrator-worker patch %s", id)
+	default:
+		line("  Change: none. No agent has left one")
+	}
+	switch {
+	case run.TranscriptDeleted:
+		line("  Transcript: deleted, because its time was over")
+	case events > 0:
+		line("  Transcript: %d events of the agents. tada transcript %s shows them, and records that you read them", events, id)
+	default:
+		line("  Transcript: none. No agent has said anything")
+	}
+	switch {
+	case evidence == "":
+		line("  Gate results: none")
+	case run.StagingTree != "":
+		line("  Gate results: above. Their evidence is in object storage, such as artifacts/%s. tada review %s shows those for the tree in staging", oneLine(evidence), id)
+	default:
+		line("  Gate results: above. Their evidence is in object storage, such as artifacts/%s", oneLine(evidence))
+	}
+
+	switch run.Status {
+	case "succeeded":
+		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))
+		line("An approver decides now: tada review %s", id)
+	case "failed", "stopped":
+		line("\nThe work item %s has the state %s: a person decides what becomes of it", run.WorkItemId, oneLine(run.WorkItemState))
+	}
+}
+
+func messages(all, undelivered int32) string {
+	text := fmt.Sprintf("%d messages from people", all)
+	if all == 1 {
+		text = "1 message from a person"
+	}
+	switch {
+	case undelivered == 0 && all == 1:
+		return text + "; it reached the agent"
+	case undelivered == 0:
+		return text + "; all reached the agent"
+	}
+	return fmt.Sprintf("%s; %d did not reach the agent", text, undelivered)
+}

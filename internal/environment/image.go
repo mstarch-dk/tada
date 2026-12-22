@@ -97,14 +97,28 @@ func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
 // The Dockerfile is tada's own, has no context, and downloads only what it
 // names with a version or digest.
 func (i Images) toolchain(ctx context.Context, name string) (string, error) {
-	dockerfile, err := images.Files.ReadFile(name + ".Dockerfile")
+	tag, dockerfile, err := ToolchainTag(name)
 	if err != nil {
 		return "", err
 	}
-	hash := sha256.Sum256(dockerfile)
-	tag := "tada-toolchain:" + name + "-" + hex.EncodeToString(hash[:6])
+	tag = "tada-toolchain:" + tag
 	_, err = i.docker(ctx, bytes.NewReader(dockerfile), "build", "--quiet", "--provenance=false", "--tag", tag, "-")
 	return tag, err
+}
+
+// agent is the image of the agent that each snapshot gets, or empty.
+func (i Images) agent() string { return i.Agent }
+
+// ToolchainTag is the tag of a toolchain, which changes with its Dockerfile,
+// and that Dockerfile. A registry has the image under this tag in the
+// repository tada-toolchain, so that a cluster finds it.
+func ToolchainTag(name string) (string, []byte, error) {
+	dockerfile, err := images.Files.ReadFile(name + ".Dockerfile")
+	if err != nil {
+		return "", nil, err
+	}
+	hash := sha256.Sum256(dockerfile)
+	return name + "-" + hex.EncodeToString(hash[:6]), dockerfile, nil
 }
 
 // snapshot puts the file with the dependencies in an image. Nothing unpacks it

@@ -3,6 +3,7 @@ package environment
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -22,21 +23,40 @@ var commitPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 type Source struct {
 	dir string
 	tip string
+	env []string // for the fetch, with a token
 }
 
 // Fetch makes a clone in an empty directory. For a fixture, address is the
-// directory of its repository; otherwise leave it empty.
+// directory of its repository, or its URL on a git host; otherwise leave it
+// empty.
 func Fetch(ctx context.Context, dir string, spec Specification, address string) (*Source, error) {
+	return FetchWithToken(ctx, dir, spec, address, "")
+}
+
+// FetchWithToken is Fetch with a token for the git host of a fixture, which
+// git sends to that address and nowhere else.
+func FetchWithToken(ctx context.Context, dir string, spec Specification, address, token string) (*Source, error) {
 	protocol := "file"
-	if !strings.HasPrefix(spec.Repository, fixturePrefix) {
-		if address != "" {
-			return nil, errors.New("only a fixture can come from another address than that in its specification")
+	var env []string
+	switch {
+	case !strings.HasPrefix(spec.Repository, fixturePrefix):
+		if address != "" || token != "" {
+			return nil, errors.New("only a fixture can come from another address than that in its specification, or with a token")
 		}
 		protocol, address = "https", spec.Repository
-	} else if !filepath.IsAbs(address) {
-		return nil, fmt.Errorf("%s: want the full path of its repository", spec.Repository)
+	case strings.HasPrefix(address, "http://") || strings.HasPrefix(address, "https://"):
+		protocol, _, _ = strings.Cut(address, ":")
+		if token != "" {
+			login := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
+			// In the environment, because arguments can be seen by others.
+			env = []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http." + address + ".extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic " + login}
+		}
+	case token != "":
+		return nil, errors.New("a token is only for a fixture on a git host")
+	case !filepath.IsAbs(address):
+		return nil, fmt.Errorf("%s: want the full path or the URL of its repository", spec.Repository)
 	}
-	s := &Source{dir: dir}
+	s := &Source{dir: dir, env: env}
 	if _, err := s.git(ctx, "init", "--quiet", "--bare", "--template=", "."); err != nil {
 		return nil, err
 	}
@@ -49,6 +69,7 @@ func Fetch(ctx context.Context, dir string, spec Specification, address string) 
 		return nil, err
 	}
 	// HEAD of the other side is its default branch.
+	defer func() { s.env = nil }() // only the fetch needs the token
 	if _, err := s.git(ctx, "-c", "protocol.allow=never", "-c", "protocol."+protocol+".allow=always", "-c", "transfer.fsckObjects=true",
 		"fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", address, "+HEAD:refs/heads/default"); err != nil {
 		return nil, err
@@ -123,6 +144,7 @@ func (s *Source) run(ctx context.Context, to io.Writer, args ...string) error {
 		"PATH=" + os.Getenv("PATH"), "HOME=/nonexistent", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_TERMINAL_PROMPT=0", "GIT_DIR=" + s.dir, "LC_ALL=C",
 	}
+	cmd.Env = append(cmd.Env, s.env...)
 	if args[0] != "archive" { // whose reader may take its time after git has ended
 		cmd.WaitDelay = 5 * time.Second
 	}
