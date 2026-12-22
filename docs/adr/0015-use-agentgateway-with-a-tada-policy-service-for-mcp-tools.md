@@ -94,6 +94,18 @@ A row is written **before** the call is passed on, and completed when the result
 - **Not proven yet:** Kubernetes, several instances, load, gVisor, and servers that need OAuth. Phase 2 tests them before real use.
 - The connection between agentgateway and `mcp-gateway` needs its own login (TASK-4).
 
+## Results of building it (2026-12-22)
+
+TASK-21.17 [MCP gateway] built both services with agentgateway 1.8.1. [internal/mcpgateway](../../internal/mcpgateway/README.md) describes them. The decision stands. What was open, or is different:
+
+- **Request and result are matched.** The hook gives each request the id of its row in `tool_calls` as metadata, and agentgateway returns it with the result. Calls at the same time with the same JSON-RPC id do not get mixed up.
+- **The trace id comes from the run,** as in the rest of tada, and not from the header `traceparent`, which a sandbox can choose.
+- **No sessions.** agentgateway runs stateless, so there is no session to steal and no session key.
+- **Not every message reaches the hook.** Completion and subscriptions have none, so the route allows only the methods that tada uses. JSON-RPC errors, notifications and requests *from* an MCP server have none either: their text is neither limited nor labelled. **Only servers that tada runs itself may be registered until this is closed.**
+- **"Unknown" is the status `pending`** of a run that has ended. A call that ends in a protocol error stays that way.
+- **The login between the two** is a key that only they have.
+- **Kubernetes works,** in kind. Several instances, load, gVisor and servers with OAuth are still not tested.
+
 ## Alternatives considered
 
 - **ToolHive vMCP, the fallback.** Equal in limiting tools, and safer at start-up. Without a hook, `mcp-gateway` would have to be a full MCP proxy behind it, and rate limits would add Redis.

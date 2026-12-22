@@ -11,6 +11,11 @@
 /internal/modelgateway
 /internal/runtoken
 
+# What decides which tools a run may use
+/cmd/mcp-gateway
+/internal/mcpgateway
+/proto/agentgateway
+
 # What ends the credentials of a run, and opens its branch on staging
 /internal/runcreds
 

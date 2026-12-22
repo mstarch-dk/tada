@@ -61,10 +61,8 @@ func TestTools(t *testing.T) {
 
 	id := uuid.New() // of every row
 	t.Cleanup(func() {
-		for _, table := range []string{"steps", "runs", "work_items", "repositories", "people"} { // its calls go with the step
-			_, err := pool.Exec(context.Background(), "DELETE FROM "+table+" WHERE id = $1", id)
-			assert.NoError(t, err)
-		}
+		_, err := pool.Exec(context.Background(), "UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", id)
+		assert.NoError(t, err)
 	})
 	for _, statement := range []string{
 		"INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'e2e', $1::uuid::text, 'e2e')",

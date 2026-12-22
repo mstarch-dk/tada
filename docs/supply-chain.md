@@ -40,7 +40,7 @@ docker buildx imagetools inspect alpine:3.24
 
 The check reads compose, the charts, all other YAML files, Dockerfiles, and constants such as `IMAGE` and `node_image` in scripts. It also fails when two files use different versions of one image; variants such as `golang:1.27.5` and `golang:1.27.5-alpine` may stand side by side. It does not read `dev/fixtures/` and `docs/`, which hold examples and records of studies and are not part of tada.
 
-[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. `make scan` does not look at the two that only the pilot has, for `orchestrator-worker` and the migrations ([deploy/pilot/Dockerfile](../deploy/pilot/Dockerfile)). Each deployment builds them anew with Alpine's fixes of that moment, so deploying again is how they get newer ones. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
+[deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands and agentgateway are on it already, although nothing installs them yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. `make scan` does not look at the two that only the pilot has, for `orchestrator-worker` and the migrations ([deploy/pilot/Dockerfile](../deploy/pilot/Dockerfile)). Each deployment builds them anew with Alpine's fixes of that moment, so deploying again is how they get newer ones. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
 
 ## npm packages
 
@@ -85,6 +85,10 @@ On a server that is running, an update counts only when it is deployed.
 ### Flaws that no scanner knows
 
 `pgsty/silo`, the object storage, is a fork of MinIO that publishes its flaws under numbers of its own (`SN-…`). A passing scan says nothing about them, so look at [its advisories](https://silo.pgsty.com/about/security-advisories/) in the weekly round.
+
+### agentgateway
+
+It had 12 advisories in 2026, four of them about calls that escaped the rules (ADR-0015), and stands between a sandbox and the keys of MCP servers. Look at [its advisories](https://github.com/agentgateway/agentgateway/security/advisories) in the weekly round too. On 2026-12-22 one had no version with a fix, GHSA-865q-jmwq-g7g3 (low, tunnelling with an upgrade to HTTP/2). With a new version, compare `proto/agentgateway/ext_mcp.proto` with the one of that version, and run `make mcp-test`.
 
 ## Updates
 

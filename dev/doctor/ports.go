@@ -20,7 +20,7 @@ var ports = []port{
 	{9001, "core", "MinIO console"},
 	{8080, "core", "api"},
 	{8081, "core", "model-gateway"},
-	{8082, "core", "mcp-gateway"},
+	{8082, "core", "agentgateway"},
 	{8083, "core", "integrations"},
 	{5173, "core", "web"},
 

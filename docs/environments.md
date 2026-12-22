@@ -28,6 +28,9 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `modelGateway.runTokenKeysConfigMap` | `dev/.run-token/public.pem` | made from the same file by `make kind-app` | ConfigMap with the public key of `orchestrator-worker` | as staging |
 | `runTokens.signingKeySecret` | `dev/.run-token/private.pem` | made from the same file by `make kind-app` | Secret with the private key of `orchestrator-worker`; [how to change it](runbooks/change-run-token-key.md) | as staging |
 | `forgejo.runAdminTokenSecret` | `dev/.env.forgejo`, from the seed | made from the seed by `make kind-app` | Secret with the token of `tada-run-admin`, see below | as staging |
+| `mcpGateway.enabled` | always runs | `true` | `false`: no agent has a tool yet | as staging |
+| `mcpGateway.targets` | `mcp-fixture`, the MCP server for tests | the same | the MCP servers of this environment | as staging |
+| `mcpGateway.keysSecret` | `dev/.mcp-keys/` | made from the same files by `make kind-app` | Secret with `hook.key`, which only agentgateway and `mcp-gateway` have, and a key for each MCP server | as staging |
 | `modelGateway.modes` | all four | all four | `live`, the default | `live`, the default |
 | `modelGateway.fakeScriptsConfigMap` | `dev/fakes/model` | made from the same directory by `make kind-app` | not used | not used |
 | `temporal.certificateSecretPrefix` (both charts) | `dev/.temporal-tls/`, made by `make dev-up` | made from the same files by `make kind-deps` | Secrets from `deploy/temporal-certs.sh`; [how to change them](runbooks/change-temporal-certificates.md) | as staging |
@@ -66,7 +69,7 @@ The database `tada` has four roles. Temporal and each Forgejo have their own rol
 
 | Role | Who uses it | What it may do |
 | --- | --- | --- |
-| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs`. No tables of its own |
+| `tada_service` | tada's services | Read and change rows, but not of `eval_*`. Only add to `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts`, `step_inputs` and `tool_definitions`. No tables of its own |
 | `tada_audit` | `audit-copier` | Read `events` |
 | `tada_migrator` | `make migrate-up`, and who installs | Owns the database `tada` and its tables, so everything in there. Not a superuser. `tada eval` connects as it on a development machine, because no service may read the tables `eval_*` (ADR-0031) |
 | `tada` | The script below, and the local tests. **No service** | The administrator of the server, a superuser |
@@ -94,9 +97,13 @@ No two services share one, except for the role `tada_service` in Postgres and th
 | `api` | `tada_service` | certificate `api` | user `api`: only read what an approver sees, in `artifacts/changes/` | – |
 | `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
+| `mcp-gateway` | `tada_service` | – | – | – |
+| agentgateway | – | – | – | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
 | `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
 | `env-builder` | – | – | – | – |
+
+**For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions.
 
 **The registry of snapshots** answers nobody without a login. Only `env-builder` may write, with the Secret `snapshot-writer`; only its pod mounts it. `orchestrator-worker` and the nodes only read, with [another login](#the-login-for-reading-snapshots). No sandbox sees either. In kind, `env-builder` also gets the token of `tada-bot` on the stand-in, to clone the fixtures, which are private there; git sends it only to that address. `make kind-policies` shows that nobody else may write, and that nobody reads without a login.
 

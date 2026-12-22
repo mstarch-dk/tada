@@ -196,6 +196,7 @@
     <text class="name" x="36" y="25">mcp-gateway</text>
     <text class="tech" x="12" y="46">policy service</text>
     <text class="small" x="12" y="64">decides on tool calls</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
   <!-- What sandboxes may reach -->
@@ -231,6 +232,7 @@
     <text class="name" x="36" y="25">agentgateway</text>
     <text class="tech" x="12" y="46">MCP</text>
     <text class="small" x="12" y="64">the only way to tools</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
   <!-- Telemetry -->

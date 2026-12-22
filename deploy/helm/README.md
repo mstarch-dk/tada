@@ -14,6 +14,7 @@ tada-deps/             the backing services, installed as one release
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
 tada/                  tada's own services: api, model-gateway, orchestrator-worker, integrations, audit-copier and package-mirror,
+                       mcp-gateway with agentgateway,
                        and the CronJob env-builder
 tada-sandboxes/        the namespace of the sandboxes, and what keeps them in
 ```
@@ -49,7 +50,7 @@ Install `tada-sandboxes` in the namespace of tada, before `tada`. It makes anoth
 
 ```bash
 helm upgrade --install tada-builds deploy/helm/tada-sandboxes --values <values> --set namespace=<namespace>-builds \
-  --set worker=env-builder --set services.model-gateway=null --set services.forgejo=null
+  --set worker=env-builder --set services.model-gateway=null --set services.forgejo=null --set services.agentgateway=null
 ```
 
 Then set `envBuilder.namespace` to it. Its own namespace keeps the worker from removing its sandboxes, and its sandboxes from reaching `model-gateway` and `forgejo`.
