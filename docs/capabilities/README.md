@@ -212,7 +212,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *How easily does a person run, understand and review?* **Score 3.**
 
-**Today:** the [command line](../../cmd/tada/main.go) covers the whole flow, from the work item to the approval and the outcome, with cost, transcript and gate results. There is no web interface: `web/` holds only a README.
+**Today:** the [command line](../../cmd/tada/main.go) covers the whole flow, from the work item to the approval and the outcome, with cost, transcript and gate results. The [pages in `web/`](../../web/README.md) show runs, evidence and differences, and a person approves there; the pilot does not have them yet, so the score stays.
 
 | Level | Means |
 | --- | --- |
@@ -221,7 +221,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | An inbox ranks what needs attention; a run can be repeated from a step with a change |
 | 10 | Somebody new reviews well on the first day, and most decisions take a minute |
 
-- **To 4:** 21.20 [UI v1]. It needs no other task and can start now.
+- **To 4:** 21.20 [UI v1] is built. Its deployment on the pilot is missing.
 - **To 6:** 21.21 [UI for intake], 21.22 [Failure classification].
 - **To 8:** the operator workbench (phase 4, no task yet).
 

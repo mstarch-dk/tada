@@ -72,6 +72,8 @@ Dex and login belong to phase 1, with the first real run. The UI follows in phas
 - *The limit of 1 hour counts from the login in tada. While the browser is still logged in at GitHub, a new login needs no password there.*
 - *Somebody can start a login and send another person the link. If that person confirms it, the sender has their session. So the command line shows the code and the page asks for confirmation, and `api` is reachable only through the VPN. Only confirm a login that you started.*
 
+*Note 2026-12-22, TASK-21.20 [UI v1]: the session cookie and PKCE for browsers are built. [ADR-0035](0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md) has the details.*
+
 ### Development login
 
 `Auth` has two implementations: `oidc` and `dev`. With `dev`, a person picks one of four fixed users, one per role, without a password. Three barriers keep it out of staging and production:

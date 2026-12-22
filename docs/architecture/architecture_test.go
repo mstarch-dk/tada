@@ -21,7 +21,11 @@ const root = "../.."
 // TestServiceTable compares the table in services.md with cmd/ and compose.
 func TestServiceTable(t *testing.T) {
 	states := serviceTable(t)
-	exists := slices.Concat(binaries(t), composeServices(t), agents(t))
+	// web has no process of its own: api serves it.
+	exists := slices.Concat(binaries(t), composeServices(t), agents(t), []string{"web"})
+	if _, err := os.Stat(filepath.Join(root, "web/package.json")); err != nil {
+		t.Error(err)
+	}
 
 	for _, name := range exists {
 		if states[name] != "built" {
@@ -99,7 +103,7 @@ func TestIndex(t *testing.T) {
 // allowed connections, which is about the services in a cluster.
 var posterOnly = []string{
 	"api to dex", "dex to postgres", // only with the real login
-	"tada to api",                                                      // from the machine of a person
+	"tada to api", "web to api", // from the machine of a person
 	"orchestrator-worker to docker-proxy", "agent-runner to openhands", // only with Docker
 	"forwarder to model-gateway", "forwarder to forgejo", "forwarder to package-mirror",
 	"forwarder to agentgateway", "agentgateway to mcp-gateway", // planned
