@@ -18,6 +18,9 @@
 #                         integrations.enabled is true (docs/runbooks/github-app.md)
 #   snapshot-writer       user and password, of the only account that may push
 #                         snapshots, once envBuilder.enabled is true (ADR-0028)
+#   snapshot-reader       in this namespace and in that of the sandboxes, of the
+#                         type kubernetes.io/dockerconfigjson: an account that may
+#                         only pull snapshots (docs/environments.md)
 # and these ConfigMaps:
 #   run-token-keys        public.pem, the public keys for run tokens
 #   package-mirror        nginx.conf and go-hosts.conf, as dev/kind/app.sh makes it

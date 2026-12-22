@@ -73,6 +73,10 @@ func (p *Provider) pod(id string, spec sandbox.Spec, services []string, hosts []
 		add(sidecarPrefix+sidecar.Name, sidecar.Container)
 	}
 	add(main, spec.Container)
+	pullSecrets := []object{}
+	if p.config.PullSecret != "" {
+		pullSecrets = append(pullSecrets, object{"name": p.config.PullSecret})
+	}
 	return object{
 		"apiVersion": "v1", "kind": "Pod",
 		"metadata": object{
@@ -88,6 +92,7 @@ func (p *Provider) pod(id string, spec sandbox.Spec, services []string, hosts []
 			"terminationGracePeriodSeconds": 1,
 			"automountServiceAccountToken":  false,
 			"enableServiceLinks":            false,
+			"imagePullSecrets":              pullSecrets, // for the kubelet, and not in the pod
 			"securityContext": object{
 				"seccompProfile": object{"type": "RuntimeDefault"}, "supplementalGroupsPolicy": "Strict",
 			},
@@ -179,7 +184,8 @@ type podStatus struct {
 		DeletionTimestamp time.Time
 	}
 	Spec struct {
-		Containers []struct {
+		ImagePullSecrets []struct{ Name string }
+		Containers       []struct {
 			Name      string
 			Lifecycle struct {
 				PostStart struct{ Exec struct{ Command []string } }

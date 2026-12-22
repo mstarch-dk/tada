@@ -392,6 +392,7 @@ make kind-down  # delete the cluster and the registry, including pushed images
 | Sandbox worker | label `tada/pool=sandbox` and taint `tada/pool=sandbox:NoSchedule`; a sandbox pod needs a `nodeSelector` and a toleration |
 | Network | Cilium, also in place of kube-proxy, so that network policies are enforced |
 | Image registry | `localhost:5001`, the same name on the host and in pods: `docker push localhost:5001/api:dev` |
+| Snapshot registry | `localhost:5002`, only with a login: `snapshot-reader` may read and `env-builder` also write. `make kind-app` puts the logins in Secrets |
 | Ingress | `localhost:8088` and `localhost:8443` go to ports 80 and 443 of the control-plane node. No ingress controller is installed yet |
 
 `make kind-test` needs an internet connection, because it first shows that an external address is reachable without a policy.

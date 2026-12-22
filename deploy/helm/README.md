@@ -43,6 +43,8 @@ make kind-app         # install tada and tada-sandboxes, after seeding and migra
 
 Install `tada-sandboxes` in the namespace of tada, before `tada`. It makes another namespace, by default `tada-sandboxes`, and needs somebody who may create namespaces, runtime classes and admission policies. `orchestrator-worker` gets no such right. The nodes for sandboxes need the label and the taint `tada/pool=sandbox`, and a containerd runtime with the name in `handler`. Deleting the release deletes the namespace with every sandbox in it.
 
+**The nodes need a login to pull snapshots.** After the first install of `tada-sandboxes`, put the Secret `snapshot-reader` in its namespace and in that of tada ([environments.md](../../docs/environments.md#the-login-for-reading-snapshots)); without it `orchestrator-worker` does not start.
+
 **`env-builder` needs a second release** for the namespace of its builds, which opens only the package mirror, as `make kind-app` installs it:
 
 ```bash
