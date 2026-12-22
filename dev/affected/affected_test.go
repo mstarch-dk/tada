@@ -214,6 +214,9 @@ func TestNewImageSelectsItsChecks(t *testing.T) {
 	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1"+digest))
 	require.Equal(t, []string{"staging-test", "promotion-test", "protection-test", "mirror-test", "scan", "credentials-test"},
 		chosen(header+"+image: codeberg.org/forgejo/forgejo:15"+digest))
+	// Updates of Dex and OpenHands are tested with what uses them: criterion 3 of TASK-12.19.
+	require.Equal(t, []string{"dev-e2e", "mirror-test", "scan"}, chosen(header+"+image: ghcr.io/dexidp/dex:v2.46.1-distroless"+digest))
+	require.Equal(t, []string{"mirror-test", "scan", "agentrun-test"}, chosen(header+"+FROM ghcr.io/openhands/agent-server:1.73.1-python"+digest))
 }
 
 // world is a repository with a branch and a main that both can change.

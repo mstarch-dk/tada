@@ -1,0 +1,39 @@
+---
+id: TASK-21.3
+title: 'Definition language v1: schemas and validator'
+status: To Do
+assignee: []
+created_date: '2026-12-22T07:39:30Z'
+labels:
+  - phase-2
+  - definitions
+milestone: m-2
+dependencies: []
+references:
+  - plans/01-platform-plan-v3.md
+  - docs/threat-model.md
+  - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
+parent_task_id: TASK-21
+priority: high
+type: feature
+ordinal: 67030
+workflow_history:
+  - at: '2026-12-22T07:39:30Z'
+    status: To Do
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The bug-fix flow of phase 1 is fixed code in internal/bugfix. Plan v3 section 4 wants agents, pipelines, gates and prompts as versioned YAML, so that they can be changed, compared and evaluated without changing the interpreter. The language stays small (principle 12): the step kinds agent, loop_until, gate, human_approval, await_input, promote and pr_followup, and nothing more until a real pipeline needs it. The threat model asks for a check of the lethal trifecta when a definition is loaded, with five rules. Most of phase 2 builds on this task, so it should start first; it needs only T0.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 JSON Schemas exist for agent, pipeline, gate and prompt template definitions, with the seven step kinds of plan v3
+- [ ] #2 An agent definition declares executor, model policy, tools, sandbox profile, budget and independence from other roles
+- [ ] #3 The validator applies rules 1 to 5 of the lethal trifecta in docs/threat-model.md and derives the three parts again from tools, egress and repositories
+- [ ] #4 The phase 1 bug-fix flow is written as the first pipeline definition and passes the validator
+- [ ] #5 An error names file, line and rule, shown with a set of broken definitions in make test
+- [ ] #6 An ADR records the language and what is left out
+<!-- AC:END -->
