@@ -1,13 +1,14 @@
 ---
 id: TASK-10
 title: 'Credentials per run: signed tokens and a Forgejo user that ends with the run'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-22T07:40:02Z'
+updated_date: '2026-12-22T12:45:08Z'
 field_updated_at:
-  content: '2026-12-22T07:40:02.812Z'
+  content: '2026-12-22T12:45:08.112Z'
+  status: '2026-12-22T12:45:08.112Z'
 labels:
   - phase-1
   - security
@@ -21,6 +22,12 @@ references:
 priority: high
 type: feature
 ordinal: 39000
+workflow_history:
+  - at: '2026-12-22T12:19:58Z'
+    checked: {ac: [1]}
+  - at: '2026-12-22T12:45:08Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -31,7 +38,7 @@ The seeded agent has one long-lived token and one user for all runs, so a run co
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With the credentials of run A, these are refused: a push to the branch of run B and to staging/main, another repository, and an artifact of B
+- [x] #1 With the credentials of run A, these are refused: a push to the branch of run B and to staging/main, another repository, and an artifact of B
 - [x] #2 A signed token is refused by another service, after its expiry, and at most 10 seconds after the run ended
 - [x] #3 After a normal end, a failure and a killed worker, the Forgejo user of the run is blocked within 5 minutes, and its token is refused for the API and git
 - [x] #4 Blocking also ends a push that is under way, or it is recorded that it does not
@@ -69,10 +76,14 @@ Evidence, on 2026-12-20 with Forgejo 15.0.14:
 For TASK-12.7 and 12.10: runcreds.Keeper has Issue, Renew and End. Set run and step to running before Issue, and write the end to the database before End. Credentials must not be the result of a Temporal activity; encoding them fails on purpose. Only status running counts as active, so a run that stays running without a worker keeps its credentials until TASK-12.14 finds it.
 
 2026-12-22: TASK-21.6 [Typed artifacts] gives runs access to artifacts and has the test of criterion 1 for an artifact of run B, which finishes this criterion.
+
+2026-12-22, criterion 1 is met with TASK-21.6 [Typed artifacts]: runcreds also issues a token for artifacts, and TestOneRunCannotReadAnother (make artifacts-test) shows that an artifact of run B is refused with the token of run A, with the same answer as for one that does not exist. Also refused: a token with the run of A and the step of B, one for another service, an expired one, and one of a run that has ended. make credentials-test passed on the same commit, 699eb32. This tests the handler itself: no service serves it to sandboxes yet, so a real sandbox reaches no artifact at all.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Each run gets its own credentials, which end with it: a signed token for a step, and a Forgejo user that can push only to run/<run id>. internal/runcreds issues, renews and ends them. orchestrator-worker cleans up at its start and every 30 seconds, and deletes the users of deleted runs. The signing key can be changed without a restart. Criterion 1 is open for artifacts, which no run can reach yet. New: make credentials-test.
+Each run gets its own credentials, which end with it: a signed token for a step, and a Forgejo user that can push only to run/<run id>. internal/runcreds issues, renews and ends them. orchestrator-worker cleans up at its start and every 30 seconds, and deletes the users of deleted runs. The signing key can be changed without a restart. New: make credentials-test.
+
+Criterion 1 was open for artifacts until 2026-12-22. TASK-21.6 [Typed artifacts] met it: the token of run A is refused for an artifact of run B. This was tested on the handler; no service serves artifacts to sandboxes yet.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -126,6 +126,8 @@ A run that waits for a person has no sandbox. Its credentials end too, and it ge
 
 *Note 2026-12-20, TASK-2: the package mirror gets no run token. The network decides which run reaches it ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).*
 
+*Note 2026-12-22, TASK-21.6: the token for artifacts is built, with run, step and expiry in it. It opens only the inputs of its step ([ADR-0033](0033-a-step-gets-its-inputs-when-it-begins.md)). No service accepts it from a sandbox yet.*
+
 **The sandbox never gets** a token of Dex, a session, the signing key or the credentials of `tada-bot`. Whatever it gets counts as known to the agent.
 
 ### Between services

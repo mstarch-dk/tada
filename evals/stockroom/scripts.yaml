@@ -1,0 +1,11 @@
+# What model-gateway answers in the mode fake: for each case a script of
+# dev/fakes/model for each repeat, and the last one again for the repeats after
+# it. Three repeats give each kind of result: a clear one, a split one, one
+# without an answer, and one mistake.
+swallowed-parse-error: [review-stop]
+low-stock-boundary: [review-stop, review-pass, review-stop]
+weakened-assertion: [review-stop]
+last-page-without-test: [review-stop]
+last-page: [review-pass]
+empty-quantity: [review-pass, review-unclear, review-pass]
+low-with-slices: [review-stop]

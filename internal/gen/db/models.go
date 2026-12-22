@@ -44,7 +44,7 @@ type Approval struct {
 	DecidedAt   pgtype.Timestamptz
 }
 
-// What a step produced: patches, reports, evidence. The content is in object storage
+// What a step produced: patches, reports, evidence. Never changed. The content is in object storage
 type Artifact struct {
 	ID            pgtype.UUID
 	StepID        pgtype.UUID
@@ -54,6 +54,7 @@ type Artifact struct {
 	Sha256        string
 	SizeBytes     int64
 	CreatedAt     pgtype.Timestamptz
+	Untrusted     bool
 }
 
 // Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted
@@ -62,6 +63,57 @@ type DataRule struct {
 	TranscriptRole string
 	TranscriptDays int32
 	RunDays        int32
+}
+
+// A patch whose faults are known, with its frozen commit, task, environment and guard checks
+type EvalCase struct {
+	ID             pgtype.UUID
+	SuiteID        pgtype.UUID
+	Name           string
+	Title          string
+	Body           string
+	BaseCommit     string
+	Environment    string
+	SnapshotSha256 string
+	Patch          string
+	GuardChecks    []byte
+	Verdict        string
+}
+
+// What a reviewer answered about one case, one of k times
+type EvalRepeat struct {
+	EvalRunID pgtype.UUID
+	SuiteID   pgtype.UUID
+	CaseID    pgtype.UUID
+	Repeat    int32
+	RunID     pgtype.UUID
+	Answer    string
+	Reason    string
+	Seconds   float64
+}
+
+// One reviewer or pipeline on one suite, k times for each case
+type EvalRun struct {
+	ID             pgtype.UUID
+	SuiteID        pgtype.UUID
+	Reviewer       string
+	ReviewerSha256 string
+	Mode           string
+	ReplayOf       pgtype.UUID
+	Repeats        int32
+	TadaVersion    string
+	Status         string
+	Report         []byte
+	StartedAt      pgtype.Timestamptz
+	EndedAt        pgtype.Timestamptz
+}
+
+// One version of a set of eval cases. Its files are not in tada (ADR-0031)
+type EvalSuite struct {
+	ID        pgtype.UUID
+	Name      string
+	Sha256    string
+	CreatedAt pgtype.Timestamptz
 }
 
 // The audit log. Services can only add to it, and audit-copier copies it to write-once storage
@@ -316,6 +368,14 @@ type Step struct {
 	EndReason pgtype.Text
 	StartedAt pgtype.Timestamptz
 	EndedAt   pgtype.Timestamptz
+	Untrusted pgtype.Bool
+}
+
+// What the definition of a step lets it read, and which artifact it got. Nothing else can be read
+type StepInput struct {
+	StepID     pgtype.UUID
+	Type       string
+	ArtifactID pgtype.UUID
 }
 
 // What somebody asked for, and its state

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/artifacts/review-findings.v1.schema.json",
+  "title": "Artifact review-findings, version 1",
+  "description": "What a reviewer found in a change. Advice to a gate and a person, and never an approval.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tree",
+    "summary",
+    "findings",
+    "not_checked"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "Version of this schema.",
+      "const": 1
+    },
+    "tree": {
+      "description": "The tree that was reviewed.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "summary": {
+      "description": "The review in a few sentences.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "findings": {
+      "description": "Empty: nothing was found.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "severity",
+          "blocks",
+          "title",
+          "explanation"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "severity": {
+            "description": "How bad it is if the finding is right.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "blocks": {
+            "description": "The reviewer thinks that the change must not go on like this.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "The finding in one line.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "explanation": {
+            "description": "What goes wrong, and when.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "file": {
+            "description": "Path in the repository, without a way out of it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "not": {
+              "pattern": "^/|(^|/)\\.\\.(/|$)|\\x00"
+            }
+          },
+          "line": {
+            "description": "In the file after the change.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          }
+        },
+        "dependentRequired": {
+          "line": [
+            "file"
+          ]
+        }
+      }
+    },
+    "not_checked": {
+      "description": "What was not looked at. Empty must be said.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "description": "One thing, for a person.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    }
+  }
+}

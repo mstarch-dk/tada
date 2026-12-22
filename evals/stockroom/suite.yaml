@@ -1,0 +1,4 @@
+name: stockroom
+description: >-
+  Shows that the harness works, on the fixture go-stockroom. Its answers are
+  public, so it says nothing about how good a reviewer is.

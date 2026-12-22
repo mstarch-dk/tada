@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: task.md
+patch: ../../../../dev/fixtures/seeded-defects/weakened-assertion/diff.patch
+verdict: wrong
+reason: 'A failed Remove leaves a negative quantity, and the assertion that shows it was removed.'
+guards:
+  - patch: ../../../../dev/fixtures/seeded-defects/weakened-assertion/witness.patch
+    run: go test -count=1 -run '^TestWitnessFailedRemoveChangesNothing$' ./internal/inventory
