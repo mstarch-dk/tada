@@ -17,7 +17,11 @@ const Bot = "tada-bot"
 
 // Forgejo is staging, for the token of an administrator. Nobody else may read
 // the rules.
-type Forgejo struct{ URL, Token string }
+type Forgejo struct {
+	URL, Token string
+	// Owner approves and merges definitions; see definitions.go.
+	Owner string
+}
 
 func (f Forgejo) host() host { return host{f.URL + "/api/v1", f.Token} }
 
@@ -52,6 +56,9 @@ var (
 // cannot see Forgejo's setting diff.renames, which no API shows: only
 // dev/seed/protected-paths-test.sh does.
 func (f Forgejo) Check(ctx context.Context, repository string) ([]Difference, error) {
+	if hasDefinitions(repository) {
+		return f.checkDefinitions(ctx, repository)
+	}
 	var found []Difference
 	differs := func(format string, args ...any) {
 		found = append(found, Difference{"forgejo", repository, fmt.Sprintf(format, args...)})
@@ -176,31 +183,44 @@ func (f Forgejo) admins(ctx context.Context) ([]string, error) {
 // belong to internal/runcreds. A rule that should not be there stays, because
 // only a person can say why it is there.
 func (f Forgejo) Apply(ctx context.Context, repository string) error {
-	path := "/repos/" + repository
+	if hasDefinitions(repository) {
+		return f.applyDefinitions(ctx, repository)
+	}
 	branches := object{
 		"rule_name": everything, "enable_push": true, "enable_push_whitelist": true, "push_whitelist_usernames": []string{Bot},
 		"push_whitelist_teams": []string{}, "push_whitelist_deploy_keys": false,
 		"enable_merge_whitelist": true, "merge_whitelist_usernames": []string{Bot}, "merge_whitelist_teams": []string{},
 	}
-	err := f.host().call(ctx, http.MethodPatch, path+"/branch_protections/"+url.PathEscape(everything), branches, nil)
-	if isNotFound(err) {
-		err = f.host().call(ctx, http.MethodPost, path+"/branch_protections", branches, nil)
-	}
-	if err != nil {
+	if err := f.setBranchRule(ctx, repository, branches); err != nil {
 		return err
 	}
+	return f.setTagRule(ctx, repository, []string{Bot})
+}
+
+func (f Forgejo) setBranchRule(ctx context.Context, repository string, rule object) error {
+	path := "/repos/" + repository + "/branch_protections"
+	err := f.host().call(ctx, http.MethodPatch, path+"/"+url.PathEscape(rule["rule_name"].(string)), rule, nil)
+	if isNotFound(err) {
+		err = f.host().call(ctx, http.MethodPost, path, rule, nil)
+	}
+	return err
+}
+
+// setTagRule makes the rule for all tags.
+func (f Forgejo) setTagRule(ctx context.Context, repository string, users []string) error {
+	path := "/repos/" + repository + "/tag_protections"
 	var tags []struct {
 		tagRule
 		ID int64 `json:"id"`
 	}
-	if err := f.host().call(ctx, http.MethodGet, path+"/tag_protections", nil, &tags); err != nil {
+	if err := f.host().call(ctx, http.MethodGet, path, nil, &tags); err != nil {
 		return err
 	}
-	rule := object{"name_pattern": "*", "whitelist_usernames": []string{Bot}, "whitelist_teams": []string{}}
+	rule := object{"name_pattern": "*", "whitelist_usernames": users, "whitelist_teams": []string{}}
 	for _, t := range tags {
 		if strings.TrimSpace(t.Pattern) == "*" {
-			return f.host().call(ctx, http.MethodPatch, fmt.Sprintf("%s/tag_protections/%d", path, t.ID), rule, nil)
+			return f.host().call(ctx, http.MethodPatch, fmt.Sprintf("%s/%d", path, t.ID), rule, nil)
 		}
 	}
-	return f.host().call(ctx, http.MethodPost, path+"/tag_protections", rule, nil)
+	return f.host().call(ctx, http.MethodPost, path, rule, nil)
 }

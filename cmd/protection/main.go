@@ -8,7 +8,8 @@
 //	protection codeowners <product>
 //
 // FORGEJO_URL and FORGEJO_TOKEN, of an administrator, are for the repositories on
-// Forgejo. GITHUB_TOKEN is optional for check, see internal/protection/README.md.
+// Forgejo. FORGEJO_OWNER is the user there who approves definitions, needed when
+// there is a repository platform-config. GITHUB_TOKEN is optional for check, see internal/protection/README.md.
 // The timer on the pilot runs `check -forgejo-all -metrics -`: the metrics go to
 // standard output, and what differs to standard error.
 package main
@@ -46,7 +47,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, out, st
 	if err != nil {
 		return err
 	}
-	forgejo := protection.Forgejo{URL: getenv("FORGEJO_URL"), Token: getenv("FORGEJO_TOKEN")}
+	forgejo := protection.Forgejo{URL: getenv("FORGEJO_URL"), Token: getenv("FORGEJO_TOKEN"), Owner: getenv("FORGEJO_OWNER")}
 	github := protection.GitHub{API: cmp.Or(getenv("GITHUB_API_URL"), "https://api.github.com"), Token: getenv("GITHUB_TOKEN")}
 	if args[0] == "check" {
 		flags := flag.NewFlagSet("check", flag.ContinueOnError)

@@ -90,6 +90,11 @@ func run() error {
 	}
 	store := agentrun.Postgres{Pool: pool, Objects: objects}
 	flow := &bugfix.Activities{Pool: pool, Objects: objects, Keeper: keeper, Forgejo: env["FORGEJO_URL"], Token: env["FORGEJO_TOKEN"], Definitions: set}
+	config, err := newDefinitions(pool, os.Getenv)
+	if err != nil {
+		return err
+	}
+	flow.Used = config.used
 	if err := sandboxes(ctx, store, flow, interval); err != nil {
 		return err
 	}
@@ -107,6 +112,9 @@ func run() error {
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal)
 	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper, Interval: interval}).Run(ctx)
+	if config.sync != nil {
+		go config.sync.Run(ctx)
+	}
 	go watch(ctx, pool, interval, log.Printf)
 	return w.Run(worker.InterruptCh())
 }

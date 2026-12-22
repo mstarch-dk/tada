@@ -132,7 +132,7 @@ make dev-seed        # create what is missing; safe to repeat
 make dev-seed-check  # compare both Forgejos with a fresh seed
 ```
 
-Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
+Both need `curl`, `git`, `jq` and `ssh-keygen`. After seeding, each Forgejo has:
 
 | | Staging | Stands in for GitHub |
 | --- | --- | --- |
@@ -142,6 +142,8 @@ Both need `curl`, `git` and `jq`. After seeding, each Forgejo has:
 | Branches | only the bot and the admin push, only the bot merges; an agent needs a rule for its branch | `main`: no direct push; a pull request needs the approval of the admin, and the bot cannot merge one that changes a [protected path](adr/0016-protected-paths-and-dogfooding-rules.md) |
 | Tags | only the bot and the admin | not protected |
 | Webhook of `acme` | `http://integrations:8083/webhooks/staging` | `http://integrations:8083/webhooks/product` |
+
+Staging also has `tada/platform-config` with the [definitions](../definitions/README.md), in an organisation where agents have no rights ([ADR-0036](adr/0036-the-owner-signs-each-version-of-the-definitions.md)). The seed signs version 1 with the key `~/.cache/tada/definitions-key`, which it makes for all worktrees, and `orchestrator-worker` copies it into Postgres. To try a next version, follow [the runbook](runbooks/platform-config.md) with this key and the login of `tada-admin`.
 
 Nothing listens on the webhook addresses, so deliveries fail: `integrations` asks both hosts every 5 seconds instead, and gets webhooks in phase 3.
 

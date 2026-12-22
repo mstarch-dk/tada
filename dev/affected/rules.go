@@ -163,6 +163,13 @@ var checks = []check{
 		paths: []string{"internal/protection/", "definitions/protected-paths/", "dev/staging/", "dev/seed/"},
 	},
 	{
+		name: "definitions-test", run: []string{"definitions-test"}, image: "forgejo/forgejo:",
+		paths: []string{
+			"internal/platformconfig/", "internal/gitclone/", "cmd/tada/definitions.go", "db/queries/definitions.sql", "db/migrations/*_definition_versions.sql",
+			"dev/staging/", "dev/seed/",
+		},
+	},
+	{
 		name: "mirror-test", run: []string{"mirror-test"},
 		paths: []string{"deploy/package-mirror/", "dev/mirror/"},
 	},
@@ -259,7 +266,7 @@ var protectedPaths = []string{
 var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
 	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
-	"internal/auth/approval.go", "deploy/release-check.sh",
+	"internal/auth/approval.go", "internal/platformconfig/", "deploy/release-check.sh",
 }, protectedPaths...)
 
 // quick are the files that need no slow check: the quick checks cover them, or

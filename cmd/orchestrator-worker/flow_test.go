@@ -550,7 +550,14 @@ func TestGates(t *testing.T) {
 	w.reset(t)
 	w.worker(t)
 
-	w.delivered(t, w.start(t, "fix", issue))
+	first := w.start(t, "fix", issue)
+	w.delivered(t, first)
+	// The manifest names every definition: the pipeline, its agent, the prompt and
+	// the gates. No version is known here, because this worker has no signers.
+	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = $1
+		AND m.definitions @> '[{"kind": "pipeline", "name": "bugfix"}, {"kind": "agent", "name": "implementer"},
+			{"kind": "prompt", "name": "implementer"}, {"kind": "gate", "name": "tests"}, {"kind": "gate", "name": "secrets"}]'
+		AND NOT jsonb_path_exists(m.definitions, '$[*].version')`, first))
 	w.reset(t)
 	second := w.delivered(t, w.start(t, "second-try", issue))
 	assert.Equal(t, []string{

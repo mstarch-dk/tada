@@ -61,6 +61,7 @@ INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_co
 INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());
 INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());
 INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1));
+INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) VALUES (1, repeat('a', 64), repeat('a', 40), '{}', 's');
 INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)), (id(2), 's', repeat('b', 64));
 INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)
     SELECT id(n), id(n), 'c', 't', 'b', repeat('a', 40), 'e', repeat('a', 64), 'p', '[]', 'wrong' FROM generate_series(1, 2) n;
@@ -117,10 +118,10 @@ func TestFilledDatabase(t *testing.T) {
 // going down and up again.
 func TestFileInsteadOfPatch(t *testing.T) {
 	conn := reset(t)
-	goose(t, "up-to", "19")
+	goose(t, "up")
 	exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, output_file = '/workspace/out.json'")
 	goose(t, "down-to", "18")
-	goose(t, "up-to", "19")
+	goose(t, "up")
 	var reason string
 	if err := conn.QueryRow(t.Context(), "SELECT reason FROM agent_runs").Scan(&reason); err != nil || reason != "failed" {
 		t.Errorf("the reason is %q, %v; want failed", reason, err)

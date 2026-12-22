@@ -82,6 +82,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make recorded-data-test` | expired data of a run is not deleted, a service can delete it too early, or somebody reads a transcript without an entry in the audit log. Needs Docker |
 | `make artifacts-test` | a step reads an artifact that its definition does not name or that belongs to another run, or an artifact can be changed. Needs Docker |
 | `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](docs/runbooks/change-run-token-key.md) do not work. Needs Docker |
+| `make definitions-test` | a version of the definitions gets into Postgres without the owner's signature or a merge, or changes there unnoticed. Needs Docker |
 | `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](docs/runbooks/repair-staging.md) do not work. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
 | `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |

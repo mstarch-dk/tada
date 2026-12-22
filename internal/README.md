@@ -34,6 +34,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `definition` reads the definitions of agents, pipelines, gates and prompts, and refuses unsafe ones; see [its README](definition/README.md). `interpreter` does the steps of a pipeline in a workflow, and `bugfix` says what each step does; see [its README](interpreter/README.md).
 
+`platformconfig` copies the versions of the definitions that the owner has signed into Postgres, and says which version a run used; see [its README](platformconfig/README.md). `make definitions-test` runs it on a real Forgejo and Postgres.
+
 `artifact` keeps what steps hand to each other, and gives a step only the inputs of its definition; see [its README](artifact/README.md). `make artifacts-test` runs it on a real Postgres and MinIO. No flow uses it yet.
 
 `review` lets an agent of another model family look for faults in a change; see [its README](review/README.md). `untrusted` marks text of others in a prompt, and shows it safely in a terminal.

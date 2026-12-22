@@ -89,6 +89,10 @@ for dir in "$work"/repos/*/; do
   git -C "$dir" for-each-ref --format='%(refname:short) %(objectname)' refs/heads | branches |
     jq -c --arg repo "$ORG/$(basename "$dir")" '{($repo): .}'
 done | jq -s add >"$work/branches.json"
+build_definitions "$work/definitions"
+git -C "$work/definitions/$DEFINITIONS" for-each-ref --format='%(refname:short) %(objectname)' refs/heads | branches |
+  jq --arg repo "$DEFINITIONS_ORG/$DEFINITIONS" --slurpfile built "$work/branches.json" '$built[0] + {($repo): .}' >"$work/all.json"
+mv "$work/all.json" "$work/branches.json"
 jq --slurpfile built "$work/branches.json" --arg files "$(protected_patterns)" '
   .staging.repos[] |= . + {branches: $built[0][.full_name]}
   | .product.repos[] |= . + {branches: ($built[0][.full_name] | {main})}

@@ -144,7 +144,7 @@ func TestSelection(t *testing.T) {
 		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
 		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
 			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "overview-test", "artifacts-test", "dev-e2e", "protected paths on compose",
-			"staging-test", "promotion-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test",
+			"staging-test", "promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test",
 		}},
 		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
 		// kind-e2e calls dev/kind/snapshots.sh itself, not the target.
@@ -214,7 +214,7 @@ func TestNewImageSelectsItsChecks(t *testing.T) {
 	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n+strings.Contains(line, \"@sha256:\")"))
 	digest := "@sha256:" + strings.Repeat("a1", 32)
 	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1"+digest))
-	require.Equal(t, []string{"staging-test", "promotion-test", "protection-test", "mirror-test", "scan", "credentials-test"},
+	require.Equal(t, []string{"staging-test", "promotion-test", "protection-test", "definitions-test", "mirror-test", "scan", "credentials-test"},
 		chosen(header+"+image: codeberg.org/forgejo/forgejo:15"+digest))
 	// Updates of Dex and OpenHands are tested with what uses them: criterion 3 of TASK-12.19.
 	require.Equal(t, []string{"dev-e2e", "mirror-test", "scan"}, chosen(header+"+image: ghcr.io/dexidp/dex:v2.46.1-distroless"+digest))

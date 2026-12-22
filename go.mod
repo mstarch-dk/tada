@@ -22,6 +22,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.temporal.io/api v1.64.4
 	go.temporal.io/sdk v1.53.0
+	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	google.golang.org/protobuf v1.36.12

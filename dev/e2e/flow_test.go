@@ -52,6 +52,9 @@ func TestFlow(t *testing.T) {
 	checkNoProviderKey(t)
 	var deleted chan error
 	var outside func()
+	if !inKind {
+		waitForVersion(t, conn)
+	}
 	if inKind {
 		outside = cutOffOutside(t)
 		deleted = deletePod(t, conn)
@@ -73,6 +76,7 @@ func TestFlow(t *testing.T) {
 		count(*) FILTER (WHERE c.provider <> 'fake') FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, id).Scan(&calls, &others))
 	assert.GreaterOrEqual(t, calls, 6)
 	assert.Zero(t, others, "calls of the run that went to a provider")
+	checkDefinitions(t, conn, id)
 	trace := checkTrace(t, strings.ReplaceAll(id, "-", ""))
 	checkNoSecrets(t, tada, conn, id, since, trace)
 
@@ -102,6 +106,29 @@ func TestFlow(t *testing.T) {
 var runFlow = []string{
 	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", flowSource,
 	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+}
+
+// checkDefinitions looks for the definitions in the manifest of a run. In
+// compose, the seed has signed version 1 of platform-config, so the worker knows
+// the version of each one that has not changed since the stack was seeded.
+func checkDefinitions(t *testing.T, conn *pgx.Conn, run string) {
+	t.Helper()
+	var definitions, unknown int
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE NOT d ? 'version'
+			AND EXISTS (SELECT FROM definition_versions v WHERE encode(sha256(convert_to(v.files->>((d->>'kind') || 's/' || (d->>'name') || '.yaml'), 'UTF8')), 'hex') = d->>'sha256'))
+		FROM run_manifests m JOIN steps s ON s.id = m.step_id, jsonb_array_elements(m.definitions) d WHERE s.run_id = $1`, run).Scan(&definitions, &unknown))
+	assert.GreaterOrEqual(t, definitions, 5)
+	assert.Zero(t, unknown, "definitions whose version is in the database, and not in the manifest")
+}
+
+// waitForVersion waits for version 1 of platform-config, which the seed has
+// signed. In kind nothing copies it.
+func waitForVersion(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		var versions int
+		return conn.QueryRow(t.Context(), "SELECT count(*) FROM definition_versions").Scan(&versions) == nil && versions > 0
+	}, time.Minute, time.Second, "no version of platform-config is in Postgres")
 }
 
 // checkNoProviderKey shows that the gateway has no key of a provider: in compose

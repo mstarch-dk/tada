@@ -35,6 +35,9 @@ type Plan struct {
 	Product string
 	// Image is the snapshot for the agent and the gates.
 	Image string
+	// Pipeline is what the run began with, for its manifests. Nil in runs from
+	// before TASK-21.4.
+	Pipeline *agentrun.Definition `json:",omitempty"`
 }
 
 // StepInput says which step to do. The same input always means the same step.

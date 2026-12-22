@@ -87,8 +87,8 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 
 const createRunManifest = `-- name: CreateRunManifest :exec
 INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, model, gateway_mode, data_level,
-    image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, definitions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (step_id) DO NOTHING
 `
 
@@ -105,6 +105,7 @@ type CreateRunManifestParams struct {
 	PromptSha256      string
 	AgentsMdSha256    pgtype.Text
 	ToolVersions      []byte
+	Definitions       []byte
 }
 
 func (q *Queries) CreateRunManifest(ctx context.Context, arg CreateRunManifestParams) error {
@@ -121,6 +122,7 @@ func (q *Queries) CreateRunManifest(ctx context.Context, arg CreateRunManifestPa
 		arg.PromptSha256,
 		arg.AgentsMdSha256,
 		arg.ToolVersions,
+		arg.Definitions,
 	)
 	return err
 }

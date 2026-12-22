@@ -67,6 +67,16 @@ type DataRule struct {
 	RunDays        int32
 }
 
+// The definitions from platform-config as the owner released them. Never changed; the highest version is the current one
+type DefinitionVersion struct {
+	Version   int32
+	Sha256    string
+	CommitSha string
+	Files     []byte
+	Signed    string
+	CreatedAt pgtype.Timestamptz
+}
+
 // A patch whose faults are known, with its frozen commit, task, environment and guard checks
 type EvalCase struct {
 	ID             pgtype.UUID
@@ -340,6 +350,7 @@ type RunManifest struct {
 	AgentsMdSha256    pgtype.Text
 	ToolVersions      []byte
 	CreatedAt         pgtype.Timestamptz
+	Definitions       []byte
 }
 
 // What a person told the agent of a step, and when the agent got it

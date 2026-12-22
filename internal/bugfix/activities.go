@@ -33,6 +33,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/platformconfig"
 	"tada/internal/promotion"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -69,6 +70,9 @@ type Activities struct {
 	Gates  Gates
 	// Definitions are those that the workflow Pipeline runs.
 	Definitions *definition.Set
+	// Used returns the definitions of a pipeline, for the manifest of a run. Nil
+	// if nobody wants to know.
+	Used func(ctx context.Context, pipeline string) ([]agentrun.Definition, error)
 }
 
 // Snapshots finds the environments of repositories. environment.Images and
@@ -240,6 +244,13 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
+		used, err := a.used(ctx)
+		if err != nil {
+			return err
+		}
+		if at := slices.IndexFunc(used, isPipeline); at >= 0 {
+			plan.Pipeline = &used[at]
+		}
 		name, err := environmentOf(row.ProductName)
 		if err != nil {
 			return person("%v", err)
@@ -274,6 +285,21 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 	})
 	return plan, err
 }
+
+// used returns the definitions for the manifest. A version that somebody changed
+// in Postgres goes to a person at once, because trying again cannot help.
+func (a *Activities) used(ctx context.Context) ([]agentrun.Definition, error) {
+	if a.Used == nil {
+		return nil, nil
+	}
+	used, err := a.Used(ctx, pipelineName)
+	if errors.Is(err, platformconfig.ErrChanged) {
+		return nil, person("%v. See docs/runbooks/platform-config.md", err)
+	}
+	return used, err
+}
+
+func isPipeline(d agentrun.Definition) bool { return d.Kind == "pipeline" }
 
 func (a *Activities) supports(settings Settings) error {
 	if a.Runner == nil {
@@ -417,11 +443,19 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
+		used, err := a.used(ctx)
+		if err != nil {
+			return err
+		}
+		// This worker can be newer than the run, which keeps its pipeline.
+		if at := slices.IndexFunc(used, isPipeline); at >= 0 && in.Plan.Pipeline != nil {
+			used[at] = *in.Plan.Pipeline
+		}
 		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limit + 10*time.Minute}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
-			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel,
+			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
 				Spec: snapshot.Sandbox(limit, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {

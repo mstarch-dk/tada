@@ -15,6 +15,13 @@ AGENT=${SEED_AGENT:-tada-agent}
 # only orchestrator-worker has its token. Only on staging, like the runs.
 RUN_ADMIN=tada-run-admin
 TOKEN_NAME=tada-seed
+# The definitions have an organisation of their own, so that the teams of ORG,
+# with the agents, have no right there.
+DEFINITIONS_ORG=tada
+DEFINITIONS=platform-config # internal/protection knows this name
+# Signs the first version. All worktrees share one stack, so also this key. For
+# development only: a real one belongs to a person (ADR-0036).
+DEFINITIONS_KEY=$HOME/.cache/tada/definitions-key
 # dev/kind/app.sh sets these to seed the cluster instead of compose.
 ENV_FILE=${SEED_ENV_FILE:-$ROOT/dev/.env.forgejo}
 FORGEJO_ADDRESS=${SEED_FORGEJO_URL:-http://localhost:3000}
@@ -25,12 +32,13 @@ die() {
   exit 1
 }
 
-for tool in curl git jq; do
+for tool in curl git jq ssh-keygen; do
   command -v "$tool" >/dev/null || die "$tool is not installed"
 done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+REPOS=$work/repos # what push and seed_repo read
 
 # use <instance> : select the Forgejo that the functions below talk to
 use() {
@@ -98,13 +106,14 @@ token_works() {
   [[ $STATUS == 200 && $(jq -r .login <<<"$BODY") == "$2" ]]
 }
 
-# push <repo> <branch>
+# push <repo> <branch, or full name of a ref>
 push() {
-  local basic
+  local basic ref=$2
+  [[ $ref == refs/* ]] || ref=refs/heads/$ref
   basic=$(printf %s "$ADMIN:$ADMIN_PASSWORD" | base64 -w0)
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" \
-    git -C "$work/repos/$1" push --quiet "$URL/$ORG/$1.git" "refs/heads/$2:refs/heads/$2" \
+    git -C "$REPOS/$1" push --quiet "$URL/$ORG/$1.git" "$ref:$ref" \
     2>"$work/log" || die "$INSTANCE: cannot push $1 $2: $(<"$work/log")"
 }
 
@@ -117,7 +126,7 @@ seed_repo() {
   # Agent branches live on staging; the product has only what was promoted.
   # main goes first, because Forgejo makes the first branch the default.
   if [[ $LAYER == staging ]]; then
-    branches+=" $(git -C "$work/repos/$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -vx main || true)"
+    branches+=" $(git -C "$REPOS/$repo" for-each-ref --format='%(refname:short)' refs/heads | grep -vx main || true)"
   fi
   for branch in $branches; do
     if ! exists "/repos/$ORG/$repo/branches/$(jq -rn --arg b "$branch" '$b | @uri')"; then
@@ -138,6 +147,33 @@ protected_patterns() {
         *) printf '%s;%s/**;**/%s;**/%s/**\n' "$pattern" "$pattern" "$pattern" "$pattern" ;;
       esac
     done | paste -sd ';'
+}
+
+# build_definitions <directory> : a repository with the definitions of this
+# checkout. The same files always give the same commit.
+build_definitions() {
+  local repo=$1/$DEFINITIONS
+  mkdir -p "$repo"
+  cp -r "$ROOT"/definitions/{agents,gates,pipelines,prompts} "$repo"
+  # shellcheck disable=SC2016 # Markdown
+  printf '%s\n' '# platform-config' '' \
+    'What tada (Think, Architect, Develop, Assure) may do, and how it is judged. A change counts only once the owner has merged it and signed a version: `docs/runbooks/platform-config.md` in the repository of tada.' >"$repo/README.md"
+  local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    GIT_AUTHOR_NAME="$ADMIN" GIT_AUTHOR_EMAIL="$ADMIN@example.com" GIT_AUTHOR_DATE=2026-01-01T12:00:00Z
+    GIT_COMMITTER_NAME="$ADMIN" GIT_COMMITTER_EMAIL="$ADMIN@example.com" GIT_COMMITTER_DATE=2026-01-01T12:00:00Z git)
+  "${git[@]}" init --quiet --template= --object-format=sha1 --initial-branch=main "$repo"
+  "${git[@]}" -C "$repo" add --all
+  "${git[@]}" -C "$repo" commit --quiet --message 'The definitions of phase 1'
+
+  if [[ ! -s $DEFINITIONS_KEY ]]; then
+    mkdir -p "$(dirname "$DEFINITIONS_KEY")"
+    ssh-keygen -q -t ed25519 -N '' -C 'local development' -f "$DEFINITIONS_KEY"
+  fi
+  # What `tada definitions sign` does, without a person.
+  local sum
+  sum=$(cd "$repo" && find agents gates pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+  "${git[@]}" -C "$repo" -c gpg.format=ssh -c user.signingkey="$DEFINITIONS_KEY" \
+    tag --sign --message "Definitions v1"$'\n\n'"definitions-sha256: $sum" v1 main
 }
 
 # set_rule <repo> <rule as json> : create or change a branch protection rule
@@ -174,6 +210,24 @@ protect_staging() {
     api POST "/repos/$ORG/$1/tag_protections" \
       "$(jq -n --arg admin "$ADMIN" --arg bot "$BOT" '{name_pattern: "*", whitelist_usernames: [$admin, $bot]}')"
   fi
+}
+
+# The definitions (ADR-0016, ADR-0036): only the owner writes, and main changes
+# only by a pull request. The rules are those of internal/protection. Call it
+# with ORG=$DEFINITIONS_ORG.
+protect_definitions() {
+  set_rule "$DEFINITIONS" "$(jq -n --arg admin "$ADMIN" '{
+    rule_name: "**", enable_push: true, enable_push_whitelist: true, push_whitelist_usernames: [$admin],
+    enable_merge_whitelist: true, merge_whitelist_usernames: [$admin]}')"
+  set_rule "$DEFINITIONS" "$(jq -n --arg admin "$ADMIN" '{
+    rule_name: "main", enable_push: false, enable_merge_whitelist: true, merge_whitelist_usernames: [$admin],
+    required_approvals: 1, enable_approvals_whitelist: true, approvals_whitelist_username: [$admin],
+    block_on_rejected_reviews: true, dismiss_stale_approvals: true}')"
+  api GET "/repos/$ORG/$DEFINITIONS/tag_protections"
+  if [[ $(jq length <<<"$BODY") == 0 ]]; then
+    api POST "/repos/$ORG/$DEFINITIONS/tag_protections" "$(jq -n --arg admin "$ADMIN" '{name_pattern: "*", whitelist_usernames: [$admin]}')"
+  fi
+  api PUT "/repos/$ORG/$DEFINITIONS/collaborators/$BOT" '{"permission": "read"}'
 }
 
 # protect_run <repo> <branch> : open one existing branch to the agent, without
