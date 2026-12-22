@@ -1,0 +1,71 @@
+import { useLoad, isLoggedOut, type Api } from "./api";
+import { Runs, WorkItems } from "./lists";
+import { RunPage } from "./run";
+import { Text } from "./text";
+import { Link, loginAddress, Problem, useAddress } from "./ui";
+
+export function App({ api }: { api: Api }) {
+  const address = useAddress();
+  const caller = useLoad(() => api.session.getCaller({}), "caller");
+  const person = caller.data?.person;
+
+  if (isLoggedOut(caller.error)) {
+    return (
+      <main className="login">
+        <h1>tada</h1>
+        <p>Think, Architect, Develop, Assure</p>
+        <a className="button primary" href={loginAddress()}>
+          Log in
+        </a>
+      </main>
+    );
+  }
+  if (caller.error) {
+    return (
+      <main className="login">
+        <h1>tada</h1>
+        <Problem error={caller.error} />
+      </main>
+    );
+  }
+  if (!person) return null;
+
+  const url = new URL(address, window.location.origin);
+  const run = /^\/runs\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+  const logout = async () => {
+    await api.session.logout({});
+    window.location.assign("/");
+  };
+  return (
+    <>
+      <header>
+        <nav>
+          <strong>tada</strong>
+          <Link to="/" current={url.pathname === "/"}>
+            Runs
+          </Link>
+          <Link to="/work-items" current={url.pathname === "/work-items"}>
+            Work items
+          </Link>
+        </nav>
+        <div className="who">
+          <span>
+            <Text>{person.login}</Text> ({person.roles.join(", ")})
+          </span>
+          <button onClick={() => void logout()}>Log out</button>
+        </div>
+      </header>
+      <main>
+        {run ? (
+          <RunPage key={run} api={api} id={run} roles={person.roles} />
+        ) : url.pathname === "/" ? (
+          <Runs key={url.search} api={api} undecided={url.searchParams.has("undecided")} item={url.searchParams.get("item") ?? ""} />
+        ) : url.pathname === "/work-items" ? (
+          <WorkItems api={api} />
+        ) : (
+          <p>There is no such page.</p>
+        )}
+      </main>
+    </>
+  );
+}

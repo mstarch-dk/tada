@@ -38,6 +38,10 @@ var rules = map[string]Action{
 
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,
 
+	tadav1connect.OverviewServiceListWorkItemsProcedure:   See,
+	tadav1connect.OverviewServiceListRunsProcedure:        See,
+	tadav1connect.OverviewServiceGetGateEvidenceProcedure: See,
+
 	tadav1connect.ChangeServiceGetChangeProcedure:     See,
 	tadav1connect.ChangeServiceApproveChangeProcedure: Approve,
 	tadav1connect.ChangeServiceRejectChangeProcedure:  Approve,

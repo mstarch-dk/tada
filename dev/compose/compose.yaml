@@ -288,6 +288,8 @@ services:
       OIDC_CLIENT_ID: tada
       OIDC_CLIENT_SECRET: tada-dev
       FIRST_ADMIN: local:admin
+      WEB_DIR: /src/web/dist # from `make web-build`, which `make dev-app-up` runs
+      WEB_URL: http://localhost:8080
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: api
       S3_SECRET_KEY: api-minio

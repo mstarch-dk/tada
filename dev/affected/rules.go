@@ -46,6 +46,11 @@ type check struct {
 // that.
 var checks = []check{
 	{
+		// The types against the client from proto/, which is in web/ too.
+		name: "web-test", run: []string{"web-test"},
+		paths: []string{"web/"},
+	},
+	{
 		name: "gateway-test", run: []string{"gateway-test"},
 		paths: []string{"internal/modelgateway/", "db/queries/model_calls.sql"},
 	},
@@ -79,6 +84,13 @@ var checks = []check{
 		},
 	},
 	{
+		name: "overview-test", run: []string{"overview-test"},
+		paths: []string{
+			"internal/overview/", "db/queries/overview.sql", "dev/environment/with-minio.sh",
+			"deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
 		name: "fixtures-check", run: []string{"fixtures-check"},
 		paths: []string{"dev/fixtures/"},
 	},
@@ -98,6 +110,8 @@ var checks = []check{
 			"deploy/helm/tada-deps/charts/temporal/files/", "deploy/helm/tada-deps/charts/minio/files/",
 			"deploy/helm/tada-deps/charts/postgres/files/roles.sh",
 			"dev/schema/database-urls.sh",
+			// How the pages are built and found. What they show, web-test tests.
+			"web/package-lock.json", "web/vite.config.ts", "web/index.html", "web/node.sh",
 		},
 	},
 	{
@@ -146,7 +160,7 @@ var checks = []check{
 	},
 	{
 		name: "scan", run: []string{"scan"}, image: "@sha256:",
-		paths: []string{"go.mod", "go.sum", "tools.mk", "deploy/pilot-images.txt", "deploy/accepted-vulnerabilities.txt", "dev/supplychain/scan.go"},
+		paths: []string{"go.mod", "go.sum", "tools.mk", "web/package-lock.json", "deploy/pilot-images.txt", "deploy/accepted-vulnerabilities.txt", "dev/supplychain/scan.go"},
 	},
 	{
 		name: "credentials-test", run: []string{"credentials-test"}, image: "forgejo/forgejo:",
@@ -243,7 +257,7 @@ var pinned = append([]string{
 // quick are the files that need no slow check: the quick checks cover them, or
 // nothing that runs uses them.
 var quick = []string{
-	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
+	"docs/", "backlog/", "plans/", "evals/", "*.md",
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
 	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/pipelines/", "definitions/gates/", "definitions/prompts/", "internal/definition/",

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ const (
 	sbomDir      = "sbom"
 	acceptedFile = "deploy/accepted-vulnerabilities.txt"
 	platform     = "linux/amd64" // of the pilot servers
+	webLock      = "web/package-lock.json"
 
 	// Roles of an image. They decide which findings fail the scan.
 	roleOwn      = "own" // built from this repository
@@ -44,7 +46,7 @@ func scan(ctx context.Context, now time.Time) error {
 		return errors.Join(failed, err)
 	}
 
-	fmt.Println("\nImages, with grype")
+	fmt.Println("\nImages and the packages of web/, with grype")
 	used := map[acceptance]bool{}
 	for _, s := range sboms {
 		findings, err := scanSBOM(ctx, s.file)
@@ -117,6 +119,11 @@ func writeSBOMs(ctx context.Context) ([]sbom, error) {
 		}
 		sboms = append(sboms, s)
 	}
+	packages, err := webSBOM(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sboms = append(sboms, packages)
 	for _, image := range list {
 		name, _, digest, ok := split(image.image)
 		if !ok {
@@ -129,6 +136,18 @@ func writeSBOMs(ctx context.Context) ([]sbom, error) {
 		sboms = append(sboms, s)
 	}
 	return sboms, nil
+}
+
+// webSBOM lists the npm packages of web/. The image does not show them, because
+// the build puts them all into one script. Those that only build it count too:
+// they run where the image is made.
+func webSBOM(ctx context.Context) (sbom, error) {
+	content, err := os.ReadFile(webLock)
+	if err != nil {
+		return sbom{}, err
+	}
+	s := sbom{"web", roleOwn, sbomFile("web", fmt.Sprintf("%x", sha256.Sum256(content)))}
+	return s, writeSBOM(ctx, "file:"+webLock, s.file)
 }
 
 // sbomFile names the file after the contents of the image, so that the SBOM of
@@ -153,7 +172,7 @@ func writeSBOM(ctx context.Context, source, file string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(unpacked) }()
-	_, err = output(ctx, "env", "TMPDIR="+unpacked, tool("syft"), "scan", "--platform", platform, "--output", "spdx-json="+part, source)
+	_, err = output(ctx, "env", "TMPDIR="+unpacked, "SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true", tool("syft"), "scan", "--platform", platform, "--output", "spdx-json="+part, source)
 	if err != nil {
 		return errors.Join(err, os.RemoveAll(part))
 	}

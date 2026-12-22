@@ -130,6 +130,8 @@ func TestSelection(t *testing.T) {
 		{files("something/new.conf"), []string{"dev-e2e", "protected paths on compose", "kind-e2e", "protected paths on kind"}},
 		// Broad files only recommend.
 		{files("deploy/Dockerfile"), []string{"dev-e2e?", "kind-e2e?", "pilot-test?"}},
+		{files("web/src/run.tsx"), []string{"web-test"}},
+		{files("web/package-lock.json"), []string{"web-test", "dev-e2e?", "scan"}},
 		{files("go.mod"), []string{"dev-e2e?", "scan"}},
 		{files("images/agent/Dockerfile"), []string{"kind-e2e?", "agentrun-test", "gates-test?", "environment-test"}}, // kind-app builds the agent layer for env-builder
 		{files("db/migrations/00099_something.sql"), []string{"migrations-test", "dev-e2e?", "kind-e2e?"}},
@@ -141,7 +143,7 @@ func TestSelection(t *testing.T) {
 		{changes{files: []string{makefile}, targets: []string{"backlog-map"}}, nil},
 		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
 		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
-			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "dev-e2e", "protected paths on compose",
+			"gateway-test", "auth-test", "runcontrol-test", "audit-test", "recorded-data-test", "overview-test", "dev-e2e", "protected paths on compose",
 			"staging-test", "promotion-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test",
 		}},
 		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
