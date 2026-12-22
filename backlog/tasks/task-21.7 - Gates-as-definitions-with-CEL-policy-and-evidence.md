@@ -1,15 +1,15 @@
 ---
 id: TASK-21.7
 title: Gates as definitions, with CEL policy and evidence
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:32Z'
-updated_date: '2026-12-22T13:36:45Z'
+updated_date: '2026-12-22T15:39:25Z'
 field_updated_at:
-  status: '2026-12-22T11:57:57.155Z'
+  status: '2026-12-22T15:39:25.971Z'
   assignee: '2026-12-22T11:57:57.155Z'
-  content: '2026-12-22T13:36:45.298Z'
+  content: '2026-12-22T15:39:25.971Z'
 labels:
   - phase-2
   - gates
@@ -88,6 +88,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T13:36:45Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-22T15:39:25Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -125,6 +128,8 @@ Evidence:
 - AC2: make gates-test checks for each row the tree, the evidence and what was not checked, and decides again from the stored rule and typed result.
 - AC3: make gates-test passed on 760ca62 with the assertions of the earlier scenarios unchanged: seven cheating changes, the seeded defects, known failures, Node and memory.
 - AC4: TestGates has a listed test that fails (quarantined in gate_results, with name and reason) and one that is deleted (still fails). TestShippedQuarantine shows that the list is a protected path; make promotion-test and TestPrintChange show what the approver sees.
+
+Merged as https://github.com/mstarch-dk/tada/pull/80. When this task was closed on 2026-12-22, no run of bugfix-test was known on main with TASK-21.5 [PipelineInterpreter] in it as well. The interpreter does not pass its stages or write gate-results yet, although TASK-21.5 is closed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
