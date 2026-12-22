@@ -85,7 +85,7 @@ The same scanner as `make scan` (grype 0.124.0, database of 2026-12-22), on `lin
 
 - **An update of Ceph is a larger job.** Its image is ten times the size and holds a whole Linux with Python. The project releases about every 4 to 10 weeks, and daemons are updated in a fixed order.
 - **GHSA-6gx8-r37x-4vw8** (published 2026-08-28, fixed in grpc-gateway 2.29.0) is in `mcli`, the client in our image. The server already has 2.29.0. The flaw is in a server for gRPC, which a client does not run, so it probably cannot be reached. It is gone in the new image.
-- **`deploy/accepted-vulnerabilities.txt` has 15 lines for this image,** more than for any other. The scan of the new image reports none of them, so the lines can go. The file says "this is its newest release", which is no longer true, and that only `orchestrator-worker` reaches MinIO on the pilot; `api` and `audit-copier` do too.
+- **`deploy/accepted-vulnerabilities.txt` has 15 lines for this image,** more than for any other. The scan of the new image reports none of them, so the lines can go. The file says "this is its newest release", which is no longer true.
 
 **Flaws that the scanner does not know.** The fork publishes some under its own numbers, so a green scan says nothing about them. SN-2026-020 concerns object lock. The fork rates it critical and fixed it on 2026-11-12. It is a reason to update soon, and the move to `pgsty/silo` deals with it.
 
@@ -171,7 +171,7 @@ Only phase 1 is decided. The effort assumes that an agent session does the work,
 
 1. Replace the image in the two compose files, the chart, `deploy/pilot-images.txt` and `deploy/pilot/test/run.sh`, and the name in the harnesses that search for `pgsty/minio`. Take the standard image: `buckets.sh` and the health check need its shell, `mc` and `curl`. 2026-12-07 is tested here; 2026-12-16 is less than 7 days old and changes how listings work.
 2. Remove the accepted findings that are gone. Correct the comment there and the row for `minio` in [services.md](../architecture/services.md).
-3. Extend the tests of the rights in object storage: no service can remove a locked copy, with any kind of request to delete.
+3. Extend the tests of the rights in object storage.
 4. Run what [supply-chain.md](../supply-chain.md) asks for: `make scan dev-e2e`, then `make kind-deps kind-deps-check kind-e2e`, and `make pilot-test`.
 5. On the pilot: make a backup, stop the store and copy its volume, deploy, then run `audit-copier verify`.
 
