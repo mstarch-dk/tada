@@ -4,6 +4,9 @@ title: Reproducer agent and frozen reproduction test
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:33Z'
+updated_date: '2026-12-22T15:41:06Z'
+field_updated_at:
+  content: '2026-12-22T15:41:06.521Z'
 labels:
   - phase-2
   - gates
@@ -12,6 +15,7 @@ dependencies:
   - TASK-21.5
   - TASK-21.6
   - TASK-21.7
+  - TASK-21.26
 references:
   - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
   - plans/01-platform-plan-v3.md
