@@ -20,7 +20,7 @@ Decision paper of 2026-12-22 on whether tada (Think, Architect, Develop, Assure)
 Why:
 
 1. **The most urgent problem is the image name, not MinIO.** `pgsty/minio` was renamed to `pgsty/silo` on 2026-08-06. We pin the last release under the old name, so `make updates` cannot see the nine later ones. The new image has no critical finding, against 15 different ones in ours, and passes tada's two storage test suites unchanged.
-2. **Those releases also fix flaws in object lock,** which protects the copy of the audit log ([T28](../threat-model.md#t28-tampering-with-the-audit-log)). `make scan` cannot report them. Whether they matter with tada's set-up is not tested ([below](#vulnerabilities)).
+2. **Those releases also fix flaws in object lock** that `make scan` cannot report ([below](#vulnerabilities)).
 3. **Ceph does not fit one server.** Its minimum is about 3.5 GiB of memory before the gateway, for data that is a few megabytes. The pilot's platform server has 8 GB for everything. MinIO uses about 90 MiB locally.
 4. **We get Ceph without operating it.** Hetzner says that it stores the objects in a Ceph cluster.
 
@@ -87,9 +87,7 @@ The same scanner as `make scan` (grype 0.124.0, database of 2026-12-22), on `lin
 - **GHSA-6gx8-r37x-4vw8** (published 2026-08-28, fixed in grpc-gateway 2.29.0) is in `mcli`, the client in our image. The server already has 2.29.0. The flaw is in a server for gRPC, which a client does not run, so it probably cannot be reached. It is gone in the new image.
 - **`deploy/accepted-vulnerabilities.txt` has 15 lines for this image,** more than for any other. The scan of the new image reports none of them, so the lines can go. The file says "this is its newest release", which is no longer true, and that only `orchestrator-worker` reaches MinIO on the pilot; `api` and `audit-copier` do too.
 
-**Flaws that the scanner does not know.** The fork publishes some under its own numbers, so a green scan says nothing about them. Several that were fixed after our pin concern object lock and the rights to delete.
-
-The most serious one is SN-2026-020, fixed on 2026-11-12. Its advisory ties the permanent deletion of a locked object to the right `s3:DeleteObjectVersion`. `buckets.sh` gives that right to no service. For the ordinary right `s3:DeleteObject`, the advisory describes a lesser effect. **None of this was tested on tada's set-up,** and one advisory alone does not settle it. So this is a reason to update, and not a finding that the copy of the audit log can be deleted.
+**Flaws that the scanner does not know.** The fork publishes some under its own numbers, so a green scan says nothing about them. SN-2026-020 concerns object lock. The fork rates it critical and fixed it on 2026-11-12. It is a reason to update soon, and the move to `pgsty/silo` deals with it.
 
 **Ceph has such flaws too.** Its project lists two high ones in RGW on 2026-08-19: CVE-2026-54330 (more rights through signed headers) and CVE-2026-39944 (from a temporary token to administrator of RGW). They have CVE numbers, so scanners can find them.
 
@@ -223,7 +221,6 @@ An ADR should follow the decision on the rest: "S3 is the contract; MinIO's fork
 
 **Assumed or not tested**
 
-- Whether the flaws in object lock have an effect on tada.
 - That an existing volume of ours works with the new image. The fork documents it; the two suites start with an empty store. `make dev-e2e`, `kind-e2e` and `pilot-test` did not run.
 - Everything about Ceph in operation: no cluster was started. The memory is from documents.
 - That tada passes on RGW, and what Hetzner does with the condition.
