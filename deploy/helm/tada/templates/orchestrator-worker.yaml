@@ -59,14 +59,19 @@ spec:
             - {name: SANDBOX_SERVICES, value: {{ .services | quote }}}
             - {name: SNAPSHOT_REGISTRY, value: {{ required "orchestratorWorker.sandboxes.snapshots.registry is not set" .snapshots.registry | quote }}}
             - {name: SNAPSHOT_REPOSITORY, value: {{ required "orchestratorWorker.sandboxes.snapshots.repository is not set" .snapshots.repository | quote }}}
+            - {name: SNAPSHOT_LOGIN_FILE, value: /run/snapshot-login/.dockerconfigjson}
+            - {name: SANDBOX_PULL_SECRET, value: {{ required "orchestratorWorker.sandboxes.snapshots.loginSecret is not set" .snapshots.loginSecret | quote }}}
             {{- end }}
             {{- end }}
             - {name: RUN_TOKEN_SIGNING_KEY, value: /run/run-token-signing-key/private.pem}
-          # A file and not a variable: it follows a change without a restart.
+          # Files and not variables: they follow a change without a restart.
           volumeMounts:
             - {name: clones, mountPath: /tmp}
             - {name: signing-key, mountPath: /run/run-token-signing-key, readOnly: true}
             - {name: temporal-certificate, mountPath: /run/temporal-certificate, readOnly: true}
+            {{- if .Values.orchestratorWorker.sandboxes.namespace }}
+            - {name: snapshot-login, mountPath: /run/snapshot-login, readOnly: true}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -80,6 +85,10 @@ spec:
           secret: {secretName: {{ .Values.runTokens.signingKeySecret }}}
         - name: temporal-certificate
           secret: {secretName: {{ .Values.temporal.certificateSecretPrefix }}orchestrator-worker}
+        {{- if .Values.orchestratorWorker.sandboxes.namespace }}
+        - name: snapshot-login
+          secret: {secretName: {{ .Values.orchestratorWorker.sandboxes.snapshots.loginSecret }}}
+        {{- end }}
 {{- if .Values.orchestratorWorker.sandboxes.namespace }}
 ---
 apiVersion: v1

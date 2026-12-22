@@ -35,8 +35,9 @@ secret github-standin-bot token <(sed -n 's/^GITHUB_STANDIN_BOT_TOKEN=//p' "$FOR
 secret run-token-signing-key private.pem dev/.run-token/private.pem
 # The only login that may write snapshots, for env-builder alone.
 kubectl --namespace "$DEPS_NAMESPACE" create secret generic snapshot-writer --dry-run=client --output yaml \
-  --from-literal=user="$SNAPSHOTS_WRITER" --from-file=password=<(snapshots_password | tr -d '\n') |
+  --from-literal=user="$SNAPSHOTS_WRITER" --from-file=password=<(snapshots_password "$SNAPSHOTS_WRITER" | tr -d '\n') |
   kubectl --namespace "$DEPS_NAMESPACE" apply -f - >/dev/null
+snapshot_reader "$DEPS_NAMESPACE" # for the worker
 # Pods read the tokens only when they start, so a new token must give a new pod.
 token_version=$(kubectl --namespace "$DEPS_NAMESPACE" get secret forgejo-bot forgejo-run-admin github-standin-bot \
   --output jsonpath='{.items[*].metadata.resourceVersion}')
@@ -80,6 +81,7 @@ agent_layer=$(push tada-agent-layer:kind tada-agent-layer:kind)
 # The namespace of the sandboxes, with the rights of the worker there.
 "$HELM" upgrade --install tada-sandboxes deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
   --set "namespace=$DEPS_NAMESPACE-sandboxes" --kube-context "$CONTEXT" --namespace "$DEPS_NAMESPACE" >/dev/null
+snapshot_reader "$DEPS_NAMESPACE-sandboxes" # for the nodes
 # And that of the builds of snapshots, which reach only the package mirror.
 "$HELM" upgrade --install tada-builds deploy/helm/tada-sandboxes --values deploy/helm/values-kind.yaml \
   --set "namespace=$DEPS_NAMESPACE-builds" --set worker=env-builder \

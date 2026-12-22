@@ -110,7 +110,7 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "dev/e2e/snapshots_test.go",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			// env-builder publishes the snapshots there, from the toolchains and the agent.
 			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",

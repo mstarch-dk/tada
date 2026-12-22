@@ -27,6 +27,11 @@ spec:
         !has(object.spec.volumes) || object.spec.volumes.all(v,
         has(v.emptyDir) && has(v.emptyDir.medium) && v.emptyDir.medium == 'Memory' && has(v.emptyDir.sizeLimit))
       message: a sandbox has only directories in memory, each with a limit
+    # The namespace has the login with which the nodes pull snapshots.
+    - expression: >-
+        variables.containers.all(c, !has(c.envFrom) &&
+        (!has(c.env) || c.env.all(e, !has(e.valueFrom))))
+      message: a sandbox gets no variable from a Secret or anything else in the cluster
     - expression: >-
         variables.containers.all(c, has(c.securityContext) &&
         has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem)
