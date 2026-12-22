@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -50,7 +51,12 @@ func newPlace(ctx context.Context, getenv func(string) string) (*place, error) {
 		for name, service := range config.Services {
 			p.ports[name] = service.Port
 		}
-		registry := environment.Registry{URL: getenv("SNAPSHOT_REGISTRY"), Repository: getenv("SNAPSHOT_REPOSITORY")}
+		registry := environment.Registry{
+			URL: getenv("SNAPSHOT_REGISTRY"), Repository: getenv("SNAPSHOT_REPOSITORY"), LoginFile: getenv("SNAPSHOT_LOGIN_FILE"),
+		}
+		if registry.LoginFile == "" {
+			return nil, errors.New("SNAPSHOT_LOGIN_FILE is not set: the registry of snapshots must not be open to everybody")
+		}
 		if err := registry.Check(); err != nil {
 			return nil, err
 		}

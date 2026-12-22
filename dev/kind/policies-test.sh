@@ -2,8 +2,8 @@
 # Show what the network policies of tada allow, from pods that stand in the place
 # of a sandbox and of each service: every port of every service, and the
 # Kubernetes API. Then show that Temporal refuses a caller that the network lets
-# through but that has no certificate, and that only env-builder may write to
-# the registry of snapshots.
+# through but that has no certificate, and that the registry of snapshots
+# answers nobody without a login, and lets only env-builder write.
 # The services must be installed; the test changes nothing in them.
 # Usage: dev/kind/policies-test.sh   (normally run as: make kind-policies)
 set -euo pipefail
@@ -179,35 +179,38 @@ for port in $ports; do
   fi
 done
 
-# Everybody that reaches the registry of snapshots may read, as the nodes do;
-# only the login of env-builder may write. The registry behind the front
-# listens only on its loopback, so this is the only way in.
-# status <method> <user:password|-> : what the registry answers
-status() {
-  local login=()
-  [[ $2 == - ]] || login=(--user "$2")
-  curl --silent --output /dev/null --write-out '%{http_code}' --request "$1" "${login[@]}" \
-    "http://localhost:$SNAPSHOTS_PORT/v2/tada-environment/blobs/uploads/"
-}
+# The registry of snapshots refuses everybody without a login. That of the
+# worker and the nodes may only read, and only that of env-builder may write.
+# The registry behind the front listens only on its loopback, so this is the
+# only way in. The logins come from the Secrets, not from the registry.
+uploads=v2/tada-environment/blobs/uploads/
 writer=$SNAPSHOTS_WRITER:$(in_namespace get secret snapshot-writer --output 'jsonpath={.data.password}' | base64 --decode)
-got="read $(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:$SNAPSHOTS_PORT/v2/")"
-got+=" write $(status POST -) wrong $(status POST "$SNAPSHOTS_WRITER:guessed") delete $(status DELETE -)"
-got+=" writer $(status POST "$writer")"
-if [[ $got == 'read 200 write 401 wrong 401 delete 401 writer 202' ]]; then
-  echo "ok    the registry of snapshots lets everybody read, and only env-builder write"
+reader=$(in_namespace get secret snapshot-reader --output 'jsonpath={.data.\.dockerconfigjson}' | base64 --decode |
+  jq -r ".auths[\"localhost:$SNAPSHOTS_PORT\"] | .username + \":\" + .password")
+got="nobody $(snapshots_status GET - v2/) $(snapshots_status POST - $uploads) $(snapshots_status DELETE - $uploads)"
+got+=" wrong $(snapshots_status GET "$SNAPSHOTS_READER:guessed" v2/) $(snapshots_status POST "$SNAPSHOTS_WRITER:guessed" $uploads)"
+got+=" reader $(snapshots_status GET "$reader" v2/) $(snapshots_status POST "$reader" $uploads) $(snapshots_status DELETE "$reader" $uploads)"
+got+=" writer $(snapshots_status GET "$writer" v2/) $(snapshots_status POST "$writer" $uploads)"
+want='nobody 401 401 401 wrong 401 401 reader 200 401 401 writer 200 202'
+if [[ $got == "$want" ]]; then
+  echo "ok    the registry of snapshots asks everybody for a login, and lets only env-builder write"
 else
-  echo "FAIL  the registry of snapshots: $got, want read 200 write 401 wrong 401 delete 401 writer 202"
+  echo "FAIL  the registry of snapshots: $got, want $want"
   failed=1
 fi
-# No other pod gets the login.
-holders=$(in_namespace get deployments,statefulsets,daemonsets,cronjobs,jobs,pods --output json | jq -r '
-  .items[] | select(tostring | contains("\"snapshot-writer\"")) | .metadata.name' |
-  grep -v '^env-builder\(-.*\)\?$' || true)
-if [[ -z $holders ]]; then
-  echo "ok    only env-builder has the login for the registry of snapshots"
-else
-  echo "FAIL  the login for the registry of snapshots is also in:" $holders
-  failed=1
-fi
+# holders <secret> <owner> : no other workload of tada names the Secret
+holders() {
+  local others
+  others=$(in_namespace get deployments,statefulsets,daemonsets,cronjobs,jobs,pods --output json | jq -r --arg secret "\"$1\"" '
+    .items[] | select(tostring | contains($secret)) | .metadata.name' | grep -v "^$2\(-.*\)\?$" || true)
+  if [[ -z $others ]]; then
+    echo "ok    only $2 has the login in $1"
+  else
+    echo "FAIL  the login in $1 is also in:" $others
+    failed=1
+  fi
+}
+holders snapshot-writer env-builder
+holders snapshot-reader orchestrator-worker
 
 ((failed == 0)) || die "the connections are not as documented in docs/architecture/services.md"

@@ -227,6 +227,7 @@
         "scopes": [
           "read:user",
           "write:admin",
+          "write:issue",
           "write:repository"
         ]
       }

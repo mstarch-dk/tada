@@ -110,7 +110,7 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "dev/e2e/snapshots_test.go",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			// env-builder publishes the snapshots there, from the toolchains and the agent.
 			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",
@@ -246,6 +246,7 @@ var quick = []string{
 	"docs/", "backlog/", "plans/", "evals/", "web/", "*.md",
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
+	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/pipelines/", "definitions/gates/", "definitions/prompts/", "internal/definition/",
 	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
 	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",

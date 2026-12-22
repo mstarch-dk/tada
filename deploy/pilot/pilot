@@ -182,7 +182,7 @@ forgejo_tokens() {
   }
   user tada-run-admin --admin
   user tada-bot
-  token tada-run-admin write:admin,write:repository '["forgejo"]["run_admin_token"]'
+  token tada-run-admin write:admin,write:repository,write:issue '["forgejo"]["run_admin_token"]'
   token tada-bot write:repository '["forgejo"]["bot_token"]'
   secrets
   echo "Old tokens still work. Remove them: docs/runbooks/change-pilot-secrets.md#tokens-of-forgejo"

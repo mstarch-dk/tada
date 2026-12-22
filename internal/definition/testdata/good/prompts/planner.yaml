@@ -1,0 +1,6 @@
+language: 1
+kind: prompt
+name: planner
+description: A prompt for the unit tests.
+sections:
+  - text: "Say how to fix what this test shows. {{reproduction-test}}"

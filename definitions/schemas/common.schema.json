@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/schemas/common.schema.json",
+  "title": "Parts that several kinds of definitions share",
+  "$defs": {
+    "language": {
+      "description": "Version of the definition language.",
+      "const": 1
+    },
+    "name": {
+      "description": "The same as the name of the file, without .yaml.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+    },
+    "description": {
+      "description": "One or two sentences for people. No agent sees it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "artifact": {
+      "description": "What steps hand to each other. work-item, answers and pr-feedback come from people, gate-results from a gate step, and the others from agents.",
+      "enum": ["work-item", "answers", "pr-feedback", "gate-results", "plan", "reproduction-test", "diff", "review-findings", "questions"]
+    },
+    "inputs": {
+      "description": "Everything that is read, by artifact. A required one must exist before; an optional one is used if it does. The newest of its kind counts.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/artifact"},
+      "additionalProperties": {"enum": ["required", "optional"]}
+    },
+    "trifecta": {
+      "description": "The three parts of the lethal trifecta (docs/threat-model.md). The validator derives them again, and a difference is an error.",
+      "type": "object",
+      "required": ["private_data", "untrusted_content", "outbound_channel"],
+      "additionalProperties": false,
+      "properties": {
+        "private_data": {"type": "boolean"},
+        "untrusted_content": {"type": "boolean"},
+        "outbound_channel": {"type": "boolean"}
+      }
+    },
+    "cost_eur": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
+    }
+  }
+}

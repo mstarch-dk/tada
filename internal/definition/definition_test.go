@@ -1,0 +1,362 @@
+package definition
+
+import (
+	"encoding/json"
+	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/require"
+
+	"tada/definitions"
+	"tada/internal/gates"
+)
+
+// forTests knows tools, which tada does not have yet, and one gate more.
+var forTests = Catalog{
+	Models: Known.Models,
+	Checks: []string{"secrets", "tests", "review"},
+	Tools: map[string]Tool{
+		"docs/search":    {},
+		"web/fetch":      {UntrustedContent: true, OutboundChannel: true},
+		"github/comment": {OutboundChannel: true},
+	},
+}
+
+// TestShipped checks the definitions that belong to this version.
+func TestShipped(t *testing.T) {
+	set, err := Load(definitions.Files, Known)
+	require.NoError(t, err)
+
+	// They describe the flow of phase 1, which is still fixed code.
+	bugfix := set.Pipelines["bugfix"]
+	fix := bugfix.Steps[0]
+	require.Equal(t, LoopUntil, fix.Kind)
+	require.Equal(t, gates.MaxTries, fix.MaxRounds)
+	var all []gates.Gate
+	for _, name := range slices.Concat(fix.Steps[1].Stages...) {
+		all = append(all, gates.Gate(set.Gates[name].Check))
+	}
+	require.Equal(t, gates.All, all)
+
+	texts := constants(t, "../bugfix/prompt.go")
+	require.Equal(t, []Section{
+		{Text: strings.Replace(texts["taskText"], "%s", "{{work-item}}", 1)},
+		{When: GateResults, Text: strings.Replace(texts["feedbackText"], "%s", "{{gate-results}}", 1)},
+	}, set.Prompts["implementer"].Sections)
+}
+
+// constants reads the texts of a Go file that this package cannot use.
+func constants(t *testing.T, name string) map[string]string {
+	t.Helper()
+	parsed, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+	require.NoError(t, err)
+	texts := map[string]string{}
+	ast.Inspect(parsed, func(n ast.Node) bool {
+		if spec, ok := n.(*ast.ValueSpec); ok && len(spec.Values) == 1 {
+			if value, ok := spec.Values[0].(*ast.BasicLit); ok && value.Kind == token.STRING {
+				texts[spec.Names[0].Name], err = strconv.Unquote(value.Value)
+				require.NoError(t, err)
+			}
+		}
+		return true
+	})
+	return texts
+}
+
+// TestKnownIsComplete compares the catalog with the code that it describes.
+func TestKnownIsComplete(t *testing.T) {
+	var checks []string
+	for _, gate := range gates.All {
+		checks = append(checks, string(gate))
+	}
+	require.Equal(t, checks, Known.Checks)
+
+	files, err := filepath.Glob("../modelgateway/*.go")
+	require.NoError(t, err)
+	var models []string
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		require.NoError(t, err)
+		ast.Inspect(parsed, func(n ast.Node) bool {
+			if field, ok := n.(*ast.KeyValueExpr); ok && isName(field.Key, "Models") {
+				for _, model := range field.Value.(*ast.CompositeLit).Elts {
+					for _, part := range model.(*ast.CompositeLit).Elts {
+						if part := part.(*ast.KeyValueExpr); isName(part.Key, "Name") {
+							name, err := strconv.Unquote(part.Value.(*ast.BasicLit).Value)
+							require.NoError(t, err)
+							models = append(models, name)
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+	require.ElementsMatch(t, slices.Collect(maps.Keys(Known.Models)), models, "every model of model-gateway needs a family in Known")
+}
+
+func isName(e ast.Expr, name string) bool {
+	ident, ok := e.(*ast.Ident)
+	return ok && ident.Name == name
+}
+
+// TestSchemasMatchCode compares the lists that are in both.
+func TestSchemasMatchCode(t *testing.T) {
+	enum := func(file string, at ...string) (values []string) {
+		content, err := definitions.Schemas.ReadFile("schemas/" + file + ".schema.json")
+		require.NoError(t, err)
+		var value any
+		require.NoError(t, json.Unmarshal(content, &value))
+		for _, key := range append(at, "enum") {
+			value = value.(map[string]any)[key]
+		}
+		for _, one := range value.([]any) {
+			values = append(values, one.(string))
+		}
+		return values
+	}
+	require.ElementsMatch(t, slices.Collect(maps.Keys(roles)), enum("agent", "properties", "role"))
+	require.Equal(t, []string{"agent", "loop_until", "gate", "human_approval", "await_input", "promote", "pr_followup"},
+		enum("pipeline", "$defs", "step", "properties", "kind"), "a new kind of step needs a new ADR")
+	var names []string
+	for _, name := range artifacts {
+		names = append(names, string(name))
+	}
+	require.ElementsMatch(t, names, enum("common", "$defs", "artifact"))
+}
+
+// good returns the definitions in testdata, which use the whole language.
+func good(t *testing.T) fstest.MapFS {
+	t.Helper()
+	files := fstest.MapFS{}
+	root := os.DirFS("testdata/good")
+	require.NoError(t, fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		content, err := fs.ReadFile(root, name)
+		files[name] = &fstest.MapFile{Data: content}
+		return err
+	}))
+	return files
+}
+
+func TestGood(t *testing.T) {
+	set, err := Load(good(t), forTests)
+	require.NoError(t, err)
+	kinds := map[StepKind]bool{}
+	var walk func([]Step)
+	walk = func(steps []Step) {
+		for _, step := range steps {
+			kinds[step.Kind] = true
+			walk(step.Steps)
+		}
+	}
+	walk(set.Pipelines["bugfix"].Steps)
+	require.Len(t, kinds, 7)
+}
+
+// TestBroken breaks the good definitions in one place each, and shows what a
+// person then reads.
+func TestBroken(t *testing.T) {
+	const (
+		pipeline    = "pipelines/bugfix.yaml"
+		implementer = "agents/implementer.yaml"
+		planner     = "agents/planner.yaml"
+		reviewer    = "agents/reviewer.yaml"
+	)
+	for _, test := range []struct {
+		name string
+		file string
+		old  string // empty: new is the whole file
+		new  string
+		want []string
+	}{
+		{name: "not YAML", file: planner, old: "tools: []", new: "tools: [", want: []string{
+			"agents/planner.yaml:12: yaml: did not find expected ',' or ']'",
+		}},
+		{name: "a list without its hyphen", file: "prompts/planner.yaml", old: "  - text", new: " text", want: []string{
+			"prompts/planner.yaml:5: schema: sections: got object, want array",
+		}},
+		{name: "a colon too many", file: planner, old: "role: planner", new: "role: a: b", want: []string{
+			"agents/planner.yaml:5: yaml: mapping values are not allowed in this context",
+		}},
+		{name: "a key twice", file: planner, old: "role: planner", new: "role: planner\nrole: implementer", want: []string{
+			`agents/planner.yaml:6: yaml: mapping key "role" already defined at line 5`,
+		}},
+		{name: "a hidden second document", file: planner, old: "  outbound_channel: false\n", new: "  outbound_channel: false\n---\nkind: agent\n", want: []string{
+			"agents/planner.yaml:25: yaml: the file has more than one document",
+		}},
+		{name: "an alias", file: planner, old: "tools: []", new: "tools: &none []", want: []string{
+			"agents/planner.yaml:12: yaml: anchors, aliases and merge keys are not allowed",
+		}},
+		{name: "an empty file", file: "gates/empty.yaml", new: "# nothing\n", want: []string{
+			"gates/empty.yaml:1: yaml: the file is empty",
+		}},
+		{name: "a file that nothing would read", file: "gates/extra.yml", new: "kind: gate\n", want: []string{
+			"gates/extra.yml:1: name: want only files with the ending .yaml",
+		}},
+
+		{name: "a field that is missing", file: planner, old: "executor: openhands\n", want: []string{
+			"agents/planner.yaml:1: schema: missing property 'executor'",
+		}},
+		{name: "a field that does not exist", file: planner, old: "    packages: false", new: "    packages: false\n    internet: true", want: []string{
+			`agents/planner.yaml:17: schema: sandbox.egress: "internet" is not allowed here`,
+		}},
+		{name: "a kind of step that does not exist", file: pipeline, old: "    kind: await_input", new: "    kind: fan_out", want: []string{
+			"pipelines/bugfix.yaml:16: schema: steps.1.kind: value must be one of 'agent', 'loop_until', 'gate', 'human_approval', 'await_input', 'promote', 'pr_followup'",
+		}},
+		{name: "a field of another kind of step", file: pipeline, old: "    kind: promote\n  - id: follow-up", new: "    kind: promote\n    agent: reviewer\n  - id: follow-up", want: []string{
+			`pipelines/bugfix.yaml:43: schema: steps.5: "agent" is not allowed here`,
+		}},
+		{name: "an approval in a loop", file: pipeline, old: "      - id: verdict\n        kind: gate\n        stages: [[review]]", new: "      - id: verdict\n        kind: human_approval\n        shows: [diff]", want: []string{
+			"pipelines/bugfix.yaml:36: schema: steps.3.steps.3.kind: value must be one of 'agent', 'gate', 'await_input'",
+		}},
+		{name: "a newer language", file: "gates/tests.yaml", old: "language: 1", new: "language: 2", want: []string{
+			"gates/tests.yaml:1: schema: language: value must be 1",
+		}},
+		{name: "a model policy with two answers", file: planner, old: "{primary: mistral-5-flash}", new: "{primary: mistral-5-flash, chosen_at_start: true}", want: []string{
+			`agents/planner.yaml:7: schema: model: "primary" is not allowed here`,
+		}},
+
+		{name: "a name that is not that of the file", file: "gates/tests.yaml", old: "name: tests", new: "name: test", want: []string{
+			"gates/tests.yaml:3: name: the name test is not that of the file",
+		}},
+		{name: "two steps with one id", file: pipeline, old: "id: gates-again", new: "id: gates", want: []string{
+			"pipelines/bugfix.yaml:50: name: the pipeline has two steps with the id gates",
+		}},
+		{name: "an agent that does not exist", file: pipeline, old: "agent: planner", new: "agent: architect", want: []string{
+			"pipelines/bugfix.yaml:21: reference: there is no file agents/architect.yaml",
+		}},
+		{name: "a gate that does not exist", file: pipeline, old: "[[secrets], [tests]]", new: "[[secrets], [test]]", want: []string{
+			"pipelines/bugfix.yaml:31: reference: there is no file gates/test.yaml",
+		}},
+		{name: "a check that does not exist", file: "gates/tests.yaml", old: "check: tests", new: "check: magic", want: []string{
+			`gates/tests.yaml:5: reference: tada has no check "magic"; there are: secrets, tests, review`,
+		}},
+		{name: "a model that does not exist", file: planner, old: "mistral-5-flash", new: "gpt-9", want: []string{
+			`agents/planner.yaml:7: reference: model-gateway has no model "gpt-9"`,
+		}},
+		{name: "a tool that nobody knows", file: implementer, old: "docs/search", new: "docs/serach", want: []string{
+			`agents/implementer.yaml:12: reference: the tool "docs/serach" is unknown, so nobody can say what it brings in or lets out`,
+		}},
+		{name: "a prompt with an input that the agent does not declare", file: "prompts/planner.yaml", old: "{{reproduction-test}}", new: "{{work-item}}", want: []string{
+			"agents/planner.yaml:8: reference: the prompt planner uses work-item, which is not an input of this agent",
+		}},
+		{name: "a prompt with a typing mistake", file: "prompts/planner.yaml", old: "{{reproduction-test}}", new: "{{ reproduction-test }}", want: []string{
+			"prompts/planner.yaml:6: reference: {{ reproduction-test }} is not an artifact",
+		}},
+		{name: "an optional input that is always used", file: "prompts/reproducer.yaml", old: "  - when: answers\n    text:", new: "  - text:", want: []string{
+			"agents/reproducer.yaml:9: reference: the prompt reproducer uses the optional input answers in a section without when: answers",
+		}},
+
+		{name: "a planner that may write", file: planner, old: "repository: none", new: "repository: write", want: []string{
+			"agents/planner.yaml:11: role: the role planner may have at most the right read",
+		}},
+		{name: "a reviewer that changes the code", file: reviewer, old: "[review-findings]", new: "[review-findings, diff]", want: []string{
+			"agents/reviewer.yaml:10: role: the output diff needs the right write_tests on the repository",
+		}},
+
+		{name: "an input that comes too late", file: planner, old: "{reproduction-test: required}", new: "{reproduction-test: required, diff: required}", want: []string{
+			"pipelines/bugfix.yaml:21: flow: the agent planner needs diff, which no step before makes",
+		}},
+		{name: "questions that nobody answers", file: pipeline, old: "  - id: ask\n    kind: await_input\n    timeout_hours: 72\n    max_rounds: 2\n", want: []string{
+			"pipelines/bugfix.yaml:14: flow: the agent reproducer may ask, so the next step must be await_input",
+		}},
+		{name: "a loop without a gate", file: pipeline, old: "      - id: gates\n        kind: gate\n        stages: [[secrets], [tests]]\n      - id: review\n        kind: agent\n        agent: reviewer\n      - id: verdict\n        kind: gate\n        stages: [[review]]\n  - id: approve\n    kind: human_approval\n    shows: [diff, gate-results, review-findings]", new: "  - id: approve\n    kind: human_approval\n    shows: [diff]", want: []string{
+			"pipelines/bugfix.yaml:25: flow: a loop without a gate never repeats",
+			"pipelines/bugfix.yaml:30: flow: no gate has judged the newest change",
+		}},
+		{name: "a follow-up that ends before the pull request", file: pipeline, old: "      - id: promote-again\n        kind: promote\n", want: []string{
+			"pipelines/bugfix.yaml:46: flow: the last step must be promote, or the new change never reaches the pull request",
+		}},
+
+		{name: "a reviewer of the family of the implementer", file: reviewer, old: "claude-sonnet-5-5", new: "mistral-5-flash", want: []string{
+			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
+		}},
+		{name: "a fallback of the family of the implementer", file: reviewer, old: "zai-org/GLM-5.3", new: "mistral-5-flash", want: []string{
+			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
+		}},
+		{name: "a reviewer that does not ask for independence", file: reviewer, old: "[implementer]", new: "[]", want: []string{
+			"agents/reviewer.yaml:20: independence: the role reviewer must use another model family than the role implementer",
+		}},
+		{name: "a model that is known too late", file: implementer, old: "{primary: mistral-5-flash}", new: "{chosen_at_start: true}", want: []string{
+			"pipelines/bugfix.yaml:14: independence: reproducer must use another model family than implementer, so neither model can be chosen at the start",
+			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, so neither model can be chosen at the start",
+		}},
+
+		{name: "rule 1: private data is not declared", file: implementer, old: "private_data: true", new: "private_data: false", want: []string{
+			"agents/implementer.yaml:22: trifecta-1: private_data must be true: it reads the repository",
+		}},
+		{name: "rule 1: a way out that does not exist", file: implementer, old: "outbound_channel: false", new: "outbound_channel: true", want: []string{
+			"agents/implementer.yaml:24: trifecta-1: outbound_channel is declared, but nothing here gives it",
+		}},
+		{name: "rule 1: a pipeline that says less than its agents", file: pipeline, old: "untrusted_content: true", new: "untrusted_content: false", want: []string{
+			"pipelines/bugfix.yaml:9: trifecta-1: untrusted_content must be true: step reproduce, because it reads the repository",
+		}},
+		{name: "rules 1, 2 and 5: a tool for the web", file: implementer, old: "docs/search", new: "web/fetch", want: []string{
+			"agents/implementer.yaml:12: trifecta-2: the role implementer may have no tool for the web, and none that writes to GitHub or an issue tracker: web/fetch",
+			"agents/implementer.yaml:21: trifecta-5: one agent has all three parts: it reads the repository; it reads the repository; the tool web/fetch can send something out",
+			"agents/implementer.yaml:24: trifecta-1: outbound_channel must be true: the tool web/fetch can send something out",
+			"pipelines/bugfix.yaml:7: trifecta-5: the steps have all three parts together: private data in step reproduce, because it reads the repository; untrusted content in step reproduce, because it reads the repository; an outbound channel in step implement, because the tool web/fetch can send something out",
+			"pipelines/bugfix.yaml:10: trifecta-1: outbound_channel must be true: step implement, because the tool web/fetch can send something out",
+		}},
+		{name: "rules 1, 2 and 5: an agent that posts what another one read", file: planner, old: "tools: []", new: "tools: [github/comment]", want: []string{
+			"agents/planner.yaml:12: trifecta-2: the role planner may have no tool for the web, and none that writes to GitHub or an issue tracker: github/comment",
+			"agents/planner.yaml:21: trifecta-5: one agent has all three parts: it reads reproduction-test; it reads reproduction-test of another agent, which can repeat what an outsider wrote; the tool github/comment can send something out",
+			"agents/planner.yaml:24: trifecta-1: outbound_channel must be true: the tool github/comment can send something out",
+			"pipelines/bugfix.yaml:7: trifecta-5: the steps have all three parts together: private data in step reproduce, because it reads the repository; untrusted content in step reproduce, because it reads the repository; an outbound channel in step plan, because the tool github/comment can send something out",
+			"pipelines/bugfix.yaml:10: trifecta-1: outbound_channel must be true: step plan, because the tool github/comment can send something out",
+		}},
+		{name: "rules 1, 2 and 5: an extra address", file: reviewer, old: "addresses: []", new: "addresses: [\"example.org:443\"]", want: []string{
+			"agents/reviewer.yaml:17: trifecta-2: the role reviewer may reach no extra address: example.org:443",
+			"agents/reviewer.yaml:21: trifecta-5: one agent has all three parts: it reads the repository; it reads the repository; its sandbox reaches example.org:443",
+			"agents/reviewer.yaml:24: trifecta-1: outbound_channel must be true: its sandbox reaches example.org:443",
+			"pipelines/bugfix.yaml:7: trifecta-5: the steps have all three parts together: private data in step reproduce, because it reads the repository; untrusted content in step reproduce, because it reads the repository; an outbound channel in step review, because its sandbox reaches example.org:443",
+			"pipelines/bugfix.yaml:10: trifecta-1: outbound_channel must be true: step review, because its sandbox reaches example.org:443",
+		}},
+		{name: "rule 3: a pull request without an approval", file: pipeline, old: "  - id: approve\n    kind: human_approval\n    shows: [diff, gate-results, review-findings]\n", want: []string{
+			"pipelines/bugfix.yaml:39: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+		}},
+		{name: "rule 3: a change after the approval", file: pipeline, old: "  - id: promote\n", new: "  - id: polish\n    kind: agent\n    agent: implementer\n  - id: promote\n", want: []string{
+			"pipelines/bugfix.yaml:45: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+		}},
+		{name: "rule 3: an approval without the diff", file: pipeline, old: "[pr-feedback, diff]", new: "[pr-feedback]", want: []string{
+			"pipelines/bugfix.yaml:57: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+		}},
+		{name: "rule 4: the output of an agent is not trusted", file: planner, old: "untrusted_content: true", new: "untrusted_content: false", want: []string{
+			"agents/planner.yaml:23: trifecta-4: untrusted_content must be true: it reads reproduction-test of another agent, which can repeat what an outsider wrote",
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			files := good(t)
+			content := test.new
+			if test.old != "" {
+				before := string(files[test.file].Data)
+				require.Equal(t, 1, strings.Count(before, test.old), "the text to replace must be there once")
+				content = strings.Replace(before, test.old, test.new, 1)
+			}
+			files[test.file] = &fstest.MapFile{Data: []byte(content)}
+
+			set, err := Load(files, forTests)
+			require.Nil(t, set)
+			var problems Problems
+			require.True(t, errors.As(err, &problems), "%v", err)
+			require.Equal(t, strings.Join(test.want, "\n"), err.Error())
+		})
+	}
+}

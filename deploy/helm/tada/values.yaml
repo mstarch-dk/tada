@@ -66,11 +66,16 @@ orchestratorWorker:
     runtimeClass: "" # empty: the name of the namespace, as that chart has it
     allowWithoutGVisor: false # true only for development
     services: model-gateway:8080=model-gateway,forgejo:3000=forgejo,package-mirror:8080=package-mirror
-    # Where the environments of repositories are. Required with a namespace. The
-    # worker reads without a login; only envBuilder writes.
+    # Where the environments of repositories are. Required with a namespace. Only
+    # envBuilder writes there.
     snapshots:
       registry: "" # its address for the worker, such as https://registry.example
       repository: "" # the images as a node pulls them, such as registry.example/tada-environment
+      # The login that may only read. A Secret with this name, of the type
+      # kubernetes.io/dockerconfigjson, in two namespaces: that of tada for the
+      # worker, and that of the sandboxes for the nodes, which pull with it. Both
+      # follow a change by themselves (docs/environments.md#the-login-for-reading-snapshots).
+      loginSecret: snapshot-reader
 
 # The job that builds the snapshot of each repository from its default branch
 # and publishes it in orchestratorWorker.sandboxes.snapshots, when the branch,
@@ -131,6 +136,6 @@ forgejo:
   url: http://forgejo:3000
   tokenSecret: forgejo-bot # key: token
   # Key: token, of an administrator that makes and ends the users of runs. Its
-  # scopes: write:admin and write:repository. Only orchestrator-worker gets it.
+  # scopes: write:admin, write:repository and write:issue (ADR-0029). Only orchestrator-worker gets it.
   runAdminTokenSecret: forgejo-run-admin
   tokenVersion: "" # changes when a token does, which gives new pods; empty: no restart
