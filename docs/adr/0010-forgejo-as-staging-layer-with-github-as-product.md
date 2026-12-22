@@ -58,6 +58,56 @@ This adds four rules:
 
 *Note 2026-12-22, decided and not built yet: each change gets its own pull request, made and checked on the product's `main` alone, so the rule of one promotion at a time ends ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). A prototype comes first. Until then, everything here holds.*
 
+## Note 2026-12-22: independent changes, and a prepared row for the merges
+
+*From the prototype of TASK-30.1 [Independent changes side by side]; [dev/sidebyside](../../dev/sidebyside/README.md) has the numbers and tests. Decided, but not built yet: it replaces rule 1 above when TASK-30.2 [Pull requests without an approval in tada] is done. Until then, everything above holds.*
+
+**Each change is made and judged on the product's `main` alone and has its own pull request. Before the morning, tada also tests what `main` will be after each merge: change 1, then 1 and 2, then 1 to 3, and so on. After a merge, it brings only the next pull request up to date. Its tree was tested at night, so the gates do not run again, only GitHub's CI.**
+
+**What tada itself costs,** measured on one developer machine that was also doing other work, with a local Forgejo in place of GitHub:
+
+| Cost of tada, whatever the project | Time |
+| --- | --- |
+| Until tada notices a merge | Up to 60 s, because it looks once a minute |
+| Then: read `main` and the branches, calculate the row, push the update | About 1 s, with 5 or 10 open changes, and with 10,000 files too |
+| Each round of gates: sandboxes, files, scan for secrets, results | About 8 s with runc, 12 s with gVisor |
+
+**The project adds its own times:** *gates* for one round of its commands in the gates, and *CI* for its CI on GitHub. Its tests run three times in a round, because the gates of [ADR-0023](0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) say so.
+
+| Way | Wait for each merge after the first | Gates again for five changes, night + morning | CI again |
+| --- | --- | --- | --- |
+| Bring all up to date after each merge | 1 min + 12 s + gates + CI | 0 + up to 10 | Up to 10 |
+| Only the next one | 1 min + 12 s + gates + CI | 0 + 4 | 4 |
+| **Prepared row** (chosen) | **1 min + CI** | **4 + 0** | **4** |
+| Prepared row, with CI at night too | 1 min | 4 + 0 | 4 |
+| All in one pull request | None, there is one merge | 1 + 0 | 1 |
+| Without the rule on up-to-date branches | None, but `main` can break | none | none |
+
+What the person reads meanwhile is not waiting. A test compares these formulas with whole sittings, for gates from 10 seconds to 3 hours.
+
+**Why this one:** it keeps every rule on GitHub and the merge of each pull request by a person. It moves the gates out of the morning, however long they take, and costs no more of them than updating only the next one. CI at night would remove CI from the wait too, but GitHub would then have to accept tada's word that CI passed for the same tree. One pull request for all would end the separate decision on each. Without the rule, two changes that passed alone broke `main` in the test.
+
+**Nothing was lost.** A conflict, or two changes that break only together, is known before the morning. The later change waits on its own branch, and the others go on. After a commit by a person on `main`, GitHub refuses the merge until the branch is tested again. A person's commit on a pull request is never overwritten.
+
+**The new role of staging:** a workshop, and no longer a queue.
+
+- `product/main` on Forgejo is a plain copy of GitHub's `main` and only moves forward. Runs start there.
+- Forgejo keeps the branches of the runs, and one for each foreseen state while its gates run.
+- **`candidate` is the presumed `main`:** the product's `main` with every open change that fits, so the last state of the row. A person can look at the whole night there and try it, and slow tests can run on it. It is a branch on the same Forgejo, not another server.
+- `staging/main`, with its resets and replays, goes away. So does its repair.
+
+**When a change is rejected or amended, tada calculates `candidate` anew and reverts nothing.** Each time it gets one new commit on top of the old candidate, so no force push is needed. A revert can conflict with later changes. And when a rejected change came back amended, git took its old part for merged and left it out, without a word ([tested](../../dev/sidebyside/candidate_test.go)).
+
+Two limits keep `candidate` from becoming the old `staging/main`: **no independent change starts there,** or one rejection would again touch everything after it. And **nothing is promoted from it:** each pull request comes from its own branch. It does not shorten the wait either, because a rejection still makes the states after it new.
+
+**What it costs:**
+
+- **One more round of gates for each change after the first,** at night. With tests that take seconds, this is nearly free. With slow ones it is the main cost. The gates also need a record of each foreseen `main`, one more run of the tests, unless those of the step before can serve.
+- **The order counts.** If a person closes a change or takes another one first, or commits to `main`, the results after it are lost. The next merge then waits for its gates once, and the others are tested meanwhile.
+- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Calculated, not built.*
+- **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
+- **Not shown:** the real GitHub, whose answers take longer than those of a local Forgejo, and which needs a few more calls for a signed commit.
+
 ## Consequences
 
 - Noise from agents stays out of GitHub. There are no rate limits on the busy layer, and sandboxes need no access to GitHub at all, so they hold no GitHub credentials.

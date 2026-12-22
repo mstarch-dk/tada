@@ -3,7 +3,7 @@
 version: "2"
 
 run:
-  build-tags: [agentrun, artifacts, e2e, baseline, credentials, devauth, environment, gates, githubcontract, kubernetes, migrations, overview, postgres, promotion, protection, sandbox, scan, staging] # dev/agentrun, internal/artifact, dev/e2e, dev/baseline, internal/runcreds, internal/auth, internal/environment, internal/gates, internal/promotion, internal/sandbox/kubernetes, dev/schema, internal/overview, internal/modelgateway, internal/promotion, internal/protection, internal/sandbox, dev/supplychain, internal/stagingsync
+  build-tags: [agentrun, artifacts, e2e, baseline, credentials, devauth, environment, gates, githubcontract, kubernetes, migrations, overview, postgres, promotion, protection, sandbox, scan, sidebyside, staging] # dev/agentrun, internal/artifact, dev/e2e, dev/baseline, internal/runcreds, internal/auth, internal/environment, internal/gates, internal/promotion, internal/sandbox/kubernetes, dev/schema, internal/overview, internal/modelgateway, internal/promotion, internal/protection, internal/sandbox, dev/supplychain, dev/sidebyside, internal/stagingsync
 
 formatters:
   enable:
