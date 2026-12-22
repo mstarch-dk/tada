@@ -8,14 +8,44 @@
 # What it cannot show: Hetzner's Cloud Firewall, network, metadata address and
 # kernel, GitHub, for which outside.py stands in, and mail that arrives.
 #
-# Usage: deploy/pilot/test/run.sh [quick]   (normally run as: make pilot-test)
-#   quick: only what needs no servers. KEEP=1 leaves everything running.
+# Usage: deploy/pilot/test/run.sh [quick | remove | <step>,<step>...]
+# (normally run as: make pilot-test, with QUICK=1 or STEP=<step>,<step>...)
+#   without arguments: every step, on new servers. After a failure the servers
+#          stay, and KEEP=1 keeps them after success too.
+#   steps: only these, on the servers that the last run left. This never counts
+#          as a passed pilot-test. "deploy" brings your changes to the servers.
+#   quick: only the steps that need no servers.
+#   remove: remove the servers that were left.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 pilot=$PWD/deploy/pilot
 TERRAFORM_IMAGE=hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
 PYTHON_IMAGE=python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 image_of() { sed -n "s|^ *image: *\($1[^ ]*\).*|\1|p" "$pilot/platform/compose.yaml" | head -n 1; }
+
+# The steps in their order, each with those that it needs. A step runs only when
+# those have passed. What a step leaves for a later one is on the servers or in
+# $work, not in a variable: each runs in a shell of its own.
+steps=(terraform rules servers private deploy tokens proof proof-ends vpn between database metrics github protected secret backup restore)
+static=" terraform rules "
+declare -A needs=(
+  [servers]="terraform rules"
+  [private]=servers
+  [deploy]=private
+  [tokens]=deploy
+  [proof]=tokens
+  [proof-ends]=proof
+  [vpn]=tokens
+  [between]=tokens
+  [database]=tokens
+  [metrics]=tokens
+  [github]=tokens
+  [protected]=vpn
+  [secret]=vpn
+  [backup]=vpn
+  # It replaces the platform server, and with it what another failure left there.
+  [restore]="proof proof-ends vpn between database metrics github protected secret backup"
+)
 
 step() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
 fail() { echo "FAIL  $*" >&2; exit 1; }
@@ -31,48 +61,48 @@ eventually() {
   ok "$what"
 }
 
-step "Terraform, without credentials"
-docker run --rm --volume "$pilot/terraform:/code:ro" --workdir /code --env TF_DATA_DIR=/tmp/data --entrypoint sh "$TERRAFORM_IMAGE" -c \
-  'terraform init -backend=false -input=false -lockfile=readonly >/dev/null && terraform fmt -check -recursive && terraform validate -no-color && terraform test -no-color'
+# --- which steps ------------------------------------------------------------
 
-step "The rules for alerts, and the configuration of the telemetry"
-docker run --rm --volume "$pilot/platform/config:/config:ro" --workdir /config --entrypoint sh "$(image_of prom/prometheus)" -c \
-  'promtool check config --syntax-only prometheus.yaml && promtool check rules alerts.yaml && promtool test rules alerts-test.yaml'
-docker run --rm --volume "$pilot/platform/config:/config:ro" --entrypoint amtool "$(image_of prom/alertmanager)" check-config /config/alertmanager.yaml
-docker run --rm --volume "$pilot/platform/config:/config:ro" "$(image_of grafana/alloy)" validate /config/alloy.alloy
-[[ ${1:-} != quick ]] || exit 0
-
-# Not an error: the ranges change at any time, and GitHubUnusable notices what matters.
-listed=$(grep -v '^#' "$pilot/platform/github-addresses.txt")
-if now=$(curl -fsS --max-time 20 https://api.github.com/meta | jq -r '.git + .api | unique[] | select(contains(":") | not)'); then
-  [[ $now == "$listed" ]] || echo "NOTE  GitHub has other addresses now: make platform/github-addresses.txt again"
-fi
+partial=0 chosen=("${steps[@]}")
+case ${1:-} in
+  "") ;;
+  remove) chosen=() ;;
+  *)
+    partial=1 chosen=()
+    wanted=" ${1//,/ } "
+    [[ $1 != quick ]] || wanted=$static
+    for one in $wanted; do
+      [[ " ${steps[*]} " == *" $one "* ]] || fail "there is no step $one. The steps: ${steps[*]}"
+      [[ $one != servers && $one != private ]] || fail "$one makes new servers, which only a full run does"
+    done
+    for one in "${steps[@]}"; do [[ $wanted != *" $one "* ]] || chosen+=("$one"); done
+    ((${#chosen[@]})) || fail "no step is chosen"
+    echo "PARTIAL: only ${chosen[*]}. This does not count as a passed pilot-test."
+    ;;
+esac
+on_servers=0
+for one in "${chosen[@]}"; do [[ $static == *" $one "* ]] || on_servers=1; done
 
 # --- two servers ------------------------------------------------------------
 
 name=tada-pilot-test
-exec 9>"${TMPDIR:-/tmp}/$name.lock"
-if ! flock --nonblock 9; then
-  echo "Waiting for the rehearsal of another worktree"
-  flock --timeout 1800 9 || fail "another rehearsal still runs after 30 minutes"
-fi
-work=$(mktemp -d)
-export PILOT_DIR=$work/pilot TADA_TEST=1
-cleanup() {
-  code=$?
-  if ((code)) && docker inspect "$name-platform" >/dev/null 2>&1; then
-    docker exec "$name-platform" sh -c 'docker ps --all --format "{{.Names}} {{.Status}}"; systemctl --failed --no-legend; journalctl --priority warning --lines 60 --no-pager _TRANSPORT=syslog _TRANSPORT=journal _TRANSPORT=stdout' >&2 || true
-  fi
-  if [[ -n ${KEEP:-} ]]; then echo "left running; PILOT_DIR=$PILOT_DIR"; return; fi
+# Settings, keys and secrets of the rehearsal, and which steps have passed.
+work=${XDG_CACHE_HOME:-$HOME/.cache}/tada/pilot-test
+export PILOT_DIR=$work/pilot TADA_TEST=1 SOPS_AGE_KEY_FILE=$work/pilot/operator.age.key
+remove_servers() {
   docker rm --force --volumes "$name"-{platform,sandbox,outside,storage,laptop} >/dev/null 2>&1 || true
   docker network rm "$name-internet" "$name-private" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-trap cleanup EXIT
+diagnose() {
+  docker inspect "$name-platform" >/dev/null 2>&1 || return 0
+  docker exec "$name-platform" sh -c 'docker ps --all --format "{{.Names}} {{.Status}}"; systemctl --failed --no-legend; journalctl --priority warning --lines 60 --no-pager _TRANSPORT=syslog _TRANSPORT=journal _TRANSPORT=stdout' >&2 || true
+}
 
 # Addresses for examples (RFC 5737) play the internet.
 internet=198.51.100
 platform_public=$internet.10
+wg_image=$name-platform # has wg
 # server <platform|sandbox> <address in "the internet"> : an empty server
 server() {
   docker rm --force "$name-$1" >/dev/null 2>&1 || true
@@ -94,35 +124,9 @@ on() {
 }
 tada() { "$pilot/pilot" "$@"; }
 
-step "Two empty servers"
-for role in platform sandbox; do
-  docker build --quiet --build-arg "ROLE=$role" --tag "$name-$role" --file "$pilot/test/server.Dockerfile" "$pilot" >/dev/null
-done
-# What an interrupted rehearsal left.
-docker rm --force --volumes "$name"-{platform,sandbox,outside,storage,laptop} >/dev/null 2>&1 || true
-eventually 20 "no old networks" sh -c "! docker network ls --format '{{.Name}}' | grep '^$name-' | xargs --no-run-if-empty docker network rm 2>&1 | grep -q ."
-docker network create --subnet "$internet.0/24" "$name-internet" >/dev/null
-docker network create --internal --subnet 10.77.0.0/24 "$name-private" >/dev/null
-ssh-keygen -q -t ed25519 -N '' -f "$work/key"
-docker run --detach --name "$name-outside" --network "$name-internet" --ip "$internet.50" \
-  --volume "$pilot/test/outside.py:/outside.py:ro" "$PYTHON_IMAGE" python /outside.py >/dev/null
-docker run --detach --name "$name-storage" --network "$name-internet" --ip "$internet.60" \
-  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/silo)" server --address :443 /data >/dev/null
-server platform "$platform_public"
-server sandbox "$internet.11"
+# --- what several steps use -------------------------------------------------
 
-step "The private directory, with new secrets"
-tada init
-SOPS=$(make -s --no-print-directory pilot-tool TOOL=SOPS | tail -n 1)
-export SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key
-grep -qE 'BEGIN PRIVATE|BEGIN CERT|set-me' "$PILOT_DIR"/{secrets,operator}.sops.yaml && fail "a secret is readable in the encrypted file"
-ok "the secrets are encrypted"
 secret() { "$SOPS" set "$PILOT_DIR/secrets.sops.yaml" "$1" "\"$2\""; }
-secret '["alerts"]["smtp_password"]' test
-secret '["alerts"]["heartbeat_url"]' "http://$internet.50:443/"
-secret '["backup"]["s3_access_key"]' backup
-secret '["backup"]["s3_secret_key"]' backup-test
-secret '["protection"]["github_token"]' test
 # new_app_key <name> : a key as GitHub gives it out, brought into the file as the runbook says
 new_app_key() {
   openssl genrsa -traditional -out "$work/$1.pem" 2048 2>/dev/null
@@ -130,35 +134,8 @@ new_app_key() {
 }
 # app_keys <name>... : the keys that GitHub takes from now on
 app_keys() { for k in "$@"; do openssl rsa -in "$work/$k.pem" -noout -modulus; done | docker exec -i "$name-outside" sh -c 'cat >/keys'; }
-new_app_key first
-app_keys first
-wg_image=$name-platform # has wg
-docker run --rm "$wg_image" wg genkey >"$work/laptop.key"
-printf '[Peer]\nPublicKey = %s\nAllowedIPs = 10.78.0.2/32\n' "$(docker run --rm -i "$wg_image" wg pubkey <"$work/laptop.key")" >"$PILOT_DIR/vpn-peers.conf"
-cat >"$PILOT_DIR/pilot.env" <<EOF
-PLATFORM_ADDRESS=$platform_public
-BOOTSTRAP_SSH_FROM=$internet.1
-FIRST_ADMIN=github:1
-ALERT_SMTP_HOST=$internet.50
-ALERT_SMTP_USER=test
-ALERT_FROM=tada@example.com
-ALERT_TO=me@example.com
-BACKUP_REPOSITORY=s3:http://$internet.60:443/backup
-GITHUB_API_URL=http://$internet.50:443
-GITHUB_APP_ID=rehearsal-app
-GITHUB_APP_INSTALLATION=7
-GITHUB_MORE_ADDRESSES=$internet.50
-EOF
-printf '  IdentityFile %s\n  IdentitiesOnly yes\n' "$work/key" >"$PILOT_DIR/ssh_config.local"
 # The test knows the keys of the servers. A person compares them.
 known() { for s in platform sandbox; do echo "tada-$s $(on "$s" cat /etc/ssh/ssh_host_ed25519_key.pub)"; done >"$PILOT_DIR/known_hosts"; }
-known
-
-step "Set-up, and deployment"
-tada setup
-tada secrets
-tada deploy
-ok "all services run"
 # Stands in for the Cloud Firewall: no way out of the sandbox server.
 no_internet() {
   local public # Docker does not say which one is eth0
@@ -171,22 +148,6 @@ table inet cloud {
 }
 EOF
 }
-no_internet
-
-step "The users and tokens of tada in Forgejo"
-tada forgejo-tokens
-eventually 60 "orchestrator-worker reaches the sandbox server over SSH, and has gVisor" \
-  sh -c "docker exec $name-platform docker logs tada-orchestrator-worker-1 2>&1 | grep -q 'sandboxes with the runtime runsc'"
-on platform docker exec tada-orchestrator-worker-1 git --version >/dev/null || fail "the worker has no git"
-# The key of the worker opens the socket of docker-proxy and nothing else.
-answer=$(on platform ssh -T -i /etc/tada/ssh/worker -o UserKnownHostsFile=/etc/tada/ssh/known_hosts tada-worker@10.77.0.3 id </dev/null 2>&1 || true)
-[[ $answer != *uid=* ]] || fail "the key of the worker runs other commands"
-ok "the key of the worker runs no other command"
-if on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 run --rm -v /:/host alpine true >/dev/null 2>&1; then
-  fail "the worker may mount the disk of the sandbox server"
-fi
-ok "docker-proxy refuses a container with the disk of the host"
-
 # ask <arguments of docker> : what orchestrator-worker would get from docker-proxy
 ask() { on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 "$@" 2>&1; }
 net=tada.tada.rehearsal.net
@@ -209,28 +170,203 @@ refused() { # refused <when> <reason> : the first part of every sandbox, and the
   done
   ok "no sandbox can start $1"
 }
+no_record() { on sandbox test ! -e /etc/tada/proof; }
+visit() { on laptop curl -fsS --max-time 5 -o /dev/null "http://10.78.0.1:$1"; }
+inside() { # inside <container> <command> : in the network of a container
+  local pid
+  pid=$(on platform docker inspect --format '{{.State.Pid}}' "tada-$1-1")
+  shift
+  on platform nsenter --net="/proc/$pid/ns/net" "$@"
+}
+# query <service> <sql> : with the login that this service has
+query() {
+  local url network=$1-postgres
+  url=$(on platform sed -n 's/^DATABASE_URL=//p' "/run/tada/env/$1.env")
+  case $1 in model-gateway) network=gateway-postgres ;; integrations) network=integrations-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
+  on platform docker run --rm --network "tada_$network" "$(image_of pgvector/pgvector)" psql "${3:-$url}" --no-psqlrc --set ON_ERROR_STOP=1 -qtAc "$2" 2>&1
+}
+run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
+event() { query api "INSERT INTO events (type, service, data) VALUES ('test.event', 'api', '{\"mark\": \"$1\"}')" >/dev/null || fail "api cannot add an event"; }
+# copied <mark> : the mark is in a copy
+copied() { on platform sh -c 'docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r "\"local/audit-log/\" + .key" | xargs docker exec tada-minio-1 mc cat' | grep "$1" >/dev/null; }
+verify() { on platform docker exec tada-audit-copier-1 audit-copier verify; }
+locked() { # the administrator of MinIO, without the special request
+  local key answer
+  key=$(on platform docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r .key | head -n 1)
+  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" 2>&1) && fail "a copy can be deleted"
+  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy: $answer"
+  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force --bypass "local/audit-log/$key" 2>&1) && fail "the administrator can delete a copy with a special request"
+  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy with a special request: $answer"
+  ok "a copy cannot be deleted, not even by the administrator with a special request"
+}
+metric() { on platform docker exec tada-prometheus-1 wget -qO- "http://127.0.0.1:9090/api/v1/query?query=$1"; }
+firing() { on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.1:9093/api/v2/alerts | jq -e --arg n "$1" --arg s "$2" 'any(.[]; .labels.alertname == $n and (.labels.service // "") == $s)'; }
+all_run() {
+  on platform sh -c 'for s in $(cat /etc/tada/services); do
+    state=$(docker inspect --format "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}" "tada-$s-1") || exit 1
+    case $state in "running " | "running healthy") ;; *) exit 1 ;; esac
+  done'
+}
+# pause_timer <unit> : while a step runs the same script by hand; both write the same file
+pause_timer() {
+  on platform systemctl stop "$1.timer"
+  eventually 160 "the timer of $1 is paused" sh -c "docker exec $name-platform systemctl show --property ActiveState --value $1.service | grep -qvE 'ing\$'"
+}
+# new_token : a token of tada-run-admin that may make and delete its repositories
+new_token() { on platform docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name "rehearsal-$(date +%s%N)" --scopes write:user,write:repository --raw; }
+# forget <repository> : when a step makes it again
+forget() {
+  local status
+  status=$(on laptop curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: token $(new_token)" "http://10.78.0.1:3000/api/v1/repos/tada-run-admin/$1")
+  [[ $status == 204 || $status == 404 ]] || fail "cannot delete the repository $1 of an earlier start: $status"
+}
+# mend : undo what a step that failed in its middle left changed, so that
+# another step can start
+mend() {
+  on sandbox sh -c 'if [ -e /root/firewall.nft ]; then cat /root/firewall.nft >/etc/tada/firewall.nft && rm /root/firewall.nft; fi'
+  on sandbox nft list table inet cloud >/dev/null 2>&1 || no_internet
+  local k keys=()
+  for k in first second; do [[ ! -s $work/$k.pem ]] || keys+=("$k"); done
+  app_keys "${keys[@]}"
+  # shellcheck disable=SC2016
+  on platform sh -c '[ -s /run/tada/env/api.env ] || systemctl restart tada-secrets; systemctl start docker
+    for s in $(cat /etc/tada/services); do docker start "tada-$s-1"; done
+    docker exec tada-minio-1 mc admin user enable local audit-copier' >/dev/null
+  on platform systemctl start tada-github.timer tada-protection.timer
+  eventually 240 "every service runs" all_run
+}
 
+# --- the steps --------------------------------------------------------------
+# Their bodies are not indented, because of the files in them.
+
+step_terraform() {
+step "Terraform, without credentials"
+docker run --rm --volume "$pilot/terraform:/code:ro" --workdir /code --env TF_DATA_DIR=/tmp/data --entrypoint sh "$TERRAFORM_IMAGE" -c \
+  'terraform init -backend=false -input=false -lockfile=readonly >/dev/null && terraform fmt -check -recursive && terraform validate -no-color && terraform test -no-color'
+}
+
+step_rules() {
+step "The rules for alerts, and the configuration of the telemetry"
+docker run --rm --volume "$pilot/platform/config:/config:ro" --workdir /config --entrypoint sh "$(image_of prom/prometheus)" -c \
+  'promtool check config --syntax-only prometheus.yaml && promtool check rules alerts.yaml && promtool test rules alerts-test.yaml'
+docker run --rm --volume "$pilot/platform/config:/config:ro" --entrypoint amtool "$(image_of prom/alertmanager)" check-config /config/alertmanager.yaml
+docker run --rm --volume "$pilot/platform/config:/config:ro" "$(image_of grafana/alloy)" validate /config/alloy.alloy
+}
+
+step_servers() {
+step "Two empty servers"
+# Not an error: the ranges change at any time, and GitHubUnusable notices what matters.
+listed=$(grep -v '^#' "$pilot/platform/github-addresses.txt")
+if now=$(curl -fsS --max-time 20 https://api.github.com/meta | jq -r '.git + .api | unique[] | select(contains(":") | not)'); then
+  [[ $now == "$listed" ]] || echo "NOTE  GitHub has other addresses now: make platform/github-addresses.txt again"
+fi
+if [[ -s $work/worktree ]]; then echo "removing the servers that $(<"$work/worktree") left"; fi
+remove_servers
+mkdir -p "$(dirname "$work")"
+mkdir -m 700 "$work"
+echo "$PWD" >"$work/worktree"
+for role in platform sandbox; do
+  docker build --quiet --build-arg "ROLE=$role" --tag "$name-$role" --file "$pilot/test/server.Dockerfile" "$pilot" >/dev/null
+done
+eventually 20 "no old networks" sh -c "! docker network ls --format '{{.Name}}' | grep '^$name-' | xargs --no-run-if-empty docker network rm 2>&1 | grep -q ."
+docker network create --subnet "$internet.0/24" "$name-internet" >/dev/null
+docker network create --internal --subnet 10.77.0.0/24 "$name-private" >/dev/null
+ssh-keygen -q -t ed25519 -N '' -f "$work/key"
+docker run --detach --name "$name-outside" --network "$name-internet" --ip "$internet.50" \
+  --volume "$pilot/test/outside.py:/outside.py:ro" "$PYTHON_IMAGE" python /outside.py >/dev/null
+docker run --detach --name "$name-storage" --network "$name-internet" --ip "$internet.60" \
+  --env MINIO_ROOT_USER=backup --env MINIO_ROOT_PASSWORD=backup-test "$(image_of pgsty/silo)" server --address :443 /data >/dev/null
+server platform "$platform_public"
+server sandbox "$internet.11"
+docker inspect --format "{{.Id}}" "$name-sandbox" >"$work/id"
+}
+
+step_private() {
+step "The private directory, with new secrets"
+tada init
+grep -qE 'BEGIN PRIVATE|BEGIN CERT|set-me' "$PILOT_DIR"/{secrets,operator}.sops.yaml && fail "a secret is readable in the encrypted file"
+ok "the secrets are encrypted"
+secret '["alerts"]["smtp_password"]' test
+secret '["alerts"]["heartbeat_url"]' "http://$internet.50:443/"
+secret '["backup"]["s3_access_key"]' backup
+secret '["backup"]["s3_secret_key"]' backup-test
+secret '["protection"]["github_token"]' test
+new_app_key first
+app_keys first
+docker run --rm "$wg_image" wg genkey >"$work/laptop.key"
+printf '[Peer]\nPublicKey = %s\nAllowedIPs = 10.78.0.2/32\n' "$(docker run --rm -i "$wg_image" wg pubkey <"$work/laptop.key")" >"$PILOT_DIR/vpn-peers.conf"
+cat >"$PILOT_DIR/pilot.env" <<EOF
+PLATFORM_ADDRESS=$platform_public
+BOOTSTRAP_SSH_FROM=$internet.1
+FIRST_ADMIN=github:1
+ALERT_SMTP_HOST=$internet.50
+ALERT_SMTP_USER=test
+ALERT_FROM=tada@example.com
+ALERT_TO=me@example.com
+BACKUP_REPOSITORY=s3:http://$internet.60:443/backup
+GITHUB_API_URL=http://$internet.50:443
+GITHUB_APP_ID=rehearsal-app
+GITHUB_APP_INSTALLATION=7
+GITHUB_MORE_ADDRESSES=$internet.50
+EOF
+printf '  IdentityFile %s\n  IdentitiesOnly yes\n' "$work/key" >"$PILOT_DIR/ssh_config.local"
+known
+}
+
+step_deploy() {
+step "Set-up, and deployment"
+if ((partial)); then on sandbox nft delete table inet cloud 2>/dev/null || true; fi # sandbox_maintenance = true
+tada setup
+tada secrets
+tada deploy
+ok "all services run"
+no_internet
+}
+
+step_tokens() {
+step "The users and tokens of tada in Forgejo"
+tada forgejo-tokens
+eventually 60 "orchestrator-worker reaches the sandbox server over SSH, and has gVisor" \
+  sh -c "docker exec $name-platform docker logs tada-orchestrator-worker-1 2>&1 | grep -q 'sandboxes with the runtime runsc'"
+on platform docker exec tada-orchestrator-worker-1 git --version >/dev/null || fail "the worker has no git"
+# The key of the worker opens the socket of docker-proxy and nothing else.
+answer=$(on platform ssh -T -i /etc/tada/ssh/worker -o UserKnownHostsFile=/etc/tada/ssh/known_hosts tada-worker@10.77.0.3 id </dev/null 2>&1 || true)
+[[ $answer != *uid=* ]] || fail "the key of the worker runs other commands"
+ok "the key of the worker runs no other command"
+if on platform docker exec tada-orchestrator-worker-1 docker --host ssh://tada-worker@10.77.0.3 run --rm -v /:/host alpine true >/dev/null 2>&1; then
+  fail "the worker may mount the disk of the sandbox server"
+fi
+ok "docker-proxy refuses a container with the disk of the host"
+}
+
+step_proof() {
 step "The proof of ADR-0005"
+if ((partial)); then on sandbox rm -f /etc/tada/proof; fi
 refused "before the proof" "no record"
 tada proof
 permitted "after the proof"
+on sandbox cp /etc/tada/proof /root/proof # for the steps that end it, and for the restore
+}
 
+step_proof_ends() {
 step "The proof counts only for the server as it was"
+if ((partial)); then on sandbox cp /root/proof /etc/tada/proof; fi
 on sandbox sh -c 'cp /etc/tada/firewall.nft /root/firewall.nft && echo "# another rule" >>/etc/tada/firewall.nft'
 refused "after a change of the firewall" "firewall.nft has changed"
-on sandbox sh -c 'cat /root/firewall.nft >/etc/tada/firewall.nft'
-on sandbox cp /etc/tada/proof /root/proof
+on sandbox sh -c 'cat /root/firewall.nft >/etc/tada/firewall.nft && rm /root/firewall.nft'
 on sandbox systemctl restart docker
 eventually 60 "docker-proxy runs again after a restart of Docker" ready
 permitted "after a restart, with the same proof"
 on sandbox nft delete table inet cloud # sandbox_maintenance = true
-no_record() { on sandbox test ! -e /etc/tada/proof; }
 eventually 60 "a way to the internet ends the proof" no_record
 no_internet
 refused "after the server was open" "no record"
+}
 
+step_vpn() {
 step "From the internet, and over the VPN"
 key=$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')
+docker rm --force "$name-laptop" >/dev/null 2>&1 || true
 docker run --detach --privileged --name "$name-laptop" --network "$name-internet" --ip "$internet.70" --entrypoint sleep "$wg_image" infinity >/dev/null
 scan() { on laptop nmap -n -Pn -sT -p- --min-rate 2000 --max-retries 2 --open -oG - "$1" | grep -oE '[0-9]+/open/tcp' | tr '\n' ' '; }
 [[ $(scan "$internet.50") == "443/open/tcp 587/open/tcp " ]] || fail "the scan does not find the ports that are open"
@@ -246,7 +382,6 @@ PublicKey = $key
 Endpoint = $platform_public:51820
 AllowedIPs = 10.78.0.0/24
 EOF
-visit() { on laptop curl -fsS --max-time 5 -o /dev/null "http://10.78.0.1:$1"; }
 eventually 20 "VPN: tada" visit 8080/healthz
 eventually 5 "VPN: Dex" visit 5556/dex/.well-known/openid-configuration
 eventually 5 "VPN: Forgejo" visit 3000/api/healthz
@@ -259,14 +394,10 @@ on laptop ssh-keyscan -T 5 10.78.0.1 2>/dev/null | grep -q ed25519 || fail "no S
 ok "VPN: SSH"
 if on laptop timeout 3 bash -c '</dev/tcp/10.77.0.3/22' 2>/dev/null; then fail "the VPN leads to the sandbox server"; fi
 ok "the VPN does not lead to the sandbox server"
-
-step "Between the services"
-inside() { # inside <container> <command> : in the network of a container
-  local pid
-  pid=$(on platform docker inspect --format '{{.State.Pid}}' "tada-$1-1")
-  shift
-  on platform nsenter --net="/proc/$pid/ns/net" "$@"
 }
+
+step_between() {
+step "Between the services"
 address() { on platform docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "tada-$1-1"; }
 # Every service tries every address of every other one; only the list may open.
 clients=()
@@ -300,15 +431,10 @@ ok "integrations reaches GitHub, and no other address"
 listens=$(inside integrations ss --no-header --listening --tcp --udp --numeric | grep -v '127\.0\.0\.11:' || true)
 [[ -z $listens ]] || fail "integrations listens: $listens"
 ok "integrations listens on no port"
-
-step "The roles in the database, and the audit log"
-# query <service> <sql> : with the login that this service has
-query() {
-  local url network=$1-postgres
-  url=$(on platform sed -n 's/^DATABASE_URL=//p' "/run/tada/env/$1.env")
-  case $1 in model-gateway) network=gateway-postgres ;; integrations) network=integrations-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
-  on platform docker run --rm --network "tada_$network" "$(image_of pgvector/pgvector)" psql "${3:-$url}" --no-psqlrc --set ON_ERROR_STOP=1 -qtAc "$2" 2>&1
 }
+
+step_database() {
+step "The roles in the database, and the audit log"
 denied() { # denied <service> <sql> [url] : only a refusal for lack of rights counts
   local answer
   if answer=$(query "$@"); then fail "$1 may do this: $2"; fi
@@ -331,54 +457,50 @@ for database in temporal temporal_visibility forgejo dex postgres; do
   denied api "SELECT 1" "$(on platform sed -n "s/^DATABASE_URL=//;s|/tada?|/$database?|p" /run/tada/env/api.env)"
 done
 ok "the services reach no other database"
-run_psql() { on platform docker exec -i tada-postgres-1 psql -U postgres -d tada -qtAc "$1"; }
 users=$(run_psql "SELECT string_agg(DISTINCT usename, ' ' ORDER BY usename) FROM pg_stat_activity WHERE client_addr IS NOT NULL AND datname IS NOT NULL")
 [[ " $users " != *" postgres "* && " $users " != *" tada_migrator "* ]] || fail "a service connects as an administrator: $users"
 ok "nobody connects as the administrator: $users"
-event() { query api "INSERT INTO events (type, service, data) VALUES ('test.event', 'api', '{\"mark\": \"$1\"}')" >/dev/null || fail "api cannot add an event"; }
-# copied <mark> : the mark is in a copy
-copied() { on platform sh -c 'docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r "\"local/audit-log/\" + .key" | xargs docker exec tada-minio-1 mc cat' | grep "$1" >/dev/null; }
-verify() { on platform docker exec tada-audit-copier-1 audit-copier verify; }
 audit_metric() { on platform tada-audit && on platform sed -n 's/^tada_audit_waiting_seconds //p' /var/lib/prometheus/node-exporter/tada-audit.prom; }
 waiting() { [[ $(audit_metric) -gt 0 ]]; }
 all_copied() { [[ $(audit_metric) == 0 ]]; }
-event first
-eventually 40 "an event is copied" copied first
+first=first-$(date +%s) second=second-$(date +%s)
+event "$first"
+eventually 40 "an event is copied" copied "$first"
 verify
-locked() { # the administrator of MinIO, without the special request
-  local key answer
-  key=$(on platform docker exec tada-minio-1 mc ls --recursive --json local/audit-log | jq -r .key | head -n 1)
-  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force "local/audit-log/$key" 2>&1) && fail "a copy can be deleted"
-  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy: $answer"
-  answer=$(on platform docker exec tada-minio-1 mc rm --versions --force --bypass "local/audit-log/$key" 2>&1) && fail "the administrator can delete a copy with a special request"
-  [[ $answer == *"WORM protected"* ]] || fail "deleting a copy with a special request: $answer"
-  ok "a copy cannot be deleted, not even by the administrator with a special request"
-}
 locked
 # The copier runs, and does not copy: its storage user is locked out.
 on platform docker exec tada-minio-1 mc admin user disable local audit-copier >/dev/null
-event second
+event "$second"
 eventually 30 "the metric shows that the copying has stopped" waiting
 on platform docker exec tada-minio-1 mc admin user enable local audit-copier >/dev/null
-eventually 60 "audit-copier goes on by itself" copied second
+eventually 60 "audit-copier goes on by itself" copied "$second"
 eventually 10 "the metric shows that all is copied" all_copied
+}
 
+step_metrics() {
 step "Metrics, logs and alerts"
-metric() { on platform docker exec tada-prometheus-1 wget -qO- "http://127.0.0.1:9090/api/v1/query?query=$1"; }
+seen() { docker logs "$name-outside" | grep -c "$1" || true; }
+mails=$(seen mail)
+mailed() { [[ $(seen mail) -gt $mails ]]; }
 eventually 90 "metrics of both servers" sh -c "[ \"\$(docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=up==1' | jq '.data.result | length')\" = 2 ]"
 logs() { inside loki curl -fsS -G "http://127.0.0.1:3100/loki/api/v1/query_range" --data-urlencode "query=$1" | jq -e '.data.result | length > 0'; }
 eventually 90 "logs of a service" logs '{service="api"}'
-on sandbox logger --tag rehearsal "hello from the sandbox server"
-eventually 90 "logs of the sandbox server" logs '{server="sandbox"} |= "hello from the sandbox server"'
+hello="hello $(date +%s) from the sandbox server"
+on sandbox logger --tag rehearsal "$hello"
+eventually 90 "logs of the sandbox server" logs "{server=\"sandbox\"} |= \"$hello\""
 eventually 60 "a heartbeat leaves the server" sh -c "docker logs $name-outside | grep -q heartbeat"
-on platform docker stop tada-forgejo-1 >/dev/null
-firing() { on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.1:9093/api/v2/alerts | jq -e --arg n "$1" --arg s "$2" 'any(.[]; .labels.alertname == $n and (.labels.service // "") == $s)'; }
+# Both at once, because an alert waits two minutes.
+on platform docker stop tada-forgejo-1 tada-integrations-1 >/dev/null
 eventually 240 "a stopped service raises an alert" firing ServiceDown forgejo
-eventually 90 "Alertmanager sends a mail" sh -c "docker logs $name-outside | grep -q mail"
-on platform docker start tada-forgejo-1 >/dev/null
+eventually 60 "a stopped integrations raises an alert" firing ServiceDown integrations
+eventually 330 "Alertmanager sends a mail" mailed # after a mail about the same alert it waits 5 minutes
+on platform docker start tada-forgejo-1 tada-integrations-1 >/dev/null
+}
 
+step_github() {
 step "The way to GitHub"
 on platform systemctl is-enabled --quiet tada-github.timer || fail "no timer runs the check"
+pause_timer tada-github
 # github_metric : 1 when integrations can use GitHub now
 github_metric() { on platform tada-github >/dev/null 2>&1 && on platform sed -n 's/^tada_github_usable //p' /var/lib/prometheus/node-exporter/tada-github.prom; }
 [[ $(github_metric) == 1 ]] || fail "integrations cannot use GitHub: $(on platform docker exec tada-integrations-1 integrations check 2>&1)"
@@ -409,18 +531,25 @@ if on platform docker exec --env GITHUB_API_URL=http://1.1.1.1:443 tada-integrat
 ok "the check sees when GitHub does not answer"
 [[ $(github_metric) == 1 ]] || fail "integrations cannot use GitHub again"
 eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D%22GitHubUnusable%22%7D' | jq -e '.data.result | length > 0'"
-on platform docker stop tada-integrations-1 >/dev/null
-eventually 240 "a stopped integrations raises an alert" firing ServiceDown integrations
-on platform docker start tada-integrations-1 >/dev/null
+on platform systemctl start tada-github.timer
+}
 
+step_protected() {
 step "The check of the protected paths"
 on platform systemctl is-enabled --quiet tada-protection.timer || fail "no timer runs the check"
+pause_timer tada-protection
 eventually 120 "Forgejo runs again" visit 3000/api/healthz
 # protection <token for Forgejo, or nothing for that of the check> <arguments> :
 # the tool in the container of the timer, by hand
 protection() { on platform sh -c 'cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && token=$1 && shift && docker compose run --rm --no-deps --no-TTY ${token:+--env "FORGEJO_TOKEN=$token"} protection protection "$@"' sh "$@"; }
 checked() { on platform tada-protection && on platform cat /var/lib/prometheus/node-exporter/tada-protection.prom; }
 admin_token=$(on platform sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' /run/tada/env/orchestrator-worker.env)
+if ((partial)); then
+  forget by-hand
+  forget rehearsal # of the step backup, without rules
+  docker restart --timeout 1 "$name-outside" >/dev/null # it forgets the rulesets
+  eventually 20 "the stand-in for GitHub answers again" on platform curl -sS "http://$internet.50:443/"
+fi
 # A repository that somebody made by hand, without the rules, and a GitHub without rulesets.
 on laptop curl -fsS -H "Authorization: token $admin_token" -H 'Content-Type: application/json' -d '{"name":"by-hand","auto_init":true,"private":true}' \
   http://10.78.0.1:3000/api/v1/admin/users/tada-run-admin/repos >/dev/null
@@ -445,36 +574,53 @@ result=$(checked) || fail "the check does not run"
 [[ $(grep -c '^tada_ruleset_changed_seconds{' <<<"$result") == 3 ]] || fail "the check does not say when the rulesets changed: $result"
 ok "after the rules are set, nothing differs"
 eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D%22ProtectionDiffers%22%7D' | jq -e '.data.result | length > 0'"
+on platform systemctl start tada-protection.timer
+}
 
+step_secret() {
 step "A changed secret"
 old=$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)
 old_storage=$(on platform sed -n 's/^S3_SECRET_KEY=//p' /run/tada/env/audit-copier.env)
 for role in tada_service tada_migrator tada_audit; do secret '["postgres"]["'$role'"]' "$(openssl rand -hex 24)"; done
 secret '["minio"]["audit-copier"]' "$(openssl rand -hex 24)"
-secret '["grafana_admin"]' test-grafana
+grafana=$(openssl rand -hex 12)
+secret '["grafana_admin"]' "$grafana"
 tada secrets
 eventually 60 "tada works with the new password" visit 8080/healthz
 login() { on platform docker run --rm --network tada_api-postgres "$(image_of pgvector/pgvector)" psql "$1" -c 'SELECT 1'; }
 login "$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)" >/dev/null || fail "the new password does not work"
 if login "$old" >/dev/null 2>&1; then fail "the old password still works"; fi
 ok "the old password does not work any more"
-[[ $(on laptop curl -s -o /dev/null -w '%{http_code}' -u admin:test-grafana http://10.78.0.1:3002/api/org) == 200 ]] || fail "Grafana does not take the new password"
+[[ $(on laptop curl -s -o /dev/null -w '%{http_code}' -u "admin:$grafana" http://10.78.0.1:3002/api/org) == 200 ]] || fail "Grafana does not take the new password"
 ok "Grafana takes the new password"
 
-event third
-eventually 60 "audit-copier works with its new password and key" copied third
+third=third-$(date +%s)
+event "$third"
+eventually 60 "audit-copier works with its new password and key" copied "$third"
 if on platform docker exec --env "MC_HOST_old=http://audit-copier:$old_storage@127.0.0.1:9000" tada-minio-1 mc ls --versions old/audit-log >/dev/null 2>&1; then fail "the old key of the storage still works"; fi
 ok "its old key does not work any more"
+}
 
+step_backup() {
 step "Backup"
+if ((partial)); then
+  run_psql "DROP TABLE IF EXISTS rehearsal; SET session_replication_role = replica; DELETE FROM agent_events"
+  docker exec "$name-storage" rm -rf /data/backup
+fi
 run_psql "CREATE TABLE rehearsal (word text); INSERT INTO rehearsal VALUES ('kept')"
 # A transcript. Without its step: the test needs no run, and nothing refers to it.
 run_psql "SET session_replication_role = replica; INSERT INTO agent_events VALUES (uuidv7(), 1, 'message', now(), '{\"text\": \"transcript\"}')"
 on platform sh -c 'for key in recorded-activities/run/transcript artifacts/run/patch; do echo rehearsal | docker exec -i tada-minio-1 mc pipe --quiet "local/$key" >/dev/null; done'
 [[ $(run_psql "SELECT count(*) FROM agent_events") == 1 ]] || fail "there is no transcript to leave out"
-token=$(on platform docker exec --user git tada-forgejo-1 forgejo admin user generate-access-token --username tada-run-admin --token-name rehearsal --scopes write:user,write:repository --raw)
+token=$(new_token)
+if ((partial)); then forget rehearsal; fi
 on laptop curl -fsS -H "Authorization: token $token" -H 'Content-Type: application/json' -d '{"name":"rehearsal","auto_init":true}' http://10.78.0.1:3000/api/v1/user/repos >/dev/null
 commit=$(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id)
+echo "$token $commit" >"$work/repository"
+kept=kept-$(date +%s)
+event "$kept"
+eventually 60 "an event is copied before the backup" copied "$kept"
+echo "$kept" >"$work/kept"
 if on platform tada-backup >/dev/null 2>&1; then fail "a backup without a bucket succeeds"; fi
 ok "a backup without a bucket fails"
 docker exec "$name-storage" mkdir /data/backup
@@ -483,19 +629,16 @@ eventually 60 "the backup is encrypted at the provider" sh -c "! docker exec $na
 eventually 120 "the services run again after the backup" visit 3000/api/healthz
 # As at a reboot: /run is empty, and nobody calls tada-start.
 on platform sh -c 'systemctl stop docker.socket docker && rm -rf /run/tada && systemctl restart tada-secrets && systemctl start docker'
-all_run() {
-  on platform sh -c 'for s in $(cat /etc/tada/services); do
-    state=$(docker inspect --format "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}" "tada-$s-1") || exit 1
-    case $state in "running " | "running healthy") ;; *) exit 1 ;; esac
-  done'
-}
 eventually 240 "every service comes back after a reboot" all_run
+}
 
+step_restore() {
 step "Restore, on an empty server"
+read -r token commit <"$work/repository"
 server platform "$platform_public"
 known
 started=$SECONDS
-on sandbox nft delete table inet cloud # sandbox_maintenance = true
+on sandbox nft delete table inet cloud 2>/dev/null || ((partial)) # sandbox_maintenance = true
 tada setup >/dev/null
 no_internet
 tada secrets
@@ -516,10 +659,11 @@ eventually 60 "the worker reaches the sandbox server again" ask version
 refused "after a set-up and a deployment" "no record"
 # shellcheck disable=SC2016
 verify || fail "the audit log and its copy differ"
-copied third || fail "the copies are gone"
+copied "$(<"$work/kept")" || fail "the copies are gone"
 locked
-event fourth
-eventually 60 "the audit log goes on after the restore" copied fourth
+fourth=fourth-$(date +%s)
+event "$fourth"
+eventually 60 "the audit log goes on after the restore" copied "$fourth"
 on platform docker exec tada-integrations-1 integrations check >/dev/null 2>&1 || fail "integrations cannot use GitHub after the restore"
 ok "integrations can use GitHub after the restore"
 on laptop bash -c 'wg-quick down wg0 2>/dev/null; sed -i "s|^PublicKey = .*|PublicKey = $0|" /etc/wireguard/wg0.conf; wg-quick up wg0 2>/dev/null' "$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')"
@@ -528,6 +672,93 @@ eventually 30 "VPN, with the new key of the server" visit 8080/healthz
 ok "Forgejo has its users, tokens and repositories back"
 if on platform tada-restore >/dev/null 2>&1; then fail "restore overwrites a server with data"; fi
 ok "restore refuses a server with data"
+}
+
+# --- run them ---------------------------------------------------------------
+
+finished=0 failed=() skipped=()
+cleanup() {
+  if ((!finished)); then pkill -TERM -P $$ || true; fi # a step that somebody stopped
+  ((on_servers)) || return 0
+  # Somebody who stops a full run does not want its servers, and one that is
+  # half set up is of no use.
+  if ((!partial)) && { ((!finished)) || ! grep -qsx private "$work/passed" || { ((!${#failed[@]})) && [[ -z ${KEEP:-} ]]; }; }; then
+    remove_servers
+  else
+    echo "The servers are left running, with about 3 GB of memory, until the next full run. PILOT_DIR=$PILOT_DIR"
+    echo "  a step again:  make pilot-test STEP=<step>,<step>...   (deploy first, if you changed what runs on the servers)"
+    echo "  remove them:   make pilot-test STEP=remove"
+  fi
+}
+
+if ((on_servers)) || [[ ${1:-} == remove ]]; then
+  exec 9>"${TMPDIR:-/tmp}/$name.lock"
+  if ! flock --nonblock 9; then
+    echo "Waiting for the rehearsal of another worktree"
+    flock --timeout 1800 9 || fail "another rehearsal still runs after 30 minutes"
+  fi
+fi
+if [[ ${1:-} == remove ]]; then
+  remove_servers
+  echo "The servers of the rehearsal are removed."
+  exit 0
+fi
+if ((partial && on_servers)); then
+  [[ -s $work/passed && -n $(docker ps --quiet --no-trunc --filter "id=$(cat "$work/id" 2>/dev/null || echo none)") ]] ||
+    fail "no servers are left from an earlier run. Start with: KEEP=1 make pilot-test"
+  [[ $(<"$work/worktree") == "$PWD" ]] || fail "the servers that are left belong to $(<"$work/worktree")"
+fi
+trap cleanup EXIT
+SOPS=$(make -s --no-print-directory pilot-tool TOOL=SOPS | tail -n 1)
+
+passed() { [[ " ${done_now[*]} " == *" $1 "* ]] || { ((partial)) && grep -qx "$1" "$work/passed" 2>/dev/null; }; }
+done_now=() mended=$((!partial))
+for one in "${chosen[@]}"; do
+  missing=()
+  for need in ${needs[$one]:-}; do
+    # In a partial run on servers, the static steps are not worth a word.
+    if ((partial)) && [[ $static == *" $need "* ]]; then continue; fi
+    passed "$need" || missing+=("$need")
+  done
+  if ((${#missing[@]})); then
+    printf '\nSKIP  %s, because these have not passed: %s\n' "$one" "${missing[*]}"
+    skipped+=("$one")
+    continue
+  fi
+  # A new server needs no repair.
+  if ((!mended)) && [[ $static != *" $one "* && $one != restore && $one != deploy ]]; then
+    (set -e; mend) || echo "NOTE  not everything runs as before the failure" >&2
+    mended=1
+  fi
+  if ((on_servers)) && [[ -s $work/passed ]]; then sed -i "/^$one\$/d" "$work/passed"; fi
+  # Not in an `if`, where set -e would not count.
+  set +e
+  (set -e; "step_${one//-/_}")
+  code=$?
+  set -e
+  if ((code)); then
+    echo "FAIL  the step $one" >&2
+    failed+=("$one") mended=0
+    [[ $static == *" $one "* ]] || diagnose
+  else
+    done_now+=("$one")
+    [[ $static == *" $one "* ]] || echo "$one" >>"$work/passed"
+  fi
+done
+finished=1
 
 echo
-echo "The rehearsal passed in $SECONDS s."
+if ((${#failed[@]})); then
+  again=("${failed[@]}" "${skipped[@]}")
+  echo "FAILED after $SECONDS s: ${failed[*]}.${skipped[*]:+ Not run: ${skipped[*]}.}" >&2
+  if [[ " ${again[*]} " != *" private "* && " ${again[*]} " != *" servers "* ]]; then
+    echo "When it is repaired: make pilot-test STEP=$(IFS=,; echo "${again[*]}")" >&2
+  fi
+  exit 1
+elif ((${#skipped[@]})); then
+  fail "not run: ${skipped[*]}"
+elif ((partial)); then
+  echo "PARTIAL: ${done_now[*]} passed in $SECONDS s. Only a full run counts as pilot-test."
+else
+  echo "The rehearsal passed in $SECONDS s."
+fi

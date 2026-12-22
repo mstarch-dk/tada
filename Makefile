@@ -83,6 +83,7 @@ app-up-locked: dev-up web-build
 	@$(COMPOSE) --env-file dev/.env.forgejo --profile core --profile app up --build --detach --wait --wait-timeout 600
 
 check: ## Before a push: the quick checks, then the slow ones that this branch requires; WITH="a,b" or WITH=all adds recommended ones
+	$(if $(STEP)$(QUICK),$(error STEP and QUICK run a part of pilot-test, which must not count as passed: unset them for make check))
 	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
 	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
 		$(MAKE) --no-print-directory diagrams-check; fi
@@ -326,8 +327,8 @@ release-check: ## Build the image as for a release and check that it has no deve
 agentrun-test: $(GOOSE) ## Test an agent run in the modes fake, record and replay, without internet; needs about 3 GB of images
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m ./dev/agentrun'
 
-pilot-test: $(SOPS) $(AGE_KEYGEN) ## Rehearse the set-up of the pilot's two servers in containers; QUICK=1 checks only Terraform and alerts
-	@deploy/pilot/test/run.sh $(if $(QUICK),quick)
+pilot-test: $(SOPS) $(AGE_KEYGEN) ## Rehearse the set-up of the pilot's two servers in containers; STEP=a,b runs steps again on the servers of a run that failed; QUICK=1 checks only Terraform and alerts
+	@deploy/pilot/test/run.sh "$(or $(STEP),$(if $(QUICK),quick))"
 
 # For deploy/pilot/pilot: make pilot-tool TOOL=SOPS prints where the tool is.
 pilot-tool: $($(TOOL))

@@ -47,7 +47,7 @@ const (
 var containers = map[string]bool{"check": true, "e2e-full": true}
 
 // variables change what a check does, so runs with other values do not compare.
-var variables = []string{"RUN", "TESTS", "PROTECTED_PATHS", "QUICK", "SSH", "SANDBOX_RUNTIME", "SANDBOX_PROXY"}
+var variables = []string{"RUN", "TESTS", "PROTECTED_PATHS", "QUICK", "STEP", "SSH", "SANDBOX_RUNTIME", "SANDBOX_PROXY"}
 
 func arguments(check string, getenv func(string) string) map[string]string {
 	names := variables
