@@ -44,8 +44,6 @@ type Progress struct {
 	Count map[string]int
 	// Lost sandboxes.
 	Lost int
-	// Judged is the step of the gates that passed last.
-	Judged string
 }
 
 // Pipeline leads a run through the steps of its definition, to staging or to a
@@ -120,6 +118,19 @@ func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any
 	return workflow.ExecuteActivity(ctx, activity, in).Get(ctx, result)
 }
 
+// judge runs the gates of a step.
+func (r *pipelineRun) judge(step definition.Step) (Verdict, error) {
+	var a *Activities
+	var verdict Verdict
+	r.Next.Stages = step.Stages
+	err := r.do(r.judging, step.ID, a.Judge, &verdict)
+	r.Next.Stages = nil
+	if err == nil && verdict.Passed {
+		r.Next.Tree = verdict.Tree
+	}
+	return verdict, err
+}
+
 // again ends a round. The next agent gets what the last attempt of a step says.
 func (r *pipelineRun) again(step, problem string) interpreter.Result {
 	r.Next.From, r.Next.Source = step, r.Count[step]
@@ -128,7 +139,7 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
 	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost}
-	in.Step.Name, in.Step.Attempt = step.ID, r.Count[step.ID]+1
+	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
 	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
 	})
@@ -146,7 +157,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 }
 
 func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
-	verdict, err := r.judge(step.ID)
+	verdict, err := r.judge(step)
 	switch {
 	case err != nil:
 		return interpreter.Result{}, err
@@ -158,20 +169,10 @@ func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, _ int) (int
 	return r.again(step.ID, verdict.Summary), nil
 }
 
-func (r *pipelineRun) judge(step string) (Verdict, error) {
-	var a *Activities
-	var verdict Verdict
-	err := r.do(r.judging, step, a.Judge, &verdict)
-	if err == nil && verdict.Passed {
-		r.Next.Tree, r.Judged = verdict.Tree, step
-	}
-	return verdict, err
-}
-
 // approval puts the tree that passed in staging, where a person can approve it.
 // Nobody waits here: the decision is in the database, and the next step is
 // always promote.
-func (r *pipelineRun) approval(workflow.Context, definition.Step, int) (interpreter.Result, error) {
+func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ int) (interpreter.Result, error) {
 	var a *Activities
 	for updates := 0; ; updates++ {
 		var delivery Delivery
@@ -187,15 +188,41 @@ func (r *pipelineRun) approval(workflow.Context, definition.Step, int) (interpre
 		if err := r.do(r.judging, stepBaseline, a.Baseline, nil); err != nil {
 			return interpreter.Result{}, err
 		}
-		verdict, err := r.judge(r.Judged)
-		if err != nil {
-			return interpreter.Result{}, err
-		}
-		if !verdict.Passed {
-			// The agent has not seen the newer staging, so it cannot repair this.
-			return interpreter.Result{}, person("the change passed the gates, but not together with a newer change in staging: %s", verdict.Summary)
+		for _, step := range judges(r.Pipeline.Steps, approval.ID) {
+			verdict, err := r.judge(step)
+			if err != nil {
+				return interpreter.Result{}, err
+			}
+			if !verdict.Passed {
+				// The agent has not seen the newer staging, so it cannot repair this.
+				return interpreter.Result{}, person("the change passed the gates, but not together with a newer change in staging: %s", verdict.Summary)
+			}
 		}
 	}
+}
+
+// judges returns the gate steps between the last agent before a step and that
+// step: all that judged the newest change.
+func judges(steps []definition.Step, before string) (found []definition.Step) {
+	var walk func([]definition.Step) bool
+	walk = func(steps []definition.Step) bool {
+		for _, step := range steps {
+			switch {
+			case step.ID == before:
+				return true
+			case step.Kind == definition.AgentStep:
+				found = nil
+			case step.Kind == definition.GateStep:
+				found = append(found, step)
+			}
+			if walk(step.Steps) {
+				return true
+			}
+		}
+		return false
+	}
+	walk(steps)
+	return found
 }
 
 // promote ends the run. internal/promotion waits for the approval and opens the
@@ -262,8 +289,7 @@ func (a *Activities) Definition(context.Context) (definition.Pipeline, error) {
 }
 
 // supported refuses what the language allows and this version cannot do, so that
-// no part of a definition is ignored without a word. The budgets are the
-// exception: only the limits of ADR-0026 count so far.
+// no part of a definition is ignored without a word.
 func supported(set *definition.Set, pipeline definition.Pipeline) error {
 	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
 		return errors.New("its last step must be promote, or its change stays where nobody sees it")
@@ -283,12 +309,8 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 		case definition.AgentStep:
 			err = supportedAgent(set.Agents[step.Agent])
 		case definition.GateStep:
-			var checks []gates.Gate
-			for _, name := range slices.Concat(step.Stages...) {
-				checks = append(checks, gates.Gate(set.Gates[name].Check))
-			}
-			if !slices.Equal(checks, gates.All) {
-				err = fmt.Errorf("the step %s must have all gates in their fixed order: %v", step.ID, gates.All)
+			if _, wrong := gates.NewPlan(step.Stages, set.Gates); wrong != nil {
+				err = fmt.Errorf("the gates of the step %s: %w", step.ID, wrong)
 			}
 		case definition.HumanApproval:
 			// internal/promotion promotes every change that is approved.
@@ -309,19 +331,20 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 	return nil
 }
 
-// supportedAgent: the settings of the run choose the executor and the model, the
-// prompt is in prompt.go, and the only result that is stored is a patch.
+// readable are the inputs that text has words for.
+var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff}
+
+// supportedAgent: the settings of the run choose the executor and the model, and
+// the only result that a run can take from an agent is a patch.
 func supportedAgent(agent definition.Agent) error {
-	unknown := func(name definition.Artifact) bool {
-		return name != definition.WorkItem && name != definition.GateResults
-	}
+	unknown := func(name definition.Artifact) bool { return !slices.Contains(readable, name) }
 	switch {
 	case !slices.Equal(agent.Outputs, []definition.Artifact{definition.Diff}):
 		return fmt.Errorf("the agent %s must have a diff as its only output", agent.Name)
 	case slices.ContainsFunc(slices.Sorted(maps.Keys(agent.Inputs)), unknown):
-		return fmt.Errorf("the agent %s can only read %s and %s", agent.Name, definition.WorkItem, definition.GateResults)
-	case agent.Prompt != "implementer":
-		return fmt.Errorf("the agent %s must have the prompt implementer", agent.Name)
+		return fmt.Errorf("the agent %s can only read %v", agent.Name, readable)
+	case agent.Repository != definition.Write: // nothing holds an agent to the tests yet
+		return fmt.Errorf("the agent %s must have the right write on the repository", agent.Name)
 	case !agent.Model.ChosenAtStart:
 		return fmt.Errorf("the model of the agent %s must be chosen at the start", agent.Name)
 	case len(agent.Tools) > 0 || agent.Sandbox.Egress.Packages || len(agent.Sandbox.Egress.Addresses) > 0:

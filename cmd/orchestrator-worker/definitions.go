@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/gitclone"
 	"tada/internal/platformconfig"
@@ -58,5 +57,5 @@ func (d definitionVersions) used(ctx context.Context, pipeline string) ([]agentr
 	if d.sync != nil {
 		store = &d.sync.Store
 	}
-	return store.Used(ctx, definitions.Files, pipeline)
+	return store.Used(ctx, definitionFiles, pipeline)
 }

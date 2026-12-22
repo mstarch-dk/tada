@@ -16,6 +16,7 @@ It knows only the order. What a step does is a `Handler` for its kind; [internal
 ## What to know
 
 - **Handlers run in the workflow,** so they must be deterministic: no clock, no random numbers, and no loop over a map.
+- **It never sees contents.** What steps hand to each other are artifacts in the database, and the handlers do not pass them on ([ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
 - **It continues as new only at the start of a round,** after `Rounds` rounds in one execution. `Run` then returns a `Position`, and the caller starts the next execution with it and its own state.
 - **A change of the order of calls can break runs under way.** `TestReplay` in `internal/bugfix` finds out.
 

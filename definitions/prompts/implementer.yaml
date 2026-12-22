@@ -2,7 +2,7 @@
 language: 1
 kind: prompt
 name: implementer
-description: The task for a bug fix, the same text as in internal/bugfix/prompt.go.
+description: The task for a bug fix. tada marks the texts that it puts in.
 sections:
   - text: |
       Fix the bug that the work item below describes.

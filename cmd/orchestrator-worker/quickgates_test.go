@@ -5,16 +5,20 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/artifact"
 	"tada/internal/bugfix"
 	"tada/internal/gen/db"
 )
@@ -23,7 +27,28 @@ func jsonInto(data []byte, to any) error { return json.Unmarshal(data, to) }
 
 // quickGates look at one line and run nothing, so that a test of the flow does
 // not wait for a minute at each step. The real ones have tests of their own.
-type quickGates struct{ pool *pgxpool.Pool }
+type quickGates struct {
+	pool    *pgxpool.Pool
+	objects *s3.Client
+}
+
+// judged writes gate-results as the real ones do, and ends the step.
+func (g quickGates) judged(ctx context.Context, change bugfix.Change, tree string, passed bool) error {
+	status, reason, results := "succeeded", "", artifact.GateResults{Tree: tree}
+	for _, gate := range slices.Concat(change.Plan.Stages()...) {
+		results.Results = append(results.Results, artifact.GateResult{Gate: string(gate), Outcome: "passed", Summary: "good", NotChecked: []string{}})
+	}
+	if !passed {
+		status, reason = "failed", missing
+		last := &results.Results[len(results.Results)-1]
+		last.Outcome, last.Summary, last.Feedback = "failed", missing, fmt.Sprintf("%s (step %s)", missing, change.Step)
+	}
+	store := artifact.Store{Pool: g.pool, Objects: g.objects}
+	if _, err := store.Write(ctx, change.Step, results); err != nil && !errors.Is(err, artifact.ErrNotBegun) && !errors.Is(err, artifact.ErrNotActive) {
+		return err
+	}
+	return g.end(ctx, change.Step, status, reason)
+}
 
 func (g quickGates) end(ctx context.Context, step uuid.UUID, status, reason string) error {
 	return db.New(g.pool).EndStep(ctx, db.EndStepParams{
@@ -74,11 +99,12 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 		return bugfix.Verdict{}, err
 	}
 	if !strings.Contains(page, "(total + size - 1) / size") && !strings.Contains(files, "NOTES.md") {
-		return bugfix.Verdict{Tree: tree, Summary: missing}, g.end(ctx, change.Step, "failed", missing)
+		return bugfix.Verdict{Tree: tree, Summary: missing}, g.judged(ctx, change, tree, false)
 	}
-	return bugfix.Verdict{Passed: true, Tree: tree}, g.end(ctx, change.Step, "succeeded", "")
+	return bugfix.Verdict{Passed: true, Tree: tree}, g.judged(ctx, change, tree, true)
 }
 
-func (g quickGates) Feedback(_ context.Context, step uuid.UUID) (string, error) {
-	return fmt.Sprintf("%s (step %s)", missing, step), nil
+// Feedback is for runs from before the artifacts, and no test has one.
+func (g quickGates) Feedback(context.Context, uuid.UUID) (string, error) {
+	return "", errors.New("the feedback did not come from the artifact")
 }

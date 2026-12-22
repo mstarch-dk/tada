@@ -505,15 +505,17 @@ type Session struct {
 
 // One attempt at one step of a run. Each new sandbox is a new attempt
 type Step struct {
-	ID        pgtype.UUID
-	RunID     pgtype.UUID
-	Name      string
-	Attempt   int32
-	Status    string
-	EndReason pgtype.Text
-	StartedAt pgtype.Timestamptz
-	EndedAt   pgtype.Timestamptz
-	Untrusted pgtype.Bool
+	ID                 pgtype.UUID
+	RunID              pgtype.UUID
+	Name               string
+	Attempt            int32
+	Status             string
+	EndReason          pgtype.Text
+	StartedAt          pgtype.Timestamptz
+	EndedAt            pgtype.Timestamptz
+	Untrusted          pgtype.Bool
+	CostLimitMicroeuro pgtype.Int8
+	CallLimit          pgtype.Int4
 }
 
 // What the definition of a step lets it read, and which artifact it got. Nothing else can be read

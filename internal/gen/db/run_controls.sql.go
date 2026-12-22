@@ -370,6 +370,41 @@ func (q *Queries) LockControls(ctx context.Context) (RunControl, error) {
 	return i, err
 }
 
+const lowerLimitsOfRun = `-- name: LowerLimitsOfRun :exec
+UPDATE runs SET cost_limit_microeuro = least(cost_limit_microeuro, $1::bigint),
+    deadline = least(deadline, admitted_at + make_interval(secs => $2::integer))
+WHERE id = $3 AND ended_at IS NULL
+`
+
+type LowerLimitsOfRunParams struct {
+	CostMicroeuro int64
+	Seconds       int32
+	ID            pgtype.UUID
+}
+
+// A budget can only lower a limit. A run that has ended stays as it is.
+func (q *Queries) LowerLimitsOfRun(ctx context.Context, arg LowerLimitsOfRunParams) error {
+	_, err := q.db.Exec(ctx, lowerLimitsOfRun, arg.CostMicroeuro, arg.Seconds, arg.ID)
+	return err
+}
+
+const lowerLimitsOfStep = `-- name: LowerLimitsOfStep :exec
+UPDATE steps SET cost_limit_microeuro = least(cost_limit_microeuro, $1::bigint), call_limit = least(call_limit, $2::integer)
+WHERE id = $3 AND status = 'running'
+`
+
+type LowerLimitsOfStepParams struct {
+	CostMicroeuro int64
+	Calls         int32
+	ID            pgtype.UUID
+}
+
+// least leaves out a limit that is not set yet.
+func (q *Queries) LowerLimitsOfStep(ctx context.Context, arg LowerLimitsOfStepParams) error {
+	_, err := q.db.Exec(ctx, lowerLimitsOfStep, arg.CostMicroeuro, arg.Calls, arg.ID)
+	return err
+}
+
 const pauseEverything = `-- name: PauseEverything :execrows
 UPDATE run_controls SET paused_at = now(), paused_reason = $1::text WHERE paused_at IS NULL
 `

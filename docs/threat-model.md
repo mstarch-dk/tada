@@ -352,7 +352,7 @@ The platform reads what a sandbox made: an archive with `../` paths or symbolic 
 
 - **Mitigation:** Platform services never run git in a directory that comes from a sandbox. They fetch commits from Forgejo into their own clone, with hooks, submodules and LFS off, checked objects and size limits. Artifacts are validated against their schema, and are not unpacked in the control plane. Names are passed as arguments after `--`, never through a shell.
 - **Built (TASK-12.10 [Fixed bug-fix flow]):** the clones of the flow, in [internal/gitclone](../internal/gitclone/gitclone.go).
-- **Built (TASK-21.6 [Typed artifacts]):** schemas for what steps hand to each other, in [internal/artifact](../internal/artifact/README.md). The interpreter of TASK-21.5 is to use them.
+- **Built (TASK-21.6 [Typed artifacts]):** schemas for what steps hand to each other, in [internal/artifact](../internal/artifact/README.md). The steps of a run hand over their work this way (TASK-21.26 [Connect the interpreter]).
 - **Test:** Exists for git data, in `internal/gitclone`. Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. `FuzzCheck` in `internal/artifact` fuzzes the parser of artifacts.
 
 #### T20 Unreviewed change gets promoted
@@ -445,6 +445,7 @@ A loop, a flood of issues or a hostile test uses up the model budget, fills the 
 - **Mitigation:** Budgets per run, trigger and day, enforced in the gateway before the call; a spending limit at the provider as backstop; limits on time, processes and disk; limits on concurrent runs; a stop switch and a breaker for repeated failures.
 - **Built (TASK-12.14, [ADR-0026](adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)):** Limits on the cost, time and steps of a run, on the cost of a day and on runs at the same time. A pause after several failures or an unusual cost; while it holds, no run begins and no pull request opens on GitHub. [Stops](runbooks/stop-runs.md) for a run, a repository and everything, which work without `api` and the worker.
 - **Remaining:** Nobody gets a message about a pause. There is no limit on how many runs may wait, or on what waits for a reviewer.
+- **Built (TASK-21.26 [Connect the interpreter]):** the budgets of definitions, which can lower these limits for a run or one step of an agent, and never raise them.
 - **Test:** A `fake-agent` that loops stops at its budget. Each stop with an agent that works, timed: `make bugfix-test RUN=TestStop`. Many workers at once keep the limits: `make runcontrol-test`. A pause holds back a promotion at each step: `make promotion-test RUN=TestPaused`. *Later:* A fork bomb and a full disk affect only their own sandbox. A hundred triggers start no more than the limit.
 
 ## Lethal trifecta per agent role

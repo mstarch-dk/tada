@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"tada/internal/artifact"
 	"tada/internal/environment"
 	"tada/internal/gates/rule"
 	"tada/internal/modelgateway"
@@ -169,27 +170,66 @@ func (r Report) Decide(try int) Decision {
 	return TryAgain
 }
 
-// Feedback tells the agent what to repair. It can have output of its own code in
-// it, and no secrets.
-func (r Report) Feedback() string {
+// Handoff is the report for the next steps of the run, without what only a
+// person needs as evidence.
+func (r Report) Handoff() artifact.GateResults {
+	handoff := artifact.GateResults{Tree: r.Tree, Results: []artifact.GateResult{}}
+	for _, result := range r.Results {
+		short := artifact.GateResult{
+			Gate: string(result.Gate), Outcome: string(result.Outcome), Summary: shorten(strings.TrimSpace(result.Summary), 10000), NotChecked: []string{},
+		}
+		short.Summary = cmp.Or(short.Summary, short.Outcome)
+		for _, text := range result.NotChecked {
+			if text = shorten(text, 2000); text != "" && len(short.NotChecked) < 1000 {
+				short.NotChecked = append(short.NotChecked, text)
+			}
+		}
+		if !result.Outcome.Good() {
+			short.Feedback = cut(result.feedback(), 2*maxFeedback) // Feedback cuts all of them together
+		}
+		handoff.Results = append(handoff.Results, short)
+	}
+	for _, gate := range r.NotRun {
+		handoff.NotRun = append(handoff.NotRun, string(gate))
+	}
+	return handoff
+}
+
+func shorten(text string, most int) string {
+	if runes := []rune(text); len(runes) > most {
+		return string(runes[:most-1]) + "…"
+	}
+	return text
+}
+
+func (r Result) feedback() string {
 	const most = 8000 // characters of each output
 	var b strings.Builder
-	for _, result := range r.Results {
-		if result.Outcome.Good() {
+	fmt.Fprintf(&b, "The check %q failed.\n%s\n", r.Gate, r.Summary)
+	for _, command := range r.Commands {
+		if command.ExitCode == 0 || cmp.Or(r.Check, r.Gate) == Reproduction { // there, the old code should fail
 			continue
 		}
-		fmt.Fprintf(&b, "The check %q failed.\n%s\n", result.Gate, result.Summary)
-		for _, command := range result.Commands {
-			if command.ExitCode == 0 || cmp.Or(result.Check, result.Gate) == Reproduction { // there, the old code should fail
-				continue
-			}
-			output := []rune(command.Output)
-			if len(output) > most {
-				output = append([]rune("…"), output[len(output)-most:]...)
-			}
-			fmt.Fprintf(&b, "\n%s ended with %d:\n%s\n", command.Run, command.ExitCode, string(output))
+		output := []rune(command.Output)
+		if len(output) > most {
+			output = append([]rune("…"), output[len(output)-most:]...)
 		}
-		b.WriteString("\n")
+		fmt.Fprintf(&b, "\n%s ended with %d:\n%s\n", command.Run, command.ExitCode, string(output))
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// Feedback tells the agent what to repair. It can have output of its own code in
+// it, and no secrets.
+func (r Report) Feedback() string { return Feedback(r.Handoff()) }
+
+// Feedback is what Report.Feedback says, for a step that has only the artifact.
+// Empty if every gate let the change go on.
+func Feedback(r artifact.GateResults) string {
+	var b strings.Builder
+	for _, result := range r.Results {
+		b.WriteString(result.Feedback)
 	}
 	if len(r.NotRun) > 0 {
 		fmt.Fprintf(&b, "Not checked yet: %v\n", r.NotRun)

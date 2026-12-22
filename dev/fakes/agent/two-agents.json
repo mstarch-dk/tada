@@ -1,0 +1,3 @@
+[
+  {"run": "if [ -e NOTES.md ]; then echo More >> NOTES.md; else echo Notes > NOTES.md; fi"}
+]

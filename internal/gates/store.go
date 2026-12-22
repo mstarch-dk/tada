@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/artifact"
 	"tada/internal/gen/db"
 	"tada/internal/modelgateway"
 )
@@ -67,7 +68,7 @@ func (p Postgres) Begin(ctx context.Context, step uuid.UUID) (*Report, error) {
 	if row.Status == "running" {
 		return nil, nil
 	}
-	artifact, err := q.GetArtifactOfStep(ctx, db.GetArtifactOfStepParams{StepID: pgUUID(step), Type: typeReport})
+	stored, err := q.GetArtifactOfStep(ctx, db.GetArtifactOfStepParams{StepID: pgUUID(step), Type: typeReport})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("step %s has the status %s and no report", step, row.Status)
 	}
@@ -75,7 +76,7 @@ func (p Postgres) Begin(ctx context.Context, step uuid.UUID) (*Report, error) {
 		return nil, err
 	}
 	var report Report
-	return &report, p.get(ctx, artifact.ObjectKey, artifact.Sha256, &report)
+	return &report, p.get(ctx, stored.ObjectKey, stored.Sha256, &report)
 }
 
 // End implements Store. The object comes first: one that nobody refers to does
@@ -119,6 +120,13 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 			if !result.Outcome.Good() && status == "succeeded" {
 				status, reason = "failed", string(result.Gate)+": "+result.Summary
 			}
+		}
+		// Together with the end, because gates that run again after a crash can
+		// say something else. A step without fixed inputs hands over nothing: an
+		// evaluation, or a run from before TASK-21.26.
+		handoff := artifact.Store{Pool: p.Pool, Objects: p.Objects}
+		if _, err := handoff.WriteIn(ctx, tx, step, report.Handoff()); err != nil && !errors.Is(err, artifact.ErrNotBegun) {
+			return err
 		}
 		return q.EndStep(ctx, endStep(step, status, reason))
 	}); err != nil {

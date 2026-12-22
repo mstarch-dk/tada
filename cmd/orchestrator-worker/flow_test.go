@@ -11,10 +11,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -28,6 +30,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -35,11 +38,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/interceptor"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
+	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/bugfix"
@@ -67,7 +73,12 @@ func TestMain(m *testing.M) {
 	os.Args = os.Args[:1]
 	interceptors = []interceptor.WorkerInterceptor{&killer{activity: os.Getenv("KILL_ACTIVITY"), when: os.Getenv("KILL_WHEN"), mark: os.Getenv("KILL_MARK")}}
 	if os.Getenv("TEST_GATES") == "quick" {
-		newGates = func(store agentrun.Postgres, _ sandbox.Provider) bugfix.Gates { return quickGates{store.Pool} }
+		newGates = func(store agentrun.Postgres, _ sandbox.Provider) bugfix.Gates {
+			return quickGates{store.Pool, store.Objects}
+		}
+	}
+	if os.Getenv("TEST_DEFINITIONS") == "two-agents" {
+		definitionFiles = twoAgents()
 	}
 	main()
 }
@@ -456,6 +467,155 @@ func TestStart(t *testing.T) {
 	assert.Contains(t, task, issue+" hidden\n</work-item-")
 	assert.NotContains(t, task, "Changed later")
 	assert.Len(t, w.own(t, run), 1)
+	assert.Equal(t, []string{
+		"implement 1 reads gate-results of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted",
+		"gates 1 reads diff of implement 1", "gates 1 writes gate-results untrusted",
+	}, w.handed(t, run))
+	// The budget of the agent, and the one of the pipeline.
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM steps WHERE run_id = $1 AND name = 'implement' AND call_limit = 150 AND cost_limit_microeuro = 2000000", run))
+	w.onlyReferences(t, run, issue, "cat >> internal/page", "(total + size - 1) / size", "Fix the bug that")
+}
+
+// handed is what the steps of a run read and wrote, in their order.
+func (w *world) handed(t *testing.T, run uuid.UUID) (lines []string) {
+	t.Helper()
+	rows, err := w.pool.Query(t.Context(), `SELECT format('%s %s ', s.name, s.attempt) || x.text FROM steps s JOIN (
+			SELECT i.step_id, 1 AS part, i.type, format('reads %s of %s', i.type, coalesce(m.name || ' ' || m.attempt, 'nothing')) AS text
+			FROM step_inputs i LEFT JOIN artifacts a ON a.id = i.artifact_id LEFT JOIN steps m ON m.id = a.step_id
+		UNION ALL
+			SELECT step_id, 2, type, format('writes %s %s', type, CASE WHEN untrusted THEN 'untrusted' ELSE 'trusted' END)
+			FROM artifacts WHERE type IN ('diff', 'gate-results')
+		) x ON x.step_id = s.id WHERE s.run_id = $1 ORDER BY s.started_at, s.id, x.part, x.type COLLATE "C"`, run)
+	require.NoError(t, err)
+	for rows.Next() {
+		var line string
+		require.NoError(t, rows.Scan(&line))
+		lines = append(lines, line)
+	}
+	require.NoError(t, rows.Err())
+	return lines
+}
+
+// onlyReferences: the workflows of a run have none of these texts.
+func (w *world) onlyReferences(t *testing.T, run uuid.UUID, texts ...string) {
+	t.Helper()
+	events := 0
+	for _, id := range []string{bugfix.WorkflowID(run), bugfix.WorkflowID(run) + "-implement-1"} {
+		history := w.temporal.GetWorkflowHistory(t.Context(), id, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+		for history.HasNext() {
+			event, err := history.Next()
+			require.NoError(t, err)
+			events++
+			data, err := proto.Marshal(event) // it has the payloads as they are
+			require.NoError(t, err)
+			for _, text := range texts {
+				escaped, err := json.Marshal(text)
+				require.NoError(t, err)
+				assert.NotContains(t, string(data), strings.Trim(string(escaped), `"`))
+			}
+		}
+	}
+	assert.Greater(t, events, 20)
+}
+
+// twoAgents are the shipped definitions with another pipeline: two agents, and
+// gates that are not those of phase 1. The second agent does not get the work
+// item.
+func twoAgents() fs.FS {
+	files := fstest.MapFS{}
+	if err := fs.WalkDir(definitions.Files, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		content, err := fs.ReadFile(definitions.Files, name)
+		files[name] = &fstest.MapFile{Data: content}
+		return err
+	}); err != nil {
+		log.Fatal(err)
+	}
+	files["pipelines/bugfix.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+kind: pipeline
+name: bugfix
+description: A test.
+task_types: [bug_fix]
+budget: {cost_eur: 1.5, minutes: 60}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+steps:
+  - {id: write, kind: agent, agent: implementer}
+  - {id: early, kind: gate, stages: [[changed_files], [secrets]]}
+  - {id: polish, kind: agent, agent: polisher}
+  - {id: late, kind: gate, stages: [[changed_files], [build, lint, tests]]}
+  - {id: approve, kind: human_approval, shows: [work-item, diff, gate-results]}
+  - {id: promote, kind: promote}
+`)}
+	files["agents/polisher.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+kind: agent
+name: polisher
+description: A test.
+role: implementer
+executor: openhands
+model: {chosen_at_start: true}
+prompt: polisher
+inputs: {diff: required, gate-results: required}
+outputs: [diff]
+repository: write
+tools: []
+sandbox:
+  profile: repository
+  egress: {packages: false, addresses: []}
+budget: {cost_eur: 0.5, model_calls: 7, minutes: 1, quiet_minutes: 1}
+independence: {other_model_family_than: []}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+`)}
+	files["prompts/polisher.yaml"] = &fstest.MapFile{Data: []byte(`language: 1
+kind: prompt
+name: polisher
+description: A test.
+sections:
+  - text: |
+      Polish this change.
+      {{diff}}
+      {{gate-results}}
+`)}
+	return files
+}
+
+// TestOtherPipeline leads runs through a pipeline that is not the one of phase 1,
+// with the real gates.
+func TestOtherPipeline(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_DEFINITIONS=two-agents")
+	run := w.start(t, "two-agents", issue)
+	state := w.delivered(t, run)
+	assert.Equal(t, []string{
+		"baseline 1 succeeded", "write 1 succeeded", "commit 1 succeeded", "early 1 succeeded",
+		"polish 1 succeeded", "commit 2 succeeded", "late 1 succeeded", "deliver 1 succeeded",
+	}, names(state))
+	assert.Equal(t, []string{
+		"write 1 reads gate-results of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted",
+		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
+		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
+		"late 1 reads diff of polish 1", "late 1 writes gate-results untrusted",
+	}, w.handed(t, run))
+	for step, gates := range map[string]string{"early": "changed_files,secrets", "late": "build,changed_files,lint,tests"} {
+		assert.Equal(t, gates, w.text(t, `SELECT string_agg(g.gate, ',' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND s.name = $2`, run, step))
+	}
+	task := w.text(t, `SELECT coalesce(e.data->>'text', '') FROM agent_events e JOIN steps s ON s.id = e.step_id
+		WHERE s.run_id = $1 AND s.name = 'polish' AND e.number = 1`, run)
+	assert.Contains(t, task, "Polish this change.\n<diff-")
+	assert.Contains(t, task, "+Notes\n")
+	assert.Contains(t, task, `The check "secrets": passed.`)
+	assert.NotContains(t, task, issue, "it is not an input of this agent")
+
+	// The budgets count where they are lower than the limits.
+	assert.Equal(t, "1500000 01:00:00", w.text(t, "SELECT cost_limit_microeuro || ' ' || (deadline - admitted_at) FROM runs WHERE id = $1", run))
+	assert.Equal(t, "7 500000", w.text(t, "SELECT call_limit || ' ' || cost_limit_microeuro FROM steps WHERE run_id = $1 AND name = 'polish'", run))
+	w.reset(t)
+	run = w.start(t, "two-agents-slow", issue)
+	state = w.end(t, run)
+	assert.Equal(t, "failed", state.Status)
+	assert.Contains(t, state.EndReason, "the time limit of 1m0s for one try")
 }
 
 // TestKill kills the worker in each step, and after each step, before Temporal
@@ -526,18 +686,27 @@ func TestFeedback(t *testing.T) {
 	w.reset(t)
 	w.worker(t, "TEST_GATES=quick")
 
-	second := w.delivered(t, w.start(t, "second-try", issue))
+	again := w.start(t, "second-try", issue)
+	second := w.delivered(t, again)
 	assert.Equal(t, []string{
 		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed",
 		"implement 2 succeeded", "commit 2 succeeded", "gates 2 succeeded", "deliver 1 succeeded",
 	}, names(second))
+	assert.Equal(t, []string{"implement 2 reads gate-results of gates 1", "implement 2 reads work-item of nothing", "implement 2 writes diff untrusted"},
+		slices.DeleteFunc(w.handed(t, again), func(line string) bool { return !strings.HasPrefix(line, "implement 2") }))
+	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM agent_events e JOIN steps s ON s.id = e.step_id
+		WHERE s.run_id = $1 AND s.name = 'implement' AND s.attempt = 2 AND e.number = 1 AND e.data->>'text' LIKE '%the last page is still missing (step %'`, again))
 	w.reset(t)
 
 	for agent, reason := range map[string]string{
 		"never-good":     "after 3 tries of the agent: the last page is still missing",
 		"protected-file": "after 3 tries of the agent: No agent may change the file .github/workflows/mine.yml",
 	} {
-		state := w.end(t, w.start(t, agent, issue))
+		run := w.start(t, agent, issue)
+		state := w.end(t, run)
+		if agent == "protected-file" { // what staging refused goes to the next try as the results of gates do
+			assert.Contains(t, w.handed(t, run), "implement 2 reads gate-results of commit 1")
+		}
 		assert.Equal(t, "failed", state.Status)
 		assert.Equal(t, "needs_person", state.WorkItemState)
 		assert.Contains(t, state.EndReason, reason)
@@ -814,7 +983,7 @@ func TestHistory(t *testing.T) {
 		w.reset(t)
 		run := w.start(t, agent, issue)
 		w.end(t, run)
-		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v2") + "-" + agent
+		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v3") + "-" + agent
 		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
 		if agent == "fix" { // the workflows of the agents are alike
 			w.history(t, bugfix.WorkflowID(run)+"-implement-1", filepath.Join(dir, version+"-implement.json"))

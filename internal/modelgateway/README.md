@@ -63,6 +63,7 @@ The gateway compares a hash of this form, and looks only in the named run, which
 ## Budget
 
 - **An answer is paid for, an attempt is not.** A failed attempt costs nothing here, also if the provider charges for it. The spending limit at the provider is the backstop.
+- **A step can have lower limits than its run,** from the budget of its agent (`steps.cost_limit_microeuro` and `call_limit`). The gateway takes the lower one of each. The stop `over_step_budget` means that this try has spent its share.
 - **The highest cost** is the longest answer that the request allows, and an estimate of the input: one token per 2.5 characters. If that is too low, the last call of a run can go a little over the limit.
 - **Near the end, a call can be refused although money is left,** because it could cost more. A lower `max_tokens` helps.
 - **If the cost is unknown, the highest cost stays:** after an answer without usage, or when the gateway stops during a call.

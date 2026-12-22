@@ -199,19 +199,10 @@ func (a *AgentReview) handOver(ctx context.Context, q Question, w Work, report g
 // gateResults is the report without the commands, whose output is long and has
 // durations, which would make each replay another question.
 func gateResults(report gates.Report) artifact.GateResults {
-	results := artifact.GateResults{Tree: report.Tree}
-	for _, r := range report.Results {
-		result := artifact.GateResult{Gate: string(r.Gate), Outcome: string(r.Outcome), Summary: strings.TrimSpace(r.Summary), NotChecked: r.NotChecked}
-		if runes := []rune(result.Summary); len(runes) > 10000 {
-			result.Summary = string(runes[:9999]) + "…"
-		}
-		if result.Summary == "" {
-			result.Summary = result.Outcome
-		}
-		if result.NotChecked == nil {
-			result.NotChecked = []string{}
-		}
-		results.Results = append(results.Results, result)
+	results := report.Handoff()
+	results.NotRun = nil
+	for i := range results.Results {
+		results.Results[i].Feedback = ""
 	}
 	if n := len(results.Results); n > 0 {
 		for _, gate := range report.NotRun {

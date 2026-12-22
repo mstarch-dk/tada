@@ -490,6 +490,7 @@ func TestJudge(t *testing.T) {
 		{executor.Result{Reason: executor.Finished, Patch: patch}, modelgateway.StopCutOff, false, Failed},
 		{executor.Result{Reason: executor.Failed, Patch: patch}, "end_turn", false, Failed},
 		{executor.Result{Reason: executor.Failed, Patch: patch}, modelgateway.StopBudget, false, OverLimit},
+		{executor.Result{Reason: executor.Failed, Patch: patch}, modelgateway.StopStepBudget, false, OverLimit},
 		{executor.Result{Reason: executor.Failed, Patch: patch}, modelgateway.StopSteps, false, OverLimit},
 		{executor.Result{Reason: executor.OverLimit, Patch: patch}, "tool_use", false, OverLimit},
 		{executor.Result{Reason: executor.Interrupted, Patch: patch}, "tool_use", false, OverLimit},
@@ -540,6 +541,48 @@ func TestOutput(t *testing.T) {
 			assert.Contains(t, w.agent.job.System, "Your result is the file /workspace/out.json")
 			assert.Contains(t, w.agent.job.System, "Use tabs.")
 			assert.NotContains(t, w.agent.job.System, "commit")
+		})
+	}
+}
+
+// TestKeep: the caller gets the patch while the step still runs, and only of an
+// agent that finished.
+func TestKeep(t *testing.T) {
+	for name, test := range map[string]struct {
+		problem string
+		err     error
+		stopped bool
+		want    Reason
+	}{
+		"kept":     {want: Finished},
+		"refused":  {problem: "too large", want: Failed},
+		"no store": {err: errors.New("no store")},
+		"stopped":  {stopped: true, want: OverLimit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld()
+			w.machine.patch = "diff"
+			if test.stopped {
+				w.agent.result.Reason = executor.OverLimit
+			}
+			calls, a := 0, attempt()
+			a.Keep = func(_ context.Context, patch []byte) (string, error) {
+				calls++
+				assert.Equal(t, "diff", string(patch))
+				assert.False(t, w.store.record.Ended, "an artifact needs a step that runs")
+				return test.problem, test.err
+			}
+			outcome, err := w.Run(t.Context(), a)
+			require.ErrorIs(t, err, test.err)
+			assert.Equal(t, test.want, outcome.Reason)
+			assert.Equal(t, !test.stopped, calls == 1)
+			assert.Equal(t, test.err == nil, w.store.record.Ended, "after an error the next call goes on")
+			if test.problem != "" {
+				assert.Equal(t, test.problem, outcome.Detail)
+			}
+			if test.err == nil {
+				assert.Equal(t, "diff", string(w.store.patch), "the work stays also after a problem")
+			}
 		})
 	}
 }

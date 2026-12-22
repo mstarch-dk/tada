@@ -397,6 +397,14 @@ func TestDiff(t *testing.T) {
 	require.True(t, cut)
 	require.LessOrEqual(t, len(short), 100)
 
+	patch, err := c.Patch(t.Context(), base, head)
+	require.NoError(t, err)
+	about, err := c.Read(t.Context(), head)
+	require.NoError(t, err)
+	tree, err := c.Apply(t.Context(), base, patch)
+	require.NoError(t, err)
+	require.Equal(t, about.Tree, tree, "the patch has everything, also what is not text")
+
 	lines, err := c.CountLines(t.Context(), base, head)
 	require.NoError(t, err)
 	require.Equal(t, map[string]Lines{

@@ -65,8 +65,23 @@
               "minLength": 1,
               "maxLength": 2000
             }
+          },
+          "feedback": {
+            "description": "What the next try has to repair, with the end of the output of commands. Only for a gate that failed.",
+            "type": "string",
+            "maxLength": 32768
           }
         }
+      }
+    },
+    "not_run": {
+      "description": "The gates of the step that did not run, because one before them failed.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "description": "The name of its definition.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,62}$"
       }
     }
   }

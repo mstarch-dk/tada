@@ -38,6 +38,9 @@ type Plan struct {
 	// Pipeline is what the run began with, for its manifests. Nil in runs from
 	// before TASK-21.4.
 	Pipeline *agentrun.Definition `json:",omitempty"`
+	// Typed says that the steps hand over typed artifacts, and that the budgets
+	// of the definitions count. Not so in runs from before TASK-21.26.
+	Typed bool `json:",omitempty"`
 }
 
 // StepInput says which step to do. The same input always means the same step.
@@ -47,7 +50,11 @@ type StepInput struct {
 	// Name of the step of an agent or of gates, from the definition. Empty in the
 	// workflow BugFix, whose steps have fixed names.
 	Name string `json:",omitempty"`
-	Plan Plan
+	// Definition of the agent of this step, and Stages of its gates. Empty in the
+	// workflow BugFix, which has the implementer and the gates of phase 1.
+	Definition string     `json:",omitempty"`
+	Stages     [][]string `json:",omitempty"`
+	Plan       Plan
 	// Head is the end of the branch of the run.
 	Head Point
 	// Onto is the newer staging on which the change is judged, or empty.

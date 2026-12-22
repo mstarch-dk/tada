@@ -7,8 +7,10 @@ package gates
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +28,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/artifact"
 	"tada/internal/environment"
 	"tada/internal/gates/rule"
 	"tada/internal/sandbox"
@@ -42,6 +45,7 @@ type lab struct {
 	provider sandbox.Provider
 	snapshot environment.Snapshot
 	main     string // the commit on which changes are made
+	alone    bool   // the steps have no fixed inputs, as in an evaluation
 }
 
 func newLab(t *testing.T, name string, prepare ...string) *lab {
@@ -152,6 +156,12 @@ func (l *lab) baseline() Baseline {
 func (l *lab) judge(change Change) Report {
 	t := l.t
 	t.Helper()
+	store := l.runner.Store.(Postgres)
+	handoff := artifact.Store{Pool: store.Pool, Objects: store.Objects}
+	if !l.alone {
+		_, err := handoff.Begin(t.Context(), change.Step, nil, true)
+		require.NoError(t, err)
+	}
 	report, err := l.runner.Run(t.Context(), change)
 	require.NoError(t, err)
 	for _, result := range report.Results {
@@ -182,6 +192,18 @@ func (l *lab) judge(change Change) Report {
 		require.Equal(t, "failed", status)
 		require.NotEmpty(t, reason)
 	}
+
+	// The next step gets the same results, as an artifact.
+	content, err := artifact.Marshal(report.Handoff())
+	require.NoError(t, err)
+	want := []string{fmt.Sprintf("%x untrusted", sha256.Sum256(content))}
+	if l.alone {
+		want = []string{}
+	}
+	var stored []string
+	require.NoError(t, l.pool.QueryRow(t.Context(), `SELECT coalesce(array_agg(sha256 || CASE WHEN untrusted THEN ' untrusted' ELSE '' END), '{}')
+		FROM artifacts WHERE step_id = $1 AND type = 'gate-results'`, change.Step).Scan(&stored))
+	require.Equal(t, want, stored)
 
 	// Asked again, such as after a crash, it gives the same report.
 	again, err := l.runner.Run(t.Context(), change)
@@ -331,7 +353,9 @@ func TestGates(t *testing.T) {
 	require.Contains(t, failed(report), Build)
 	require.Contains(t, report.Feedback(), "cmd/stockroom/x.go:3")
 	l.patched(test, fix)
-	report = l.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"})))
+	alone := *l
+	alone.alone = true
+	report = alone.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"})))
 	require.Equal(t, []Gate{Lint}, failed(report))
 
 	// A test that puts a pipe in the place of the report does not stop the gates.

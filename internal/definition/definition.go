@@ -3,6 +3,11 @@
 // described in definitions/schemas and ADR-0030. See README.md.
 package definition
 
+import (
+	"fmt"
+	"strings"
+)
+
 // Artifact is a kind of thing that steps hand to each other.
 type Artifact string
 
@@ -113,6 +118,30 @@ type Gate struct {
 type Prompt struct {
 	Name     string    `yaml:"name"`
 	Sections []Section `yaml:"sections"`
+}
+
+// Fill returns the text for an agent, with what text returns in the places of
+// the artifacts, and without the sections of those that do not exist. It goes
+// over a section once, so that a text cannot have a place for another one.
+func (p Prompt) Fill(text func(Artifact) (text string, exists bool)) (string, error) {
+	var b strings.Builder
+	var missing error
+	for _, section := range p.Sections {
+		if section.When != "" {
+			if _, exists := text(section.When); !exists {
+				continue
+			}
+		}
+		b.WriteString(placeholder.ReplaceAllStringFunc(section.Text, func(found string) string {
+			name := Artifact(found[2 : len(found)-2])
+			filled, exists := text(name)
+			if !exists {
+				missing = fmt.Errorf("the prompt %s needs %s, and there is none", p.Name, name)
+			}
+			return filled
+		}))
+	}
+	return b.String(), missing
 }
 
 // Section of a prompt. It is left out while the artifact When does not exist.

@@ -28,6 +28,9 @@ What one agent writes is untrusted input for the next. An agent may also be unde
 - **What a step read can be looked up later,** in `step_inputs`. It is deleted with the run.
 - **No service serves the HTTP handler yet.** Today tada puts all inputs into the prompt, so no sandbox needs it. The first agent that has to fetch one decides which service serves it, and opens the way from the sandbox.
 - **The rules hold for steps that use the package.** The bug-fix flow of phase 1 does not. TASK-21.5 [PipelineInterpreter] and TASK-21.7 [Gates as definitions] adopt it.
+
+  *Note 2026-12-22, built by TASK-21.26 [Connect the interpreter]: the steps of a run now hand over `diff` and `gate-results` ([ADR-0041](0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).*
+
 - **`orchestrator-worker` could still replace an object,** because it has the right to write there. The next read notices it, and fails.
 - **The mark changes nothing by itself.** The validator already treats every output of an agent as untrusted. A person or a later rule can use the mark.
 - Changed diagrams: [agent-run.md](../architecture/agent-run.md) and [schema.md](../architecture/schema.md).

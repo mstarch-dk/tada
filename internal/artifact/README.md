@@ -22,6 +22,7 @@ made, err = store.WriteJSON(ctx, step, definition.Plan, text)
 
 - **A `Ref` is for workflows.** It has the id, kind, hash, size and mark, but no content.
 - **Everything can be repeated** after a crash. `Begin` returns the same inputs, also if there is a newer artifact by then, and `Write` with the same content returns the first one.
+- **`WriteIn` writes in a transaction of yours,** such as the one that ends the step. Use it if a repeated step could make another content, as gates can.
 - **A gate passes `false`** to `Begin`: it reads only its inputs, and inherits their mark. An agent passes what its definition says.
 - **`work-item`, `answers` and `pr-feedback` are not in here,** because people write them. `Begin` accepts them, marks the step as untrusted and does not return them. The caller takes them from where they are.
 

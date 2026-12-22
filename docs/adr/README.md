@@ -45,6 +45,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) | A shared backlog in Postgres, for people, their assistants and tada's agents | Accepted |
 | [0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) | One general pipeline: the agent chooses how to work, tada chooses the checks | Accepted |
 | [0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) | tada works unattended: a person releases the work and merges on GitHub | Accepted |
+| [0041](0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md) | Steps hand over typed artifacts, and the budgets of definitions only lower limits | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

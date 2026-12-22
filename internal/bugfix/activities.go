@@ -278,10 +278,18 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 			return err
 		}
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pgUUID(run), BaseCommit: plan.Base.Commit})
-		if err == nil && base.String != plan.Base.Commit {
-			err = errors.New("another worker has started this run")
+		if err != nil {
+			return err
 		}
-		return err
+		if base.String != plan.Base.Commit {
+			return errors.New("another worker has started this run")
+		}
+		pipeline, err := a.Definition(ctx)
+		if err != nil {
+			return err
+		}
+		plan.Typed = true
+		return runcontrol.LimitRun(ctx, a.Pool, run, pipeline.Budget)
 	})
 	return plan, err
 }
@@ -439,7 +447,21 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		feedback, err := a.feedback(ctx, in)
+		agent, prompt, err := a.agentOf(in)
+		if err != nil {
+			return err
+		}
+		texts, ended, err := a.inputs(ctx, in, step, run, agent)
+		if err != nil {
+			return err
+		}
+		var text string
+		if !ended {
+			if text, err = task(prompt, texts); err != nil {
+				return person("%v", err)
+			}
+		}
+		limits, err := a.limits(ctx, in, step, run, agent)
 		if err != nil {
 			return err
 		}
@@ -451,20 +473,25 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if at := slices.IndexFunc(used, isPipeline); at >= 0 && in.Plan.Pipeline != nil {
 			used[at] = *in.Plan.Pipeline
 		}
-		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
-		runner.Issuer = issuer{a.Keeper, settings, in.Run, limit + 10*time.Minute}
+		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute}
+		var keep func(context.Context, []byte) (string, error)
+		if in.Plan.Typed {
+			keep = func(ctx context.Context, patch []byte) (string, error) {
+				return a.keepDiff(ctx, in, step, run.StagingName, patch)
+			}
+		}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
-				Spec: snapshot.Sandbox(limit, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
+				Spec: snapshot.Sandbox(limits.time, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
 					return environment.Prepare(ctx, sandboxes, id, snapshot)
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
-			Context: instructions, Task: task(run.Title, run.Body, feedback),
-			MaxSteps: int(run.StepLimit), MaxTime: limit, MaxQuiet: time.Duration(run.QuietSeconds) * time.Second, Until: run.Deadline.Time,
+			Context: instructions, Task: text, Keep: keep,
+			MaxSteps: limits.calls, MaxTime: limits.time, MaxQuiet: limits.quiet, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)
 		if outcome.Reason != agentrun.Finished && outcome.Patch != "" {
@@ -519,7 +546,8 @@ func (a *Activities) contextFiles(ctx context.Context, repository, product strin
 	return files, nil
 }
 
-// feedback is what the last try did wrong, or nothing at the first one.
+// feedback is what the last try did wrong, or nothing at the first one. Only for
+// a run from before TASK-21.26; the others read gate-results.
 func (a *Activities) feedback(ctx context.Context, in StepInput) (string, error) {
 	if in.From == "" {
 		return "", nil
@@ -570,6 +598,9 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 			if errors.As(err, &failed) {
 				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil {
 					committed.Refused = shorten("No agent may change the file "+strings.TrimSpace(found[1])+". Undo the change to it.", 500)
+					if err := a.keepRefusal(ctx, in, step, commit.Tree, committed.Refused); err != nil {
+						return err
+					}
 					return a.endStep(ctx, step, "failed", committed.Refused)
 				}
 			}
@@ -656,11 +687,16 @@ func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
 // Judge runs the gates.
 func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, err error) {
 	err = a.step(ctx, cmp.Or(in.Name, stepGates), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+		plan, err := a.plan(ctx, in, step)
+		if err != nil {
+			return err
+		}
 		change, remove, err := a.change(ctx, step, run, in)
 		if err != nil {
 			return err
 		}
 		defer remove()
+		change.Plan = plan
 		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
 			return err
 		}

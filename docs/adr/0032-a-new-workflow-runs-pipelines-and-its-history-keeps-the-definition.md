@@ -34,6 +34,9 @@ Temporal repeats a workflow from its history. So neither a new version of the wo
 - **A change of the interpreter must replay the recorded histories,** also those of version 2. If it cannot, it needs `workflow.GetVersion`.
 - **A run keeps the steps that it began with.** What a step does, such as the prompt or the gates, comes from the worker of the moment, as in phase 1.
 - **The budgets in definitions are not applied yet.** The limits of [ADR-0026](0026-limits-of-runs-from-the-baseline-and-three-stops.md) hold. The prompt is still the text in the code, and a unit test keeps it equal to the definition.
+
+  *Note 2026-12-22, built by TASK-21.26 [Connect the interpreter]: budgets, prompts, gates and artifacts now come from the definitions ([ADR-0041](0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).*
+
 - **An older worker cannot go on with a new run.** After going back to a version before this one, such runs wait until a newer worker is there, or until somebody stops them.
 - `BugFix` can be deleted when no run has it any more and Temporal has deleted their histories, 72 hours after their end.
 - [pipeline.md](../architecture/pipeline.md#how-the-workflows-run-a-pipeline) has a new diagram.

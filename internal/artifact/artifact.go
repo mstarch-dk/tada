@@ -133,11 +133,17 @@ func sameInputs(ctx context.Context, q *db.Queries, step uuid.UUID, names []defi
 // artifact of a kind: the same content again returns the first, and another one
 // fails with ErrWritten. Write before the step ends.
 func (s *Store) Write(ctx context.Context, step uuid.UUID, content Content) (Ref, error) {
+	return s.WriteIn(ctx, s.Pool, step, content)
+}
+
+// WriteIn is Write in a transaction of the caller, such as the one that ends the
+// step. So the artifact is there exactly if the rest is.
+func (s *Store) WriteIn(ctx context.Context, tx db.DBTX, step uuid.UUID, content Content) (Ref, error) {
 	data, err := Marshal(content)
 	if err != nil {
 		return Ref{}, err
 	}
-	return s.WriteJSON(ctx, step, content.kind(), data)
+	return s.write(ctx, db.New(tx), step, content.kind(), data)
 }
 
 // Marshal returns the content as Write stores it, or an InvalidError.
@@ -165,6 +171,10 @@ func (s *Store) WriteJSON(ctx context.Context, step uuid.UUID, kind definition.A
 	if err != nil {
 		return Ref{}, err
 	}
+	return s.write(ctx, db.New(s.Pool), step, kind, data)
+}
+
+func (s *Store) write(ctx context.Context, q *db.Queries, step uuid.UUID, kind definition.Artifact, data []byte) (Ref, error) {
 	// The object comes first: one that nobody refers to does no harm. It is
 	// deleted with everything else of the step.
 	sum := hash(data)
@@ -174,7 +184,6 @@ func (s *Store) WriteJSON(ctx context.Context, step uuid.UUID, kind definition.A
 	}); err != nil {
 		return Ref{}, fmt.Errorf("store the artifact %s: %w", kind, err)
 	}
-	q := db.New(s.Pool)
 	added, err := q.CreateTypedArtifact(ctx, db.CreateTypedArtifactParams{
 		StepID: pgUUID(step), Type: string(kind), SchemaVersion: int32(versions[kind]), ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
 	})
@@ -184,7 +193,7 @@ func (s *Store) WriteJSON(ctx context.Context, step uuid.UUID, kind definition.A
 	row, err := q.GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pgUUID(step), Type: string(kind)})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return Ref{}, s.whyNot(ctx, step)
+		return Ref{}, whyNot(ctx, q, step)
 	case err != nil:
 		return Ref{}, err
 	case added == 0 && row.Sha256 != sum:
@@ -194,8 +203,8 @@ func (s *Store) WriteJSON(ctx context.Context, step uuid.UUID, kind definition.A
 }
 
 // whyNot says why a step could not write.
-func (s *Store) whyNot(ctx context.Context, step uuid.UUID) error {
-	row, err := db.New(s.Pool).GetStepForArtifacts(ctx, pgUUID(step))
+func whyNot(ctx context.Context, q *db.Queries, step uuid.UUID) error {
+	row, err := q.GetStepForArtifacts(ctx, pgUUID(step))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows) || err == nil && !row.Active:
 		return ErrNotActive

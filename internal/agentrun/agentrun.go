@@ -49,6 +49,10 @@ type Attempt struct {
 	// by path, from main of the product and not from the branch (threat T02).
 	Context map[string]string
 	Task    string
+	// Keep gets the change of an agent that has finished, while the step still
+	// runs, so that it can write an artifact. Its answers are those of
+	// Output.Take. Nil for nothing.
+	Keep func(ctx context.Context, patch []byte) (problem string, err error)
 	// Output is what the agent must leave instead of a change. Nil for a change.
 	Output *Output
 
@@ -361,6 +365,15 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	}
 	outcome := judge(result, last, asked, end.limit, a)
 	if a.Output == nil {
+		if outcome.Reason == Finished && a.Keep != nil {
+			problem, err := a.Keep(ctx, result.Patch)
+			if err != nil {
+				return Result{}, err
+			}
+			if problem != "" {
+				outcome = Outcome{Reason: Failed, Detail: problem}
+			}
+		}
 		return Result{Outcome: outcome, Patch: result.Patch}, nil
 	}
 	if outcome.Reason == Finished {
@@ -512,6 +525,8 @@ func judge(result executor.Result, last Call, asked bool, limit string, a Attemp
 		return Outcome{Reason: OverLimit, Detail: cmp.Or(limit, fmt.Sprintf("the time limit of %s", a.MaxTime))}
 	case last.Stop == modelgateway.StopBudget:
 		return Outcome{Reason: OverLimit, Detail: "the cost limit of the run"}
+	case last.Stop == modelgateway.StopStepBudget:
+		return Outcome{Reason: OverLimit, Detail: "the cost limit of one try"}
 	case last.Stop == modelgateway.StopSteps:
 		return Outcome{Reason: OverLimit, Detail: fmt.Sprintf("the limit of %d steps", a.MaxSteps)}
 	case result.Reason == executor.OverLimit:

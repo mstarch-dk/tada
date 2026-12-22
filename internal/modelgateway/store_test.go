@@ -122,19 +122,28 @@ func TestPostgresFlow(t *testing.T) {
 	exec(`UPDATE repositories SET data_level = 'standard' WHERE id = $1`)
 	exec(`UPDATE runs SET cost_limit_microeuro = 3924 WHERE id = $1`)
 	refused("budget", ask(run, step, body))
+	// The budget of the step counts next to the limits of the run, but only if it is lower.
+	exec(`UPDATE runs SET cost_limit_microeuro = 20000 WHERE id = $1`)
+	exec(`UPDATE steps SET cost_limit_microeuro = 3924 WHERE run_id = $1`)
+	refused("budget of the step", ask(run, step, body))
+	exec(`UPDATE steps SET cost_limit_microeuro = 1000000, call_limit = 1 WHERE run_id = $1`)
+	refused("steps of the step", ask(run, step, body))
+	exec(`UPDATE steps SET call_limit = 1000 WHERE run_id = $1`)
+	exec(`UPDATE runs SET cost_limit_microeuro = 3924 WHERE id = $1`)
+	refused("budget, with more for the step", ask(run, step, body))
 	exec(`UPDATE runs SET cost_limit_microeuro = 20000, step_limit = 1 WHERE id = $1`)
 	refused("steps", ask(run, step, body))
 	exec(`UPDATE runs SET step_limit = 100, status = 'stopped', ended_at = now() WHERE id = $1`)
 	refused("run that has ended", ask(run, step, body))
 
-	var calls, free, budget, steps int
+	var calls, free, budget, ofStep, steps int
 	if err := pool.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE c.status = 'refused' AND c.cost_microeuro = 0 AND c.error <> ''),
-			count(*) FILTER (WHERE c.stop_reason = 'over_budget'), count(*) FILTER (WHERE c.stop_reason = 'over_steps')
-		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget, &steps); err != nil {
+			count(*) FILTER (WHERE c.stop_reason = 'over_budget'), count(*) FILTER (WHERE c.stop_reason = 'over_step_budget'), count(*) FILTER (WHERE c.stop_reason = 'over_steps')
+		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget, &ofStep, &steps); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 7 || free != 6 || budget != 1 || steps != 1 { // an unknown step cannot have a call
-		t.Errorf("%d calls, %d of them refused, %d for the budget, %d for the steps", calls, free, budget, steps)
+	if calls != 10 || free != 9 || budget != 2 || ofStep != 1 || steps != 2 { // an unknown step cannot have a call
+		t.Errorf("%d calls, %d of them refused, %d for the budget, %d for that of the step, %d for the steps", calls, free, budget, ofStep, steps)
 	}
 
 	pool.Close()

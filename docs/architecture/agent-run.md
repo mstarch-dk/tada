@@ -14,6 +14,7 @@ sequenceDiagram
   participant R as Sandbox
   participant F as forgejo
 
+  W->>S: fix the inputs, read them for the prompt
   W->>F: make the run's branch, user and token
   W->>R: create and prepare, with run tokens
   R->>F: fetch the repository
@@ -33,7 +34,7 @@ sequenceDiagram
   end
   W->>R: ask for the result
   R-->>W: reason, patch
-  W->>S: patch, outcome
+  W->>S: artifact diff, patch, outcome
   W->>R: remove
   W->>F: take access from the run's user, block it
   W->>F: push the patch to the run's branch
@@ -81,7 +82,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **A reviewer gets less than an implementer.** Its sandbox has the version before the change as the only commit, the change as a file, and `model-gateway` as the only service. It gets no Forgejo token. Its result is a file with findings, which the worker checks and stores as the artifact `review-findings`; what it changes in the checkout is thrown away ([internal/review](../../internal/review/README.md), [ADR-0037](../adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)). Only `tada eval` runs it so far.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models reaches the sandbox: no service serves artifacts yet.
-- **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). The bug-fix flow does not use it yet.
+- **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). A run hands over the change (`diff`) and the results of its gates (`gate-results`) this way, and the prompt has the text of the inputs ([ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **The branches go with the run,** 180 days after its last use: see [below](#when-the-run-is-deleted).
 - **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.
@@ -96,6 +97,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | The sandbox is lost | The attempt ends as `sandbox_lost` and is never repeated under the same id. A new attempt is a new step in a new sandbox, from the last pushed commit |
 | The agent changes its own history | The attempt fails. Events are not read again from the start |
 | The time of the try or of the whole run is over, or the agent has shown no progress for 20 minutes | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept, also when it does not listen. A person gets the work item ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)) |
+| The step has spent the budget of its agent | `model-gateway` refuses its calls, and the attempt ends as `over_limit`. The budget of the run can have money left |
 | The agent makes more calls than its limit on steps | It stops itself. If it does not, `model-gateway` refuses its calls after a quarter more |
 | A person stops the run, its repository or everything | The database says so first, so `model-gateway` refuses the next call. The worker, or the command on the server without it, removes the sandbox and blocks the Forgejo user within 30 seconds ([runbook](../runbooks/stop-runs.md)) |
 | Nothing of a run shows a sign of life for 90 minutes | The worker ends the run, and a person gets the work item |
@@ -113,7 +115,7 @@ Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-enviro
 
 ## What steps hand to each other
 
-Built and tested. `tada eval` uses it for the reviewer; no flow does yet.
+Built and tested. The steps of a run use it for `diff` and `gate-results`, and `tada eval` for the reviewer.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%

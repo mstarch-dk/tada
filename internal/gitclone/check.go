@@ -83,6 +83,21 @@ func (c *Clone) Diff(ctx context.Context, base, head string, limit int) (diff st
 	return validUTF8(out.String()), out.left < 0, err
 }
 
+// Patch returns the difference between two commits as a program reads it: with
+// the content of binary files, so that it can be applied, and byte for byte.
+func (c *Clone) Patch(ctx context.Context, base, head string) ([]byte, error) {
+	if err := errors.Join(checkHash(base), checkHash(head)); err != nil {
+		return nil, err
+	}
+	attributes, err := c.noAttributes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	patch, err := c.RunWith(ctx, []string{attributes}, "",
+		"diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--submodule=short", base, head, "--")
+	return []byte(patch), err
+}
+
 // validUTF8 writes each byte that is not UTF-8 as <0xFF>, so that two different
 // ones do not look the same.
 func validUTF8(text string) string {

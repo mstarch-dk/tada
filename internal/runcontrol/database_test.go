@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/definition"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
@@ -371,6 +372,45 @@ func TestLimits(t *testing.T) {
 }
 
 // TestTarget: a request that names nothing must not stop everything.
+// TestBudgets: a definition can lower the limits of a run and of a step, and never
+// raise them, also when it changes while the run is active. It cannot start
+// again what somebody has stopped.
+func TestBudgets(t *testing.T) {
+	w := newWorld(t)
+	run := w.queue("acme/a", "live")
+	require.Equal(t, []uuid.UUID{run}, w.admit())
+	limits := func() string {
+		return w.text("SELECT cost_limit_microeuro || ' ' || extract(epoch FROM deadline - admitted_at)::int FROM runs WHERE id = $1", run)
+	}
+	require.Equal(t, "2000000 14400", limits())
+	for _, test := range []struct {
+		cost    float64
+		minutes int
+		want    string
+	}{{100, 1440, "2000000 14400"}, {1.5, 1440, "1500000 14400"}, {100, 30, "1500000 1800"}, {2, 240, "1500000 1800"}} {
+		require.NoError(t, LimitRun(t.Context(), w.pool, run, definition.PipelineBudget{CostEUR: test.cost, Minutes: test.minutes}))
+		require.Equal(t, test.want, limits())
+	}
+
+	step := uuid.New()
+	w.exec("INSERT INTO steps (id, run_id, name) VALUES ($1, $2, 'implement')", step, run)
+	of := func() string {
+		return w.text("SELECT cost_limit_microeuro || ' ' || call_limit FROM steps WHERE id = $1", step)
+	}
+	require.Empty(t, of())
+	for _, budget := range []definition.Budget{{CostEUR: 0.5, ModelCalls: 10}, {CostEUR: 100, ModelCalls: 1000}} {
+		require.NoError(t, LimitStep(t.Context(), w.pool, step, budget))
+		require.Equal(t, "500000 10", of())
+	}
+
+	_, err := Stop(t.Context(), w.pool, Target{Run: run}, tester, "test")
+	require.NoError(t, err)
+	before := w.text("SELECT r::text || s::text FROM runs r JOIN steps s ON s.run_id = r.id WHERE r.id = $1", run)
+	require.NoError(t, LimitRun(t.Context(), w.pool, run, definition.PipelineBudget{CostEUR: 0.1, Minutes: 1}))
+	require.NoError(t, LimitStep(t.Context(), w.pool, step, definition.Budget{CostEUR: 0.1, ModelCalls: 1}))
+	require.Equal(t, before, w.text("SELECT r::text || s::text FROM runs r JOIN steps s ON s.run_id = r.id WHERE r.id = $1", run))
+}
+
 func TestTarget(t *testing.T) {
 	w := newWorld(t)
 	a := API{w.pool}
