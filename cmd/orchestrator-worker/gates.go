@@ -38,7 +38,7 @@ func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, 
 	}
 	var bad []string
 	for _, result := range report.Results {
-		if result.Outcome != gates.Passed {
+		if !result.Outcome.Good() {
 			bad = append(bad, fmt.Sprintf("%s: %s", result.Gate, result.Summary))
 		}
 	}

@@ -95,7 +95,7 @@ type GateResults struct {
 // GateResult is the decision of one gate.
 type GateResult struct {
 	Gate       string   `json:"gate"`
-	Outcome    string   `json:"outcome"` // passed, failed or error
+	Outcome    string   `json:"outcome"` // passed, failed, quarantined or error
 	Summary    string   `json:"summary"`
 	NotChecked []string `json:"not_checked"`
 }

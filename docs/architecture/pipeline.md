@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -105,6 +105,7 @@ flowchart LR
   whole{"build, lint,<br/>tests"}
   before{"reproduction<br/>old code, new tests"}
   existing{"existing_tests<br/>new code, old tests"}
+  list["Quarantine list,<br/>kept by a person"]
   approve["Person approves"]
   again["Next try,<br/>three in all"]
   person["Person takes over"]
@@ -113,6 +114,8 @@ flowchart LR
   files -->|"passed"| secrets
   secrets -->|"passed"| whole
   main -->|"known failures"| whole
+  list -->|"unstable tests"| whole
+  list -->|"unstable tests"| existing
   whole -->|"passed"| before
   whole -->|"passed"| existing
   before -->|"passed"| approve
@@ -129,13 +132,49 @@ flowchart LR
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class approve,person person
+  class approve,person,list person
   class files,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
 ```
 
-Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check. Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check.
+
+A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason.
+
+Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).
+
+## How the workflows run a pipeline
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Pipeline
+  participant A as AgentStep
+  participant W as Activities
+  participant I as integrations
+
+  P->>W: Definition, once for the run
+  P->>W: Start, Baseline
+  loop loop_until, a round for each try
+    P->>A: step agent (references)
+    A->>W: Implement, again if the sandbox is lost
+    A->>W: Commit
+    A-->>P: commit, or a refused file
+    P->>W: step gate: Judge
+    W-->>P: verdict
+    Note over P: after 5 rounds,<br/>continues as new
+  end
+  P->>W: step human_approval: Deliver
+  opt staging has moved
+    P->>W: Baseline, Judge, Deliver
+  end
+  P->>W: step promote: End of the run
+  Note over I: waits for the approval,<br/>then opens the pull request
+```
+
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 ## Work item states
 
@@ -193,4 +232,4 @@ flowchart LR
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
 
-Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md). How code moves between the repositories is in [promotion.md](promotion.md).
+Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

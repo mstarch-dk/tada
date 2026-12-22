@@ -3,4 +3,5 @@ kind: gate
 name: review
 description: A gate for the unit tests.
 check: review
+pass: result.blocking == 0
 inputs: {review-findings: required}

@@ -1,6 +1,6 @@
 # internal/gates
 
-Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
+Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
 
 The [bug-fix flow](../bugfix/README.md) uses it.
 
@@ -21,6 +21,8 @@ case gates.ToPerson: // needs_person
 }
 ```
 
+- **Without a `Plan`, the seven gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
+- **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
 - **Both calls can be repeated** after a crash. The gates then begin again in new sandboxes, and the first report that is stored counts. Both end their step.
 - **`ErrMainBroken` goes to a person:** `main` does not build, fails a linter or has no test that passes. `ErrNoBaseline` means that `Baseline` was not called for this commit and this snapshot.
@@ -49,7 +51,7 @@ Not caught, but in the diff that a person reads:
 
 - Code of the product that notices a test run and lies.
 - Settings in files with other contents, such as `pyproject.toml`, `package.json` or a `Makefile`. The approver gets their names.
-- A lie about a failed test in a repository with known failures, because the exit code then says nothing. The approver is told.
+- A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
@@ -59,15 +61,26 @@ Not caught, but in the diff that a person reads:
 | What | Where |
 | --- | --- |
 | One row per gate: outcome, summary, tree hash, what was not checked | `gate_results` |
-| The report: every command with its exit code, time, end of the output and the outcome of each test | One object per step, type `gate_report`. All rows of the step refer to it |
+| The report: for each gate the rule and the typed result that it judged; every command with its exit code, time, end of the output and the outcome of each test | One object per step, type `gate_report`. All rows of the step refer to it |
 | The tests of `main` | One object per environment and tree, type `test_baseline` |
 
-- **Gates that did not run have no row.** A tree has passed only if each gate in `gates.All` has a row with `passed` for it.
+- **Gates that did not run have no row.** A tree has passed only if each gate of the plan has a row with `passed` or `quarantined` for it.
 - The scan for secrets stores the place and never the secret. Known forms of secrets are removed from outputs.
 - `gate_results` also allows the outcome `error`. Nothing writes it: without a result there is no row.
 
+## Add a gate
+
+1. **Its result:** a struct in [rule/results.go](rule/results.go) with JSON names, and a line in `Results`. Give facts and not a verdict, such as `covered` and `changed` and not `enough`. Leave out the output of commands.
+2. **Its check:** a method of `job` that ends with `j.judge(...)`, and a line in `checks` in [plan.go](plan.go) with the checks that must have passed before. `j.of(Tests)` has the result of an earlier one, and `j.in` starts a sandbox. Always say what was not checked.
+3. **Its definition:** a file in [definitions/gates](../../definitions/gates) with the rule in `pass`, and its place in the pipeline.
+
+[CEL](https://cel.dev) has `size(x)`, `x.all(e, …)`, `x.exists(e, …)`, `x.filter(e, …)`, `&&`, `||` and `!`. A mistake in a rule is found by `make test`.
+
+`internal/promotion` still asks for the gates in `gates.All`, which are those of phase 1. A new gate that must have passed before an approval has to be added there.
+
 ## The lists
 
+- Unstable tests: [definitions/quarantine](../../definitions/quarantine/README.md), a file for each repository that has some. Only a person changes it.
 - Protected paths: [definitions/protected-paths](../../definitions/protected-paths/common.txt).
 - Refused types: [definitions/refused-files](../../definitions/refused-files/common.yaml), with a file for each repository that needs more. `lines` are regular expressions for added and removed lines outside the tests. Keep them few: each hit ends a run.
 - `steering` in [files.go](files.go): files that can change what the gates run, but that supported work changes too. They are named to the approver.

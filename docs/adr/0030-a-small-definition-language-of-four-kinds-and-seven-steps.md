@@ -50,7 +50,7 @@ In version 1 every role is a starter role, and every input can carry text of an 
 | Left out | Until |
 | --- | --- |
 | `parallel`, `fan_out`, `sub_pipeline`, own step kinds | A real pipeline needs one (plan v3) |
-| The rule by which a gate passes, as CEL | TASK-21.7 [Gates as definitions]. Until then a gate names a check in the code |
+| The rule by which a gate passes, as CEL | TASK-21.7 [Gates as definitions]. Until then a gate names a check in the code. *Note 2026-12-22: built, see [ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)* |
 | Thresholds, quarantine lists and risk tiers | TASK-21.7 and 21.13 [Risk tiers] |
 | A field to post questions on an issue | Somebody needs it. It must then have a release by a person (rule 3) |
 | Other executors, roles and task types | They exist, or [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md) allows them |

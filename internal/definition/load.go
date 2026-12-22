@@ -33,6 +33,7 @@ const (
 	RuleSchema       Rule = "schema"       // the JSON Schema of its kind
 	RuleName         Rule = "name"         // names of files and steps
 	RuleReference    Rule = "reference"    // what it names exists
+	RulePass         Rule = "pass"         // the rule of a gate fits the result of its check
 	RuleRole         Rule = "role"         // the rights that a role may have
 	RuleFlow         Rule = "flow"         // the order of the steps makes sense
 	RuleIndependence Rule = "independence" // models of different families
