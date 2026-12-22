@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T17:11:23Z'
-updated_date: '2026-12-22T18:17:54Z'
+updated_date: '2026-12-22T18:40:32Z'
 field_updated_at:
-  content: '2026-12-22T18:17:54.733Z'
+  content: '2026-12-22T18:40:32.820Z'
 labels: []
 dependencies: []
 references:
@@ -18,6 +18,8 @@ ordinal: 71000
 workflow_history:
   - at: '2026-12-22T17:11:23Z'
     status: In Progress
+  - at: '2026-12-22T18:40:32Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -28,12 +30,12 @@ make pilot-test is one linear script that stops at the first failure and removes
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After a failed step, a full run goes on with the steps that do not need it, lists every failed and skipped step at the end, and fails
-- [ ] #2 A full run checks everything that it checked before
-- [ ] #3 One command runs chosen steps again on the servers that the last run left, also after a step failed in its middle
-- [ ] #4 A partial run says that it is partial, and make check cannot count it as a passed pilot-test
-- [ ] #5 The time to find and confirm a repair in a late step is measured before and after
-- [ ] #6 deploy/pilot/README.md explains how to run a step again and which steps depend on which
+- [x] #1 After a failed step, a full run goes on with the steps that do not need it, lists every failed and skipped step at the end, and fails
+- [x] #2 A full run checks everything that it checked before
+- [x] #3 One command runs chosen steps again on the servers that the last run left, also after a step failed in its middle
+- [x] #4 A partial run says that it is partial, and make check cannot count it as a passed pilot-test
+- [x] #5 The time to find and confirm a repair in a late step is measured before and after
+- [x] #6 deploy/pilot/README.md explains how to run a step again and which steps depend on which
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,4 +58,6 @@ Measured, two mistakes seeded in one full run: the missing program name in prote
 Repeating every step found what depends on more than the order: tokens without the right to delete, a repository of backup that protected reports, and an audit mark newer than the backup. It also found an old race: the timers of tada-protection and tada-github write the same temporary file as the check by hand; the rehearsal pauses them now.
 
 The first make check found an old mistake after 101 s: pilot forgejo-tokens names tokens by the second, and gives tada-run-admin two. On a fast machine both get the same name. The name has nanoseconds now. STEP=tokens confirmed it on the servers that were left.
+
+make check on 707711e passed: the full rehearsal took 1314 s, without a check less than before. The two full runs before this change took 1792 and 1826 s; the step github took 46 s instead of 301 s, and the machine was less busy.
 <!-- SECTION:NOTES:END -->
