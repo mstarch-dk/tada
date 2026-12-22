@@ -382,6 +382,6 @@
   <text x="755.8" y="1320">HTTP</text>
   <path class="line git" d="M807.8 1315h30" marker-end="url(#a-git)"/>
   <text x="845.8" y="1320">git</text>
-  <text class="sub" x="30" y="1350">Solid means built and tested, not that it has worked on a real repository: that has not happened yet. On the pilot servers, integrations is still missing; a timer compares the rules for protected paths with the list every 15 minutes.</text>
+  <text class="sub" x="30" y="1350">Solid means built and tested, not that it has worked on a real repository: that has not happened yet. On the pilot, integrations is not deployed yet; a timer compares the rules for protected paths with the list every 15 minutes.</text>
   <text class="sub" x="30" y="1370">What remains possible in spite of these guards is in the threat model.</text>
 </svg>

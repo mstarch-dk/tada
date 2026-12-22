@@ -35,6 +35,7 @@ deploy/pilot/pilot secrets
 | --- | --- |
 | 2026-12-21 | `minio/api`: `api` reads what an approver sees of a change |
 | 2026-12-22 | `protection/github_token` and `protection/forgejo_token`, for the check of the protected paths: [change-pilot-secrets.md](change-pilot-secrets.md#the-tokens-of-the-check). `deploy` does not stop without them; the check fails and `ProtectionUnknown` fires. `pilot forgejo-tokens` makes the second one, and new tokens for the other two |
+| 2026-12-22 | `github_app/private.pem`, and in `pilot.env` the settings `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION`, for `integrations`: [below](#integrations-for-the-first-time). `deploy` stops without them, before it changes a server |
 
 ## 1. Open the sandbox server
 
@@ -144,6 +145,43 @@ deploy/pilot/pilot ssh platform 'set -e; test -d /var/lib/tada/minio-before; tes
 The same fork of MinIO under its new name (TASK-22 [Object store image]). Settings, users and the volume stay; no secret is new.
 
 **Tried on 2026-12-22,** on the servers of `make pilot-test` with the commands above, forward, back and forward again. 604 copied events, users, rights, object lock and an artifact were the same each time, and after the way back `audit-copier` copied 600 newer events again. Copying the volume stopped the services for 7 s, the start with the new image took 14 to 27 s, and with the old one 25 to 37 s. **Done on the real servers the same day:** `deploy` took 53 s, the copied events were the same before and after, and there was no delete marker.
+
+## `integrations` for the first time
+
+`integrations` opens pull requests on GitHub (TASK-12.20 [Integrations on the pilot]). It brings a service, a rule of the firewall and a timer. **The order matters:** `deploy` before `setup`, because `setup` starts what is in the new `compose.yaml`, and the old images do not have the program. The same `setup` installs the timer of the protected paths (TASK-12.16 [Protected paths]), so one round is enough for both.
+
+1. Put `GITHUB_APP_ID` and `GITHUB_APP_INSTALLATION` in `pilot.env`, and [the key](github-app.md#5-give-it-to-tada) in `secrets.sops.yaml`. For the check of the protected paths, add [its token for GitHub](change-pilot-secrets.md#the-tokens-of-the-check).
+2. Do [Before](#before) and [open the sandbox server](#1-open-the-sandbox-server).
+3. Make the token of the check for Forgejo. This also brings the settings and all secrets to the server; the version that runs now ignores the new ones:
+
+```bash
+deploy/pilot/pilot forgejo-tokens
+```
+
+4. The new version. Until the next step, the firewall holds `integrations` back:
+
+```bash
+deploy/pilot/pilot deploy
+```
+
+5. The rule of the firewall, and the timers:
+
+```bash
+deploy/pilot/pilot setup
+```
+
+6. Do [Close, and check](#5-close-and-check), with the proof.
+7. The first must say `GitHub answers and takes the credential`. The second shows the result of both checks:
+
+```bash
+deploy/pilot/pilot ssh platform docker exec tada-integrations-1 integrations check
+```
+
+```bash
+deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; journalctl --unit tada-github --unit tada-protection --since -5min --no-pager; cat /var/lib/prometheus/node-exporter/tada-github.prom'
+```
+
+**The way back.** `images.env.old` does not help here, because the old images have no `integrations`, and `compose.yaml` wants it. Check out the commit that ran before, and run `pilot deploy`; it removes the container of `integrations`. The key can stay in the file. To stop only the way to GitHub, suspend the app: [github-app.md](github-app.md#if-the-key-was-stolen).
 
 ## When something is wrong
 

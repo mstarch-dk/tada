@@ -44,7 +44,7 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"] # over TCP: the init phase has only the socket
-    networks: [api-postgres, worker-postgres, gateway-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
+    networks: [api-postgres, worker-postgres, gateway-postgres, integrations-postgres, temporal-postgres, schema-postgres, forgejo-postgres, dex-postgres, migrations-postgres, audit-postgres]
 
   # Creates roles and databases, and sets the passwords again, so that a changed
   # one only needs start.sh. It uses the socket, where the administrator of
@@ -178,7 +178,7 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
-    networks: [forgejo-postgres, worker-forgejo, protection-forgejo, in-forgejo]
+    networks: [forgejo-postgres, worker-forgejo, integrations-forgejo, protection-forgejo, in-forgejo]
 
   # Object storage on this server: the names of the buckets are constants in the
   # code, and at Hetzner a name is unique among all customers. Part of the backup.
@@ -304,6 +304,30 @@ services:
       - /run/tada/secrets/worker-ssh:/run/ssh:ro
     networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, out-worker]
 
+  # The only service that can write to GitHub (ADR-0025). Nothing connects to it,
+  # and firewall.nft lets it reach GitHub only. The timer tada-github looks
+  # whether GitHub takes its key. GITHUB_*_URL in pilot.env is for the rehearsal.
+  integrations:
+    <<: *service
+    image: ${WORKER_IMAGE:?deploy sets it} # it needs git
+    command: [integrations]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777"] # a clone of each repository
+    depends_on:
+      migrations: {condition: service_completed_successfully}
+      forgejo: {condition: service_healthy}
+    env_file: [{path: /run/tada/env/integrations.env, format: raw}]
+    environment:
+      FORGEJO_URL: http://forgejo:3000
+      GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+      GITHUB_GIT_URL: ${GITHUB_GIT_URL:-https://github.com}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:?set it in pilot.env}
+      GITHUB_APP_INSTALLATION: ${GITHUB_APP_INSTALLATION:?set it in pilot.env}
+      GITHUB_APP_KEY: /run/github-app/private.pem
+      CLONES: /tmp/clones
+    volumes: ["/run/tada/secrets/github-app:/run/github-app:ro"] # the directory: a new key needs no restart
+    networks: [integrations-postgres, integrations-forgejo, out-github]
+
   # Copies the audit log to a bucket with object lock. The timer tada-audit
   # looks from outside whether it does.
   audit-copier:
@@ -413,6 +437,8 @@ networks:
   worker-temporal: *internal
   worker-minio: *internal
   worker-forgejo: *internal
+  integrations-postgres: *internal
+  integrations-forgejo: *internal
   protection-forgejo: *internal
   gateway-postgres: *internal
   audit-postgres: *internal
@@ -439,6 +465,7 @@ networks:
   out-dex: {driver_opts: {com.docker.network.bridge.name: t-out-dex}}
   out-alerts: {driver_opts: {com.docker.network.bridge.name: t-out-alerts}}
   out-worker: {driver_opts: {com.docker.network.bridge.name: t-out-worker}}
+  out-github: {driver_opts: {com.docker.network.bridge.name: t-out-github}}
   out-protect: {driver_opts: {com.docker.network.bridge.name: t-out-protect}}
   monitor: {driver_opts: {com.docker.network.bridge.name: t-monitor}}
 
