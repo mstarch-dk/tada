@@ -27,6 +27,7 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/agentrunner"
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/executor"
 	"tada/internal/gen/db"
@@ -66,6 +67,8 @@ type Activities struct {
 	Runner *agentrun.Runner
 	Images Snapshots
 	Gates  Gates
+	// Definitions are those that the workflow Pipeline runs.
+	Definitions *definition.Set
 }
 
 // Snapshots finds the environments of repositories. environment.Images and
@@ -397,7 +400,7 @@ func conflict(files []string) error {
 // Implement lets the agent work. There is one sandbox for each step, also when
 // this worker dies and another one goes on.
 func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agentrun.Outcome, err error) {
-	err = a.step(ctx, stepImplement, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+	err = a.step(ctx, cmp.Or(in.Name, stepImplement), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
 		settings, err := parseSettings(run.Settings)
 		if err != nil {
 			return err
@@ -484,7 +487,7 @@ func (a *Activities) contextFiles(ctx context.Context, repository, product strin
 
 // feedback is what the last try did wrong, or nothing at the first one.
 func (a *Activities) feedback(ctx context.Context, in StepInput) (string, error) {
-	if in.From != stepGates && in.From != stepCommit {
+	if in.From == "" {
 		return "", nil
 	}
 	step, err := a.find(ctx, in.Run, in.From, in.Source)
@@ -592,7 +595,7 @@ func write(ctx context.Context, c *gitclone.Clone, in StepInput, patch []byte) (
 
 // patch reads what the agent has left, and compares it with the hash in its name.
 func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
-	step, err := a.find(ctx, in.Run, stepImplement, in.Source)
+	step, err := a.find(ctx, in.Run, in.From, in.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -618,7 +621,7 @@ func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
 
 // Judge runs the gates.
 func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, err error) {
-	err = a.step(ctx, stepGates, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
+	err = a.step(ctx, cmp.Or(in.Name, stepGates), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
 		change, remove, err := a.change(ctx, step, run, in)
 		if err != nil {
 			return err
@@ -636,7 +639,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // Deliver puts the change in staging, if staging then has the tree that passed.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
-		explanation, err := a.explanation(ctx, in.Run)
+		explanation, err := a.explanation(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
 		if err != nil {
 			return err
 		}
@@ -675,16 +678,16 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 	return delivery, err
 }
 
-// explanation is the last message of the agent, or nothing. The prompt asks for
+// explanation is the last message of the agent of a step, or nothing. The prompt asks for
 // what the change does, with an example of before and after.
-func (a *Activities) explanation(ctx context.Context, run uuid.UUID) (string, error) {
+func (a *Activities) explanation(ctx context.Context, run uuid.UUID, agent string) (string, error) {
 	q := db.New(a.Pool)
 	steps, err := q.ListSteps(ctx, pgUUID(run))
 	if err != nil {
 		return "", err
 	}
 	for _, step := range slices.Backward(steps) {
-		if step.Name != stepImplement || step.Status != "succeeded" {
+		if step.Name != agent || step.Status != "succeeded" {
 			continue
 		}
 		text, err := q.GetLastAnswer(ctx, step.ID)

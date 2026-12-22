@@ -41,7 +41,10 @@ type Plan struct {
 type StepInput struct {
 	Run     uuid.UUID
 	Attempt int
-	Plan    Plan
+	// Name of the step of an agent or of gates, from the definition. Empty in the
+	// workflow BugFix, whose steps have fixed names.
+	Name string `json:",omitempty"`
+	Plan Plan
 	// Head is the end of the branch of the run.
 	Head Point
 	// Onto is the newer staging on which the change is judged, or empty.
@@ -51,6 +54,8 @@ type StepInput struct {
 	// From is the step with the input of this one, and Source its attempt.
 	From   string
 	Source int
+	// Agent is the step whose agent made the change, for its explanation.
+	Agent string `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.
@@ -89,11 +94,17 @@ func activities(ctx workflow.Context, limit time.Duration, attempts int32) workf
 	})
 }
 
-// BugFix leads a run from its start to staging, or to a person. A change to
-// it must still replay the recorded histories in testdata.
+// BugFix is the fixed flow of phase 1. It is only here for runs that began with
+// it: new ones use Pipeline. Do not change it, or their histories, such as those
+// in testdata, no longer replay.
 func BugFix(ctx workflow.Context, run uuid.UUID) error {
+	return end(ctx, run, flow(ctx, run))
+}
+
+// end ends the run. err is why a person has to take over, or nil.
+func end(ctx workflow.Context, run uuid.UUID, err error) error {
 	ending := Ending{Run: run, Status: "succeeded"}
-	if err := flow(ctx, run); err != nil {
+	if err != nil {
 		ending.Status, ending.Reason = "failed", reason(err)
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
@@ -109,6 +120,10 @@ func reason(err error) string {
 	var known *temporal.ApplicationError
 	if errors.As(err, &known) && known.Type() == needsPerson {
 		return known.Message()
+	}
+	var child *temporal.ChildWorkflowExecutionError
+	if errors.As(err, &child) && child.Unwrap() != nil {
+		err = child.Unwrap() // without the names and ids of the workflow
 	}
 	return "tada could not go on: " + err.Error()
 }

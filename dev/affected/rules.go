@@ -196,7 +196,7 @@ var checks = []check{
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		paths: []string{
-			"internal/bugfix/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
+			"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
 			"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
 		},
 	},
@@ -254,7 +254,7 @@ var quick = []string{
 	"docs/", "backlog/", "plans/", "web/", "*.md",
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
-	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/pipelines/", "definitions/prompts/", "internal/definition/",
+	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/prompts/", "internal/definition/",
 	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
 	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
