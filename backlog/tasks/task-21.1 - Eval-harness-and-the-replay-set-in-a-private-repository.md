@@ -4,10 +4,10 @@ title: Eval harness and the replay set in a private repository
 status: In Progress
 assignee: []
 created_date: '2026-12-22T07:39:01Z'
-updated_date: '2026-12-22T10:22:06Z'
+updated_date: '2026-12-22T12:19:24Z'
 field_updated_at:
   status: '2026-12-22T09:05:06.823Z'
-  content: '2026-12-22T10:22:06.289Z'
+  content: '2026-12-22T12:19:24.569Z'
 labels:
   - phase-2
   - eval
@@ -66,3 +66,9 @@ The ADR has the number 0031 and not 0030, because the branch of 21.3 [Definition
 
 All six criteria have evidence. The 17 cases are in the private repository mstarch-dk/tada-evals, whose name and owner the user approved on 2026-12-22. tada eval check proves all 17: each patch applies, the guard checks give the known verdict, and for the 5 wrong ones they pass on a correct version. eval_cases.verdict is the known verdict; the majority of the k repeats is in eval_runs.report. Not checked, because it needs the owner's login in the browser: that tada's GitHub App has no access to tada-evals. If migration 00015 reaches a database before 00014 of TASK-18 [Delete run branches], goose refuses the missing 00014 there.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada eval run measures how many patches with known faults a reviewer or the gates of phase 1 stop: k repeats, majority, exact 95 % intervals and the targets of criterion 1. tada eval check proves the verdicts with hidden tests. The cases are in the private repository mstarch-dk/tada-evals (ADR-0031), and the public suite evals/stockroom tests the harness. Verified with make check on 6edd726: dev-e2e, promotion-test, gates-test, environment-test and migrations-test. Not tried: a review by a real model (21.2 [Simpler competitor]). Not checked: that tada's GitHub App has no access to tada-evals.
+<!-- SECTION:FINAL_SUMMARY:END -->
