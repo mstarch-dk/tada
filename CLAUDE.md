@@ -30,7 +30,7 @@ make check
 - When a dependency changed (an image, a Go module or a tool), [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
 - Start a suite with its make target, also for a single test (`make promotion-test RUN=TestStops`), so that [its time is recorded](dev/README.md#time-of-the-checks).
 - `make check` can end with a REMINDER: of merges that skipped a required suite which has not passed since, and of the full run, with the merges that skipped recommended suites since the last one. Pass it on to the user in your last message. Never start `make e2e-full` yourself: the user decides when.
-- Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Do not ask other sessions whether the stack is free.
+- Worktrees share one compose stack and one kind cluster. The make targets wait for each other, up to 30 minutes. Of the suites on throwaway containers, two run at the same time on this machine and the others wait, up to 60 minutes, so starting more of them at once saves no time. Do not ask other sessions whether the stack is free.
 - Say in the pull request description which checks ran, which recommended ones you skipped and why, the results and the commit.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
 

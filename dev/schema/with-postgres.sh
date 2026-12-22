@@ -7,6 +7,8 @@
 # rights of a service, so what works there works in production. $SET_UP_ROLES
 # runs roles.sh again.
 set -euo pipefail
+# Takes one of the places for test suites on this machine; a script inside another one shares its place.
+[[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 source dev/schema/database-urls.sh
 

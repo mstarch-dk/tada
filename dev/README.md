@@ -20,7 +20,7 @@ Local development environment (plan v3 section 15):
 - `schema/`: writes the diagram of the database for `make generate`, and tests the migrations and the rights of the roles for `make migrations-test`, both on a throwaway Postgres. `database-urls.sh` has the local address for each role.
 - `staging/`: starts two throwaway Forgejos and a Postgres for `make staging-test`, `make side-by-side-test` and `make credentials-test`, from the same compose file and seed as the local stack, which is not touched.
 - `sidebyside/`: the prototype of TASK-30.1 behind `make side-by-side-test`: independent changes open at the same time, and five merges in a row; see [sidebyside/README.md](sidebyside/README.md).
-- `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
+- `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster, and lets only two suites on throwaway containers run at the same time; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `bind-tools.sh`: puts the pinned tools, such as `kubectl` and `helm`, on the `PATH` of one shell; run it with `source dev/bind-tools.sh`.
 - `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, and the keys for tools, in `.mcp-keys/`. Git ignores both.
 - `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
@@ -36,7 +36,7 @@ Local development environment (plan v3 section 15):
 Every check that `make` starts leaves one line of JSON in `tada-check-times/runs.jsonl` in the git directory, which all worktrees share and git never commits. A check inside `make check` has a line of its own, with the `id` of the `make check` as its `parent`. `make check-times` adds them up by Backlog task, by check and by test; `TASK=21.7` or `SINCE=2026-12-20` shows a part.
 
 - **Task:** from the name of the branch, such as `claude/task-21-7-gates`. A branch without a task counts under its own name. `TADA_TASK=TASK-21.7` in the environment overrides it.
-- **Waiting, tests, rest:** `wait_seconds` is the time until another worktree released the stack, and `test_seconds` the time in which Go tests ran. The rest is starting containers, building images and compiling.
+- **Waiting, tests, rest:** `wait_seconds` is the time until another worktree released the stack, or a place for a test suite was free, and `test_seconds` the time in which Go tests ran. The rest is starting containers, building images and compiling.
 - **Tests:** only a suite that runs `go test -v` names each test. The others give the time of each package.
 - **Not recorded:** `go test` without `make`, a check that was killed with SIGKILL, and everything in CI.
 - **`"source": "transcript"`:** runs from before 2026-12-22, imported once from the transcripts of Claude sessions. They have no split and no commit, their time includes waiting for a stack, the quick checks inside `make check` are missing, and many runs by hand are too. A run by hand can include waiting for a permission.

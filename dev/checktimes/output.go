@@ -37,8 +37,8 @@ var (
 	// Only packages of tada: the gates also run the tests of a fixture.
 	packageLine = regexp.MustCompile(`^(ok  |FAIL)\t(tada(?:/\S*)?)\t(?:([\d.]+)s|(\(cached\)))`)
 	testLine    = regexp.MustCompile(`^((?:    )*)--- (PASS|FAIL): (\S+) \(([\d.]+)s\)$`)
-	stepLine    = regexp.MustCompile(`^== (.+) \((\d+) s\)$`)              // step in deploy/pilot/test/run.sh
-	waitLine    = regexp.MustCompile(`^Waited (\d+) s for the \S+ stack$`) // dev/lock.sh
+	stepLine    = regexp.MustCompile(`^== (.+) \((\d+) s\)$`)                                           // step in deploy/pilot/test/run.sh
+	waitLine    = regexp.MustCompile(`^Waited (\d+) s for (?:the \S+ stack|a place for a test suite)$`) // dev/lock.sh
 )
 
 type interval struct{ from, to time.Time }

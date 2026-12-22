@@ -264,6 +264,8 @@ In both stacks, `orchestrator-worker` looks every 2 seconds for what runs left b
 
 **Worktrees share one compose stack and one cluster.** A target that starts, changes or stops one of them waits while another worktree does the same, and says which one; after 30 minutes it gives up. The lock is in [dev/lock.sh](../dev/lock.sh). It ends with the command, so it does not protect a stack that you use by hand, and checkouts from before 2026-12-20 do not know it. The two suites have a lock each, so one worktree can use compose while another uses kind.
 
+**Only two suites on throwaway containers run at the same time on this machine,** over all worktrees, because each starts databases and compiles tests of its own. This covers the targets that use `dev/*/with-*.sh`, and `make baseline-test`, `make mirror-test` and `make sandbox-test`. A third one waits for a free place, says who has the places, and gives up after 60 minutes. `TADA_SUITES=1` or another number in the environment changes the limit for that command. Checkouts from before 2026-12-22 do not know it.
+
 Measured on the reference machine, 2026-12-18. The hello path itself takes about 0.5 s on both tiers.
 
 | | Compose | kind |
