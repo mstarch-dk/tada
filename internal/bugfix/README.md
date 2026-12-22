@@ -25,7 +25,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 - **Only an operator starts a run.** The text that this person sends is stored in the work item and is the only text that the agent gets. Nothing reads the issue again, so a later edit has no effect.
 - **The text is data.** [prompt.go](prompt.go) puts it between two marks with a hash that the text cannot know, names its source, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
-- **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make bugfix-test RUN=TestKill` kills the worker during and after each of them.
+- **Every activity can be repeated.** The id of a step follows from the run, the name and the attempt, so a repeated call finds the same step, sandbox, commit and delivery. `make kill-test` kills the worker during and after each of them; [run it by hand](../../dev/bugfix/README.md#kill-test) after a change of this.
 - **The stop is checked in each activity,** every 5 seconds. After a [stop](../../docs/runbooks/stop-runs.md) no step begins, and one that works is cancelled.
 - **Limits come from the table `run_controls`,** and a run keeps those that it was started with ([ADR-0026](../../docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). At a limit the patch of the agent is kept, and a person gets the work item with the reason.
 - **Git data comes only from tada's own clone** ([gitclone](../gitclone/gitclone.go)): without hooks, submodules and LFS. The branch of a run is written by tada and never by the agent.
@@ -54,6 +54,7 @@ Temporal repeats a workflow from its history, so a change of the order can break
 
 ```bash
 go test ./internal/bugfix                  # the order with fake activities, and the replay
-make bugfix-test                           # about 20 minutes: real worker, sandboxes and Forgejo on a throwaway stack
+make bugfix-test                           # about 10 minutes: real worker, sandboxes and Forgejo on a throwaway stack
+make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
 ```

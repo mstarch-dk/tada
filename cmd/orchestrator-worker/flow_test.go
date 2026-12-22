@@ -1,7 +1,8 @@
 //go:build bugfix
 
 // Leads runs from a work item to staging with the real worker, in real
-// sandboxes, on a throwaway stack: make bugfix-test.
+// sandboxes, on a throwaway stack: make bugfix-test, and make kill-test for
+// TestKill.
 package main
 
 import (
@@ -458,7 +459,8 @@ func TestStart(t *testing.T) {
 }
 
 // TestKill kills the worker in each step, and after each step, before Temporal
-// knows that it is done.
+// knows that it is done. It takes about 12 minutes and is run by hand: make
+// kill-test. dev/bugfix/README.md says when.
 func TestKill(t *testing.T) {
 	w := newWorld(t)
 	var tree string

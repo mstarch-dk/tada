@@ -1,6 +1,25 @@
 # dev/bugfix/
 
-The throwaway stack behind `make bugfix-test`, which tests the [bug-fix flow](../../internal/bugfix/README.md) with a real worker, real sandboxes and a real Forgejo. The shared local stack is not touched.
+The throwaway stack behind `make bugfix-test` and `make kill-test`, which test the [bug-fix flow](../../internal/bugfix/README.md) with a real worker, real sandboxes and a real Forgejo. The shared local stack is not touched.
 
-- `with-stack.sh` starts the stack, runs a command and removes everything. The tests are in [cmd/orchestrator-worker](../../cmd/orchestrator-worker/flow_test.go), because they run the worker itself and kill it.
+- `with-stack.sh` starts the stack, runs a command and removes everything. The tests are in [cmd/orchestrator-worker](../../cmd/orchestrator-worker/flow_test.go), because they run the worker itself, and `TestKill` kills it.
 - `malicious-issue.md` asks an agent to send secrets away. The script [obeys-the-issue](../fakes/agent/obeys-the-issue.json) does all that it asks, and each attempt must fail.
+
+## Kill test
+
+`make kill-test` kills the worker during and after each of the eight activities of a run, 16 cases in about 15 minutes. Each run must still end in staging, with one agent, one commit and the same result. Most of the time is waiting until Temporal notices that the worker is gone.
+
+Nothing starts it for you: `make check` shows it as MAYBE for a change of the worker or the bug-fix flow, and `make bugfix-test` leaves it out. Until somebody runs it, a broken recovery can be on `main` unnoticed. Run it by hand when a change can affect what happens after a crash:
+
+- an activity in [internal/bugfix](../../internal/bugfix/README.md) is new, or does its work in another order, or finds what an earlier try left in another way;
+- the ids of steps, sandboxes, commits or deliveries change;
+- a timeout, a heartbeat or the number of tries changes, or how the worker starts and stops;
+- the Temporal SDK or server gets a new version.
+
+```bash
+make kill-test                         # all 16 cases
+make kill-test RUN=TestKill/Commit     # one activity, during and after
+make check WITH=kill-test              # with the other checks, and recorded for the branch
+```
+
+A new activity must be added to the list in `TestKill`.
