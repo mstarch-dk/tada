@@ -69,6 +69,7 @@ GitHub Actions runs [.github/workflows/ci.yml](.github/workflows/ci.yml) on ever
 make check                  # the quick checks, then the slow ones that your branch requires
 make check-plan             # only show which slow ones are required or recommended, and why
 make check WITH=dev-e2e     # run a recommended one too; WITH=all runs all of them
+make check-times            # how long the checks took, by Backlog task, check and test
 ```
 
 The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chain-due` and `secrets`, and `diagrams-check` when a document with a diagram changed. The rules for the slow ones are in [dev/affected/rules.go](dev/affected/rules.go). A change of the code that a slow check tests makes it required. A change of a shared file, such as `go.mod`, `deploy/Dockerfile`, `images/` or a variable of the `Makefile`, only recommends it, and you decide from the meaning and risk of the change. In the `Makefile`, a changed target counts only for the checks whose target uses it. Network policies, sandbox isolation, credentials, protected paths, approvals and the release check are always required. A check that passed is not repeated until something that it tests changes. After a merge of `main`, that is only when both your branch and the merge touch it.

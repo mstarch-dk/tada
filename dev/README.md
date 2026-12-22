@@ -5,6 +5,7 @@ Local development environment (plan v3 section 15):
 - `compose/`: Docker Compose stack (profiles core, app, obs, auth, ci). Core has the backing services, app tada's own services, obs the telemetry and auth the login with fixed users; ci does not exist yet. Start core with `make dev-up`, and core with obs with `make dev-obs-up`; see [docs/dev-setup.md](../docs/dev-setup.md).
 - `auth/`: logs you in with your real GitHub account, behind `make github-login-test`; see [auth/README.md](auth/README.md).
 - `affected/`: the tool behind `make check`, `make check-plan` and `make e2e-full`. `rules.go` says which files each slow check depends on; add a rule there with every new service, slow test or directory.
+- `checktimes/`: records how long each check took, and shows the totals with `make check-times`. `GNUmakefile` in the root sends every check through it; add a new check to `TIMED` there. See [Time of the checks](#time-of-the-checks).
 - `doctor/`: the check behind `make doctor`. `ports.go` is the list of host ports the stack uses; take the port for a new service from there.
 - `e2e/`: the end-to-end test behind `make dev-e2e` and `make kind-e2e`; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `kind/`: the local Kubernetes cluster with Cilium, behind `make kind-up`, `make kind-down`, `make kind-test`, `make kind-policies`, `make kind-sandbox-test`, `make kind-snapshots`, `make kind-deps`, `make kind-app` and `make kind-dev`; see [docs/dev-setup.md](../docs/dev-setup.md#run-the-kubernetes-cluster).
@@ -28,6 +29,22 @@ Local development environment (plan v3 section 15):
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
 - `backlogmap/`: the tool behind `make backlog-map`, which draws the backlog by phase with its dependencies, an estimate of how much of plan v3 is done, and the next phase, in `dist/backlog-map.svg`. Graphviz lays out the graph in a container without network. `phases.yaml` holds the phases of the plan; the skill `summarize-backlog` in `.claude/skills/` runs it.
 - `supplychain/`: the tool behind `make scan`, `make sbom`, `make updates` and `make supply-chain`, and the test that every image is pinned; see [docs/supply-chain.md](../docs/supply-chain.md).
+
+## Time of the checks
+
+Every check that `make` starts leaves one line of JSON in `tada-check-times/runs.jsonl` in the git directory, which all worktrees share and git never commits. A check inside `make check` has a line of its own, with the `id` of the `make check` as its `parent`. `make check-times` adds them up by Backlog task, by check and by test; `TASK=21.7` or `SINCE=2026-12-20` shows a part.
+
+- **Task:** from the name of the branch, such as `claude/task-21-7-gates`. A branch without a task counts under its own name. `TADA_TASK=TASK-21.7` in the environment overrides it.
+- **Waiting, tests, rest:** `wait_seconds` is the time until another worktree released the stack, and `test_seconds` the time in which Go tests ran. The rest is starting containers, building images and compiling.
+- **Tests:** only a suite that runs `go test -v` names each test. The others give the time of each package.
+- **Not recorded:** `go test` without `make`, a check that was killed with SIGKILL, and everything in CI.
+- **`"source": "transcript"`:** runs from before 2026-12-22, imported once from the transcripts of Claude sessions. They have no split and no commit, their time includes waiting for a stack, the quick checks inside `make check` are missing, and many runs by hand are too. A run by hand can include waiting for a permission.
+
+For another question, use `jq`. The median of the rest for each check, in seconds:
+
+```bash
+jq -s 'map(select(.source == "live")) | group_by(.check) | map({(.[0].check): (map(.seconds - (.wait_seconds // 0) - (.test_seconds // 0)) | sort | .[length / 2 | floor])}) | add' "$(git rev-parse --git-common-dir)/tada-check-times/runs.jsonl"
+```
 
 `new-adr.sh` is the script behind `make adr`.
 
