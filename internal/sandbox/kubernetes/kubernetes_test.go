@@ -254,7 +254,13 @@ func TestAdmission(t *testing.T) {
 		"directory on the disk": volume(object{"emptyDir": object{"sizeLimit": "1Mi"}}),
 		"directory, no limit":   volume(object{"emptyDir": object{"medium": "Memory"}}),
 		"secret":                volume(object{"secret": object{"secretName": "x"}}),
-		"projected token":       volume(object{"projected": object{"sources": []any{object{"serviceAccountToken": object{"path": "token"}}}}}),
+		"secret in a variable": func(_, container object) {
+			container["env"] = []any{object{"name": "X", "valueFrom": object{"secretKeyRef": object{"name": "x", "key": "y"}}}}
+		},
+		"secret as variables": func(_, container object) {
+			container["envFrom"] = []any{object{"secretRef": object{"name": "x"}}}
+		},
+		"projected token": volume(object{"projected": object{"sources": []any{object{"serviceAccountToken": object{"path": "token"}}}}}),
 	} {
 		if name == "users of the node" && w.config.RequireGVisor {
 			continue // gVisor keeps the users apart, so the pod has hostUsers

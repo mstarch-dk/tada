@@ -182,7 +182,7 @@ forgejo_tokens() {
   }
   user tada-run-admin --admin
   user tada-bot
-  token tada-run-admin write:admin,write:repository '["forgejo"]["run_admin_token"]'
+  token tada-run-admin write:admin,write:repository,write:issue '["forgejo"]["run_admin_token"]'
   token tada-bot write:repository '["forgejo"]["bot_token"]'
   # For the check of the protected paths, which only reads.
   token tada-run-admin read:admin,read:repository '["protection"]["forgejo_token"]'

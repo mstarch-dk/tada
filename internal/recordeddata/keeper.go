@@ -30,8 +30,15 @@ const Interval = time.Hour
 type Keeper struct {
 	Pool    *pgxpool.Pool
 	Objects *s3.Client
+	// Branches deletes the branches of deleted runs in staging; nil: nothing.
+	Branches Branches
 	// Interval between two rounds; zero means the constant.
 	Interval time.Duration
+}
+
+// Branches are those of runs in staging (runcreds.Keeper).
+type Branches interface {
+	DeleteBranches(ctx context.Context) error
 }
 
 // Run works until the context ends.
@@ -67,7 +74,13 @@ func (k *Keeper) Round(ctx context.Context) error {
 	if items > 0 {
 		log.Printf("deleted %d work items that have no run any more", items)
 	}
-	return errors.Join(append(failed, err)...)
+	failed = append(failed, err)
+	// After the runs, and in every round: the database must know a run as
+	// deleted first, and a crash leaves branches that the next round finds.
+	if k.Branches != nil {
+		failed = append(failed, k.Branches.DeleteBranches(ctx))
+	}
+	return errors.Join(failed...)
 }
 
 func about(run pgtype.UUID, err error) error {

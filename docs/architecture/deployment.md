@@ -88,7 +88,7 @@ flowchart TB
     kbox["Sandboxes<br/>as pods"]
     kbuild["env-builder<br/>CronJob"]
   end
-  kreg[("Snapshot registry<br/>only env-builder writes")]
+  kreg[("Snapshot registry<br/>login to read, another<br/>to write")]
   subgraph gvisor["kind tada-gvisor, only during a test"]
     gbox["Sandboxes as pods<br/>gVisor"]
     gplain["Node with a false<br/>runsc"]
@@ -108,6 +108,7 @@ flowchart TB
   kapp --> kdeps
   kapp --> kbox
   kapp -->|"reads"| kreg
+  kbox -->|"image pulled<br/>by the node"| kreg
   kbuild -->|"installs in"| kbox
   kbuild -->|"publishes"| kreg
 
@@ -134,7 +135,7 @@ flowchart TB
 | **Object storage** | `minio` | `minio` | `minio`; backups in Hetzner Object Storage | Hetzner Object Storage |
 | **Telemetry** | Optional, profile `obs` | None | Prometheus, Loki, Grafana, Alertmanager | The same, with Tempo when needed |
 
-In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in a registry of their own, next to the cluster. The CronJob `env-builder` builds them there every five minutes, in sandboxes of the namespace `tada-builds`, and is the only one with the login that may write; everybody else may only read. The other entries about sandboxes and egress show the plan.
+In compose, `orchestrator-worker` starts sandboxes through `docker-proxy` for the agents of runs, and removes those that are left over. In kind it does the same through the Kubernetes API, and finds the snapshots of environments in a registry of their own, next to the cluster. The CronJob `env-builder` builds them there every five minutes, in sandboxes of the namespace `tada-builds`, and is the only one with the login that may write. `orchestrator-worker` and the nodes have one that may only read, and nobody reads without a login. A sandbox cannot reach the registry: its node pulls the image. The other entries about sandboxes and egress show the plan.
 
 `make kind-gvisor-test` makes a second kind cluster, `tada-gvisor`, next to `tada`, and deletes it after the test. One node for sandboxes runs them under gVisor. The other one has a handler `runsc` that is really runc, to show that such a node starts no sandbox. Only the image registry is shared with `tada`.
 

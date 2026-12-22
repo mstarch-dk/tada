@@ -335,7 +335,7 @@
     <use href="#logs" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Recorded data</text>
     <text class="small" x="12" y="46">secrets removed before storage;</text>
-    <text class="small" x="12" y="62">transcripts deleted after 30 days;</text>
+    <text class="small" x="12" y="62">transcripts go after 30 days, runs and branches after 180;</text>
     <text class="small" x="12" y="78">each reading is in the audit log</text>
   </g>
   <rect x="386" y="1200" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="404" y="1213">T13</text>

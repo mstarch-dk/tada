@@ -5,7 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-20T11:07:00Z'
+updated_date: '2026-12-22T07:40:02Z'
+field_updated_at:
+  content: '2026-12-22T07:40:02.812Z'
 labels:
   - phase-1
   - security
@@ -65,6 +67,8 @@ Evidence, on 2026-12-20 with Forgejo 15.0.14:
 - #7 TestHundredUsers: about one per second. A user is deleted by the clean-up after its run is gone from the database, so TASK-3 only deletes the rows.
 - #8 TestWaitForAPerson.
 For TASK-12.7 and 12.10: runcreds.Keeper has Issue, Renew and End. Set run and step to running before Issue, and write the end to the database before End. Credentials must not be the result of a Temporal activity; encoding them fails on purpose. Only status running counts as active, so a run that stays running without a worker keeps its credentials until TASK-12.14 finds it.
+
+2026-12-22: TASK-21.6 [Typed artifacts] gives runs access to artifacts and has the test of criterion 1 for an artifact of run B, which finishes this criterion.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

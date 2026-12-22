@@ -95,10 +95,13 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | The package mirror | `make scan dev-e2e mirror-test` |
 | Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
-| Dex, or a Go module for the login | `make scan auth-test dev-e2e`, where a person logs in through the Dex of the `auth` profile, and `make github-login-test` |
-| OpenHands | `make scan`, and the contract test: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. The version is in `images/agent/Dockerfile`, `dev/baseline/` and `deploy/pilot-images.txt` |
+| Dex | `make scan dev-e2e`: its `TestLogin` logs people in through the Dex of the `auth` profile. `make pilot-test`, because the pilot's compose file names Dex too. By hand, with a GitHub account: `make github-login-test`. The version is in both compose files and `deploy/pilot-images.txt` |
+| A Go module for the login | `make scan auth-test dev-e2e`, and `make github-login-test` |
+| OpenHands | `make scan`, and the contract test of the adapter: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. Besides `environment-test`, which builds the agent layer, and `kind-gvisor-test`, which runs the baseline image under gVisor. The version is in `images/agent/Dockerfile`, `dev/baseline/images/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
 | Something in `deploy/pilot/`, such as Docker, gVisor or Alloy | `make scan pilot-test`, and then [update-pilot.md](runbooks/update-pilot.md) |
+
+`make check` selects these suites by itself. For Dex and OpenHands it goes by the changed line with the image, wherever the image is pinned: `image` in [dev/affected/rules.go](../dev/affected/rules.go). Only what needs a person, such as `make github-login-test` or a run with `SANDBOX_RUNTIME=runsc`, stays by hand. OpenHands publishes a release almost every day, so the 7 days matter most there.
 
 ## SBOMs
 

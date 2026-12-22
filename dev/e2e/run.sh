@@ -27,6 +27,8 @@ export GITHUB_STANDIN_URL=${GITHUB_STANDIN_URL:-http://localhost:3001}
 
 # As an administrator on the server does it: without api and without a login.
 export ON_SERVER=${ON_SERVER:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY orchestrator-worker /tmp/air/service}
+# Prints what the gateway has as keys of providers, which must be nothing.
+export GATEWAY_KEYS=${GATEWAY_KEYS:-docker compose --file $PWD/dev/compose/compose.yaml --profile core --profile app exec --no-TTY model-gateway ls -A /run/provider-keys}
 # The logs of all services, to look for secrets; empty for none.
 export SERVICE_LOGS=${SERVICE_LOGS-docker compose --file $PWD/dev/compose/compose.yaml --profile * logs --no-color --no-log-prefix}
 export GO=${GO:-go}

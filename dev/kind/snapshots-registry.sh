@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Start the registry of environment snapshots for kind, and tell the nodes
-# where it is. Only env-builder may write to it: nginx asks for its login for
-# everything but GET and HEAD. Its password is made here, once, and only the
-# Secret of the job gets it (dev/kind/app.sh). Safe to repeat.
+# where it is. nginx asks everybody for a login: snapshot-reader may only read,
+# for the worker and the nodes, and env-builder alone may write. The passwords
+# are made here, once, and dev/kind/app.sh puts them in Secrets. Safe to repeat;
+# it also brings a registry from before a change of its configuration up to date.
 # Usage: dev/kind/snapshots-registry.sh   (up.sh and deps.sh run it)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,17 +17,35 @@ NGINX_IMAGE=nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa1
 if ! docker container inspect "$SNAPSHOTS" >/dev/null 2>&1; then
   docker create --quiet --name "$SNAPSHOTS" --label tada.component=kind-registry --network kind \
     --publish "127.0.0.1:$SNAPSHOTS_PORT:5000" "$NGINX_IMAGE" nginx -g 'daemon off;' -c /tmp/nginx.conf >/dev/null
-  password=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
-  work=$(mktemp -d)
-  trap 'rm -rf "$work"' EXIT
-  cp snapshots-registry.conf "$work/nginx.conf"
-  # {PLAIN}: nginx compares it as it is. Only for this local registry.
-  printf '%s:{PLAIN}%s\n' "$SNAPSHOTS_WRITER" "$password" >"$work/writers"
-  chmod 644 "$work/nginx.conf" "$work/writers"
-  docker cp --quiet "$work/nginx.conf" "$SNAPSHOTS:/tmp/nginx.conf"
-  docker cp --quiet "$work/writers" "$SNAPSHOTS:/tmp/writers"
 fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/old" "$work/new"
+for file in nginx.conf writers readers; do
+  docker cp --quiet "$SNAPSHOTS:/tmp/$file" "$work/old/$file" 2>/dev/null || true # a new one has none
+done
+# account <user> <file> : its line, with a new password if there is none yet.
+# {PLAIN}: nginx compares it as it is. Only for this local registry.
+account() {
+  grep "^$1:" "$work/old/$2" 2>/dev/null ||
+    printf '%s:{PLAIN}%s\n' "$1" "$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+}
+cp snapshots-registry.conf "$work/new/nginx.conf"
+account "$SNAPSHOTS_WRITER" writers >"$work/new/writers"
+{
+  account "$SNAPSHOTS_READER" readers
+  cat "$work/new/writers"
+} >"$work/new/readers"
+chmod 644 "$work/new/"*
+changed=''
+for file in nginx.conf writers readers; do
+  cmp --silent "$work/old/$file" "$work/new/$file" && continue
+  docker cp --quiet "$work/new/$file" "$SNAPSHOTS:/tmp/$file"
+  changed=1
+done
+running=$(docker container inspect --format '{{.State.Running}}' "$SNAPSHOTS")
 docker start "$SNAPSHOTS" >/dev/null
+[[ $running != true || -z $changed ]] || docker exec "$SNAPSHOTS" nginx -s reload -c /tmp/nginx.conf 2>/dev/null
 if ! docker container inspect "$SNAPSHOTS_STORE" >/dev/null 2>&1; then
   # Deleting is how a snapshot is withdrawn.
   docker run --detach --quiet --name "$SNAPSHOTS_STORE" --label tada.component=kind-registry \
@@ -42,7 +61,7 @@ for node in $("$KIND" get nodes --name "$CLUSTER"); do
 done
 
 for _ in $(seq 30); do
-  curl --silent --fail --output /dev/null "http://localhost:$SNAPSHOTS_PORT/v2/" && exit 0
+  [[ $(snapshots_status GET - v2/) == 401 && $(snapshots_status GET "$SNAPSHOTS_READER" v2/) == 200 ]] && exit 0
   sleep 1
 done
-die "the registry of snapshots does not answer on localhost:$SNAPSHOTS_PORT"
+die "the registry of snapshots does not answer on localhost:$SNAPSHOTS_PORT, or not only with a login"
