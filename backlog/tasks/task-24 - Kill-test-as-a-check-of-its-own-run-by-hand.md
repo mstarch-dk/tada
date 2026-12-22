@@ -1,15 +1,15 @@
 ---
 id: TASK-24
 title: Kill test as a check of its own, run by hand
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T15:39:12Z'
-updated_date: '2026-12-22T16:54:20Z'
+updated_date: '2026-12-22T17:09:32Z'
 field_updated_at:
-  status: '2026-12-22T16:36:05.372Z'
+  status: '2026-12-22T17:09:32.876Z'
   assignee: '2026-12-22T16:36:05.372Z'
-  content: '2026-12-22T16:54:20.129Z'
+  content: '2026-12-22T17:09:32.876Z'
 labels: []
 dependencies: []
 references:
@@ -38,6 +38,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T16:54:19Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-22T17:09:32Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -74,6 +77,8 @@ Time of bugfix-test:
 
 Evidence: #1 and #3 the logs of both runs; TestKill has no change other than its comment. #2 TestSelection and TestByHandIsNeverRequired in dev/affected, and make check-plan: RUN bugfix-test, MAYBE kill-test. make check WITH=kill-test was checked only by TestWith and the plan; kill-test itself ran as make kill-test.
 make bugfix-test RUN=TestKill now runs no test and passes with the warning "no tests to run".
+
+Merged as https://github.com/mstarch-dk/tada/pull/87.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
