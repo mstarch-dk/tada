@@ -32,6 +32,7 @@ import (
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/platformconfig"
 	"tada/internal/promotion"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -240,6 +241,9 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
+		if _, err := a.used(ctx); err != nil {
+			return err
+		}
 		name, err := environmentOf(row.ProductName)
 		if err != nil {
 			return person("%v", err)
@@ -273,6 +277,19 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		return err
 	})
 	return plan, err
+}
+
+// used returns the definitions for the manifest. A version that somebody changed
+// in Postgres goes to a person at once, because trying again cannot help.
+func (a *Activities) used(ctx context.Context) ([]agentrun.Definition, error) {
+	if a.Used == nil {
+		return nil, nil
+	}
+	used, err := a.Used(ctx, "bugfix")
+	if errors.Is(err, platformconfig.ErrChanged) {
+		return nil, person("%v. See docs/runbooks/platform-config.md", err)
+	}
+	return used, err
 }
 
 func (a *Activities) supports(settings Settings) error {
@@ -417,11 +434,9 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		var used []agentrun.Definition
-		if a.Used != nil {
-			if used, err = a.Used(ctx, "bugfix"); err != nil {
-				return err
-			}
+		used, err := a.used(ctx)
+		if err != nil {
+			return err
 		}
 		limit := time.Duration(run.TrySeconds) * time.Second
 		runner := *a.Runner
