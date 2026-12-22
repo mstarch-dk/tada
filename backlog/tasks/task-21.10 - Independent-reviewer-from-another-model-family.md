@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:34Z'
-updated_date: '2026-12-22T13:46:43Z'
+updated_date: '2026-12-22T15:42:25Z'
 field_updated_at:
   status: '2026-12-22T13:29:43.424Z'
   assignee: '2026-12-22T13:29:43.424Z'
-  content: '2026-12-22T13:46:43.891Z'
+  content: '2026-12-22T15:42:25.108Z'
 labels:
   - phase-2
   - gates
@@ -32,6 +32,8 @@ workflow_history:
   - at: '2026-12-22T13:29:43Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T15:42:25Z'
+    checked: {ac: [1, 2, 3, 4, 6]}
 ---
 
 ## Description
@@ -42,12 +44,12 @@ The baseline shows what is missing: a check that finds faults which tests miss. 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A reviewer step gets the diff and the deterministic findings of the gates first, and returns review-findings with severity, file, line and whether it blocks
-- [ ] #2 The validator refuses a reviewer of the same model family as the implementer
-- [ ] #3 The reviewer runs without internet and on the version of the code before the fix
-- [ ] #4 Text of findings is shown safely to a person, and never goes to GitHub without the approval
+- [x] #1 A reviewer step gets the diff and the deterministic findings of the gates first, and returns review-findings with severity, file, line and whether it blocks
+- [x] #2 The validator refuses a reviewer of the same model family as the implementer
+- [x] #3 The reviewer runs without internet and on the version of the code before the fix
+- [x] #4 Text of findings is shown safely to a person, and never goes to GitHub without the approval
 - [ ] #5 On the replay set the stopped wrong and right patches are reported against criterion 1, with k = 3
-- [ ] #6 The recording is replayable, so make test runs the reviewer on the fixture suite without cost
+- [x] #6 The recording is replayable, so make test runs the reviewer on the fixture suite without cost
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -69,4 +71,6 @@ Not here: paid model calls (criterion 5 waits for the yes of the owner), the pip
 Built: agent and prompt reviewer, internal/review, internal/untrusted, Attempt.Output in internal/agentrun (migration 00019, because agent_runs refused a finished agent without a patch), the reviewer agent:reviewer of tada eval, and a recording of the public suite that make test replays. ADR-0037.
 
 Seen on the local stack with scripts (mode fake, no cost): 7 cases, k = 3, wrong 3 of 3, right 1 of 3, minor 1 of 1, 2 split, 1 without an answer, as the scripts say. That run also found two faults that stand-ins did not: the database rule about the patch, and sandboxes that stayed after a failed repeat. Both are fixed.
+
+make check passed on ad84ccd: migrations-test, artifacts-test, dev-e2e, bugfix-test; agentrun-test on ca557b1, and with gVisor on 07b62b7. After the last merge of main only the unit tests ran: the owner asked to stop dev-e2e and open the pull request. kind-e2e was skipped. Criterion 5 is open: it needs the owner's yes for the costs, a key for Anthropic, and the data level standard for eval:market-radar.
 <!-- SECTION:NOTES:END -->
