@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearse the pilot with two containers that stand in for its servers: set-up,
-# deployment, firewalls, VPN, isolation, a changed secret, alerts, the check of
-# the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
+# deployment, firewalls, VPN, isolation, a changed secret, alerts, the key for
+# GitHub, the check of the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
 # touch the local stack. Needs about 4 GB of memory and the internet; the first
 # run downloads 3 GB of images, which stay in two volumes for the next one.
 #
@@ -42,11 +42,20 @@ docker run --rm --volume "$pilot/platform/config:/config:ro" --entrypoint amtool
 docker run --rm --volume "$pilot/platform/config:/config:ro" "$(image_of grafana/alloy)" validate /config/alloy.alloy
 [[ ${1:-} != quick ]] || exit 0
 
+# Not an error: the ranges change at any time, and GitHubUnusable notices what matters.
+listed=$(grep -v '^#' "$pilot/platform/github-addresses.txt")
+if now=$(curl -fsS --max-time 20 https://api.github.com/meta | jq -r '.git + .api | unique[] | select(contains(":") | not)'); then
+  [[ $now == "$listed" ]] || echo "NOTE  GitHub has other addresses now: make platform/github-addresses.txt again"
+fi
+
 # --- two servers ------------------------------------------------------------
 
 name=tada-pilot-test
 exec 9>"${TMPDIR:-/tmp}/$name.lock"
-flock --nonblock 9 || fail "another rehearsal runs"
+if ! flock --nonblock 9; then
+  echo "Waiting for the rehearsal of another worktree"
+  flock --timeout 1800 9 || fail "another rehearsal still runs after 30 minutes"
+fi
 work=$(mktemp -d)
 export PILOT_DIR=$work/pilot TADA_TEST=1
 cleanup() {
@@ -114,6 +123,15 @@ secret '["alerts"]["heartbeat_url"]' "http://$internet.50:443/"
 secret '["backup"]["s3_access_key"]' backup
 secret '["backup"]["s3_secret_key"]' backup-test
 secret '["protection"]["github_token"]' test
+# new_app_key <name> : a key as GitHub gives it out, brought into the file as the runbook says
+new_app_key() {
+  openssl genrsa -traditional -out "$work/$1.pem" 2048 2>/dev/null
+  jq -Rs . "$work/$1.pem" | "$SOPS" set --value-stdin "$PILOT_DIR/secrets.sops.yaml" '["github_app"]["private.pem"]'
+}
+# app_keys <name>... : the keys that GitHub takes from now on
+app_keys() { for k in "$@"; do openssl rsa -in "$work/$k.pem" -noout -modulus; done | docker exec -i "$name-outside" sh -c 'cat >/keys'; }
+new_app_key first
+app_keys first
 wg_image=$name-platform # has wg
 docker run --rm "$wg_image" wg genkey >"$work/laptop.key"
 printf '[Peer]\nPublicKey = %s\nAllowedIPs = 10.78.0.2/32\n' "$(docker run --rm -i "$wg_image" wg pubkey <"$work/laptop.key")" >"$PILOT_DIR/vpn-peers.conf"
@@ -127,6 +145,9 @@ ALERT_FROM=tada@example.com
 ALERT_TO=me@example.com
 BACKUP_REPOSITORY=s3:http://$internet.60:443/backup
 GITHUB_API_URL=http://$internet.50:443
+GITHUB_APP_ID=rehearsal-app
+GITHUB_APP_INSTALLATION=7
+GITHUB_MORE_ADDRESSES=$internet.50
 EOF
 printf '  IdentityFile %s\n  IdentitiesOnly yes\n' "$work/key" >"$PILOT_DIR/ssh_config.local"
 # The test knows the keys of the servers. A person compares them.
@@ -249,7 +270,7 @@ inside() { # inside <container> <command> : in the network of a container
 address() { on platform docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "tada-$1-1"; }
 # Every service tries every address of every other one; only the list may open.
 clients=()
-for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui audit-copier; do
+for client in api model-gateway forgejo minio package-mirror dex grafana temporal-ui audit-copier integrations; do
   ( # each client by itself: a closed port takes a second
     for target in postgres:5432 temporal:7233 minio:9000 forgejo:3000 dex:5556 prometheus:9090 loki:3100 alertmanager:9093; do
       server=${target%:*} port=${target#*:} reached=no
@@ -259,7 +280,7 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
       done
       want=no
       case "$client $server" in
-        "api postgres" | "api temporal" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio") want=yes ;;
+        "api postgres" | "api temporal" | "api dex" | "api minio" | "model-gateway postgres" | "forgejo postgres" | "dex postgres" | "grafana prometheus" | "grafana loki" | "temporal-ui temporal" | "audit-copier postgres" | "audit-copier minio" | "integrations postgres" | "integrations forgejo") want=yes ;;
       esac
       [[ $reached == "$want" ]] || fail "$client reaches $server: $reached, want $want"
     done
@@ -268,18 +289,24 @@ for client in api model-gateway forgejo minio package-mirror dex grafana tempora
 done
 for pid in "${clients[@]}"; do wait "$pid" || exit 1; done
 ok "services reach each other only as the list says"
-for client in api forgejo minio grafana orchestrator-worker postgres; do
+for client in api forgejo minio grafana orchestrator-worker postgres integrations; do
   if inside "$client" timeout 2 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; then fail "$client reaches the internet"; fi
 done
 inside model-gateway timeout 5 bash -c '</dev/tcp/1.1.1.1/443' || fail "model-gateway does not reach the internet"
 ok "only the services that need it reach the internet"
+on platform docker exec tada-integrations-1 timeout 30 git ls-remote --quiet https://github.com/git/git HEAD >/dev/null || fail "integrations does not reach the real GitHub"
+ok "integrations reaches GitHub, and no other address"
+# Nothing connects to it: it does not listen, except Docker's DNS on 127.0.0.11.
+listens=$(inside integrations ss --no-header --listening --tcp --udp --numeric | grep -v '127\.0\.0\.11:' || true)
+[[ -z $listens ]] || fail "integrations listens: $listens"
+ok "integrations listens on no port"
 
 step "The roles in the database, and the audit log"
 # query <service> <sql> : with the login that this service has
 query() {
   local url network=$1-postgres
   url=$(on platform sed -n 's/^DATABASE_URL=//p' "/run/tada/env/$1.env")
-  case $1 in model-gateway) network=gateway-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
+  case $1 in model-gateway) network=gateway-postgres ;; integrations) network=integrations-postgres ;; orchestrator-worker) network=worker-postgres ;; audit-copier) network=audit-postgres ;; esac
   on platform docker run --rm --network "tada_$network" "$(image_of pgvector/pgvector)" psql "${3:-$url}" --no-psqlrc --set ON_ERROR_STOP=1 -qtAc "$2" 2>&1
 }
 denied() { # denied <service> <sql> [url] : only a refusal for lack of rights counts
@@ -288,7 +315,7 @@ denied() { # denied <service> <sql> [url] : only a refusal for lack of rights co
   [[ $answer == *"permission denied"* ]] || fail "$1: $2: $answer"
 }
 role() { query "$1" "SELECT current_user, rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = current_user"; }
-for client in api model-gateway orchestrator-worker; do
+for client in api model-gateway orchestrator-worker integrations; do
   [[ $(role "$client") == "tada_service|f" ]] || fail "$client has too many rights: $(role "$client")"
   for table in events approvals gate_results run_manifests; do
     denied "$client" "DELETE FROM $table WHERE false"
@@ -349,6 +376,42 @@ firing() { on platform docker exec tada-alertmanager-1 wget -qO- http://127.0.0.
 eventually 240 "a stopped service raises an alert" firing ServiceDown forgejo
 eventually 90 "Alertmanager sends a mail" sh -c "docker logs $name-outside | grep -q mail"
 on platform docker start tada-forgejo-1 >/dev/null
+
+step "The way to GitHub"
+on platform systemctl is-enabled --quiet tada-github.timer || fail "no timer runs the check"
+# github_metric : 1 when integrations can use GitHub now
+github_metric() { on platform tada-github >/dev/null 2>&1 && on platform sed -n 's/^tada_github_usable //p' /var/lib/prometheus/node-exporter/tada-github.prom; }
+[[ $(github_metric) == 1 ]] || fail "integrations cannot use GitHub: $(on platform docker exec tada-integrations-1 integrations check 2>&1)"
+ok "GitHub takes the key of the app"
+# shellcheck disable=SC2016
+eventually 120 "integrations uses Forgejo with its token" on platform docker exec tada-integrations-1 sh -c 'wget -q -O /dev/null --header "Authorization: token $FORGEJO_TOKEN" "$FORGEJO_URL/api/v1/repos/search"'
+[[ $(on platform stat -c '%a %u' /run/tada/secrets/github-app/private.pem) == "400 65532" ]] || fail "others can read the key of the app"
+for c in $(on platform cat /etc/tada/services); do
+  [[ $c != integrations ]] || continue
+  if on platform docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "tada-$c-1" | grep -qE '/run/tada(/secrets(/github-app)?)?/? '; then fail "$c has the key of the app"; fi
+done
+ok "only integrations has the key of the app"
+# A new key, as in the runbook: first both work, then the old one is deleted at GitHub.
+began=$(on platform docker inspect --format '{{.State.StartedAt}}' tada-integrations-1)
+new_app_key second
+app_keys first second
+tada secrets
+app_keys second
+[[ $(github_metric) == 1 ]] || fail "integrations does not use the new key"
+[[ $(on platform docker inspect --format '{{.State.StartedAt}}' tada-integrations-1) == "$began" ]] || fail "a new key restarts integrations"
+ok "integrations uses the new key without a restart, and does not need the old one"
+app_keys first
+[[ $(github_metric) == 0 ]] || fail "the check does not see that GitHub refuses the key"
+github_alert() { metric 'ALERTS%7Balertname%3D%22GitHubUnusable%22%7D' | jq -e '.data.result | length > 0'; }
+eventually 120 "a key that GitHub refuses leads to an alert (it waits 12 minutes, which the test of the rules shows)" github_alert
+app_keys second
+if on platform docker exec --env GITHUB_API_URL=http://1.1.1.1:443 tada-integrations-1 integrations check >/dev/null 2>&1; then fail "the check does not see that GitHub does not answer"; fi
+ok "the check sees when GitHub does not answer"
+[[ $(github_metric) == 1 ]] || fail "integrations cannot use GitHub again"
+eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D%22GitHubUnusable%22%7D' | jq -e '.data.result | length > 0'"
+on platform docker stop tada-integrations-1 >/dev/null
+eventually 240 "a stopped integrations raises an alert" firing ServiceDown integrations
+on platform docker start tada-integrations-1 >/dev/null
 
 step "The check of the protected paths"
 on platform systemctl is-enabled --quiet tada-protection.timer || fail "no timer runs the check"
@@ -457,6 +520,8 @@ copied third || fail "the copies are gone"
 locked
 event fourth
 eventually 60 "the audit log goes on after the restore" copied fourth
+on platform docker exec tada-integrations-1 integrations check >/dev/null 2>&1 || fail "integrations cannot use GitHub after the restore"
+ok "integrations can use GitHub after the restore"
 on laptop bash -c 'wg-quick down wg0 2>/dev/null; sed -i "s|^PublicKey = .*|PublicKey = $0|" /etc/wireguard/wg0.conf; wg-quick up wg0 2>/dev/null' "$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')"
 eventually 30 "VPN, with the new key of the server" visit 8080/healthz
 [[ $(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id) == "$commit" ]] || fail "the commit is gone"

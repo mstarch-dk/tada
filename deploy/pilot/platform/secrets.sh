@@ -61,6 +61,7 @@ env_file api "$(database tada_service "$service")" "OIDC_CLIENT_SECRET=$client" 
 env_file model-gateway "$(database tada_service "$service")"
 bot=$(get forgejo/bot_token); admin=$(get forgejo/run_admin_token)
 env_file orchestrator-worker "$(database tada_service "$service")" "S3_SECRET_KEY=$worker" "FORGEJO_TOKEN=$bot" "FORGEJO_RUN_ADMIN_TOKEN=$admin"
+env_file integrations "$(database tada_service "$service")" "FORGEJO_TOKEN=$bot"
 value=$(get grafana_admin); env_file grafana "GF_SECURITY_ADMIN_PASSWORD=$value"
 value=$(get backup/password)
 key=$(get backup/s3_access_key); secret=$(get backup/s3_secret_key)
@@ -78,6 +79,8 @@ value=$(get alerts/smtp_password); file alerts/smtp_password "$value"
 value=$(get alerts/heartbeat_url); file alerts/heartbeat_url "$value"
 value=$(get run_token/private.pem); file run-token-private/private.pem "$value"
 value=$(get run_token/public.pem); file run-token-public/public.pem "$value"
+# Whoever has it can write to the products. 65532 is the user of integrations.
+value=$(get github_app/private.pem); file github-app/private.pem "$value" 400 65532:65532
 for name in temporal api orchestrator-worker temporal-namespace temporal-ui; do
   for part in ca.crt tls.crt tls.key; do
     value=$(get "temporal_certificates/$name/$part")

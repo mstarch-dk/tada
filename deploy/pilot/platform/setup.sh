@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set up the platform server: firewall, VPN, Docker, and the timers for backup,
-# metrics and the check of the protected paths. Can be repeated. `deploy/pilot/pilot setup` runs it. Needs
+# metrics and two checks: of the protected paths, and of GitHub. Can be repeated. `deploy/pilot/pilot setup` runs it. Needs
 # /etc/tada/pilot.env and /etc/tada/vpn-peers.conf.
 #
 # Three private keys are made here and never leave this server: of the VPN, for
@@ -42,6 +42,7 @@ put /etc/tada/firewall.nft < <(
   echo "define vpn = $VPN_IP"
   # Without an address it is one that nobody has.
   echo "define bootstrap = ${BOOTSTRAP_SSH_FROM:-255.255.255.255}"
+  echo "define github = { $(grep -v '^#' "$here/github-addresses.txt" | paste -sd ,)${GITHUB_MORE_ADDRESSES:+,$GITHUB_MORE_ADDRESSES} }"
   cat "$here/firewall.nft"
 )
 
@@ -64,7 +65,7 @@ if has_changed /etc/systemd/journald.conf.d/tada.conf; then
   systemctl restart systemd-journald
 fi
 
-for script in secrets start backup restore audit protection; do
+for script in secrets start backup restore audit protection github; do
   ln -sf "/opt/tada/deploy/pilot/platform/$script.sh" "/usr/local/sbin/tada-$script"
 done
 
@@ -143,6 +144,23 @@ OnUnitActiveSec=15min
 WantedBy=timers.target
 EOF
 
+put /etc/systemd/system/tada-github.service <<'EOF'
+[Unit]
+Description=Whether integrations can use GitHub
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tada-github
+EOF
+put /etc/systemd/system/tada-github.timer <<'EOF'
+[Unit]
+Description=Whether integrations can use GitHub, every 5 minutes
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+EOF
+
 # The journal of the sandbox server becomes part of this one. This server
 # fetches it, because the sandbox server opens no connection to the platform.
 put /etc/systemd/system/tada-sandbox-journal.service <<EOF
@@ -165,7 +183,7 @@ systemctl enable --quiet --now wg-quick@wg0.service
 if has_changed /etc/wireguard/wg0.conf; then wg syncconf wg0 <(wg-quick strip wg0); fi
 systemctl enable --quiet tada-secrets.service
 finish
-systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer
+systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer tada-github.timer
 systemctl enable --quiet tada-sandbox-journal.service
 [[ ! -s /etc/tada/ssh/known_hosts ]] || systemctl start tada-sandbox-journal.service
 if [[ -s /etc/tada/images.env && -s /etc/tada/secrets.sops.yaml ]]; then tada-start; fi
