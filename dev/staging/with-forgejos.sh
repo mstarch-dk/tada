@@ -9,6 +9,8 @@
 # is one of STACK_SERVICES.
 # STACK_FILE is one more compose file, and STACK_SERVICES are more services to start.
 set -euo pipefail
+# Takes one of the places for test suites on this machine; a script inside another one shares its place.
+[[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 # Every command below must name this project. Without it, compose would take the

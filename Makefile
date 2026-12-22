@@ -30,6 +30,9 @@ COMPOSE = docker compose -f dev/compose/compose.yaml
 # them waits until no other worktree does.
 COMPOSE_LOCK = dev/lock.sh compose
 KIND_LOCK = dev/lock.sh kind
+# Only a few suites on throwaway containers run at the same time on this machine.
+# The scripts dev/*/with-*.sh do this themselves.
+SUITE_LOCK = dev/lock.sh suite
 
 dev-up: ## Start the local stack and wait until it is healthy
 	@dev/temporal-certs.sh
@@ -242,13 +245,13 @@ fixtures-check: $(GOLANGCI_LINT) ## Check that the fixture repositories behave a
 	@GOLANGCI_LINT="$(GOLANGCI_LINT)" dev/fixtures/verify.sh
 
 baseline-test: ## Test the isolation of the baseline runner, with a fake model
-	$(GO) test -tags baseline -count=1 -v ./dev/baseline
+	$(SUITE_LOCK) $(GO) test -tags baseline -count=1 -v ./dev/baseline
 
 mirror-test: ## Test the package mirror with throwaway containers; needs the internet
-	@dev/mirror/test.sh
+	@$(SUITE_LOCK) dev/mirror/test.sh
 
 sandbox-test: ## Test the Docker sandboxes with throwaway containers; SSH=1 uses another daemon over SSH
-	@dev/sandbox/test.sh $(if $(SSH),--ssh)
+	@$(SUITE_LOCK) dev/sandbox/test.sh $(if $(SSH),--ssh)
 
 environment: $(GITLEAKS) ## Build the environment of a repository and write its report: make environment NAME=go-stockroom
 	@test -n "$(NAME)" || { echo 'usage: make environment NAME=go-stockroom' >&2; exit 2; }
@@ -327,8 +330,9 @@ overview-test: $(GOOSE) ## Test the lists of work items and runs, and the eviden
 artifacts-test: $(GOOSE) ## Test that a step reads only its own inputs, and that artifacts never change, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags artifacts -count=1 -race ./internal/artifact'
 
+# It waits for a person, so it does not take a place from the test suites.
 github-login-test: $(GOOSE) ## Log in with your GitHub account, on a throwaway database; see dev/auth/README.md
-	@dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && dev/auth/github-login.sh'
+	@TADA_LOCKS=suite dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && dev/auth/github-login.sh'
 
 release-check: ## Build the image as for a release and check that it has no development login; IMAGE=name checks another
 	@image="$(IMAGE)"; deploy/release-check.sh "$${image:-$$(docker build --quiet --file deploy/Dockerfile .)}"

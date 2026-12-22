@@ -4,6 +4,8 @@
 # local stack is not touched. Needs Docker and the internet.
 # Usage: dev/environment/with-mirror.sh <command...>
 set -euo pipefail
+# Takes one of the places for test suites on this machine; a script inside another one shares its place.
+[[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "$0")/../.."
 
 project=tada-environment-$$

@@ -4,6 +4,8 @@
 # orchestrator-worker. The local stack is not touched.
 # Usage: dev/environment/with-minio.sh command...
 set -euo pipefail
+# Takes one of the places for test suites on this machine; a script inside another one shares its place.
+[[ " ${TADA_LOCKS-} " == *" suite "* ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../lock.sh" suite "$0" "$@"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 image=$(sed -n 's/^ *image: *\(pgsty\/silo:[^ ]*\).*/\1/p' dev/compose/compose.yaml)
