@@ -1,13 +1,14 @@
 ---
 id: TASK-10
 title: 'Credentials per run: signed tokens and a Forgejo user that ends with the run'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:11:00Z'
-updated_date: '2026-12-22T12:19:58Z'
+updated_date: '2026-12-22T12:45:08Z'
 field_updated_at:
-  content: '2026-12-22T12:19:58.999Z'
+  content: '2026-12-22T12:45:08.112Z'
+  status: '2026-12-22T12:45:08.112Z'
 labels:
   - phase-1
   - security
@@ -24,6 +25,9 @@ ordinal: 39000
 workflow_history:
   - at: '2026-12-22T12:19:58Z'
     checked: {ac: [1]}
+  - at: '2026-12-22T12:45:08Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -79,7 +83,7 @@ For TASK-12.7 and 12.10: runcreds.Keeper has Issue, Renew and End. Set run and s
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Each run gets its own credentials, which end with it: a signed token for a step, and a Forgejo user that can push only to run/<run id>. internal/runcreds issues, renews and ends them. orchestrator-worker cleans up at its start and every 30 seconds, and deletes the users of deleted runs. The signing key can be changed without a restart. Criterion 1 is open for artifacts, which no run can reach yet. New: make credentials-test.
+Each run gets its own credentials, which end with it: a signed token for a step, and a Forgejo user that can push only to run/<run id>. internal/runcreds issues, renews and ends them. orchestrator-worker cleans up at its start and every 30 seconds, and deletes the users of deleted runs. The signing key can be changed without a restart. New: make credentials-test.
 
-2026-12-22: criterion 1 is also met for artifacts, with TASK-21.6 [Typed artifacts].
+Criterion 1 was open for artifacts until 2026-12-22. TASK-21.6 [Typed artifacts] met it: the token of run A is refused for an artifact of run B. This was tested on the handler; no service serves artifacts to sandboxes yet.
 <!-- SECTION:FINAL_SUMMARY:END -->
