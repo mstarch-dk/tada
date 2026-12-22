@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,7 +26,20 @@ import (
 	"tada/internal/stagingsync"
 )
 
-const flowSource = "http://e2e.invalid/issue"
+// Each test that leads a work item to an agent has a source of its own, so that
+// takeBack does not touch the runs of the tests beside it.
+const (
+	flowSource  = "http://e2e.invalid/issue"
+	stopSource  = "http://e2e.invalid/stop"
+	steerSource = "http://e2e.invalid/steer"
+)
+
+// besideFlow is held by a test while it has a run. tada lets two runs work at
+// once (runs_at_once in run_controls): one is that of TestFlow, and the others
+// take turns, so that none waits in the queue. They begin while the change of
+// TestFlow is not in staging: with it, the tests of staging would run again
+// first, which takes about 20 seconds.
+var besideFlow sync.Mutex
 
 // TestFlow leads a work item to staging with one command: the api and the
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
@@ -33,8 +47,9 @@ const flowSource = "http://e2e.invalid/issue"
 // pod of the stack reaches an address outside it during the run. The agent sees
 // secrets on its way, and none of them may be stored.
 func TestFlow(t *testing.T) {
+	t.Parallel()
 	tada := newClient(t)
-	run := func() (string, error) { return tada(runFlow...) }
+	run := func() (string, error) { return tada(runFlow(flowSource)...) }
 
 	_, err := tada("login", "--dev", "viewer")
 	require.NoError(t, err)
@@ -45,7 +60,7 @@ func TestFlow(t *testing.T) {
 	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
-	takeBack(t, conn)
+	takeBack(t, conn, flowSource)
 	putSecretInRepository(t)
 	since := time.Now()
 	inKind := os.Getenv("KUBERNETES_URL") != ""
@@ -100,12 +115,14 @@ func TestFlow(t *testing.T) {
 	_, err = tada("reject", id, tree, "only a test")
 	require.NoError(t, err)
 	checkAccepted(t, conn, id, "succeeded", "needs_person")
-	waitForNone(t, conn)
+	waitForNone(t, conn, flowSource)
 }
 
-var runFlow = []string{
-	"run", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", flowSource,
-	"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+func runFlow(source string, flags ...string) []string {
+	return slices.Concat([]string{"run"}, flags, []string{
+		"--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", source,
+		"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
+	})
 }
 
 // checkDefinitions looks for the definitions in the manifest of a run. In
@@ -213,13 +230,16 @@ func newClient(t *testing.T) func(args ...string) (string, error) {
 // TestStopWorkingAgent stops a run whose agent works, with the client and on the
 // server. The sandbox is a container or a pod, and goes within 30 seconds.
 func TestStopWorkingAgent(t *testing.T) {
+	t.Parallel()
+	besideFlow.Lock()
+	defer besideFlow.Unlock()
 	tada := newClient(t)
 	_, err := tada("login", "--dev", "operator")
 	require.NoError(t, err)
 	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
-	takeBack(t, conn)
+	takeBack(t, conn, stopSource)
 	exists := func(step string) bool {
 		t.Helper()
 		var out string
@@ -235,7 +255,8 @@ func TestStopWorkingAgent(t *testing.T) {
 		return strings.TrimSpace(out) != ""
 	}
 	for _, onServer := range []bool{false, true} {
-		text, err := tada(append([]string{"run", "--detach"}, runFlow[1:]...)...)
+		waitForNone(t, conn, flowSource)
+		text, err := tada(runFlow(stopSource, "--detach")...)
 		require.NoError(t, err)
 		id := runID(t, text)
 		var step string
@@ -333,21 +354,22 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 	assert.Equal(t, item, gotItem)
 }
 
-// takeBack withdraws what this test has put in staging before. The running
-// service integrations then takes it out, and makes the branch if there is none.
-func takeBack(t *testing.T, conn *pgx.Conn) {
+// takeBack withdraws what the test with this source has put in staging before.
+// The running service integrations then takes it out, and makes the branch if
+// there is none.
+func takeBack(t *testing.T, conn *pgx.Conn, source string) {
 	t.Helper()
 	// Earlier failures can have paused the repository.
 	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
 	require.NoError(t, err)
 	_, err = conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
-		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, flowSource)
+		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, source)
 	require.NoError(t, err)
-	waitForNone(t, conn)
+	waitForNone(t, conn, source)
 }
 
-// waitForNone waits until no change of this test is in staging.
-func waitForNone(t *testing.T, conn *pgx.Conn) {
+// waitForNone waits until no change of the test with this source is in staging.
+func waitForNone(t *testing.T, conn *pgx.Conn, source string) {
 	t.Helper()
 	remote := stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: "staging/main", User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
 	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote, remote)
@@ -365,7 +387,7 @@ func waitForNone(t *testing.T, conn *pgx.Conn) {
 		}
 		var mine int
 		last = conn.QueryRow(t.Context(), `SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id
-			WHERE r.id::text = ANY($1) AND w.source_url = $2`, ids, flowSource).Scan(&mine)
+			WHERE r.id::text = ANY($1) AND w.source_url = $2`, ids, source).Scan(&mine)
 		return last == nil && mine == 0
 	}, 5*time.Minute, time.Second, "integrations does not keep staging in step") // it may still be compiling
 }
