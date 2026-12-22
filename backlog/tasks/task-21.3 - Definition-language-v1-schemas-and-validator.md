@@ -1,9 +1,15 @@
 ---
 id: TASK-21.3
 title: 'Definition language v1: schemas and validator'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:30Z'
+updated_date: '2026-12-22T09:12:12Z'
+field_updated_at:
+  status: '2026-12-22T09:04:30.671Z'
+  assignee: '2026-12-22T09:04:30.671Z'
+  content: '2026-12-22T09:12:12.889Z'
 labels:
   - phase-2
   - definitions
@@ -13,6 +19,10 @@ references:
   - plans/01-platform-plan-v3.md
   - docs/threat-model.md
   - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
+modified_files:
+  - internal/definition
+  - definitions
+  - docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -20,6 +30,9 @@ ordinal: 67030
 workflow_history:
   - at: '2026-12-22T07:39:30Z'
     status: To Do
+  - at: '2026-12-22T09:04:30Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -37,3 +50,20 @@ The bug-fix flow of phase 1 is fixed code in internal/bugfix. Plan v3 section 4 
 - [ ] #5 An error names file, line and rule, shown with a set of broken definitions in make test
 - [ ] #6 An ADR records the language and what is left out
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. JSON Schemas in definitions/schemas for agent, pipeline, gate and prompt, with the seven step kinds.
+2. internal/definition: loads the files, checks the schema, then references, order, approval, independence and trifecta rules 1 to 5. Every error names file, line and rule.
+3. The phase 1 bug-fix flow in definitions/, with tests that compare gates, tries and prompt with the fixed code.
+4. A set of broken definitions in the unit tests.
+5. ADR-0030 (0029 is taken by the branch of TASK-18).
+6. make check, pull request.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Schemas in definitions/schemas, validator in internal/definition, the phase 1 flow in definitions/pipelines/bugfix.yaml, broken definitions in TestBroken, ADR-0030. New dependency santhosh-tekuri/jsonschema v6.0.3. TASK-21.5: baseline, commit, delivery to staging and repeats after a lost sandbox are not steps; ADR-0030 lists what stays code. TASK-21.7: a gate names a check in code, and its CEL rule is a new field. TASK-21.17: a tool must be in the catalog with what it reads and lets out, or it is refused.
+<!-- SECTION:NOTES:END -->

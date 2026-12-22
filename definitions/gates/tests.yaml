@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: tests
+description: Every test of main reports a result, and none is worse than on main. New tests pass.
+check: tests
+inputs: {diff: required}
