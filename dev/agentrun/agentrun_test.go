@@ -197,7 +197,7 @@ func newLab(t *testing.T) *lab {
 	if err != nil {
 		t.Fatal(err)
 	}
-	image := regexp.MustCompile(`image: (pgsty/minio:\S+)`).FindSubmatch(compose)
+	image := regexp.MustCompile(`image: (pgsty/silo:\S+)`).FindSubmatch(compose)
 	if image == nil {
 		t.Fatal("no image of minio in compose.yaml")
 	}

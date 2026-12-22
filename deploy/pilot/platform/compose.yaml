@@ -178,13 +178,13 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
-    networks: [forgejo-postgres, worker-forgejo, in-forgejo]
+    networks: [forgejo-postgres, worker-forgejo, protection-forgejo, in-forgejo]
 
   # Object storage on this server: the names of the buckets are constants in the
   # code, and at Hetzner a name is unique among all customers. Part of the backup.
   minio:
     <<: *service
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
     command: ["server", "/data"]
     env_file: [{path: /run/tada/env/minio.env, format: raw}]
     environment:
@@ -320,6 +320,21 @@ services:
       S3_ACCESS_KEY: audit-copier
     networks: [audit-postgres, audit-minio]
 
+  # Compares the rules on Forgejo and GitHub with the list of protected paths.
+  # Not a service: the timer tada-protection runs it (protection.sh). Its tokens
+  # can only read. GITHUB_API_URL in pilot.env is for the rehearsal.
+  protection:
+    <<: *job
+    profiles: [timer]
+    image: ${TADA_IMAGE:?deploy sets it}
+    command: [protection, check] # docker compose run replaces it whole
+    read_only: true
+    env_file: [{path: /run/tada/env/protection.env, format: raw, required: false}]
+    environment:
+      FORGEJO_URL: http://forgejo:3000
+      GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+    networks: [protection-forgejo, out-protect]
+
   prometheus:
     <<: *service
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
@@ -398,6 +413,7 @@ networks:
   worker-temporal: *internal
   worker-minio: *internal
   worker-forgejo: *internal
+  protection-forgejo: *internal
   gateway-postgres: *internal
   audit-postgres: *internal
   audit-minio: *internal
@@ -423,6 +439,7 @@ networks:
   out-dex: {driver_opts: {com.docker.network.bridge.name: t-out-dex}}
   out-alerts: {driver_opts: {com.docker.network.bridge.name: t-out-alerts}}
   out-worker: {driver_opts: {com.docker.network.bridge.name: t-out-worker}}
+  out-protect: {driver_opts: {com.docker.network.bridge.name: t-out-protect}}
   monitor: {driver_opts: {com.docker.network.bridge.name: t-monitor}}
 
 volumes:

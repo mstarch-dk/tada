@@ -84,6 +84,7 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 - **Only versions that are at least 7 days old** are proposed, so that others can notice a compromised release first. GitHub tags and some images have no date; look at the release yourself.
 - **`MAJOR`** changes the first number or, for example, the version of Postgres. It is never written automatically: read the release notes and plan it. Forgejo stays on its LTS release, 15.
 - **`rebuilt`** means that the same tag has new contents, usually fixes in the base image.
+- **A renamed image shows nothing:** only the pinned name is asked. The object storage was called `pgsty/minio` until 2026-08-06, and is `pgsty/silo` since.
 - Not shown: kubectl and the node image, which follow from the version of kind, and modules that tada uses only indirectly. The scan reports the latter when it matters.
 
 **Test an update before it is merged.** Put it on a branch, and run:
@@ -91,7 +92,8 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | What changed | Tests, besides those for every pull request |
 | --- | --- |
 | A Go module | `make scan dev-e2e kind-e2e` |
-| Postgres, Temporal, Forgejo or MinIO | `make scan dev-e2e`, then `make kind-deps kind-deps-check kind-e2e` |
+| Postgres, Temporal or Forgejo | `make scan dev-e2e`, then `make kind-deps kind-deps-check kind-e2e` |
+| The object storage (`minio`, image `pgsty/silo`) | The same, `make audit-test recorded-data-test` and `make pilot-test`. Read the release notes on data that an older version wrote, and [try the upgrade](runbooks/update-pilot.md#the-object-storage) when they mention it |
 | The package mirror | `make scan dev-e2e mirror-test` |
 | Telemetry images | `make scan dev-obs-up dev-obs-smoke` |
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |

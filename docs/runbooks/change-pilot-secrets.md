@@ -18,7 +18,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 
 `make pilot-test` changes these this way: the database passwords of `tada_service`, `tada_migrator` and `tada_audit`, the storage key of `audit-copier`, and the password of Grafana.
 
-**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`).
+**Tried on the real server on 2026-12-21,** each with a test that the new value works and the old one is refused: all of `postgres/*` except `superuser`, `minio/*`, `dex_client`, `grafana_admin`, `forgejo/*`, `run_token/*`, `temporal_certificates/*` and `backup/password`, and both SSH keys to the sandbox server. Not tried yet: what somebody else gives out (`github/*`, `provider_keys/*`, `alerts/*`, `backup/s3_*`), and `protection/*`.
 
 ## What each one needs
 
@@ -34,6 +34,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 | `backup/s3_*` | Hetzner Console → Object Storage | Delete the old key there, then run a backup |
 | `backup/password` | – | **Not this way:** see below |
 | `forgejo/*` | See below | |
+| `protection/*` | [See below](#the-tokens-of-the-check) | |
 | `run_token/*` | [change-run-token-key.md](change-run-token-key.md), with `run_token` in place of Secret and ConfigMap | The waiting times there hold here too, unless no run is active |
 | `temporal_certificates/*` | See below | |
 
@@ -56,6 +57,36 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-postgre
 ```bash
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-postgres-1 psql -U postgres -d forgejo -c 'DELETE FROM access_token WHERE id = <id>'"
 ```
+
+## The tokens of the check
+
+The timer `tada-protection` compares the rules on Forgejo and GitHub with the list of protected paths ([protected-paths.md](protected-paths.md)). It has two tokens that can only read. Without them the check fails, and `ProtectionUnknown` fires; nothing else stops.
+
+**`protection/forgejo_token`** belongs to `tada-run-admin`, with the scopes `read:admin` and `read:repository`. `pilot forgejo-tokens` makes it with the other two tokens of Forgejo, as above.
+
+**`protection/github_token`** is a fine-grained token of the owner, because only an administrator of the repository sees who has an exception. Make it at GitHub under **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**:
+
+- Name: `tada pilot: protection check`. Expiration: one year at most, and a reminder in your calendar a week before.
+- Resource owner: the owner of the products. Repository access: **Only select repositories**, each repository in [definitions/products](../../definitions/products/).
+- Repository permissions: **Administration: Read-only** and **Contents: Read-only**. *Metadata* comes by itself. Nothing else, and nothing for the account.
+
+Put it in the encrypted file without an editor, and bring it to the server. The command waits for the token; paste it and press Ctrl-D:
+
+```bash
+source dev/bind-tools.sh && jq -Rs 'rtrimstr("\n")' | SOPS_AGE_KEY_FILE=$PILOT_DIR/operator.age.key sops set --value-stdin $PILOT_DIR/secrets.sops.yaml '["protection"]["github_token"]'
+```
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot secrets
+```
+
+Then run the check, and look at what it says. It must not say `the token may not see who has an exception`:
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform 'systemctl start tada-protection.service; journalctl --unit tada-protection --since -5min --no-pager'
+```
+
+Delete the old token at GitHub afterwards. When a token expires, the check fails with `status 401`, and `ProtectionUnknown` comes within about an hour and a quarter.
 
 ## Certificates for Temporal
 

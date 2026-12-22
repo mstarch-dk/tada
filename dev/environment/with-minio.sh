@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-image=$(sed -n 's/^ *image: *\(pgsty\/minio:[^ ]*\).*/\1/p' dev/compose/compose.yaml)
+image=$(sed -n 's/^ *image: *\(pgsty\/silo:[^ ]*\).*/\1/p' dev/compose/compose.yaml)
 [[ -n $image ]] || { echo "$0: no image of minio in dev/compose/compose.yaml" >&2; exit 1; }
 
 container=$(docker run --detach --rm --publish 127.0.0.1::9000 --tmpfs /data \

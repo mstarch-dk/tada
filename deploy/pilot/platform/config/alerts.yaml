@@ -55,3 +55,16 @@ groups:
       - alert: CertificateEnds
         expr: tada_certificate_end_seconds - time() < 21 * 86400
         annotations: {summary: "The certificates for Temporal end soon: docs/runbooks/change-temporal-certificates.md"}
+      # Rules of git hosts that are not those of the list of protected paths
+      # (ADR-0016); protection.sh writes the metrics every 15 minutes.
+      - alert: ProtectionDiffers
+        expr: tada_protection_differs == 1
+        annotations: {summary: "{{ $labels.host }} {{ $labels.repository }}: {{ $labels.what }}. docs/runbooks/protected-paths.md"}
+      - alert: RulesetChanged
+        # Also a rule that somebody lifted and set again between two checks.
+        expr: time() - tada_ruleset_changed_seconds < 86400
+        annotations: {summary: "Somebody changed the ruleset \"{{ $labels.ruleset }}\" of {{ $labels.repository }} {{ $value | humanizeDuration }} ago. docs/runbooks/protected-paths.md"}
+      - alert: ProtectionUnknown
+        expr: time() - tada_protection_checked_seconds > 3600 or absent(tada_protection_checked_seconds)
+        for: 15m
+        annotations: {summary: "Nobody knows whether the rules of the git hosts are those of the list. docs/runbooks/protected-paths.md"}
