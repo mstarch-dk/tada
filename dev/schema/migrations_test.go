@@ -59,7 +59,8 @@ const filled = fill + `
 INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_commits, occurred_at, event_id, promotion_id)
     SELECT id(1), 'revert', repeat('d', 40), ARRAY[repeat('d', 40)], ARRAY[repeat('c', 40)], now(), max(id), id(1) FROM events;
 INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());
-INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());`
+INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());
+INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1));`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
@@ -155,6 +156,8 @@ func TestRefused(t *testing.T) {
 			"UPDATE sessions SET token_sha256 = 'token'"},
 		{"an agent that finished without a patch", "finished_has_patch",
 			"UPDATE agent_runs SET patch_artifact_id = NULL"},
+		{"two plans of one step", "one_of_each_kind",
+			"INSERT INTO artifacts (step_id, type, object_key, sha256, size_bytes) SELECT id(1), 'plan', 'p/' || n, repeat('a', 64), 1 FROM generate_series(1, 2) n"},
 		{"delete a run that has steps", "steps_run_id_fkey",
 			"DELETE FROM runs"},
 	} {

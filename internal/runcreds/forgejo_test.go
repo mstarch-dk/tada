@@ -229,8 +229,8 @@ func (b *bench) state(u user) string {
 	return "deleted"
 }
 
-// TestOneRunCannotReachAnother is criterion 1 of TASK-10, except for artifacts,
-// which no run can reach yet.
+// TestOneRunCannotReachAnother is criterion 1 of TASK-10. The part about
+// artifacts is TestOneRunCannotReadAnother in internal/artifact.
 func TestOneRunCannotReachAnother(t *testing.T) {
 	b := newBench(t)
 	runA, runB := b.start(), b.start()

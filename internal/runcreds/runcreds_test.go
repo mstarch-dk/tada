@@ -28,7 +28,7 @@ func TestUserName(t *testing.T) {
 // TestCredentialsAreNotShown covers the ways in which they could reach a log or
 // the history of Temporal.
 func TestCredentialsAreNotShown(t *testing.T) {
-	c := Credentials{ModelToken: "secret", ForgejoToken: "secret"}
+	c := Credentials{ModelToken: "secret", ArtifactToken: "secret", ForgejoToken: "secret"}
 	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x"} {
 		for _, value := range []any{c, &c, struct{ C Credentials }{c}} {
 			if text := fmt.Sprintf(verb, value); strings.Contains(text, "secret") || strings.Contains(text, "736563726574") {

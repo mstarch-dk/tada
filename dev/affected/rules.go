@@ -79,6 +79,14 @@ var checks = []check{
 		},
 	},
 	{
+		name: "artifacts-test", run: []string{"artifacts-test"},
+		// The tokens decide which run may read.
+		paths: []string{
+			"internal/artifact/", "db/queries/artifacts.sql", "db/migrations/*_typed_artifacts.sql", "internal/runtoken/", "internal/runcreds/runcreds.go",
+			"dev/environment/with-minio.sh", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+		},
+	},
+	{
 		name: "fixtures-check", run: []string{"fixtures-check"},
 		paths: []string{"dev/fixtures/"},
 	},
@@ -236,7 +244,7 @@ var protectedPaths = []string{
 // that names one of them in broad is required for it too.
 var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
-	"internal/runcreds/", "internal/runtoken/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
+	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
 	"internal/auth/approval.go", "deploy/release-check.sh",
 }, protectedPaths...)
 

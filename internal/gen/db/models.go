@@ -44,7 +44,7 @@ type Approval struct {
 	DecidedAt   pgtype.Timestamptz
 }
 
-// What a step produced: patches, reports, evidence. The content is in object storage
+// What a step produced: patches, reports, evidence. Never changed. The content is in object storage
 type Artifact struct {
 	ID            pgtype.UUID
 	StepID        pgtype.UUID
@@ -54,6 +54,7 @@ type Artifact struct {
 	Sha256        string
 	SizeBytes     int64
 	CreatedAt     pgtype.Timestamptz
+	Untrusted     bool
 }
 
 // Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted
@@ -316,6 +317,14 @@ type Step struct {
 	EndReason pgtype.Text
 	StartedAt pgtype.Timestamptz
 	EndedAt   pgtype.Timestamptz
+	Untrusted pgtype.Bool
+}
+
+// What the definition of a step lets it read, and which artifact it got. Nothing else can be read
+type StepInput struct {
+	StepID     pgtype.UUID
+	Type       string
+	ArtifactID pgtype.UUID
 }
 
 // What somebody asked for, and its state

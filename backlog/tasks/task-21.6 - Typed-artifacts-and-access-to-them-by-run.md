@@ -1,9 +1,15 @@
 ---
 id: TASK-21.6
 title: Typed artifacts, and access to them by run
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:31Z'
+updated_date: '2026-12-22T11:57:45Z'
+field_updated_at:
+  status: '2026-12-22T11:57:45.767Z'
+  assignee: '2026-12-22T11:57:45.767Z'
+  content: '2026-12-22T11:57:45.767Z'
 labels:
   - phase-2
   - definitions
@@ -21,6 +27,9 @@ ordinal: 67060
 workflow_history:
   - at: '2026-12-22T07:39:32Z'
     status: To Do
+  - at: '2026-12-22T11:57:45Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -37,3 +46,15 @@ Steps of phase 2 hand work to each other: a plan, a reproduction test, a diff, r
 - [ ] #4 Each artifact says whether it comes from untrusted content, and a step that reads it inherits that
 - [ ] #5 With the token of run A, an artifact of run B is refused; this closes criterion 1 of TASK-10
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Migration 00016: artifacts say whether they are untrusted (default true, also for the writers of phase 1), services can only add to them, one artifact of each kind per step. New table step_inputs has what a step declared and exactly which artifact it got. steps.untrusted has the taint of the step.
+2. Package internal/artifact: JSON Schemas with a version and Go types for plan, reproduction-test, diff, review-findings, gate-results and questions. Store.Begin fixes the inputs of a step from its definition, Store.Write checks and stores, Store.Inputs and Store.Read give only those inputs. Contents are in object storage under their hash, and the hash is checked when read.
+3. Taint: a step is untrusted if its definition says so, if it reads text of people, or if one input is untrusted. What it writes gets the same mark; a writer cannot say otherwise.
+4. Access with run tokens: audience artifacts in internal/runtoken, a token for it from internal/runcreds, and a read-only HTTP handler that takes run and step from the token. No service serves it yet.
+5. make artifacts-test on a throwaway Postgres and MinIO, with the rights of the services: the five criteria, and criterion 1 of TASK-10 with tokens of runcreds. Retention: step_inputs goes with the run.
+6. ADR-0033, threat model, diagrams, rule in dev/affected.
+Not here: the interpreter (21.5) and the gates (21.7) adopt the package after merging.
+<!-- SECTION:PLAN:END -->

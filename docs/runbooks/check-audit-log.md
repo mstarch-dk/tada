@@ -49,7 +49,7 @@ The restored database is older than the copy and would give out the same numbers
 
 | Who has | Can | Cannot |
 | --- | --- | --- |
-| **A service of tada**, or its password `tada_service` | Add false entries, with the name of another service. Leave out its own. Read the log | Change, delete or empty `events`, `approvals`, `gate_results` and `run_manifests`. Choose the time or number of an event. Reach the copy, or another database |
+| **A service of tada**, or its password `tada_service` | Add false entries, with the name of another service. Leave out its own. Read the log | Change, delete or empty `events`, `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs`. Choose the time or number of an event. Reach the copy, or another database |
 | **`audit-copier`**, or its credentials | Stop the copying, write false copies of events that are not copied yet, and write a newer version over a copy, which `verify` reports | Change the database. Remove or shorten the retention of the first version of a copy |
 | **The role for migrations**, `tada_migrator` | **Everything in tada's database:** it owns the tables, so it can change or delete entries, give rights to others, or add a trigger that falsifies new entries before they are copied | Change what is copied already: `verify` finds the difference. Reach Temporal's or Forgejo's database, read files of the server, or become a superuser |
 | **The administrator of Postgres**, `tada` (on the pilot `postgres`), or the server itself | Everything in every database, and in the cluster also the credentials of `audit-copier` | Remove copies before the retention ends, without the administrator of the object storage |
@@ -61,6 +61,6 @@ What else it does not do:
 
 - **After the retention, 365 days on the pilot and 30 days locally, a copy can be deleted** by an administrator ([ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md)). Copies that the pilot wrote before that setting have 30 days. The rows in the database are not deleted.
 - **On the pilot, the copy is on the same server as the database.** Whoever takes over that server can delete both. The nightly backup has another copy, for which the server has the key too.
-- Only `events` is copied. `approvals`, `gate_results` and `run_manifests` are append-only for services, but have no copy.
+- Only `events` is copied. `approvals`, `gate_results`, `run_manifests`, `artifacts` and `step_inputs` are append-only for services, but have no copy.
 - **An entry can name a run that no longer exists.** Runs are deleted 180 days after their last use, and the entry `run.deleted` says when. The entries themselves stay.
 - A number that is missing is not proof of a deletion: a transaction that was undone leaves one too.
