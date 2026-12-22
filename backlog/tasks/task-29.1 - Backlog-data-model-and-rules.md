@@ -1,12 +1,15 @@
 ---
 id: TASK-29.1
 title: 'Backlog: data model and rules'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T20:42:38Z'
-updated_date: '2026-12-22T21:19:08Z'
+updated_date: '2026-12-22T21:30:32Z'
 field_updated_at:
-  content: '2026-12-22T21:19:08.057Z'
+  content: '2026-12-22T21:30:32.366Z'
+  status: '2026-12-22T21:30:32.366Z'
+  assignee: '2026-12-22T21:30:32.366Z'
 labels:
   - backlog
   - data
@@ -22,6 +25,9 @@ ordinal: 74000
 workflow_history:
   - at: '2026-12-22T20:42:38Z'
     status: To Do
+  - at: '2026-12-22T21:30:32Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -43,3 +49,14 @@ work_items has no number, parent, dependency, priority, criteria, notes or quest
 - [ ] #9 Requests are stored apart from items with question, scope, answer and reason; an item can wait for several, and one request can hold several items
 - [ ] #10 Only a person can answer a request, and withdrawing a yes holds back items that have not begun, shown in a test
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Migration 00021: extend work_items (number, type, parent, milestone, priority, rank, due date, labels, links, plan, notes, final summary, for a person, taken, release, version) and add tables for relations, criteria, questions, comments, assignees, milestones, requests, actors, numbers and history. Existing items get a number and a first history entry.
+2. The database enforces what must hold whoever writes: numbers used once, same repository, no circles, version, history of every field (triggers, so that the run machinery is covered too), no release of an item for a person, no deletion past the function for it.
+3. Package internal/backlog: actors (person, assistant, run, tada) with the table of ADR-0038, Create, Edit, Take, Release, requests, milestones, Get, List, Flow, Delete. Every write names the version it read.
+4. Readiness is a view, the steps are calculated in Go. Nothing of it is stored.
+5. Retention: the worker no longer deletes items without a run; docs of ADR-0027 and the runbook follow.
+6. Tests: make backlog-test on a throwaway Postgres, migration tests for old data and refusals, recorded-data-test for retention. Docs, schema diagram, rule in dev/affected.
+<!-- SECTION:PLAN:END -->

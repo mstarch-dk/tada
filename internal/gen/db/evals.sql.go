@@ -203,7 +203,7 @@ func (q *Queries) CreateEvalTadaRun(ctx context.Context, arg CreateEvalTadaRunPa
 }
 
 const createEvalWorkItem = `-- name: CreateEvalWorkItem :one
-INSERT INTO work_items (repository_id, type, state, title, body, created_by) VALUES ($1, 'bug_fix', 'done', $2, $3, $4)
+INSERT INTO work_items (repository_id, type, state, title, body, created_by) VALUES ($1, 'bug', 'done', $2, $3, $4)
 RETURNING id
 `
 

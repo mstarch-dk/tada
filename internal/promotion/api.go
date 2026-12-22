@@ -190,7 +190,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 			if count == 0 {
 				return refuse(connect.CodeFailedPrecondition, "the change is on the product already")
 			}
-			if err := q.GiveToPerson(ctx, pgUUID(run)); err != nil {
+			if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(caller.ID)}), q.GiveToPerson(ctx, pgUUID(run))); err != nil {
 				return err
 			}
 		}

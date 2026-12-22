@@ -94,7 +94,7 @@ func (q *Queries) CreateStep(ctx context.Context, arg CreateStepParams) error {
 
 const createWorkItem = `-- name: CreateWorkItem :one
 INSERT INTO work_items (repository_id, type, title, body, source_url, created_by)
-VALUES ($1, 'bug_fix', $2, $3, $4, $5)
+VALUES ($1, 'bug', $2, $3, $4, $5)
 RETURNING id
 `
 
@@ -503,7 +503,7 @@ func (q *Queries) ListSteps(ctx context.Context, runID pgtype.UUID) ([]ListSteps
 }
 
 const lockWorkItem = `-- name: LockWorkItem :one
-SELECT w.state, w.title, w.body, w.repository_id, r.staging_name, r.data_level
+SELECT w.state, w.title, w.body, w.for_person, w.repository_id, r.staging_name, r.data_level
 FROM work_items w
 JOIN repositories r ON r.id = w.repository_id
 WHERE w.id = $1
@@ -514,6 +514,7 @@ type LockWorkItemRow struct {
 	State        string
 	Title        string
 	Body         string
+	ForPerson    bool
 	RepositoryID pgtype.UUID
 	StagingName  string
 	DataLevel    string
@@ -526,6 +527,7 @@ func (q *Queries) LockWorkItem(ctx context.Context, id pgtype.UUID) (LockWorkIte
 		&i.State,
 		&i.Title,
 		&i.Body,
+		&i.ForPerson,
 		&i.RepositoryID,
 		&i.StagingName,
 		&i.DataLevel,
@@ -538,10 +540,11 @@ UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
 WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND r.status IN ('failed', 'stopped')
   AND NOT EXISTS (SELECT FROM runs newer WHERE newer.work_item_id = w.id AND newer.created_at > r.created_at)
+  AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada')
 `
 
 // After a run that did not reach staging, a person decides about the item. Not
-// if it has a newer run, which can be when this is repeated.
+// if it has a newer run or a person has taken it, which can be when this is repeated.
 func (q *Queries) ReleaseWorkItem(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, releaseWorkItem, id)
 	return err
@@ -562,16 +565,12 @@ func (q *Queries) SetStaging(ctx context.Context, arg SetStagingParams) error {
 	return err
 }
 
-const setWorkItemState = `-- name: SetWorkItemState :exec
-UPDATE work_items SET state = $2, updated_at = now() WHERE id = $1
+const startWorkItem = `-- name: StartWorkItem :exec
+UPDATE work_items SET state = 'in_progress', taken_by = actor_id('tada', NULL, NULL, NULL), taken_at = now(), updated_at = now() WHERE id = $1
 `
 
-type SetWorkItemStateParams struct {
-	ID    pgtype.UUID
-	State string
-}
-
-func (q *Queries) SetWorkItemState(ctx context.Context, arg SetWorkItemStateParams) error {
-	_, err := q.db.Exec(ctx, setWorkItemState, arg.ID, arg.State)
+// From here on tada has taken it, and no person can.
+func (q *Queries) StartWorkItem(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, startWorkItem, id)
 	return err
 }
