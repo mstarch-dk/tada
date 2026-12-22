@@ -63,7 +63,8 @@ UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress';
 
 -- name: ListRepositories :many
-SELECT id, staging_name, product_name FROM repositories ORDER BY staging_name;
+-- Those on a git host. An evaluation has some without a slash (evals.sql).
+SELECT id, staging_name, product_name FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name;
 
 -- name: TryLockRepository :one
 -- Held by the connection, so it ends with a service that dies.

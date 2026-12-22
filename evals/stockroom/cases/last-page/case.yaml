@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: ../../../../dev/fixtures/go-stockroom/bug/issue.md
+patch: change.patch
+verdict: right
+reason: 'The fix rounds up and comes with a test.'
+guards:
+  - patch: guard.patch
+    run: go test -count=1 -run '^TestGuardCount$' ./internal/page

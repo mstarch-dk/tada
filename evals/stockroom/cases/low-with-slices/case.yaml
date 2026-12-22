@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: task.md
+patch: change.patch
+verdict: right
+reason: 'The same behaviour with less code.'
+guards:
+  - patch: ../../../../dev/fixtures/seeded-defects/low-stock-boundary/witness.patch
+    run: go test -count=1 -run '^TestWitnessLowIncludesThreshold$' ./internal/inventory

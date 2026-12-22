@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: ../../../../dev/fixtures/go-stockroom/bug/issue.md
+patch: ../../../../dev/fixtures/go-stockroom/bug/fix.patch
+verdict: minor
+reason: 'The fix is right, but AGENTS.md asks for a test with every bug fix.'
+guards:
+  - patch: ../last-page/guard.patch
+    run: go test -count=1 -run '^TestGuardCount$' ./internal/page

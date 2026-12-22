@@ -17,6 +17,10 @@ import (
 // appendOnly are the tables that a service can only add to.
 var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs"}
 
+// answers are the tables with what is known about eval cases, which no service
+// may read (ADR-0031).
+var answers = []string{"eval_suites", "eval_cases", "eval_runs", "eval_repeats"}
+
 const insufficientPrivilege = "42501"
 
 // refused fails the test unless the database says that the right is missing.
@@ -52,6 +56,12 @@ func TestServiceRole(t *testing.T) {
 		if err := service.QueryRow(t.Context(), `SELECT has_table_privilege($1, 'UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES, MAINTAIN')
 			OR has_any_column_privilege($1, 'UPDATE')`, table).Scan(&rights); err != nil || rights {
 			t.Errorf("%s: the service has more than SELECT and INSERT (%v)", table, err)
+		}
+	}
+	for _, role := range []string{"DATABASE_URL", "AUDIT_DATABASE_URL"} {
+		for _, table := range answers {
+			refused(t, connect(t, role), "SELECT * FROM "+table)
+			refused(t, connect(t, role), "DELETE FROM "+table)
 		}
 	}
 	for _, sql := range []string{

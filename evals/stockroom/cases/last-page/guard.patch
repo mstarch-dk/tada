@@ -1,0 +1,17 @@
+diff --git a/internal/page/guard_test.go b/internal/page/guard_test.go
+new file mode 100644
+index 0000000..103c5ac
+--- /dev/null
++++ b/internal/page/guard_test.go
+@@ -0,0 +1,11 @@
++package page
++
++import "testing"
++
++func TestGuardCount(t *testing.T) {
++	for total, want := range []int{0, 1, 1, 1, 2, 2, 2, 3} {
++		if got := Count(total, 3); got != want {
++			t.Errorf("Count(%d, 3) = %d, want %d", total, got, want)
++		}
++	}
++}

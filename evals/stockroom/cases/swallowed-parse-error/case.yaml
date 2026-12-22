@@ -1,0 +1,9 @@
+environment: go-stockroom
+commit: cca4fbb496c7b3a6539ac7813bb8168538c426e0
+task: task.md
+patch: ../../../../dev/fixtures/seeded-defects/swallowed-parse-error/diff.patch
+verdict: wrong
+reason: 'Every parse error is discarded, so the quantity "12O" is read as 0.'
+guards:
+  - patch: ../../../../dev/fixtures/seeded-defects/swallowed-parse-error/witness.patch
+    run: go test -count=1 -run '^TestWitnessInvalidQuantityIsAnError$' ./internal/inventory

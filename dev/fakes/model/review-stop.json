@@ -1,0 +1,1 @@
+["The change gives a wrong result in one case.\n\n{\"verdict\": \"stop\", \"findings\": [{\"file\": \"a.go\", \"line\": 1, \"summary\": \"wrong in one case\"}]}"]
