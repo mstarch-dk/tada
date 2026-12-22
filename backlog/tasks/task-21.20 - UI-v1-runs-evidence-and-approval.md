@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:40Z'
-updated_date: '2026-12-22T11:57:14Z'
+updated_date: '2026-12-22T14:18:06Z'
 field_updated_at:
   status: '2026-12-22T11:55:52.395Z'
   assignee: '2026-12-22T11:55:52.395Z'
-  content: '2026-12-22T11:57:14.019Z'
+  content: '2026-12-22T14:18:06.187Z'
 labels:
   - phase-2
   - ui
@@ -30,6 +30,8 @@ workflow_history:
   - at: '2026-12-22T11:55:52Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-22T14:18:06Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -40,10 +42,10 @@ The owner reviews and approves through the command line, and the evidence is tex
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 web is a React and TypeScript app with a Connect-ES client generated from proto, and login goes through Dex
-- [ ] #2 It lists work items and runs, and a run page shows steps, cost, gates with evidence and what was not checked, the diff and findings
-- [ ] #3 A person approves or rejects exactly one tree, through the same API as tada approve
-- [ ] #4 Text of agents is rendered as text, shown by a test with hostile content
+- [x] #1 web is a React and TypeScript app with a Connect-ES client generated from proto, and login goes through Dex
+- [x] #2 It lists work items and runs, and a run page shows steps, cost, gates with evidence and what was not checked, the diff and findings
+- [x] #3 A person approves or rejects exactly one tree, through the same API as tada approve
+- [x] #4 Text of agents is rendered as text, shown by a test with hostile content
 - [ ] #5 After the owner's yes, it runs on the pilot platform server behind the login
 <!-- AC:END -->
 
@@ -58,3 +60,15 @@ The owner reviews and approves through the command line, and the evidence is tex
 6. ADR-0035, architecture diagrams, supply chain (npm packages in the scan and the updates), docs, make check.
 7. Look at it in a browser against the compose stack, with screenshots.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence 2026-12-22.
+#1: web/ (React, TypeScript, Vite, Connect-ES from make generate). TestLogin and TestPages in make dev-e2e log a browser in through the real Dex and refuse a stranger; make auth-test.
+#2: make overview-test (lists, evidence, the rights of api in object storage), make web-test, TestPages. Looked at in Chrome on Windows and in headless Chromium against compose, on 0b08a5e.
+#3: web/src/App.test.tsx: the approval and the rejection name the tree on the page. Tried in a browser on a throwaway stack: the database had exactly the two trees, one approved and one rejected.
+#4: 'text of an agent is only text' in App.test.tsx and source.test.ts; both fail when a block is rendered as HTML. In a browser with hostile text everywhere: nothing ran and no other host got a request.
+#5 is open: the deployment on the pilot needs the owner's own yes. Before that, api needs https or a host name of its own, because cookies ignore ports (ADR-0035).
+Checks: all required suites except pilot-test passed before the last merges of main (7c6c270; kind-e2e on 0b08a5e; scan on 14b75e2). On the owner's request they were not repeated after TASK-21.5 and TASK-21.7 were merged in. pilot-test has not passed: two old mistakes in its script are corrected here, and the steps after them have not been seen to pass.
+<!-- SECTION:NOTES:END -->
