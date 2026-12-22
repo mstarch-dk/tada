@@ -19,18 +19,22 @@ import (
 // message to its agent, and an interrupt. The agent is a script that waits for
 // the message. A viewer may neither steer nor stop it.
 func TestSteerAgent(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("KUBERNETES_URL") != "" {
 		t.Skip("the cluster offers no fake agents")
 	}
+	besideFlow.Lock()
+	defer besideFlow.Unlock()
 	tada := newClient(t)
 	_, err := tada("login", "--dev", "operator")
 	require.NoError(t, err)
 	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
-	takeBack(t, conn)
+	takeBack(t, conn, steerSource)
+	waitForNone(t, conn, flowSource)
 
-	text, err := tada("item", "--source", flowSource, "acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
+	text, err := tada("item", "--source", steerSource, "acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
 	require.NoError(t, err)
 	item := regexp.MustCompile(`(?m)^work item ([0-9a-f-]{36})$`).FindStringSubmatch(text)
 	require.NotNil(t, item)
