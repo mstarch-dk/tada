@@ -1,23 +1,37 @@
 ---
 id: TASK-26
 title: Shorter Go tests in dev-e2e
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T17:09:34Z'
-updated_date: '2026-12-22T17:43:26Z'
+updated_date: '2026-12-22T18:09:38Z'
 field_updated_at:
-  content: '2026-12-22T17:43:26.542Z'
+  status: '2026-12-22T18:09:38.373Z'
+  content: '2026-12-22T18:09:38.726Z'
 labels:
   - testing
   - developer-experience
 dependencies: []
+modified_files:
+  - dev/e2e/canary_test.go
+  - dev/e2e/eval_test.go
+  - dev/e2e/flow_test.go
+  - dev/e2e/rights_test.go
+  - dev/e2e/steer_test.go
+  - dev/e2e/run.sh
+  - internal/evals/check.go
+  - docs/dev-setup.md
 priority: medium
 type: chore
 ordinal: 71000
 workflow_history:
   - at: '2026-12-22T17:09:34Z'
     status: In Progress
+  - at: '2026-12-22T18:09:38Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -28,12 +42,12 @@ make check requires dev-e2e for most code changes. It has the most recorded runs
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 What each slow test waits for is measured and recorded
-- [ ] #2 Each test that stays serial has a reason, in the code or in the pull request
-- [ ] #3 Every assertion is kept, or the pull request names what moved and where
-- [ ] #4 The changed tests pass three times in a row on a stack that is already up
-- [ ] #5 kind-e2e, which runs the same package, passes
-- [ ] #6 Times before and after are recorded per test and for the suite
+- [x] #1 What each slow test waits for is measured and recorded
+- [x] #2 Each test that stays serial has a reason, in the code or in the pull request
+- [x] #3 Every assertion is kept, or the pull request names what moved and where
+- [x] #4 The changed tests pass three times in a row on a stack that is already up
+- [x] #5 kind-e2e, which runs the same package, passes
+- [x] #6 Times before and after are recorded per test and for the suite
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -62,4 +76,16 @@ Found on the way: tada eval check started git before the sandbox, and git was cu
 
 Measured on 2026-12-22 beside a pilot-test: one after another 276 s; side by side 103, 103 and 104 s, all passed.
 No rule for TestEval: it ends about 15 s after the other tests, so leaving it out saves little.
+
+Later measurements, on 2bb4c47 with main merged:
+- Without a kind cluster: 110 s side by side.
+- With the kind cluster running: 286 s one after another, 179 s side by side. Many starts of sandboxes at once are then slower; why is not known.
+- First run after an image changed: 215 s in make check (kind cluster running). TestFlow and TestStopWorkingAgent then each wait about 82 s for a new baseline. The first run with the old tests took 420 s, on an empty Docker.
+kind-e2e passed with 147 s of Go tests; there is no time from before.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The slow Go tests of dev-e2e run side by side: 103 to 110 s instead of 276 s, or 179 s instead of 286 s while a kind cluster runs. No assertion moved to another suite. tada eval check no longer cuts off the files of a case when a sandbox starts slowly. make check passed on 2bb4c47 with dev-e2e and kind-e2e. Open: internal/environment/readiness.go has the same bug.
+<!-- SECTION:FINAL_SUMMARY:END -->

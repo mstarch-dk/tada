@@ -273,7 +273,8 @@ Measured on the reference machine, 2026-12-18. The hello path itself takes about
 | the same, repeated | 61 s | 56 s |
 | of which the Go tests; they run at the same time, and the longest is the sandbox network | 23 s | 8 s |
 | of which the protected paths | 18 s | 18 s |
-| The Go tests on 2026-12-22, with flows and evaluations, beside another suite: one after another, and side by side | 4 min 36 s, 1 min 44 s | not measured |
+| The Go tests on 2026-12-22, with flows and evaluations: one after another, and side by side | 4 min 36 s, 1 min 44 s | not measured |
+| the same, while the kind cluster runs too, which makes many starts of sandboxes at once slower | 4 min 46 s, 2 min 59 s | not measured |
 | Clean checkout with an empty Docker and no tools or Go modules: `make dev-up`, then `make dev-e2e` | 37 s + 2 min 37 s | see below |
 
 A clean checkout on kind was measured on a GitHub runner, not on the reference machine: `make kind-up` 5 min 4 s, `make kind-deps` 50 s, `make kind-e2e` 4 min 40 s.
