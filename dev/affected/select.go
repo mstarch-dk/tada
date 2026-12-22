@@ -62,6 +62,9 @@ type selector struct {
 func (s selector) reason(c check, changed changes) cause {
 	var found cause
 	note := func(file string, l level) {
+		if c.byHand {
+			l = min(l, recommended)
+		}
 		if l > found.level {
 			found = cause{file, l}
 		}
