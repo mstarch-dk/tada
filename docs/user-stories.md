@@ -107,7 +107,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] An item gets a short number that I can use in conversation, such as `MR-12`
 - [ ] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
 - [ ] I can do it on a page, on the command line, or by asking my assistant
-- [ ] Work that only a person can do has its place there too
+- [ ] Work that only a person can do has its place there too, and tada never begins it
 - [x] Files of a refused type, such as a database migration, stop the change
 - [ ] tada recognises refused work before an agent spends money on it
 
@@ -146,6 +146,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] Questions about several items come together
 - [ ] I see an estimate of the cost
 - [ ] I release items to tada, one, many or a whole epic, and only a person can do that
+- [ ] With the release I see the decisions that tada will need from me, and answer them at once
 - [ ] With the release I choose how much tada involves me: `auto` never, `plan` once before the work, `manual` at each decision
 - [ ] In `auto`, the agent takes the most sensible reading of what is unclear and notes it
 
@@ -218,7 +219,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I can send a working agent a message, or interrupt it
 - [ ] A map shows epics, items and dependencies, with what works, what waits for me, and what is blocked and why
 - [ ] Each item shows its runs, its pull request and its cost, also for work by people
-- [ ] One list shows the plans, questions and changes that wait for me, and I answer there or with my assistant
+- [ ] One list shows what waits for me, with quick decisions apart from real work. I answer there, and my assistant can prepare the answer
 - [ ] I can change the mode of an item at any time
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [ ] I can pause a run, or take it over on my own machine and hand it back

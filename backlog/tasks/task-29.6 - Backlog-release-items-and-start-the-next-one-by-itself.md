@@ -4,9 +4,9 @@ title: 'Backlog: release items, and start the next one by itself'
 status: To Do
 assignee: []
 created_date: '2026-12-22T20:42:40Z'
-updated_date: '2026-12-22T21:08:21Z'
+updated_date: '2026-12-22T21:19:08Z'
 field_updated_at:
-  content: '2026-12-22T21:08:21.835Z'
+  content: '2026-12-22T21:19:08.486Z'
 labels:
   - backlog
   - pipeline
@@ -41,4 +41,7 @@ An operator starts each run by hand, so their time grows with the number of item
 - [ ] #4 A failed item goes to a person and holds up only what depends on it
 - [ ] #5 No other way starts an item, shown with an import, an assistant and a run
 - [ ] #6 The pipeline diagram and the threat model are updated
+- [ ] #7 The release shows the requests that tada can foresee for the chosen items, and a person can answer them there
+- [ ] #8 An item begins only when all requests that it waits for have a yes; a need that shows during a run ends the run and raises one request
+- [ ] #9 A run of a released item has the right of the person who released it to pull packages, looked up when it begins
 <!-- AC:END -->

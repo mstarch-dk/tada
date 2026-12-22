@@ -42,7 +42,8 @@ The measure is Backlog.md 2.0.5, with which tada itself is built. **What tada's 
 | **Title, description, created by** | As in `work_items` today |
 | **State** | One of those of `work_items`. "Blocked" and "ready to begin" are not states: they follow from the relations |
 | **Type** | Feature, bug, enhancement, task, chore, docs or spike. Whether tada can do it is a separate question, answered at the release |
-| **Relations** | At most one `parent`. Any number of `blocked by`, `related` and `discovered from`. A circle is refused. An epic is an item with children |
+| **For a person** | A mark for work that tada must not begin, such as running a migration or making an account. Without it, a person or tada can do the item. Backlog.md has no such field, so an export writes it as the label `for-person` |
+| **Relations** | At most one `parent`. Any number of `blocked by`, `related` and `discovered from`. A circle is refused. An epic is an item with children. An item can also wait for a request, see [below](#requests-to-a-person) |
 | **Milestone, labels** | One milestone, any number of labels |
 | **Priority** | High, medium or low, and an order by hand. A due date if needed |
 | **Acceptance criteria** | A numbered list, each open or met. A second list, the definition of done, can have defaults for the repository |
@@ -101,9 +102,10 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 | Create, edit, link, add notes | From `operator` | Yes | A draft or a note, see below |
 | Take an item | From `operator` | Yes | No, tada does it |
 | Change priority, decline | From `operator` | Yes | No |
-| **Release an item to tada, start a run, approve a change** | `operator`, `approver` | **No** | **No** |
+| Raise a request | From `operator` | Yes | Yes |
+| **Release an item to tada, start a run, approve a change, answer a request** | `operator`, `approver`; see below for requests | **No** | **No** |
 
-1. **Releasing is a person's decision about one text.** The person confirms one of the types of [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md), and an item without one cannot be released. The release is a mark beside the state, and replaces the start of each single run: tada may start a released item later by itself. A change of the title, text or criteria ends the release. This keeps the rule that no text reaches an agent before a person accepted it (T22).
+1. **Releasing is a person's decision about one text.** The person confirms one of the types of [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md), and an item without one, or one that is for a person, cannot be released. The release is a mark beside the state, and replaces the start of each single run: tada may start a released item later by itself. A change of the title, text or criteria ends the release. This keeps the rule that no text reaches an agent before a person accepted it (T22).
 2. **An assistant gets a token of its own,** made by a person who is logged in. It names both, has no more rights than the person, and lacks the last row. It ends like a session of the person ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)). Every entry in the history says "by the assistant of".
 3. **The limit only holds if the assistant cannot use the person's own session.** The command line keeps that in a file, and an assistant on the same account can read it. So people release and approve on the pages, and keep only the token of the assistant where it works.
 4. **Every write names the version that it read.** If somebody was faster, it is refused. Two people, or a person and tada, cannot take the same item.
@@ -117,9 +119,31 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 4. **Follow-ups are drafts** with the relation `discovered from`. A person releases, changes or declines them. A run may propose at most five. *This number is a starting value.*
 5. **Everything from the backlog is marked as data,** also text by people and other agents (T01, T04).
 
+### Requests to a person
+
+*Added on 2026-12-22, after the first version was accepted.*
+
+**Work and decisions are kept apart.** Work by a person takes time and has a result, so it is an item. A decision is a yes or a no in seconds, such as "may this repository use registry X?". As items, decisions would bury the work.
+
+| A request has | |
+| --- | --- |
+| Question and reason | One question that a yes or a no answers |
+| Asked by | A person, an assistant or a run |
+| Scope | One item or the whole repository. The widest sensible one is proposed, so that nobody is asked twice |
+| Waiting items | Any number. One answer can free several |
+| Answer | Yes or no, by whom, when and why. It can be withdrawn, which counts for what has not begun yet |
+
+1. **An item waits for a request as for another item,** and "why is this blocked?" shows both. A request never waits for anything. If a decision needs work first, that work is an item.
+2. **Only a person answers,** on the pages: an `admin` if the yes widens what tada or an agent may do, otherwise an `operator`.
+3. **A yes covers exactly what was asked.** If tada can carry it out itself, the page says in tada's own words what will happen, because the question may be text of an agent. Otherwise the yes is only recorded, and doing it is an item for a person. A new registry is such a case: it needs a pull request to tada ([ADR-0021](0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)).
+4. **After a no, the items stay blocked** until a person changes or declines them.
+5. **tada asks early.** At a release it shows the requests that it can foresee for all chosen items.
+6. **No run waits for an answer.** If the need shows only during the work, the run ends, its item waits, and tada takes the next one. The same question is not asked twice.
+7. **A request cannot open what [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) closes:** a secret in a change, a protected path or a refused type.
+
 ### When tada starts an item
 
-It is released, not taken, everything that blocks it is `done`, nothing is paused, and the [limits](0026-limits-of-runs-from-the-baseline-and-three-stops.md) allow it. The highest priority goes first. An item that fails goes to a person and holds up only what depends on it.
+It is released, not for a person, not taken, every request that it waits for has a yes, everything that blocks it is `done`, nothing is paused, and the [limits](0026-limits-of-runs-from-the-baseline-and-three-stops.md) allow it. The highest priority goes first. An item that fails goes to a person and holds up only what depends on it.
 
 ### The connection with git
 

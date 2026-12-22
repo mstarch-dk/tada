@@ -4,6 +4,9 @@ title: 'Backlog: data model and rules'
 status: To Do
 assignee: []
 created_date: '2026-12-22T20:42:38Z'
+updated_date: '2026-12-22T21:19:08Z'
+field_updated_at:
+  content: '2026-12-22T21:19:08.057Z'
 labels:
   - backlog
   - data
@@ -36,4 +39,7 @@ work_items has no number, parent, dependency, priority, criteria, notes or quest
 - [ ] #5 Ready and blocked items, and the steps by dependency, are calculated and not stored
 - [ ] #6 Items without a run are no longer deleted after 180 days; runs and transcripts keep their periods
 - [ ] #7 The schema diagram shows the new tables
+- [ ] #8 An item can be marked as for a person, and such an item cannot be released
+- [ ] #9 Requests are stored apart from items with question, scope, answer and reason; an item can wait for several, and one request can hold several items
+- [ ] #10 Only a person can answer a request, and withdrawing a yes holds back items that have not begun, shown in a test
 <!-- AC:END -->

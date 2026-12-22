@@ -69,7 +69,7 @@ The agent makes a plan in every mode. In `plan` and `manual`, tada ends the firs
 
 | Window | For |
 | --- | --- |
-| **The page "Waiting for me"** | All plans, questions and changes that wait, in one list. Read, answer, correct the plan, "go", change the mode |
+| **The page "Waiting for me"** | All plans, questions, requests and changes that wait, in one list, apart from the items that are for a person. Read, answer, correct the plan, "go", change the mode |
 | **The person's own assistant,** such as Claude Code, through MCP | Talk about a plan with the code at hand, and write the answer. It cannot give the "go" ([ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)), so its text counts when the person does |
 | **The command line** | Read, answer and change the mode towards more stops. The "go" is on the page, like the release |
 | **GitHub** | The pull request: comment, merge, close |

@@ -4,6 +4,9 @@ title: Modes auto, plan and manual, and the page Waiting for me
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:52Z'
+updated_date: '2026-12-22T21:19:08Z'
+field_updated_at:
+  content: '2026-12-22T21:19:08.953Z'
 labels:
   - pipeline
   - ui
@@ -15,6 +18,8 @@ dependencies:
 references:
   - >-
     docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
+  - >-
+    docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
 parent_task_id: TASK-30
 priority: high
 type: feature
@@ -38,4 +43,6 @@ The operator decides per item how much tada involves them. The mode says where t
 - [ ] #4 One page lists plans, questions and changes that wait; a person answers, corrects, says go and changes the mode there
 - [ ] #5 An assistant can read the thread of an item and write an answer, and cannot say go
 - [ ] #6 The same change passes the same gates in all three modes, shown in a test
+- [ ] #7 The page shows quick decisions (requests, questions, plans, changes) apart from items for a person
+- [ ] #8 For a request, the page says in the words of tada what a yes does, and shows the text of an agent as such
 <!-- AC:END -->
