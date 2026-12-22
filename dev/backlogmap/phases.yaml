@@ -33,15 +33,7 @@ phases:
   - id: "2"
     name: Verification, definitions & intake
     weeks: 5
-    blocks:
-      - "Definitions: YAML schemas, platform-config synced and signed"
-      - "PipelineInterpreter: agent, loop_until, gate, human_approval, await_input"
-      - "Full gate set: test integrity, frozen reproduction, changed-line coverage, CEL with evidence"
-      - "Risk tiers and a reviewer from a second model family"
-      - "Intake pipeline and clarification loop"
-      - "MCP gateway with tool pinning and per-run allowlists"
-      - "Typed artifacts, live steering, pr_followup"
-      - "UI v1 and failure classification v1"
+    milestone: m-2
     gate: "Is tada better than something simpler? It must find more faults than the same agent followed by one review with a second model."
 
   - id: "3"
