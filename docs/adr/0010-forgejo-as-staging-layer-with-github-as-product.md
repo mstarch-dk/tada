@@ -58,6 +58,40 @@ This adds four rules:
 
 *Note 2026-12-22, decided and not built yet: each change gets its own pull request, made and checked on the product's `main` alone, so the rule of one promotion at a time ends ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). A prototype comes first. Until then, everything here holds.*
 
+## Note 2026-12-22: independent changes, and a prepared row for the merges
+
+*From the prototype of TASK-30.1 [Independent changes side by side]; [dev/sidebyside](../../dev/sidebyside/README.md) has the numbers and tests. Decided, but not built yet: it replaces rule 1 above when TASK-30.2 [Pull requests without an approval in tada] is done. Until then, everything above holds.*
+
+**Each change is made and judged on the product's `main` alone and has its own pull request. Before the morning, tada also tests what `main` will be after each merge: change 1, then 1 and 2, then 1 to 3, and so on. After a merge, it brings only the next pull request up to date. Its tree was tested at night, so the gates do not run again, only GitHub's CI.**
+
+Five merges in one sitting, on the stand-in for GitHub. The waits are **simulated**, with gates of 20 minutes, CI of 8, and 5 to read each change. CI is an assumption.
+
+| Way | Wait in all | Gates again, night + morning | CI again | Wait if a person commits to `main` in between |
+| --- | --- | --- | --- | --- |
+| Bring all up to date after each merge | 1 h 36 min | 0 + 10 | 7 | 1 h 41 min |
+| Only the next one | 1 h 36 min | 0 + 4 | 4 | 1 h 41 min |
+| **Prepared row** (chosen) | **16 min** | **4 + 0** | **4** | **43 min** |
+| Prepared row, with CI at night too | 0 | 4 + 0 | 4 | 39 min |
+| All in one pull request | 0 | 1 + 0 | 1 | 29 min |
+| Without the rule on up-to-date branches | 0 | none | none | 0, but `main` can break |
+
+**Why this one:** it keeps every rule on GitHub and the merge of each pull request by a person. CI at night saves the last 16 minutes, but GitHub would then have to accept tada's word that CI passed for the same tree. One pull request for all would end the separate decision on each. Without the rule, two changes that passed alone broke `main` in the test.
+
+**Nothing was lost.** A conflict, or two changes that break only together, is known before the morning. The later change waits on its own branch, and the others go on. After a commit by a person on `main`, GitHub refuses the merge until the branch is tested again. A person's commit on a pull request is never overwritten.
+
+**The new role of staging:** a workshop, and no longer a queue.
+
+- `product/main` on Forgejo is a plain copy of GitHub's `main` and only moves forward. Runs start there.
+- Forgejo keeps the branches of the runs, and one for each foreseen state while its gates run.
+- `staging/main`, with its resets and replays, goes away. So does its repair.
+
+**What it costs:**
+
+- **One more round of gates for each change after the first,** about 20 minutes in a sandbox. Five changes need about 40 minutes more at night with two at a time, ten about 100.
+- **The order counts.** If a person closes a change or takes another one first, the results after it are lost: 34 minutes of wait in the test. A commit on `main` loses all of them.
+- **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
+- **Not shown:** the real GitHub, real gates and real CI. The time of CI on market-radar has to be measured. With 4 minutes nobody waits, with 15 it is 44.
+
 ## Consequences
 
 - Noise from agents stays out of GitHub. There are no rate limits on the busy layer, and sandboxes need no access to GitHub at all, so they hold no GitHub credentials.
