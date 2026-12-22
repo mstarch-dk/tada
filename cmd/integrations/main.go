@@ -1,6 +1,12 @@
 // Command integrations is the only service with a credential for GitHub. It
 // keeps staging and the products in step, and opens a pull request for a change
 // that a person approved (internal/promotion).
+//
+//	integrations          the service
+//	integrations check    whether GitHub answers and takes the key of the app
+//
+// Nothing connects to the service, so on the pilot a timer runs the check in its
+// container (deploy/pilot/platform/github.sh). It changes nothing.
 package main
 
 import (
@@ -16,13 +22,67 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/gen/db"
 	"tada/internal/promotion"
 )
 
 func main() {
-	if err := run(); err != nil {
+	var err error
+	switch args := os.Args[1:]; {
+	case len(args) == 0:
+		err = run()
+	case len(args) == 1 && args[0] == "check":
+		err = check()
+	default:
+		err = errors.New("want nothing, or check")
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// check looks at the app, and at every repository that tada promotes to.
+func check() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	tokens, err := credential(os.Getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	repositories, err := db.New(pool).ListRepositories(ctx)
+	if err != nil {
+		return err
+	}
+	names := make([]string, len(repositories))
+	for i, repository := range repositories {
+		names[i] = repository.ProductName
+	}
+	if err := usable(ctx, promotion.GitHub{API: os.Getenv("GITHUB_API_URL"), Git: os.Getenv("GITHUB_GIT_URL"), Tokens: tokens}, names); err != nil {
+		return err
+	}
+	log.Printf("GitHub answers and takes the credential, also for %d repositories", len(names))
+	return nil
+}
+
+// usable looks at everything, also after an error.
+func usable(ctx context.Context, github promotion.GitHub, repositories []string) error {
+	if app, ok := github.Tokens.(*promotion.App); ok {
+		if err := app.Check(ctx); err != nil {
+			return err // then nothing else works either
+		}
+	}
+	var failed error
+	for _, repository := range repositories {
+		if err := github.Check(ctx, repository); err != nil {
+			failed = errors.Join(failed, fmt.Errorf("%s: %w", repository, err))
+		}
+	}
+	return failed
 }
 
 func run() error {

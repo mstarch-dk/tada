@@ -177,8 +177,8 @@
     <rect class="service" width="352" height="80" rx="10"/>
     <use href="#box" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Two more images for the pilot</text>
-    <text class="small" x="12" y="46">orchestrator-worker with Docker and SSH</text>
-    <text class="small" x="12" y="62">clients; migrations with goose</text>
+    <text class="small" x="12" y="46">orchestrator-worker and integrations, with git,</text>
+    <text class="small" x="12" y="62">Docker and SSH; migrations with goose</text>
   </g>
   <g class="box" transform="translate(854 354)">
     <rect class="service" width="352" height="80" rx="10"/>

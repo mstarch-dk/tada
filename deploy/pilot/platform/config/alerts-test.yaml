@@ -73,3 +73,30 @@ tests:
       - eval_time: 2h
         alertname: ProtectionUnknown
         exp_alerts: [{exp_annotations: {summary: "Nobody knows whether the rules of the git hosts are those of the list. docs/runbooks/protected-paths.md"}}]
+  - interval: 1m
+    input_series:
+      # An outage of 10 minutes, then a key that GitHub refuses, then no check.
+      - {series: 'tada_github_usable{server="platform"}', values: "1x10 0x9 1x20 0x60 _x60"}
+    alert_rule_test:
+      - {eval_time: 21m, alertname: GitHubUnusable, exp_alerts: []}
+      - {eval_time: 50m, alertname: GitHubUnusable, exp_alerts: []}
+      - eval_time: 60m
+        alertname: GitHubUnusable
+        exp_alerts:
+          - exp_labels: {server: platform}
+            exp_annotations: {summary: "integrations cannot reach GitHub or use the key of its app, so no approved change becomes a pull request. docs/runbooks/github-app.md"}
+      - {eval_time: 60m, alertname: GitHubUnknown, exp_alerts: []}
+      - eval_time: 140m
+        alertname: GitHubUnknown
+        exp_alerts: [{exp_annotations: {summary: "Nobody knows whether integrations can use GitHub. docs/runbooks/github-app.md"}}]
+  - interval: 1m
+    input_series:
+      - {series: 'tada_github_usable{server="platform"}', values: "1x90"}
+      - {series: 'node_textfile_mtime_seconds{server="platform",file="/var/lib/prometheus/node-exporter/tada-github.prom"}', values: "0x90"}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: GitHubUnknown, exp_alerts: []}
+      - eval_time: 40m # the timer has stopped, and the old answer stays
+        alertname: GitHubUnknown
+        exp_alerts:
+          - exp_labels: {server: platform, file: /var/lib/prometheus/node-exporter/tada-github.prom}
+            exp_annotations: {summary: "Nobody knows whether integrations can use GitHub. docs/runbooks/github-app.md"}

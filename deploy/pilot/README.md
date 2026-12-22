@@ -2,13 +2,14 @@
 
 The two servers on which tada (Think, Architect, Develop, Assure) works on a real repository for the first time. The decisions are in [ADR-0005](../../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) (two servers, gVisor, firewalls) and [ADR-0024](../../docs/adr/0024-run-the-platform-server-with-docker-compose.md) (Docker Compose). [deployment.md](../../docs/architecture/deployment.md) shows what reaches what.
 
-**State, 2026-12-21: both servers run,** without a real repository so far. The proof passed on them, and a backup was restored on an empty server. `integrations`, which opens pull requests on GitHub, is not here yet: it needs a [GitHub App](../../docs/runbooks/github-app.md) first. `test/` rehearses changes with two containers.
+**State, 2026-12-21: both servers run,** without a real repository so far. The proof passed on them, and a backup was restored on an empty server. `integrations`, which opens pull requests on GitHub, is built and rehearsed here, and not deployed yet: [how to](../../docs/runbooks/update-pilot.md#integrations-for-the-first-time). `test/` rehearses changes with two containers.
 
 | You want to | Read |
 | --- | --- |
 | Order and set up the servers, with prices | [set-up-pilot.md](../../docs/runbooks/set-up-pilot.md) |
 | Update them | [update-pilot.md](../../docs/runbooks/update-pilot.md) |
 | Change a secret | [change-pilot-secrets.md](../../docs/runbooks/change-pilot-secrets.md) |
+| Change or revoke the key for GitHub | [github-app.md](../../docs/runbooks/github-app.md) |
 | Restore a backup | [restore-pilot.md](../../docs/runbooks/restore-pilot.md) |
 
 ## Files
@@ -32,6 +33,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 - **No sandbox before the proof.** `docker-proxy` compares the server with the [record](../../internal/dockerproxy/README.md#the-proof-of-the-server) of `proof.sh`. A new command that changes a server must call `unproven` in `pilot` first, and a new file on which the isolation depends belongs in the record.
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.
 - **A published port** is on the address of the VPN or of the private network. Docker ignores the rules in `input`; those in `forward` count.
+- **Only `integrations` can write to GitHub.** Only its container mounts the key of the app, and `platform/firewall.nft` lets it reach the addresses in `platform/github-addresses.txt` and nothing else on the internet but DNS. Nothing connects to it, so the timer `tada-github` runs `integrations check` in its container every 5 minutes.
 - **A new secret** needs a line in `new-secrets.sh`, one in `platform/secrets.sh`, and a row in the runbook.
 
 ## Tests
@@ -53,6 +55,8 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 | The audit log is copied, a copy cannot be deleted, and a metric shows when the copying stops | |
 | Changed passwords and keys of the three database roles, `audit-copier` and Grafana. Those of `tada_service` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
 | Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
+| `integrations` reaches Postgres, Forgejo and the real GitHub, and listens on no port. It takes a new key without a restart, and the old one is not needed any more | A pull request on GitHub, and its merge in tada |
+| A key that GitHub refuses, and a GitHub that does not answer, are noticed; the signatures are checked by a stand-in | The same with the real GitHub |
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
 | The login leads to GitHub | The login with GitHub |
@@ -60,6 +64,8 @@ QUICK=1 make pilot-test  # Terraform, alert rules and telemetry only: seconds
 ## Open
 
 - **Some changes do not end the proof:** those by hand on the platform server and those in Hetzner's Cloud Firewall. A person has to run it again then. The data level `none` of a new repository is a second barrier: do not raise it before the proof has passed.
+- **`integrations` can ask any DNS server,** as every service with a way out. Somebody who controls it could send out data that way, or through GitHub itself.
+- **`GitHubUnusable` is about GitHub only.** When `integrations` cannot use Forgejo, or staging of a repository is damaged, only its log says so.
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
 - **The backups keep runs that tada has deleted** for up to about 6 months more, but no transcripts; see [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
 - **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs a name and region that can be set.
