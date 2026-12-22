@@ -16,7 +16,10 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/agent-runner cmd/agent-runner
 COPY internal internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/agent-runner ./cmd/agent-runner
+# The cache mount only saves time: after a small change Go compiles what changed.
+# With an empty one, the programs are the same. Its id keeps other projects out.
+RUN --mount=type=cache,id=tada-go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/agent-runner ./cmd/agent-runner
 
 # The published image also has a browser, Docker and the command-line tools of
 # other vendors (ADR-0003). Only the server is taken from it, unchanged, and
