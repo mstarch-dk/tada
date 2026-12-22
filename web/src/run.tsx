@@ -1,0 +1,270 @@
+import type { ReactNode } from "react";
+import type { Api } from "./api";
+import { useLoad } from "./api";
+import { Decision } from "./decision";
+import { Diff } from "./diff";
+import { Evidence } from "./evidence";
+import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
+import { Block, Source, Text } from "./text";
+import { Badge, duration, euro, Problem, Section, Time } from "./ui";
+
+export function RunPage({ api, id, roles }: { api: Api; id: string; roles: string[] }) {
+  // Together, so that the page never shows the steps of one moment and the tree of another.
+  const { data, error, loading, reload } = useLoad(async () => {
+    const [run, change] = await Promise.all([api.runs.getRun({ runId: id }), api.changes.getChange({ runId: id })]);
+    return { run, change };
+  }, id);
+
+  if (!data) return error ? <Problem error={error} /> : <p className="note">Loading</p>;
+  const { run, change } = data;
+  return (
+    <>
+      <div className="title">
+        <h1>
+          <Text>{run.title}</Text>
+        </h1>
+        <button onClick={reload} disabled={loading}>
+          Refresh
+        </button>
+      </div>
+      {error && <Problem error={error} />}
+      <dl className="facts">
+        <Fact name="Run">
+          <Badge>{run.status}</Badge>
+        </Fact>
+        <Fact name="Repository">
+          <Text>{run.repository}</Text>
+        </Fact>
+        <Fact name="Work item">
+          <Badge>{run.workItemState}</Badge>
+        </Fact>
+        <Fact name="Cost of the model">{euro(run.costMicroeuro)}</Fact>
+        {change.sourceUrl && (
+          <Fact name="From">
+            <Source url={change.sourceUrl} />
+          </Fact>
+        )}
+      </dl>
+      {run.endReason && <Block>{run.endReason}</Block>}
+      {change.problems.length > 0 && change.promotion?.status !== "merged" && (
+        <div className="warning">
+          <h2>Cannot be approved</h2>
+          <ul>
+            {change.problems.map((problem, i) => (
+              <li key={i}>
+                <Text>{problem}</Text>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {change.tree && <Change change={change} />}
+      <Gates api={api} run={run} />
+      <Findings run={run} />
+      <NotChecked run={run} change={change} />
+      <Steps run={run} />
+      {change.tree && (
+        <>
+          <Section title="The pull request, as others will see it">
+            <p>
+              <strong>
+                <Text>{change.pullRequestTitle}</Text>
+              </strong>
+            </p>
+            <Block>{change.pullRequestBody}</Block>
+          </Section>
+          <Decision key={change.tree} api={api} run={id} change={change} roles={roles} onDecided={reload} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function Change({ change }: { change: GetChangeResponse }) {
+  return (
+    <>
+      <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
+        {change.explanation ? <Block>{change.explanation}</Block> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
+      </Section>
+      <Section title="Difference">
+        {change.files.length > 0 && (
+          <table className="files">
+            <tbody>
+              {change.files.map((file) => (
+                <tr key={file.path}>
+                  <td>{file.kind}</td>
+                  <td>
+                    <code>
+                      <Text>{file.path}</Text>
+                    </code>
+                  </td>
+                  <td>{file.binary ? <strong>The difference does not show its content</strong> : `+${file.addedLines} −${file.removedLines}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {change.diff ? <Diff diff={change.diff} /> : <p className="note">No difference is stored.</p>}
+      </Section>
+    </>
+  );
+}
+
+/** The newest attempt with gates first. */
+const judged = (run: GetRunResponse) => run.steps.filter((step) => step.gates.length > 0).reverse();
+
+function Gates({ api, run }: { api: Api; run: GetRunResponse }) {
+  const [last, ...earlier] = judged(run);
+  if (!last) {
+    return (
+      <Section title="Gates">
+        <p className="note">No gate has run.</p>
+      </Section>
+    );
+  }
+  return (
+    <Section title="Gates">
+      <GateTable api={api} step={last} />
+      {earlier.map((step) => (
+        <details key={step.id}>
+          <summary>
+            Earlier: <Text>{step.name}</Text>, attempt {step.attempt}
+          </summary>
+          <GateTable api={api} step={step} />
+        </details>
+      ))}
+    </Section>
+  );
+}
+
+function GateTable({ api, step }: { api: Api; step: Step }) {
+  return (
+    <>
+      <p className="note">
+        For the tree <code className="tree">{step.gates[0]?.treeHash}</code>. After the first gate that fails, the others do not run.
+      </p>
+      <table>
+        <tbody>
+          {step.gates.map((gate) => (
+            <tr key={gate.gate}>
+              <th scope="row">
+                <Text>{gate.gate.replaceAll("_", " ")}</Text>
+              </th>
+              <td>
+                <Badge>{gate.outcome}</Badge>
+              </td>
+              <td className="wide">
+                <Block>{gate.summary}</Block>
+                {gate.evidenceKey && <Evidence api={api} step={step.id} gate={gate.gate} />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Today only gates find something. A reviewer that writes findings comes with TASK-21.10. */
+function Findings({ run }: { run: GetRunResponse }) {
+  const found = judged(run).flatMap((step) => step.gates.filter((gate) => gate.outcome !== "passed").map((gate) => ({ step, gate })));
+  return (
+    <Section title="Findings" note="Of the gates, in all attempts of this run. No reviewer has looked at it.">
+      {found.length === 0 ? (
+        <p>None.</p>
+      ) : (
+        <ul>
+          {found.map(({ step, gate }) => (
+            <li key={step.id + gate.gate}>
+              <strong>
+                <Text>{gate.gate.replaceAll("_", " ")}</Text>
+              </strong>{" "}
+              <Badge>{gate.outcome}</Badge> in attempt {step.attempt}
+              <Block>{gate.summary}</Block>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function NotChecked({ run, change }: { run: GetRunResponse; change: GetChangeResponse }) {
+  // Of the tree that a person decides about; before there is one, of the last attempt.
+  const gates = change.gates.length > 0 ? change.gates : (judged(run)[0]?.gates ?? []);
+  if (gates.length === 0) return null;
+  return (
+    <Section title="Not checked">
+      <ul className="not-checked">
+        {gates.flatMap((gate) =>
+          gate.notChecked.map((text, i) => (
+            <li key={`${gate.gate} ${i}`}>
+              <strong>
+                <Text>{gate.gate.replaceAll("_", " ")}</Text>
+              </strong>
+              : <Text>{text}</Text>
+            </li>
+          )),
+        )}
+        <li>No gate judges whether the explanation of the agent is true, or whether this is what was asked for.</li>
+      </ul>
+    </Section>
+  );
+}
+
+function Steps({ run }: { run: GetRunResponse }) {
+  return (
+    <Section title="Steps">
+      {run.steps.length === 0 ? (
+        <p className="note">The run has not begun.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Status</th>
+              <th>Started</th>
+              <th>Time</th>
+              <th className="number">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.steps.map((step) => (
+              <tr key={step.id}>
+                <td>
+                  <Text>{step.name}</Text> <span className="note">{step.attempt}</span>
+                </td>
+                <td>
+                  <Badge>{step.status}</Badge>
+                  {step.agent && (
+                    <div className="under">
+                      agent <Text>{step.agent.reason || "works"}</Text>, {String(step.agent.events)} events
+                      {step.agent.messages > 0 && `, ${step.agent.messages} messages of a person`}
+                      {step.agent.detail && <Block>{step.agent.detail}</Block>}
+                    </div>
+                  )}
+                  {step.endReason && <Block>{step.endReason}</Block>}
+                </td>
+                <td>
+                  <Time at={step.startedAt} />
+                </td>
+                <td>{duration(step.startedAt, step.endedAt)}</td>
+                <td className="number">{euro(step.costMicroeuro)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
+  );
+}

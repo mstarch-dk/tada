@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test artifacts-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test dev-snapshot help check check-plan e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test staging-test promotion-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -76,7 +76,7 @@ dev-sample: ## Run the sample service in compose with hot reload, until Ctrl-C
 dev-app-up: ## Start tada's own services too, with hot reload; seeds and migrates first
 	@$(COMPOSE_LOCK) $(MAKE) --no-print-directory app-up-locked
 
-app-up-locked: dev-up
+app-up-locked: dev-up web-build
 	@$(MAKE) --no-print-directory dev-seed migrate-up
 	@dev/seed/repositories.sh
 	@dev/run-token-keys.sh
@@ -154,13 +154,17 @@ kind-dev-down: $(KIND) $(KUBECTL) $(TILT) ## Delete what kind-dev deployed
 
 tools: $(TOOLS) ## Install the pinned tools from tools.mk
 
-generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) ## Regenerate internal/gen and the schema diagram from proto/ and db/
+# The packages of web/, exactly as in its lock file. Nobody needs Node: npm runs
+# in the pinned image, see web/README.md.
+WEB_PACKAGES := web/node_modules/.package-lock.json
+
+generate: $(BUF) $(PROTOC_GEN_GO) $(PROTOC_GEN_CONNECT_GO) $(SQLC) $(GOOSE) $(WEB_PACKAGES) ## Regenerate internal/gen, web/src/gen and the schema diagram from proto/ and db/
 	PATH="$(dir $(PROTOC_GEN_GO)):$(dir $(PROTOC_GEN_CONNECT_GO)):$$PATH" $(BUF) generate
 	rm -rf internal/gen/db
 	$(SQLC) generate
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) run ./dev/schema'
 
-GENERATED := internal/gen docs/architecture/schema.md
+GENERATED := internal/gen web/src/gen docs/architecture/schema.md
 
 # git status also catches new files, which git diff does not show.
 generate-check: generate ## Fail if a generated file differs from what is committed
@@ -203,6 +207,19 @@ supply-chain: $(CRANE) $(GOVULNCHECK) $(SYFT) $(GRYPE) ## The weekly round: scan
 
 supply-chain-due: ## Fail if the last weekly round was more than 14 days ago
 	@$(GO) run ./dev/supplychain due
+
+$(WEB_PACKAGES): web/package-lock.json web/package.json web/.npmrc
+	web/node.sh npm ci
+	@touch $@
+
+web-build: $(WEB_PACKAGES) ## Build the pages of web/ into web/dist, for api on this machine
+	web/node.sh npm run build
+
+web-test: $(WEB_PACKAGES) ## Check the types of web/ and run its tests, also with hostile text of an agent
+	web/node.sh npm test
+
+web-dev: $(WEB_PACKAGES) ## Show the pages of web/ on http://localhost:5173 with every edit, with the api of the local stack, until Ctrl-C
+	@NETWORK=host web/node.sh npx vite --host 127.0.0.1
 
 build: ## Build every binary in cmd/ into bin/
 	@mkdir -p $(BIN_DIR)
@@ -287,6 +304,9 @@ audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can chang
 
 recorded-data-test: $(GOOSE) ## Test who may read transcripts and that expired data is deleted, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags recordeddata,devauth -count=1 -race ./internal/recordeddata'
+
+overview-test: $(GOOSE) ## Test the lists of work items and runs, and the evidence of gates, on a throwaway Postgres and object storage
+	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags overview -count=1 -race ./internal/overview'
 
 artifacts-test: $(GOOSE) ## Test that a step reads only its own inputs, and that artifacts never change, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags artifacts -count=1 -race ./internal/artifact'

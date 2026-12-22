@@ -5,13 +5,23 @@
 package auth
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"math/big"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -327,4 +337,136 @@ func TestApprovals(t *testing.T) {
 			require.True(t, marked, event)
 		}
 	})
+}
+
+// newBrowser returns the client of a person who follows no redirect to Dex, and
+// the server of the pages.
+func (w *world) newBrowser(method Method) (*http.Client, string) {
+	w.t.Helper()
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	w.t.Cleanup(server.Close)
+	browser, err := NewBrowser(w.sessions, server.URL)
+	require.NoError(w.t, err)
+	method.Browse(mux, browser)
+	mux.Handle(tadav1connect.NewSessionServiceHandler(SessionAPI{w.sessions}, connect.WithInterceptors(w.sessions.Check())))
+	jar, err := cookiejar.New(nil)
+	require.NoError(w.t, err)
+	return &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, server.URL
+}
+
+func (w *world) sessionCount() (count int) {
+	w.t.Helper()
+	require.NoError(w.t, w.pool.QueryRow(w.t.Context(), "SELECT count(*) FROM sessions").Scan(&count))
+	return count
+}
+
+func TestBrowserWithDevLogin(t *testing.T) {
+	w := newWorld(t)
+	client, address := w.newBrowser(dev{})
+	sessions := tadav1connect.NewSessionServiceClient(client, address)
+	_, err := sessions.GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	requireCode(t, connect.CodeUnauthenticated, err)
+
+	login := func(user, back string) *http.Response {
+		resp, err := client.PostForm(address+"/auth/login", url.Values{"user": {user}, "back": {back}})
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		return resp
+	}
+	require.Equal(t, http.StatusBadRequest, login("root", "/").StatusCode)
+	resp := login("approver", "/runs/1")
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.Equal(t, "/runs/1", resp.Header.Get("Location"))
+	require.Contains(t, resp.Header.Get("Set-Cookie"), "HttpOnly")
+	require.Contains(t, resp.Header.Get("Set-Cookie"), "SameSite=Strict")
+	who, err := sessions.GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	require.NoError(t, err)
+	require.Equal(t, "dev-approver", who.Msg.Person.Login)
+
+	// A new login ends the session before it.
+	login("viewer", "//evil.example")
+	require.Equal(t, 1, w.sessionCount())
+	out, err := sessions.Logout(t.Context(), connect.NewRequest(&tadav1.LogoutRequest{}))
+	require.NoError(t, err)
+	require.Contains(t, out.Header().Get("Set-Cookie"), "Max-Age=0")
+	require.Zero(t, w.sessionCount())
+	_, err = sessions.GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	requireCode(t, connect.CodeUnauthenticated, err)
+}
+
+// TestBrowserWithDex is the code flow against a stand-in for Dex, which checks
+// PKCE as Dex does. dev/e2e/login_test.go does it with Dex itself.
+func TestBrowserWithDex(t *testing.T) {
+	w := newWorld(t)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	var asked url.Values // what the browser brought to Dex
+	nonce := func() string { return asked.Get("nonce") }
+	stand := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/keys" {
+			_ = json.NewEncoder(rw).Encode(map[string]any{"keys": []any{map[string]string{
+				"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "1",
+				"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
+			}}})
+			return
+		}
+		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		if r.PostFormValue("code") != "good" || r.PostFormValue("client_secret") != "x" || r.PostFormValue("redirect_uri") != asked.Get("redirect_uri") ||
+			base64.RawURLEncoding.EncodeToString(sum[:]) != asked.Get("code_challenge") {
+			rw.WriteHeader(http.StatusBadRequest)
+			_, _ = rw.Write([]byte(`{"error": "invalid_grant"}`))
+			return
+		}
+		token := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+			"iss": "https://login.example", "aud": "tada", "sub": "abc", "exp": time.Now().Add(time.Hour).Unix(), "nonce": nonce(),
+			"preferred_username": "octocat", "federated_claims": map[string]string{"connector_id": "github", "user_id": "1234"},
+		})
+		token.Header["kid"] = "1"
+		signed, err := token.SignedString(key)
+		if err != nil {
+			panic(err)
+		}
+		_ = json.NewEncoder(rw).Encode(map[string]string{"id_token": signed})
+	}))
+	defer stand.Close()
+	method, err := NewMethod(settings(map[string]string{"OIDC_URL": stand.URL}))
+	require.NoError(t, err)
+	w.sessions.Issuer = method.Issuer()
+	client, address := w.newBrowser(method)
+	begin := func() {
+		resp, err := client.Get(address + "/auth/login?back=/runs/1")
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		to, err := url.Parse(resp.Header.Get("Location"))
+		require.NoError(t, err)
+		require.Equal(t, "login.example/auth", to.Host+to.Path)
+		asked = to.Query()
+		require.Equal(t, "S256", asked.Get("code_challenge_method"))
+	}
+	callback := func(code, state string) *http.Response {
+		resp, err := client.Get(address + "/auth/callback?" + url.Values{"code": {code}, "state": {state}}.Encode())
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		return resp
+	}
+
+	begin()
+	require.Equal(t, http.StatusForbidden, callback("bad", asked.Get("state")).StatusCode)
+	require.Equal(t, http.StatusForbidden, callback("good", asked.Get("state")).StatusCode, "one try for each login")
+	begin()
+	require.Equal(t, http.StatusForbidden, callback("good", "another").StatusCode)
+	begin()
+	nonce = func() string { return "of another login" }
+	require.Equal(t, http.StatusForbidden, callback("good", asked.Get("state")).StatusCode)
+	require.Zero(t, w.sessionCount())
+
+	nonce = func() string { return asked.Get("nonce") }
+	begin()
+	resp := callback("good", asked.Get("state"))
+	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+	require.Equal(t, "/runs/1", resp.Header.Get("Location"))
+	who, err := tadav1connect.NewSessionServiceClient(client, address).GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
+	require.NoError(t, err)
+	require.Equal(t, []string{"admin"}, who.Msg.Person.Roles)
 }

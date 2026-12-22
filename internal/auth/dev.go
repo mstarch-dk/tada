@@ -36,15 +36,41 @@ func (dev) Handler(s *Sessions, options ...connect.HandlerOption) (string, http.
 	return tadav1connect.NewDevLoginServiceHandler(devAPI{s}, options...)
 }
 
+// Browse implements Method: a page with a button for each user.
+func (dev) Browse(mux *http.ServeMux, b *Browser) {
+	mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) {
+		show(w, http.StatusOK, pageData{
+			Title: "Development login", Text: "Who are you? Nobody asks for a password here.", Back: local(r.URL.Query().Get("back")), Users: roles,
+		})
+	})
+	mux.HandleFunc("POST /auth/login", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+		who, err := devUser(r.PostFormValue("user"))
+		if err != nil {
+			refusePage(w, err)
+			return
+		}
+		b.finish(w, r, who, local(r.PostFormValue("back")))
+	})
+}
+
+func devUser(name string) (identity, error) {
+	role := Role(name)
+	if !slices.Contains(roles, role) {
+		return identity{}, connect.NewError(connect.CodeInvalidArgument, errors.New("user must be one of: "+join(roles)))
+	}
+	return identity{subject: name, login: "dev-" + name, role: role}, nil
+}
+
 type devAPI struct{ sessions *Sessions }
 
 // DevLogin starts a session for a fixed user.
 func (a devAPI) DevLogin(ctx context.Context, req *connect.Request[tadav1.DevLoginRequest]) (*connect.Response[tadav1.DevLoginResponse], error) {
-	role := Role(req.Msg.User)
-	if !slices.Contains(roles, role) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("user must be one of: "+join(roles)))
+	who, err := devUser(req.Msg.User)
+	if err != nil {
+		return nil, err
 	}
-	token, err := a.sessions.begin(ctx, identity{subject: req.Msg.User, login: "dev-" + req.Msg.User, role: role})
+	token, err := a.sessions.begin(ctx, who)
 	if err != nil {
 		return nil, err
 	}

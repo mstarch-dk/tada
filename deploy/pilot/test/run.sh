@@ -433,7 +433,7 @@ eventually 120 "a difference raises an alert" differs forgejo
 if refused=$(protection "" apply-forgejo tada-run-admin/by-hand 2>&1); then fail "the token of the check can change rules"; fi
 [[ $refused == *"status 403"* ]] || fail "it was not Forgejo that refused: $refused"
 ok "the token of the check cannot change rules"
-# Forgejo leaves somebody who may not write out of the list of a rule, without a word.
+# Forgejo leaves tada-bot out of the lists of a rule when it may not write there, and says nothing.
 on laptop curl -fsS -X PUT -H "Authorization: token $admin_token" -H 'Content-Type: application/json' -d '{"permission":"write"}' \
   http://10.78.0.1:3000/api/v1/repos/tada-run-admin/by-hand/collaborators/tada-bot
 protection "$admin_token" apply-forgejo tada-run-admin/by-hand

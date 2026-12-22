@@ -172,7 +172,7 @@ func TestIdentityToken(t *testing.T) {
 		"a name like the administrator's": {jwt.MapClaims{"preferred_username": "github:1234"}, identity{subject: "abc", login: "github:1234"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := method.(*dex).identify(context.Background(), sign(jwt.SigningMethodRS256, key, test.claims))
+			got, err := method.(*dex).identify(context.Background(), sign(jwt.SigningMethodRS256, key, test.claims), "")
 			require.NoError(t, err)
 			require.Equal(t, test.want, got)
 		})
@@ -185,10 +185,11 @@ func TestIdentityToken(t *testing.T) {
 		"without a signature":  sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, nil),
 		"signed with a secret": sign(jwt.SigningMethodHS256, []byte("x"), nil),
 		"without a subject":    sign(jwt.SigningMethodRS256, key, jwt.MapClaims{"sub": ""}),
+		"of a browser":         sign(jwt.SigningMethodRS256, key, jwt.MapClaims{"nonce": "x"}),
 		"empty":                "",
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := method.(*dex).identify(context.Background(), token)
+			_, err := method.(*dex).identify(context.Background(), token, "")
 			require.Error(t, err)
 		})
 	}

@@ -1,0 +1,58 @@
+import { Code, ConnectError, createClient, type Client, type Transport } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
+import { useCallback, useEffect, useState } from "react";
+import { SessionService } from "./gen/tada/v1/auth_pb";
+import { ChangeService } from "./gen/tada/v1/change_pb";
+import { OverviewService } from "./gen/tada/v1/overview_pb";
+import { RunService } from "./gen/tada/v1/run_pb";
+
+/** The services that the pages use. */
+export interface Api {
+  session: Client<typeof SessionService>;
+  overview: Client<typeof OverviewService>;
+  runs: Client<typeof RunService>;
+  changes: Client<typeof ChangeService>;
+}
+
+/** The API is on the same site, so the browser sends the cookie of the session. */
+export function connect(transport: Transport = createConnectTransport({ baseUrl: window.location.origin })): Api {
+  return {
+    session: createClient(SessionService, transport),
+    overview: createClient(OverviewService, transport),
+    runs: createClient(RunService, transport),
+    changes: createClient(ChangeService, transport),
+  };
+}
+
+export interface Loaded<T> {
+  data?: T;
+  error?: ConnectError;
+  loading: boolean;
+  reload: () => void;
+}
+
+/**
+ * Loads something when a page opens, and again only when a person asks for it.
+ * Nothing is loaded again by itself: that would keep a session alive that nobody
+ * uses, and could change a tree under the eyes of the person who approves it.
+ */
+export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
+  const [round, setRound] = useState(0);
+  const [state, setState] = useState<{ key: string; data?: T; error?: ConnectError; loading: boolean }>({ key, loading: true });
+  useEffect(() => {
+    let current = true;
+    setState((before) => ({ key, data: before.key === key ? before.data : undefined, loading: true }));
+    load().then(
+      (data) => current && setState({ key, data, loading: false }),
+      (error: unknown) => current && setState({ key, error: ConnectError.from(error), loading: false }),
+    );
+    return () => {
+      current = false;
+    };
+    // load is a new function each time; key says what it loads.
+  }, [key, round]);
+  const reload = useCallback(() => setRound((n) => n + 1), []);
+  return state.key === key ? { ...state, reload } : { loading: true, reload };
+}
+
+export const isLoggedOut = (error?: ConnectError) => error?.code === Code.Unauthenticated;
