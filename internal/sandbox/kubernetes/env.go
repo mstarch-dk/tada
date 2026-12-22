@@ -18,7 +18,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		Namespace: getenv("SANDBOX_NAMESPACE"), RuntimeClass: getenv("SANDBOX_RUNTIME"),
 		// Only a setting that is written out turns it off.
 		RequireGVisor: getenv("SANDBOX_ALLOW_WITHOUT_GVISOR") != "true",
-		Image:         getenv("SANDBOX_LAUNCHER_IMAGE"), Services: map[string]Service{},
+		Image:         getenv("SANDBOX_LAUNCHER_IMAGE"), PullSecret: getenv("SANDBOX_PULL_SECRET"), Services: map[string]Service{},
 	}
 	if host := getenv("KUBERNETES_SERVICE_HOST"); host != "" {
 		config.URL = "https://" + net.JoinHostPort(host, getenv("KUBERNETES_SERVICE_PORT"))

@@ -34,9 +34,14 @@ func TestFromEnv(t *testing.T) {
 	config, err = FromEnv(get)
 	require.NoError(t, err)
 	require.False(t, config.RequireGVisor)
+	require.Empty(t, config.PullSecret)
+	env["SANDBOX_PULL_SECRET"] = "snapshot-reader"
+	config, err = FromEnv(get)
+	require.NoError(t, err)
+	require.Equal(t, "snapshot-reader", config.PullSecret)
 
 	for name, value := range map[string]string{
-		"SANDBOX_SERVICES": "forgejo=forgejo", "SANDBOX_RUNTIME": "", "SANDBOX_LAUNCHER_IMAGE": "", "SANDBOX_NAMESPACE": "", "KUBERNETES_SERVICE_HOST": "",
+		"SANDBOX_PULL_SECRET": "Not/a name", "SANDBOX_SERVICES": "forgejo=forgejo", "SANDBOX_RUNTIME": "", "SANDBOX_LAUNCHER_IMAGE": "", "SANDBOX_NAMESPACE": "", "KUBERNETES_SERVICE_HOST": "",
 	} {
 		old := env[name]
 		env[name] = value
@@ -76,6 +81,13 @@ func TestPod(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &status))
 	require.Equal(t, []string{"-processes", "50", "-file-size", "105906176"}, status.limits())
 
+	require.Contains(t, pod, `"imagePullSecrets":[]`)
+	p.config.PullSecret = "snapshot-reader"
+	data, err = json.Marshal(p.pod("id", spec, nil, nil))
+	require.NoError(t, err)
+	require.Contains(t, string(data), `"imagePullSecrets":[{"name":"snapshot-reader"}]`)
+	require.Equal(t, 1, strings.Count(string(data), "snapshot-reader"), "no container gets it")
+
 	p.config.RequireGVisor = true
 	data, err = json.Marshal(p.pod("id", spec, nil, nil))
 	require.NoError(t, err)
@@ -112,7 +124,9 @@ func TestStates(t *testing.T) {
 func TestNeverStarts(t *testing.T) {
 	for _, test := range []struct{ pod, want string }{
 		{`{"status":{"initContainerStatuses":[{"name":"prepare-sandbox","state":{"terminated":{"exitCode":125,"message":"tada: gVisor is required"}}}]}}`, "gVisor is required"},
-		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"waiting":{"reason":"ErrImagePull","message":"not found"}}}]}}`, "ErrImagePull"},
+		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"waiting":{"reason":"ErrImagePull","message":"not found"}}}]}}`, "ErrImagePull: not found"},
+		{`{"spec":{"imagePullSecrets":[{"name":"reader"}]},"status":{"containerStatuses":[{"name":"sandbox","state":{"waiting":{"reason":"ErrImagePull","message":"HEAD x: 401 Unauthorized"}}}]}}`, "401 Unauthorized; the registry refuses the login: the Secret reader"},
+		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"waiting":{"reason":"ImagePullBackOff","message":"pull access denied"}}}]}}`, "no pull secret is configured"},
 		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"terminated":{"exitCode":137,"message":"tada: volumes"}}}]}}`, "volumes"},
 		{`{"status":{"containerStatuses":[{"name":"sidecar-x","state":{"terminated":{"exitCode":1}}}]}}`, "ended when it started"},
 		{`{"status":{"phase":"Failed","reason":"Evicted"}}`, "Evicted"},

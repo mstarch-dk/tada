@@ -39,6 +39,7 @@ if [[ ${TESTS:-} != no ]]; then
   SANDBOX_IMAGE=$(kubectl --namespace "$DEPS_NAMESPACE" get deployment api --output 'jsonpath={.spec.template.spec.containers[0].image}')
   SANDBOX_IMAGE=$SANDBOX_IMAGE SANDBOX_NAMESPACE=$DEPS_NAMESPACE-sandboxes SANDBOX_TEST_NAMESPACE=$sandboxes \
     KUBECTL_COMMAND="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE" \
+    SNAPSHOT_REGISTRY=http://localhost:$SNAPSHOTS_PORT SNAPSHOT_REPOSITORY=localhost:$SNAPSHOTS_PORT/tada-environment SNAPSHOT_ADDRESS=$(snapshots_address) \
     API_URL=http://localhost:$api MODEL_GATEWAY_URL=http://localhost:$gateway S3_ENDPOINT=http://localhost:$minio FORGEJO_URL=http://localhost:$forgejo \
     GITHUB_STANDIN_URL=http://localhost:$standin POSTGRES=localhost:$postgres SERVICE_LOGS='' \
     ON_SERVER="$KUBECTL --context $CONTEXT --namespace $DEPS_NAMESPACE exec deployment/orchestrator-worker -- orchestrator-worker" \

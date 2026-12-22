@@ -27,7 +27,7 @@ In a cluster, `orchestrator-worker` finds the snapshot of a repository by its ta
 - **The job has two credentials:** the login of the registry, and in kind a token that reads the fixtures of the stand-in. It has no secret of a product, and neither reaches a sandbox.
 - **Old snapshots stay,** because a repeat of a run needs its own. The registry grows by one snapshot for each change of a default branch. A rule for keeping and deleting them is still to be decided, with the first real registry.
 - **Staging and prod have no registry yet.** Their values files say so; the addresses there are placeholders.
-- Registry login for reading is TASK-17 [Log in to the registry of snapshots]. `Registry` already sends a login if it has one.
+- Registry login for reading is TASK-17 [Log in to the registry of snapshots]. `Registry` already sends a login if it has one. *Note 2026-12-22: built. The worker and the nodes have [a login that may only read](../environments.md#the-login-for-reading-snapshots), and the registry refuses everybody without one.*
 - Changed: [services.md](../architecture/services.md), [deployment.md](../architecture/deployment.md) and the poster [package.svg](../architecture/package.svg).
 
 ## Alternatives considered

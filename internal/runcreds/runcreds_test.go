@@ -42,3 +42,22 @@ func TestCredentialsAreNotShown(t *testing.T) {
 		}
 	}
 }
+
+// TestRunOf: only the branches that tada makes for a run name one.
+func TestRunOf(t *testing.T) {
+	run := uuid.New()
+	for _, name := range []string{Branch(run), "conflict/" + run.String() + "/0123456789ab"} {
+		if got, ok := runOf(name); !ok || got != run {
+			t.Errorf("%s: %s, %t", name, got, ok)
+		}
+	}
+	for _, name := range []string{
+		"main", "run/" + run.String() + "/x", "run/" + strings.ToUpper(run.String()), "run/protected-paths-1",
+		"xrun/" + run.String(), "conflict/" + run.String(), "conflict/" + run.String() + "/", "conflict/" + run.String() + "/x/y",
+		"tada/" + run.String(), "run/" + strings.ReplaceAll(run.String(), "-", ""),
+	} {
+		if got, ok := runOf(name); ok {
+			t.Errorf("%s names the run %s", name, got)
+		}
+	}
+}
