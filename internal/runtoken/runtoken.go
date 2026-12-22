@@ -17,9 +17,11 @@ import (
 // Issuer is the only service that signs run tokens.
 const Issuer = "orchestrator-worker"
 
-// ModelGateway is the audience of the token for models. Each service has its
-// own, and refuses the tokens of the others.
-const ModelGateway = "model-gateway"
+// The audiences. Each service has its own, and refuses the tokens of the others.
+const (
+	ModelGateway = "model-gateway"
+	Artifacts    = "artifacts" // artifact.Handler
+)
 
 // Modes of model-gateway for a run. They equal run_manifests.gateway_mode.
 const (

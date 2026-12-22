@@ -1,5 +1,6 @@
 -- For the pages in web/: internal/overview. The ids are UUIDv7, so their order
--- is that of time.
+-- is that of time. The lists leave out evaluations, whose repositories have no
+-- slash (evals.sql).
 
 -- name: ListWorkItems :many
 SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
@@ -8,7 +9,8 @@ SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
 FROM work_items w
 JOIN repositories p ON p.id = w.repository_id
 LEFT JOIN LATERAL (SELECT r.id, r.status FROM runs r WHERE r.work_item_id = w.id ORDER BY r.id DESC LIMIT 1) last ON true
-WHERE sqlc.narg(before)::uuid IS NULL OR w.id < sqlc.narg(before)::uuid
+WHERE p.staging_name LIKE '%/%'
+  AND (sqlc.narg(before)::uuid IS NULL OR w.id < sqlc.narg(before)::uuid)
 ORDER BY w.id DESC
 LIMIT @count;
 
@@ -33,7 +35,8 @@ CROSS JOIN LATERAL (SELECT CASE
     WHEN promotion.status IS NOT NULL THEN promotion.status
     WHEN a.decision = 'approved' THEN 'approved'
     ELSE 'undecided' END AS change) state
-WHERE (sqlc.narg(before)::uuid IS NULL OR r.id < sqlc.narg(before)::uuid)
+WHERE p.staging_name LIKE '%/%'
+  AND (sqlc.narg(before)::uuid IS NULL OR r.id < sqlc.narg(before)::uuid)
   AND (sqlc.narg(work_item_id)::uuid IS NULL OR r.work_item_id = sqlc.narg(work_item_id)::uuid)
   AND (NOT @undecided::boolean OR state.change = 'undecided')
 ORDER BY r.id DESC

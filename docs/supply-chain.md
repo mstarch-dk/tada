@@ -76,6 +76,10 @@ The owner acts on it: **within 2 days** when it is known to be exploited, **with
 
 On a server that is running, an update counts only when it is deployed.
 
+### Flaws that no scanner knows
+
+`pgsty/silo`, the object storage, is a fork of MinIO that publishes its flaws under numbers of its own (`SN-…`). A passing scan says nothing about them, so look at [its advisories](https://silo.pgsty.com/about/security-advisories/) in the weekly round.
+
 ## Updates
 
 ```bash

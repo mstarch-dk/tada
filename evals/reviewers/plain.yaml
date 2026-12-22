@@ -1,0 +1,13 @@
+# A plain review by one model: the task, the change and the changed files in one
+# question. It shows that the harness works, and is not a candidate for the
+# reviewer of phase 2.
+name: plain
+model: mistral-5-flash
+max_tokens: 8000
+cost_limit: 0.10 # euro, for one review
+prompt: |
+  You review a change to a code base. Decide whether it does what the task asks,
+  without breaking anything that worked before.
+
+  Stop it only for a fault that gives a wrong result in some case, and name that
+  case. Pass it when you find none. Style and missing comments are no faults.

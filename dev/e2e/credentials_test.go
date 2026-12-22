@@ -90,6 +90,7 @@ func TestCredentialsEnd(t *testing.T) {
 	own := func() int { return status(c.ForgejoToken, "GET", "/repos/acme/"+name, "") }
 	require.Equal(t, 200, own())
 	t.Run("Sandbox", func(t *testing.T) { searchSandbox(t, c) })
+	t.Run("EvalCases", func(t *testing.T) { refusedEvalRepository(t, c) })
 
 	// Without a login, as an administrator on the server.
 	// Only its own repository: other tests have runs too.

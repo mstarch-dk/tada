@@ -120,6 +120,7 @@ func (w *world) run(repository uuid.UUID, days int) uuid.UUID {
 			SELECT $1, $1, 'model_request', $1::uuid::text || '/' || $1::uuid::text || '/call/model_request.json', repeat('a', 64), 1, repeat('a', 64) WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO artifacts (id, step_id, type, object_key, sha256, size_bytes) SELECT $1, $1, 'patch', $1::uuid::text || '/patch/1.patch', repeat('a', 64), 1 WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO artifacts (step_id, type, object_key, sha256, size_bytes) SELECT $1, 'test_baseline', 'baselines/e/' || $1::uuid::text || '.json', repeat('a', 64), 1 WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
+		`INSERT INTO step_inputs (step_id, type, artifact_id) SELECT $1, 'plan', $1 WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO agent_runs (step_id, executor, reason, patch_artifact_id, ended_at) SELECT $1, 'fake', 'finished', $1, now() WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO agent_events (step_id, number, type, occurred_at, data) SELECT $1, 1, 'tool_call', now(), '{"tool": "terminal", "text": "ls"}' WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id, created_at)
@@ -174,7 +175,7 @@ func (w *world) check(name string, run uuid.UUID, want int) {
 	}
 	keep := map[bool]int{true: 1}
 	rows(keep[want == everything], "agent_events WHERE step_id", "recorded_activities WHERE step_id")
-	rows(keep[want != nothing], "runs WHERE id", "steps WHERE run_id", "artifacts WHERE step_id", "gate_results WHERE step_id",
+	rows(keep[want != nothing], "runs WHERE id", "steps WHERE run_id", "artifacts WHERE step_id", "step_inputs WHERE step_id", "gate_results WHERE step_id",
 		"run_manifests WHERE step_id", "model_calls WHERE step_id", "agent_runs WHERE step_id", "work_items WHERE id")
 	var objects []string
 	if want != nothing {

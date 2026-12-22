@@ -93,6 +93,28 @@ func (i Images) Latest(ctx context.Context, name string) (Snapshot, error) {
 	return i.Open(ctx, newest)
 }
 
+// At returns the snapshot of one commit that was built last. Only evaluations
+// and other measurements want one that is not the latest.
+func (i Images) At(ctx context.Context, name, commit string) (Snapshot, error) {
+	if len(commit) < 12 {
+		return Snapshot{}, fmt.Errorf("commit %q: want the full hash", commit)
+	}
+	image, err := i.docker(ctx, nil, "image", "ls", "--no-trunc", "--quiet", snapshotTag(name, commit))
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if image == "" {
+		return Snapshot{}, fmt.Errorf("%s at %s: %w", name, commit, ErrNoSnapshot)
+	}
+	snapshot, err := i.Open(ctx, image)
+	if err == nil && (snapshot.Commit != commit || snapshot.Specification.Name != name) {
+		err = fmt.Errorf("the image %s is of %s at %s", image, snapshot.Specification.Name, snapshot.Commit)
+	}
+	return snapshot, err
+}
+
+func snapshotTag(name, commit string) string { return "tada-environment:" + name + "-" + commit[:12] }
+
 // toolchain builds the image that a specification names, and returns its tag.
 // The Dockerfile is tada's own, has no context, and downloads only what it
 // names with a version or digest.
@@ -155,7 +177,7 @@ func (i Images) snapshot(ctx context.Context, toolchain string, snapshot Snapsho
 	}()
 	args := []string{
 		"build", "--quiet", "--provenance=false", "--label", LabelSnapshot + "=" + string(label),
-		"--tag", "tada-environment:" + snapshot.Specification.Name + "-" + snapshot.Commit[:12],
+		"--tag", snapshotTag(snapshot.Specification.Name, snapshot.Commit),
 	}
 	if latest {
 		args = append(args, "--label", LabelLatest+"="+snapshot.Specification.Name)

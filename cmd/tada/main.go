@@ -51,6 +51,9 @@ var commands = []command{
 	{"stop all", "<reason>", "end every run, and pause everything", 1, stopAll},
 	{"resume repository", "<owner/name> <reason>", "let runs of a repository begin again", 2, resumeRepository},
 	{"resume all", "<reason>", "end the pause of everything", 1, resumeAll},
+	{"eval run", "[flags] <directory>", "measure how many wrong and right patches of a suite a reviewer stops. For developers, with `make eval`; tada eval run -h shows the flags", 1, evalRun},
+	{"eval check", "[flags] <directory>", "prove the verdicts of a suite with its guard checks", 1, evalCheck},
+	{"eval snapshots", "[flags] <directory>", "print the environments of a suite that have to be built first", 1, evalSnapshots},
 	{"version", "", "show the version of this client", 0, func(context.Context, []string) error {
 		printLine("tada", version)
 		return nil

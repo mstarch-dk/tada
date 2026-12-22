@@ -57,8 +57,9 @@ type Keeper struct {
 // keep them in its history. Issue them in the activity that passes them on.
 // Encoding them as JSON fails for this reason, and printing them hides them.
 type Credentials struct {
-	ModelToken string    // for model-gateway
-	Expires    time.Time // of ModelToken; the Forgejo token ends only with End
+	ModelToken    string    // for model-gateway
+	ArtifactToken string    // for the inputs of the step (artifact.Handler)
+	Expires       time.Time // of both; the Forgejo token ends only with End
 
 	// Empty after Renew.
 	ForgejoUser  string
@@ -145,8 +146,13 @@ func (k *Keeper) sign(ctx context.Context, claims runtoken.Claims, lifetime time
 		return Credentials{}, run, err
 	}
 	expires := time.Now().Add(lifetime)
-	token, err := runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims)
-	return Credentials{ModelToken: token, Expires: expires}, run, err
+	models, err := runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims)
+	if err != nil {
+		return Credentials{}, run, err
+	}
+	// Only who asks. The rest is for models.
+	artifacts, err := runtoken.Sign(key, runtoken.Artifacts, lifetime, runtoken.Claims{RunID: claims.RunID, StepID: claims.StepID})
+	return Credentials{ModelToken: models, ArtifactToken: artifacts, Expires: expires}, run, err
 }
 
 // End ends the Forgejo user of a run. Call it when the run has ended or waits

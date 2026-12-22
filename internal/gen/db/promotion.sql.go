@@ -294,7 +294,7 @@ func (q *Queries) HadStaging(ctx context.Context, repositoryID pgtype.UUID) (boo
 }
 
 const listRepositories = `-- name: ListRepositories :many
-SELECT id, staging_name, product_name FROM repositories ORDER BY staging_name
+SELECT id, staging_name, product_name FROM repositories WHERE staging_name LIKE '%/%' ORDER BY staging_name
 `
 
 type ListRepositoriesRow struct {
@@ -303,6 +303,7 @@ type ListRepositoriesRow struct {
 	ProductName string
 }
 
+// Those on a git host. An evaluation has some without a slash (evals.sql).
 func (q *Queries) ListRepositories(ctx context.Context) ([]ListRepositoriesRow, error) {
 	rows, err := q.db.Query(ctx, listRepositories)
 	if err != nil {

@@ -53,7 +53,8 @@ CROSS JOIN LATERAL (SELECT CASE
     WHEN promotion.status IS NOT NULL THEN promotion.status
     WHEN a.decision = 'approved' THEN 'approved'
     ELSE 'undecided' END AS change) state
-WHERE ($1::uuid IS NULL OR r.id < $1::uuid)
+WHERE p.staging_name LIKE '%/%'
+  AND ($1::uuid IS NULL OR r.id < $1::uuid)
   AND ($2::uuid IS NULL OR r.work_item_id = $2::uuid)
   AND (NOT $3::boolean OR state.change = 'undecided')
 ORDER BY r.id DESC
@@ -129,7 +130,8 @@ SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
 FROM work_items w
 JOIN repositories p ON p.id = w.repository_id
 LEFT JOIN LATERAL (SELECT r.id, r.status FROM runs r WHERE r.work_item_id = w.id ORDER BY r.id DESC LIMIT 1) last ON true
-WHERE $1::uuid IS NULL OR w.id < $1::uuid
+WHERE p.staging_name LIKE '%/%'
+  AND ($1::uuid IS NULL OR w.id < $1::uuid)
 ORDER BY w.id DESC
 LIMIT $2
 `
@@ -152,7 +154,8 @@ type ListWorkItemsRow struct {
 }
 
 // For the pages in web/: internal/overview. The ids are UUIDv7, so their order
-// is that of time.
+// is that of time. The lists leave out evaluations, whose repositories have no
+// slash (evals.sql).
 func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([]ListWorkItemsRow, error) {
 	rows, err := q.db.Query(ctx, listWorkItems, arg.Before, arg.Count)
 	if err != nil {

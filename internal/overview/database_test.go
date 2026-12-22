@@ -49,10 +49,10 @@ func newWorld(t *testing.T) *world {
 	}
 	w := &world{T: t, admin: pool("ADMIN_DATABASE_URL"), worker: storage("orchestrator-worker", "orchestrator-worker-minio"), person: uuid.New()}
 	w.api = API{Pool: pool("DATABASE_URL"), Objects: storage("api", "api-minio"), Bucket: agentrun.Bucket}
-	w.repository = w.person.String()
+	w.repository = "acme/" + w.person.String()
 	w.exec("TRUNCATE people, repositories CASCADE")
 	w.exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', 'a', 'somebody')", w.person)
-	w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $1::uuid::text, $1::uuid::text)", w.person)
+	w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $2, $2)", w.person, w.repository)
 	return w
 }
 
@@ -147,6 +147,13 @@ func TestLists(t *testing.T) {
 	newest := items.Msg.WorkItems[0]
 	require.Equal(t, []any{"second", int32(1), last.String(), "failed"}, []any{newest.Title, newest.Runs, newest.LastRunId, newest.LastRunStatus})
 	require.Equal(t, int32(7), items.Msg.WorkItems[1].Runs)
+
+	// The runs of an evaluation are nobody's work.
+	w.exec("UPDATE repositories SET staging_name = 'evals', product_name = 'evals'")
+	require.Empty(t, w.runs(&tadav1.ListRunsRequest{}).Runs)
+	items, err = w.api.ListWorkItems(t.Context(), connect.NewRequest(&tadav1.ListWorkItemsRequest{}))
+	require.NoError(t, err)
+	require.Empty(t, items.Msg.WorkItems)
 
 	for _, bad := range []*tadav1.ListRunsRequest{{Before: "x"}, {WorkItemId: "x"}} {
 		_, err := w.api.ListRuns(t.Context(), connect.NewRequest(bad))
