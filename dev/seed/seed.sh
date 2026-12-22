@@ -113,7 +113,16 @@ seed_webhook() {
   echo "  created webhook to $url"
 }
 
+# The repository with the definitions, only on staging: they never reach GitHub.
+seed_definitions() {
+  local ORG=$DEFINITIONS_ORG REPOS=$work/definitions
+  seed_org
+  seed_repo "$DEFINITIONS"
+  protect_definitions
+}
+
 "$ROOT/dev/fixtures/build.sh" "$work/repos" >/dev/null
+build_definitions "$work/definitions"
 
 for instance in forgejo github-standin; do
   use "$instance"
@@ -132,6 +141,7 @@ for instance in forgejo github-standin; do
     seed_user "$RUN_ADMIN"
     api PATCH "/admin/users/$RUN_ADMIN" '{"admin": true}'
     seed_token "$RUN_ADMIN" "${PREFIX}_RUN_ADMIN_TOKEN" '["write:admin", "write:repository", "write:issue", "read:user"]'
+    seed_definitions
   fi
   for dir in "$work"/repos/*/; do
     repo=$(basename "$dir")

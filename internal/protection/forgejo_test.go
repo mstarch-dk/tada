@@ -24,7 +24,7 @@ func TestForgejo(t *testing.T) {
 	for _, name := range []string{"FORGEJO_URL", "FORGEJO_ADMIN_TOKEN", "FORGEJO_RUN_ADMIN_TOKEN", "FORGEJO_BOT_TOKEN"} {
 		require.NotEmpty(t, os.Getenv(name), "%s; run this with `make protection-test`", name)
 	}
-	f := Forgejo{os.Getenv("FORGEJO_URL"), os.Getenv("FORGEJO_RUN_ADMIN_TOKEN")}
+	f := Forgejo{URL: os.Getenv("FORGEJO_URL"), Token: os.Getenv("FORGEJO_RUN_ADMIN_TOKEN")}
 	admin := host{f.URL + "/api/v1", os.Getenv("FORGEJO_ADMIN_TOKEN")}
 	do := func(method, path string, body any) {
 		t.Helper()
@@ -100,6 +100,6 @@ func TestForgejo(t *testing.T) {
 	differs(`tada-bot has the right "admin"`)
 	do(http.MethodDelete, path+"/collaborators/"+Bot, nil)
 
-	_, err = Forgejo{f.URL, os.Getenv("FORGEJO_BOT_TOKEN")}.Check(ctx, repository)
+	_, err = Forgejo{URL: f.URL, Token: os.Getenv("FORGEJO_BOT_TOKEN")}.Check(ctx, repository)
 	require.Error(t, err, "a token that cannot see the rules must not look like a match")
 }

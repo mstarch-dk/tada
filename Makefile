@@ -256,7 +256,7 @@ promotion-test: $(GOOSE) ## Test the way from staging to the product, on throwaw
 	STACK_SERVICES=minio dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags promotion,devauth -count=1 -v -timeout 20m -run "$(RUN)" ./internal/promotion'
 
 protection-test: ## Test that a changed rule on staging is noticed and can be set again, on a throwaway Forgejo
-	dev/staging/with-forgejos.sh $(GO) test -tags protection -count=1 -v -run '^TestForgejo$$' ./internal/protection
+	dev/staging/with-forgejos.sh $(GO) test -tags protection -count=1 -v -run '^Test(Forgejo|Definitions)$$' ./internal/protection
 
 protection-check: ## Compare the rules on GitHub with the list of protected paths, with your GitHub login
 	@GITHUB_TOKEN=$$(gh auth token) $(GO) run ./cmd/protection check

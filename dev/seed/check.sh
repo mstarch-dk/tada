@@ -24,7 +24,7 @@ repo_state() {
   info=$(get "/repos/$1" '{full_name, private, default_branch}')
   rules=$(get "/repos/$1/branch_protections" 'map({rule_name, enable_push, push_whitelist_usernames,
     merge_whitelist_usernames, required_approvals, approvals_whitelist_username, block_on_rejected_reviews,
-    dismiss_stale_approvals, apply_to_admins, protected_file_patterns}
+    dismiss_stale_approvals, require_signed_commits, apply_to_admins, protected_file_patterns}
     | .push_whitelist_usernames |= sort)')
   tags=$(get "/repos/$1/tag_protections" 'map({name_pattern, whitelist_usernames: (.whitelist_usernames | sort)})')
   heads=$(get "/repos/$1/branches?limit=50" 'map({(.name): .commit.id}) | add // {}')
@@ -89,6 +89,10 @@ for dir in "$work"/repos/*/; do
   git -C "$dir" for-each-ref --format='%(refname:short) %(objectname)' refs/heads | branches |
     jq -c --arg repo "$ORG/$(basename "$dir")" '{($repo): .}'
 done | jq -s add >"$work/branches.json"
+build_definitions "$work/definitions"
+git -C "$work/definitions/$DEFINITIONS" for-each-ref --format='%(refname:short) %(objectname)' refs/heads | branches |
+  jq --arg repo "$DEFINITIONS_ORG/$DEFINITIONS" --slurpfile built "$work/branches.json" '$built[0] + {($repo): .}' >"$work/all.json"
+mv "$work/all.json" "$work/branches.json"
 jq --slurpfile built "$work/branches.json" --arg files "$(protected_patterns)" '
   .staging.repos[] |= . + {branches: $built[0][.full_name]}
   | .product.repos[] |= . + {branches: ($built[0][.full_name] | {main})}
