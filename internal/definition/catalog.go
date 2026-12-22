@@ -1,0 +1,63 @@
+package definition
+
+// Catalog is what tada knows about the things that definitions name. It is not
+// taken from the definitions, because these are what is checked.
+type Catalog struct {
+	// Models are the families of the models of model-gateway.
+	Models map[string]string
+	// Checks are the checks that a gate can use.
+	Checks []string
+	// Tools of the MCP gateway. An unknown tool is refused, because nobody knows
+	// what it can do.
+	Tools map[string]Tool
+}
+
+// Tool says which parts of the lethal trifecta a tool brings.
+type Tool struct {
+	// PrivateData: it reads something that outsiders cannot.
+	PrivateData bool
+	// UntrustedContent: it returns text that an outsider can have written.
+	UntrustedContent bool
+	// OutboundChannel: its arguments reach a party outside, or a place that
+	// outsiders read. This is so for every search or fetch on the web, and for
+	// everything that writes to GitHub or an issue tracker.
+	OutboundChannel bool
+}
+
+// Known is the catalog of this version of tada. There are no tools before the
+// MCP gateway (TASK-21.17). The unit tests compare it with model-gateway and the
+// gates.
+var Known = Catalog{
+	Models: map[string]string{
+		"claude-sonnet-5-5": "claude",
+		"mistral-5-flash":   "mistral",
+		"zai-org/GLM-5.3":   "glm",
+	},
+	Checks: []string{"changed_files", "secrets", "build", "lint", "tests", "reproduction", "existing_tests"},
+}
+
+// limit is what the table in docs/threat-model.md allows a role.
+type limit struct {
+	access Access // at most
+	// starter roles have no web tool and no extra address, and write to no
+	// issue tracker (rule 2).
+	starter bool
+	// family lists roles that must use another family of models.
+	family []string
+}
+
+// roles has every role of the schema.
+var roles = map[string]limit{
+	"requirements-analyst": {access: Read, starter: true},
+	"planner":              {access: Read, starter: true},
+	"reproducer":           {access: WriteTests, starter: true},
+	"implementer":          {access: Write, starter: true},
+	"test-writer":          {access: WriteTests, starter: true},
+	"reviewer":             {access: Read, starter: true, family: []string{"implementer"}},
+	"bug-triager":          {access: Read, starter: true},
+	// Its input is transcripts, and never a checkout.
+	"retrospective": {access: NoAccess, starter: true},
+}
+
+// ranks orders the rights on a repository.
+var ranks = map[Access]int{NoAccess: 0, Read: 1, WriteTests: 2, Write: 3}

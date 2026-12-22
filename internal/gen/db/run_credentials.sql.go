@@ -39,6 +39,31 @@ func (q *Queries) GetRunForCredentials(ctx context.Context, arg GetRunForCredent
 	return i, err
 }
 
+const listDeletedRuns = `-- name: ListDeletedRuns :many
+SELECT deleted_runs($1::uuid[])::uuid AS id
+`
+
+// Those of the ids whose run is deleted, by the audit log.
+func (q *Queries) ListDeletedRuns(ctx context.Context, runIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listDeletedRuns, runIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunsForCredentials = `-- name: ListRunsForCredentials :many
 SELECT r.id, (r.status = 'running')::boolean AS active, p.staging_name
 FROM runs r
@@ -72,4 +97,38 @@ func (q *Queries) ListRunsForCredentials(ctx context.Context, runIds []pgtype.UU
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockStagingBranches = `-- name: LockStagingBranches :exec
+SELECT pg_advisory_xact_lock(hashtextextended('staging branches ' || $1::text, 0))
+`
+
+// Until the end of the transaction: while the rule for all branches of a
+// repository is away, nobody gets access to it, and the other way round.
+func (q *Queries) LockStagingBranches(ctx context.Context, repository string) error {
+	_, err := q.db.Exec(ctx, lockStagingBranches, repository)
+	return err
+}
+
+const recordBranchDeleted = `-- name: RecordBranchDeleted :exec
+INSERT INTO events (type, service, repository_id, run_id, data)
+SELECT 'branch.deleted', 'orchestrator-worker', p.id, $1, jsonb_build_object('branch', $2::text, 'commit', $3::text)
+FROM repositories p WHERE p.staging_name = $4
+`
+
+type RecordBranchDeletedParams struct {
+	RunID      pgtype.UUID
+	Branch     string
+	Commit     string
+	Repository string
+}
+
+func (q *Queries) RecordBranchDeleted(ctx context.Context, arg RecordBranchDeletedParams) error {
+	_, err := q.db.Exec(ctx, recordBranchDeleted,
+		arg.RunID,
+		arg.Branch,
+		arg.Commit,
+		arg.Repository,
+	)
+	return err
 }

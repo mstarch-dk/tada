@@ -43,6 +43,7 @@ func newKeeper(getenv func(string) string, pool *pgxpool.Pool) (*runcreds.Keeper
 	}
 	return &runcreds.Keeper{
 		Queries: db.New(pool),
+		Pool:    pool,
 		Admin:   runcreds.Forgejo{URL: getenv("FORGEJO_URL"), Token: getenv("FORGEJO_RUN_ADMIN_TOKEN")},
 		Bot:     runcreds.Forgejo{URL: getenv("FORGEJO_URL"), Token: getenv("FORGEJO_TOKEN")},
 	}, nil

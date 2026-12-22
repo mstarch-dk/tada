@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: reproduction
+description: At least one new test fails on the code of main, and passes with the change.
+check: reproduction
+inputs: {diff: required}

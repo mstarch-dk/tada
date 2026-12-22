@@ -98,7 +98,7 @@ func run() error {
 	w.RegisterWorkflow(bugfix.BugFix)
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal)
-	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Interval: interval}).Run(ctx)
+	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper, Interval: interval}).Run(ctx)
 	go watch(ctx, pool, interval, log.Printf)
 	return w.Run(worker.InterruptCh())
 }
