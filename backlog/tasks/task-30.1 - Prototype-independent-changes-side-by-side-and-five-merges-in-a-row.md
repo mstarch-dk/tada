@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-22T22:42:08Z'
+updated_date: '2026-12-22T22:45:11Z'
 field_updated_at:
   status: '2026-12-22T22:12:53.911Z'
   assignee: '2026-12-22T21:43:47.152Z'
-  content: '2026-12-22T22:42:08.066Z'
+  content: '2026-12-22T22:45:11.530Z'
 labels:
   - git-layer
   - promotion
@@ -34,6 +34,7 @@ modified_files:
   - dev/sidebyside/plumbing_test.go
   - internal/gates/overhead_test.go
   - internal/gates/README.md
+  - dev/sidebyside/candidate_test.go
 parent_task_id: TASK-30
 priority: high
 type: spike
@@ -96,6 +97,8 @@ Before 30.2: measure how long CI on market-radar takes. With 4 min nobody waits,
 Also for TASK-30.2: the gates compare with a record of main (baselines by environment and tree, internal/gates/store.go), about 8 minutes for each new state. A foreseen main needs one too, unless the tests of the step before serve as it.
 
 Correction after a question of the owner, 2026-12-22: the first numbers (16 min instead of 1 h 36 min, and 4 or 15 min of CI) used the test times of market-radar. They are only an example now. Measured costs of tada itself, for any project: up to 60 s until it notices a merge, about 1 s to read, calculate and push the update, and 8 s (runc) or 12 s (gVisor) in each round of gates besides the commands of the project. Wait for each merge after the first: look + tada + gates + CI when branches are updated afterwards, look + CI with the prepared row. For TASK-30.2: a shorter look while pull requests are open removes nearly all of the wait that tada causes. Evidence: TestPlumbing, TestFormula, TestOverhead.
+
+Added on request of the owner, 2026-12-22: the branch candidate, the presumed main with all open changes that fit. For TASK-30.2: publish it on Forgejo after each change of the row (Candidate in dev/sidebyside/row.go); calculate it anew and never revert; no run starts there and nothing is promoted from it. It can later be the start for items that depend on an unmerged one. Evidence: the case the candidate, TestForgejo/staging and TestRevertLosesAChange.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

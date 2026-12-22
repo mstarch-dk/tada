@@ -19,6 +19,7 @@ func losses(t *testing.T, newHost func(*testing.T) host) {
 		"the same two without the rule":      togetherWithoutTheRule,
 		"a commit on main before the merge":  lateCommit,
 		"a commit on the branch of a change": commitOnBranch,
+		"the candidate":                      candidate,
 	} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); test(t, newHost(t)) })
 	}

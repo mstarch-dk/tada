@@ -90,3 +90,36 @@ func bring(ctx context.Context, git *gitclone.Clone, main string, change Change)
 func Update(ctx context.Context, git *gitclone.Clone, branch gitclone.Remote, step Step) error {
 	return git.Push(ctx, branch, step.Commit)
 }
+
+// Candidate makes the next commit of the branch candidate: the main that is
+// presumed if everything in the row gets merged. It is calculated anew each
+// time, also when a change was rejected or amended, and nothing is reverted.
+// The old candidate is the first parent, so an ordinary push publishes it. For
+// the first one, old is empty. It returns old if nothing changed.
+func Candidate(ctx context.Context, git *gitclone.Clone, old, main string, row []Step) (string, error) {
+	tip, names := main, []string{"main"}
+	for _, step := range row {
+		tip = step.Commit
+		names = append(names, step.ID)
+	}
+	last, err := git.Read(ctx, tip)
+	if err != nil {
+		return "", err
+	}
+	parents := []string{tip}
+	if old != "" {
+		current, err := git.IsAncestor(ctx, tip, old)
+		if err != nil {
+			return "", err
+		}
+		before, err := git.Read(ctx, old)
+		if err != nil {
+			return "", err
+		}
+		if current && before.Tree == last.Tree {
+			return old, nil
+		}
+		parents = []string{old, tip}
+	}
+	return git.Write(ctx, last.Tree, "Candidate: "+strings.Join(names, ", "), last.Date, last.Date, parents...)
+}

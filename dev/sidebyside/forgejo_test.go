@@ -207,7 +207,8 @@ func (f *forgejo) commit(t *testing.T, branch string, edits ...edit) string {
 }
 
 // stagingIsACopy shows the new role of staging: a copy of the product's main, a
-// branch for each run that starts there, and one for each foreseen state. All
+// branch for each run that starts there, one for each foreseen state, and the
+// candidate. All
 // of it with the login of tada and ordinary pushes, and no row of changes in
 // staging/main.
 func stagingIsACopy(t *testing.T) {
@@ -244,8 +245,20 @@ func stagingIsACopy(t *testing.T) {
 	for _, step := range steps[1:] {
 		require.NoError(t, git.Push(ctx, onStaging("row/"+step.Commit[:12]), step.Commit))
 	}
+	var tip string
+	candidate := func() {
+		steps, _, err := Row(ctx, git, fetch("main"), s.waiting, func(string) bool { return false })
+		require.NoError(t, err)
+		tip, err = Candidate(ctx, git, tip, fetch("main"), steps)
+		require.NoError(t, err)
+		require.NoError(t, git.Push(ctx, onStaging("candidate"), tip), "never by force")
+	}
+	candidate()
+	s.closes(five[4])
+	candidate()
 	s.merges(five[0])
 	copied()
+	candidate()
 	s.commits(work["person"]...)
 	copied()
 	s.merges(five[1])

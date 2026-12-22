@@ -14,6 +14,8 @@ make side-by-side-test RUN=TestPlumbing       # what tada itself costs
 
 An update of a pull request is a merge of `main` into its branch, with an ordinary push. If somebody else pushed there, the push fails and the row is made again.
 
+`Candidate` publishes the last state of the row as a branch, the presumed `main`. It is calculated anew when a change is rejected, amended or merged, and each version is a new commit on top of the old one. `TestRevertLosesAChange` shows why it is not repaired with reverts.
+
 The five changes are real changes of `go-stockroom`, and the gates really build and test each tree.
 
 ## What tada itself costs
@@ -70,6 +72,7 @@ In a prepared row, 3 of the 4 rounds of the night are then repeated. `expected` 
 | Two changes edit the same line | Known when the row is made. The later one stays on its branch as it was, and the others go on with their results. The product refuses its merge. After a repair on its branch, it is merged with the work of both |
 | Two changes break only together | The gates at night find it, although git sees no conflict. The later one is left out. **Without the rule, the same two break `main`** |
 | A person commits to `main` just before a merge | The product refuses the merge, before tada has noticed anything. Both arrive |
+| A change is rejected, amended, or comes back after a rejection | The candidate follows each time, with an ordinary push, and passes its tests |
 | A person commits to the branch of a pull request while tada updates it | tada's push fails. The next row contains their commit, and its gates run again |
 
 ## Limits

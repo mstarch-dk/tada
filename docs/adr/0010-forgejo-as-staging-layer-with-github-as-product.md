@@ -93,7 +93,12 @@ What the person reads meanwhile is not waiting. A test compares these formulas w
 
 - `product/main` on Forgejo is a plain copy of GitHub's `main` and only moves forward. Runs start there.
 - Forgejo keeps the branches of the runs, and one for each foreseen state while its gates run.
+- **`candidate` is the presumed `main`:** the product's `main` with every open change that fits, so the last state of the row. A person can look at the whole night there and try it, and slow tests can run on it. It is a branch on the same Forgejo, not another server.
 - `staging/main`, with its resets and replays, goes away. So does its repair.
+
+**When a change is rejected or amended, tada calculates `candidate` anew and reverts nothing.** Each time it gets one new commit on top of the old candidate, so no force push is needed. A revert can conflict with later changes. And when a rejected change came back amended, git took its old part for merged and left it out, without a word ([tested](../../dev/sidebyside/candidate_test.go)).
+
+Two limits keep `candidate` from becoming the old `staging/main`: **no independent change starts there,** or one rejection would again touch everything after it. And **nothing is promoted from it:** each pull request comes from its own branch. It does not shorten the wait either, because a rejection still makes the states after it new.
 
 **What it costs:**
 
