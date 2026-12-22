@@ -5,10 +5,10 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-21T22:48:47Z'
+updated_date: '2026-12-22T07:47:43Z'
 field_updated_at:
-  content: '2026-12-21T22:48:47.526Z'
   status: '2026-12-21T22:48:47.526Z'
+  content: '2026-12-22T07:47:43.710Z'
 labels:
   - phase-1
   - infrastructure
@@ -184,6 +184,8 @@ Hand-over, 2026-12-21: PR 50 and PR 55 are merged. Both servers (CX33 and CX43) 
 2026-12-21, step 8 of the plan, with the owner's yes: both servers updated by docs/runbooks/update-pilot.md from 626cbb2 to db1fb7b, in about 15 minutes. Fresh backup (27 s), sandbox_maintenance on, Debian had nothing to upgrade but both servers restarted, no new secret needed, deploy in 2 minutes with all 16 services healthy. On the real sandbox server, before the proof, docker-proxy refused the sandbox network as the worker creates it, and the question at the start of a run, both with: this server has not passed the proof since its last change: there is no record of it; run pilot proof. sandbox_maintenance off, Terraform without difference, pilot proof passed (4 min 50 s, no failure); the record now has the kernel. Afterwards the same network could be created and was removed again. No alert but the heartbeat. Criterion 3 is met. The copy of the audit log is now written in the mode compliance for 365 days (ADR-0027): from now on nobody can delete those objects in MinIO before then. Open: criterion 5, the secrets that GitHub, Mistral, the backup storage, the mail provider and the heartbeat service give out (plan step 9).
 
 2026-12-21, plan step 9 with the owner: the external secrets changed. The owner made new values for github/client_secret (the OAuth app tada pilot), provider_keys/mistral, backup/s3_access_key and s3_secret_key, and HCLOUD_TOKEN in operator.sops.yaml; pilot secrets brought them to the server, no run active. New ones: GitHub accepts the client secret, and the owner logged in through GitHub; model-gateway and Dex hold the new values (compared by hash); a backup with the new S3 key passed; Terraform with the new token shows no difference. Then the owner deleted the old ones at each provider, and each was refused: GitHub incorrect_client_credentials, Mistral 401, Hetzner API 401, Object Storage 403. Not changed, by the owner's choice: alerts/smtp_password and alerts/heartbeat_url. Their way is described in docs/runbooks/change-pilot-secrets.md; nothing restarts for them. The other OAuth app at GitHub belongs to make github-login-test, not to the pilot.
+
+2026-12-22, update by docs/runbooks/update-pilot.md with the owner's yes: both servers from db1fb7b to 4575d6a (the code of 605e9da: TASK-15, TASK-16, TASK-12.13), in about 12 minutes. No run active, fresh backup (20 s), sandbox_maintenance on, Debian had nothing to upgrade but both servers restarted, no new secret, deploy in 52 s with all 16 services up. deploy deleted the record of the proof. sandbox_maintenance off, Terraform without difference, pilot proof passed (36 checks, 4 min 45 s). No alert but the heartbeat.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
