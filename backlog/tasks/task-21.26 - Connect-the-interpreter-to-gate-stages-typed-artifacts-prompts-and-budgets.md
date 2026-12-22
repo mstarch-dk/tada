@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T15:40:55Z'
-updated_date: '2026-12-22T22:29:20Z'
+updated_date: '2026-12-22T22:40:03Z'
 field_updated_at:
   status: '2026-12-22T21:44:55.972Z'
   assignee: '2026-12-22T21:44:55.972Z'
-  content: '2026-12-22T22:29:20.924Z'
+  content: '2026-12-22T22:40:03.194Z'
 labels:
   - phase-2
   - definitions
@@ -34,7 +34,6 @@ modified_files:
   - cmd/orchestrator-worker/gates.go
   - cmd/orchestrator-worker/main.go
   - cmd/orchestrator-worker/quickgates_test.go
-  - db/migrations/00021_step_limits.sql
   - db/queries/model_calls.sql
   - db/queries/run_controls.sql
   - definitions/README.md
@@ -103,6 +102,7 @@ modified_files:
   - internal/review/review.go
   - internal/runcontrol/budget.go
   - internal/runcontrol/database_test.go
+  - db/migrations/00024_step_limits.sql
 parent_task_id: TASK-21
 priority: high
 type: feature
