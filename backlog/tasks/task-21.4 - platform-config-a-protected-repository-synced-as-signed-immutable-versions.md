@@ -1,9 +1,14 @@
 ---
 id: TASK-21.4
 title: 'platform-config: a protected repository, synced as signed immutable versions'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:30Z'
+updated_date: '2026-12-22T13:26:12Z'
+field_updated_at:
+  status: '2026-12-22T13:26:12.138Z'
+  assignee: '2026-12-22T13:26:12.138Z'
 labels:
   - phase-2
   - definitions
@@ -23,6 +28,9 @@ ordinal: 67040
 workflow_history:
   - at: '2026-12-22T07:39:31Z'
     status: To Do
+  - at: '2026-12-22T13:26:12Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
