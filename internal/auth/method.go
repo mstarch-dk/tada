@@ -17,6 +17,8 @@ type Method interface {
 	Issuer() string
 	// Handler serves the RPCs of the login.
 	Handler(*Sessions, ...connect.HandlerOption) (path string, handler http.Handler)
+	// Browse serves the pages of the login for a browser, below /auth/.
+	Browse(*http.ServeMux, *Browser)
 }
 
 // methods has what this build knows. The development login adds itself in

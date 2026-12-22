@@ -8,3 +8,6 @@
 !images/*.go
 !images/*.Dockerfile
 !deploy/package-mirror
+!web
+web/node_modules
+web/dist

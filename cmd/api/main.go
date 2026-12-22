@@ -24,11 +24,13 @@ import (
 	"tada/internal/bugfix"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
+	"tada/internal/overview"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/runcontrol"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
+	"tada/internal/webui"
 )
 
 func main() {
@@ -70,7 +72,7 @@ func run() error {
 	}
 	defer temporal.Close()
 
-	// It may only read what an approver sees of a change.
+	// It may only read what a person sees of a change and of its gates.
 	objects := s3.New(s3.Options{
 		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")),
 		Region:       "us-east-1", // MinIO's default; part of the signature
@@ -78,12 +80,15 @@ func run() error {
 		UsePathStyle: true,
 	})
 
-	mux := newMux(login, pool, temporal, objects)
+	handler, err := newHandler(login, pool, temporal, objects, os.Getenv("WEB_DIR"), os.Getenv("WEB_URL"))
+	if err != nil {
+		return err
+	}
 	address := os.Getenv("LISTEN")
 	if address == "" {
 		address = ":8080"
 	}
-	server := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -97,8 +102,10 @@ func run() error {
 	return nil
 }
 
-// newMux serves the API. Every RPC handler must get the options.
-func newMux(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objects *s3.Client) *http.ServeMux {
+// newHandler serves the API. With the directory of the built web/ and the
+// address at which browsers find it, it also serves the pages and their login.
+// Every RPC handler must get the options.
+func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objects *s3.Client, webDir, webURL string) (http.Handler, error) {
 	sessions := &auth.Sessions{Pool: pool, Issuer: login.Issuer()}
 	// The first refuses whoever may not use an RPC.
 	options := []connect.HandlerOption{connect.WithInterceptors(sessions.Check()), connect.WithReadMaxBytes(1 << 20)}
@@ -112,6 +119,22 @@ func newMux(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objec
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}}, options...))
 	mux.Handle(tadav1connect.NewOutcomeServiceHandler(promotion.OutcomeAPI{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
+	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
-	return mux
+	if (webDir == "") != (webURL == "") {
+		return nil, errors.New("WEB_DIR and WEB_URL belong together: set both, or none for an api without pages")
+	}
+	if webDir != "" {
+		browser, err := auth.NewBrowser(sessions, webURL)
+		if err != nil {
+			return nil, fmt.Errorf("WEB_URL: %w", err)
+		}
+		login.Browse(mux, browser)
+		pages, err := webui.Handler(webDir)
+		if err != nil {
+			return nil, fmt.Errorf("WEB_DIR: %w", err)
+		}
+		mux.Handle("/", pages)
+	}
+	return webui.Protect(mux), nil
 }

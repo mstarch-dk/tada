@@ -19,7 +19,8 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
 
-// dex logs people in through Dex, with the device flow (RFC 8628). api talks to
+// dex logs people in through Dex: the command line with the device flow (RFC
+// 8628), a browser with the code flow in browser.go. api talks to
 // Dex itself, so its client secret and the identity token stay on the server.
 type dex struct {
 	issuer   string // what the tokens say, and where browsers find Dex
@@ -64,6 +65,9 @@ type loginAPI struct {
 	sessions *Sessions
 }
 
+// scopes: federated:id adds the id at GitHub, which names the first administrator.
+const scopes = "openid profile federated:id"
+
 // StartLogin implements tada.v1.LoginService.
 func (a loginAPI) StartLogin(ctx context.Context, _ *connect.Request[tadav1.StartLoginRequest]) (*connect.Response[tadav1.StartLoginResponse], error) {
 	var answer struct {
@@ -73,8 +77,7 @@ func (a loginAPI) StartLogin(ctx context.Context, _ *connect.Request[tadav1.Star
 		ExpiresIn  int32  `json:"expires_in"`
 		Interval   int32  `json:"interval"`
 	}
-	// federated:id adds the id at GitHub, which names the first administrator.
-	problem, err := a.dex.post(ctx, "/device/code", url.Values{"scope": {"openid profile federated:id"}}, &answer)
+	problem, err := a.dex.post(ctx, "/device/code", url.Values{"scope": {scopes}}, &answer)
 	if err == nil && (problem != "" || answer.DeviceCode == "" || answer.URL == "") {
 		err = fmt.Errorf("unexpected answer, error %q", problem)
 	}
@@ -106,7 +109,7 @@ func (a loginAPI) FinishLogin(ctx context.Context, req *connect.Request[tadav1.F
 	case problem != "":
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("this login has ended: start again"))
 	}
-	who, err := a.dex.identify(ctx, answer.IDToken)
+	who, err := a.dex.identify(ctx, answer.IDToken, "")
 	if err != nil {
 		log.Printf("auth: Dex gave an identity token that does not count: %v", err)
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("the login was not accepted"))
@@ -118,11 +121,15 @@ func (a loginAPI) FinishLogin(ctx context.Context, req *connect.Request[tadav1.F
 	return connect.NewResponse(&tadav1.FinishLoginResponse{SessionToken: token}), nil
 }
 
-// identify checks an identity token and returns who it is about.
-func (d *dex) identify(ctx context.Context, raw string) (identity, error) {
+// identify checks an identity token and returns who it is about. nonce ties it
+// to the login of one browser; it is empty for the device login.
+func (d *dex) identify(ctx context.Context, raw, nonce string) (identity, error) {
 	token, err := d.verifier.Verify(ctx, raw)
 	if err != nil {
 		return identity{}, err
+	}
+	if token.Nonce != nonce {
+		return identity{}, errors.New("it belongs to another login")
 	}
 	var claims struct {
 		Login     string `json:"preferred_username"` // the name at GitHub

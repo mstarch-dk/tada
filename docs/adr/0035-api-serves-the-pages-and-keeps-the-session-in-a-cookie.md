@@ -1,0 +1,45 @@
+# ADR-0035: `api` serves the pages and keeps the session in a cookie
+
+- **Status:** Proposed
+- **Date:** 2026-12-22
+- **Deciders:** Martin Starch
+
+## Context
+
+TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md) says that the browser gets a session cookie and not a token, and [ADR-0007](0007-go-control-plane-with-a-react-and-typescript-ui.md) chose React and TypeScript. Open were who serves the pages, how the login of a browser works in detail, and what a page may read.
+
+- The pages show text of agents, which can attack the reader (threat T12), to a person who can approve (threat T26).
+- The pilot is reached at an address without TLS, inside a VPN. Forgejo, Grafana and the Temporal UI are on the same host, at other ports.
+
+## Decision
+
+**`api` serves the built pages from its own address, and only where the deployment sets that address. A browser has its session in a cookie that no script can read.**
+
+1. **One address for pages and API.** The image of tada has the pages. `api` serves them if `WEB_DIR` and `WEB_URL` are set, in the chart with `web.url`. Without them it is the API of before, and accepts no cookies.
+2. **The login** uses the authorization code flow with PKCE, state and nonce. These wait for at most 10 minutes in a cookie of their own. `api` exchanges the code, so the browser never has a token of Dex. A new login ends the old session.
+3. **The session cookie** is `HttpOnly` and `SameSite=Strict`. With https it is also `Secure` and has the prefix `__Host-`. The limits of ADR-0019 stay: 12 hours, 1 hour without use, and a login of the last hour for an approval.
+4. **`api` refuses requests from pages of other addresses,** by `Sec-Fetch-Site` and `Origin`. That includes other ports of the same host.
+5. **Nothing from outside runs.** The content security policy allows only files and requests of `api` itself, and Trusted Types forbid making HTML from text. The code has one place that shows text of an agent, and a test finds others.
+6. **An approval names the tree that the page shows,** through the same RPC as `tada approve`. The page does not refresh by itself: the tree could change under the eyes of the person, and an open page would keep an unused session alive.
+7. **A `viewer` may read the reports of gates.** `api` may therefore read `artifacts/<run>/gates/` in object storage, and still no patches or baselines. The pages show whatever fields a report has, so a new gate needs no change in them.
+
+## Consequences
+
+- No new service, port, image or credential.
+- The pages and the API always have the same version.
+- **Cookies ignore ports.** A browser also sends the cookie to Forgejo, Grafana and the Temporal UI when they share the host name with `api`. Whoever controls one of them could take a session. Before the pages go to the pilot, give `api` https or a host name of its own. This is a decision for criterion 5 of TASK-21.20.
+- Without https, somebody inside the VPN who can read the traffic can take a session. The same holds for the command line today.
+- Dex must know `<address>/auth/callback` in every environment with pages.
+- The diagrams in [services.md](../architecture/services.md), `platform.svg` and `package.svg` show `web` as built.
+
+## Alternatives considered
+
+- **A web server of its own for the pages.** One more image and one more allowed connection, and requests from one address to another, which need rules (CORS) and a weaker cookie.
+- **The pages inside the binary of `api`.** Every `go build` and `go test` would need Node first, or files that are generated and committed.
+- **A token in the storage of the browser.** Any script in the page could read it.
+- **The state of a login in the database.** It needs a migration and a clean-up, for something that one browser has for 10 minutes.
+- **Sanitised Markdown for text of agents,** which the threat model allows. It needs a library that must never have a bug. Plain text is enough for reviews now.
+
+## Revisit trigger
+
+A second person approves changes, the pages get a public address, or a page must show Markdown, images or downloads.

@@ -42,9 +42,13 @@ The check reads compose, the charts, all other YAML files, Dockerfiles, and cons
 
 [deploy/pilot-images.txt](../deploy/pilot-images.txt) names the images that run on the pilot. Add an image there in the change that deploys it. OpenHands is on it already, although nothing installs it yet. tada's own images are in no registry: `deploy/pilot/pilot deploy` copies them over SSH, and the server starts them by digest only. `make scan` does not look at the two that only the pilot has, for `orchestrator-worker` and the migrations ([deploy/pilot/Dockerfile](../deploy/pilot/Dockerfile)). Each deployment builds them anew with Alpine's fixes of that moment, so deploying again is how they get newer ones. Versions of Docker, gVisor and SOPS on the servers are in [versions.env](../deploy/pilot/common/versions.env).
 
+## npm packages
+
+The pages in `web/` need them, most only to build. `web/package.json` has exact versions, and `package-lock.json` the hash of every package. `web/.npmrc` refuses a version that is less than 7 days old and never runs the install scripts of packages. npm runs only in the pinned Node image, without rights and with nothing but `web/` in reach. A new package needs a reason: what runs in the browser of an approver can act as that person.
+
 ## The scan
 
-`govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own two images, with and without git, and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
+`govulncheck` reads the modules and reports only vulnerabilities that the code can reach. `grype` reads the SBOMs of tada's own two images, with and without git, of the npm packages in `web/package-lock.json`, and of the images on the list. Both fetch the current list of vulnerabilities, and send nothing about tada except the names of Go modules.
 
 Adopted images always contain known vulnerabilities: on 2026-12-20, 200 to 500 in some of them, most without a fix or not reachable. So the scan fails only on what somebody can and should act on:
 
@@ -83,7 +87,7 @@ make updates          # show what is newer
 make updates APPLY=1  # write the small updates into the files
 ```
 
-It looks at all images, including Dex and OpenHands, the Go modules that tada imports, the tools in `tools.mk`, GitHub Actions, Tilt and Cilium.
+It looks at all images, including Dex and OpenHands, the Go modules that tada imports, the npm packages that `web/package.json` names, the tools in `tools.mk`, GitHub Actions, Tilt and Cilium.
 
 - **Only versions that are at least 7 days old** are proposed, so that others can notice a compromised release first. GitHub tags and some images have no date; look at the release yourself.
 - **`MAJOR`** changes the first number or, for example, the version of Postgres. It is never written automatically: read the release notes and plan it. Forgejo stays on its LTS release, 15.
@@ -103,6 +107,7 @@ It looks at all images, including Dex and OpenHands, the Go modules that tada im
 | kind, Cilium or the node image | `make kind-down kind-up kind-test kind-deps kind-e2e` |
 | Dex | `make scan dev-e2e`: its `TestLogin` logs people in through the Dex of the `auth` profile. `make pilot-test`, because the pilot's compose file names Dex too. By hand, with a GitHub account: `make github-login-test`. The version is in both compose files and `deploy/pilot-images.txt` |
 | A Go module for the login | `make scan auth-test dev-e2e`, and `make github-login-test` |
+| An npm package or the Node image | `make scan web-test dev-e2e`, and look at the pages in a browser |
 | OpenHands | `make scan`, and the contract test of the adapter: `make agentrun-test`, also with `SANDBOX_RUNTIME=runsc`. Besides `environment-test`, which builds the agent layer, and `kind-gvisor-test`, which runs the baseline image under gVisor. The version is in `images/agent/Dockerfile`, `dev/baseline/images/` and `deploy/pilot-images.txt` |
 | A scanner or `dev/supplychain/` | `make scan scan-test` |
 | Something in `deploy/pilot/`, such as Docker, gVisor or Alloy | `make scan pilot-test`, and then [update-pilot.md](runbooks/update-pilot.md) |

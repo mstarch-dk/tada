@@ -26,6 +26,7 @@ import (
 type Sessions struct {
 	Pool   *pgxpool.Pool
 	Issuer string // of the logins that count
+	cookie string // that has the token in a browser; empty: only the header counts
 }
 
 // identity is a person as a login describes them.
@@ -88,7 +89,7 @@ func (s *Sessions) begin(ctx context.Context, who identity) (token string, err e
 
 // caller returns who has the session of a request.
 func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, error) {
-	token, found := bearer(header)
+	token, found := s.token(header)
 	if !found {
 		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("you are not logged in"))
 	}
@@ -107,7 +108,7 @@ func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, erro
 }
 
 func (s *Sessions) end(ctx context.Context, header http.Header) error {
-	token, found := bearer(header)
+	token, found := s.token(header)
 	if !found {
 		return nil
 	}
@@ -115,6 +116,19 @@ func (s *Sessions) end(ctx context.Context, header http.Header) error {
 		return internal("end the session", err)
 	}
 	return nil
+}
+
+// token finds the session of a request: the command line sends it in a header,
+// a browser as a cookie.
+func (s *Sessions) token(header http.Header) (string, bool) {
+	if token, found := bearer(header); found || s.cookie == "" {
+		return token, found
+	}
+	cookie, err := (&http.Request{Header: header}).Cookie(s.cookie)
+	if err != nil || cookie.Value == "" {
+		return "", false
+	}
+	return cookie.Value, true
 }
 
 func bearer(header http.Header) (string, bool) {

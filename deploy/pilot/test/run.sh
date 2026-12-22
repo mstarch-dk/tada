@@ -353,8 +353,9 @@ on platform docker start tada-forgejo-1 >/dev/null
 step "The check of the protected paths"
 on platform systemctl is-enabled --quiet tada-protection.timer || fail "no timer runs the check"
 eventually 120 "Forgejo runs again" visit 3000/api/healthz
-# protection <arguments of docker compose run> : the job of the timer, by hand
-protection() { on platform sh -c 'cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && docker compose run --rm --no-deps --no-TTY "$@"' sh "$@"; }
+# protection <token for Forgejo, or nothing for that of the check> <arguments> :
+# the tool in the container of the timer, by hand
+protection() { on platform sh -c 'cd /opt/tada/deploy/pilot/platform && set -a && . /etc/tada/pilot.env && . /etc/tada/images.env && set +a && token=$1 && shift && docker compose run --rm --no-deps --no-TTY ${token:+--env "FORGEJO_TOKEN=$token"} protection protection "$@"' sh "$@"; }
 checked() { on platform tada-protection && on platform cat /var/lib/prometheus/node-exporter/tada-protection.prom; }
 admin_token=$(on platform sed -n 's/^FORGEJO_RUN_ADMIN_TOKEN=//p' /run/tada/env/orchestrator-worker.env)
 # A repository that somebody made by hand, without the rules, and a GitHub without rulesets.
@@ -366,11 +367,15 @@ result=$(checked) || fail "the check does not run"
 ok "the check names what differs, on Forgejo and on GitHub"
 differs() { metric 'ALERTS%7Balertname%3D%22ProtectionDiffers%22%2Calertstate%3D%22firing%22%7D' | jq -e "[.data.result[].metric | select(.host == \"$1\")] | length > 0"; }
 eventually 120 "a difference raises an alert" differs forgejo
-if protection protection apply-forgejo tada-run-admin/by-hand >/dev/null 2>&1; then fail "the token of the check can change rules"; fi
+if refused=$(protection "" apply-forgejo tada-run-admin/by-hand 2>&1); then fail "the token of the check can change rules"; fi
+[[ $refused == *"status 403"* ]] || fail "it was not Forgejo that refused: $refused"
 ok "the token of the check cannot change rules"
-protection --env "FORGEJO_TOKEN=$admin_token" protection apply-forgejo tada-run-admin/by-hand
-protection protection apply-github market-radar # the stand-in takes any token
-content=$(protection protection codeowners market-radar | base64 -w 0)
+# Forgejo leaves tada-bot out of the lists of a rule when it may not write there, and says nothing.
+on laptop curl -fsS -X PUT -H "Authorization: token $admin_token" -H 'Content-Type: application/json' -d '{"permission":"write"}' \
+  http://10.78.0.1:3000/api/v1/repos/tada-run-admin/by-hand/collaborators/tada-bot
+protection "$admin_token" apply-forgejo tada-run-admin/by-hand
+protection "" apply-github market-radar # the stand-in takes any token
+content=$(protection "" codeowners market-radar | base64 -w 0)
 on platform curl -fsS -X PUT -H 'Authorization: token test' -d "{\"content\":\"$content\"}" "http://$internet.50:443/repos/mstarch-dk/market-radar/contents/.github/CODEOWNERS" >/dev/null
 result=$(checked) || fail "the check does not run"
 [[ $result != *tada_protection_differs\{* ]] || fail "the check still finds a difference: $result"

@@ -11,7 +11,7 @@ image=$(sed -n 's/^ *image: *\(pgsty\/silo:[^ ]*\).*/\1/p' dev/compose/compose.y
 
 container=$(docker run --detach --rm --publish 127.0.0.1::9000 --tmpfs /data \
   --env MINIO_ROOT_USER=tada --env MINIO_ROOT_PASSWORD=tada-minio --env MC_HOST_local=http://tada:tada-minio@127.0.0.1:9000 \
-  --env ORCHESTRATOR_WORKER_SECRET_KEY=orchestrator-worker-minio --env AUDIT_COPIER_SECRET_KEY=audit-copier-minio \
+  --env ORCHESTRATOR_WORKER_SECRET_KEY=orchestrator-worker-minio --env API_SECRET_KEY=api-minio --env AUDIT_COPIER_SECRET_KEY=audit-copier-minio \
   --volume "$PWD/deploy/helm/tada-deps/charts/minio/files/buckets.sh:/init.sh:ro" "$image" server /data)
 trap 'docker rm --force --volumes "$container" >/dev/null' EXIT
 docker exec "$container" sh /init.sh >/dev/null

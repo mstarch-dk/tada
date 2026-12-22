@@ -1,6 +1,6 @@
 # internal/promotion
 
-The promotion of tada (Think, Architect, Develop, Assure): it brings a change from staging to a pull request on the product, after a person approved exactly its tree (threat T20). The pictures are in [promotion.md](../../docs/architecture/promotion.md).
+The promotion of tada (Think, Architect, Develop, Assure): it brings a change from staging to a pull request on the product, after a person approved exactly its tree (threat T20). A person decides on the page of the run in [web/](../../web/README.md) or on the command line; both use the same API. The pictures are in [promotion.md](../../docs/architecture/promotion.md).
 
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
