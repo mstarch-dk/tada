@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -16,10 +17,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gopkg.in/yaml.v3"
 
+	"tada/definitions"
 	"tada/internal/agentrun"
+	"tada/internal/artifact"
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/evals"
+	"tada/internal/executor"
+	"tada/internal/executor/openhands"
 	"tada/internal/gates"
+	"tada/internal/review"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox/docker"
 )
@@ -131,12 +138,15 @@ func evalCheck(ctx context.Context, args []string) error {
 
 func evalRun(ctx context.Context, args []string) error {
 	flags := newEvalFlags("eval run")
-	reviewer := flags.String("reviewer", "", "gates, or a file such as evals/reviewers/plain.yaml")
+	reviewer := flags.String("reviewer", "", "gates, an agent of definitions/agents such as agent:reviewer, or a file such as evals/reviewers/plain.yaml")
 	mode := flags.String("mode", "", "for a reviewer with a model: live and record ask a provider, which costs money; fake and replay do not")
 	repeats := flags.Int("repeats", 3, "how often each case is asked: an odd number")
 	parallel := flags.Int("parallel", 2, "how many repeats run at the same time")
 	scripts := flags.String("scripts", "", "for the mode fake: a file with the scripts for each case")
 	replayOf := flags.String("replay-of", "", "for the mode replay: the id of the evaluation that was recorded")
+	gatesOf := flags.String("gates-of", "", "for an agent: the id of an earlier evaluation whose gates judged the same patches, instead of running them again")
+	recording := flags.String("save-recording", "", "for an agent and a public suite: write its answers to this file, for make test")
+	findings := flags.Bool("findings", false, "show what the reviewer wrote about each case. Do not publish it for a private suite")
 	details := flags.Bool("details", false, "show the answers for each case. Do not publish them for a private suite")
 	suite, runner, remove, err := flags.open(ctx, args)
 	if errors.Is(err, flag.ErrHelp) {
@@ -158,32 +168,46 @@ func evalRun(ctx context.Context, args []string) error {
 	defer pool.Close()
 	runner.Store = evals.Postgres{Pool: pool}
 
+	agent, isAgent := strings.CutPrefix(*reviewer, "agent:")
+	if !isAgent && (*gatesOf != "" || *recording != "") {
+		return errors.New("-gates-of and -save-recording are only for an agent")
+	}
+	var recorder *evals.Recorder
+	if *recording != "" {
+		if recorder, err = evals.NewRecorder(suite); err != nil {
+			return err
+		}
+	}
 	e := evals.Evaluation{Version: version, Repeats: *repeats, Parallel: *parallel, Mode: *mode}
-	switch *reviewer {
-	case "":
+	switch {
+	case isAgent:
+		a, err := agentReview(agent, provider, config, pool)
+		if err != nil {
+			return err
+		}
+		if *gatesOf != "" {
+			id, err := uuid.Parse(*gatesOf)
+			if err != nil {
+				return err
+			}
+			a.Gates = evals.Postgres{Pool: pool}.GateReports(gatesRunner(provider, pool).Store, id, suite)
+		}
+		if recorder != nil {
+			a.Keep = recorder.Keep
+		}
+		e.Reviewer, e.CostLimit = a, int64(a.Agent.Budget.CostEUR*1e6)
+	case *reviewer == "":
 		return errors.New("which reviewer? tada eval run -h shows the flags")
-	case "gates":
-		objects := s3.New(s3.Options{
-			BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
-			Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"), ""),
-		})
-		e.Reviewer = evals.GatesOfPhase1{Runner: &gates.Runner{
-			Version: version, Sandboxes: provider, Store: gates.Postgres{Pool: pool, Objects: objects, Bucket: agentrun.Bucket},
-		}}
+	case *reviewer == "gates":
+		e.Reviewer = evals.GatesOfPhase1{Runner: gatesRunner(provider, pool)}
 	default:
 		model, err := evals.LoadModelReview(*reviewer)
 		if err != nil {
 			return err
 		}
 		model.Sandboxes = provider
-		model.Gateway = fmt.Sprintf("http://model-gateway:%d", config.Services["model-gateway"].Port)
-		model.Sign = func(lifetime time.Duration, claims runtoken.Claims) (string, error) {
-			key, err := runtoken.ReadSigningKey(os.Getenv("RUN_TOKEN_KEY"))
-			if err != nil {
-				return "", err
-			}
-			return runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims)
-		}
+		model.Gateway = gatewayOf(config)
+		model.Sign = signToken
 		e.Reviewer, e.CostLimit = model, int64(model.CostLimit*1e6)
 	}
 	if *scripts != "" {
@@ -206,6 +230,64 @@ func evalRun(ctx context.Context, args []string) error {
 		return err
 	}
 	printLine(fmt.Sprintf("Evaluation %s: %s on %s, mode %s\n", id, e.Reviewer.Name(), suite.Name, cmp.Or(e.Mode, "none")))
+	if *findings {
+		printLine(report.Findings())
+	}
 	printLine(report.Text(*details))
+	if recorder != nil {
+		return recorder.Save(*recording, e.Reviewer, e.Mode)
+	}
 	return nil
+}
+
+func evalObjects() *s3.Client {
+	return s3.New(s3.Options{
+		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"), ""),
+	})
+}
+
+func gatesRunner(provider *docker.Provider, pool *pgxpool.Pool) *gates.Runner {
+	return &gates.Runner{
+		Version: version, Sandboxes: provider, Store: gates.Postgres{Pool: pool, Objects: evalObjects(), Bucket: agentrun.Bucket},
+	}
+}
+
+func signToken(lifetime time.Duration, claims runtoken.Claims) (string, error) {
+	key, err := runtoken.ReadSigningKey(os.Getenv("RUN_TOKEN_KEY"))
+	if err != nil {
+		return "", err
+	}
+	return runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims)
+}
+
+// agentReview is an agent of the definitions of this version, as a pipeline
+// would run it.
+func agentReview(name string, provider *docker.Provider, config docker.Config, pool *pgxpool.Pool) (*evals.AgentReview, error) {
+	set, err := definition.Load(definitions.Files, definition.Known)
+	if err != nil {
+		return nil, err
+	}
+	agent, ok := set.Agents[name]
+	if !ok {
+		return nil, fmt.Errorf("there is no agent %q in definitions/agents", name)
+	}
+	if err := (&review.Reviewer{Agent: agent}).Check(); err != nil {
+		return nil, err
+	}
+	store, objects := evals.Postgres{Pool: pool}, evalObjects()
+	return &evals.AgentReview{
+		Agent: agent, Prompt: set.Prompts[agent.Prompt],
+		Runs: agentrun.Runner{
+			Version: version, Sandboxes: provider, Executors: []executor.Executor{openhands.New(provider)},
+			Store: agentrun.Postgres{Pool: pool, Objects: objects}, Gateway: gatewayOf(config),
+		},
+		Artifacts: &artifact.Store{Pool: pool, Objects: objects},
+		Gates:     evals.GatesOfPhase1{Runner: gatesRunner(provider, pool)}.Report,
+		About:     store.About, Broken: store.Broken, Sign: signToken,
+	}, nil
+}
+
+func gatewayOf(config docker.Config) string {
+	return fmt.Sprintf("http://model-gateway:%d", config.Services["model-gateway"].Port)
 }

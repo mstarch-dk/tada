@@ -133,20 +133,29 @@ func sameInputs(ctx context.Context, q *db.Queries, step uuid.UUID, names []defi
 // artifact of a kind: the same content again returns the first, and another one
 // fails with ErrWritten. Write before the step ends.
 func (s *Store) Write(ctx context.Context, step uuid.UUID, content Content) (Ref, error) {
-	kind := content.kind()
-	data, err := encode(content)
+	data, err := Marshal(content)
 	if err != nil {
 		return Ref{}, err
 	}
+	return s.WriteJSON(ctx, step, content.kind(), data)
+}
+
+// Marshal returns the content as Write stores it, or an InvalidError.
+func Marshal(content Content) ([]byte, error) {
+	kind := content.kind()
+	data, err := encode(content)
+	if err != nil {
+		return nil, err
+	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
-		return Ref{}, err
+		return nil, err
 	}
 	fields["schema"], _ = json.Marshal(versions[kind])
 	if data, err = encode(fields); err != nil {
-		return Ref{}, err
+		return nil, err
 	}
-	return s.WriteJSON(ctx, step, kind, data)
+	return check(kind, data)
 }
 
 // WriteJSON is Write for content that an agent wrote as JSON. The content names

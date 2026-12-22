@@ -88,6 +88,7 @@ type Call struct{ Stop string }
 type Result struct {
 	Outcome Outcome
 	Patch   []byte
+	File    string // of an Output, whose agent has no patch
 }
 
 // Postgres is the Store of the service, with its objects in S3.
@@ -255,6 +256,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, result Result) (Outco
 		}
 		if err := q.EndAgentRun(ctx, db.EndAgentRunParams{
 			StepID: pgUUID(step), Reason: pgtype.Text{String: string(result.Outcome.Reason), Valid: true}, Detail: detail, PatchArtifactID: patch,
+			OutputFile: pgtype.Text{String: result.File, Valid: result.File != ""},
 		}); err != nil {
 			return err
 		}

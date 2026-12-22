@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)). Triage, review, approval and promotion are planned. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)). Triage, review, approval and promotion are planned. The [reviewer](../../internal/review/README.md) itself exists, but only `tada eval` runs it. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -85,7 +85,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Clarification, acceptance criteria | By hand | In the pipeline |
 | Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
 | Gates | [Seven](#gates-of-phase-1), including the check of changed files | The full set |
-| Independent reviewer | – | Yes |
+| Independent reviewer | – | Yes. The step is built, and joins the pipeline with TASK-21.23 |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 

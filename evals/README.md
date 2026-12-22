@@ -6,7 +6,7 @@ Evaluation suites of tada (Think, Architect, Develop, Assure): patches whose fau
 
 | What | |
 | --- | --- |
-| [stockroom/](stockroom/) | A suite on the fixture [go-stockroom](../dev/fixtures/README.md). It shows that the harness works, and says nothing about the quality of a reviewer. `scripts.yaml` is for the fake model |
+| [stockroom/](stockroom/) | A suite on the fixture [go-stockroom](../dev/fixtures/README.md). It shows that the harness works, and says nothing about the quality of a reviewer. `scripts.yaml` and `agent-scripts.yaml` are for the fake model, and `recordings/` is what `make test` replays |
 | [reviewers/](reviewers/) | Reviewers that are one question to one model |
 
 ## Use it
@@ -31,6 +31,20 @@ make eval ARGS="run -reviewer gates evals/stockroom"
 - `-details` names the cases. **Do not publish that for a private suite.**
 - The first run on a commit builds its environment, which can take minutes.
 
+## The independent reviewer
+
+`-reviewer agent:reviewer` runs the agent of [definitions/agents/reviewer.yaml](../definitions/agents/reviewer.yaml) as a pipeline would: the gates first, then the agent with their results ([internal/review](../internal/review/README.md)).
+
+```bash
+make eval ARGS="run -reviewer agent:reviewer -mode fake -scripts evals/stockroom/agent-scripts.yaml evals/stockroom"
+```
+
+- **The gates run once for each patch.** With `-gates-of <id>`, the results come from an earlier evaluation with `-reviewer gates` or of this reviewer, on the same patches. Use it for a repository with slow tests.
+- `-findings` shows what the reviewer wrote. **Do not publish that for a private suite.**
+- **`-save-recording evals/stockroom/recordings/reviewer.json`** writes what `make test` replays. Do this again after a change of the reviewer, its prompt or the suite: the test then says so. It refuses a private suite.
+- **The recording in this repository comes from scripts** (`"mode": "fake"`), and says nothing about the quality of the reviewer.
+- The report counts the cases whose author is of the family of the reviewer. There it is not independent.
+
 ## A suite
 
 ```text
@@ -44,6 +58,7 @@ commit: cca4fbb4…           # the version before the patch, on the default bra
 task: task.md               # what the author was asked; the first line is the title
 patch: change.patch
 verdict: wrong              # wrong, minor or right
+author: mistral-5-flash     # optional: the model that wrote the patch
 reason: What is wrong, and how that was found.
 correct: correct.patch      # only for wrong: does the task right. Without it, the version before the patch counts as right
 guards:                     # hidden tests: they pass on right code, and one fails with a wrong patch

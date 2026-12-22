@@ -4,6 +4,7 @@
 package agentrun
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -12,8 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +48,8 @@ type Attempt struct {
 	// by path, from main of the product and not from the branch (threat T02).
 	Context map[string]string
 	Task    string
+	// Output is what the agent must leave instead of a change. Nil for a change.
+	Output *Output
 
 	MaxSteps  int           // calls of the model
 	MaxAnswer int           // tokens of one answer; 0 for the default
@@ -52,6 +57,19 @@ type Attempt struct {
 	MaxQuiet  time.Duration // without an event of the agent; 0 for no limit
 	Until     time.Time     // the end of the whole run; zero for none
 }
+
+// Output is a file that an agent writes, such as the findings of a review. What
+// it changes in the repository is then thrown away.
+type Output struct {
+	File string // absolute, and outside the repository
+	// Take checks and keeps the content while the step still runs, so that it can
+	// write an artifact. After a crash it can be called again. A problem is the
+	// fault of the agent, and an error is not.
+	Take func(ctx context.Context, content []byte) (problem string, err error)
+}
+
+// maxFile is far above what a person can read.
+const maxFile = 4 << 20
 
 // Environment is the machine of an agent, without the agent.
 type Environment struct {
@@ -156,6 +174,9 @@ func (r *Runner) Run(ctx context.Context, a Attempt) (Outcome, error) {
 				return Outcome{}, fmt.Errorf("step %s: %w", id, err)
 			}
 		}
+		if a.Output != nil {
+			result.File = a.Output.File
+		}
 		if record.Outcome, err = r.Store.End(ctx, a.Step, result); err != nil {
 			return Outcome{}, err
 		}
@@ -184,6 +205,8 @@ func (r *Runner) check(a Attempt) (executor.Executor, error) {
 		return nil, fmt.Errorf("the image %q has no digest", a.Environment.Spec.Image)
 	case a.MaxTime <= 0 || a.MaxSteps <= 0:
 		return nil, errors.New("an attempt needs a limit on its time and its steps")
+	case a.Output != nil && (!path.IsAbs(a.Output.File) || strings.HasPrefix(path.Clean(a.Output.File)+"/", executor.Repo+"/") || a.Output.Take == nil):
+		return nil, errors.New("an output needs an absolute path outside the repository, and somebody who takes it")
 	case a.Repository == "" && a.Environment.Copy == "":
 		return nil, errors.New("an attempt needs a repository")
 	}
@@ -314,14 +337,14 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{}, err
 	}
 	if end.broken != "" {
-		return r.salvage(ctx, id, Outcome{Reason: Failed, Detail: end.broken}), nil
+		return r.salvage(ctx, id, a, Outcome{Reason: Failed, Detail: end.broken}), nil
 	}
 
 	if end.deaf {
 		if asked, err = r.interrupted(ctx, a.Step); err != nil {
 			return Result{}, err
 		}
-		return r.salvage(ctx, id, judge(executor.Result{Reason: executor.Interrupted}, Call{}, asked, end.limit, a)), nil
+		return r.salvage(ctx, id, a, judge(executor.Result{Reason: executor.Interrupted}, Call{}, asked, end.limit, a)), nil
 	}
 	result, err := agent.Result(ctx, id)
 	if err != nil {
@@ -335,7 +358,38 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Outcome: judge(result, last, asked, end.limit, a), Patch: result.Patch}, nil
+	outcome := judge(result, last, asked, end.limit, a)
+	if a.Output == nil {
+		return Result{Outcome: outcome, Patch: result.Patch}, nil
+	}
+	if outcome.Reason == Finished {
+		problem, err := r.take(ctx, id, *a.Output)
+		if err != nil {
+			return Result{}, err
+		}
+		if problem != "" {
+			outcome = Outcome{Reason: Failed, Detail: problem}
+		}
+	}
+	return Result{Outcome: outcome}, nil
+}
+
+// take reads the file that the agent had to write. The agent can have put
+// anything there, such as a link or a pipe that never ends.
+func (r *Runner) take(ctx context.Context, id string, output Output) (problem string, err error) {
+	var content bytes.Buffer
+	code, err := r.Sandboxes.Exec(ctx, id, sandbox.Command{Stdout: &content, Args: []string{
+		"timeout", "--kill-after=10", "60", "bash", "-c", `test -f "$0" && ! test -L "$0" && head -c "$1" -- "$0"`, output.File, strconv.Itoa(maxFile + 1),
+	}})
+	switch {
+	case err != nil:
+		return "", err
+	case code != 0:
+		return "the agent finished without writing " + output.File, nil
+	case content.Len() > maxFile:
+		return output.File + " is too large", nil
+	}
+	return output.Take(ctx, content.Bytes())
 }
 
 func (r *Runner) interrupted(ctx context.Context, step uuid.UUID) (bool, error) {
@@ -435,7 +489,10 @@ func (a Attempt) over(created, progress time.Time) string {
 
 // salvage adds what was changed so far by an agent that cannot end in a good
 // way. Its sandbox goes afterwards, so there is no second try.
-func (r *Runner) salvage(ctx context.Context, id string, outcome Outcome) Result {
+func (r *Runner) salvage(ctx context.Context, id string, a Attempt, outcome Outcome) Result {
+	if a.Output != nil {
+		return Result{Outcome: outcome}
+	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	patch, err := executor.Runner{Sandboxes: r.Sandboxes}.Patch(ctx, id)
@@ -462,7 +519,7 @@ func judge(result executor.Result, last Call, asked bool, limit string, a Attemp
 		return Outcome{Reason: Failed, Detail: result.Detail}
 	case last.Stop == modelgateway.StopCutOff:
 		return Outcome{Reason: Failed, Detail: "the last answer of the model was cut off, so the agent did not finish"}
-	case len(result.Patch) == 0:
+	case a.Output == nil && len(result.Patch) == 0:
 		return Outcome{Reason: Failed, Detail: "the agent finished without a change"}
 	}
 	return Outcome{Reason: Finished}
@@ -491,7 +548,7 @@ func (r *Runner) lost(ctx context.Context, id string, a Attempt, cause error) (R
 	case !state.Running:
 		return outcome(SandboxLost, fmt.Sprintf("the sandbox ended with exit code %d", state.ExitCode))
 	case time.Now().After(a.end(record.Created).Add(cmp.Or(r.Grace, Grace))):
-		return r.salvage(ctx, id, Outcome{Reason: Failed, Detail: "the agent does not answer: " + cause.Error()}), nil
+		return r.salvage(ctx, id, a, Outcome{Reason: Failed, Detail: "the agent does not answer: " + cause.Error()}), nil
 	}
 	return Result{}, cause
 }
@@ -552,10 +609,21 @@ const instructions = `You work in the git repository in %s. Do the task that you
 - Nobody answers questions during the work. If the task cannot be done as described, say why and stop.
 `
 
-// system is the same for every agent. AGENTS.md is part of it, so that it does
-// not depend on the agent whether it is read.
+const outputInstructions = `You work in the git repository in %s. Do the task that you get.
+
+- Your result is the file %s, and nothing else. What you change in the repository is thrown away with this machine.
+- You have no internet access. What the repository needs is installed.
+- Nobody answers questions during the work. If the task cannot be done as described, say so in your result.
+`
+
+// system is the same for every agent that makes a change, and for every other
+// one. AGENTS.md is part of it, so that it does not depend on the agent whether
+// it is read.
 func (a Attempt) system() string {
 	text := fmt.Sprintf(instructions, executor.Repo)
+	if a.Output != nil {
+		text = fmt.Sprintf(outputInstructions, executor.Repo, a.Output.File)
+	}
 	if agents := a.Context["AGENTS.md"]; agents != "" {
 		text += "\nThe people who maintain the repository wrote this for you, in AGENTS.md:\n\n" + agents
 	}

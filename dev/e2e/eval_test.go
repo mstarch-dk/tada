@@ -68,6 +68,21 @@ func TestEval(t *testing.T) {
 	require.Contains(t, out, "model-gateway:")
 	count("SELECT count(*) FROM eval_runs WHERE replay_of = $1 AND status = 'failed' AND report IS NULL", 1)
 
+	// The independent reviewer: the gates, then an agent in its sandbox, which
+	// writes its findings, and tada reads them.
+	out, err = eval("run", "-reviewer", "agent:reviewer", "-repeats", "1", "-parallel", "4", "-mode", "fake", "-scripts", "evals/stockroom/agent-scripts.yaml")
+	require.NoError(t, err)
+	for _, line := range []string{"wrong  3 of 3", "right  1 of 3", "minor  1 of 1", "Repeats without an answer: 0."} {
+		require.Contains(t, out, line)
+	}
+	match = regexp.MustCompile(`Evaluation ([0-9a-f-]{36}): agent:reviewer`).FindStringSubmatch(out)
+	require.NotNil(t, match)
+	id = uuid.MustParse(match[1])
+	written := "SELECT count(*) FROM eval_repeats e JOIN steps s ON s.run_id = e.run_id JOIN artifacts a ON a.step_id = s.id WHERE eval_run_id = $1 AND "
+	count(written+"s.name = 'handover' AND a.type IN ('diff', 'gate-results')", 14)
+	count(written+"s.name = 'review' AND a.type = 'review-findings' AND a.untrusted", 7)
+	count(written+"s.name = 'review' AND a.type = 'patch'", 0)
+
 	service, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = service.Close(context.Background()) }()

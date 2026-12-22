@@ -1,9 +1,15 @@
 ---
 id: TASK-21.10
 title: Independent reviewer from another model family
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:34Z'
+updated_date: '2026-12-22T13:46:43Z'
+field_updated_at:
+  status: '2026-12-22T13:29:43.424Z'
+  assignee: '2026-12-22T13:29:43.424Z'
+  content: '2026-12-22T13:46:43.891Z'
 labels:
   - phase-2
   - gates
@@ -23,6 +29,9 @@ ordinal: 67100
 workflow_history:
   - at: '2026-12-22T07:39:34Z'
     status: To Do
+  - at: '2026-12-22T13:29:43Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,3 +49,24 @@ The baseline shows what is missing: a check that finds faults which tests miss. 
 - [ ] #5 On the replay set the stopped wrong and right patches are reported against criterion 1, with k = 3
 - [ ] #6 The recording is replayable, so make test runs the reviewer on the fixture suite without cost
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Agent definition reviewer (role reviewer, claude-sonnet-5-5, OpenHands) and its prompt. It gets work-item, gate-results and diff as marked data, gate results first.
+2. internal/agentrun: an attempt can leave a file (Output) instead of a patch. What the reviewer changes in its sandbox is thrown away. No repository address, so no Forgejo and no credential for git.
+3. internal/review: checkout of the version before the change with the patch as a file next to it, task text, reading and checking of the findings as artifact review-findings, and a text for people that shows hidden and control characters.
+4. internal/evals: a reviewer from a definition. The gates run once for each case and hand their results over as gate-results; the review step reads only its declared inputs. A patch is stopped when a finding blocks. A gate report of an earlier evaluation can be used again, because the tests of market-radar are heavy. A case can name the model that wrote its patch, and the report counts those of the reviewer's family.
+5. Recordings: make eval ARGS='run -save-recording' writes gate results, hash of the task and output for each repeat of a public suite, and refuses a private one. make test replays the committed one through the same code. The modes record and replay of model-gateway stay for the whole agent.
+6. Tests: the validator with the shipped reviewer, no service but model-gateway, no path from findings to GitHub, dev-e2e with the fake model.
+7. ADR, threat model, diagrams, READMEs, rules in dev/affected.
+Not here: paid model calls (criterion 5 waits for the yes of the owner), the pipeline (TASK-21.23), the comparison (TASK-21.2).
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Built: agent and prompt reviewer, internal/review, internal/untrusted, Attempt.Output in internal/agentrun (migration 00019, because agent_runs refused a finished agent without a patch), the reviewer agent:reviewer of tada eval, and a recording of the public suite that make test replays. ADR-0037.
+
+Seen on the local stack with scripts (mode fake, no cost): 7 cases, k = 3, wrong 3 of 3, right 1 of 3, minor 1 of 1, 2 split, 1 without an answer, as the scripts say. That run also found two faults that stand-ins did not: the database rule about the patch, and sandboxes that stayed after a failed repeat. Both are fixed.
+<!-- SECTION:NOTES:END -->

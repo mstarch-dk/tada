@@ -7,13 +7,14 @@ Measures how many patches with known faults a reviewer stops, in tada (Think, Ar
 | `suite.go` | Reads a suite. Its hash changes with everything that decides a result |
 | `check.go` | Proves the verdicts with the guard checks |
 | `run.go` | Asks a reviewer k times about each case |
-| `model.go`, `gates.go` | The reviewers: one question to a model, and the gates of phase 1 |
+| `model.go`, `gates.go`, `agent.go` | The reviewers: one question to a model, the gates of phase 1, and an agent of a definition |
+| `recording.go` | The answers of an agent about a public suite, for `make test` |
 | `score.go` | Majority, intervals and the targets of criterion 1 |
 | `store.go` | Keeps evaluations in Postgres. Each repeat is also a run of tada, for `model-gateway` and its costs |
 
 ## A new reviewer
 
-Implement `Reviewer`. It gets a `Question`, which has the task, the patch and a clone that ends with the patch. **It has no field for the verdict, the reason, a guard check or the name of the case, and must not get one.** `TestAnswersStayHere` looks for them in everything that reaches a sandbox.
+Implement `Reviewer`. It gets a `Question`, which has the task, the patch and a clone that ends with the patch. **It has no field for the verdict, the reason, a guard check or the name of the case, and must not get one.** `TestAnswersStayHere` and `TestAnswersStayHereForAnAgent` look for them in everything that reaches a sandbox.
 
 - **An error means that the reviewer could not work.** The repeat is tried three times, and then the evaluation fails, so that an outage does not look like a bad reviewer. An answer that cannot be understood is `None`, and counts against it.
 - **`SHA256` covers everything that decides how it works,** or two versions look like the same one in the results.
@@ -25,4 +26,4 @@ They are exact ones (Clopper-Pearson, 95 %) over the patches. More repeats make 
 
 ## Tests
 
-`make test` covers all but the store and the sandboxes. `make dev-e2e` runs the public suite on the local stack with the fake model (`TestEval`).
+`make test` covers all but the store and the sandboxes. `TestReplayReviewer` puts the recording of the public suite through the agent's reviewer. `make dev-e2e` runs the public suite on the local stack with the fake model (`TestEval`).
