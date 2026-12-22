@@ -76,7 +76,7 @@ func TestEval(t *testing.T) {
 }
 
 // refusedEvalRepository shows that no credential of a run, a gate or a service
-// reads a private repository at GitHub that belongs to a person (ADR-0030). The
+// reads a private repository at GitHub that belongs to a person (ADR-0031). The
 // gates have no credential of their own: they work on a clone of the worker.
 func refusedEvalRepository(t *testing.T, c runcreds.Credentials) {
 	github, owner := env(t, "GITHUB_STANDIN_URL"), env(t, "GITHUB_STANDIN_ADMIN_TOKEN")

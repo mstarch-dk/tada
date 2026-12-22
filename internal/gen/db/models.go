@@ -107,7 +107,7 @@ type EvalRun struct {
 	EndedAt        pgtype.Timestamptz
 }
 
-// One version of a set of eval cases. Its files are not in tada (ADR-0030)
+// One version of a set of eval cases. Its files are not in tada (ADR-0031)
 type EvalSuite struct {
 	ID        pgtype.UUID
 	Name      string

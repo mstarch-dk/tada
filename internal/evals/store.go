@@ -17,7 +17,7 @@ import (
 )
 
 // Postgres is the Store. Its role is tada_migrator, because the services of tada
-// may not read these tables (ADR-0030).
+// may not read these tables (ADR-0031).
 type Postgres struct{ Pool *pgxpool.Pool }
 
 var _ Store = Postgres{}

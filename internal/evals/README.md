@@ -1,6 +1,6 @@
 # internal/evals
 
-Measures how many patches with known faults a reviewer stops, in tada (Think, Architect, Develop, Assure). `tada eval` uses it; how to run it and write a suite is in [evals/](../../evals/README.md), who may read the cases in [ADR-0030](../../docs/adr/0030-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md), and the targets in [success-criteria.md](../../docs/research/success-criteria.md).
+Measures how many patches with known faults a reviewer stops, in tada (Think, Architect, Develop, Assure). `tada eval` uses it; how to run it and write a suite is in [evals/](../../evals/README.md), who may read the cases in [ADR-0031](../../docs/adr/0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md), and the targets in [success-criteria.md](../../docs/research/success-criteria.md).
 
 | File | What it does |
 | --- | --- |

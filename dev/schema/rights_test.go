@@ -18,7 +18,7 @@ import (
 var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests"}
 
 // answers are the tables with what is known about eval cases, which no service
-// may read (ADR-0030).
+// may read (ADR-0031).
 var answers = []string{"eval_suites", "eval_cases", "eval_runs", "eval_repeats"}
 
 const insufficientPrivilege = "42501"

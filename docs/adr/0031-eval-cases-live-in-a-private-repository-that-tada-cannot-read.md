@@ -1,4 +1,4 @@
-# ADR-0030: Eval cases live in a private repository that tada cannot read
+# ADR-0031: Eval cases live in a private repository that tada cannot read
 
 - **Status:** Proposed
 - **Date:** 2026-12-22

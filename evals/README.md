@@ -2,7 +2,7 @@
 
 Evaluation suites of tada (Think, Architect, Develop, Assure): patches whose faults are known, to measure how many of them a reviewer or a pipeline stops.
 
-**This directory is public. Never put a real case, a hidden check or a detail of one here,** or in a pull request, an issue, a commit message or a Backlog task. They live in a private repository that tada cannot read; [ADR-0030](../docs/adr/0030-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) says why, and how a new fault is added.
+**This directory is public. Never put a real case, a hidden check or a detail of one here,** or in a pull request, an issue, a commit message or a Backlog task. They live in a private repository that tada cannot read; [ADR-0031](../docs/adr/0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md) says why, and how a new fault is added.
 
 | What | |
 | --- | --- |

@@ -1,5 +1,5 @@
 -- Evaluations: how often a review stops patches that are known to be wrong
--- (TASK-21.1, ADR-0030). internal/evals writes these tables on the machine of
+-- (TASK-21.1, ADR-0031). internal/evals writes these tables on the machine of
 -- the owner. No service of tada may read them: they have the answers.
 
 -- +goose Up
@@ -12,7 +12,7 @@ CREATE TABLE eval_suites (
     created_at    timestamptz NOT NULL DEFAULT now(),
     UNIQUE (name, sha256)
 );
-COMMENT ON TABLE eval_suites IS 'One version of a set of eval cases. Its files are not in tada (ADR-0030)';
+COMMENT ON TABLE eval_suites IS 'One version of a set of eval cases. Its files are not in tada (ADR-0031)';
 
 CREATE TABLE eval_cases (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),

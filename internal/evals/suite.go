@@ -1,6 +1,6 @@
 // Package evals measures how often a review stops patches that are known to be
 // wrong, and lets those pass that are known to be right. See README.md, and
-// ADR-0030 for who may read the cases.
+// ADR-0031 for who may read the cases.
 package evals
 
 import (

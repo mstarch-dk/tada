@@ -4,10 +4,10 @@ title: Eval harness and the replay set in a private repository
 status: In Progress
 assignee: []
 created_date: '2026-12-22T07:39:01Z'
-updated_date: '2026-12-22T09:05:06Z'
+updated_date: '2026-12-22T09:30:18Z'
 field_updated_at:
-  content: '2026-12-22T09:05:06.823Z'
   status: '2026-12-22T09:05:06.823Z'
+  content: '2026-12-22T09:30:18.914Z'
 labels:
   - phase-2
   - eval
@@ -56,3 +56,9 @@ Criterion 1 of the success criteria decides phase 2, and it is measured on the r
 6. Test that no credential of a run, a gate or a service reaches a private repository on the GitHub stand-in, and that a reviewer never gets a verdict or a guard check
 7. The 17 replay cases, first in a local directory; the private repository only after the owner confirmed name and owner
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The ADR has the number 0031 and not 0030, because the branch of 21.3 [Definition language] uses 0030.
+<!-- SECTION:NOTES:END -->

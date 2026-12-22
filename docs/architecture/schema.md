@@ -102,7 +102,7 @@ erDiagram
 | `outcome_signals` | Reverts and blames found on the product, with the promotion they are linked to; no text of them | **id**, repository_id → repositories, kind, commit_sha, pull_request_number, commits, target_commits, target_pulls, author, author_can_write, occurred_at, event_id → events, link, link_reason, promotion_id → promotions |
 | `outcome_watch` | Up to which commit and time integrations has read the main branch and the pull requests of a product | **repository_id** → repositories, main_commit, pulls_until, watched_at |
 | `run_messages` | What a person told the agent of a step, and when the agent got it | **id**, step_id → agent_runs, person_id → people, text, created_at, delivered_at |
-| `eval_suites` | One version of a set of eval cases. Its files are not in tada (ADR-0030) | **id**, name, sha256, created_at |
+| `eval_suites` | One version of a set of eval cases. Its files are not in tada (ADR-0031) | **id**, name, sha256, created_at |
 | `eval_cases` | A patch whose faults are known, with its frozen commit, task, environment and guard checks | **id**, suite_id → eval_suites, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict |
 | `eval_runs` | One reviewer or pipeline on one suite, k times for each case | **id**, suite_id → eval_suites, reviewer, reviewer_sha256, mode, replay_of → eval_runs, repeats, tada_version, status, report, started_at, ended_at |
 | `eval_repeats` | What a reviewer answered about one case, one of k times | **eval_run_id** → eval_runs, suite_id → eval_cases, **case_id**, **repeat**, run_id → runs, answer, reason, seconds |

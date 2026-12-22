@@ -25,7 +25,7 @@ import (
 )
 
 // evalFlags are of all the commands about suites. They do not ask the server:
-// no service of tada may read a suite (ADR-0030).
+// no service of tada may read a suite (ADR-0031).
 type evalFlags struct {
 	*flag.FlagSet
 	fixtures *string
