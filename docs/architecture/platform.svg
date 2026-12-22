@@ -190,13 +190,13 @@
     <text class="small" x="12" y="80">rules of the git hosts</text>
     <text class="small" x="12" y="96">checked every 15 minutes</text>
   </g>
-  <g class="box planned" data-service="mcp-gateway" transform="translate(736 680)">
+  <g class="box" data-service="mcp-gateway" transform="translate(736 680)">
     <rect class="service" width="196" height="122" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">mcp-gateway</text>
     <text class="tech" x="12" y="46">policy service</text>
     <text class="small" x="12" y="64">decides on tool calls</text>
-    <rect x="126" y="-10" width="62" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="157" y="4" style="font-size:11px;font-weight:600">phase 2</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
   <!-- What sandboxes may reach -->
@@ -226,13 +226,13 @@
     <text class="small" x="12" y="64">Go, npm and PyPI, only</text>
     <text class="small" x="12" y="80">for runs that may</text>
   </g>
-  <g class="box planned" data-service="agentgateway" transform="translate(975 680)">
+  <g class="box" data-service="agentgateway" transform="translate(975 680)">
     <rect class="service" width="195" height="122" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">agentgateway</text>
     <text class="tech" x="12" y="46">MCP</text>
     <text class="small" x="12" y="64">the only way to tools</text>
-    <rect x="126" y="-10" width="62" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="156" y="4" style="font-size:11px;font-weight:600">phase 2</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
   <!-- Telemetry -->
@@ -282,7 +282,7 @@
   <path class="line git" data-from="orchestrator-worker" data-to="forgejo" d="M932 290H944V405H972" marker-end="url(#a-git)"/>
   <path class="line git" data-from="integrations" data-to="forgejo" d="M932 440H972" marker-end="url(#a-git)"/>
   <path class="line s3" data-from="audit-copier" data-to="minio" d="M736 585H723" marker-end="url(#a-s3)"/>
-  <path class="line http planned" data-from="agentgateway" data-to="mcp-gateway" d="M975 740H935" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="agentgateway" data-to="mcp-gateway" d="M975 740H935" marker-end="url(#a-http)"/>
   <path class="line http" d="M125 337V367" marker-end="url(#a-http)"/>
   <path class="line http" data-from="tada" data-to="api" d="M220 430H309" marker-end="url(#a-http)"/>
   <path class="line http" data-from="web" data-to="api" d="M220 585H234V455H309" marker-end="url(#a-http)"/>

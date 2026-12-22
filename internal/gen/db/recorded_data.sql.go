@@ -36,6 +36,9 @@ WITH marked AS (
 ), messages AS (
     -- What people told the agents. The entries run.steered stay in the audit log.
     DELETE FROM run_messages WHERE step_id IN (SELECT s.id FROM steps s JOIN marked ON marked.id = s.run_id)
+), tool_arguments AS (
+    -- What the agents wrote. That they called stays as long as the run.
+    UPDATE tool_calls SET arguments = NULL WHERE step_id IN (SELECT s.id FROM steps s JOIN marked ON marked.id = s.run_id)
 )
 INSERT INTO events (type, service, repository_id, work_item_id, run_id, data)
 SELECT 'transcript.deleted', 'orchestrator-worker', repository_id, work_item_id, id, jsonb_build_object('ended_at', ended_at) FROM marked

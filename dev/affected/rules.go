@@ -57,6 +57,13 @@ var checks = []check{
 		paths: []string{"internal/modelgateway/", "db/queries/model_calls.sql"},
 	},
 	{
+		name: "mcp-test", run: []string{"mcp-test"}, image: "agentgateway/agentgateway:",
+		paths: []string{
+			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
+			"internal/runtoken/", "internal/modelgateway/redact.go", "internal/untrusted/",
+		},
+	},
+	{
 		name: "auth-test", run: []string{"auth-test"},
 		paths: []string{"internal/auth/", "db/queries/auth.sql"},
 	},
@@ -114,7 +121,7 @@ var checks = []check{
 		name: "dev-e2e", run: []string{"dev-e2e", "PROTECTED_PATHS=no"}, e2e: true, image: "dexidp/dex:",
 		packages: services,
 		paths: []string{
-			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json",
+			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json", "dev/fakes/mcp/", "deploy/agentgateway/",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
 			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "internal/review/", "dev/evals/", "evals/", "definitions/agents/reviewer.yaml", "definitions/prompts/reviewer.yaml", "dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},
@@ -139,7 +146,7 @@ var checks = []check{
 		// adds how they start, are configured, and reach each other.
 		paths: []string{
 			"deploy/helm/", "deploy/release-check.sh", "deploy/temporal-certs.sh",
-			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "dev/e2e/snapshots_test.go",
+			"dev/kind/", "dev/seed/", "dev/run-token-keys.sh", "dev/fakes/mcp/", "deploy/agentgateway/", "dev/e2e/tools_test.go", "dev/e2e/run.sh", "dev/e2e/sandbox_test.go", "dev/e2e/flow_test.go", "dev/e2e/snapshots_test.go",
 			"dev/environment/", "internal/environment/registry.go", "internal/sandbox/kubernetes/", "cmd/sandbox-launcher/",
 			// env-builder publishes the snapshots there, from the toolchains and the agent.
 			"internal/environment/publish.go", "internal/environment/source.go", "internal/environment/snapshot.go", "cmd/env-builder/",
@@ -275,7 +282,7 @@ var bugfixFlow = []string{
 
 // services are the programs in the image of the services, which the local
 // stack runs; env-builder runs in a cluster.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/mcp-gateway", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{
@@ -283,12 +290,13 @@ var protectedPaths = []string{
 }
 
 // pinned are the security boundaries: network policies, sandbox isolation,
-// credentials, protected paths, approvals, and the check of a release. A check
+// credentials, protected paths, approvals, tools, and the check of a release. A check
 // that names one of them in broad is required for it too.
 var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
 	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
 	"internal/auth/approval.go", "internal/platformconfig/", "deploy/release-check.sh",
+	"internal/mcpgateway/", "deploy/agentgateway/",
 }, protectedPaths...)
 
 // quick are the files that need no slow check: the quick checks cover them, or
@@ -296,7 +304,7 @@ var pinned = append([]string{
 var quick = []string{
 	"docs/", "backlog/", "plans/", "*.md",
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
-	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "sqlc.yaml", // what they generate counts, not they
+	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "buf.gen.agentgateway.yaml", "sqlc.yaml", // what they generate counts, not they
 	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/prompts/", "internal/definition/",
 	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "GNUmakefile", "dev/checktimes/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.

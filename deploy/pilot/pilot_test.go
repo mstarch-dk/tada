@@ -62,6 +62,8 @@ var onlyHere = []string{
 
 // notHere are connections of the charts that the pilot does not need.
 var notHere = []string{
+	// The pilot has no tools yet (TASK-21.17).
+	"agentgateway mcp-gateway", "mcp-gateway postgres",
 	"model-gateway minio",         // only for recordings
 	"postgres-databases postgres", // through a socket
 	"github-standin postgres",     // GitHub itself

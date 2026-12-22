@@ -22,10 +22,10 @@ Local development environment (plan v3 section 15):
 - `sidebyside/`: the prototype of TASK-30.1 behind `make side-by-side-test`: independent changes open at the same time, and five merges in a row; see [sidebyside/README.md](sidebyside/README.md).
 - `lock.sh`: makes a target wait while another worktree uses the shared compose stack or cluster; see [docs/dev-setup.md](../docs/dev-setup.md#end-to-end-test).
 - `bind-tools.sh`: puts the pinned tools, such as `kubectl` and `helm`, on the `PATH` of one shell; run it with `source dev/bind-tools.sh`.
-- `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, which git ignores.
+- `run-token-keys.sh`: makes the key pair for run tokens in the local stack, in `.run-token/`, and the keys for tools, in `.mcp-keys/`. Git ignores both.
 - `temporal-certs.sh`: makes the certificates for Temporal in the local stack, in `.temporal-tls/`, which git ignores; see [the runbook](../docs/runbooks/change-temporal-certificates.md).
 - `obs/`: the script behind `make dev-obs-smoke`, which tests the telemetry pipeline.
-- `fakes/`: scripts for the mode `fake` of `model-gateway` and for fake agents; see [fakes/README.md](fakes/README.md).
+- `fakes/`: scripts for the mode `fake` of `model-gateway` for fake agents, and an MCP server for tests; see [fakes/README.md](fakes/README.md).
 - `bugfix/`: the throwaway stack behind `make bugfix-test` and `make kill-test`; see [bugfix/README.md](bugfix/README.md).
 - `agentrun/`: the test behind `make agentrun-test`, which runs OpenHands without a provider; see [docs/dev-setup.md](../docs/dev-setup.md#agent-runs-without-a-provider).
 - `backlogmap/`: the tool behind `make backlog-map`, which draws the backlog by phase with its dependencies, an estimate of how much of plan v3 is done, and the next phase, in `dist/backlog-map.svg`. Graphviz lays out the graph in a container without network. `phases.yaml` holds the phases of the plan; the skill `summarize-backlog` in `.claude/skills/` runs it.

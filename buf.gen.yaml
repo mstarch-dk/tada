@@ -1,5 +1,8 @@
 # Run through `make generate`, which puts the pinned plugins on PATH.
 version: v2
+inputs:
+  - directory: .
+    exclude_paths: [proto/agentgateway] # buf.gen.agentgateway.yaml
 clean: true
 managed:
   enabled: true

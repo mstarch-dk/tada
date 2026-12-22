@@ -324,6 +324,21 @@ func TestSignedTokens(t *testing.T) {
 	c := b.issue(claims)
 	require.Equal(t, 200, b.ask(c.ModelToken))
 
+	// Only an agent with tools has a token for them, and only that token names them.
+	require.Empty(t, c.ToolToken)
+	withTools := claims
+	withTools.Tools = []string{"fixture/echo"}
+	c, err := b.Renew(t.Context(), withTools, time.Hour)
+	require.NoError(t, err)
+	require.Equal(t, 200, b.ask(c.ModelToken))
+	require.Equal(t, 401, b.ask(c.ToolToken), "a token for tools must not open the models")
+	tools, err := runtoken.Verify(filepath.Join(b.keys, "public.pem"), runtoken.MCPGateway, c.ToolToken)
+	require.NoError(t, err)
+	require.Equal(t, runtoken.Claims{RunID: claims.RunID, StepID: claims.StepID, Tools: withTools.Tools, RegisteredClaims: tools.RegisteredClaims}, tools)
+	models, err := runtoken.Verify(filepath.Join(b.keys, "public.pem"), runtoken.ModelGateway, c.ModelToken)
+	require.NoError(t, err)
+	require.Empty(t, models.Tools)
+
 	key, err := runtoken.ReadSigningKey(b.SigningKey)
 	require.NoError(t, err)
 	elsewhere, err := runtoken.Sign(key, "another-service", time.Hour, claims)

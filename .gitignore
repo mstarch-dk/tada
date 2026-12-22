@@ -3,6 +3,7 @@ dev/.env*
 !dev/.env.example
 *.pem
 dev/.run-token/
+/dev/.mcp-keys/
 dev/.definitions/
 dev/.temporal-tls/
 *.key

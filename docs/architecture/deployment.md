@@ -62,7 +62,7 @@ flowchart LR
 
 **Both servers run since 2026-12-21,** without a real repository so far. `integrations` is built and rehearsed, and [its deployment](../runbooks/update-pilot.md#integrations-for-the-first-time) is still open. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
-- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder`, `temporal` and, from phase 2, `mcp-gateway` with the MCP servers. agentgateway also starts in phase 2. Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder`, `temporal` and later `mcp-gateway` with the MCP servers. Both gateways for tools run in compose and kind only, until the owner agrees to have them on the pilot (TASK-21.17). Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
 - **`docker-proxy` starts no sandbox until the server has passed [the proof](../../internal/dockerproxy/README.md#the-proof-of-the-server) of ADR-0005** in its present state. A set-up, a deployment, another kernel or an open way to the internet ends that.
 - **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.

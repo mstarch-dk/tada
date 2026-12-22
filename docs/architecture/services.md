@@ -61,7 +61,7 @@ flowchart TB
 
 ## What a sandbox can reach
 
-The four services below the sandbox are its only ways out. agentgateway asks `mcp-gateway` about every tool call. A run reaches `package-mirror` only if the role of the person who started it allows that.
+The four services below the sandbox are its only ways out. `agentgateway` asks `mcp-gateway` about every request and every result. No agent has a tool yet, so no run uses the two ([internal/mcpgateway](../../internal/mcpgateway/README.md)). A run reaches `package-mirror` only if the role of the person who started it allows that.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -86,7 +86,8 @@ flowchart TB
   openhands -->|"packages"| mirror
   modelgw --> llm
   mirror --> registries
-  agentgw -.->|"allowed?"| mcpgw
+  agentgw -->|"allowed?"| mcpgw
+  mcpgw -.->|"reads the tools"| mcp
   agentgw -.-> mcp
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -98,12 +99,12 @@ flowchart TB
   class forgejo store
   class llm,mcp,registries external
   class runner,openhands sandbox
-  class agentgw,mcpgw,mcp planned
+  class mcp planned
 ```
 
 Snapshots are images in the Docker of the sandboxes, or in a cluster in an image registry. There a CronJob runs `env-builder`, which alone may write to it; the worker and the nodes have a login that may only read ([ADR-0028](../adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md)).
 
-Left out to keep the diagrams readable: `api` reads from object storage what an approver sees, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` will write `tool_calls` there from phase 2, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md). In a cluster there is neither: the worker uses the Kubernetes API, and network policies take the place of the forwarder.
+Left out to keep the diagrams readable: `api` reads from object storage what an approver sees, `dex` will keep its state in `postgres` on the pilot, `model-gateway` reads the run and writes `model_calls` in `postgres` and, in the modes record and replay, uses object storage, `mcp-gateway` keeps the approved tools and `tool_calls` there, and every service will send telemetry to `otel-collector`. With Docker, `orchestrator-worker` reaches the daemon through `docker-proxy`, and a `forwarder` for each run sits between the sandbox and the services it may reach; see [deployment.md](deployment.md). In a cluster there is neither: the worker uses the Kubernetes API, and network policies take the place of the forwarder.
 
 ## Allowed connections
 
@@ -124,6 +125,8 @@ In a cluster, these are the only connections between the services. Network polic
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |
 | `package-mirror` | `outside:443` | package registries |
+| `agentgateway` | `mcp-gateway:8080` | the public keys for run tokens, and a decision about each request and result |
+| `mcp-gateway` | `postgres:5432` | runs, approved tools and calls |
 | `audit-copier` | `postgres:5432` | the audit log |
 | `audit-copier` | `minio:9000` | its write-once copy |
 | `integrations` | `postgres:5432` | approvals and promotions |
@@ -145,9 +148,10 @@ In a cluster, these are the only connections between the services. Network polic
 - **With the real login, so in staging and prod,** `api` may also reach `dex:5556`, and `dex` goes outside to GitHub. The values files of these environments add that. There is no chart for `dex` yet, and kind has only the development login.
 - **Nobody may open a connection to `api` or `dex` yet:** there is no ingress. People use port forwards, which the policies do not stop.
 - A pod that is not on the list reaches nothing.
+- **An MCP server** may be reached by `agentgateway` and `mcp-gateway` only, and each one needs a line for both. So far there is one, for tests: `mcp-fixture:8080`, which only compose and kind have ([values-kind.yaml](../../deploy/helm/values-kind.yaml)).
 - **On the pilot, `integrations` reaches less:** its firewall opens only the published addresses of GitHub, instead of every public one.
 - **`protection` is not in a cluster.** On the pilot, the timer starts it with a network to `forgejo:3000` and one to GitHub, and nothing else.
-- **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000` and `package-mirror:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
+- **Sandboxes as pods** have a namespace of their own, where everything is denied too. The chart [tada-sandboxes](../../deploy/helm/tada-sandboxes/values.yaml) opens `model-gateway:8080`, `forgejo:3000`, `package-mirror:8080` and `agentgateway:8080`, each only for a sandbox whose run asked for it. It also lets `orchestrator-worker` reach the Kubernetes API.
 - **`orchestrator-worker` reads snapshots of environments from an image registry, and the job `env-builder` publishes them there.** In kind the registries have private addresses, so `network.registries` opens them: that of snapshots for both, that of tada's images, with the toolchains and the agent, for `env-builder`. Only `env-builder` has the login that may write ([internal/environment](../../internal/environment/README.md#in-a-cluster)); the worker and the nodes use [another one](../environments.md#the-login-for-reading-snapshots), and nobody reads without a login. The nodes pull from outside the pods, so no policy opens the registry for a sandbox. A public registry needs the way outside.
 - **`env-builder` makes its sandboxes in a namespace of its own,** a second release of `tada-sandboxes` that opens only `package-mirror:8080`, and reaches the Kubernetes API there.
 - **The network is only one barrier.** Temporal also wants a [certificate](../runbooks/change-temporal-certificates.md), and each service has [its own credentials](../environments.md#credentials-of-each-service). These hold on the pilot too. It has no network policies; there, each connection has a Docker network of its own ([deploy/pilot](../../deploy/pilot/README.md)).
@@ -170,8 +174,8 @@ In a cluster, these are the only connections between the services. Network polic
 | `protection` | built | 1 | A tool for a person and a timer: compares the branch rules on Forgejo and GitHub with the list of protected paths, and sets them. On the pilot, a timer runs it every 15 minutes, and an alert mails a difference | On the pilot, two tokens that can only read: of an administrator of Forgejo, and of the owner at GitHub, who alone sees the exceptions. Only a person sets rules, with their own | ADR-0016 |
 | `model-gateway` | built | 1 | The only way to models: keys, budgets, data level, a record of each call. It can also answer without a provider, from a script or a recording. No run uses it yet | Provider keys, database; object storage (recordings only) where recording or replay is allowed | ADR-0003, 0004, 0017 |
 | `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |
-| `agentgateway` | planned | 2 | The only tool endpoint for sandboxes. Adopted | Keys of the MCP servers | ADR-0015 |
-| `mcp-gateway` | planned | 2 | Decides on every tool list, call and result; records calls | Not decided (phase 2) | ADR-0015 |
+| `agentgateway` | built | 2 | The only tool endpoint for sandboxes: speaks MCP and checks the token of the run. In compose and kind; the pilot does not have it yet. Adopted | Keys of the MCP servers, and the one that it shows to `mcp-gateway` | ADR-0015 |
+| `mcp-gateway` | built | 2 | Decides on every tool list, call and result, and records each call. Reads the definitions of the tools once a minute; a changed one is blocked until an administrator approves it. The pilot does not have it yet | Database, the key that `agentgateway` shows it, and the keys of the MCP servers | ADR-0015 |
 | `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |
 | `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
 | `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |

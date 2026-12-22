@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). The [bug-fix flow](../../internal/bugfix/README.md) starts it, gives it the credentials of the run, and pushes its branch; `make agentrun-test` and `make bugfix-test` test it. **Still missing:** tools through agentgateway (phase 2). [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). The [bug-fix flow](../../internal/bugfix/README.md) starts it, gives it the credentials of the run, and pushes its branch; `make agentrun-test` and `make bugfix-test` test it. Tools through `agentgateway` and `mcp-gateway` are built and tested, but no agent has one yet ([internal/mcpgateway](../../internal/mcpgateway/README.md)). **Still missing:** the first tools, and their connection to OpenHands. [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -56,18 +56,20 @@ sequenceDiagram
   Note over M: checks token, run, model,<br/>data level, budget
   Note over M: asks the provider, or the<br/>script or recording of the run
   M-->>O: answer
-  O->>T: tool call (phase 2)
+  O->>T: tool call (no agent has a tool yet)
+  Note over T: checks token and allowlist
   T->>P: allowed?
-  P-->>T: yes or no
+  Note over P: checks run, allowlist, approved<br/>definition, arguments and limits,<br/>writes tool_calls
+  P-->>T: yes or no, with the id of the call
   Note over T: calls the MCP server
-  T->>P: result
+  T->>P: result, with the id
   P-->>T: checked result
   T-->>O: result
 ```
 
 `model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details.
 
-The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on.
+The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on. It limits the size of a result, and marks one that a stranger can have written; [its README](../../internal/mcpgateway/README.md) has the details.
 
 ## What to know
 

@@ -1,0 +1,18 @@
+# The hook that agentgateway calls, only for mcp-gateway. `make generate` runs it
+# after buf.gen.yaml, which cleans the folder.
+version: v2
+inputs:
+  - directory: .
+    paths: [proto/agentgateway]
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: tada/internal/gen/proto
+plugins:
+  - local: protoc-gen-go
+    out: internal/gen/proto
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: internal/gen/proto
+    opt: paths=source_relative

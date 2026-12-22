@@ -11,7 +11,7 @@ Work in an empty directory that only you can read (`umask 077`), with the two fi
 | File | Who reads it | Where it is in a cluster |
 | --- | --- | --- |
 | `private.pem` | `orchestrator-worker` | Secret `run-token-signing-key` |
-| `public.pem` | `model-gateway` | ConfigMap `run-token-keys` |
+| `public.pem` | `model-gateway`, and `mcp-gateway`, which gives it to agentgateway | ConfigMap `run-token-keys` |
 
 ## 1. Make a key, and let the services accept both
 
@@ -43,7 +43,7 @@ Put `public.pem` in the ConfigMap again, and delete your copies of the files.
 
 ## If the key was stolen
 
-Whoever has it can be any active run, so do not wait. Do steps 1, 2 and 3 at once. Runs that are active lose access to the models with their old token and fail; start them again.
+Whoever has it can be any active run, so do not wait. Do steps 1, 2 and 3 at once. Runs that are active lose access to models and tools with their old token and fail; start them again.
 
 ## In the local stack
 

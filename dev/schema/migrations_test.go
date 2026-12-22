@@ -61,6 +61,9 @@ INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_co
 INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());
 INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());
 INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1));
+INSERT INTO tool_definitions (id, server, tool, sha256, definition) VALUES (id(1), 's', 'a', repeat('a', 64), '{}'), (id(2), 's', 'b', repeat('b', 64), '{}');
+INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_at) VALUES ('s', 'a', id(1), id(1), id(1), now());
+INSERT INTO tool_calls (step_id, server, tool, definition_id, arguments, argument_bytes, status, trace_id) VALUES (id(1), 's', 'a', id(1), '{}', 2, 'pending', repeat('a', 32));
 INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) VALUES (1, repeat('a', 64), repeat('a', 40), '{}', 's');
 INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)), (id(2), 's', repeat('b', 64));
 INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)
@@ -257,6 +260,12 @@ func TestRefused(t *testing.T) {
 			"INSERT INTO item_waits (repository_id, item_id, request_id) VALUES (id(1), id(1), id(1))"},
 		{"a history entry that is dated back", "only_imports_are_dated_back",
 			"INSERT INTO backlog_history (repository_id, field, actor_id, occurred_at) SELECT id(1), 'x', id, '2020-01-01' FROM actors LIMIT 1"},
+		{"approve a tool without a person", "approved_by_somebody",
+			"UPDATE tools SET approved_by = NULL"},
+		{"approve the definition of another tool", "tools_server_tool_approved_id_fkey",
+			"UPDATE tools SET approved_id = id(2)"},
+		{"refuse a tool call without a reason", "refused_has_reason",
+			"UPDATE tool_calls SET status = 'refused', ended_at = now()"},
 		{"delete a run that has steps", "steps_run_id_fkey",
 			"DELETE FROM runs"},
 	} {

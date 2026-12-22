@@ -58,6 +58,22 @@ modelGateway:
   # For fake: <script>.json, from dev/fakes/model.
   fakeScriptsConfigMap: fake-scripts
 
+# The tools of agents: agentgateway, and mcp-gateway, which decides (ADR-0015).
+# Without it, no agent has a tool.
+mcpGateway:
+  enabled: false # there is no MCP server yet (TASK-29.7)
+  # The MCP servers, as targets in the configuration of agentgateway: a name
+  # without an underscore, mcp.host, and the key that the server wants, at
+  # policies.backendAuth.key.value.file, in /run/keys.
+  targets: []
+  lookInterval: "" # how often mcp-gateway reads the definitions of the tools; empty: 1m
+  # Key: config.yaml, from deploy/agentgateway. Required.
+  configMap: agentgateway
+  # Keys: hook.key, which agentgateway shows to mcp-gateway, and one for each
+  # server. Only these two services get it. Required.
+  keysSecret: mcp-keys
+  configVersion: "" # changes when one of the two or the public keys do, which gives new pods
+
 orchestratorWorker:
   # The stage worker of deploy/Dockerfile, which has git. With its digest, as
   # image. Also for integrations. Required.
@@ -71,7 +87,7 @@ orchestratorWorker:
     namespace: ""
     runtimeClass: "" # empty: the name of the namespace, as that chart has it
     allowWithoutGVisor: false # true only for development
-    services: model-gateway:8080=model-gateway,forgejo:3000=forgejo,package-mirror:8080=package-mirror
+    services: model-gateway:8080=model-gateway,forgejo:3000=forgejo,package-mirror:8080=package-mirror,agentgateway:8080=agentgateway
     # Where the environments of repositories are. Required with a namespace. Only
     # envBuilder writes there.
     snapshots:

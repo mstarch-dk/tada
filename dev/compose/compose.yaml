@@ -57,13 +57,18 @@ x-service: &service
 x-traces: &traces
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 
+# The MCP servers, for agentgateway and mcp-gateway. Only one for tests: real
+# tools come with their own service (TASK-29.7).
+x-mcp-targets: &mcp-targets
+  MCP_TARGETS: '[{"name":"fixture","mcp":{"host":"http://mcp-fixture:8080/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/fixture.key"}}}}}]'
+
 # Where sandboxes run and what they reach. The worker and docker-proxy each get
 # it: the proxy refuses what does not fit.
 x-sandbox-env: &sandbox-env
   SANDBOX_NAMESPACE: ${COMPOSE_PROJECT_NAME:-tada}
   SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-tada}_default
   SANDBOX_FORWARDER_IMAGE: ${COMPOSE_PROJECT_NAME:-tada}-docker-proxy # what compose calls the image below
-  SANDBOX_SERVICES: model-gateway:8081=model-gateway:8080,forgejo:3000=forgejo:3000,package-mirror:8080=package-mirror:8080
+  SANDBOX_SERVICES: model-gateway:8081=model-gateway:8080,forgejo:3000=forgejo:3000,package-mirror:8080=package-mirror:8080,agentgateway:8082=agentgateway:8080
   # Docker's own runtime isolates less than gVisor. With gVisor installed, set
   # TADA_SANDBOX_RUNTIME=runsc and TADA_SANDBOX_ALLOW_WITHOUT_GVISOR=false.
   SANDBOX_RUNTIME: ${TADA_SANDBOX_RUNTIME:-runc}
@@ -327,6 +332,64 @@ services:
       - ${TADA_PROVIDER_KEYS:-no-provider-keys}:/run/provider-keys:ro
     ports:
       - "127.0.0.1:8081:8080"
+    healthcheck:
+      <<: *healthcheck
+      start_period: 300s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+  # The only way from a sandbox to a tool (ADR-0015). It checks the token of the
+  # run and asks mcp-gateway about everything. Its image has no shell and no
+  # client, so there is no health check: dev/e2e waits for an answer.
+  agentgateway:
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1@sha256:d6298255637ec9712b02287d7eb097dc419dd2093b0946567714b51838b9b695
+    profiles: [app]
+    command: ["--file", "/config.yaml"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: on-failure # it stops when it cannot read the public keys at the start
+    depends_on:
+      mcp-gateway:
+        condition: service_healthy
+    environment:
+      <<: *mcp-targets
+      MCP_GATEWAY: mcp-gateway:8080
+    volumes:
+      - ../../deploy/agentgateway/config.yaml:/config.yaml:ro
+      - ../.mcp-keys:/run/keys:ro
+    ports:
+      - "127.0.0.1:8082:8080"
+
+  mcp-gateway:
+    <<: *service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: [*traces, *mcp-targets]
+      PACKAGE: ./cmd/mcp-gateway
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      RUN_TOKEN_KEYS: /src/dev/.run-token/public.pem # from dev/run-token-keys.sh
+      HOOK_KEY: /run/keys/hook.key
+      LOOK_INTERVAL: 5s # a minute elsewhere
+    volumes:
+      - ../..:/src:ro
+      - go-mod-cache:/go/pkg/mod
+      - go-build-cache:/root/.cache/go-build
+      - ../.mcp-keys:/run/keys:ro
+    healthcheck:
+      <<: *healthcheck
+      start_period: 300s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+  # An MCP server for tests, with hostile tools too. No agent can use them: no
+  # definition allows them.
+  mcp-fixture:
+    <<: *service
+    depends_on: !reset {}
+    environment:
+      PACKAGE: ./dev/fakes/mcp/server
+      KEY_FILE: /src/dev/.mcp-keys/fixture.key
     healthcheck:
       <<: *healthcheck
       start_period: 300s

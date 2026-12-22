@@ -4,7 +4,10 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
+	"math/big"
 	"os"
 	"path/filepath"
 	"testing"
@@ -91,5 +94,41 @@ func TestSignRefusesLongLifetime(t *testing.T) {
 	key, _ := newKey(t)
 	if _, err := Sign(key, ModelGateway, MaxLifetime+time.Second, Claims{}); err == nil {
 		t.Error("a token for more than two hours was signed")
+	}
+}
+
+// agentgateway reads the keys in this format, and finds the right one with kid.
+func TestKeySet(t *testing.T) {
+	_, oldPEM := newKey(t)
+	key, keyPEM := newKey(t)
+	file := filepath.Join(t.TempDir(), "public.pem")
+	if err := os.WriteFile(file, append(oldPEM, keyPEM...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := KeySet(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var set struct {
+		Keys []struct{ Kid, N, E, Alg string }
+	}
+	if err := json.Unmarshal(data, &set); err != nil || len(set.Keys) != 2 {
+		t.Fatalf("%s: %v", data, err)
+	}
+	token, err := Sign(key, MCPGateway, time.Hour, Claims{RunID: uuid.New(), StepID: uuid.New(), Tools: []string{"a/b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, _, err := jwt.NewParser().ParseUnverified(token, &Claims{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := set.Keys[1]
+	n, err := base64.RawURLEncoding.DecodeString(got.N)
+	if err != nil || parsed.Header["kid"] != got.Kid || got.Kid == set.Keys[0].Kid || new(big.Int).SetBytes(n).Cmp(key.N) != 0 || got.E != "AQAB" || got.Alg != "RS256" {
+		t.Errorf("%+v for %v: %v", got, parsed.Header, err)
+	}
+	if _, err := KeySet(file + ".missing"); err == nil {
+		t.Error("a missing file gives keys")
 	}
 }

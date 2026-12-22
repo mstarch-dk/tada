@@ -123,6 +123,7 @@ func (w *world) run(repository uuid.UUID, days int) uuid.UUID {
 		`INSERT INTO step_inputs (step_id, type, artifact_id) SELECT $1, 'plan', $1 WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO agent_runs (step_id, executor, reason, patch_artifact_id, ended_at) SELECT $1, 'fake', 'finished', $1, now() WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO agent_events (step_id, number, type, occurred_at, data) SELECT $1, 1, 'tool_call', now(), '{"tool": "terminal", "text": "ls"}' WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
+		`INSERT INTO tool_calls (step_id, server, tool, arguments, argument_bytes, status, trace_id) SELECT $1, 's', 't', '{"a": 1}', 8, 'pending', repeat('a', 32) WHERE $2::int > 0 AND $3::uuid IS NOT NULL`,
 		`INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id, created_at)
 			SELECT $1, 'tests', repeat('a', 40), 'passed', 's', '{}', $1, now() - make_interval(days => $2) WHERE $3::uuid IS NOT NULL`,
 		`INSERT INTO events (type, service, repository_id, work_item_id, run_id) SELECT 'run.started', 'api', $3, $1, $1 WHERE $2::int > 0`,
@@ -174,9 +175,9 @@ func (w *world) check(name string, run uuid.UUID, want int) {
 		}
 	}
 	keep := map[bool]int{true: 1}
-	rows(keep[want == everything], "agent_events WHERE step_id", "recorded_activities WHERE step_id")
+	rows(keep[want == everything], "agent_events WHERE step_id", "recorded_activities WHERE step_id", "tool_calls WHERE arguments IS NOT NULL AND step_id")
 	rows(keep[want != nothing], "runs WHERE id", "steps WHERE run_id", "artifacts WHERE step_id", "step_inputs WHERE step_id", "gate_results WHERE step_id",
-		"run_manifests WHERE step_id", "model_calls WHERE step_id", "agent_runs WHERE step_id")
+		"run_manifests WHERE step_id", "model_calls WHERE step_id", "tool_calls WHERE step_id", "agent_runs WHERE step_id")
 	rows(1, "work_items WHERE id") // the backlog stays
 	var objects []string
 	if want != nothing {

@@ -15,6 +15,8 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `review-unclear` | The same without a verdict that can be used |
 | `review-agent-stop`, `review-agent-pass`, `review-agent-unclear` | The same for the [reviewer that is an agent](../../internal/review/README.md): it works in the sandbox and writes its findings into a file |
 
+`mcp/` is an MCP server for the tests of `mcp-gateway`. Its tools return a malicious text, too much text or an error, and a test can change their definitions. Compose and `make kind-app` start it as `mcp-fixture`.
+
 `agent/` has scripts for agents that are not one: the executor `fake:<script>` runs their commands in the sandbox, without a model. The worker offers them only where `FAKE_AGENTS` names the directory, which compose and the tests do.
 
 | Script | What it does |

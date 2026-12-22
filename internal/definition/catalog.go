@@ -27,8 +27,8 @@ type Tool struct {
 	OutboundChannel bool
 }
 
-// Known is the catalog of this version of tada. There are no tools before the
-// MCP gateway (TASK-21.17). The unit tests compare it with model-gateway and the
+// Known is the catalog of this version of tada. There are no tools before
+// the first MCP server (TASK-29.7). The unit tests compare it with model-gateway and the
 // gates.
 var Known = Catalog{
 	Models: map[string]string{

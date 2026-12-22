@@ -31,18 +31,21 @@ func TestSandboxNetwork(t *testing.T) {
 	}
 	ports := map[string]string{
 		"postgres": "5432", "temporal": "7233", "minio": "9000", "github-standin": "3000", "api": "8080",
+		"mcp-gateway": "8080", "mcp-fixture": "8080", // only agentgateway may ask them
 	}
 	var reach map[string]int
 	var outside func(service, port string) (address string, err error)
 	target.New, reach, outside = config(t)
 	target.Image, target.Blocked = sandboxImage, map[string]string{}
 	target.Reachable = map[string]string{
+		// Without a token it refuses, which is an answer too.
+		"agentgateway":        fmt.Sprintf("wget -T 5 -O /dev/null http://agentgateway:%d/mcp 2>&1 | grep -q 401", reach["agentgateway"]),
 		"model-gateway":       fmt.Sprintf("wget -q -T 5 -O /dev/null http://model-gateway:%d/healthz", reach["model-gateway"]),
 		"forgejo":             fmt.Sprintf("wget -q -T 5 -O /dev/null http://forgejo:%d/api/healthz", reach["forgejo"]),
 		sandbox.PackageMirror: fmt.Sprintf("wget -q -T 5 -O /dev/null http://package-mirror:%d/healthz", reach[sandbox.PackageMirror]),
 	}
 	if os.Getenv("KUBERNETES_URL") == "" {
-		ports["forgejo"], ports["model-gateway"] = "3000", "8080" // without the forwarder
+		ports["forgejo"], ports["model-gateway"], ports["agentgateway"] = "3000", "8080", "8080" // without the forwarder
 	}
 	for service, port := range ports {
 		// By address, because a sandbox does not know the name. First from a
@@ -65,6 +68,7 @@ var composeSandboxes connectSandboxes = func(t *testing.T) (func(t *testing.T) s
 			"model-gateway":       {Port: 8081, Target: "model-gateway:8080"},
 			"forgejo":             {Port: 3000, Target: "forgejo:3000"},
 			sandbox.PackageMirror: {Port: 8080, Target: "package-mirror:8080"},
+			"agentgateway":        {Port: 8082, Target: "agentgateway:8080"},
 		},
 	}
 	provider := func(t *testing.T) sandbox.Provider {
@@ -78,7 +82,7 @@ var composeSandboxes connectSandboxes = func(t *testing.T) (func(t *testing.T) s
 		address, _, _ := strings.Cut(string(out), " ")
 		return address, err
 	}
-	return provider, map[string]int{"model-gateway": 8081, "forgejo": 3000, sandbox.PackageMirror: 8080}, outside
+	return provider, map[string]int{"model-gateway": 8081, "forgejo": 3000, sandbox.PackageMirror: 8080, "agentgateway": 8082}, outside
 }
 
 // kindSandboxes uses a namespace that dev/kind/e2e.sh made with the chart
@@ -89,7 +93,7 @@ var kindSandboxes connectSandboxes = func(t *testing.T) (func(t *testing.T) sand
 		require.NoError(t, err, out)
 		return out
 	}
-	ports := map[string]int{"model-gateway": 8080, "forgejo": 3000, sandbox.PackageMirror: 8080}
+	ports := map[string]int{"model-gateway": 8080, "forgejo": 3000, sandbox.PackageMirror: 8080, "agentgateway": 8080}
 	config := kubernetes.Config{
 		URL: env(t, "KUBERNETES_URL"), CAFile: env(t, "KUBERNETES_CA"), TokenFile: env(t, "KUBERNETES_TOKEN"),
 		Namespace: env(t, "SANDBOX_TEST_NAMESPACE"), RuntimeClass: env(t, "SANDBOX_TEST_NAMESPACE"), Image: env(t, "SANDBOX_IMAGE"),

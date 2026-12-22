@@ -59,7 +59,8 @@ type Keeper struct {
 type Credentials struct {
 	ModelToken    string    // for model-gateway
 	ArtifactToken string    // for the inputs of the step (artifact.Handler)
-	Expires       time.Time // of both; the Forgejo token ends only with End
+	ToolToken     string    // for agentgateway; empty for an agent without tools
+	Expires       time.Time // of all three; the Forgejo token ends only with End
 
 	// Empty after Renew.
 	ForgejoUser  string
@@ -146,13 +147,23 @@ func (k *Keeper) sign(ctx context.Context, claims runtoken.Claims, lifetime time
 		return Credentials{}, run, err
 	}
 	expires := time.Now().Add(lifetime)
-	models, err := runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims)
-	if err != nil {
+	c := Credentials{Expires: expires}
+	// Only who asks, and what the service must know. The rest is for models.
+	who := runtoken.Claims{RunID: claims.RunID, StepID: claims.StepID}
+	if c.ArtifactToken, err = runtoken.Sign(key, runtoken.Artifacts, lifetime, who); err != nil {
 		return Credentials{}, run, err
 	}
-	// Only who asks. The rest is for models.
-	artifacts, err := runtoken.Sign(key, runtoken.Artifacts, lifetime, runtoken.Claims{RunID: claims.RunID, StepID: claims.StepID})
-	return Credentials{ModelToken: models, ArtifactToken: artifacts, Expires: expires}, run, err
+	if len(claims.Tools) > 0 {
+		who.Tools = claims.Tools
+		if c.ToolToken, err = runtoken.Sign(key, runtoken.MCPGateway, lifetime, who); err != nil {
+			return Credentials{}, run, err
+		}
+	}
+	claims.Tools = nil
+	if c.ModelToken, err = runtoken.Sign(key, runtoken.ModelGateway, lifetime, claims); err != nil {
+		return Credentials{}, run, err
+	}
+	return c, run, nil
 }
 
 // End ends the Forgejo user of a run. Call it when the run has ended or waits

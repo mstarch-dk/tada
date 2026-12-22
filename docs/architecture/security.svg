@@ -146,11 +146,11 @@
   </g>
   <path class="line http" d="M720 501H797" marker-end="url(#a-http)"/>
   <path class="line http" d="M1330 501H1409" marker-end="url(#a-http)"/>
-  <g class="box planned" data-service="agentgateway" transform="translate(800 562)">
+  <g class="box" data-service="agentgateway" transform="translate(800 562)">
     <rect class="service" width="530" height="94" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">agentgateway</text>
-    <rect x="460" y="-10" width="62" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="491" y="4" style="font-size:11px;font-weight:600">phase 2</text>
+    <rect x="376" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="449" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <use href="#check" x="985" y="578" width="15" height="15"/>
   <text class="small" x="1007" y="590">the only way to tools</text>

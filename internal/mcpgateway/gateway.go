@@ -1,0 +1,269 @@
+// Package mcpgateway decides which tools the agents of a run can use (ADR-0015).
+// agentgateway speaks MCP with the sandboxes and the servers, and asks this
+// package before each request and after each result. Only hook.go knows
+// agentgateway.
+package mcpgateway
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"tada/internal/definition"
+	"tada/internal/gen/db"
+	"tada/internal/modelgateway"
+	"tada/internal/tracing"
+)
+
+// maxCalls of tools in a run. agentgateway limits how fast they come.
+const maxCalls = 500
+
+// Gateway is the policy.
+type Gateway struct {
+	Pool    *pgxpool.Pool
+	Servers []Server
+	// Tools says which tools return texts of strangers. A tool that is not in it
+	// counts as one that does.
+	Tools map[string]definition.Tool
+}
+
+// caller is a step of a run, from its token.
+type caller struct {
+	Run, Step uuid.UUID
+	Tools     []string // the allowlist, as server/tool
+}
+
+// refusal is an answer to the agent. Its text goes into tool_calls too.
+type refusal struct {
+	reason string
+	spent  bool // a limit is reached
+}
+
+func (r refusal) Error() string { return r.reason }
+
+func refuse(format string, args ...any) error { return refusal{reason: fmt.Sprintf(format, args...)} }
+
+// active returns what the run of the caller may be about, and refuses a run or a
+// step that does not work now: its token can outlive it.
+func active(ctx context.Context, q *db.Queries, c caller) (scope, error) {
+	row, err := q.GetRunForTools(ctx, db.GetRunForToolsParams{StepID: pgUUID(c.Step), RunID: pgUUID(c.Run)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return scope{}, errUnknownRun
+	}
+	if err != nil {
+		return scope{}, err
+	}
+	s := scope{Run: c.Run, RepositoryID: row.RepositoryID.Bytes, Repositories: []string{row.StagingName, row.ProductName}}
+	if !row.Active {
+		return s, refuse("the run or its step has ended")
+	}
+	return s, nil
+}
+
+var errUnknownRun = refusal{reason: "the run does not exist"}
+
+// begin decides about a call of a tool, and records it before it is passed on.
+// An error that is a refusal is recorded too, unless the run is unknown.
+func (g *Gateway) begin(ctx context.Context, c caller, server, tool string, arguments json.RawMessage) (id uuid.UUID, s scope, err error) {
+	ctx, end := tracing.Step(ctx, c.Run, c.Step, "tool call "+printable(server+"/"+tool))
+	defer func() { end(err) }()
+	if len(arguments) == 0 || string(arguments) == "null" {
+		arguments = json.RawMessage("{}")
+	}
+	var refused error
+	err = pgx.BeginFunc(ctx, g.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if err := q.LockRunForToolCall(ctx, pgUUID(c.Run)); err != nil {
+			return err
+		}
+		if s, refused = active(ctx, q, c); refused != nil && (errors.Is(refused, errUnknownRun) || !errors.As(refused, &refusal{})) {
+			return refused
+		}
+		params := db.CreateToolCallParams{
+			StepID: pgUUID(c.Step), Server: printable(server), Tool: printable(tool), Status: "pending",
+			ArgumentBytes: int64(len(arguments)), TraceID: hex.EncodeToString(c.Run[:]),
+		}
+		if refused == nil {
+			params.DefinitionID, refused = g.allowed(ctx, q, c, server, tool)
+			if refused != nil && !errors.As(refused, &refusal{}) {
+				return refused
+			}
+		}
+		wrong := checkArguments(arguments, s)
+		if refused == nil && wrong != nil {
+			refused = refusal{reason: wrong.Error()}
+		}
+		params.Arguments = keep(arguments)
+		if refused != nil {
+			params.Status, params.Reason = "refused", pgText(refused.Error())
+		}
+		row, err := q.CreateToolCall(ctx, params)
+		id = row.Bytes
+		return err
+	})
+	if err != nil {
+		return uuid.Nil, s, err
+	}
+	return id, s, refused
+}
+
+// allowed returns the approved definition of a tool, or why the run cannot use it.
+func (g *Gateway) allowed(ctx context.Context, q *db.Queries, c caller, server, tool string) (pgtype.UUID, error) {
+	none := pgtype.UUID{}
+	if !slices.Contains(c.Tools, server+"/"+tool) {
+		return none, refuse("the definition of this agent does not allow the tool")
+	}
+	if !slices.ContainsFunc(g.Servers, func(s Server) bool { return s.Name == server }) {
+		return none, refuse("there is no such tool")
+	}
+	row, err := q.GetTool(ctx, db.GetToolParams{Server: server, Tool: tool})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return none, refuse("there is no such tool")
+	case err != nil:
+		return none, err
+	case !row.ApprovedID.Valid:
+		return none, refuse("nobody has approved the tool")
+	case row.OfferedID != row.ApprovedID:
+		return none, refuse("the tool has changed since a person approved it")
+	}
+	calls, err := q.CountToolCalls(ctx, pgUUID(c.Run))
+	if err != nil {
+		return none, err
+	}
+	if calls >= maxCalls {
+		return row.ApprovedID, refusal{reason: fmt.Sprintf("the run has made %d calls of tools, which is its limit", calls), spent: true}
+	}
+	return row.ApprovedID, nil
+}
+
+// keep returns the arguments as they are stored: without secrets, and nothing if
+// they are too large or not valid.
+func keep(arguments json.RawMessage) []byte {
+	var v any
+	if len(arguments) > maxArguments || decode(arguments, &v) != nil || hasNUL(v) {
+		return nil
+	}
+	redacted, err := modelgateway.RedactJSON(arguments, nil)
+	if err != nil || len(redacted) > maxArguments {
+		return nil
+	}
+	return redacted
+}
+
+// finish records the result of a call and returns what the agent gets.
+func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server string, result json.RawMessage) (out json.RawMessage, err error) {
+	ctx, end := tracing.Step(ctx, c.Run, c.Step, "tool result "+printable(server))
+	defer func() { end(err) }()
+	err = pgx.BeginFunc(ctx, g.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		called, err := q.GetToolCall(ctx, db.GetToolCallParams{ID: pgUUID(id), StepID: pgUUID(c.Step)})
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && called.Server != server {
+			return refuse("the result belongs to no call of this run")
+		}
+		if err != nil {
+			return err
+		}
+		about, known := g.Tools[server+"/"+called.Tool]
+		checked, err := checkResult(result, known && !about.UntrustedContent)
+		if err != nil {
+			return err
+		}
+		out = checked.Result
+		if len(checked.Flags) > 0 {
+			log.Printf("run %s: the result of %s/%s, call %s, looks suspicious: %s", c.Run, server, called.Tool, id, strings.Join(checked.Flags, ", "))
+		}
+		return q.FinishToolCall(ctx, db.FinishToolCallParams{
+			ID: pgUUID(id), Status: checked.Status, Reason: pgtype.Text{String: checked.Withheld, Valid: checked.Withheld != ""},
+			ResultBytes: pgtype.Int8{Int64: int64(len(result)), Valid: true}, Flags: checked.Flags,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// list returns the tools that an agent sees: those of its allowlist that are
+// exactly as approved. names has server_tool, as agentgateway writes them.
+func (g *Gateway) list(ctx context.Context, c caller, offered []json.RawMessage) ([]json.RawMessage, error) {
+	servers := make([]string, len(g.Servers))
+	for i, s := range g.Servers {
+		servers[i] = s.Name
+	}
+	rows, err := db.New(g.Pool).ListApprovedTools(ctx, servers)
+	if err != nil {
+		return nil, err
+	}
+	approved := map[string]string{}
+	for _, r := range rows {
+		approved[r.Server+"/"+r.Tool] = r.Sha256
+	}
+	seen := []json.RawMessage{}
+	for _, data := range offered {
+		var named struct{ Name string }
+		if err := json.Unmarshal(data, &named); err != nil {
+			return nil, err
+		}
+		// The name of a server has no underscore (ParseServers).
+		server, name, _ := strings.Cut(named.Name, "_")
+		if !slices.Contains(c.Tools, server+"/"+name) || !slices.Contains(servers, server) {
+			continue
+		}
+		t, err := readTool(data, name)
+		if err != nil {
+			log.Printf("%s: %v", server, err)
+			continue
+		}
+		if approved[server+"/"+name] != t.SHA256 {
+			// Faster than the next look at the server, so that a call that
+			// follows is refused too.
+			if err := g.offer(ctx, server, []tool{t}); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		var shown map[string]any
+		if err := decode(t.JSON, &shown); err != nil {
+			return nil, err
+		}
+		shown["name"] = named.Name
+		one, err := encode(shown)
+		if err != nil {
+			return nil, err
+		}
+		seen = append(seen, one)
+	}
+	return seen, nil
+}
+
+// printable fits the columns; an agent chose the text.
+func printable(s string) string {
+	s = strings.ReplaceAll(strings.ToValidUTF8(s, "?"), "\x00", "?")
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return s
+}
+
+func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
+func pgText(s string) pgtype.Text { return pgtype.Text{String: printable(s), Valid: true} }
+
+// limited is the time for an answer to agentgateway, which waits 10 seconds.
+func limited(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, 8*time.Second)
+}
+
+func (g *Gateway) queries() *db.Queries { return db.New(g.Pool) }

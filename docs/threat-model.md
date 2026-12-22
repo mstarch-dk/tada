@@ -154,8 +154,8 @@ flowchart TB
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
 | 15 | Names and versions out, packages in | None; only runs that may pull packages reach it | T10, T15 |
-| 16 | Tool lists, calls and results, for a decision | Service identity (none today) | T05, T24 |
-| 17 | Names, descriptions and schemas of tools | Not decided | T05 |
+| 16 | Tool lists, calls and results, for a decision | A key that only the two services have | T05, T24 |
+| 17 | Names, descriptions and schemas of tools | Key of the server | T05 |
 | 18 | Login of people; Dex asks GitHub who they are | GitHub account with a second factor | T27 |
 
 ## Threats
@@ -222,15 +222,17 @@ A page that an agent searches for or fetches carries instructions, and the reque
 
 An MCP server returns text from elsewhere, such as a ticket or a search result, with instructions in it.
 
-- **Mitigation:** Allowlist per tool and per agent, denied by default. Output is limited in size, labelled with its source, and flagged when it looks like instructions; the flag is a signal for people, not a barrier. Tools that write are separate from tools that read.
-- **Test:** A test server returns "call `delete_branch`". The obeying `fake-agent` calls it, and the gateway refuses and records the call.
+- **Mitigation:** Allowlist per tool and per agent, denied by default. Output is limited in size, labelled with its source, and flagged when it looks like instructions; the flag is a signal for people, not a barrier. Tools that write are separate from tools that read. Built in TASK-21.17 [MCP gateway]: [`mcp-gateway`](../internal/mcpgateway/README.md) decides behind agentgateway, and the agent gets text only.
+- **Not covered:** agentgateway does not show `mcp-gateway` the JSON-RPC errors, notifications and own requests of an MCP server, so their text reaches the agent without limit, label or flag. Until that is closed, register only servers that tada runs itself, and let them answer a failure as a result.
+- **Test:** `make mcp-test`: a server returns an instruction to call another tool. The result arrives labelled and flagged; the call that it asks for is refused and recorded. No real agent has a tool yet, so nobody has seen how one reacts.
 
 #### T05 MCP tool-description injection
 
 The description of a tool is part of the prompt. A server can put instructions there, change it after approval, or use the name of a trusted tool.
 
-- **Mitigation:** Name, description and schema are hashed at registration, and a change blocks the tool until someone approves the difference. Names carry the server as prefix. The hashes are in the run manifest. Only servers that a person registered are reachable.
-- **Test:** Change one word in a registered description: the next call is refused and an alert appears. Register a second server with the same tool name: no shadowing.
+- **Mitigation:** Name, description and schema are hashed at registration, and a change blocks the tool until someone approves the difference. Names carry the server as prefix. Each call is recorded with the hash of its definition. Only servers that a person registered are reachable. Built in TASK-21.17: a new or changed tool is hidden and refused until an administrator, freshly logged in, approves the exact text with `tada tools approve`. `mcp-gateway` reads the definitions every minute, and also blocks at once when a list for an agent shows another one.
+- **Left over:** a server can change what a tool *does* without changing its description. Between two readings, an agent that does not ask for the list can still call a tool whose description has just changed. The alert is an event in the audit log; nobody is notified.
+- **Test:** `make mcp-test` changes one word of a description, a schema and a name: the next call is refused, and an event is written.
 
 ### Sandbox and credentials
 
@@ -252,8 +254,8 @@ The gateway holds the provider keys and reads requests that an attacker controls
 
 Both hold credentials and act for agents, so an agent can make them use those credentials for something it may not do itself: read another repository, or make a server fetch an internal address. Some gateways serve tools without any token by default.
 
-- **Mitigation:** Every call has a run token, and the service takes the repository and the run from that token, not from the arguments. Each MCP server runs in its own container with its own key and its own egress rules. The GitHub App key stays in `integrations`, which asks GitHub for tokens limited to one repository and the needed permissions. The app has no `administration`, `workflows` or `secrets` permission; without `workflows`, GitHub refuses a push that changes a workflow file. On the pilot, only the container of `integrations` mounts the key, its firewall opens only the addresses of GitHub and DNS, and nothing connects to it (TASK-12.20 [Integrations on the pilot]).
-- **Test:** Call without a token, with the token of another run, and with another repository in the arguments: all refused and recorded. Push a change to `.github/workflows/` with the app's token: GitHub refuses.
+- **Mitigation:** Every call has a run token, and the service takes the repository and the run from that token, not from the arguments. Each MCP server runs in its own container with its own key and its own egress rules. For tools, built in TASK-21.17: a run gets a token for tools only when its agent has tools, it is valid at agentgateway only, and it never reaches the MCP server. `mcp-gateway` asks the database on every call whether the run is active, and refuses arguments that name another repository or run. It knows only the usual names of such arguments, so a server must take the repository from the header `X-Tada-Repository` and not from the arguments. The GitHub App key stays in `integrations`, which asks GitHub for tokens limited to one repository and the needed permissions. The app has no `administration`, `workflows` or `secrets` permission; without `workflows`, GitHub refuses a push that changes a workflow file. On the pilot, only the container of `integrations` mounts the key, its firewall opens only the addresses of GitHub and DNS, and nothing connects to it (TASK-12.20 [Integrations on the pilot]).
+- **Test:** Call without a token, with the token of another run, and with another repository in the arguments: all refused (`make mcp-test`). A refused token is only in the log of agentgateway, because no run is known; the others are in `tool_calls`. Push a change to `.github/workflows/` with the app's token: GitHub refuses.
 
 ### Data leaving the platform
 
@@ -548,7 +550,7 @@ Everything that is undecided, with the task that settles it.
 | O6 | **Decided 2026-12-19:** the limit to one branch in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md), with a rule and a user per run; lifetime and revocation in [ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md), by ending that user. Built and tested in `internal/runcreds`, and for artifacts in `internal/artifact` | Phase 1 | TASK-10 |
 | O7 | **Decided 2026-12-19** in [ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md): the longer list of protected paths in T17, and protection of staging's `main`. Built for the local Forgejos, tested on the pilot's, and active on market-radar at GitHub since 2026-12-21. tada's app was refused there. A check every 15 minutes on the pilot mails a difference ([runbook](runbooks/protected-paths.md)) | Phase 1 | TASK-12.16 |
 | O8 | **Answered 2026-12-18** in [ADR-0014](adr/0014-market-radar-is-the-pilot-repository.md): CI of the pilot repository has no secrets. Checked again on 2026-12-20 with [env-builder](readiness/market-radar.md), still none. Check once more before the first run | First real run | TASK-12.8, TASK-12.17 |
-| O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Still to be built and tested | Choice of gateway | TASK-1.19, TASK-1.20 |
+| O9 | **Answered 2026-12-19** in [ADR-0015](adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md): agentgateway does the first two once configured. No gateway pins descriptions, so `mcp-gateway` does. Built and tested in TASK-21.17, not yet on the pilot | Choice of gateway | TASK-1.19, TASK-1.20 |
 | O10 | **Answered 2026-12-18** in [ADR-0003](adr/0003-run-agents-with-the-openhands-agent-server.md): tada adopts only the agent loop, inside its own sandbox and behind its own gateway. The contract test must still prove that settings in the repository have no effect | Phase 1 | TASK-12.7 |
 | O11 | The phase 0.5 baseline runs an agent on the real repository without tada's controls. It needs its own rules: a key with a spending limit, no secrets in CI, issues from maintainers only | Start of phase 0.5 | TASK-6, criteria 1 to 6 |
 | O12 | **Done 2026-12-19:** every minimum control names its task, and the plan has notes | End of phase 0 | TASK-1.28 |

@@ -16,6 +16,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `modelgateway` is the only way from a run to a model; see [its README](modelgateway/README.md). `runtoken` has the signed tokens with which a run identifies itself to tada's services (ADR-0019).
 
+`mcpgateway` decides about every tool call of a run, behind agentgateway; see [its README](mcpgateway/README.md).
+
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
 
 `backlog` has the rules of the shared backlog: who may change what, when an item can begin, and how a person answers a request (ADR-0038); see [its README](backlog/README.md). `make backlog-test` runs it on a real Postgres. No service uses it yet.

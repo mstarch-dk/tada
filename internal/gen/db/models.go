@@ -523,6 +523,45 @@ type StepInput struct {
 	ArtifactID pgtype.UUID
 }
 
+// What each MCP server offers now, and what a person approved. A run can use a tool only while both are the same
+type Tool struct {
+	Server     string
+	Tool       string
+	OfferedID  pgtype.UUID
+	OfferedAt  pgtype.Timestamptz
+	ApprovedID pgtype.UUID
+	ApprovedBy pgtype.UUID
+	ApprovedAt pgtype.Timestamptz
+}
+
+// Each tool call of a run and what mcp-gateway decided about it, written before the call is passed on
+type ToolCall struct {
+	ID            pgtype.UUID
+	StepID        pgtype.UUID
+	Server        string
+	Tool          string
+	DefinitionID  pgtype.UUID
+	Arguments     []byte
+	ArgumentBytes int64
+	Status        string
+	Reason        pgtype.Text
+	ResultBytes   pgtype.Int8
+	Flags         []string
+	TraceID       string
+	StartedAt     pgtype.Timestamptz
+	EndedAt       pgtype.Timestamptz
+}
+
+// Each definition that a tool of an MCP server ever had. Never changed
+type ToolDefinition struct {
+	ID         pgtype.UUID
+	Server     string
+	Tool       string
+	Sha256     string
+	Definition []byte
+	SeenAt     pgtype.Timestamptz
+}
+
 // The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada
 type WorkItem struct {
 	ID            pgtype.UUID

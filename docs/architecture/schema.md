@@ -49,6 +49,9 @@ erDiagram
   requests
   item_waits
   backlog_history
+  tool_definitions
+  tools
+  tool_calls
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -59,6 +62,7 @@ erDiagram
   people |o--o{ actors : "person_id"
   people |o--o{ item_assignees : "person_id"
   people |o--o{ requests : "answered_by"
+  people |o--o{ tools : "approved_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -93,6 +97,7 @@ erDiagram
   steps ||--o{ gate_results : "step_id"
   steps ||--o| agent_runs : "step_id"
   steps ||--o{ step_inputs : "step_id"
+  steps ||--o{ tool_calls : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
@@ -119,6 +124,8 @@ erDiagram
   milestones |o--o{ backlog_history : "milestone_id"
   requests ||--o{ item_waits : "request_id"
   requests |o--o{ backlog_history : "request_id"
+  tool_definitions ||--o{ tools : "server, server"
+  tool_definitions |o--o{ tool_calls : "definition_id"
 ```
 
 | Table | What it holds | Columns |
@@ -165,6 +172,9 @@ erDiagram
 | `requests` | A question to a person that a yes or a no answers, for one item or the repository, with the answer | **id**, repository_id → repositories, number, question, reason, item_id → work_items, widens, asked_by → actors, asked_at, answer, answered_by → people, answered_at, answer_reason, version |
 | `item_waits` | Which items wait for the yes of which request | repository_id → repositories, **item_id** → work_items, **request_id** → requests |
 | `backlog_history` | Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it | **id**, repository_id → repositories, item_id → work_items, request_id → requests, milestone_id → milestones, field, before, after, actor_id → actors, occurred_at, recorded_at, imported |
+| `tool_definitions` | Each definition that a tool of an MCP server ever had. Never changed | **id**, server, tool, sha256, definition, seen_at |
+| `tools` | What each MCP server offers now, and what a person approved. A run can use a tool only while both are the same | **server** → tool_definitions, **tool**, offered_id, offered_at, approved_id, approved_by → people, approved_at |
+| `tool_calls` | Each tool call of a run and what mcp-gateway decided about it, written before the call is passed on | **id**, step_id → steps, server, tool, definition_id → tool_definitions, arguments, argument_bytes, status, reason, result_bytes, flags, trace_id, started_at, ended_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 
