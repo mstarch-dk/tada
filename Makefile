@@ -12,7 +12,7 @@ MIGRATE_DATABASE_URL ?= postgres://tada_migrator:tada-migrator@localhost:5432/ta
 
 include tools.mk
 
-.PHONY: bugfix-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test staging-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
+.PHONY: bugfix-test kill-test dev-snapshot help check check-plan check-times e2e-full doctor dev-up dev-obs-up dev-obs-smoke dev-down dev-reset dev-seed dev-seed-check dev-protected-paths dev-logs dev-sample dev-app-up dev-auth-up github-login-test app-up-locked dev-e2e dev-e2e-locked kind-up kind-down kind-test kind-policies kind-sandbox-test kind-gvisor-test kind-snapshots kind-deps kind-deps-check kind-app kind-e2e kind-e2e-locked kind-dev kind-dev-down tools web-build web-test web-dev generate generate-check lint lint-proto helm-lint sbom scan scan-test updates supply-chain supply-chain-due secrets build test diagrams-check fixtures-check baseline-test mirror-test sandbox-test environment environment-test gates-test migrations-test gateway-test auth-test runcontrol-test audit-test recorded-data-test overview-test artifacts-test release-check agentrun-test staging-test promotion-test definitions-test protection-test protection-check github-contract-test github-product-test credentials-test pilot-test pilot-tool backlog-map codeowners vet fmt tidy adr clean \
 	migrate-up migrate-down migrate-status migrate-new
 
 help: ## List the documented targets
@@ -269,8 +269,11 @@ staging-test: $(GOOSE) ## Test that staging and product stay in step, on throwaw
 credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on a throwaway Forgejo
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
 
-bugfix-test: $(GOOSE) ## Lead runs to staging with fake agents in sandboxes, and kill the worker at each step, on a throwaway stack; RUN=TestKill for one test
-	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" ./cmd/orchestrator-worker'
+bugfix-test: $(GOOSE) ## Lead runs to staging with fake agents in sandboxes, on a throwaway stack; RUN=TestStart for one test; without kill-test
+	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" -skip "^TestKill$$" ./cmd/orchestrator-worker'
+
+kill-test: $(GOOSE) ## By hand, after a change of how a run recovers: kill the worker during and after each step; RUN=TestKill/Commit for one step
+	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(or $(RUN),^TestKill$$)" ./cmd/orchestrator-worker'
 
 promotion-test: $(GOOSE) ## Test the way from staging to the product, on throwaway Forgejos; RUN=TestStops for one test
 	STACK_SERVICES=minio dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags promotion,devauth -count=1 -v -timeout 20m -run "$(RUN)" ./internal/promotion'
