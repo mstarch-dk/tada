@@ -154,8 +154,9 @@ var checks = []check{
 		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
 	},
 	{
-		// The prototype of TASK-30.1. It goes when TASK-30.2 has built the real one.
-		name: "side-by-side-test", run: []string{"side-by-side-test"}, image: "forgejo/forgejo:",
+		// The prototype of TASK-30.1. It goes when TASK-30.2 has built the real
+		// one. Not for a new image of Forgejo: nothing in use depends on it.
+		name: "side-by-side-test", run: []string{"side-by-side-test"},
 		paths: []string{"dev/sidebyside/"},
 	},
 	{

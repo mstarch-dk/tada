@@ -87,7 +87,7 @@ Five merges in one sitting, on the stand-in for GitHub. The waits are **simulate
 
 **What it costs:**
 
-- **One more round of gates for each change after the first,** about 20 minutes in a sandbox. Five changes need about 40 minutes more at night with two at a time, ten about 100.
+- **One more round of gates for each change after the first,** about 20 minutes in a sandbox. Five changes need about 40 minutes more at night with two at a time, ten about 100. The gates also need a record of each foreseen `main`, about 8 minutes, unless the tests of the step before can serve.
 - **The order counts.** If a person closes a change or takes another one first, the results after it are lost: 34 minutes of wait in the test. A commit on `main` loses all of them.
 - **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
 - **Not shown:** the real GitHub, real gates and real CI. The time of CI on market-radar has to be measured. With 4 minutes nobody waits, with 15 it is 44.

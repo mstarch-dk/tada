@@ -76,5 +76,6 @@ Without the rule on up-to-date branches, `main` was in 3 or 4 states that nobody
 
 - **GitHub itself was not used.** Its own merge queue was not tried: tada's gates would have to run for its temporary branches, and the stand-in has none.
 - Commits of tada on GitHub have to be signed, also the one that updates a branch. `SetBranch` in `internal/promotion` forces, so it must not be used for that: it would remove a commit of a person.
+- **The real gates compare with a record of `main`,** which takes about 8 minutes for each new state on market-radar (ADR-0023). A foreseen state needs one too, unless the tests of the step before can serve as it. The numbers above leave this out.
 - The row is in the order in which the changes were made. Nothing chooses a better one.
 - Forgejo knows only some time after a push whether a branch is behind. The test waits for that.

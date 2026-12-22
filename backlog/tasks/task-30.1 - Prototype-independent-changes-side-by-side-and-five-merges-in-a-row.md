@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-22T21:59:02Z'
+updated_date: '2026-12-22T21:59:37Z'
 field_updated_at:
   status: '2026-12-22T21:43:47.152Z'
   assignee: '2026-12-22T21:43:47.152Z'
-  content: '2026-12-22T21:59:02.141Z'
+  content: '2026-12-22T21:59:37.010Z'
 labels:
   - git-layer
   - promotion
@@ -85,4 +85,6 @@ TASK-30.2 (the largest part):
 TASK-30.3: the pull request says its place in the row, and why a change was left out (files in conflict, or the gate that failed together with which change). Drafts stay out of the row. A repair of a conflict by the agent, once.
 TASK-30.4: manual keeps the approval in tada; it belongs to the tree of the change alone, so an update by tada must not end it.
 Before 30.2: measure how long CI on market-radar takes. With 4 min nobody waits, with 15 min it is 44 min. If it hurts, CI in advance on the foreseen trees saves it, for the price that GitHub trusts a check of tada.
+
+Also for TASK-30.2: the gates compare with a record of main (baselines by environment and tree, internal/gates/store.go), about 8 minutes for each new state. A foreseen main needs one too, unless the tests of the step before serve as it.
 <!-- SECTION:NOTES:END -->
