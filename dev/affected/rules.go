@@ -77,7 +77,7 @@ var checks = []check{
 		name: "backlog-test", run: []string{"backlog-test"},
 		paths: []string{
 			"internal/backlog/", "internal/backlogimport/", "cmd/tada/item*.go", "cmd/tada/agent-instructions.md",
-			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/migrations/*_backlog.sql",
+			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
 		},
 	},
 	{
@@ -178,8 +178,8 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/run_controls.sql",
-			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/promotion/", "internal/backlog/pull.go", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql",
+			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{

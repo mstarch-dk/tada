@@ -93,4 +93,4 @@ tada item edit MR-12 --check-ac 1,2 --final-summary "The discount counts once. T
 tada item archive MR-15 "The export goes away in January."
 ```
 
-If the work is merged with a pull request, wait for the merge before you make the item done, unless the person says otherwise. An item that will not be done is archived with a reason. Do not delete it.
+If the work goes through a pull request, write `Completes: MR-12` on a line of its own in its description: the merge then makes the item done, so leave out `--state done`. `Item: MR-12` only names the item. An item that will not be done is archived with a reason. Do not delete it.

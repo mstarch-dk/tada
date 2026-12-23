@@ -225,6 +225,26 @@ type ItemNumber struct {
 	Number       string
 }
 
+// The items that merged pull requests of people name or complete, and what tada did about it; no text of them
+type ItemPull struct {
+	RepositoryID      pgtype.UUID
+	PullRequestNumber int32
+	ItemNumber        string
+	Completes         bool
+	Author            pgtype.Text
+	MergedAt          pgtype.Timestamptz
+	Result            string
+	RecordedAt        pgtype.Timestamptz
+}
+
+// Up to which time integrations has read the pull requests of a product for lines about items
+type ItemPullWatch struct {
+	RepositoryID pgtype.UUID
+	Since        pgtype.Timestamptz
+	PullsUntil   pgtype.Timestamptz
+	WatchedAt    pgtype.Timestamptz
+}
+
 // Questions about an item, with their answers. A yes or no that something waits for is in requests
 type ItemQuestion struct {
 	ItemID     pgtype.UUID
@@ -359,6 +379,7 @@ type Promotion struct {
 	CreatedAt         pgtype.Timestamptz
 	MergedAt          pgtype.Timestamptz
 	RepositoryID      pgtype.UUID
+	Branch            pgtype.Text
 }
 
 // Where the redacted prompts, answers and agent events are, for replay and transcripts

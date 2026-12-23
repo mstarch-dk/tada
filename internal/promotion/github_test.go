@@ -142,16 +142,25 @@ func TestPullRequestText(t *testing.T) {
 	run := uuid.New()
 	c := Change{
 		GetChangeRow: db.GetChangeRow{
-			ID: pgUUID(run), Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
+			ID: pgUUID(run), ItemNumber: "MR-12", Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
 		},
 		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}, {Gate: "existing_tests", Outcome: "quarantined"}},
 	}
 	title, body := pullRequest(c)
 	require.True(t, strings.HasPrefix(title, "tada: Totals are wrong xxx"), title)
-	require.Len(t, []rune(title), 206)
+	require.Len(t, []rune(title), 214)
+	require.True(t, strings.HasSuffix(title, "… (MR-12)"), title)
+	require.Contains(t, body, "| Item | MR-12 |")
+	require.Empty(t, itemLines(body), "the merge finishes the item of tada, and not a line")
 	require.Contains(t, body, run.String())
 	require.Contains(t, body, "`abc`")
 	require.Contains(t, body, "| Passed in staging | `tests` |")
 	require.Contains(t, body, "unstable failed | `existing_tests` |")
-	require.Equal(t, "tada/"+run.String(), Branch(run))
+	branch := Branch(run, "MR-12.3")
+	require.Equal(t, "tada/MR-12.3-"+run.String(), branch)
+	require.NoError(t, gitclone.CheckBranch(branch))
+	for _, message := range []string{commitMessage(run, "MR-12.3"), "Change of tada run " + run.String()} {
+		require.Equal(t, run.String(), tadaCommit.FindStringSubmatch(message)[1], "also the messages from before the number")
+	}
+	require.Nil(t, tadaCommit.FindStringSubmatch(commitMessage(run, "MR-12")+"\n\nmore"))
 }

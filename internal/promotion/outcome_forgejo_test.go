@@ -39,6 +39,16 @@ func (w *world) sudo(t *testing.T, user, method, path string, body, answer any) 
 	}
 }
 
+// user is a new person at the product, who may write.
+func (w *world) user(t *testing.T, name string) string {
+	t.Helper()
+	name += "-" + w.name
+	w.person.must(t, "POST", "/admin/users", object{"username": name, "email": name + "@example.invalid",
+		"password": uuid.NewString(), "must_change_password": false}, nil)
+	w.person.must(t, "PUT", w.path+"/collaborators/"+name, object{"permission": "write"}, nil)
+	return name
+}
+
 // mergeAs merges a pull request in one of the ways of GitHub: merge, squash or
 // rebase. The stand-in dismisses approvals when new commits arrive, and it
 // reads a push in the background: an approval given just after a push can be
@@ -179,10 +189,10 @@ func TestOutcomes(t *testing.T) {
 
 	// A rebase of two commits: a person added one to tada's pull request.
 	c, pullC := w.promoted(t, files{"c.txt": "c\n"})
-	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+Branch(c.run))
+	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 	w.write(t, "a person's commit on tada's pull request", files{"notes.txt": "more\n"})
-	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+Branch(c.run))
+	git(t, w.dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+w.branch(t, c))
 	// The stand-in reads the push in the background. Until its list of the pull
 	// request's commits has both, tada would take the rebase for a squash.
 	require.Eventually(t, func() bool {
@@ -215,14 +225,7 @@ func TestOutcomes(t *testing.T) {
 	// more pull requests of tada from here on, which the admin could not approve.
 	w.keeper.GitHub.Tokens = Fixed(w.person.token)
 
-	user := func(name, permission string) string {
-		name += "-" + w.name
-		w.person.must(t, "POST", "/admin/users", object{"username": name, "email": name + "@example.invalid",
-			"password": uuid.NewString(), "must_change_password": false}, nil)
-		w.person.must(t, "PUT", w.path+"/collaborators/"+name, object{"permission": permission}, nil)
-		return name
-	}
-	writer, outsider := user("writer", "write"), user("outsider", "write")
+	writer, outsider := w.user(t, "writer"), w.user(t, "outsider")
 
 	// git revert of the merge commit, by a person.
 	mergeOfA := w.mergeCommits(t, a)[1]

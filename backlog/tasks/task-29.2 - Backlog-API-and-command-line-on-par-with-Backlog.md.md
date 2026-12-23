@@ -1,15 +1,15 @@
 ---
 id: TASK-29.2
 title: 'Backlog: API and command line on par with Backlog.md'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:38Z'
-updated_date: '2026-12-23T07:05:49Z'
+updated_date: '2026-12-23T08:06:29Z'
 field_updated_at:
-  status: '2026-12-23T07:05:49.847Z'
+  status: '2026-12-23T08:06:29.978Z'
   assignee: '2026-12-23T07:05:49.847Z'
-  content: '2026-12-23T07:05:49.847Z'
+  content: '2026-12-23T08:06:29.978Z'
 labels:
   - backlog
   - cli
@@ -19,6 +19,37 @@ references:
   - >-
     docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
   - docs/user-stories.md
+modified_files:
+  - Makefile
+  - cmd/api/main.go
+  - cmd/tada/agent-instructions.md
+  - cmd/tada/item.go
+  - cmd/tada/item_database_test.go
+  - cmd/tada/item_output.go
+  - cmd/tada/item_test.go
+  - cmd/tada/main.go
+  - cmd/tada/run.go
+  - db/queries/backlog.sql
+  - dev/affected/rules.go
+  - dev/kind/forward.sh
+  - docs/architecture/pipeline.md
+  - docs/architecture/services.md
+  - docs/dev-setup.md
+  - docs/user-stories.md
+  - internal/README.md
+  - internal/auth/check.go
+  - internal/backlog/README.md
+  - internal/backlog/api.go
+  - internal/backlog/api_test.go
+  - internal/backlog/backlog.go
+  - internal/backlog/database_test.go
+  - internal/backlog/edit.go
+  - internal/backlog/read.go
+  - internal/gen/db/backlog.sql.go
+  - internal/gen/proto/tada/v1/backlog.pb.go
+  - internal/gen/proto/tada/v1/tadav1connect/backlog.connect.go
+  - proto/tada/v1/backlog.proto
+  - web/src/gen/tada/v1/backlog_pb.ts
 parent_task_id: TASK-29
 priority: high
 type: feature
@@ -29,6 +60,10 @@ workflow_history:
   - at: '2026-12-23T07:05:49Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-23T08:06:29Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -39,12 +74,12 @@ People and assistants work with the backlog all day, so it has to be as quick as
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The command line creates, views, edits, links, searches, filters, takes, asks, answers, comments, archives and restores items
-- [ ] #2 It shows what is ready, what is blocked and by what, and the steps by dependency
-- [ ] #3 Every command that reads has JSON output with a version
-- [ ] #4 A command prints instructions for assistants: how to find, create, do and finish work
-- [ ] #5 The roles of ADR-0019 hold as in the table of ADR-0038, shown in a test for each row
-- [ ] #6 tada item, start and run work as before
+- [x] #1 The command line creates, views, edits, links, searches, filters, takes, asks, answers, comments, archives and restores items
+- [x] #2 It shows what is ready, what is blocked and by what, and the steps by dependency
+- [x] #3 Every command that reads has JSON output with a version
+- [x] #4 A command prints instructions for assistants: how to find, create, do and finish work
+- [x] #5 The roles of ADR-0019 hold as in the table of ADR-0038, shown in a test for each row
+- [x] #6 tada item, start and run work as before
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -57,3 +92,38 @@ People and assistants work with the backlog all day, so it has to be as quick as
 5. Tests: the table of rights of ADR-0038 row by row through the API, and every command against a real Postgres and handler, in make backlog-test. The commands in the instructions are checked against the real flags.
 6. Docs: README of the package, dev-setup, services and pipeline diagrams, user stories.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Details that were left open, and what was chosen:
+
+- The repository comes from --repo, TADA_REPOSITORY or the remote origin, and can have its name on staging or on GitHub.
+- "Every command that reads" means those of the backlog. tada status, show and review have no JSON.
+- A command reads the version right before it writes. --version names an older one, for replacing a long text.
+- An edit of several items changes all or none, at most 100.
+- A filter with a value that does not exist is refused, because an empty list would look like an answer.
+- AnswerRequest and WithdrawAnswer exist in the API for the pages, and the command line has no command for them (ADR-0038: people answer on the pages). Until a page exists, a person can let an item stop waiting.
+- There is no RPC for a release: 29.6 [Release and start by itself]. The actor comes from one field of backlog.API, where 29.4 [MCP for assistants] adds the assistant.
+- Agents are refused in the rows Read and Add notes of the table until 29.7 [Agents read the backlog] and 29.8 [Closing notes].
+
+Found on the way: kind-e2e failed twice in TestFlow. A connection that Temporal refuses can end kubectl port-forward, and TestTemporalNeedsACertificate makes such connections. dev/kind/forward.sh now opens the forward again on the same port.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+People and their assistants can use the shared backlog on the command line, through BacklogService in api. The rules stay in internal/backlog; no migration was needed.
+
+Evidence for the criteria:
+1. TestEveryCommand in cmd/tada/item_database_test.go, with the handlers of api, real sessions and Postgres
+2. The same test (list --ready, --blocked, flow), and TestReadyAndFlow
+3. The same test reads every such command with --json; TestJSON
+4. tada agent-instructions; TestInstructionsWork runs every command that it shows
+5. TestTableOfRights in internal/backlog/api_test.go
+6. TestOldCommands, and TestFlow in dev-e2e and kind-e2e with tada run
+
+The results of make check are in the pull request.
+
+To know: an assistant uses the session of its person until 29.4 [MCP for assistants], so only the instructions keep it from starting a run or approving. Requests can be raised but not answered until a page exists.
+<!-- SECTION:FINAL_SUMMARY:END -->

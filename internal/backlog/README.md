@@ -19,6 +19,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Release`, `EndRelease` | Let tada do an item |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
+| `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
 | `CreateMilestone`, `EditMilestone`, `Milestones`, `Settings`, `ChangeSettings`, `Delete` | The rest |
 
 - **An actor comes from what the caller has proven,** such as a session or the token of a run, and never from the content of a request.
@@ -60,6 +61,7 @@ ADR-0038 left these open:
 - **A request widens rights unless a person or tada says otherwise,** so an assistant or an agent cannot lower who must answer. A yes for one item covers no other. The same question finds the request that exists, also after a no.
 - **Only a person lets an item stop waiting for a request.** Otherwise an assistant could go around a no.
 - **Criteria keep their numbers** when another one is removed, because notes and commits name them.
+- **A merged pull request that completes an item** makes it done with open criteria too, because whoever merged it has decided. A declined item only gets the link. One that tada works on waits until tada does not. Each line counts once, also when a person opens the item again.
 - **Only the mode `manual` can be released** until a repository can have the permission of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md).
 
 ## For the tasks that build on it
