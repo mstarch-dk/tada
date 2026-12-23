@@ -11,7 +11,7 @@ What the words mean in tada. A word can mean something else in another product.
 | **Epic** | An item that holds other items, for a larger goal |
 | **Draft** | An item that nobody has agreed to yet, for example a proposal of an agent. It starts nothing |
 | **Blocker** | An item that has to be done before another one can begin |
-| **Plan** | An epic with drafts that an agent made from a specification. A person approves it, which releases nothing ([how](dev-setup.md#plan-a-specification)) |
+| **Plan** | An epic with drafts that an agent made from a specification. A person approves it, which releases nothing ([how](guide/backlog.md#let-an-agent-plan)) |
 | **Release** | A person allows tada to do an item. An assistant cannot |
 | **Request** | A question that a person answers with yes or no before tada may go on |
 | **Assistant** | An AI tool that works for a person, such as Claude Code, with a token of its own ([how](assistants.md)). It is not an agent of tada |
