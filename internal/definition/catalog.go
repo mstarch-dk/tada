@@ -43,6 +43,9 @@ var Known = Catalog{
 		// It writes only into tada's own backlog, which no outsider reads. The
 		// answer is the text of a person of tada.
 		"backlog/ask": {PrivateData: true},
+		// The same, and the answer is a text of tada.
+		"backlog/note":    {PrivateData: true},
+		"backlog/propose": {PrivateData: true},
 	},
 }
 

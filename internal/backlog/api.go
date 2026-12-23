@@ -417,6 +417,12 @@ func detailsMessage(d Details) *tadav1.BacklogItemDetails {
 			return &tadav1.ItemComment{Number: c.Number, Text: c.Text, Author: c.Author, CreatedAt: at(c.At)}
 		}),
 		References: d.References, Documentation: d.Documentation, Decisions: d.Decisions, ChangedFiles: d.ChangedFiles, SourceUrl: d.Source, Work: workMessage(d.Work),
+		ClosingNotes: each(d.ClosingNotes, func(n ApprovedNote) *tadav1.ApprovedNote {
+			return &tadav1.ApprovedNote{RunId: n.Run.String(), Done: n.Done, Decided: n.Decided, NotChecked: n.NotChecked, ApprovedBy: n.ApprovedBy, ApprovedAt: at(n.ApprovedAt)}
+		}),
+		Similar: each(d.Similar, func(s Similar) *tadav1.SimilarItem {
+			return &tadav1.SimilarItem{Number: s.Number, Title: s.Title, State: s.State}
+		}),
 	}
 }
 

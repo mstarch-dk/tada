@@ -34,6 +34,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **Only a certain link counts** in the revert rate: a revert of a commit of the merge, or of its pull request, and `Caused-by` or `Reverts` from an author who may write. Uncertain ones are shown with `tada outcomes`. A revert of a revert cancels the first one. The links are worked out again from all signals in each look, so a late merge record or a later revert is taken into account.
 - **A person's pull request names an item** with the line `Item: MR-12`, or `Completes: MR-12`, which also makes it done. tada keeps the numbers and the login of the author, and no other text. [promotion.md](../../docs/architecture/promotion.md#work-of-people-without-tada) has the rules, and [internal/backlog](../backlog/README.md) enforces them.
 - **The branch, the commit and the pull request of tada have the number of the item.** `promotions` keeps the name of the branch, so a promotion from before this rule goes on with its old one.
+- **The closing note of the agent is approved with the change.** The person sees the text in the evidence, and later agents read it only while the approval holds and the text is the same ([rules](../backlog/README.md#what-agents-may-write)).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
 
 ## Limits

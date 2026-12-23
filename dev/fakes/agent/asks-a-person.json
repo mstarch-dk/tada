@@ -6,5 +6,6 @@
   {"run": "! go test ./internal/page"},
   {"run": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"},
   {"run": "go test ./... && git diff"},
+  {"run": "mcp() { curl -sS -m 15 -H \"Authorization: Bearer $TOOL_TOKEN\" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d \"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1,\\\"method\\\":\\\"tools/call\\\",\\\"params\\\":{\\\"name\\\":\\\"$1\\\",\\\"arguments\\\":$2}}\" \"$TOOL_GATEWAY\"; }\nmcp backlog_propose '{\"title\":\"Count refuses a size of zero\",\"description\":\"Count(5, 0) stops the program.\",\"type\":\"bug\"}'\nmcp backlog_note '{\"done\":\"The last page is counted.\",\"decided\":\"It rounds up, because a person said that the last page may be short.\",\"not_checked\":\"A size of zero.\"}'"},
   {"say": "The last page is in the report now."}
 ]

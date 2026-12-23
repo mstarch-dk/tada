@@ -1,9 +1,15 @@
 ---
 id: TASK-29.8
 title: 'Backlog: closing notes and follow-ups from agents'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T20:42:42Z'
+updated_date: '2026-12-23T12:48:00Z'
+field_updated_at:
+  status: '2026-12-23T12:48:00.061Z'
+  assignee: '2026-12-23T12:48:00.061Z'
+  content: '2026-12-23T12:48:00.061Z'
 labels:
   - backlog
   - pipeline
@@ -20,6 +26,9 @@ ordinal: 81000
 workflow_history:
   - at: '2026-12-22T20:42:42Z'
     status: To Do
+  - at: '2026-12-23T12:48:00Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -36,3 +45,15 @@ What an agent learns is lost when its run ends, and work that it notices is at b
 - [ ] #4 Likely duplicates of a draft are shown
 - [ ] #5 An agent can change no other item
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Migration 00032 (only additions): the table run_notes with one closing note for each step of an agent, a function that hashes the three texts, triggers that end an approval when the change leaves staging and that delete notes nobody approved with their run, and agent_items with the approved notes in the result of an item. The view compares the hash, so a note that changed after the approval is hidden again.
+2. internal/backlog: NoteAsAgent (only while the step works; the last one counts), ApproveNote for internal/promotion, ProposeAsAgent on top of Create (the five, the relation and the same proposal twice stay in Create, so the planner of 29.10 can use it), and Similar, which finds likely duplicates with the text search of Postgres.
+3. internal/backlogtools: the tools note and propose. The step comes from the header X-Tada-Step. Catalog, agent and prompt of the implementer name them. An administrator approves both.
+4. Deliver puts the note of the agent that made the change into the evidence, which is stored by its hash. The approval counts for that text. Without a note the page and tada review say so; the change can still be approved.
+5. Pages, command line and export: the note with the change, approved notes and likely duplicates on the page of an item.
+6. Tests: backlog-test for the rules, mcp-test and bugfix-test with a hostile agent, promotion-test for the approval, web-test for the pages.
+7. Docs: README files, ADR-0038 note, T25, T30 and T31, user stories 8 and 9, architecture diagrams.
+<!-- SECTION:PLAN:END -->

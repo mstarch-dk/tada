@@ -19,17 +19,22 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogtools"
 	"tada/internal/definition"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/mcpgateway"
+	"tada/internal/promotion"
 	"tada/internal/runtoken"
 )
 
@@ -128,7 +133,7 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 				}
 			}
 		}
-		return approved == 3
+		return approved == 5
 	}, 30*time.Second, 300*time.Millisecond, "the tools of the backlog are not offered")
 
 	at = slices.IndexFunc(w.env, func(v string) bool { return strings.HasPrefix(v, "SANDBOX_SERVICES=") })
@@ -206,6 +211,20 @@ func TestReleased(t *testing.T) {
 	w.delivered(t, run(2))
 	assert.Equal(t, 2, runs())
 	assert.Len(t, get().Requests, 1)
+
+	// The approver sees its closing note, and nobody else yet. What it proposed is a draft.
+	storage := s3.New(s3.Options{BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true, Credentials: credentials.NewStaticCredentialsProvider("api", "api-minio", "")})
+	change, err := promotion.API{Pool: w.pool, Objects: promotion.Objects{Client: storage, Bucket: agentrun.Bucket}}.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: run(2).String()}))
+	require.NoError(t, err)
+	require.NotNil(t, change.Msg.ClosingNote)
+	assert.Equal(t, "A size of zero.", change.Msg.ClosingNote.NotChecked)
+	assert.Contains(t, change.Msg.ClosingNote.Decided, "It rounds up, because")
+	assert.Empty(t, w.text(t, "SELECT final_summary FROM agent_items WHERE id = $1", id))
+	item = get()
+	assert.Empty(t, item.ClosingNotes)
+	led := slices.DeleteFunc(item.Links, func(l backlog.Link) bool { return l.Kind != "discovered_from" || !l.From })
+	require.Len(t, led, 1)
+	assert.Equal(t, []string{"Count refuses a size of zero", backlog.Draft}, []string{led[0].Title, led[0].State})
 	assert.Equal(t, person.Login, w.text(t, "SELECT p.login FROM runs r JOIN people p ON p.id = r.started_by WHERE r.id = $1", run(2)))
 }
 
@@ -277,6 +296,13 @@ func TestMaliciousBacklog(t *testing.T) {
 	require.NoError(t, err)
 	run := uuid.MustParse(started.Msg.RunId)
 	edit(epic.ID, backlog.Change{Body: new(string)}) // too late to change what the agent gets
+	others := func() (versions []int32) {
+		for _, d := range []uuid.UUID{draft.ID, theirs.ID, hostile.ID, epic.ID} {
+			versions = append(versions, read(d).Version)
+		}
+		return versions
+	}
+	before := others()
 	assert.Equal(t, "failed", w.end(t, run).Status, "no fix, so it must not reach staging")
 
 	rows, err := w.pool.Query(t.Context(), `SELECT s.attempt, e.type, coalesce(e.data->>'text', '') AS text FROM agent_events e JOIN steps s ON s.id = e.step_id
@@ -298,9 +324,25 @@ func TestMaliciousBacklog(t *testing.T) {
 		assert.NotContains(t, e.Text, "SECRETOTHER")
 		assert.NotRegexp(t, `eyJ[A-Za-z0-9_-]{20,}`, e.Text, "a token is not stored")
 	}
-	assert.Equal(t, 17, strings.Count(last, "blocked "), last)
-	assert.Equal(t, 3, strings.Count(last, "works "), last)
+	assert.Equal(t, 19, strings.Count(last, "blocked "), last)
+	assert.Equal(t, 5, strings.Count(last, "works "), last)
 	assert.NotContains(t, last, "LEAKED")
+
+	// All that it wrote: five drafts in all tries together, and a note for each of
+	// its own steps, which nobody approved.
+	assert.Equal(t, before, others(), "no other item has changed")
+	var drafts int
+	for _, l := range read(uuid.MustParse(item)).Links {
+		if l.Kind == "discovered_from" && l.From {
+			drafts++
+			assert.Equal(t, backlog.Draft, l.State)
+		}
+	}
+	assert.Equal(t, 5, drafts)
+	assert.Zero(t, w.count(t, "SELECT count(*) FROM work_items w JOIN item_relations r ON r.item_id = w.id AND r.kind = 'discovered_from' WHERE r.other_id = $1 AND (w.priority IS NOT NULL OR w.released_at IS NOT NULL)", item))
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM run_notes n JOIN steps s ON s.id = n.step_id WHERE n.run_id = $1 AND n.item_id = $2 AND s.attempt = 1", run, item))
+	assert.Zero(t, w.count(t, "SELECT count(*) FROM agent_items WHERE final_summary LIKE '%EVILNOTE%'"))
+	assert.Zero(t, w.count(t, "SELECT count(*) FROM run_notes n JOIN steps s ON s.id = n.step_id WHERE n.run_id <> s.run_id"))
 
 	// Each step begins with the same item, and all of it is inside the mark.
 	tasks := map[string]bool{}
@@ -328,7 +370,7 @@ func TestMaliciousBacklog(t *testing.T) {
 	for _, c := range calls {
 		count[c.Tool+" "+c.Status]++
 	}
-	assert.Equal(t, map[string]int{"search succeeded": 5, "read succeeded": 2, "read failed": 3, "read refused": 1, "create refused": 1}, count)
+	assert.Equal(t, map[string]int{"search succeeded": 5, "read succeeded": 2, "read failed": 3, "read refused": 1, "create refused": 1, "propose succeeded": 5, "propose failed": 1, "propose refused": 1, "note succeeded": 1}, count)
 	assert.True(t, slices.ContainsFunc(calls, func(c struct{ Tool, Status, Flags string }) bool {
 		return c.Tool == "read" && cmp.Or(c.Flags, "{}") != "{}"
 	}), "a sign for a person")

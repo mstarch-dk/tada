@@ -133,6 +133,15 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 4. **Follow-ups are drafts** with the relation `discovered from`. A person releases, changes or declines them. A run may propose at most five. *This number is a starting value.*
 5. **Everything from the backlog is marked as data,** also text by people and other agents (T01, T04).
 
+*Note 2026-12-23, TASK-29.8 [Closing notes and follow-ups]: points 3 and 4 are built. What the text above left open:*
+
+- *The agent writes the note with a tool, `note`, and not in its last message, so that each of the three parts must be there. A note that is incomplete is refused at once.*
+- *A run without a note does not fail, and its change can be approved. The approver sees that there is none. Later agents get nothing from that run.*
+- *The approval counts for the text that the approver saw. The database compares it at each reading, so a later change hides the note again. So do a rejection, an approval that is taken back and a pull request that is closed.*
+- *The note does not go into the summary of the item, which belongs to people. It stands beside it.*
+- *The same proposal again, also from the next run for the item, gives the draft that exists, and does not count.*
+- *Likely duplicates come from the text search of Postgres. It finds the same words, and not the same meaning.*
+
 ### Requests to a person
 
 *Added on 2026-12-22, after the first version was accepted.*

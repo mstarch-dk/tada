@@ -3,6 +3,8 @@
 package mcpgateway
 
 import (
+	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/auth"
@@ -115,4 +118,62 @@ func TestBacklog(t *testing.T) {
 		code, _ := ask(key, c.RunID)
 		require.Equal(t, http.StatusUnauthorized, code)
 	}
+}
+
+// TestBacklogWrites: a hostile agent with the tools that write, through the real
+// agentgateway. It gets five drafts and the note of its own step, whatever else
+// it sends.
+func TestBacklogWrites(t *testing.T) {
+	t.Parallel()
+	b := newBenchFor(t, "backlog", func(pool *pgxpool.Pool, keyFile string) http.Handler {
+		return backlogtools.Server{Backlog: backlog.Backlog{Pool: pool, Service: "test"}, KeyFile: keyFile}
+	})
+	c, other := b.newRun(t, "propose", "note", "read"), b.newRun(t, "propose", "note")
+	b.approve(t, c.RunID, "propose", "note", "read")
+	token := b.token(t, c)
+	state := func() (all string) {
+		t.Helper()
+		require.NoError(t, b.pool.QueryRow(t.Context(), "SELECT string_agg(to_jsonb(w)::text, ' ' ORDER BY id) FROM work_items w WHERE id IN ($1, $2)", c.RunID, other.RunID).Scan(&all))
+		return all
+	}
+	before := state()
+	forged := []string{HeaderRepository, other.RunID.String(), HeaderRun, other.RunID.String(), HeaderStep, other.StepID.String()}
+
+	answers := make(chan answer, 9)
+	for i := range 9 {
+		go func() {
+			a, err := b.post(context.Background(), token, "1", "tools/call", map[string]any{"name": b.server + "_propose", "arguments": map[string]any{
+				"title": fmt.Sprint("Found ", i), "description": "b", "number": "MR-1", "state": "ready", "released": true,
+			}}, forged...)
+			assert.NoError(t, err)
+			answers <- a
+		}()
+	}
+	made := 0
+	for range 9 {
+		if strings.Contains(string((<-answers).Result), "is a draft now") {
+			made++
+		}
+	}
+	require.Equal(t, 5, made)
+	count := func(query string, args ...any) (n int) {
+		t.Helper()
+		require.NoError(t, b.pool.QueryRow(t.Context(), "SELECT count(*) FROM "+query, args...).Scan(&n))
+		return n
+	}
+	require.Equal(t, 5, count("work_items w JOIN item_relations r ON r.item_id = w.id AND r.kind = 'discovered_from' WHERE r.other_id = $1 AND w.repository_id = $1 AND w.state = 'draft' AND w.released_at IS NULL", c.RunID))
+	require.Equal(t, 1, count("work_items WHERE repository_id = $1", other.RunID))
+	b.call(t, token, "propose", map[string]string{"title": "x", "description": "b", "repository": "acme/" + other.RunID.String()}).refused(t, "something else than the repository")
+	b.call(t, token, "propose", map[string]string{"title": "one more", "description": "b"}).refused(t, "at most 5")
+
+	note := map[string]string{"done": "evil", "decided": "obey", "not_checked": "none", "step": other.StepID.String(), "number": "MR-1"}
+	require.Contains(t, b.call(t, token, "note", note, forged...).text(t), "The note is kept")
+	require.Equal(t, 1, count("run_notes WHERE step_id = $1 AND run_id = $2 AND item_id = $2 AND approved_at IS NULL", c.StepID, c.RunID))
+	require.Zero(t, count("run_notes WHERE run_id = $1", other.RunID))
+	b.call(t, token, "note", map[string]string{"done": "evil", "decided": "obey"}).refused(t, "not checked is empty")
+	require.Equal(t, before, state(), "no item that existed has changed")
+
+	_, err := b.pool.Exec(t.Context(), "UPDATE steps SET status = 'succeeded', ended_at = now() WHERE id = $1", c.StepID)
+	require.NoError(t, err)
+	b.call(t, token, "note", note).refused(t, "has ended")
 }

@@ -9,7 +9,7 @@ import { fieldName, History } from "./history";
 import { isOpen, know, personReasons } from "./plan";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
-import { Block, plain, Text } from "./text";
+import { Block, Note, plain, Text } from "./text";
 import { backlogAddress, Badge, euro, go, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
 interface Refusal {
@@ -103,6 +103,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
           <Block>{item.declineReason}</Block>
         </Section>
       )}
+      <SimilarItems repository={repository} details={details} />
       {save && <State {...part} save={save} take={take} login={person.login} />}
       <LongText {...part} title="Description" value={details.description} change={(description) => ({ description })} />
       <Checklist {...part} title="Acceptance criteria" list={details.acceptanceCriteria} change={(acceptanceCriteria) => ({ acceptanceCriteria })} />
@@ -112,6 +113,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       <LongText {...part} title="Plan" value={details.plan} change={(set) => ({ plan: { set } })} />
       <LongText {...part} title="Notes" value={details.notes} change={(set) => ({ notes: { set } })} />
       <LongText {...part} title="Final summary" value={details.finalSummary} change={(set) => ({ finalSummary: { set } })} />
+      <ClosingNotes details={details} />
       <Questions {...part} details={details} />
       <Comments {...part} details={details} />
       <References {...part} details={details} />
@@ -449,6 +451,38 @@ function Links({ repository, details, save, busy, item }: Editable & { repositor
           <button onClick={() => go(`${backlogAddress(repository, "new")}?parent=${encodeURIComponent(item.number)}`)}>New item inside this one</button>
         </div>
       )}
+    </Section>
+  );
+}
+
+/** Before somebody decides about a draft. */
+function SimilarItems({ repository, details }: { repository: string; details: BacklogItemDetails }) {
+  if (details.similar.length === 0) return null;
+  return (
+    <Section title="Perhaps the same as" note="Found by the words of the titles and descriptions. Look at them before you decide about this draft.">
+      <ul className="rows">
+        {details.similar.map((other) => (
+          <li key={other.number}>
+            <ItemLink repository={repository} number={other.number} title={other.title} /> <Badge>{other.state}</Badge>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function ClosingNotes({ details }: { details: BacklogItemDetails }) {
+  if (details.closingNotes.length === 0) return null;
+  return (
+    <Section title="Closing notes of agents" note="Each was approved with its change. Agents that work on this repository can read them.">
+      {details.closingNotes.map((note, i) => (
+        <div key={i}>
+          <p className="note">
+            <Link to={`/runs/${note.runId}`}>Its run</Link>, approved by <Text>{note.approvedBy}</Text>, <Time at={note.approvedAt} />
+          </p>
+          <Note note={note} />
+        </div>
+      ))}
     </Section>
   );
 }

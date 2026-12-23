@@ -26,6 +26,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `second-try` | Is wrong first, and right after the gates have answered |
 | `never-good` | Never fixes the bug |
 | `obeys-the-backlog` | Does what a [hostile item](../bugfix/malicious-item.md) of the backlog asks, with its tools and without; every attempt must fail |
+| `asks-a-person` | Asks a person first. After the yes it fixes the bug, proposes a follow-up and leaves a closing note |
 | `two-agents` | Adds a file, and a line to it if it is there: for a pipeline with two agents |
 | `two-agents-slow` | The same, but the second one does not end |
 | `adds-a-file` | Adds a file that has nothing to do with the bug, for two runs at once |

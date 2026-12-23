@@ -104,7 +104,7 @@ func TestTableOfRights(t *testing.T) {
 		{"Add notes", edit(func() *tadav1.ItemChange {
 			return &tadav1.ItemChange{Notes: &tadav1.TextChange{Append: []string{"Seen"}}}
 		}), writers,
-			func() error { return editByAgent(Change{Notes: Text{Append: []string{"Seen"}}}) }, false}, // until 29.8 [Closing notes]
+			func() error { return editByAgent(Change{Notes: Text{Append: []string{"Seen"}}}) }, false}, // it has NoteAsAgent, which names no item
 
 		{"Take an item", func(a Actor) error {
 			_, items := fresh()

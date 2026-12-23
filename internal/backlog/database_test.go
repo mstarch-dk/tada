@@ -651,7 +651,7 @@ func TestProposalsOfARun(t *testing.T) {
 	host := w.item("host", Change{})
 	run := w.run(host)
 	propose := func(c Change) (uuid.UUID, error) {
-		c.Title = ptr("follow-up")
+		c.Title = ptr("follow-up " + uuid.NewString())
 		return w.Create(t.Context(), Run(run), w.repository, c)
 	}
 	id, err := propose(Change{State: ptr(Ready), Priority: ptr("high"), BlockedBy: List{Add: []string{"MR-1"}}, Criteria: Checklist{Add: []string{"c"}}})

@@ -11,6 +11,54 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveNote = `-- name: ApproveNote :exec
+UPDATE run_notes SET approved_sha256 = note_sha256($1::text, $2::text, $3::text), approved_by = $4::uuid, approved_at = now()
+WHERE step_id = $5 AND run_id = $6
+`
+
+type ApproveNoteParams struct {
+	Done       string
+	Decided    string
+	NotChecked string
+	PersonID   pgtype.UUID
+	StepID     pgtype.UUID
+	RunID      pgtype.UUID
+}
+
+// The hash is that of the text that the approver saw, and not of the stored one.
+func (q *Queries) ApproveNote(ctx context.Context, arg ApproveNoteParams) error {
+	_, err := q.db.Exec(ctx, approveNote,
+		arg.Done,
+		arg.Decided,
+		arg.NotChecked,
+		arg.PersonID,
+		arg.StepID,
+		arg.RunID,
+	)
+	return err
+}
+
+const findProposal = `-- name: FindProposal :one
+SELECT w.id FROM work_items w
+JOIN item_relations r ON r.item_id = w.id AND r.kind = 'discovered_from' AND r.other_id = $1
+WHERE lower(w.title) = lower($2::text)
+  AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = w.id AND h.field = 'created' AND a.kind = 'run')
+ORDER BY w.created_at, w.id LIMIT 1
+`
+
+type FindProposalParams struct {
+	Origin pgtype.UUID
+	Title  string
+}
+
+// The same proposal of a run for the same item, such as from the try before.
+func (q *Queries) FindProposal(ctx context.Context, arg FindProposalParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, findProposal, arg.Origin, arg.Title)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getForAgent = `-- name: GetForAgent :one
 SELECT i.id, i.number, i.title, i.type, i.state, i.body, i.labels, i.notes, i.final_summary
 FROM agent_items i WHERE i.repository_id = $1 AND i.number = $2 AND i.readable
@@ -50,6 +98,34 @@ func (q *Queries) GetForAgent(ctx context.Context, arg GetForAgentParams) (GetFo
 	return i, err
 }
 
+const getItemNumber = `-- name: GetItemNumber :one
+SELECT number FROM work_items WHERE id = $1
+`
+
+func (q *Queries) GetItemNumber(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getItemNumber, id)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
+const getNote = `-- name: GetNote :one
+SELECT done, decided, not_checked FROM run_notes WHERE step_id = $1
+`
+
+type GetNoteRow struct {
+	Done       string
+	Decided    string
+	NotChecked string
+}
+
+func (q *Queries) GetNote(ctx context.Context, stepID pgtype.UUID) (GetNoteRow, error) {
+	row := q.db.QueryRow(ctx, getNote, stepID)
+	var i GetNoteRow
+	err := row.Scan(&i.Done, &i.Decided, &i.NotChecked)
+	return i, err
+}
+
 const getParentForAgent = `-- name: GetParentForAgent :one
 SELECT p.number, p.title, p.state, p.body FROM work_items w JOIN agent_items p ON p.id = w.parent_id AND p.decided WHERE w.id = $1
 `
@@ -71,6 +147,52 @@ func (q *Queries) GetParentForAgent(ctx context.Context, id pgtype.UUID) (GetPar
 		&i.Body,
 	)
 	return i, err
+}
+
+const listApprovedNotes = `-- name: ListApprovedNotes :many
+SELECT n.step_id, n.run_id, n.done, n.decided, n.not_checked, p.login, n.approved_at
+FROM run_notes n JOIN people p ON p.id = n.approved_by
+WHERE n.item_id = $1 AND n.approved_sha256 = note_sha256(n.done, n.decided, n.not_checked)
+ORDER BY n.written_at, n.step_id
+`
+
+type ListApprovedNotesRow struct {
+	StepID     pgtype.UUID
+	RunID      pgtype.UUID
+	Done       string
+	Decided    string
+	NotChecked string
+	Login      string
+	ApprovedAt pgtype.Timestamptz
+}
+
+// As the view agent_items has them: not one that changed after its approval.
+func (q *Queries) ListApprovedNotes(ctx context.Context, itemID pgtype.UUID) ([]ListApprovedNotesRow, error) {
+	rows, err := q.db.Query(ctx, listApprovedNotes, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListApprovedNotesRow
+	for rows.Next() {
+		var i ListApprovedNotesRow
+		if err := rows.Scan(
+			&i.StepID,
+			&i.RunID,
+			&i.Done,
+			&i.Decided,
+			&i.NotChecked,
+			&i.Login,
+			&i.ApprovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBlockersForAgent = `-- name: ListBlockersForAgent :many
@@ -160,6 +282,62 @@ func (q *Queries) ListLinksForAgent(ctx context.Context, itemID pgtype.UUID) ([]
 	return items, nil
 }
 
+const listSimilarItems = `-- name: ListSimilarItems :many
+WITH words AS (
+    SELECT w.id, w.repository_id, w.number, w.title, w.state,
+           tsvector_to_array(to_tsvector('english', w.title)) AS title_words,
+           tsvector_to_array(to_tsvector('english', w.title || ' ' || w.body)) AS all_words
+    FROM work_items w
+    WHERE w.repository_id = (SELECT i.repository_id FROM work_items i WHERE i.id = $1)
+), compared AS (
+    SELECT o.id, o.number, o.title, o.state, cardinality(mine.title_words) AS mine_count, cardinality(o.title_words) AS other_count,
+           (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.title_words)) AS both_titles,
+           (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.all_words)) AS mine_in_other,
+           (SELECT count(*) FROM unnest(o.title_words) word WHERE word = ANY (mine.all_words)) AS other_in_mine
+    FROM words mine JOIN words o ON o.id <> mine.id
+    WHERE mine.id = $1
+      AND NOT EXISTS (SELECT FROM item_relations r WHERE (r.item_id, r.other_id) IN ((mine.id, o.id), (o.id, mine.id)))
+      AND NOT EXISTS (SELECT FROM work_items p WHERE (p.id, p.parent_id) IN ((mine.id, o.id), (o.id, mine.id)))
+)
+SELECT number, title, state FROM compared
+WHERE both_titles >= 2 AND both_titles >= 0.6 * least(mine_count, other_count)
+   OR both_titles = 1 AND mine_count = 1 AND other_count = 1
+   OR mine_count >= 3 AND mine_in_other >= 0.75 * mine_count
+   OR other_count >= 3 AND other_in_mine >= 0.75 * other_count
+ORDER BY both_titles::float8 / greatest(least(mine_count, other_count), 1) DESC,
+         (mine_in_other + other_in_mine)::float8 / greatest(mine_count + other_count, 1) DESC, id DESC
+LIMIT 5
+`
+
+type ListSimilarItemsRow struct {
+	Number string
+	Title  string
+	State  string
+}
+
+// By the stems of the words, without those like "the". Alike are two titles that
+// share most words of the shorter one, or a title whose words are nearly all in
+// the text of the other item. What is linked already is not here.
+func (q *Queries) ListSimilarItems(ctx context.Context, itemID pgtype.UUID) ([]ListSimilarItemsRow, error) {
+	rows, err := q.db.Query(ctx, listSimilarItems, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSimilarItemsRow
+	for rows.Next() {
+		var i ListSimilarItemsRow
+		if err := rows.Scan(&i.Number, &i.Title, &i.State); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchForAgent = `-- name: SearchForAgent :many
 
 SELECT i.number, i.title, i.type, i.state, count(*) OVER ()::integer AS total
@@ -214,4 +392,37 @@ func (q *Queries) SearchForAgent(ctx context.Context, arg SearchForAgentParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const writeNote = `-- name: WriteNote :execrows
+INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked)
+SELECT s.id, r.id, r.work_item_id, $1::text, $2::text, $3::text
+FROM steps s JOIN runs r ON r.id = s.run_id
+WHERE s.id = $4 AND r.id = $5 AND s.status = 'running' AND r.ended_at IS NULL
+FOR SHARE OF s
+ON CONFLICT (step_id) DO UPDATE SET done = excluded.done, decided = excluded.decided, not_checked = excluded.not_checked, written_at = now()
+`
+
+type WriteNoteParams struct {
+	Done       string
+	Decided    string
+	NotChecked string
+	StepID     pgtype.UUID
+	RunID      pgtype.UUID
+}
+
+// Only while the step works. The lock makes the end of the step wait, so whoever
+// reads the note afterwards has the last one.
+func (q *Queries) WriteNote(ctx context.Context, arg WriteNoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, writeNote,
+		arg.Done,
+		arg.Decided,
+		arg.NotChecked,
+		arg.StepID,
+		arg.RunID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

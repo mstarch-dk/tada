@@ -42,6 +42,20 @@ export function Block({ children }: { children: string }) {
   );
 }
 
+/** The three parts of the closing note of an agent. */
+export function Note({ note }: { note: { done: string; decided: string; notChecked: string } }) {
+  return (
+    <>
+      <h3>Done</h3>
+      <Block>{note.done}</Block>
+      <h3>Decided, and why</h3>
+      <Block>{note.decided}</Block>
+      <h3>Not checked, says the agent</h3>
+      <Block>{note.notChecked}</Block>
+    </>
+  );
+}
+
 /** Links only to web addresses, and shows where a link goes. */
 export function Source({ url }: { url: string }) {
   if (!/^https?:\/\//i.test(url)) return <Text>{url}</Text>;

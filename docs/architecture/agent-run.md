@@ -43,7 +43,7 @@ sequenceDiagram
 
 Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed. `api` cannot reach a sandbox, so it only stores what a person tells an agent (`run_messages`) and the request to stop. The worker gives the agent the messages in their order and marks them delivered; an agent that has ended or was told to stop gets none. A message counts as steering, so its sender may not approve the change while somebody else could ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
-**What an agent knows at the start.** When a run begins, `api` or, for a released item, `orchestrator-worker` stores a text with the item, its criteria, its parent, the results of the items that blocked it and the answers to its requests. Every step of every try gets this same text, inside one mark that says it is data; later changes of the backlog do not reach it. A note or summary that an agent wrote is left out until a person can approve it (29.8 [Agents propose]).
+**What an agent knows at the start.** When a run begins, `api` or, for a released item, `orchestrator-worker` stores a text with the item, its criteria, its parent, the results of the items that blocked it and the answers to its requests. Every step of every try gets this same text, inside one mark that says it is data; later changes of the backlog do not reach it. A closing note of an earlier agent is part of the results only after a person approved it with its change ([what agents may write](../../internal/backlog/README.md#what-agents-may-write)).
 
 ## While the agent works
 
@@ -66,8 +66,8 @@ sequenceDiagram
   T->>P: allowed?
   Note over P: checks run, allowlist, approved<br/>definition, arguments and limits,<br/>writes tool_calls
   P-->>T: yes or no, with the id of the call
-  T->>B: call, with run and repository from the token
-  Note over B: checks its key and the run,<br/>reads only this repository
+  T->>B: call, with run, step and repository from the token
+  Note over B: checks its key and the run,<br/>uses only this repository
   B-->>T: result
   T->>P: result, with the id
   P-->>T: checked result

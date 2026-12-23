@@ -45,6 +45,17 @@ message GetChangeResponse {
   Decision decision = 14;
   // Not set before the approval.
   Promotion promotion = 15;
+  // Not set: the agent left none.
+  ClosingNote closing_note = 16;
+}
+
+// ClosingNote is what the agent wrote at the end of its work. Nobody has checked
+// it. After an approval, other agents of the repository read exactly this text.
+message ClosingNote {
+  string done = 1;
+  // With the reasons.
+  string decided = 2;
+  string not_checked = 3;
 }
 
 message ChangedFile {

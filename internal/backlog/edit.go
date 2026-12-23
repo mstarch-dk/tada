@@ -210,30 +210,52 @@ func (l Checklist) apply(now []Criterion) (next []Criterion, texts bool, err err
 // the change says draft. An item of a run is always a draft that was discovered
 // from the item of that run.
 func (b Backlog) Create(ctx context.Context, a Actor, repository uuid.UUID, c Change) (id uuid.UUID, err error) {
+	id, _, err = b.create(ctx, a, repository, c)
+	return id, err
+}
+
+// create also says whether the item existed already: an agent that proposes the
+// same again, such as in its next try, gets the first one.
+func (b Backlog) create(ctx context.Context, a Actor, repository uuid.UUID, c Change) (id uuid.UUID, known bool, err error) {
 	if c.Title == nil {
-		return uuid.Nil, refuse(ErrInvalid, "an item needs a title")
-	}
-	if err := text("title", *c.Title, 500, true); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, false, refuse(ErrInvalid, "an item needs a title")
 	}
 	if a.kind == run {
-		if c, err = b.proposal(ctx, a, repository, c); err != nil {
-			return uuid.Nil, err
+		c = redacted(c)
+	}
+	if err := text("title", *c.Title, 500, true); err != nil {
+		return uuid.Nil, false, err
+	}
+	var origin db.GetRunItemRow
+	if a.kind == run {
+		if origin, err = b.itemOfRun(ctx, a, repository); err != nil {
+			return uuid.Nil, false, err
+		}
+		if c, err = proposal(origin.Number, c); err != nil {
+			return uuid.Nil, false, err
 		}
 	} else {
 		if err := a.may(auth.ChangeBacklog); err != nil {
-			return uuid.Nil, err
+			return uuid.Nil, false, err
 		}
 		if c.State == nil {
 			c.State = new(string)
 			*c.State = Ready
 		}
 		if *c.State != Ready && *c.State != Draft {
-			return uuid.Nil, refuse(ErrInvalid, "a new item is ready or a draft")
+			return uuid.Nil, false, refuse(ErrInvalid, "a new item is ready or a draft")
 		}
 	}
 	err = b.write(ctx, a, repository, func(q *db.Queries, settings db.Backlog) error {
 		if a.kind == run {
+			before, err := q.FindProposal(ctx, db.FindProposalParams{Origin: origin.ID, Title: strings.TrimSpace(*c.Title)})
+			if err == nil {
+				id, known = before.Bytes, true
+				return nil
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
 			count, err := q.CountItemsOfRun(ctx, pgUUID(a.run))
 			if err != nil {
 				return err
@@ -256,22 +278,21 @@ func (b Backlog) Create(ctx context.Context, a Actor, repository uuid.UUID, c Ch
 		id = created.Bytes
 		return b.edit(ctx, q, a, item, c)
 	})
-	return id, err
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return id, known, nil
 }
 
-// proposal is what is left of the change of a run.
-func (b Backlog) proposal(ctx context.Context, a Actor, repository uuid.UUID, c Change) (Change, error) {
-	own, err := b.itemOfRun(ctx, a, repository)
-	if err != nil {
-		return Change{}, err
-	}
+// proposal is what is left of the change of a run. origin is the item of the run.
+func proposal(origin string, c Change) (Change, error) {
 	if c.Criteria.Replace || len(c.Criteria.Remove)+len(c.Criteria.Check)+len(c.Criteria.Uncheck) > 0 {
 		return Change{}, refuse(ErrInvalid, "a new item has only new criteria")
 	}
 	draft := Draft
 	return Change{
 		Title: c.Title, Body: c.Body, Type: c.Type, Criteria: Checklist{Add: c.Criteria.Add},
-		State: &draft, DiscoveredFrom: List{Add: []string{own.Number}},
+		State: &draft, DiscoveredFrom: List{Add: []string{origin}},
 	}, nil
 }
 

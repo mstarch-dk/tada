@@ -85,7 +85,8 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
           {asking === "approve" ? (
             <p>
               tada then opens a pull request on <strong><Text>{change.product}</Text></strong> for exactly the tree <code className="tree">{tree}</code>. Whoever can
-              read that repository sees it. It merges nothing: a person does that on GitHub.
+              read that repository sees it. It merges nothing: a person does that on GitHub.{" "}
+              {change.closingNote ? "Later agents of this repository can read the closing note above." : "There is no closing note for later agents."}
             </p>
           ) : (
             <p>

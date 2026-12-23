@@ -22,7 +22,7 @@ type Whole struct {
 
 // WholeItem is an item with its history, the oldest entry first.
 type WholeItem struct {
-	Details // without Work
+	Details // without Work and Similar
 	History []Entry
 }
 

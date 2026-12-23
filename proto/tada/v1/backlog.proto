@@ -136,6 +136,28 @@ message BacklogItemDetails {
   // Where the text is from, such as the address of an issue, or empty.
   string source_url = 16;
   ItemWork work = 17;
+  // Of agents, the oldest first. Only those that a person approved with their
+  // change; GetChange has the one that waits for the decision.
+  repeated ApprovedNote closing_notes = 18;
+  // Only of a draft: at most five items that are perhaps about the same.
+  repeated SimilarItem similar = 19;
+}
+
+// ApprovedNote is what an agent wrote at the end of its work.
+message ApprovedNote {
+  string run_id = 1;
+  string done = 2;
+  // With the reasons.
+  string decided = 3;
+  string not_checked = 4;
+  string approved_by = 5;
+  google.protobuf.Timestamp approved_at = 6;
+}
+
+message SimilarItem {
+  string number = 1;
+  string title = 2;
+  string state = 3;
 }
 
 // ItemWork is what was done for an item, by tada and by people.

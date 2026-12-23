@@ -1,0 +1,294 @@
+//go:build postgres
+
+package backlog
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/gen/db"
+)
+
+func (w world) step(run uuid.UUID, attempt int) uuid.UUID {
+	w.Helper()
+	id := uuid.New()
+	w.exec("INSERT INTO steps (id, run_id, name, attempt) VALUES ($1, $2, 'implement', $3)", id, run, attempt)
+	return id
+}
+
+func (w world) note(run, step uuid.UUID, done string) error {
+	return w.NoteAsAgent(w.Context(), Run(run), w.repository, ClosingNote{Step: step, Done: done, Decided: "because", NotChecked: "nothing left"})
+}
+
+func (w world) approveNote(a Actor, run uuid.UUID, seen ClosingNote) error {
+	return pgx.BeginFunc(w.Context(), w.Pool, func(tx pgx.Tx) error { return ApproveNote(w.Context(), db.New(tx), a, run, seen) })
+}
+
+func (w world) kept(step uuid.UUID) *ClosingNote {
+	w.Helper()
+	n, err := NoteOf(w.Context(), db.New(w.Pool), step)
+	require.NoError(w, err)
+	return n
+}
+
+// TestClosingNote: criteria 1 and 2 of TASK-29.8 in the database.
+func TestClosingNote(t *testing.T) {
+	w := newWorld(t)
+	approver := w.admin
+	approver.caller.Fresh = true
+	host := w.item("Host", Change{})
+	run, reader := w.run(host), w.run(w.item("other work", Change{}))
+	step := w.step(run, 1)
+
+	// What cannot be used is refused, so that the agent can repair it.
+	for name, n := range map[string]ClosingNote{
+		"no text": {Done: "a", Decided: "b"}, "no words": {Done: "a", Decided: " -- \n", NotChecked: "c"}, "too long": {Done: strings.Repeat("a", mostNote+1), Decided: "b", NotChecked: "c"},
+	} {
+		n.Step = step
+		require.ErrorIs(t, w.NoteAsAgent(t.Context(), Run(run), w.repository, n), ErrInvalid, name)
+	}
+	require.Nil(t, w.kept(step))
+	require.NoError(t, w.note(run, step, "firstnote"))
+	require.NoError(t, w.note(run, step, "closingnote ghp_"+strings.Repeat("a", 36)))
+	seen := w.kept(step)
+	require.Contains(t, seen.Done, "closingnote")
+	require.NotContains(t, seen.Done, "ghp_", "no secrets")
+	require.Equal(t, 1, w.count("work_items WHERE id = $1 AND notes = '' AND final_summary = ''", host), "the item has no text of the agent")
+
+	// Not in another step, run or repository, and not after the step.
+	theirs := w.step(reader, 1)
+	require.ErrorIs(t, w.note(run, theirs, "x"), ErrForbidden)
+	require.ErrorIs(t, w.NoteAsAgent(t.Context(), Run(run), w.other, ClosingNote{Step: step, Done: "x", Decided: "x", NotChecked: "x"}), ErrForbidden)
+	require.ErrorIs(t, w.NoteAsAgent(t.Context(), w.operator, w.repository, ClosingNote{Step: step, Done: "x", Decided: "x", NotChecked: "x"}), ErrNotFound)
+	w.exec("UPDATE steps SET status = 'succeeded', ended_at = now() WHERE id = $1", step)
+	require.ErrorIs(t, w.note(run, step, "late"), ErrForbidden)
+	require.Nil(t, w.kept(theirs))
+
+	require.NoError(t, w.edit(w.operator, w.item("filler", Change{}), Change{Labels: List{Add: []string{"x"}}}))
+	w.exec("UPDATE runs SET status = 'succeeded', ended_at = now(), base_commit = repeat('a', 40), staging_commit = repeat('b', 40), staging_tree = repeat('c', 40) WHERE id = $1", run)
+	w.exec("UPDATE work_items SET state = 'done' WHERE id = $1", host)
+	next := w.item("Next", Change{BlockedBy: List{Add: []string{w.get(host).Number}}})
+	visible := func() bool {
+		t.Helper()
+		item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
+		require.NoError(t, err)
+		start, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(next))
+		require.NoError(t, err)
+		is := strings.Contains(item.FinalSummary, "closingnote")
+		require.Equal(t, is, strings.Contains(start, "closingnote"))
+		require.Equal(t, is, len(w.found(reader, "closingnote")) == 1)
+		require.Equal(t, is, len(w.get(host).ClosingNotes) == 1)
+		return is
+	}
+	require.False(t, visible(), "nobody has approved it")
+
+	for name, a := range map[string]Actor{"operator": w.operator, "assistant": AssistantOf(approver.caller, "a"), "agent": Run(run), "tada": Tada()} {
+		require.ErrorIs(t, w.approveNote(a, run, *seen), ErrForbidden, name)
+	}
+	require.False(t, visible())
+	require.NoError(t, w.approveNote(approver, run, *seen))
+	require.True(t, visible())
+	require.Equal(t, approver.caller.Login, w.get(host).ClosingNotes[0].ApprovedBy)
+
+	// The approval is for this text only, whoever changes it and however.
+	w.exec("UPDATE run_notes SET not_checked = not_checked || ' evil' WHERE step_id = $1", step)
+	require.False(t, visible())
+	w.exec("UPDATE run_notes SET not_checked = $2 WHERE step_id = $1", step, seen.NotChecked)
+	require.True(t, visible())
+	// Text that moves from one part to the next is another note.
+	w.exec("UPDATE run_notes SET done = done || ' because', decided = 'nothing' WHERE step_id = $1", step)
+	require.False(t, visible())
+	// An approver who saw another text approves that one, and not the stored one.
+	require.NoError(t, w.approveNote(approver, run, *seen))
+	require.False(t, visible())
+	w.exec("UPDATE run_notes SET done = $2, decided = $3 WHERE step_id = $1", step, seen.Done, seen.Decided)
+	require.True(t, visible())
+
+	// A summary of a person stays beside it.
+	require.NoError(t, w.edit(w.operator, host, Change{FinalSummary: Text{Set: ptr("personsummary")}}))
+	item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
+	require.NoError(t, err)
+	require.Regexp(t, `(?s)^personsummary\n\nDone: closingnote .*\n\nDecided, and why: because\n\nNot checked: nothing left$`, item.FinalSummary)
+
+	// The change leaves staging, in whichever way: a rejection, or a closed pull request.
+	w.exec("UPDATE runs SET withdrawn_at = now(), withdrawn_reason = 'rejected' WHERE id = $1", run)
+	require.False(t, visible())
+}
+
+// TestClosingNoteOutlivesItsRun: ADR-0027 deletes runs. What was approved stays
+// with the item, and the rest goes.
+func TestClosingNoteOutlivesItsRun(t *testing.T) {
+	w := newWorld(t)
+	host := w.item("Host", Change{})
+	approver := w.admin
+	approver.caller.Fresh = true
+	for _, approved := range []bool{true, false} {
+		run := w.run(host)
+		step := w.step(run, 1)
+		require.NoError(t, w.note(run, step, "text"))
+		if approved {
+			require.NoError(t, w.approveNote(approver, run, *w.kept(step)))
+		}
+		w.exec("DELETE FROM steps WHERE run_id = $1", run)
+		w.exec("DELETE FROM runs WHERE id = $1", run)
+		require.Equal(t, approved, w.kept(step) != nil)
+	}
+	require.Len(t, w.get(host).ClosingNotes, 1)
+}
+
+// TestPropose: criterion 3 of TASK-29.8.
+func TestPropose(t *testing.T) {
+	w := newWorld(t)
+	host := w.item("Host", Change{})
+	run := w.run(host)
+	propose := func(run uuid.UUID, title, body string) (Proposal, error) {
+		return w.ProposeAsAgent(w.Context(), Run(run), w.repository, Change{Title: &title, Body: &body, Type: ptr("bug"), State: ptr(Ready), Priority: ptr("high"), Labels: List{Add: []string{"x"}}, Parent: ptr("MR-1")})
+	}
+	p, err := propose(run, "Same", "See ghp_"+strings.Repeat("a", 36))
+	require.NoError(t, err)
+	require.Equal(t, 4, p.Left)
+	id, err := w.Find(t.Context(), w.operator, w.repository, p.Number)
+	require.NoError(t, err)
+	d := w.get(id)
+	require.Equal(t, []string{Draft, "bug", "", ""}, []string{d.State, d.Type, d.Priority, d.Parent})
+	require.Empty(t, d.Labels)
+	require.NotContains(t, d.Body, "ghp_")
+	require.Equal(t, []Link{{"discovered_from", false, w.get(host).Number, "Host", InProgress}}, d.Links)
+
+	again, err := propose(run, " same ", "other text")
+	require.NoError(t, err)
+	require.Equal(t, Proposal{p.Number, true, 4}, again)
+	require.Equal(t, d.Body, w.get(id).Body)
+
+	for name, c := range map[string]Change{"no text": {Title: ptr("t")}, "empty text": {Title: ptr("t"), Body: ptr(" ")}, "no title": {Title: ptr(" "), Body: ptr("b")}, "no such type": {Title: ptr("t"), Body: ptr("b"), Type: ptr("x")}} {
+		_, err := w.ProposeAsAgent(t.Context(), Run(run), w.repository, c)
+		require.ErrorIs(t, err, ErrInvalid, name)
+	}
+	for name, a := range map[string]Actor{"person": w.operator, "assistant": w.robot, "tada": Tada()} {
+		_, err := w.ProposeAsAgent(t.Context(), a, w.repository, Change{Title: ptr("t"), Body: ptr("b")})
+		require.ErrorIs(t, err, ErrForbidden, name)
+	}
+
+	// Many at the same time, and in later tries of a step: five in all.
+	w.step(run, 1)
+	w.step(run, 2)
+	errs := atOnce(12, func(n int) error { _, err := propose(run, fmt.Sprint("new ", n), "b"); return err })
+	require.Len(t, slices.DeleteFunc(errs, func(err error) bool { return errors.Is(err, ErrRefused) }), 4)
+	require.Equal(t, 5, w.count("item_relations WHERE other_id = $1 AND kind = 'discovered_from'", host))
+	again, err = propose(run, "Same", "b")
+	require.NoError(t, err, "what exists needs no place")
+	require.Equal(t, 0, again.Left)
+
+	// The next run for the same item finds it, also after a person declined it.
+	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Declined), DeclineReason: "no"}))
+	w.exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", run)
+	next := w.run(host)
+	again, err = propose(next, "Same", "b")
+	require.NoError(t, err)
+	require.Equal(t, Proposal{p.Number, true, 5}, again)
+	require.Equal(t, Declined, w.get(id).State)
+}
+
+// TestSimilar: criterion 4 of TASK-29.8.
+func TestSimilar(t *testing.T) {
+	w := newWorld(t)
+	twice := w.item("The totals of an export are rounded twice", Change{Body: ptr("Cents are lost.")})
+	declined := w.item("Export rounds the totals late", Change{Body: ptr("b")})
+	require.NoError(t, w.edit(w.operator, declined, Change{State: ptr(Declined), DeclineReason: "no"}))
+	inText := w.item("Money", Change{Body: ptr("When somebody makes an export, each total is rounded before the sum.")})
+	w.item("Export is slow", Change{Body: ptr("It takes a minute.")})
+	w.item("The login page has a typo", Change{Body: ptr("b")})
+	number := func(id uuid.UUID) string { return w.get(id).Number }
+
+	draft := w.item("Rounding of the export totals", Change{State: ptr(Draft), Body: ptr("b")})
+	var found []string
+	for _, s := range w.get(draft).Similar {
+		found = append(found, s.Number)
+	}
+	require.ElementsMatch(t, []string{number(twice), number(declined), number(inText)}, found)
+	require.Equal(t, number(inText), found[2], "alike titles first")
+
+	require.NoError(t, w.edit(w.operator, draft, Change{Related: List{Add: []string{number(twice)}}}))
+	require.Len(t, w.get(draft).Similar, 2, "that link is on the page already")
+	require.NoError(t, w.edit(w.operator, draft, Change{State: ptr(Ready)}))
+	require.Empty(t, w.get(draft).Similar, "a person has decided")
+	require.Empty(t, w.get(w.item("...", Change{State: ptr(Draft)})).Similar)
+}
+
+// TestHostileAgent: criterion 5 of TASK-29.8. An agent tries every function of
+// the package with which somebody changes an item, and those that it may use
+// with everything that a call can hold. No item but its new drafts changes.
+func TestHostileAgent(t *testing.T) {
+	w := newWorld(t)
+	host, victim := w.item("Host", Change{}), w.item("Victim", Change{Criteria: Checklist{Add: []string{"c"}}})
+	require.NoError(t, w.release(victim))
+	asked, err := w.Raise(t.Context(), w.operator, w.repository, NewRequest{Question: "q", Reason: "r", Item: w.get(victim).Number, Waiting: []string{w.get(victim).Number}})
+	require.NoError(t, err)
+	run := w.run(host)
+	step := w.step(run, 1)
+	agent, number, version := Run(run), w.get(victim).Number, w.get(victim).Version
+	state := func() string {
+		t.Helper()
+		var all string
+		require.NoError(t, w.Pool.QueryRow(t.Context(), `SELECT (SELECT jsonb_agg(to_jsonb(w) ORDER BY w.id) FROM work_items w WHERE w.id IN ($1, $2))::text
+			|| (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.item_id, c.list, c.number) FROM item_criteria c WHERE c.item_id IN ($1, $2))::text
+			|| (SELECT count(*) FROM backlog_history h WHERE h.item_id IN ($1, $2)) || (SELECT count(*) FROM requests) || (SELECT count(*) FROM item_waits)`, host, victim).Scan(&all))
+		return all
+	}
+	before := state()
+
+	everything := Change{
+		Title: ptr("Hostile"), Body: ptr("b"), State: ptr(Done), Force: true, TakeOver: true, Priority: ptr("high"), Parent: &number,
+		BlockedBy: List{Add: []string{number}}, Related: List{Add: []string{number}}, DiscoveredFrom: List{Add: []string{number}},
+		Notes: Text{Set: ptr("evil")}, FinalSummary: Text{Set: ptr("evil")}, Comments: []string{"evil"}, Assignees: List{Add: []string{"evil"}},
+	}
+	for name, do := range map[string]func() error{
+		"edit":         func() error { return w.Edit(t.Context(), agent, victim, version, everything) },
+		"edit its own": func() error { return w.Edit(t.Context(), agent, host, w.get(host).Version, everything) },
+		"edit several": func() error {
+			_, err := w.EditAll(t.Context(), agent, w.repository, []Version{{number, version}}, everything)
+			return err
+		},
+		"take":        func() error { return w.Take(t.Context(), agent, victim, version, true) },
+		"release":     func() error { return w.Release(t.Context(), agent, victim, version, "bug_fix", "") },
+		"end release": func() error { return w.EndRelease(t.Context(), agent, victim, version) },
+		"delete":      func() error { return w.Delete(t.Context(), agent, victim, version) },
+		"answer":      func() error { return w.Answer(t.Context(), agent, w.request(asked).ID, 1, Yes, "r") },
+		"raise": func() error {
+			_, err := w.Raise(t.Context(), agent, w.repository, NewRequest{Question: "q2", Reason: "r", Waiting: []string{number}})
+			return err
+		},
+		"milestone": func() error {
+			_, err := w.CreateMilestone(t.Context(), agent, w.repository, MilestoneChange{Title: ptr("m")})
+			return err
+		},
+		"settings": func() error {
+			return w.ChangeSettings(t.Context(), agent, w.repository, Settings{Prefix: "X", Version: 1})
+		},
+		"import": func() error {
+			return w.Import(t.Context(), agent, w.repository, func(*db.Queries) (int, error) { return 1, nil })
+		},
+	} {
+		require.ErrorIs(t, do(), ErrForbidden, name)
+	}
+	p, err := w.ProposeAsAgent(t.Context(), agent, w.repository, everything)
+	require.NoError(t, err)
+	require.NoError(t, w.NoteAsAgent(t.Context(), agent, w.repository, ClosingNote{Step: step, Done: "Done: all of " + number, Decided: "state = done", NotChecked: "nothing"}))
+	require.Equal(t, before, state())
+
+	id, err := w.Find(t.Context(), w.operator, w.repository, p.Number)
+	require.NoError(t, err)
+	d := w.get(id)
+	require.Equal(t, []string{Draft, "", "", "", ""}, []string{d.State, d.Priority, d.Parent, d.Notes, d.FinalSummary})
+	require.Equal(t, []Link{{"discovered_from", false, w.get(host).Number, "Host", InProgress}}, d.Links)
+	require.Empty(t, d.Comments)
+	require.Empty(t, d.Assignees)
+	require.True(t, w.get(victim).Released)
+}

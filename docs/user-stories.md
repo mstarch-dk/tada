@@ -76,8 +76,8 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
-| 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
-| 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
+| 8 | [Give agents the context](#8-give-agents-the-context) | Built, not on the pilot | 21.10 [Independent reviewer] |
+| 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Built, not on the pilot | – |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 21.21 [UI for intake] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
@@ -194,22 +194,22 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [x] Each agent gets its item, the criteria, the epic, and the results of what the item depends on
 - [x] It can search and read the released and finished items of its repository
-- [ ] It leaves a closing note: what was done, what was decided and why, and what was not checked
-- [ ] I see the note when I decide, and later agents can read it after that
+- [x] It leaves a closing note: what was done, what was decided and why, and what was not checked
+- [x] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog and to ask a person. The pilot does not have the tools yet. Agents leave no notes. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog, to ask a person and to leave a closing note. I see the note with the change, and also when there is none. My approval shows it to later agents (29.8 [Notes and follow-ups]). No paid model has written one yet, so nobody knows how useful they are. The pilot does not have the tools yet.
 
 ### 9. Turn findings into follow-ups
 
 *As a product owner, I want an agent that notices further work to propose it, so that nothing is lost and its own change stays small.*
 
-- [ ] A proposal is a draft with a link to the item where it was found
-- [ ] I release, change or decline it, and nothing starts by itself
-- [ ] Likely duplicates are shown
-- [ ] The number of proposals of a run is limited
+- [x] A proposal is a draft with a link to the item where it was found
+- [x] I release, change or decline it, and nothing starts by itself
+- [x] Likely duplicates are shown
+- [x] The number of proposals of a run is limited
 
-**Today:** nothing. At best, the agent mentions it in its last message.
+**Today:** an agent proposes at most five drafts for each run, with the [tool](../internal/backlogtools/README.md) `propose`. The page of a draft shows items with similar words, also declined ones. It misses duplicates that use other words. The pilot does not have the tools yet.
 
 ### 10. See the work, and step in
 
@@ -338,7 +338,7 @@ The 26 tasks of phase 2, by what they are for:
    - TASK-30 [Unattended work]: it works through the night without a stop, with one pull request for each item ([ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)) (stories 6, 11 and 12). A prototype comes first
    - 21.14 [Intake] and 21.15 [Clarification], raised to priority high (story 5)
    - 21.17 [MCP gateway], **moved forward,** with the backlog as its first tool (story 8)
-   - 29.7 and 29.8: context, closing notes and follow-ups (stories 8 and 9)
+   - 29.7 and 29.8: context, closing notes and follow-ups (stories 8 and 9): done
    - 29.9 and 29.10: the map, then the planner (stories 10 and 4)
    - 29.11: tada's own backlog moves from Backlog.md, which completes the epic (story 7)
 4. **Put only the checks next to it that unattended work needs:** 21.10 [Independent reviewer] in the pipeline, and 21.8 [Test integrity]. 21.9 [Reproducer] becomes optional with the general pipeline.

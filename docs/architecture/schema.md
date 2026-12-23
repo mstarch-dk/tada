@@ -55,6 +55,7 @@ erDiagram
   item_pulls
   item_pull_watch
   assistant_tokens
+  run_notes
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -67,6 +68,7 @@ erDiagram
   people |o--o{ requests : "answered_by"
   people |o--o{ tools : "approved_by"
   people ||--o{ assistant_tokens : "person_id"
+  people |o--o{ run_notes : "approved_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -92,6 +94,7 @@ erDiagram
   work_items |o--o{ requests : "item_id"
   work_items ||--o{ item_waits : "item_id"
   work_items |o--o{ backlog_history : "item_id"
+  work_items ||--o{ run_notes : "item_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
   runs ||--o{ promotions : "run_id"
@@ -184,6 +187,7 @@ erDiagram
 | `item_pulls` | The items that merged pull requests of people name or complete, and what tada did about it; no text of them | **repository_id** → repositories, **pull_request_number**, **item_number**, **completes**, author, merged_at, result, recorded_at |
 | `item_pull_watch` | Up to which time integrations has read the pull requests of a product for lines about items | **repository_id** → repositories, since, pulls_until, watched_at |
 | `assistant_tokens` | The assistants of people. internal/auth/assistants.go says how long a token lives | **id**, token_sha256, person_id → people, name, created_at, last_used_at |
+| `run_notes` | What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text | **step_id**, run_id, item_id → work_items, done, decided, not_checked, written_at, approved_sha256, approved_by → people, approved_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

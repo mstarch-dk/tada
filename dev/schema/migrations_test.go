@@ -84,6 +84,7 @@ INSERT INTO item_questions (item_id, number, text, asked_by) VALUES (id(2), 1, '
 INSERT INTO item_comments (item_id, number, text, author) VALUES (id(2), 1, 'c', current_actor());
 INSERT INTO requests (id, repository_id, number, question, reason, item_id, asked_by) VALUES (id(1), id(1), 1, 'q', 'r', id(2), current_actor());
 INSERT INTO item_waits (repository_id, item_id, request_id) VALUES (id(1), id(2), id(1));
+INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES (id(1), id(1), id(1), 'a', 'b', 'c');
 INSERT INTO item_pulls (repository_id, pull_request_number, item_number, completes, author, merged_at, result) VALUES (id(1), 1, 'A-1', true, 'x', now(), 'waits');
 INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), now(), now());`
 

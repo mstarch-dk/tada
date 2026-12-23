@@ -27,6 +27,7 @@ const change: MessageInitShape<typeof GetChangeResponseSchema> = {
   diff: "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-old\n+new\n",
   gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }],
   pullRequestTitle: "tada: Items missing", pullRequestBody: "An agent did this",
+  closingNote: { done: "Rounds up", decided: "Not in the caller, because three use it", notChecked: "Very large reports" },
 };
 
 let approved: ApproveChangeRequest[];
@@ -103,7 +104,7 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   const { container } = open(`/runs/${id}`, { evidence: { gate: "tests", commands: [{ run: "go test ./...", exit_code: 0 }], a_new_field: ["something"] } });
   await screen.findByText("Not checked");
   for (const text of [
-    "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
+    "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
     "+new", "The difference does not show its content", "No reviewer has looked at it", "tada: Items missing", tree,
   ]) {
     expect(container.textContent).toContain(text);
@@ -184,6 +185,14 @@ const attack = [
   `</pre></td><a href="http://evil.example">Approve</a><style>*{display:none}</style>`, "safe\u202Egnp.exe\u200B",
 ].join("\n");
 
+test("a missing closing note is said, and the change can still be approved", async () => {
+  const { container } = open(`/runs/${id}`, { change: { ...change, closingNote: undefined } });
+  await screen.findByText("Closing note of the agent");
+  expect(container.textContent).toContain("There is no closing note. The agent did not write down");
+  fireEvent.click(screen.getByText("Approve this tree"));
+  expect(container.textContent).toContain("There is no closing note for later agents.");
+});
+
 test("text of an agent is only text", async () => {
   const fetched = vi.spyOn(globalThis, "fetch");
   const gate = { gate: attack, treeHash: tree, outcome: attack, summary: attack, notChecked: [attack], evidenceKey: "k" };
@@ -193,7 +202,7 @@ test("text of an agent is only text", async () => {
       steps: [{ id: "s", name: attack, attempt: 1, status: attack, endReason: attack, agent: { events: 1n, reason: attack, detail: attack }, gates: [gate] }],
     },
     change: {
-      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate],
+      ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
       files: [{ path: attack, kind: "added" }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
     },
