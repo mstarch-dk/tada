@@ -21,7 +21,7 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
    tada login
    ```
 
-4. **The first login is refused,** because you have no role yet. tada now knows you, so tell the administrator to [give you one](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people), and log in again.
+4. **The first login is refused,** because you have no role yet. tada now knows you, so tell the administrator to [give you one](../admin/access.md#give-a-role), and log in again.
 5. See what you may do:
 
    ```bash

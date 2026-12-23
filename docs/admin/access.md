@@ -35,7 +35,7 @@ This person gets the role `admin` with each login. Taking the role away only in 
 | `approver` | Also decides about changes. Give it to a second person as soon as there is one: nobody should approve what they steered |
 | `admin` | Also changes people, tools and repositories, and resumes after a pause. The runs of what an admin releases may pull packages |
 
-Each role includes the ones before it. The [guide for users](../guide/README.md#which-role-may-do-what) says what each may do.
+Each role includes the ones before it. [All commands](../guide/commands.md) says which one needs which role.
 
 **A role in tada is not access to the servers,** and the other way round. On the pilot, a person also needs [a place in the VPN](../runbooks/change-pilot-secrets.md#yours) to reach tada at all.
 
