@@ -12,7 +12,7 @@
 
 **Suggested order:**
 
-1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], then a first real bug fix (no task yet; the ten pilot tasks of 12.18 are cancelled). This also lifts the ceiling of 6.
+1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], 12.21 [First real bug fix]. The ten pilot tasks of 12.18 are cancelled. This also lifts the ceiling of 6.
 2. **Verification and measurement together:** 21.1 [Eval harness], then 21.10 [Independent reviewer]. One without the other cannot show that it works.
 3. **Then roles and pipelines,** because the reproducer, intake and clarification all need 21.5 [Interpreter].
 
@@ -186,7 +186,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Three or more real repositories in different languages, and dependency upgrades |
 | 10 | Most repositories can be added without help, also with user interfaces and changes across repositories |
 
-- **To 4:** a first real bug fix (no task yet).
+- **To 4:** 12.21 [First real bug fix].
 - **To 6:** 21.16 [Acceptance traceability] gives features their check. 21.23 [General pipeline] does the three types.
 - **To 8:** a second real repository (no task yet). It would also show what in tada fits only market-radar.
 
