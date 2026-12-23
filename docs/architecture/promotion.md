@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. `integrations` keeps staging in step with the product and opens the pull request for a change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. `integrations` keeps staging in step with the product and opens the pull request for a change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. It also reads which items of the backlog the merged pull requests of people complete. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 
@@ -158,6 +158,18 @@ The plan calls the part that resets staging the *sync controller*. It is in `int
 - **A rejection needs a reason.** The change leaves staging and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
 - Before the approval, no branch of the change is on GitHub. Afterwards, one promotion at a time for each repository.
 
+## The number of the item
+
+People find the item of the backlog in everything that tada puts on the product ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)):
+
+| Where | Example |
+| --- | --- |
+| Branch | `tada/MR-12-<run id>` |
+| Commit | `Change of tada run <run id> for MR-12` |
+| Pull request | Title `tada: Wrong total (MR-12)`, and a row in its table |
+
+**Staging keeps the id of the run alone,** in `run/<run id>` and in its commits: the rights of the agent, the check of staging's history and the clean-up depend on these names. A promotion from before this rule keeps its old branch `tada/<run id>`, because `promotions` has the name.
+
 ## What makes gate results stale
 
 This is the goal. Where it says "gates run again", a person starts a new run today.
@@ -223,11 +235,52 @@ tada asks GitHub, and GitHub never calls tada, so the platform needs no public a
 | GitHub's revert button | A merged pull request with `Reverts <owner>/<repo>#<n>`, and its commit with `This reverts commit <sha>` | Exact through the number of the promotion's pull request. The pull request and its commit count as one revert |
 | A revert of a revert | The same patterns, naming the first revert | Cancels the first revert; a third one counts again |
 | `Caused-by: #<n>` in a merged pull request | That line, from an author with write access | Exact. From an author without write access: shown, not counted |
-| A revert of a commit that says it is tada's, but tada did not record it | `Change of tada run <id>` in the reverted commit | Shown as uncertain, not counted |
+| A revert of a commit that says it is tada's, but tada did not record it | `Change of tada run <id>`, with or without the item, in the reverted commit | Shown as uncertain, not counted |
 | An issue with the label `incident`, an alert from the product | Phase 4 | Through `Caused-by`, or candidates that a person confirms |
 
 **What the merge put on `main`:** for a merge commit, the merge and the commits below it; for a squash, the one commit; for a rebase, each new commit, found by the message and the author's date of the commits of the pull request. A revert of any of them is linked.
 
 **The revert rate** counts only merges whose 30 days are over, and among them those with a certain revert or blame within 30 days. It is shown with the number of merges behind it, and with the merges that are still in their 30 days. Signals after 30 days are recorded and shown, but not counted. A revert that a later revert cancelled is not counted.
+
+## Work of people without tada
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  person["Person"]
+  pull["Merged<br/>pull request<br/>Completes: MR-12"]
+  integrations["integrations<br/>every five minutes"]
+  subgraph postgres["postgres"]
+    lines[("item_pulls<br/>numbers, login, result")]
+    item[("MR-12<br/>done")]
+    next[("MR-13<br/>can begin")]
+  end
+
+  person -->|"writes, merges"| pull
+  integrations -->|"reads two fixed lines,<br/>write access of the author"| pull
+  integrations --> lines
+  integrations -->|"link, state"| item
+  item -.->|"no longer blocks"| next
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  class integrations service
+  class lines,item,next store
+  class pull external
+  class person person
+```
+
+| Line of its own in the text of a pull request | Effect after the merge into `main` |
+| --- | --- |
+| `Item: MR-12` | The item gets a link to the pull request |
+| `Completes: MR-12` | The same, and the item is `done`, also with open criteria, which stay open to see |
+
+- **Only an author with write access counts,** at the time when tada reads the line. No other text of the pull request is stored, and none reaches an agent. The link is made by tada from the number.
+- **A line counts once.** If a person opens the item again, a later look does not close it. A line that somebody adds after the merge counts too.
+- **If tada works on the item,** it stays as it is until tada no longer does, and then it is done. The change of the run would otherwise be left without its item.
+- **A declined item stays declined** and only gets the link, because a person decided that.
+- Pull requests that were merged before tada first looked at the repository do not count.
 
 Sources: plan section [5](../../plans/01-platform-plan-v3.md#5-git-layering-promotion-and-reconciliation), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), ADR-0016. The merge queue and the full sync controller follow in phase 3.

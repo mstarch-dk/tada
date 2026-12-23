@@ -38,7 +38,8 @@ var (
 	validLogin  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$`)
 	validHash   = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 	// commitMessage, which only tada writes on the branch of a promotion.
-	tadaCommit = regexp.MustCompile(`^Change of tada run ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+	// The older ones do not name the item.
+	tadaCommit = regexp.MustCompile(`^Change of tada run ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})( for [A-Z0-9.-]{1,60})?$`)
 )
 
 const (

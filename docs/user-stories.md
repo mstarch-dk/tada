@@ -75,7 +75,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
-| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | Missing | 29.4 [MCP for assistants], 29.5 [Pull requests of people], 29.11 [Move of the backlog] |
+| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | Only the merge of a pull request | 29.4 [MCP for assistants], 29.5 [Pull requests of people], 29.11 [Move of the backlog] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Missing | 29.7 [Agents read the backlog], 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.9 [Pages with a map], 21.18 [Live steering], 21.21 [UI for intake] |
@@ -180,13 +180,13 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [ ] My assistant reads and writes the backlog, with the command line or MCP
 - [ ] I take an item, and tada leaves it alone, and the other way round
-- [ ] My branch and pull request name the item, and the merge completes it
+- [x] My pull request names the item, and the merge completes it
 - [ ] An item that I finish lets tada begin what waited for it
 - [ ] My assistant cannot release work to tada or approve a change
 - [ ] It can do what Backlog.md does for tada today, except for [listed differences](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#backlogmd-function-by-function)
 - [ ] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
 
-**Today:** nothing. tada knows only its own work. **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
+**Today:** only the merge: a pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). There is no command yet to write an item. **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
 
 ### 8. Give agents the context
 

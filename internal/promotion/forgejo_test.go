@@ -341,6 +341,17 @@ func (w *world) merge(t *testing.T, number int32) {
 	}, 20*time.Second, 200*time.Millisecond)
 }
 
+// number of the item of a change.
+func (w *world) itemNumber(t *testing.T, c change) string {
+	t.Helper()
+	return w.text(t, `SELECT number FROM work_items WHERE id = $1`, c.run)
+}
+
+func (w *world) branch(t *testing.T, c change) string {
+	t.Helper()
+	return Branch(c.run, w.itemNumber(t, c))
+}
+
 // branches of tada on the product.
 func (w *world) branches(t *testing.T) string {
 	t.Helper()
@@ -438,9 +449,13 @@ func TestPromotion(t *testing.T) {
 	require.Len(t, pulls, 1)
 	require.Equal(t, "open", pulls[0].State)
 	require.Equal(t, seen.PullRequestBody, pulls[0].Body, "the approver saw this text")
-	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+Branch(c.run))
+	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 	require.Equal(t, c.Tree, git(t, w.dir, "rev-parse", "FETCH_HEAD^{tree}"), "exactly the approved tree")
-	require.Equal(t, "Change of tada run "+c.run.String(), git(t, w.dir, "log", "-1", "--format=%B", "FETCH_HEAD"))
+	// People find the item in all three (ADR-0038).
+	require.Equal(t, "Change of tada run "+c.run.String()+" for "+w.itemNumber(t, c), git(t, w.dir, "log", "-1", "--format=%B", "FETCH_HEAD"))
+	require.Equal(t, "tada/"+w.itemNumber(t, c)+"-"+c.run.String(), pulls[0].Head.Ref)
+	require.Contains(t, pulls[0].Body, "| Item | "+w.itemNumber(t, c)+" |")
+	require.Equal(t, "tada: A wrong total ("+w.itemNumber(t, c)+")", seen.PullRequestTitle)
 	require.Equal(t, git(t, w.dir, "ls-remote", "origin", "refs/heads/main")[:40], git(t, w.dir, "rev-parse", "FETCH_HEAD^"), "one commit on main")
 
 	// The credential of the service can neither merge nor push to main, nor
@@ -588,10 +603,10 @@ func TestChangedAfterApproval(t *testing.T) {
 						_, err := w.syncer.Sync(t.Context(), func(context.Context, string) (stagingsync.Promotion, error) { return stagingsync.Promotion{}, nil })
 						require.NoError(t, err)
 					case "branch":
-						git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+Branch(c.run))
+						git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 						git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 						w.write(t, "smuggled", files{"notes.txt": "smuggled\n"})
-						git(t, w.dir, "push", "--quiet", w.productBot.git(w.name), "HEAD:refs/heads/"+Branch(c.run))
+						git(t, w.dir, "push", "--quiet", w.productBot.git(w.name), "HEAD:refs/heads/"+w.branch(t, c))
 					}
 				}
 				done := false
@@ -614,7 +629,7 @@ func TestChangedAfterApproval(t *testing.T) {
 					w.round(t) // sets the branch again
 					w.requireStates(t, c, "open", "in_progress")
 					require.Len(t, w.pulls(t), 1)
-					git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+Branch(c.run))
+					git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 					require.Equal(t, c.Tree, git(t, w.dir, "rev-parse", "FETCH_HEAD^{tree}"))
 					return
 				}
@@ -860,12 +875,12 @@ func TestOtherPull(t *testing.T) {
 			require.ErrorIs(t, w.tryRound(t), killed)
 			w.keeper.at = nil
 			if extra {
-				git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+Branch(c.run))
+				git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 				git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
 				w.write(t, "smuggled", files{"notes.txt": "smuggled\n"})
-				git(t, w.dir, "push", "--quiet", w.productBot.git(w.name), "HEAD:refs/heads/"+Branch(c.run))
+				git(t, w.dir, "push", "--quiet", w.productBot.git(w.name), "HEAD:refs/heads/"+w.branch(t, c))
 			}
-			w.person.must(t, "POST", w.path+"/pulls", object{"head": Branch(c.run), "base": "main", "title": "by a person"}, nil)
+			w.person.must(t, "POST", w.path+"/pulls", object{"head": w.branch(t, c), "base": "main", "title": "by a person"}, nil)
 			if !extra {
 				w.round(t)
 				w.requireStates(t, c, "open", "in_progress")
@@ -896,6 +911,29 @@ func TestOtherPull(t *testing.T) {
 	})
 }
 
+// TestOlderBranch: a promotion that began before the name of a branch had the
+// number of the item ends with its old name, and leaves no branch behind.
+func TestOlderBranch(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	w.approve(t, c)
+	stopped := errors.New("stopped for the update")
+	w.keeper.at = func(point) error { return stopped }
+	require.ErrorIs(t, w.tryRound(t), stopped)
+	w.keeper.at = nil
+	w.exec(t, `UPDATE promotions SET branch = NULL WHERE run_id = $1`, c.run)
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+	require.Equal(t, "tada/"+c.run.String(), w.pulls(t)[0].Head.Ref)
+	_, err := w.approver.RejectChange(t.Context(), connect.NewRequest(&tadav1.RejectChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: "no"}))
+	require.NoError(t, err)
+	w.round(t)
+	w.round(t)
+	w.requireStates(t, c, "closed", "needs_person")
+	require.Empty(t, w.branches(t))
+}
+
 // TestOneAtATime: the tree of the second change contains the first one, so it
 // waits until the first one is on the product.
 func TestOneAtATime(t *testing.T) {
@@ -911,7 +949,7 @@ func TestOneAtATime(t *testing.T) {
 	w.round(t)
 	pulls := w.pulls(t)
 	require.Len(t, pulls, 1)
-	require.Equal(t, Branch(first.run), pulls[0].Head.Ref)
+	require.Equal(t, w.branch(t, first), pulls[0].Head.Ref)
 
 	// Another process cannot begin a second one: the lock is taken, and the
 	// database refuses it.
@@ -927,7 +965,7 @@ func TestOneAtATime(t *testing.T) {
 	conn.Release()
 	approval := uuid.MustParse(w.text(t, `SELECT id::text FROM approvals WHERE run_id = $1`, second.run))
 	err = pgx.BeginFunc(t.Context(), w.fixtures, func(tx pgx.Tx) error {
-		return db.New(tx).CreatePromotion(t.Context(), db.CreatePromotionParams{StagingCommit: second.Commit, ApprovalID: pgUUID(approval)})
+		return db.New(tx).CreatePromotion(t.Context(), db.CreatePromotionParams{StagingCommit: second.Commit, Branch: w.branch(t, second), ApprovalID: pgUUID(approval)})
 	})
 	require.ErrorContains(t, err, "one_promotion_at_a_time")
 

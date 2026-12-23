@@ -24,21 +24,22 @@ func (q *Queries) ClosePromotion(ctx context.Context, id pgtype.UUID) (int64, er
 }
 
 const createPromotion = `-- name: CreatePromotion :exec
-INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
-SELECT r.id, a.id, a.tree_hash, $1, w.repository_id
+INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, branch)
+SELECT r.id, a.id, a.tree_hash, $1, w.repository_id, $2::text
 FROM approvals a JOIN runs r ON r.id = a.run_id JOIN work_items w ON w.id = r.work_item_id
-WHERE a.id = $2 AND r.withdrawn_at IS NULL
+WHERE a.id = $3 AND r.withdrawn_at IS NULL
 `
 
 type CreatePromotionParams struct {
 	StagingCommit string
+	Branch        string
 	ApprovalID    pgtype.UUID
 }
 
 // The keys of the table refuse a tree that nobody approved, and a second
 // promotion in the repository.
 func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams) error {
-	_, err := q.db.Exec(ctx, createPromotion, arg.StagingCommit, arg.ApprovalID)
+	_, err := q.db.Exec(ctx, createPromotion, arg.StagingCommit, arg.Branch, arg.ApprovalID)
 	return err
 }
 
@@ -53,7 +54,7 @@ func (q *Queries) FinishWorkItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getActivePromotion = `-- name: GetActivePromotion :one
-SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
 FROM promotions p JOIN runs r ON r.id = p.run_id
 WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
 `
@@ -64,6 +65,7 @@ type GetActivePromotionRow struct {
 	TreeHash          string
 	Status            string
 	PullRequestNumber pgtype.Int4
+	Branch            string
 	Withdrawn         bool
 	WithdrawnReason   pgtype.Text
 }
@@ -77,6 +79,7 @@ func (q *Queries) GetActivePromotion(ctx context.Context, repositoryID pgtype.UU
 		&i.TreeHash,
 		&i.Status,
 		&i.PullRequestNumber,
+		&i.Branch,
 		&i.Withdrawn,
 		&i.WithdrawnReason,
 	)
@@ -119,7 +122,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.withdrawn_reason, r.work_item_id, r.ended_at,
-       w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -136,6 +139,7 @@ type GetChangeRow struct {
 	WithdrawnReason pgtype.Text
 	WorkItemID      pgtype.UUID
 	EndedAt         pgtype.Timestamptz
+	ItemNumber      string
 	WorkItemState   string
 	SourceUrl       pgtype.Text
 	RepositoryID    pgtype.UUID
@@ -157,6 +161,7 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.WithdrawnReason,
 		&i.WorkItemID,
 		&i.EndedAt,
+		&i.ItemNumber,
 		&i.WorkItemState,
 		&i.SourceUrl,
 		&i.RepositoryID,
@@ -239,7 +244,7 @@ func (q *Queries) GetOrigin(ctx context.Context, id pgtype.UUID) (GetOriginRow, 
 }
 
 const getPromotion = `-- name: GetPromotion :one
-SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at
+SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
@@ -252,6 +257,7 @@ type GetPromotionRow struct {
 	PullRequestNumber pgtype.Int4
 	MergeCommits      []string
 	MergedAt          pgtype.Timestamptz
+	Branch            string
 }
 
 func (q *Queries) GetPromotion(ctx context.Context, runID pgtype.UUID) (GetPromotionRow, error) {
@@ -266,6 +272,7 @@ func (q *Queries) GetPromotion(ctx context.Context, runID pgtype.UUID) (GetPromo
 		&i.PullRequestNumber,
 		&i.MergeCommits,
 		&i.MergedAt,
+		&i.Branch,
 	)
 	return i, err
 }

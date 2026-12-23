@@ -40,6 +40,10 @@ type Keeper struct {
 	// Watch is how often the product is read for reverts and blames; one hour
 	// if it is zero (ADR-0018).
 	Watch time.Duration
+	// Items is how often merged pull requests are read for lines about items of
+	// the backlog; five minutes if it is zero (ADR-0038). Something may wait for
+	// a completed item, so an hour would be long.
+	Items time.Duration
 
 	// at is for tests, which change something or stop at the last moment.
 	at func(point) error
@@ -145,10 +149,13 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 		return err
 	}
 	// After the promotions, and also when one of them failed: what became of the
-	// merged changes (outcome.go).
+	// merged changes (outcome.go), and which items people have finished (items.go).
 	defer func() {
 		if failed := k.watch(ctx, repository, syncer.Clone()); failed != nil {
 			err = errors.Join(err, fmt.Errorf("outcomes: %w", failed))
+		}
+		if failed := k.items(ctx, repository); failed != nil {
+			err = errors.Join(err, fmt.Errorf("items of merged pull requests: %w", failed))
 		}
 	}()
 
@@ -238,7 +245,7 @@ func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, 
 			return closed, err
 		}
 		if why != "" {
-			if err := k.remove(ctx, repository.ProductName, syncer, Branch(run)); err != nil {
+			if err := k.remove(ctx, repository.ProductName, syncer, promotion.Branch); err != nil {
 				return waiting, err
 			}
 			return closed, k.closed(ctx, change, promotion.ID, why)
@@ -363,7 +370,7 @@ func (k *Keeper) active(ctx context.Context, repository db.ListRepositoriesRow, 
 		return true, k.giveUp(ctx, repository, syncer, promotion)
 	}
 	if promotion.Status == "opening" {
-		return true, k.promote(ctx, repository, syncer, promotion.RunID.Bytes, promotion.ID, promotion.TreeHash)
+		return true, k.promote(ctx, repository, syncer, promotion.RunID.Bytes, promotion.ID, promotion.TreeHash, promotion.Branch)
 	}
 	return true, nil // a person merges or closes it
 }
@@ -374,7 +381,7 @@ func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, 
 	if err != nil {
 		return err
 	}
-	branch := Branch(promotion.RunID.Bytes)
+	branch := promotion.Branch
 	pull, err := k.pull(ctx, repository.ProductName, branch, promotion.PullRequestNumber)
 	if err != nil {
 		return err
@@ -444,20 +451,20 @@ func (k *Keeper) next(ctx context.Context, repository db.ListRepositoriesRow, sy
 	if held, err := k.held(ctx, repository, run); err != nil || held {
 		return err
 	}
-	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: first.Commit, ApprovalID: approval.ID}); err != nil {
+	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: first.Commit, Branch: Branch(run, change.ItemNumber), ApprovalID: approval.ID}); err != nil {
 		return err
 	}
 	promotion, err := q.GetPromotion(ctx, pgUUID(run))
 	if err != nil {
 		return err // also when the change was withdrawn just now
 	}
-	return k.promote(ctx, repository, syncer, run, promotion.ID, promotion.TreeHash)
+	return k.promote(ctx, repository, syncer, run, promotion.ID, promotion.TreeHash, promotion.Branch)
 }
 
 // promote opens the pull request for the approved tree. Every step can be
 // repeated. Before the approval, nothing here runs, so that nothing of a change
 // reaches GitHub.
-func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, run uuid.UUID, promotion pgtype.UUID, tree string) error {
+func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, run uuid.UUID, promotion pgtype.UUID, tree, branch string) error {
 	q := db.New(k.Pool)
 	change, err := Load(ctx, q, run)
 	if err != nil {
@@ -469,7 +476,6 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 	if err := k.reach(recorded); err != nil {
 		return err
 	}
-	branch := Branch(run)
 	pull, err := k.GitHub.FindPull(ctx, repository.ProductName, branch)
 	if err != nil {
 		return err
@@ -478,7 +484,7 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 		if held, err := k.held(ctx, repository, run); err != nil || held {
 			return err
 		}
-		if err := k.push(ctx, repository.ProductName, syncer, run, branch, tree); err != nil {
+		if err := k.push(ctx, repository.ProductName, syncer, run, branch, tree, commitMessage(run, change.ItemNumber)); err != nil {
 			return stale(run, err)
 		}
 		if err := k.reach(pushed); err != nil {
@@ -551,8 +557,8 @@ func stale(run uuid.UUID, err error) error {
 }
 
 // push puts one commit with the approved tree on a branch of the product.
-func (k *Keeper) push(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree string) error {
-	commit, err := syncer.Prepare(ctx, run.String(), tree, commitMessage(run))
+func (k *Keeper) push(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree, message string) error {
+	commit, err := syncer.Prepare(ctx, run.String(), tree, message)
 	if err != nil {
 		return err
 	}
@@ -575,7 +581,7 @@ var errOther = errors.New("not the approved change")
 
 // check compares again, now with what GitHub has.
 func (k *Keeper) check(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree string) error {
-	want, err := syncer.Prepare(ctx, run.String(), tree, commitMessage(run))
+	want, err := syncer.Prepare(ctx, run.String(), tree, "Compare") // only its parents
 	if err != nil {
 		return err
 	}
