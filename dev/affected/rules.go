@@ -74,7 +74,7 @@ var checks = []check{
 	{
 		// Its triggers and view are in the migration.
 		name: "backlog-test", run: []string{"backlog-test"},
-		paths: []string{"internal/backlog/", "db/queries/backlog.sql", "db/queries/item_pulls.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql"},
+		paths: []string{"internal/backlog/", "internal/backlogimport/", "db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql"},
 	},
 	{
 		name: "migrations-test", run: []string{"migrations-test"},

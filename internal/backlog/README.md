@@ -51,7 +51,7 @@ ADR-0038 left these open:
 
 ## For the tasks that build on it
 
-- **Import:** `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
+- **Import:** [internal/backlogimport](../backlogimport/README.md) does it. `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
 - **Reading by agents** is refused for now: 29.7 [Agents read the backlog] decides what they see. A run can propose five drafts and raise requests for its own item.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
