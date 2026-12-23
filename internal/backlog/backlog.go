@@ -67,7 +67,7 @@ const (
 // assistant of one, if the caller came with the token of an assistant.
 func Person(caller auth.Caller) Actor {
 	if caller.Assistant != "" {
-		return Actor{kind: assistant, caller: caller, name: caller.Assistant}
+		return AssistantOf(caller, caller.Assistant)
 	}
 	return Actor{kind: person, caller: caller}
 }
@@ -75,7 +75,7 @@ func Person(caller auth.Caller) Actor {
 // AssistantOf acts for a person, with a token that has this name.
 func AssistantOf(caller auth.Caller, name string) Actor {
 	caller.Assistant = name
-	return Person(caller)
+	return Actor{kind: assistant, caller: caller, name: name}
 }
 
 // Run is the agent of a run.

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -158,11 +159,9 @@ func (s mcpServer) call(ctx context.Context, name string, arguments map[string]j
 	case !isAssistantToken(token):
 		return "", errors.New("this account has the session of a person, and an assistant must not use it. Tell your person: they end it with tada logout, and store the token of an assistant with tada login --assistant")
 	}
-	httpClient, url, option, err := connection()
-	if err != nil {
-		return "", err
-	}
-	answer, err := tool.call(mcpCall{ctx, tadav1connect.NewBacklogServiceClient(httpClient, url, option), s.repository, arguments})
+	// With the token that was just checked, and not one that is read again.
+	client := tadav1connect.NewBacklogServiceClient(http.DefaultClient, apiURL(), connect.WithInterceptors(withSession(token)))
+	answer, err := tool.call(mcpCall{ctx, client, s.repository, arguments})
 	if err != nil {
 		return "", err
 	}
