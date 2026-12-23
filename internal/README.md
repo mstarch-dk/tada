@@ -22,6 +22,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `backlog` has the rules of the shared backlog: who may change what, when an item can begin, and how a person answers a request (ADR-0038); see [its README](backlog/README.md). `make backlog-test` runs it on a real Postgres. No service uses it yet.
 
+`backlogimport` reads a project of Backlog.md and says what the shared backlog could not store; see [its README](backlogimport/README.md). `tada backlog import --trial` uses it.
+
 `overview` lists work items and runs for the pages, and reads the evidence of gates; see [its README](overview/README.md). `webui` serves the pages of `web/` and sets the headers that protect them.
 
 `auditlog` copies the audit log to write-once storage and compares the two, for `audit-copier`; see [the runbook](../docs/runbooks/check-audit-log.md). `make audit-test` runs it on a real Postgres and MinIO.
