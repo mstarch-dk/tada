@@ -53,7 +53,7 @@ It cannot name what Backlog.md leaves out of its JSON: other fields and sections
 
 **The backlog of tada comes back exactly,** tried on 2026-12-23 with the commit 2c9c4e9 and Backlog.md 2.0.5: for all 132 tasks, the whole JSON of `backlog task view` is the same, with the names of the files and the order of the lists. Importing the export gives the same files again.
 
-These differences are outside the JSON of the tasks:
+These differences are outside the JSON of the tasks. The owner accepted them for the backlog of tada on 2026-12-23:
 
 | | What happens |
 | --- | --- |
