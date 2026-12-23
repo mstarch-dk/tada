@@ -42,6 +42,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	most, err := mcpgateway.ParseMaxArguments(os.Getenv("MAX_ARGUMENT_BYTES"))
+	if err != nil {
+		return fmt.Errorf("MAX_ARGUMENT_BYTES: %w", err)
+	}
 	interval := time.Minute
 	if v := os.Getenv("LOOK_INTERVAL"); v != "" {
 		if interval, err = time.ParseDuration(v); err != nil || interval < time.Second || interval > time.Hour {
@@ -58,7 +62,7 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	gateway := &mcpgateway.Gateway{Pool: pool, Servers: servers, Tools: definition.Known.Tools}
+	gateway := &mcpgateway.Gateway{Pool: pool, Servers: servers, Tools: definition.Known.Tools, MaxArguments: most}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})

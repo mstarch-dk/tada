@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.temporal.io/sdk/workflow"
 
 	"tada/internal/agentrun"
@@ -20,11 +21,15 @@ import (
 )
 
 // pipelineName is the pipeline for bug fixes, the only type of work so far
-// (ADR-0006). The other pipeline, backlog.Planner, changes no code.
+// (ADR-0006). The other pipelines, backlog.Planner and backlog.Rework, change no
+// code.
 const pipelineName = "bugfix"
 
 // planTool stores what a planner makes.
 const planTool = "backlog/plan"
+
+// stepTools change a plan in small steps. An agent needs all of them for a rework.
+var stepTools = []string{"backlog/plan_change", "backlog/plan_add", "backlog/plan_remove", "backlog/plan_about", "backlog/plan_show"}
 
 // roundsAtOnce is how many rounds of loops one execution of Pipeline does,
 // before it continues as new.
@@ -119,14 +124,11 @@ func (r *pipelineRun) begin() error {
 		return err
 	}
 	r.Next.Head = r.Next.Plan.Base
-	if r.plans() { // no change, so nothing to compare
+	if plans(r.Pipeline.Name) { // no change, so nothing to compare
 		return nil
 	}
 	return r.do(r.judging, stepBaseline, a.Baseline, nil)
 }
-
-// plans says that the agent leaves drafts, and no change.
-func (r *pipelineRun) plans() bool { return r.Pipeline.Name == backlog.Planner }
 
 func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any) error {
 	r.Count[name]++
@@ -155,7 +157,7 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 }
 
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
-	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: r.plans()}
+	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
 	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
 	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
@@ -290,7 +292,7 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 			if in.Drafts { // what it had stored stays, and a person should know where
 				var made string
 				if err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &made); err == nil {
-					ended += ". Before that it stored a plan: " + made
+					ended += ". What it had stored until then stays: " + made
 				}
 			}
 			return AgentResult{}, person("%s", ended)
@@ -310,11 +312,19 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 // Drafted says which plan the agent of a run has stored. A run without one has
 // failed, whatever its agent says.
 func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error) {
-	plan, err := backlog.PlanOf(ctx, db.New(a.Pool), run)
+	q := db.New(a.Pool)
+	plan, err := backlog.PlanOf(ctx, q, run)
 	if err != nil {
 		return "", err
 	}
 	if plan == "" {
+		_, err := q.GetPlanRound(ctx, pgUUID(run))
+		if err == nil {
+			return "", person("the agent ended without a change of the plan. Its transcript says why. If it could not use the tools for that, an administrator has to approve them: tada tools show backlog/plan_change")
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
 		return "", person("the agent ended without a plan, so there are no drafts. Its transcript says why. If it could not use backlog/plan, an administrator has to approve that tool: tada tools show backlog/plan")
 	}
 	return plan, nil
@@ -354,11 +364,15 @@ func (a *Activities) definition(name string) (definition.Pipeline, error) {
 // supported refuses what the language allows and this version cannot do, so that
 // no part of a definition is ignored without a word.
 func supported(set *definition.Set, pipeline definition.Pipeline) error {
-	if pipeline.Name == backlog.Planner {
+	if plans(pipeline.Name) {
 		if len(pipeline.Steps) != 1 || pipeline.Steps[0].Kind != definition.AgentStep {
 			return errors.New("it must have one step, with an agent")
 		}
-		return supportedPlanner(set.Agents[pipeline.Steps[0].Agent])
+		agent := set.Agents[pipeline.Steps[0].Agent]
+		if reworks(agent) != (pipeline.Name == backlog.Rework) {
+			return fmt.Errorf("the agent %s is for the other pipeline that plans: only %s reads drafts", agent.Name, backlog.Rework)
+		}
+		return supportedPlanner(agent)
 	}
 	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
 		return errors.New("its last step must be promote, or its change stays where nobody sees it")
@@ -417,18 +431,30 @@ func supportedAgent(agent definition.Agent) error {
 	return supportedStart(agent)
 }
 
-// supportedPlanner: the agent reads one text and leaves drafts, with the tool for
-// them. tada takes no change of the repository from it.
+// reworks says that the agent changes a plan that exists.
+func reworks(agent definition.Agent) bool {
+	_, reads := agent.Inputs[definition.Drafts]
+	return reads
+}
+
+// supportedPlanner: the agent reads a specification, and for a rework also the
+// request and the plan. It leaves drafts, with the tools for them. tada takes no
+// change of the repository from it.
 func supportedPlanner(agent definition.Agent) error {
-	switch _, reads := agent.Inputs[definition.WorkItem]; {
+	reads, tools := []definition.Artifact{definition.WorkItem}, []string{planTool}
+	if reworks(agent) {
+		reads, tools = []definition.Artifact{definition.Drafts, definition.Request, definition.WorkItem}, stepTools
+	}
+	missing := slices.IndexFunc(tools, func(tool string) bool { return !slices.Contains(agent.Tools, tool) })
+	switch {
 	case !slices.Equal(agent.Outputs, []definition.Artifact{definition.Drafts}):
 		return fmt.Errorf("the agent %s must have drafts as its only output", agent.Name)
-	case !reads || len(agent.Inputs) != 1:
-		return fmt.Errorf("the agent %s must read the work-item, and nothing else", agent.Name)
+	case !slices.Equal(slices.Sorted(maps.Keys(agent.Inputs)), reads):
+		return fmt.Errorf("the agent %s must read %v, and nothing else", agent.Name, reads)
 	case agent.Repository != definition.Read:
 		return fmt.Errorf("the agent %s must have the right read on the repository", agent.Name)
-	case !slices.Contains(agent.Tools, planTool):
-		return fmt.Errorf("the agent %s needs the tool %s", agent.Name, planTool)
+	case missing >= 0:
+		return fmt.Errorf("the agent %s needs the tool %s", agent.Name, tools[missing])
 	}
 	return supportedStart(agent)
 }

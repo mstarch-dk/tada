@@ -4,6 +4,7 @@ import { BacklogPage } from "./backlog";
 import { ItemPage } from "./item";
 import { Backlogs, Runs } from "./lists";
 import { NewItem } from "./newitem";
+import { PlanPage } from "./planpage";
 import { ReleasePage } from "./release";
 import { RunPage } from "./run";
 import { Text } from "./text";
@@ -37,7 +38,7 @@ export function App({ api }: { api: Api }) {
 
   const url = new URL(address, window.location.origin);
   const run = /^\/runs\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
-  const backlog = /^\/backlog\/([\w.-]+\/[\w.-]+)(?:\/(new|release|[A-Z][A-Z0-9]*-[0-9.]+))?$/.exec(url.pathname);
+  const backlog = /^\/backlog\/([\w.-]+\/[\w.-]+)(?:\/(new|release|[A-Z][A-Z0-9]*-[0-9.]+)(\/plan)?)?$/.exec(url.pathname);
   const logout = async () => {
     await api.session.logout({});
     window.location.assign("/");
@@ -75,6 +76,8 @@ export function App({ api }: { api: Api }) {
           <NewItem key={address} api={api} repository={backlog[1]!} parent={url.searchParams.get("parent") ?? ""} roles={person.roles} />
         ) : backlog?.[2] === "release" ? (
           <ReleasePage key={address} api={api} repository={backlog[1]!} query={url.searchParams} roles={person.roles} />
+        ) : backlog?.[3] && /-/.test(backlog[2]!) ? (
+          <PlanPage key={url.pathname} api={api} repository={backlog[1]!} number={backlog[2]!} roles={person.roles} />
         ) : backlog?.[2] ? (
           <ItemPage key={url.pathname} api={api} repository={backlog[1]!} number={backlog[2]} person={person} />
         ) : backlog ? (

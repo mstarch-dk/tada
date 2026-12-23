@@ -150,7 +150,7 @@ func (q *Queries) ListOpenRequestsOfItem(ctx context.Context, itemID pgtype.UUID
 }
 
 const listReleasedChildren = `-- name: ListReleasedChildren :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
 `
 
 func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID) ([]WorkItem, error) {
@@ -196,6 +196,7 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 			&i.ReleasedBy,
 			&i.ReleaseType,
 			&i.ReleaseMode,
+			&i.Planned,
 		); err != nil {
 			return nil, err
 		}
@@ -213,8 +214,10 @@ SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'ga
 FROM item_readiness r
 JOIN work_items w ON w.id = r.item_id
 JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN work_items up ON up.id = w.parent_id
 WHERE r.startable AND p.start_settings IS NOT NULL AND p.paused_at IS NULL AND w.id <> ALL ($1::uuid[])
-ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST, w.created_at, w.id
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST,
+    CASE WHEN w.planned IS NULL THEN w.created_at ELSE coalesce(up.created_at, w.created_at) END, (w.planned->>'place')::float8 NULLS FIRST, w.created_at, w.id
 LIMIT 100
 `
 

@@ -30,6 +30,7 @@ type runFlags struct {
 	settings *tadav1.RunSettings
 	source   *string // only with a work item
 	detach   *bool
+	request  string // only of a rework
 }
 
 func newRunFlags(name string, item bool) runFlags {
@@ -158,6 +159,84 @@ func startPlan(ctx context.Context, args []string) error {
 	return begin(ctx, client, control, item, f)
 }
 
+// startRework lets an agent change a plan that nobody has approved. The number is
+// that of its epic or of its specification.
+func startRework(ctx context.Context, args []string) error {
+	f := newRunFlags("rework", false)
+	repository := f.set.String("repo", os.Getenv("TADA_REPOSITORY"), "the repository as `owner/name`. Otherwise TADA_REPOSITORY, or the remote origin of this checkout")
+	text := f.set.String("request", "", "what the agent should change, as a `text` instead of a file")
+	specification := f.set.String("specification", "", "a `file` with a new text for the specification. It replaces the old one, and its first line is the title. Then a request is not needed")
+	if err := f.set.Parse(args); err != nil {
+		return helped(err)
+	}
+	f.settings.Pipeline = "rework"
+	f.request = strings.TrimSpace(*text)
+	switch {
+	case f.set.NArg() == 2 && f.request == "":
+		in := io.Reader(os.Stdin)
+		if f.set.Arg(1) != "-" {
+			file, err := os.Open(f.set.Arg(1))
+			if err != nil {
+				return err
+			}
+			defer func() { _ = file.Close() }()
+			in = file
+		}
+		read, err := readText(in)
+		if err != nil {
+			return err
+		}
+		if f.request = strings.TrimSpace(read); f.request == "" {
+			return errors.New("the request is empty")
+		}
+	case f.set.NArg() != 1:
+		return errors.New("want the number of a plan or of its specification, and the request: as a file (- for the standard input), or as --request <text>")
+	}
+	if *repository == "" {
+		*repository = originRepository()
+	}
+	connected, address, option, err := connection()
+	if err != nil {
+		return err
+	}
+	items := tadav1connect.NewBacklogServiceClient(connected, address, option)
+	answer, err := tadav1connect.NewPlanServiceClient(connected, address, option).
+		GetPlan(ctx, connect.NewRequest(&tadav1.GetPlanRequest{Repository: *repository, Number: f.set.Arg(0)}))
+	if err != nil {
+		return err
+	}
+	plan := answer.Msg.Plan
+	item, err := items.GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: *repository, Number: plan.Specification}))
+	if err != nil {
+		return err
+	}
+	if *specification != "" {
+		if plan.ApprovedAt != nil {
+			return fmt.Errorf("the plan %s is approved, so no agent changes it any more. Nothing was changed", oneLine(plan.Number))
+		}
+		title, body, err := readItem(*specification)
+		if err != nil {
+			return err
+		}
+		if title == "" || body == "" {
+			return errors.New("a specification needs a title in its first line, and a text below it")
+		}
+		_, err = items.EditItems(ctx, connect.NewRequest(&tadav1.EditItemsRequest{
+			Repository: *repository, Change: &tadav1.ItemChange{Title: &title, Description: &body},
+			Items: []*tadav1.ItemVersion{{Number: plan.Specification, Version: item.Msg.Details.Item.Version}},
+		}))
+		if err != nil {
+			return err
+		}
+		say("%s has the new text", oneLine(plan.Specification))
+	}
+	client, control, err := runs()
+	if err != nil {
+		return err
+	}
+	return begin(ctx, client, control, item.Msg.Details.Item.Id, f)
+}
+
 func createItem(ctx context.Context, client tadav1connect.RunServiceClient, repository, file, source string) (string, error) {
 	title, body, err := readItem(file)
 	if err != nil {
@@ -181,9 +260,12 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 }
 
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f runFlags) error {
-	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings}))
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
+	}
+	if f.request != "" {
+		warnHidden(started.Msg.HiddenText, "request, the specification or the plan")
 	}
 	say("run %s", started.Msg.RunId)
 	if *f.detach {

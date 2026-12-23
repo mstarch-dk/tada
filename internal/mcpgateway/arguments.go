@@ -4,12 +4,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
 )
 
-const maxArguments = 64 << 10 // bytes
+// defaultArguments is how many bytes the arguments of one call may have, unless
+// whoever runs tada sets another number.
+const defaultArguments = 256 << 10
+
+// ParseMaxArguments reads that setting. Empty: the default. The highest value is
+// what one message of agentgateway may have.
+func ParseMaxArguments(setting string) (int, error) {
+	if setting == "" {
+		return defaultArguments, nil
+	}
+	n, err := strconv.Atoi(setting)
+	if err != nil || n < 1 || n > maxAnswer {
+		return 0, fmt.Errorf("%q is not a number of bytes from 1 to %d", setting, maxAnswer)
+	}
+	return n, nil
+}
 
 // scope is what a call may be about.
 type scope struct {
@@ -20,9 +36,9 @@ type scope struct {
 // checkArguments refuses a call that names another repository or another run. A
 // tool gets both from headers of tada (hook.go) and needs no argument for them;
 // this stops an agent that was talked into asking for something else.
-func checkArguments(data json.RawMessage, s scope) error {
-	if len(data) > maxArguments {
-		return fmt.Errorf("the arguments have %d bytes, and %d are allowed", len(data), maxArguments)
+func checkArguments(data json.RawMessage, s scope, most int) error {
+	if len(data) > most {
+		return fmt.Errorf("the arguments have %d bytes, and %d are allowed", len(data), most)
 	}
 	var arguments map[string]any
 	if err := decode(data, &arguments); err != nil {

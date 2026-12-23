@@ -51,13 +51,25 @@ func TestCheckArguments(t *testing.T) {
 		`{}`, `{"text":"acme/other","path":"a"}`, `{"repository":"acme/market-radar"}`, `{"repo":"Market-Radar","owner":"acme"}`, `{"repository_id":"` + repository + `"}`,
 		`{"run":"` + run + `"}`, `{"repository":null}`, `{"a":[{"repo":["tada/radar"]}]}`,
 	} {
-		require.NoError(t, checkArguments(json.RawMessage(allowed), s), allowed)
+		require.NoError(t, checkArguments(json.RawMessage(allowed), s, defaultArguments), allowed)
 	}
 	for _, refused := range []string{
 		`{"repository":"acme/other"}`, `{"RepoName":"other"}`, `{"owner":"evil"}`, `{"run-id":"` + repository + `"}`, `{"a":{"b":[{"repo":"x"}]}}`, `{"repository":{"name":"x"}}`,
-		`{"repository":1}`, `{"repository":""}`, `[]`, `"x"`, `{`, `{"a":"\u0000"}`, `{"a":"` + strings.Repeat("x", maxArguments) + `"}`,
+		`{"repository":1}`, `{"repository":""}`, `[]`, `"x"`, `{`, `{"a":"\u0000"}`, `{"a":"` + strings.Repeat("x", defaultArguments) + `"}`,
 	} {
-		require.Error(t, checkArguments(json.RawMessage(refused), s), "%.60s", refused)
+		require.Error(t, checkArguments(json.RawMessage(refused), s, defaultArguments), "%.60s", refused)
+	}
+}
+
+func TestParseMaxArguments(t *testing.T) {
+	for setting, want := range map[string]int{"": 256 << 10, "1": 1, "65536": 64 << 10, "8388608": 8 << 20} {
+		got, err := ParseMaxArguments(setting)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	}
+	for _, wrong := range []string{"0", "-5", "8388609", "256k", "1.5", "99999999999999999999"} {
+		_, err := ParseMaxArguments(wrong)
+		require.ErrorContains(t, err, "from 1 to 8388608", wrong)
 	}
 }
 

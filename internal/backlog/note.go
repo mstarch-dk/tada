@@ -55,7 +55,7 @@ func (b Backlog) NoteAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 			return refuse(ErrInvalid, "the %s has no words", part.what)
 		}
 	}
-	if _, err := b.itemOfRun(ctx, a, repository); err != nil {
+	if _, err := itemOfRun(ctx, db.New(b.Pool), a, repository); err != nil {
 		return err
 	}
 	written, err := db.New(b.Pool).WriteNote(ctx, db.WriteNoteParams{

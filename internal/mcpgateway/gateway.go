@@ -5,6 +5,7 @@
 package mcpgateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -36,6 +37,9 @@ type Gateway struct {
 	// Tools says which tools return texts of strangers. A tool that is not in it
 	// counts as one that does.
 	Tools map[string]definition.Tool
+	// MaxArguments is how many bytes the arguments of one call may have, from
+	// ParseMaxArguments. 0 stands for the default.
+	MaxArguments int
 }
 
 // caller is a step of a run, from its token.
@@ -94,17 +98,26 @@ func (g *Gateway) begin(ctx context.Context, c caller, server, tool string, argu
 			StepID: pgUUID(c.Step), Server: printable(server), Tool: printable(tool), Status: "pending",
 			ArgumentBytes: int64(len(arguments)), TraceID: hex.EncodeToString(c.Run[:]),
 		}
+		calls, err := q.CountToolCalls(ctx, pgUUID(c.Run))
+		if err != nil {
+			return err
+		}
 		if refused == nil {
-			params.DefinitionID, refused = g.allowed(ctx, q, c, server, tool)
+			params.DefinitionID, refused = g.allowed(ctx, q, c, server, tool, calls)
 			if refused != nil && !errors.As(refused, &refusal{}) {
 				return refused
 			}
 		}
-		wrong := checkArguments(arguments, s)
+		most := cmp.Or(g.MaxArguments, defaultArguments)
+		wrong := checkArguments(arguments, s, most)
 		if refused == nil && wrong != nil {
 			refused = refusal{reason: wrong.Error()}
 		}
-		params.Arguments = keep(arguments)
+		// Past the limit of calls every one is refused, and an agent can go on
+		// asking. Then only the size is kept, so that a run cannot fill the disk.
+		if len(arguments) <= most && calls < maxCalls {
+			params.Arguments = keep(arguments)
+		}
 		if refused != nil {
 			params.Status, params.Reason = "refused", pgText(refused.Error())
 		}
@@ -119,7 +132,7 @@ func (g *Gateway) begin(ctx context.Context, c caller, server, tool string, argu
 }
 
 // allowed returns the approved definition of a tool, or why the run cannot use it.
-func (g *Gateway) allowed(ctx context.Context, q *db.Queries, c caller, server, tool string) (pgtype.UUID, error) {
+func (g *Gateway) allowed(ctx context.Context, q *db.Queries, c caller, server, tool string, calls int64) (pgtype.UUID, error) {
 	none := pgtype.UUID{}
 	if !slices.Contains(c.Tools, server+"/"+tool) {
 		return none, refuse("the definition of this agent does not allow the tool")
@@ -138,25 +151,21 @@ func (g *Gateway) allowed(ctx context.Context, q *db.Queries, c caller, server, 
 	case row.OfferedID != row.ApprovedID:
 		return none, refuse("the tool has changed since a person approved it")
 	}
-	calls, err := q.CountToolCalls(ctx, pgUUID(c.Run))
-	if err != nil {
-		return none, err
-	}
 	if calls >= maxCalls {
 		return row.ApprovedID, refusal{reason: fmt.Sprintf("the run has made %d calls of tools, which is its limit", calls), spent: true}
 	}
 	return row.ApprovedID, nil
 }
 
-// keep returns the arguments as they are stored: without secrets, and nothing if
-// they are too large or not valid.
+// keep returns the arguments as they are stored: without secrets, which can make
+// them a little longer, and nothing if they are not valid.
 func keep(arguments json.RawMessage) []byte {
 	var v any
-	if len(arguments) > maxArguments || decode(arguments, &v) != nil || hasNUL(v) {
+	if decode(arguments, &v) != nil || hasNUL(v) {
 		return nil
 	}
 	redacted, err := modelgateway.RedactJSON(arguments, nil)
-	if err != nil || len(redacted) > maxArguments {
+	if err != nil {
 		return nil
 	}
 	return redacted

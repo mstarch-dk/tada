@@ -32,12 +32,18 @@ const (
 	// mostStored stops an agent that runs wild: more items are refused.
 	mostStored = 100
 	// mostParts keeps the lists at the top of the epic readable.
-	mostParts = 150
+	mostParts       = 150
+	mostDescription = 20000
+	mostReason      = 1000 // why a part is not covered
 	// mostShown faults stand in one text.
 	mostShown = 50
 	// planLabel marks the epic of a plan. A person who removes it says that it is
 	// not one any more.
 	planLabel = "plan"
+	// noDescription stands for one that the agent did not give.
+	noDescription = "The planner gave no description."
+	// aboutLine is between what tada and what the agent says in the epic.
+	aboutLine = "\n**What the agent says about it**\n\n"
 )
 
 // Plan is what a planner makes of a specification: an epic with items.
@@ -57,6 +63,7 @@ type PlannedItem struct {
 	Criteria    []string `json:"criteria"`
 	WaitsFor    []int    `json:"waits_for"` // places in Plan.Items; the first one is 1
 	Covers      []int    `json:"covers"`    // parts of the specification; the first one is 1
+	own         bool     // a person added it, so nobody planned it
 }
 
 // NotCovered is a part of the specification without an item.
@@ -215,7 +222,7 @@ func noPlan(ctx context.Context, q *db.Queries, specification db.WorkItem) error
 	if err != nil {
 		return err
 	}
-	return refuse(ErrRefused, "%s has a plan already, %s. To plan it again, decline %s and the drafts in it", specification.Number, epic, epic)
+	return refuse(ErrRefused, "%s has a plan already, %s. To change it, use tada rework. To plan it again, decline %s and the drafts in it", specification.Number, epic.Number, epic.Number)
 }
 
 // Planned is a plan that is stored.
@@ -228,11 +235,12 @@ type Planned struct {
 // faultsLine is the first line of an epic whose plan has faults.
 var faultsLine = regexp.MustCompile(`^\*\*Faults: (\d+)\*\*\n`)
 
-// PlanOf says where the plan is that a run has stored, or returns nothing.
+// PlanOf says where the plan is that a run has stored or changed, or returns
+// nothing.
 func PlanOf(ctx context.Context, q *db.Queries, run uuid.UUID) (string, error) {
 	epic, err := q.GetPlanOfRun(ctx, pgUUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return roundOf(ctx, q, run)
 	}
 	if err != nil {
 		return "", err
@@ -272,7 +280,7 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	if a.kind != run {
 		return planned, refuse(ErrForbidden, "only an agent of tada plans, and this is %s", a.what())
 	}
-	origin, err := b.itemOfRun(ctx, a, repository)
+	origin, err := itemOfRun(ctx, db.New(b.Pool), a, repository)
 	if err != nil {
 		return planned, err
 	}
@@ -288,7 +296,12 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	}
 	// The text that the person accepted, and not the one of now.
 	parts := Parts(row.Body)
-	plan, faults := plan.judge(len(parts))
+	plan, said := plan.judge(len(parts))
+	// What stands in the plan now can be found again. The rest is only known here,
+	// such as a wait that was left out.
+	_, found := plan.judge(len(parts))
+	noted := said.without(found)
+	found = append(found, noted...)
 	err = b.write(ctx, a, repository, func(q *db.Queries, settings db.Backlog) error {
 		specification, err := q.LockItem(ctx, origin.ID)
 		if err != nil {
@@ -303,8 +316,11 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 			numbers[i] = items[i].Number
 		}
 		for i, item := range plan.Items {
-			if err := b.edit(ctx, q, a, items[i], item.change(epic.Number, specification.Number, faults.of(i+1))); err != nil {
+			if err := b.edit(ctx, q, a, items[i], item.change(epic.Number, specification.Number, found.of(i+1))); err != nil {
 				return fmt.Errorf("item %d: %w", i+1, err)
+			}
+			if err := setPlanned(ctx, q, items[i].ID, item.placed(float64(i+1), noted.of(i+1), found.of(i+1))); err != nil {
+				return err
 			}
 		}
 		// The rest of the version before. Nothing disappears.
@@ -325,11 +341,19 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 				}
 			}
 		}
-		title, body := plan.Title, plan.body(specification.Number, parts, numbers, faults)
-		planned = Planned{Epic: epic.Number, Items: len(numbers), Faults: faults.all()}
-		return b.edit(ctx, q, a, epic, redacted(Change{
+		for i := range plan.NotCovered {
+			plan.NotCovered[i].Reason = modelgateway.Redact(plan.NotCovered[i].Reason, nil)
+		}
+		head := modelgateway.Redact(plan.head(specification.Number, parts, numbers, found, bodyText-5000), nil)
+		title, body := plan.Title, head+aboutLine+plan.Summary
+		planned = Planned{Epic: epic.Number, Items: len(numbers), Faults: said.all()}
+		if err := b.edit(ctx, q, a, epic, redacted(Change{
 			Title: &title, Body: &body, Labels: List{Add: []string{planLabel}}, DiscoveredFrom: List{Add: []string{specification.Number}},
-		}))
+		})); err != nil {
+			return err
+		}
+		return savePlan(ctx, q, db.SavePlanParams{EpicID: epic.ID, SpecificationID: specification.ID, Specification: row.Body, Head: head},
+			plan.NotCovered, noted.of(0), found.named(numbers))
 	})
 	if err != nil {
 		return Planned{}, err
@@ -420,6 +444,28 @@ func (f faults) of(item int) (texts []string) {
 	return texts
 }
 
+// without returns those that are not in the others.
+func (f faults) without(others faults) (rest faults) {
+	for _, one := range f {
+		if !slices.Contains(others, one) {
+			rest = append(rest, one)
+		}
+	}
+	return rest
+}
+
+// named are all of them, with the numbers of the items.
+func (f faults) named(items []string) []string {
+	texts := make([]string, len(f))
+	for i, one := range f {
+		texts[i] = one.text
+		if one.item > 0 {
+			texts[i] = items[one.item-1] + ": " + one.text
+		}
+	}
+	return texts
+}
+
 func (f faults) all() (texts []string) {
 	for _, one := range f {
 		if one.item > 0 {
@@ -465,9 +511,16 @@ func (p Plan) judge(parts int) (Plan, faults) {
 		item := &p.Items[i]
 		place = i + 1
 		item.Title = clean("title", item.Title, fmt.Sprintf("Item %d without a title", place), 500)
-		item.Description = clean("description", item.Description, "The planner gave no description.", 20000)
+		if item.Description == noDescription {
+			item.Description = ""
+		}
+		if !item.own {
+			item.Description = clean("description", item.Description, noDescription, mostDescription)
+		}
 		least := 1
 		switch w := kindOfWork(item.Work); {
+		case item.own:
+			least = item.Lines
 		case w.name == "":
 			say("%.40q is no type of work that tada knows, so it is for a person", item.Work)
 			least = 0
@@ -517,7 +570,7 @@ func (p Plan) judge(parts int) (Plan, faults) {
 			}
 			covers, covered[part] = append(covers, part), true
 		}
-		if item.Covers = covers; len(covers) == 0 {
+		if item.Covers = covers; len(covers) == 0 && !item.own {
 			say("it covers no part of the specification: who needs it?")
 		}
 	}
@@ -535,7 +588,10 @@ func (p Plan) judge(parts int) (Plan, faults) {
 			say("part %d is in the list of what is not covered, and an item covers it", n.Part)
 		default:
 			left[n.Part] = true
-			n.Reason = clean(fmt.Sprintf("reason why part %d is not covered", n.Part), n.Reason, "no reason", 1000)
+			if n.Reason == "no reason" {
+				n.Reason = ""
+			}
+			n.Reason = clean(fmt.Sprintf("reason why part %d is not covered", n.Part), n.Reason, "no reason", mostReason)
 			out = append(out, n)
 		}
 	}
@@ -589,19 +645,25 @@ func faultList(found []string) string {
 // before.
 func (i PlannedItem) change(epic, specification string, found []string) Change {
 	w := kindOfWork(i.Work)
-	draft, forPerson := Draft, w.refused != ""
+	draft, forPerson, body := Draft, w.refused != "", i.body(specification, found)
+	c := redacted(Change{Title: &i.Title, Body: &body, Criteria: Checklist{Replace: true, Set: i.Criteria}})
+	c.State, c.Type, c.ForPerson, c.Parent = &draft, &w.itemType, &forPerson, &epic
+	return c
+}
+
+// body is the text of the item, with what tada knows around it. planFoot reads
+// the end of it.
+func (i PlannedItem) body(specification string, found []string) string {
 	from := specification
 	if len(i.Covers) > 0 {
 		from = partNumbers(i.Covers) + " of " + specification
 	}
 	body := fmt.Sprintf("%s%s\n\nPlanned from %s. The planner expects about %d changed lines without tests.",
 		faultList(found), i.Description, from, i.Lines)
-	if forPerson {
+	if w := kindOfWork(i.Work); w.refused != "" {
 		body += fmt.Sprintf(" It is for a person, because tada does not do this type of work (ADR-0006, %s).", w.refused)
 	}
-	c := redacted(Change{Title: &i.Title, Body: &body, Criteria: Checklist{Replace: true, Set: i.Criteria}})
-	c.State, c.Type, c.ForPerson, c.Parent = &draft, &w.itemType, &forPerson, &epic
-	return c
+	return body
 }
 
 func partNumbers(parts []int) string {
@@ -612,9 +674,10 @@ func partNumbers(parts []int) string {
 	return "parts " + strings.Trim(strings.ReplaceAll(fmt.Sprint(parts), " ", ", "), "[]")
 }
 
-// body of the epic. What tada found out stands first, so that no text of the
-// agent can pretend to be it.
-func (p Plan) body(specification string, parts, items []string, found faults) string {
+// head is the first part of the text of the epic, with at most so many characters:
+// what tada found out, so that no text of the agent can pretend to be it.
+// aboutLine and the summary follow.
+func (p Plan) head(specification string, parts, items []string, found faults, most int) string {
 	reasons, covered := map[int]string{}, map[int][]string{}
 	for _, n := range p.NotCovered {
 		reasons[n.Part] = n.Reason
@@ -633,14 +696,7 @@ func (p Plan) body(specification string, parts, items []string, found faults) st
 	}
 	quote := func(part int) string { return strconv.Quote(short(parts[part-1], 100)) }
 	var b strings.Builder
-	texts := make([]string, len(found)) // with the numbers of the items
-	for i, one := range found {
-		texts[i] = one.text
-		if one.item > 0 {
-			texts[i] = items[one.item-1] + ": " + one.text
-		}
-	}
-	if len(texts) > 0 {
+	if texts := found.named(items); len(texts) > 0 {
 		fmt.Fprintf(&b, "**Faults: %d**\n\n- %s\n\n", len(texts), some(texts, mostShown, "\n- ", "and %d more, at the items"))
 	}
 	fmt.Fprintf(&b, "The plan for %s. An agent of tada made it. tada looked for each of the %d parts of the specification in it, and not whether an item does all that its part asks for.\n\n", specification, len(parts))
@@ -666,8 +722,8 @@ func (p Plan) body(specification string, parts, items []string, found faults) st
 		}
 	}
 	text := []rune(b.String())
-	if most := bodyText - 5000; len(text) > most { // with room for the summary
-		text = append(text[:most], '…', '\n')
+	if len(text) > most {
+		text = append(text[:max(most-2, 0)], '…', '\n')
 	}
-	return string(text) + "\n**What the agent says about it**\n\n" + p.Summary
+	return string(text)
 }

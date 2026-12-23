@@ -51,6 +51,7 @@ const (
 	// Those of ADR-0038, for the backlog.
 	ChangeBacklog Action = "change the backlog"
 	ReleaseItem   Action = "release an item to tada"
+	ApprovePlan   Action = "approve a plan"
 	AnswerRequest Action = "answer a request"
 	WidenRights   Action = "answer a request that widens what tada or an agent may do"
 	DeleteItem    Action = "delete an item"
@@ -78,6 +79,7 @@ var needs = map[Action]Role{
 	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
 	ReleaseItem:        Operator,
+	ApprovePlan:        Operator,
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,
 	DeleteItem:         Admin,

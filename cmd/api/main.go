@@ -128,6 +128,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))
+	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: items}, options...))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: items.Backlog}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	if (webDir == "") != (webURL == "") {

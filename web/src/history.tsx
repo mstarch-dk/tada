@@ -53,7 +53,7 @@ export function History({ entries }: { entries: HistoryEntry[] }) {
   );
 }
 
-function Values({ before, after }: { before: string; after: string }) {
+export function Values({ before, after }: { before: string; after: string }) {
   const short = (text: string) => text.length < 100 && !text.includes("\n");
   if (short(before) && short(after)) {
     return (

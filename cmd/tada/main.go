@@ -40,6 +40,7 @@ var commands = append([]command{
 	{"start", "[flags] <work item id>", "start a run on a work item, and follow it. tada start -h shows the flags", 1, startItem},
 	{"run", "[flags] <owner/name> <file>", "item and start in one: fix the bug that a file describes, and follow the run. tada run -h shows the flags", 1, startRun},
 	{"plan", "[flags] <number> | [flags] <owner/name> <file>", "let an agent turn a specification into an epic with drafts, and follow the run. The specification is an item or a file. Nothing is released. tada plan -h shows the flags", 1, startPlan},
+	{"rework", "[flags] <number> [<file>|-]", "let an agent change a plan that nobody has approved, and follow the run. The number is that of the epic or of the specification. The file has your request, or --request has it as a text. As often as you want: the page of the plan shows what each round changed, and there a person approves it. tada rework -h shows the flags", 1, startRework},
 	{"follow", "<run id>", "show what happens in a run until it ends, and then what became of it; Ctrl-C ends only the following", 1, followRun},
 	{"show", "<run id>", "show why a run ended, what it cost, and where its change, transcript and gate results are", 1, showRun},
 	{"message", "<run id> <text>|-", "tell the agent of a run something; it reads it before its next step. Counts as steering the run", 2, sendMessage},

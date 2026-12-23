@@ -46,6 +46,9 @@ message HiddenText {
 message StartRunRequest {
   string work_item_id = 1;
   RunSettings settings = 2;
+  // Only for the pipeline rework: what the agent should change in the plan. It
+  // can be empty if the specification has a new text.
+  string request = 3;
 }
 
 message RunSettings {

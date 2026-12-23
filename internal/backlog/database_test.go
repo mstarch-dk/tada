@@ -399,6 +399,7 @@ func TestHistory(t *testing.T) {
 		FinalSummary: Text{Set: ptr("s")}, Criteria: Checklist{Check: []int32{1}}, DoneList: Checklist{Add: []string{"d"}}, Comments: []string{"c"}, Answers: map[int32]string{1: "a"},
 	}))
 	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready), ForPerson: ptr(false), BlockedBy: List{Remove: []string{"MR-1"}}, WaitsFor: Numbers{Remove: []int32{number}}}))
+	w.exec(`UPDATE work_items SET planned = '{"place": 1}' WHERE id = $1`, id) // of an item in a plan
 	require.NoError(t, w.release(id))
 	w.run(id)
 

@@ -56,6 +56,8 @@ erDiagram
   item_pull_watch
   assistant_tokens
   run_notes
+  plans
+  plan_rounds
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -69,6 +71,8 @@ erDiagram
   people |o--o{ tools : "approved_by"
   people ||--o{ assistant_tokens : "person_id"
   people |o--o{ run_notes : "approved_by"
+  people |o--o{ plans : "approved_by"
+  people ||--o{ plan_rounds : "started_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -95,6 +99,7 @@ erDiagram
   work_items ||--o{ item_waits : "item_id"
   work_items |o--o{ backlog_history : "item_id"
   work_items ||--o{ run_notes : "item_id"
+  work_items ||--o{ plans : "epic_id, specification_id"
   runs ||--o{ steps : "run_id"
   runs ||--o{ approvals : "run_id"
   runs ||--o{ promotions : "run_id"
@@ -135,6 +140,7 @@ erDiagram
   requests |o--o{ backlog_history : "request_id"
   tool_definitions ||--o{ tools : "server, server"
   tool_definitions |o--o{ tool_calls : "definition_id"
+  plans ||--o{ plan_rounds : "epic_id"
 ```
 
 | Table | What it holds | Columns |
@@ -143,7 +149,7 @@ erDiagram
 | `people` | Who logged in, by the issuer and subject of their login | **id**, issuer, subject, login, created_at |
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from, start_settings |
-| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode |
+| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
@@ -188,6 +194,8 @@ erDiagram
 | `item_pull_watch` | Up to which time integrations has read the pull requests of a product for lines about items | **repository_id** → repositories, since, pulls_until, watched_at |
 | `assistant_tokens` | The assistants of people. internal/auth/assistants.go says how long a token lives | **id**, token_sha256, person_id → people, name, created_at, last_used_at |
 | `run_notes` | What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text | **step_id**, run_id, item_id → work_items, done, decided, not_checked, written_at, approved_sha256, approved_by → people, approved_at |
+| `plans` | The plan that an agent made of a specification: an epic, what is wrong with it, and the approval of a person | **epic_id** → work_items, specification_id → work_items, specification, not_covered, noted, faults, head, approved_at, approved_by → people |
+| `plan_rounds` | Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history | **run_id**, epic_id → plans, number, request, changed_parts, started_by → people, started_at, faults_before, faults_after, outcome, outcome_reason, ended_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 
