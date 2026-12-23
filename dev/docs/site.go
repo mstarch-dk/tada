@@ -171,12 +171,20 @@ func (s *site) contents(p *part, tree ast.Node) ([]group, error) {
 				return ast.WalkStop, fmt.Errorf("%s: %w", p.contents, err)
 			}
 			last := &groups[len(groups)-1]
-			last.Entries = append(last.Entries, entry{Label: s.label(n, src, file), file: file, fragment: fragment})
+			last.Entries = append(last.Entries, entry{Label: capital(s.label(n, src, file)), file: file, fragment: fragment})
 			return ast.WalkSkipChildren, nil
 		}
 		return ast.WalkContinue, nil
 	})
 	return slices.DeleteFunc(groups, func(g group) bool { return len(g.Entries) == 0 }), err
+}
+
+// capital lets a label begin like the others, except when it is a path.
+func capital(label string) string {
+	if strings.Contains(label, "/") || label == "" || strings.HasPrefix(label, "tada") {
+		return label
+	}
+	return strings.ToUpper(label[:1]) + label[1:]
 }
 
 var number = regexp.MustCompile(`^\d+$`)
