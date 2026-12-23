@@ -89,7 +89,7 @@ func TestGitHubProduct(t *testing.T) {
 		return commit
 	}
 
-	branch, empty := Branch(uuid.New()), write(base.Tree)
+	branch, empty := Branch(uuid.New(), "TEST-1"), write(base.Tree)
 	var pull Pull
 	t.Cleanup(func() {
 		ctx := context.Background() // that of the test has ended
@@ -169,7 +169,7 @@ func TestGitHubContract(t *testing.T) {
 	}
 
 	id := uuid.New()
-	branch := Branch(id)
+	branch := Branch(id, "TEST-1")
 	change := with("contract/"+id.String(), "x")
 	require.NoError(t, clone.Replace(ctx, remote(branch), change.Hash))
 	t.Cleanup(func() {

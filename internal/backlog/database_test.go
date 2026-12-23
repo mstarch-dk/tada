@@ -695,7 +695,7 @@ func TestRequests(t *testing.T) {
 	require.Equal(t, []string{"MR-1", "MR-2", "MR-3"}, r.Waiting)
 	require.True(t, r.Widens, "an assistant cannot say that an operator is enough")
 	require.Equal(t, "claude, the assistant of "+w.operator.caller.Login, r.AskedBy)
-	require.EqualValues(t, 2, w.get(one).OpenRequests)
+	require.Len(t, w.get(one).WaitsFor, 2)
 	require.Len(t, w.get(one).Requests, 2)
 
 	// Only a person answers, and an admin if it widens a right.
@@ -817,6 +817,12 @@ func TestImportedItem(t *testing.T) {
 	files := make([]string, 82)
 	for i := range files {
 		files[i] = fmt.Sprintf("deploy/pilot/platform/file-%d.yaml", i)
+	}
+	// Every repository shares these names. The tests of internal/backlogimport add
+	// them at the same time, in another order: one transaction with all of them
+	// could wait for theirs while they wait for this one.
+	for _, name := range []any{"@claude", "@mstarch", nil} {
+		w.exec("SELECT actor_id('imported', NULL, NULL, $1)", name)
 	}
 	require.NoError(t, pgx.BeginFunc(t.Context(), w.Pool, func(tx pgx.Tx) error {
 		for _, one := range []struct {

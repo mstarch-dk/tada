@@ -3,6 +3,8 @@ package backlog
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,10 +40,12 @@ type Item struct {
 
 	Criteria, CriteriaMet, OpenQuestions int32
 
-	OpenBlockers, OpenRequests, Children int32
-	Blocked                              bool // it waits for an item or a request
-	Ready                                bool // its state is ready, and nothing blocks it
-	Startable                            bool // tada may begin it, as far as the item itself decides
+	Blockers  []string // numbers of the items that it waits for: those that are not done
+	WaitsFor  []int32  // numbers of the requests without a yes
+	Children  int32
+	Blocked   bool // it is open, and waits for an item or a request
+	Ready     bool // its state is ready, and nothing blocks it
+	Startable bool // tada may begin it, as far as the item itself decides
 }
 
 // Filter says which items a list has. Empty fields do not matter.
@@ -64,13 +68,43 @@ func (b Backlog) List(ctx context.Context, a Actor, repository uuid.UUID, f Filt
 	if err := a.may(auth.See); err != nil {
 		return nil, err
 	}
-	return items(ctx, db.New(b.Pool), pgUUID(repository), pgtype.UUID{}, f)
+	q := db.New(b.Pool)
+	if err := f.check(ctx, q, pgUUID(repository)); err != nil {
+		return nil, err
+	}
+	return items(ctx, q, pgUUID(repository), pgtype.UUID{}, f)
+}
+
+// check refuses a value that does not exist. An empty list would look like an
+// answer.
+func (f Filter) check(ctx context.Context, q *db.Queries, repository pgtype.UUID) error {
+	for _, l := range []struct {
+		what          string
+		have, allowed []string
+	}{{"state", f.States, states}, {"type", f.Types, types}, {"priority", f.Priorities, priorities}} {
+		for _, s := range l.have {
+			if !slices.Contains(l.allowed, s) {
+				return refuse(ErrInvalid, "the %s %q does not exist: it is one of %s", l.what, s, strings.Join(l.allowed, ", "))
+			}
+		}
+	}
+	if f.Parent != "" {
+		if _, err := byNumber(ctx, q, repository, f.Parent); err != nil {
+			return err
+		}
+	}
+	if f.Milestone != "" {
+		if _, err := q.FindMilestone(ctx, db.FindMilestoneParams{RepositoryID: repository, Name: f.Milestone}); err != nil {
+			return missing(err, "milestone")
+		}
+	}
+	return nil
 }
 
 func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Filter) ([]Item, error) {
 	filter := db.ListItemsParams{
 		RepositoryID: repository, ID: id, States: list(f.States), Types: list(f.Types), Priorities: list(f.Priorities), WithLabels: list(f.Labels),
-		Milestone: f.Milestone, Parent: f.Parent, Assignee: f.Assignee, Search: f.Search,
+		Milestone: f.Milestone, Parent: strings.ToUpper(strings.TrimSpace(f.Parent)), Assignee: f.Assignee, Search: f.Search,
 		OnlyReady: f.OnlyReady, OnlyBlocked: f.OnlyBlocked, OnlyStartable: f.OnlyStartable, OnlyQuestions: f.OnlyWithQuestions,
 	}
 	if f.ForPerson != nil {
@@ -89,7 +123,7 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 			TakenBy: who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
 			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String,
 			Criteria: r.Criteria, CriteriaMet: r.CriteriaMet, OpenQuestions: r.OpenQuestions,
-			OpenBlockers: r.OpenBlockers, OpenRequests: r.OpenRequests, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
+			Blockers: r.Blockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
 		}
 		if r.Rank.Valid {
 			found[i].Rank = &r.Rank.Float64
@@ -167,6 +201,30 @@ type Details struct {
 	Requests                                           []Request // that it waits for, or waited for
 	Questions                                          []Question
 	Comments                                           []Comment
+}
+
+// Repository is one that tada knows.
+type Repository struct {
+	ID          uuid.UUID
+	StagingName string // owner/name on Forgejo
+	ProductName string // owner/name on GitHub
+}
+
+// Repository finds one by either of its names.
+func (b Backlog) Repository(ctx context.Context, a Actor, name string) (Repository, error) {
+	if err := a.may(auth.See); err != nil {
+		return Repository{}, err
+	}
+	rows, err := db.New(b.Pool).FindRepositories(ctx, name)
+	switch {
+	case err != nil:
+		return Repository{}, err
+	case len(rows) == 0:
+		return Repository{}, refuse(ErrNotFound, "tada does not know the repository %q", name)
+	case len(rows) > 1:
+		return Repository{}, refuse(ErrInvalid, "%q is the name of two repositories, one on staging and one on GitHub", name)
+	}
+	return Repository{ID: rows[0].ID.Bytes, StagingName: rows[0].StagingName, ProductName: rows[0].ProductName}, nil
 }
 
 // Find returns the id of the item with this number.
@@ -327,6 +385,9 @@ func (b Backlog) Flow(ctx context.Context, a Actor, repository uuid.UUID, milest
 	var blockers []db.ListBlockersRow
 	err := pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
 		q := db.New(tx)
+		if err := (Filter{Milestone: milestone}).check(ctx, q, pgUUID(repository)); err != nil {
+			return err
+		}
 		open := []string{Draft, NeedsInfo, Ready, InProgress, NeedsPerson}
 		if all, err = items(ctx, q, pgUUID(repository), pgtype.UUID{}, Filter{States: open}); err != nil {
 			return err

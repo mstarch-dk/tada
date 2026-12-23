@@ -151,6 +151,8 @@ It is released, not for a person, not taken, every request that it waits for has
 - **A person's pull request names an item** in a line of its own: `Item: MR-12`, or `Completes: MR-12`. `integrations` finds it when it reads merged pull requests. As in [ADR-0018](0018-tada-ends-at-the-merged-product-pull-request.md), it reads only this fixed pattern, and only from authors with write access. `Completes` makes the item `done`, which can let the next one begin.
 - **An export writes the backlog as Markdown,** in the format of Backlog.md, for reading, for backup and for leaving tada. Only a person starts it, because a public repository would publish text of agents (T12). It is a copy: tada does not follow later changes in it.
 
+*Note 2026-12-23, TASK-29.5 [Pull requests complete items]: the first two points are built. "The branch, the commit and the pull request" are those on the product; branches and commits in staging keep only the id of the run ([promotion.md](../architecture/promotion.md#the-number-of-the-item)).*
+
 *Note 2026-12-22, decided and not built yet: a release has a mode: `auto`, `plan` or `manual`. A change of the text by a person who may release no longer ends the release; one by an assistant or an agent still does ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
 ## Consequences

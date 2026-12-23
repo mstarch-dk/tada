@@ -87,11 +87,14 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	return c, nil
 }
 
-// Branch of a change on the product.
-func Branch(run uuid.UUID) string { return "tada/" + run.String() }
+// Branch of a change on the product, with the number of its item. A promotion
+// keeps it: older ones have another name.
+func Branch(run uuid.UUID, item string) string { return "tada/" + item + "-" + run.String() }
 
 // commitMessage has no text of a person or an agent.
-func commitMessage(run uuid.UUID) string { return "Change of tada run " + run.String() }
+func commitMessage(run uuid.UUID, item string) string {
+	return "Change of tada run " + run.String() + " for " + item
+}
 
 // pullRequest is what others will see on GitHub. The person sees the same text
 // before the approval. It has no text of the agent: such a text could mention
@@ -108,7 +111,7 @@ func pullRequest(c Change) (title, body string) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
-	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Run | `%s` |\n| Tree | `%s` |\n", uuid.UUID(c.ID.Bytes), c.StagingTree.String)
+	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
 	names := map[string][]string{}
 	for _, result := range c.Results {
 		names[result.Outcome] = append(names[result.Outcome], "`"+result.Gate+"`")
@@ -118,7 +121,7 @@ func pullRequest(c Change) (title, body string) {
 		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
 	}
 	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
-	return "tada: " + title, b.String()
+	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

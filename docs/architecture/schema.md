@@ -52,6 +52,8 @@ erDiagram
   tool_definitions
   tools
   tool_calls
+  item_pulls
+  item_pull_watch
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -76,6 +78,8 @@ erDiagram
   repositories ||--o{ requests : "repository_id"
   repositories ||--o{ item_waits : "repository_id"
   repositories ||--o{ backlog_history : "repository_id"
+  repositories ||--o{ item_pulls : "repository_id"
+  repositories ||--o| item_pull_watch : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -143,7 +147,7 @@ erDiagram
 | `artifacts` | What a step produced: patches, reports, evidence. Never changed. The content is in object storage | **id**, step_id → steps, type, schema_version, object_key, sha256, size_bytes, created_at, untrusted |
 | `gate_results` | The result of one gate for one tree, with its evidence and what it did not check | **id**, step_id → steps, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id → artifacts, created_at |
 | `approvals` | A person's decision about one tree of a run | **id**, run_id → runs, tree_hash, decision, reason, is_exception, decided_by → people, decided_at |
-| `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories |
+| `promotions` | The pull request on the product for an approved tree, and the commits of its merge | **id**, run_id → runs, approval_id → approvals, tree_hash, approval_decision, staging_commit, status, pull_request_number, merge_commits, created_at, merged_at, repository_id → repositories, branch |
 | `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
@@ -175,6 +179,8 @@ erDiagram
 | `tool_definitions` | Each definition that a tool of an MCP server ever had. Never changed | **id**, server, tool, sha256, definition, seen_at |
 | `tools` | What each MCP server offers now, and what a person approved. A run can use a tool only while both are the same | **server** → tool_definitions, **tool**, offered_id, offered_at, approved_id, approved_by → people, approved_at |
 | `tool_calls` | Each tool call of a run and what mcp-gateway decided about it, written before the call is passed on | **id**, step_id → steps, server, tool, definition_id → tool_definitions, arguments, argument_bytes, status, reason, result_bytes, flags, trace_id, started_at, ended_at |
+| `item_pulls` | The items that merged pull requests of people name or complete, and what tada did about it; no text of them | **repository_id** → repositories, **pull_request_number**, **item_number**, **completes**, author, merged_at, result, recorded_at |
+| `item_pull_watch` | Up to which time integrations has read the pull requests of a product for lines about items | **repository_id** → repositories, since, pulls_until, watched_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

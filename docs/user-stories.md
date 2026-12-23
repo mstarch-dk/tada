@@ -70,13 +70,13 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | # | Story | Today | Planned in |
 | --- | --- | --- | --- |
 | 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | – |
-| 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Bugs only | 29.1 [Data model], 29.2 [Command line]; features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
-| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Missing | 29.1 [Data model], 29.2 [Command line] |
+| 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | On the command line; tada itself does bugs only | 29.9 [Pages with a map]; features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
+| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | On the command line; tada does not follow the priorities yet | 29.6 [Release and start by itself], 29.9 [Pages with a map] |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
-| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | Missing | 29.4 [MCP for assistants], 29.5 [Pull requests of people], 29.11 [Move of the backlog] |
-| 8 | [Give agents the context](#8-give-agents-the-context) | Missing | 29.7 [Agents read the backlog], 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
+| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line | 29.4 [MCP for assistants], 29.11 [Move of the backlog] |
+| 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.9 [Pages with a map], 21.18 [Live steering], 21.21 [UI for intake] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
@@ -104,27 +104,27 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [x] A bug is handed over as a text file, with one command
 - [ ] So is a small feature, a refactoring or a missing test
-- [ ] An item gets a short number that I can use in conversation, such as `MR-12`
-- [ ] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
+- [x] An item gets a short number that I can use in conversation, such as `MR-12`
+- [x] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
 - [ ] I can do it on a page, on the command line, or by asking my assistant
-- [ ] Work that only a person can do has its place there too, and tada never begins it
+- [x] Work that only a person can do has its place there too, and tada never begins it
 - [x] Files of a refused type, such as a database migration, stop the change
 - [ ] tada recognises refused work before an agent spends money on it
 
-**Today:** `tada item` stores a text, and every text counts as a bug. [ADR-0006](adr/0006-supported-and-refused-task-types-for-the-mvp.md) allows features from phase 2, but no task of phase 2 builds their pipeline. **This is one of the two largest gaps: tada can repair software, but not build it.** [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) decides on one general pipeline: the agent chooses how to work, and tada chooses what has to be proven.
+**Today:** `tada item create` stores an item with all of this, also one for a person, on the command line; the pages follow with 29.9 [Pages with a map]. A run treats every item as a bug. [ADR-0006](adr/0006-supported-and-refused-task-types-for-the-mvp.md) allows features from phase 2, but no task of phase 2 builds their pipeline. **This is one of the two largest gaps: tada can repair software, but not build it.** [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) decides on one general pipeline: the agent chooses how to work, and tada chooses what has to be proven.
 
 ### 3. Steer with the backlog
 
 *As a product owner, I want to order, connect and drop work, so that tada always does what matters most now.*
 
-- [ ] Items belong to a larger goal, an epic
-- [ ] I can say that one item needs another first
+- [x] Items belong to a larger goal, an epic
+- [x] I can say that one item needs another first
 - [ ] I set priorities, and tada follows them for what it starts next
-- [ ] I can decline an item with a reason, and it stays readable
+- [x] I can decline an item with a reason, and it stays readable
 - [ ] I can change direction at any time, without stopping what already works well
-- [ ] I see who changed what, and when
+- [x] I see who changed what, and when
 
-**Today:** only the data and the rules, in [internal/backlog](../internal/backlog/README.md). No command and no page uses them yet. **This is the other large gap:** the plan for tada itself is steered this way every day, and its users cannot do it.
+**Today:** all of this works [on the command line](dev-setup.md#use-the-backlog), and there is no page yet. **tada does not follow the priorities:** a person still starts each run, until 29.6 [Release and start by itself].
 
 ### 4. Turn a specification into items
 
@@ -178,27 +178,27 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 *As a developer, I want to use the same backlog as tada when I work on the product myself, so that we neither do the same work twice nor lose track of each other.*
 
-- [ ] My assistant reads and writes the backlog, with the command line or MCP
-- [ ] I take an item, and tada leaves it alone, and the other way round
-- [ ] My branch and pull request name the item, and the merge completes it
+- [x] My assistant reads and writes the backlog, with the command line or MCP
+- [x] I take an item, and tada leaves it alone, and the other way round
+- [x] My pull request names the item, and the merge completes it
 - [ ] An item that I finish lets tada begin what waited for it
 - [ ] My assistant cannot release work to tada or approve a change
 - [ ] It can do what Backlog.md does for tada today, except for [listed differences](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#backlogmd-function-by-function)
 - [ ] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
 
-**Today:** nothing. tada knows only its own work. **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
+**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It uses the session of the person, so nothing but these instructions keeps it from starting a run or approving; its own token comes with 29.4 [MCP for assistants]. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
 
 ### 8. Give agents the context
 
 *As an operator, I want an agent to know why its item exists and what was decided before, so that it does not have to guess and I do not have to repeat myself.*
 
-- [ ] Each agent gets its item, the criteria, the epic, and the results of what the item depends on
-- [ ] It can search and read the rest of the backlog of its repository
+- [x] Each agent gets its item, the criteria, the epic, and the results of what the item depends on
+- [x] It can search and read the released and finished items of its repository
 - [ ] It leaves a closing note: what was done, what was decided and why, and what was not checked
 - [ ] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets the title and text of its item, and the repository. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has two [tools](../internal/backlogtools/README.md) to search and read the backlog. The pilot does not have the tools yet. Agents leave no notes. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
 
 ### 9. Turn findings into follow-ups
 

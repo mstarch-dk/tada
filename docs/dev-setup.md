@@ -243,6 +243,28 @@ The command follows the run until the change is in staging or a person must look
 | `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
 | `tada interrupt <run id> [why]` | Stops the agent and keeps what it changed. `tada stop run` ends the whole run at once | operator |
 
+### Use the backlog
+
+The [shared backlog](../internal/backlog/README.md) has commands of its own. They work like those of Backlog.md:
+
+```bash
+export TADA_REPOSITORY=acme/go-stockroom
+go run ./cmd/tada item create "Totals ignore the discount" --type bug --priority high --ac "The total is right"
+go run ./cmd/tada item list --ready
+```
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada agent-instructions` | How an assistant finds, creates, does and finishes work. Put a line into the `CLAUDE.md` or `AGENTS.md` of the product that says to start there | none |
+| `tada item list`, `search`, `flow`, `view`, `history` | Read: `--ready` is what can begin, `--blocked` what waits and for what, `flow` the steps by dependency. With `--json` for programs | viewer |
+| `tada item create`, `edit`, `take`, `ask`, `answer`, `comment` | Write; `edit` changes several items at once | operator |
+| `tada item archive`, `restore`, `promote`, `demote` | Decline an item with a reason, bring it back, and turn a draft into an item or back | operator |
+| `tada item delete`, and `tada item settings` with flags | Remove an item for good; the prefix of new numbers and the default definition of done | admin |
+| `tada milestone list`, `create`, `edit` | Milestones | viewer, operator |
+| `tada request list`, `raise` | Questions that a person answers with yes or no. No page offers the answer yet | viewer, operator |
+
+`-h` after a command shows its flags. In a checkout, the repository comes from the remote `origin`; otherwise use `--repo` or `TADA_REPOSITORY`. `tada item <owner/name> <file>` stores a bug as before, and `tada start` wants the id that `tada item view` shows.
+
 Every line that the client writes shows control characters as `<U+001B>`, so a text from an agent or a repository cannot control the terminal. A command without the needed role is refused, with the role that it needs and the roles that you have. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
 
 ### End-to-end test
