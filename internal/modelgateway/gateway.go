@@ -24,16 +24,18 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 
+	"tada/internal/modelgateway/calltime"
 	"tada/internal/runtoken"
 	"tada/internal/tracing"
 )
 
 const (
-	maxBody     = 8 << 20     // a conversation of a million tokens has about 2.5 MB
-	maxAnswer   = 32 << 20    // of a provider
-	maxSettings = 16 << 10    // the limit of the column
-	maxAttempts = 3           // the first one and two retries
-	maxWait     = time.Minute // between two attempts
+	maxBody     = 8 << 20          // a conversation of a million tokens has about 2.5 MB
+	maxAnswer   = 32 << 20         // of a provider
+	maxSettings = 16 << 10         // the limit of the column
+	maxAttempts = 3                // the first one and two retries
+	maxWait     = time.Minute      // between two attempts
+	finishTime  = 10 * time.Second // to record the result
 )
 
 // Gateway serves agents.
@@ -46,13 +48,16 @@ type Gateway struct {
 	Modes     []string      // that runs may use; empty: only live
 	Scripts   string        // directory with <script>.json, for fake
 	Objects   Objects       // for record and replay
+	// Only tests set these two. Otherwise they are those of calltime.
+	CallTime, LongestAnswer time.Duration
+
+	sent sentCalls
 }
 
-// NewClient returns the client for providers.
+// NewClient returns the client for providers. It has no time limit of its own:
+// send has one for the whole call.
 func NewClient() *http.Client {
 	return &http.Client{
-		// The longest answer that a model may give takes 5 to 7 minutes.
-		Timeout: 10 * time.Minute,
 		// A redirect would send the key and the code to another address.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -81,6 +86,8 @@ type prepared struct {
 	key      string
 	body     []byte
 	highest  int64
+	repeat   string    // for sentCalls; empty if no provider is asked
+	earlier  *sentCall // whose answer this request gets, instead of being sent
 }
 
 // ServeHTTP accepts a request in Anthropic's Messages format for any model.
@@ -111,7 +118,17 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return call, err
 	})
 	who := fmt.Sprintf("call %s of run %s, step %s, mode %s", id, claims.RunID, claims.StepID, shorten(cmp.Or(claims.Mode, runtoken.Live)))
-	if refused := (refusal{}); errors.As(err, &refused) {
+	if refused := (refusal{}); errors.As(err, &refused) && refused.stop == StopRepeated {
+		log.Printf("%s: %s", who, refused.message)
+		select {
+		case <-r.Context().Done(): // the next one can still have it
+			return
+		case <-p.earlier.done:
+		}
+		g.sent.remove(p.earlier)
+		write(w, p.earlier.answer, p.earlier.failure)
+		return
+	} else if errors.As(err, &refused) {
 		log.Printf("%s: refused with status %d", who, refused.status)
 		writeError(w, refused)
 		return
@@ -127,6 +144,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var sent *sentCall
+	if p.repeat != "" {
+		sent = g.sent.add(id, p.repeat, r.Context())
+	}
 	traced, end := tracing.Step(r.Context(), claims.RunID, claims.StepID, "model-gateway: call", attribute.String("model", p.req.Model), attribute.String("mode", p.mode))
 	answer, result, failure := g.answer(traced, claims, token, id, p)
 	if failure != nil {
@@ -135,20 +156,29 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		end(nil)
 	}
 	// Also when the agent no longer waits.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), finishTime)
 	defer cancel()
 	if err := g.Store.Finish(ctx, id, result); err != nil {
 		// It stays pending and counts with its highest cost.
 		log.Printf("%s: the result cannot be recorded: %v", who, err)
-		writeError(w, refusal{status: http.StatusServiceUnavailable, message: "the result of the call cannot be recorded"})
-		return
-	}
-	if failure != nil {
+		answer, failure = nil, &refusal{status: http.StatusServiceUnavailable, message: "the result of the call cannot be recorded"}
+	} else if failure != nil {
 		log.Printf("%s: failed after %d retries; model_calls has the error", who, result.Retries)
+	} else {
+		log.Printf("%s: succeeded after %d retries, %d millionths of a euro", who, result.Retries, result.Cost)
+	}
+	if sent != nil {
+		g.sent.finish(sent, answer, failure)
+	}
+	write(w, answer, failure)
+}
+
+// write gives the agent the answer, or the reason why there is none.
+func write(w http.ResponseWriter, answer []byte, failure *refusal) {
+	if failure != nil {
 		writeError(w, *failure)
 		return
 	}
-	log.Printf("%s: succeeded after %d retries, %d millionths of a euro", who, result.Retries, result.Cost)
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(answer)
 }
@@ -272,6 +302,14 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 			return p, call, refuse(http.StatusServiceUnavailable, "the gateway has no key for the provider %s", t.provider.Name)
 		}
 	}
+	if !offline {
+		// After every check but those of the budget, because it costs nothing.
+		p.repeat = repeatKey(claims, p)
+		if p.earlier = g.sent.take(p.repeat, r.Context()); p.earlier != nil {
+			return p, call, refusal{status: http.StatusConflict, stop: StopRepeated, message: fmt.Sprintf(
+				"not sent: it repeats the call %s, for which nobody waited any more, and gets its answer", p.earlier.id)}
+		}
+	}
 	p.highest = route.Price.highest(p.body, req.MaxTokens)
 	if run.Spent+p.highest > run.Limit {
 		// Not 429, because clients try that again.
@@ -328,11 +366,24 @@ func settingsOf(body []byte) ([]byte, error) {
 }
 
 // send sends a call, and again when the provider is busy or does not answer.
-// It returns the answer for the agent, or what to tell it instead.
+// It returns the answer for the agent, or what to tell it instead. All attempts
+// together have one time limit, which is shorter than what an agent waits.
 func (g *Gateway) send(agent context.Context, p prepared) ([]byte, Result, *refusal) {
+	// An agent that hangs up does not end the request: the provider would still
+	// charge for it, and the cost would be unknown.
+	limit := cmp.Or(g.CallTime, calltime.Call)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(agent), limit)
+	defer cancel()
+	end := time.Now().Add(limit)
 	var result Result
 	for wait := g.Backoff; ; wait *= 4 {
-		status, header, body, err := g.post(agent, p)
+		status, header, body, err := g.post(ctx, p)
+		if err != nil && ctx.Err() != nil {
+			// The provider may have worked all the time and charge for it.
+			result.Cost = p.highest
+			result.Err = fmt.Sprintf("no answer within %s, so it counts with its highest cost", limit)
+			return nil, result, p.failure(status, err, body)
+		}
 		if err == nil && status == http.StatusOK {
 			return g.receive(p, result, body)
 		}
@@ -347,7 +398,9 @@ func (g *Gateway) send(agent context.Context, p prepared) ([]byte, Result, *refu
 			delay = max(delay, time.Duration(min(seconds, 3600))*time.Second)
 		}
 		again := err != nil || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500
-		if !again || result.Retries == maxAttempts-1 || delay > maxWait {
+		// One that is cut would be paid for, and its answer lost.
+		late := time.Until(end)-delay < cmp.Or(g.LongestAnswer, calltime.LongestAnswer)
+		if !again || late || result.Retries == maxAttempts-1 || delay > maxWait {
 			return nil, result, p.failure(status, err, body)
 		}
 		select {
@@ -359,10 +412,8 @@ func (g *Gateway) send(agent context.Context, p prepared) ([]byte, Result, *refu
 	}
 }
 
-func (g *Gateway) post(agent context.Context, p prepared) (int, http.Header, []byte, error) {
-	// An agent that hangs up does not end the request: the provider would still
-	// charge for it, and the cost would be unknown.
-	req, err := http.NewRequestWithContext(context.WithoutCancel(agent), http.MethodPost, p.route.Endpoint, bytes.NewReader(p.body))
+func (g *Gateway) post(ctx context.Context, p prepared) (int, http.Header, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.route.Endpoint, bytes.NewReader(p.body))
 	if err != nil {
 		return 0, nil, nil, err
 	}

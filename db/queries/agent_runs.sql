@@ -50,8 +50,10 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (step_id) DO NOTHING;
 
 -- name: GetLastModelCall :one
+-- Without repeated requests: they got the answer of an earlier call, which says
+-- how it ended.
 SELECT status, stop_reason FROM model_calls
-WHERE step_id = $1 AND status <> 'pending'
+WHERE step_id = $1 AND status <> 'pending' AND stop_reason IS DISTINCT FROM 'repeated'
 ORDER BY started_at DESC, id DESC
 LIMIT 1;
 

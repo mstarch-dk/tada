@@ -114,18 +114,52 @@ limits:
     why: Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner
   - id: model-attempt-time
     area: models
-    what: Time of one attempt at a provider
+    what: Time of a call, with all attempts at the provider
     value: 10 min
     compare: 600 seconds
     by: model-gateway
     set: constant
-    at: ['internal/modelgateway/gateway.go: Timeout: 10 * time.Minute']
-    per: attempt
-    protects: stability
+    at:
+      - 'internal/modelgateway/gateway.go: limit := cmp.Or(g.CallTime, calltime.Call)'
+      - 'internal/modelgateway/calltime/calltime.go: Call = 10 * time.Minute'
+    per: call
+    protects: money, stability
     effect: stops
     message: the provider did not answer
+    seen: 'Log of `model-gateway`, and `error` in `model_calls`: "no answer within"'
+    note: The call goes on when its agent hangs up, because the provider charges for it anyway. One that reaches this limit counts with its highest possible cost.
+    why: The longest measured answer takes 5 to 7 minutes. It is less than OpenHands waits, so that no second call begins next to the first (`TestTimesFit`)
+  - id: model-late-attempt
+    area: models
+    what: Time that must be left for another attempt
+    value: 7 min
+    compare: 420 seconds
+    by: model-gateway
+    set: constant
+    at:
+      - 'internal/modelgateway/gateway.go: cmp.Or(g.LongestAnswer, calltime.LongestAnswer)'
+      - 'internal/modelgateway/calltime/calltime.go: LongestAnswer = 7 * time.Minute'
+    per: attempt
+    protects: money
+    effect: stops
+    message: the provider failed with status
     seen: 'Log of `model-gateway`, and `error` in `model_calls`'
-    why: The longest answer takes 5 to 7 minutes
+    note: So a provider is asked again only in the first 3 minutes of a call.
+    why: The longest measured answer. A shorter rest could cut an answer that is paid for
+  - id: model-answer-kept
+    area: models
+    what: Time that an answer is kept that nobody waited for
+    value: 2 min
+    compare: 120 seconds
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/calltime/calltime.go: Keep = 2 * time.Minute']
+    per: call
+    protects: money
+    effect: expires
+    silent: true
+    note: The next equal request of the same step gets it, once. A restart of the gateway loses it.
+    why: OpenHands asks again after 8 to 64 seconds
   - id: model-attempts
     area: models
     what: Attempts at a provider
@@ -138,8 +172,8 @@ limits:
     effect: stops
     message: 'failed after … retries; model_calls has the error'
     seen: Log of `model-gateway`
-    note: For no answer and for the statuses 408, 429 and 5xx. A provider that asks for more than a minute is not waited for that long.
-    why: No reason is written down
+    note: For no answer and for the statuses 408, 429 and 5xx. A provider that asks for more than a minute is not waited for that long. All attempts share the time of the call.
+    why: A provider is often busy only for a moment
   - id: model-provider-answer
     area: models
     what: Answer of a provider, as sent
@@ -170,18 +204,19 @@ limits:
   - id: openhands-model-time
     area: models
     what: Time that OpenHands waits for an answer
-    value: 11 min
-    compare: 660 seconds
+    value: 12 min
+    compare: 720 seconds
     by: openhands
     set: configuration
-    at: ['internal/executor/openhands/openhands.go: "timeout": 660']
+    at:
+      - 'internal/modelgateway/calltime/calltime.go: Agent = 12 * time.Minute'
+      - 'internal/executor/openhands/openhands.go: "timeout": int(calltime.Agent.Seconds())'
     per: request
     protects: stability
     effect: stops
     seen: Transcript of the run
-    note: The gateway may still be busy with its next attempt. OpenHands asks again, and both calls cost money.
-    why: One minute more than one attempt of the gateway
-    assumed: that both requests really run side by side; nobody has seen it
+    note: OpenHands hangs up and sends the same request again. If the first call still runs, or its answer is kept, the second one gets that answer.
+    why: Two minutes more than a call of the gateway, which also records it
   - id: openhands-model-retries
     area: models
     what: Attempts of OpenHands
@@ -192,7 +227,7 @@ limits:
     protects: stability
     effect: stops
     seen: Transcript of the run
-    note: Each one can be 3 attempts of the gateway.
+    note: Each one can be 3 attempts of the gateway, one after the other and never side by side.
     why: Default
   - id: hetzner-time
     area: models
@@ -247,16 +282,20 @@ limits:
   - id: model-stop-time
     area: models
     what: Time to finish calls when model-gateway restarts
-    value: 5 min
+    value: 12 min
+    compare: 720 seconds
     by: model-gateway
     set: constant
-    at: ['cmd/model-gateway/main.go: context.WithTimeout(context.Background(), 5*time.Minute)']
+    at:
+      - 'internal/modelgateway/calltime/calltime.go: Stop = 12 * time.Minute'
+      - 'deploy/pilot/platform/compose.yaml: stop_grace_period: 730s'
+      - 'deploy/helm/tada/templates/model-gateway.yaml: terminationGracePeriodSeconds: 730'
     per: restart
     protects: money
     effect: stops
     silent: true
-    note: A call that is still going on stays pending, and then counts with its highest possible cost.
-    why: No reason is written down. One attempt may take 10 minutes
+    note: It ends as soon as no call runs. A call that is cut, such as by a crash, stays pending and counts with its highest possible cost. The local stack gives only the 10 seconds of Docker.
+    why: As long as a call may take, with recording it
   - id: model-recording-time
     area: models
     what: Time to store or read a recorded call
@@ -2794,11 +2833,11 @@ paths:
       - {at: '`model-gateway` takes the request', limits: [model-request-time, model-request, model-settings]}
       - {at: '`model-gateway` looks at the budget', limits: [run-cost, step-cost, model-calls-gateway]}
       - {at: The provider answers, limits: [hetzner-rate, hetzner-time, mistral-output, anthropic-request, model-answer]}
-      - {at: '`model-gateway` waits', limits: [model-attempt-time, model-attempts, model-provider-answer]}
-      - {at: OpenHands waits, limits: [openhands-model-time, openhands-model-retries]}
+      - {at: '`model-gateway` waits', limits: [model-attempt-time, model-attempts, model-late-attempt, model-provider-answer]}
+      - {at: OpenHands waits, limits: [openhands-model-time, openhands-model-retries, model-answer-kept]}
     effective:
       - {limit: model-answer, why: 'The length. The request is far from its 8 MiB in a normal run'}
-      - {limit: hetzner-time, why: 'The time with GLM. With the others it is the 10 minutes of an attempt'}
+      - {limit: hetzner-time, why: 'The time with GLM. With the others it is the 10 minutes of a call'}
       - {limit: run-cost, why: 'Near the end of the money. The highest possible cost of the call has to fit'}
   - id: run
     title: A run from start to end
@@ -2871,7 +2910,7 @@ symptoms:
   - {what: 'A call of a tool fails with a general error', limits: [agentgateway-time, agentgateway-body, agentgateway-rate, tool-hook], look: 'Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway'}
   - {what: 'An agent says that it has no tools', limits: [openhands-tool-time, tool-definition, tool-count], look: '`tada tools`, log of `mcp-gateway`'}
   - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
-  - {what: 'A run was more expensive than its answers', limits: [openhands-model-time, model-attempts, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
+  - {what: 'A run was more expensive than its answers', limits: [model-attempt-time, model-answer-kept, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
   - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures], look: '`tada status` has the reason'}
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
   - {what: 'A run ended without a clear reason', limits: [server-memory, sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
@@ -2891,8 +2930,6 @@ revise:
   - {kind: silent, limits: [forwarder-connections], what: 'The 101st connection of a sandbox is closed without a line in the log'}
   - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
   - {kind: contradictory, limits: [run-token, definition-ranges], what: 'A definition may ask for a try of 6 hours, but a token lasts 2. Today''s 45 minutes are safe'}
-  - {kind: contradictory, limits: [model-attempts, model-attempt-time, openhands-model-time], what: 'The gateway may need 30 minutes for a call, and OpenHands gives up after 11. Then a second call can cost money next to the first'}
-  - {kind: contradictory, limits: [model-stop-time, model-attempt-time], what: 'A restart waits 5 minutes for calls that may take 10'}
   - {kind: contradictory, limits: [gate-files, commit-file-size, approval-diff], what: 'A change may have 2000 files of 10 MiB, and nobody can approve more than 1 MiB. The run is paid for by then'}
   - {kind: contradictory, limits: [server-memory, sandbox-memory, runs-at-once], what: 'Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each'}
   - {kind: contradictory, limits: [lost-time, gate-lifetime], what: 'A gate may work for up to 270 minutes, and counts as lost after 90'}
@@ -2961,6 +2998,7 @@ left_out:
   - {in: internal/bugfix/workflow.go, text: 'until it works', reason: 'In end-time'}
   - {in: internal/executor/runner.go, text: '4 << 10', reason: 'In the note of runner-output'}
   - {in: internal/modelgateway/gateway.go, text: 'maxSettings', reason: 'In model-settings'}
+  - {in: internal/modelgateway/gateway.go, text: 'finishTime', reason: 'Time to record a call that has ended. It is part of model-stop-time'}
   - {in: internal/modelgateway/gateway.go, text: 'maxWait', reason: 'In the note of model-attempts'}
   - {in: cmd/tada/run.go, text: '1<<20', reason: 'Behind another limit in this list, which comes first'}
   - {in: internal/evals/model.go, text: 'maxReply', reason: 'Behind another limit in this list, which comes first'}

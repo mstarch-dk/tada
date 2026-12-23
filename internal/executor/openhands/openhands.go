@@ -23,6 +23,7 @@ import (
 
 	"tada/internal/agentrunner"
 	"tada/internal/executor"
+	"tada/internal/modelgateway/calltime"
 	"tada/internal/sandbox"
 )
 
@@ -110,7 +111,7 @@ func (e *Executor) Start(ctx context.Context, id string, job executor.Job) error
 		return map[string]any{
 			"model": "anthropic/" + job.Model, "base_url": job.Gateway, "api_key": job.Token, "usage_id": purpose,
 			"stream": false, "max_output_tokens": cmp.Or(job.MaxAnswer, maxAnswer),
-			"timeout": 660, // seconds: model-gateway waits 600 for a provider
+			"timeout": int(calltime.Agent.Seconds()),
 		}
 	}
 	request := map[string]any{
