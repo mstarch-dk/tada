@@ -252,8 +252,8 @@ func TestAlertsAreExplained(t *testing.T) {
 			t.Errorf("%s has no section for the alert %s", guide, alert[1])
 		}
 	}
-	for _, named := range regexp.MustCompile(`(docs/[\w/-]+\.md)(?:#([\w-]+))?`).FindAllSubmatch(rules, -1) {
-		file, fragment := string(named[1]), string(named[2])
+	for _, named := range regexp.MustCompile(`(docs/[\w/-]+\.md)(?:#([\w-]+))?`).FindAllStringSubmatch(string(rules), -1) {
+		file, fragment := named[1], named[2]
 		if text, exists := all[file]; !exists || fragment != "" && !anchors(text)[fragment] {
 			t.Errorf("the mail of an alert names %s, which does not exist", named[0])
 		}
