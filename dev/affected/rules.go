@@ -344,6 +344,7 @@ var notSelected = map[string]string{
 	"kind-deps-check":      "kind-e2e uses the same services",
 	"release-check":        "part of dev-e2e",
 	"generate-check":       "a quick check",
+	"limits-check":         "a quick check, and only a remark",
 	"diagrams-check":       "started by make check when a document changed",
 	"dev-protected-paths":  "part of dev-e2e",
 	"kind-policies":        "part of kind-e2e",

@@ -188,6 +188,6 @@ func TestFind(t *testing.T) {
 	}
 	require.Contains(t, l.answer("the cost limit of the run"), "counts   this one.")
 	require.Contains(t, l.answer("the arguments have 3 bytes, and 2 are allowed"), "before   ")
-	require.Contains(t, l.answer("no such text"), "No limit has this text")
+	require.Contains(t, l.answer("zebra"), "No limit has this text")
 	require.Contains(t, l.answer(" "), "Say what you see")
 }
