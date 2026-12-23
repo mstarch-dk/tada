@@ -41,6 +41,7 @@ type Item struct {
 	Criteria, CriteriaMet, OpenQuestions int32
 
 	Blockers  []string // numbers of the items that it waits for: those that are not done
+	Finished  []string // numbers of the items that it waited for: those that are done
 	WaitsFor  []int32  // numbers of the requests without a yes
 	Children  int32
 	Blocked   bool // it is open, and waits for an item or a request
@@ -123,7 +124,7 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 			TakenBy: who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
 			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String,
 			Criteria: r.Criteria, CriteriaMet: r.CriteriaMet, OpenQuestions: r.OpenQuestions,
-			Blockers: r.Blockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
+			Blockers: r.Blockers, Finished: r.FinishedBlockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
 		}
 		if r.Rank.Valid {
 			found[i].Rank = &r.Rank.Float64
@@ -201,6 +202,7 @@ type Details struct {
 	Requests                                           []Request // that it waits for, or waited for
 	Questions                                          []Question
 	Comments                                           []Comment
+	Work                                               Work
 }
 
 // Repository is one that tada knows.
@@ -243,7 +245,10 @@ func (b Backlog) Get(ctx context.Context, a Actor, id uuid.UUID) (d Details, err
 	}
 	// One snapshot, so that the version fits everything else.
 	err = pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		d, err = details(ctx, db.New(tx), pgUUID(id))
+		q := db.New(tx)
+		if d, err = details(ctx, q, pgUUID(id)); err == nil {
+			d.Work, err = workOf(ctx, q, pgUUID(id))
+		}
 		return err
 	})
 	return d, err

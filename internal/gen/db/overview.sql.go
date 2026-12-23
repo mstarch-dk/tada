@@ -35,6 +35,47 @@ func (q *Queries) GetGateEvidence(ctx context.Context, arg GetGateEvidenceParams
 	return i, err
 }
 
+const listRepositoriesWithItems = `-- name: ListRepositoriesWithItems :many
+SELECT p.staging_name, p.product_name,
+       (count(w.id) FILTER (WHERE w.state NOT IN ('done', 'declined')))::integer AS open_items,
+       (count(w.id) FILTER (WHERE w.state = 'done'))::integer AS done_items
+FROM repositories p LEFT JOIN work_items w ON w.repository_id = p.id
+WHERE p.staging_name LIKE '%/%'
+GROUP BY p.id ORDER BY p.staging_name
+`
+
+type ListRepositoriesWithItemsRow struct {
+	StagingName string
+	ProductName string
+	OpenItems   int32
+	DoneItems   int32
+}
+
+func (q *Queries) ListRepositoriesWithItems(ctx context.Context) ([]ListRepositoriesWithItemsRow, error) {
+	rows, err := q.db.Query(ctx, listRepositoriesWithItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRepositoriesWithItemsRow
+	for rows.Next() {
+		var i ListRepositoriesWithItemsRow
+		if err := rows.Scan(
+			&i.StagingName,
+			&i.ProductName,
+			&i.OpenItems,
+			&i.DoneItems,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRuns = `-- name: ListRuns :many
 SELECT r.id, r.work_item_id, p.staging_name, r.title, r.status, r.end_reason, r.created_at, r.ended_at,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro,
@@ -124,7 +165,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 
 const listWorkItems = `-- name: ListWorkItems :many
 
-SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
+SELECT w.id, p.staging_name, w.number, w.title, w.state, w.source_url, w.created_at,
        (SELECT count(*) FROM runs r WHERE r.work_item_id = w.id)::integer AS runs,
        last.id AS last_run_id, coalesce(last.status, '')::text AS last_run_status
 FROM work_items w
@@ -144,6 +185,7 @@ type ListWorkItemsParams struct {
 type ListWorkItemsRow struct {
 	ID            pgtype.UUID
 	StagingName   string
+	Number        string
 	Title         string
 	State         string
 	SourceUrl     pgtype.Text
@@ -168,6 +210,7 @@ func (q *Queries) ListWorkItems(ctx context.Context, arg ListWorkItemsParams) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.StagingName,
+			&i.Number,
 			&i.Title,
 			&i.State,
 			&i.SourceUrl,

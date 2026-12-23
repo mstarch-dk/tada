@@ -182,7 +182,7 @@ bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
 
 The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server. An assistant gets [a token of its own](assistants.md) instead.
 
-**In a browser,** the pages with runs, evidence and approval are at <http://localhost:8080>, with the same users. `make web-dev` shows them at <http://localhost:5173> with every edit in `web/`; see [its README](../web/README.md).
+**In a browser,** the pages with the backlog, runs, evidence and approval are at <http://localhost:8080>, with the same users. `make web-dev` shows them at <http://localhost:5173> with every edit in `web/`; see [its README](../web/README.md).
 
 **The real login,** through Dex with fixed users instead of GitHub:
 
@@ -245,7 +245,7 @@ The command follows the run until the change is in staging or a person must look
 
 ### Use the backlog
 
-The [shared backlog](../internal/backlog/README.md) has commands of its own. They work like those of Backlog.md:
+The [shared backlog](../internal/backlog/README.md) has commands of its own. They work like those of Backlog.md. People can do the same on the pages, at <http://localhost:8080/backlog>, which also show a map:
 
 ```bash
 export TADA_REPOSITORY=acme/go-stockroom

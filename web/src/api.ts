@@ -3,6 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { useCallback, useEffect, useState } from "react";
 import { SessionService } from "./gen/tada/v1/auth_pb";
 import { AssistantService } from "./gen/tada/v1/assistant_pb";
+import { BacklogService } from "./gen/tada/v1/backlog_pb";
 import { ChangeService } from "./gen/tada/v1/change_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
@@ -14,6 +15,7 @@ export interface Api {
   overview: Client<typeof OverviewService>;
   runs: Client<typeof RunService>;
   changes: Client<typeof ChangeService>;
+  backlog: Client<typeof BacklogService>;
 }
 
 /** The API is on the same site, so the browser sends the cookie of the session. */
@@ -24,6 +26,7 @@ export function connect(transport: Transport = createConnectTransport({ baseUrl:
     overview: createClient(OverviewService, transport),
     runs: createClient(RunService, transport),
     changes: createClient(ChangeService, transport),
+    backlog: createClient(BacklogService, transport),
   };
 }
 
@@ -54,7 +57,11 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
     };
     // load is a new function each time; key says what it loads.
   }, [key, round]);
-  const reload = useCallback(() => setRound((n) => n + 1), []);
+  const reload = useCallback(() => {
+    setRound((n) => n + 1);
+    // At once, so that nobody can act on what is old in the moment before.
+    setState((before) => ({ ...before, loading: true }));
+  }, []);
   return state.key === key ? { ...state, reload } : { loading: true, reload };
 }
 

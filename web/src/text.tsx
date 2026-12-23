@@ -10,16 +10,20 @@ import type { ReactNode } from "react";
 const hidden =
   /[\u2800\p{Default_Ignorable_Code_Point}\p{Variation_Selector}]|(?! )\p{Zs}|[^\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\n\t]/gu;
 
+const code = (character: string) => `<U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}>`;
+
+/** The same as Text, where only a string can be, such as in a choice. */
+export const plain = (text: string) => text.replace(hidden, code);
+
 /** Shows characters that are invisible or change the order of others, such as U+202E. */
 export function Text({ children }: { children: string }): ReactNode {
   const parts: ReactNode[] = [];
   let from = 0;
   for (const match of children.matchAll(hidden)) {
     parts.push(children.slice(from, match.index));
-    const code = `U+${match[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
     parts.push(
       <mark key={match.index} className="hidden-character" title="A character that you would not see">
-        {`<${code}>`}
+        {code(match[0])}
       </mark>,
     );
     from = match.index + match[0].length;

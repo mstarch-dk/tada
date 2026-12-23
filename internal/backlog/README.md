@@ -20,6 +20,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
+| `Get` with [`Work`](work.go) | The runs, pull requests and cost of an item, also of people |
 | `CreateMilestone`, `EditMilestone`, `Milestones`, `Settings`, `ChangeSettings`, `Delete` | The rest |
 
 - **An actor comes from what the caller has proven,** such as a session or the token of a run, and never from the content of a request.
@@ -38,7 +39,7 @@ The view `agent_items` in [00028](../../db/migrations/00028_backlog_for_agents.s
 
 ## API and command line
 
-[`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone` and `tada request` use it. It only translates; no rule is there.
+[`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone`, `tada request` and the [pages](../../web/README.md) use it. It only translates; no rule is there.
 
 - **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. So an RPC for the release needs the action `ReleaseItem` and `decides`, and is then closed to assistants.
 - **MCP for assistants** is [`tada mcp`](../../cmd/tada/mcp.go), a client of this API like the commands. A new field of `ItemChange` needs a place in one of its tools; a test finds it. [Work with an assistant](../../docs/assistants.md) is for people.

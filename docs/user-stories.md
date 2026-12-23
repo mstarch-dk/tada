@@ -70,15 +70,15 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | # | Story | Today | Planned in |
 | --- | --- | --- | --- |
 | 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | – |
-| 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | On the command line; tada itself does bugs only | 29.9 [Pages with a map]; features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
-| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | On the command line; tada does not follow the priorities yet | 29.6 [Release and start by itself], 29.9 [Pages with a map] |
+| 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
+| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works for people; tada does not follow the priorities yet | 29.6 [Release and start by itself] |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
-| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.9 [Pages with a map], 21.18 [Live steering], 21.21 [UI for intake] |
+| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.6 [Release and start by itself], 21.18 [Live steering], 21.21 [UI for intake] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
@@ -106,12 +106,12 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] So is a small feature, a refactoring or a missing test
 - [x] An item gets a short number that I can use in conversation, such as `MR-12`
 - [x] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
-- [ ] I can do it on a page, on the command line, or by asking my assistant
+- [x] I can do it on a page, on the command line, or by asking my assistant
 - [x] Work that only a person can do has its place there too, and tada never begins it
 - [x] Files of a refused type, such as a database migration, stop the change
 - [ ] tada recognises refused work before an agent spends money on it
 
-**Today:** `tada item create` stores an item with all of this, also one for a person, on the command line; the pages follow with 29.9 [Pages with a map]. A run treats every item as a bug. [ADR-0006](adr/0006-supported-and-refused-task-types-for-the-mvp.md) allows features from phase 2, but no task of phase 2 builds their pipeline. **This is one of the two largest gaps: tada can repair software, but not build it.** [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) decides on one general pipeline: the agent chooses how to work, and tada chooses what has to be proven.
+**Today:** `tada item create` stores an item with all of this, also one for a person, on the command line, and the [pages](../web/README.md) have a form for it (29.9 [Pages with a map]). A run treats every item as a bug. [ADR-0006](adr/0006-supported-and-refused-task-types-for-the-mvp.md) allows features from phase 2, but no task of phase 2 builds their pipeline. **This is one of the two largest gaps: tada can repair software, but not build it.** [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) decides on one general pipeline: the agent chooses how to work, and tada chooses what has to be proven.
 
 ### 3. Steer with the backlog
 
@@ -124,7 +124,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] I can change direction at any time, without stopping what already works well
 - [x] I see who changed what, and when
 
-**Today:** all of this works [on the command line](dev-setup.md#use-the-backlog), and there is no page yet. **tada does not follow the priorities:** a person still starts each run, until 29.6 [Release and start by itself].
+**Today:** all of this works on the pages and [on the command line](dev-setup.md#use-the-backlog). **tada does not follow the priorities:** a person still starts each run, until 29.6 [Release and start by itself].
 
 ### 4. Turn a specification into items
 
@@ -217,14 +217,14 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [x] I see each run with its state and cost, on a page or the command line
 - [x] I can send a working agent a message, or interrupt it
-- [ ] A map shows epics, items and dependencies, with what works, what waits for me, and what is blocked and why
-- [ ] Each item shows its runs, its pull request and its cost, also for work by people
+- [x] A map shows epics, items and dependencies, with what works, what waits for me, and what is blocked and why
+- [x] Each item shows its runs, its pull request and its cost, also for work by people
 - [ ] One list shows what waits for me, with quick decisions apart from real work. I answer there, and my assistant can prepare the answer
 - [ ] I can change the mode of an item at any time
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [ ] I can pause a run, or take it over on my own machine and hand it back
 
-**Today:** the pages show lists of runs and of items. They show and decide, but cannot create, start or steer work. For tada itself, the skill `summarize-backlog` draws such a map from Backlog.md.
+**Today:** a map shows the epics with their items, what is done, in progress and blocked, and by what. Above it is what waits for a person, with the reason, and which items free the most. The page of an item has everything about it, also the pull requests of people, and there it can be changed. Requests are shown there, but answered nowhere yet, and nothing can be released, started or steered on a page: 29.6 [Release and start by itself], 21.18 [Live steering]. tada does not know what the time of people costs.
 
 ### 11. Decide about a change
 

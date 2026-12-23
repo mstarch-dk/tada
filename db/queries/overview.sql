@@ -3,7 +3,7 @@
 -- slash (evals.sql).
 
 -- name: ListWorkItems :many
-SELECT w.id, p.staging_name, w.title, w.state, w.source_url, w.created_at,
+SELECT w.id, p.staging_name, w.number, w.title, w.state, w.source_url, w.created_at,
        (SELECT count(*) FROM runs r WHERE r.work_item_id = w.id)::integer AS runs,
        last.id AS last_run_id, coalesce(last.status, '')::text AS last_run_status
 FROM work_items w
@@ -13,6 +13,14 @@ WHERE p.staging_name LIKE '%/%'
   AND (sqlc.narg(before)::uuid IS NULL OR w.id < sqlc.narg(before)::uuid)
 ORDER BY w.id DESC
 LIMIT @count;
+
+-- name: ListRepositoriesWithItems :many
+SELECT p.staging_name, p.product_name,
+       (count(w.id) FILTER (WHERE w.state NOT IN ('done', 'declined')))::integer AS open_items,
+       (count(w.id) FILTER (WHERE w.state = 'done'))::integer AS done_items
+FROM repositories p LEFT JOIN work_items w ON w.repository_id = p.id
+WHERE p.staging_name LIKE '%/%'
+GROUP BY p.id ORDER BY p.staging_name;
 
 -- name: ListRuns :many
 -- The state of a change: a merged one is merged, whatever came later. After

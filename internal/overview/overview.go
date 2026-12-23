@@ -90,9 +90,19 @@ func (a API) ListWorkItems(ctx context.Context, req *connect.Request[tadav1.List
 	answer := &tadav1.ListWorkItemsResponse{More: len(rows) > pageSize}
 	for _, r := range rows[:min(len(rows), pageSize)] {
 		answer.WorkItems = append(answer.WorkItems, &tadav1.WorkItemSummary{
-			Id: text(r.ID), Repository: r.StagingName, Title: r.Title, State: r.State, SourceUrl: r.SourceUrl.String,
+			Id: text(r.ID), Repository: r.StagingName, Number: r.Number, Title: r.Title, State: r.State, SourceUrl: r.SourceUrl.String,
 			CreatedAt: at(r.CreatedAt), Runs: r.Runs, LastRunId: text(r.LastRunID), LastRunStatus: r.LastRunStatus,
 		})
+	}
+	if before.Valid {
+		return connect.NewResponse(answer), nil
+	}
+	repositories, err := db.New(a.Pool).ListRepositoriesWithItems(ctx)
+	if err != nil {
+		return nil, internal(err)
+	}
+	for _, r := range repositories {
+		answer.Repositories = append(answer.Repositories, &tadav1.RepositorySummary{Name: r.StagingName, Product: r.ProductName, OpenItems: r.OpenItems, DoneItems: r.DoneItems})
 	}
 	return connect.NewResponse(answer), nil
 }

@@ -109,6 +109,8 @@ message BacklogItem {
 
   google.protobuf.Timestamp created_at = 30;
   google.protobuf.Timestamp updated_at = 31;
+  // The items that it waited for: those that are done.
+  repeated string finished_blockers = 32;
 }
 
 // BacklogItemDetails is everything about an item except its history. The texts
@@ -133,6 +135,45 @@ message BacklogItemDetails {
   repeated string changed_files = 15;
   // Where the text is from, such as the address of an issue, or empty.
   string source_url = 16;
+  ItemWork work = 17;
+}
+
+// ItemWork is what was done for an item, by tada and by people.
+message ItemWork {
+  // The newest first, as are pull_requests.
+  repeated ItemRun runs = 1;
+  repeated ItemPull pull_requests = 2;
+  // Of the models, in all runs. tada does not know the cost of people.
+  int64 cost_microeuro = 3;
+}
+
+message ItemRun {
+  string id = 1;
+  // queued, running, waiting, succeeded, failed or stopped.
+  string status = 2;
+  string end_reason = 3;
+  string started_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp ended_at = 6;
+  int64 cost_microeuro = 7;
+  // What became of the change, as in RunSummary.
+  string change = 8;
+  // A test without a model.
+  bool made_up = 9;
+}
+
+// ItemPull is a pull request on the product.
+message ItemPull {
+  int32 number = 1;
+  // open, merged or closed.
+  string status = 2;
+  // The login of a person at GitHub. Empty: it is of tada.
+  string author = 3;
+  // Only of tada.
+  string run_id = 4;
+  // It said that the item is done. Otherwise it only named the item.
+  bool completes = 5;
+  google.protobuf.Timestamp merged_at = 6;
 }
 
 message Criterion {

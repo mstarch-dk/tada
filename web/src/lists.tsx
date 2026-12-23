@@ -1,8 +1,9 @@
 import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import { useLoad, type Api } from "./api";
-import { Source, Text } from "./text";
-import { Badge, euro, Link, Problem, Time } from "./ui";
+import type { RepositorySummary } from "./gen/tada/v1/overview_pb";
+import { Text } from "./text";
+import { backlogAddress, Badge, euro, ItemLink, Link, Problem, Time } from "./ui";
 
 interface Page<T> {
   rows: T[];
@@ -115,24 +116,57 @@ export function Runs({ api, undecided, item }: { api: Api; undecided: boolean; i
   );
 }
 
-export function WorkItems({ api }: { api: Api }) {
+/** The repositories with a backlog, and the newest items of all of them. */
+export function Backlogs({ api }: { api: Api }) {
+  const [repositories, setRepositories] = useState<RepositorySummary[]>([]);
   const pages = usePages(async (before) => {
     const answer = await api.overview.listWorkItems({ before });
+    if (!before) setRepositories(answer.repositories);
     return { rows: answer.workItems, more: answer.more };
   }, "work items");
   return (
     <>
       <div className="title">
-        <h1>Work items</h1>
+        <h1>Backlog</h1>
         <button onClick={pages.reload} disabled={pages.loading}>
           Refresh
         </button>
       </div>
+      {repositories.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Repository</th>
+              <th className="number">Open</th>
+              <th className="number">Done</th>
+            </tr>
+          </thead>
+          <tbody>
+            {repositories.map((repository) => (
+              <tr key={repository.name}>
+                <td>
+                  <Link to={backlogAddress(repository.name)}>
+                    <Text>{repository.name}</Text>
+                  </Link>
+                  {repository.product !== repository.name && (
+                    <div className="under">
+                      at GitHub: <Text>{repository.product}</Text>
+                    </div>
+                  )}
+                </td>
+                <td className="number">{repository.openItems}</td>
+                <td className="number">{repository.doneItems}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h2>The newest items</h2>
       {pages.rows.length > 0 && (
         <table>
           <thead>
             <tr>
-              <th>Work</th>
+              <th>Item</th>
               <th>State</th>
               <th>Last run</th>
               <th className="number">Runs</th>
@@ -143,13 +177,13 @@ export function WorkItems({ api }: { api: Api }) {
             {pages.rows.map((item) => (
               <tr key={item.id}>
                 <td>
-                  <Text>{item.title}</Text>
+                  <ItemLink repository={item.repository} number={item.number} title={item.title} />
                   <div className="under">
                     <Text>{item.repository}</Text>
                     {item.sourceUrl && (
                       <>
                         {" · "}
-                        <Source url={item.sourceUrl} />
+                        <Text>{item.sourceUrl}</Text>
                       </>
                     )}
                   </div>
@@ -173,7 +207,7 @@ export function WorkItems({ api }: { api: Api }) {
           </tbody>
         </table>
       )}
-      <End pages={pages} empty="There are no work items yet." />
+      <End pages={pages} empty="There are no items yet." />
     </>
   );
 }

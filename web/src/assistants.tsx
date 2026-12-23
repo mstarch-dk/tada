@@ -47,6 +47,7 @@ export function Assistants({ api }: { api: Api }) {
         note="An assistant such as Claude Code reads and changes the backlog for you, with your roles at most. It cannot release work, start a run, approve a change or answer a request. Keep your own session away from the account where it works."
       >
         <form
+          className="token"
           onSubmit={(e) => {
             e.preventDefault();
             void create();

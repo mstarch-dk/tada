@@ -776,6 +776,8 @@ SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.p
        (SELECT count(*) FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL)::integer AS open_questions,
        ARRAY(SELECT b.number FROM item_relations l JOIN work_items b ON b.id = l.other_id
              WHERE l.item_id = w.id AND l.kind = 'blocked_by' AND b.state <> 'done' ORDER BY b.created_at, b.id)::text[] AS blockers,
+       ARRAY(SELECT b.number FROM item_relations l JOIN work_items b ON b.id = l.other_id
+             WHERE l.item_id = w.id AND l.kind = 'blocked_by' AND b.state = 'done' ORDER BY b.created_at, b.id)::text[] AS finished_blockers,
        ARRAY(SELECT q.number FROM item_waits i JOIN requests q ON q.id = i.request_id
              WHERE i.item_id = w.id AND q.answer IS DISTINCT FROM 'yes' ORDER BY 1)::integer[] AS waits_for,
        r.children, r.blocked::boolean AS blocked, r.ready::boolean AS ready, r.startable::boolean AS startable
@@ -827,41 +829,42 @@ type ListItemsParams struct {
 }
 
 type ListItemsRow struct {
-	ID            pgtype.UUID
-	RepositoryID  pgtype.UUID
-	Number        string
-	Version       int32
-	Title         string
-	Type          pgtype.Text
-	State         string
-	Priority      pgtype.Text
-	Rank          pgtype.Float8
-	DueDate       pgtype.Date
-	ForPerson     bool
-	Labels        []string
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
-	ReleasedAt    pgtype.Timestamptz
-	ReleaseType   pgtype.Text
-	ReleaseMode   pgtype.Text
-	DeclineReason pgtype.Text
-	TakenAt       pgtype.Timestamptz
-	Milestone     string
-	Parent        string
-	TakenKind     string
-	TakenLogin    string
-	TakenName     string
-	TakenRun      pgtype.UUID
-	Assignees     []string
-	Criteria      int32
-	CriteriaMet   int32
-	OpenQuestions int32
-	Blockers      []string
-	WaitsFor      []int32
-	Children      int32
-	Blocked       bool
-	Ready         bool
-	Startable     bool
+	ID               pgtype.UUID
+	RepositoryID     pgtype.UUID
+	Number           string
+	Version          int32
+	Title            string
+	Type             pgtype.Text
+	State            string
+	Priority         pgtype.Text
+	Rank             pgtype.Float8
+	DueDate          pgtype.Date
+	ForPerson        bool
+	Labels           []string
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+	ReleasedAt       pgtype.Timestamptz
+	ReleaseType      pgtype.Text
+	ReleaseMode      pgtype.Text
+	DeclineReason    pgtype.Text
+	TakenAt          pgtype.Timestamptz
+	Milestone        string
+	Parent           string
+	TakenKind        string
+	TakenLogin       string
+	TakenName        string
+	TakenRun         pgtype.UUID
+	Assignees        []string
+	Criteria         int32
+	CriteriaMet      int32
+	OpenQuestions    int32
+	Blockers         []string
+	FinishedBlockers []string
+	WaitsFor         []int32
+	Children         int32
+	Blocked          bool
+	Ready            bool
+	Startable        bool
 }
 
 // In the order in which they should be done. A missing priority counts as medium.
@@ -921,6 +924,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 			&i.CriteriaMet,
 			&i.OpenQuestions,
 			&i.Blockers,
+			&i.FinishedBlockers,
 			&i.WaitsFor,
 			&i.Children,
 			&i.Blocked,

@@ -4,7 +4,7 @@ What the pages in [web/](../../web/README.md) ask `api` and no other service ans
 
 | RPC | Answers |
 | --- | --- |
-| `ListWorkItems` | Work items, newest first, with the state of the last run |
+| `ListWorkItems` | Work items of all repositories, newest first, with the state of the last run; on the first page also the repositories with a backlog |
 | `ListRuns` | Runs, newest first, with cost and what became of the change; also only those of one work item, or those that wait for a decision |
 | `GetGateEvidence` | What a gate stored about its result, as JSON |
 

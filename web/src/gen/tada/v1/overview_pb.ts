@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/overview.proto.
  */
 export const file_tada_v1_overview: GenFile = /*@__PURE__*/
-  fileDesc("ChZ0YWRhL3YxL292ZXJ2aWV3LnByb3RvEgd0YWRhLnYxIiYKFExpc3RXb3JrSXRlbXNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCSJTChVMaXN0V29ya0l0ZW1zUmVzcG9uc2USLAoKd29ya19pdGVtcxgBIAMoCzIYLnRhZGEudjEuV29ya0l0ZW1TdW1tYXJ5EgwKBG1vcmUYAiABKAgizwEKD1dvcmtJdGVtU3VtbWFyeRIKCgJpZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEg0KBXRpdGxlGAMgASgJEg0KBXN0YXRlGAQgASgJEhIKCnNvdXJjZV91cmwYBSABKAkSLgoKY3JlYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEcnVucxgHIAEoBRITCgtsYXN0X3J1bl9pZBgIIAEoCRIXCg9sYXN0X3J1bl9zdGF0dXMYCSABKAkiSgoPTGlzdFJ1bnNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCRIUCgx3b3JrX2l0ZW1faWQYAiABKAkSEQoJdW5kZWNpZGVkGAMgASgIIkMKEExpc3RSdW5zUmVzcG9uc2USIQoEcnVucxgBIAMoCzITLnRhZGEudjEuUnVuU3VtbWFyeRIMCgRtb3JlGAIgASgIIowCCgpSdW5TdW1tYXJ5EgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIOCgZjaGFuZ2UYCiABKAkSDwoHbWFkZV91cBgLIAEoCCI3ChZHZXRHYXRlRXZpZGVuY2VSZXF1ZXN0Eg8KB3N0ZXBfaWQYASABKAkSDAoEZ2F0ZRgCIAEoCSI7ChdHZXRHYXRlRXZpZGVuY2VSZXNwb25zZRITCgtyZXN1bHRfanNvbhgBIAEoCRILCgNjdXQYAiABKAgy/gEKD092ZXJ2aWV3U2VydmljZRJQCg1MaXN0V29ya0l0ZW1zEh0udGFkYS52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBoeLnRhZGEudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlIgASQQoITGlzdFJ1bnMSGC50YWRhLnYxLkxpc3RSdW5zUmVxdWVzdBoZLnRhZGEudjEuTGlzdFJ1bnNSZXNwb25zZSIAElYKD0dldEdhdGVFdmlkZW5jZRIfLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVxdWVzdBogLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVzcG9uc2UiAEKBAQoLY29tLnRhZGEudjFCDU92ZXJ2aWV3UHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChZ0YWRhL3YxL292ZXJ2aWV3LnByb3RvEgd0YWRhLnYxIiYKFExpc3RXb3JrSXRlbXNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCSKFAQoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiwKCndvcmtfaXRlbXMYASADKAsyGC50YWRhLnYxLldvcmtJdGVtU3VtbWFyeRIMCgRtb3JlGAIgASgIEjAKDHJlcG9zaXRvcmllcxgDIAMoCzIaLnRhZGEudjEuUmVwb3NpdG9yeVN1bW1hcnkiWgoRUmVwb3NpdG9yeVN1bW1hcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCm9wZW5faXRlbXMYAyABKAUSEgoKZG9uZV9pdGVtcxgEIAEoBSLfAQoPV29ya0l0ZW1TdW1tYXJ5EgoKAmlkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDQoFdGl0bGUYAyABKAkSDQoFc3RhdGUYBCABKAkSEgoKc291cmNlX3VybBgFIAEoCRIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRydW5zGAcgASgFEhMKC2xhc3RfcnVuX2lkGAggASgJEhcKD2xhc3RfcnVuX3N0YXR1cxgJIAEoCRIOCgZudW1iZXIYCiABKAkiSgoPTGlzdFJ1bnNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCRIUCgx3b3JrX2l0ZW1faWQYAiABKAkSEQoJdW5kZWNpZGVkGAMgASgIIkMKEExpc3RSdW5zUmVzcG9uc2USIQoEcnVucxgBIAMoCzITLnRhZGEudjEuUnVuU3VtbWFyeRIMCgRtb3JlGAIgASgIIowCCgpSdW5TdW1tYXJ5EgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIOCgZjaGFuZ2UYCiABKAkSDwoHbWFkZV91cBgLIAEoCCI3ChZHZXRHYXRlRXZpZGVuY2VSZXF1ZXN0Eg8KB3N0ZXBfaWQYASABKAkSDAoEZ2F0ZRgCIAEoCSI7ChdHZXRHYXRlRXZpZGVuY2VSZXNwb25zZRITCgtyZXN1bHRfanNvbhgBIAEoCRILCgNjdXQYAiABKAgy/gEKD092ZXJ2aWV3U2VydmljZRJQCg1MaXN0V29ya0l0ZW1zEh0udGFkYS52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBoeLnRhZGEudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlIgASQQoITGlzdFJ1bnMSGC50YWRhLnYxLkxpc3RSdW5zUmVxdWVzdBoZLnRhZGEudjEuTGlzdFJ1bnNSZXNwb25zZSIAElYKD0dldEdhdGVFdmlkZW5jZRIfLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVxdWVzdBogLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVzcG9uc2UiAEKBAQoLY29tLnRhZGEudjFCDU92ZXJ2aWV3UHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.ListWorkItemsRequest
@@ -48,6 +48,13 @@ export type ListWorkItemsResponse = Message<"tada.v1.ListWorkItemsResponse"> & {
    * @generated from field: bool more = 2;
    */
   more: boolean;
+
+  /**
+   * All that have a backlog, by name. Only on the first page.
+   *
+   * @generated from field: repeated tada.v1.RepositorySummary repositories = 3;
+   */
+  repositories: RepositorySummary[];
 };
 
 /**
@@ -56,6 +63,44 @@ export type ListWorkItemsResponse = Message<"tada.v1.ListWorkItemsResponse"> & {
  */
 export const ListWorkItemsResponseSchema: GenMessage<ListWorkItemsResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_overview, 1);
+
+/**
+ * @generated from message tada.v1.RepositorySummary
+ */
+export type RepositorySummary = Message<"tada.v1.RepositorySummary"> & {
+  /**
+   * As owner/name on staging.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * As owner/name on GitHub.
+   *
+   * @generated from field: string product = 2;
+   */
+  product: string;
+
+  /**
+   * Neither done nor declined.
+   *
+   * @generated from field: int32 open_items = 3;
+   */
+  openItems: number;
+
+  /**
+   * @generated from field: int32 done_items = 4;
+   */
+  doneItems: number;
+};
+
+/**
+ * Describes the message tada.v1.RepositorySummary.
+ * Use `create(RepositorySummarySchema)` to create a new message.
+ */
+export const RepositorySummarySchema: GenMessage<RepositorySummary> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 2);
 
 /**
  * @generated from message tada.v1.WorkItemSummary
@@ -109,6 +154,13 @@ export type WorkItemSummary = Message<"tada.v1.WorkItemSummary"> & {
    * @generated from field: string last_run_status = 9;
    */
   lastRunStatus: string;
+
+  /**
+   * In its repository, such as MR-12.
+   *
+   * @generated from field: string number = 10;
+   */
+  number: string;
 };
 
 /**
@@ -116,7 +168,7 @@ export type WorkItemSummary = Message<"tada.v1.WorkItemSummary"> & {
  * Use `create(WorkItemSummarySchema)` to create a new message.
  */
 export const WorkItemSummarySchema: GenMessage<WorkItemSummary> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 2);
+  messageDesc(file_tada_v1_overview, 3);
 
 /**
  * @generated from message tada.v1.ListRunsRequest
@@ -149,7 +201,7 @@ export type ListRunsRequest = Message<"tada.v1.ListRunsRequest"> & {
  * Use `create(ListRunsRequestSchema)` to create a new message.
  */
 export const ListRunsRequestSchema: GenMessage<ListRunsRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 3);
+  messageDesc(file_tada_v1_overview, 4);
 
 /**
  * @generated from message tada.v1.ListRunsResponse
@@ -173,7 +225,7 @@ export type ListRunsResponse = Message<"tada.v1.ListRunsResponse"> & {
  * Use `create(ListRunsResponseSchema)` to create a new message.
  */
 export const ListRunsResponseSchema: GenMessage<ListRunsResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 4);
+  messageDesc(file_tada_v1_overview, 5);
 
 /**
  * @generated from message tada.v1.RunSummary
@@ -249,7 +301,7 @@ export type RunSummary = Message<"tada.v1.RunSummary"> & {
  * Use `create(RunSummarySchema)` to create a new message.
  */
 export const RunSummarySchema: GenMessage<RunSummary> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 5);
+  messageDesc(file_tada_v1_overview, 6);
 
 /**
  * @generated from message tada.v1.GetGateEvidenceRequest
@@ -271,7 +323,7 @@ export type GetGateEvidenceRequest = Message<"tada.v1.GetGateEvidenceRequest"> &
  * Use `create(GetGateEvidenceRequestSchema)` to create a new message.
  */
 export const GetGateEvidenceRequestSchema: GenMessage<GetGateEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 6);
+  messageDesc(file_tada_v1_overview, 7);
 
 /**
  * @generated from message tada.v1.GetGateEvidenceResponse
@@ -299,7 +351,7 @@ export type GetGateEvidenceResponse = Message<"tada.v1.GetGateEvidenceResponse">
  * Use `create(GetGateEvidenceResponseSchema)` to create a new message.
  */
 export const GetGateEvidenceResponseSchema: GenMessage<GetGateEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 7);
+  messageDesc(file_tada_v1_overview, 8);
 
 /**
  * OverviewService shows what there is, for the pages in web/. It changes

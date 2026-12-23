@@ -43,7 +43,8 @@ func Handler(dir string) (http.Handler, error) {
 			return
 		}
 		// Not for a missing file, or an old page would take HTML for its script.
-		if path.Ext(name) != "" {
+		// The number of an item can have a dot, and so can a repository.
+		if path.Ext(name) != "" && !strings.HasPrefix(name, "backlog/") {
 			http.NotFound(w, r)
 			return
 		}
