@@ -111,6 +111,8 @@ flowchart LR
 | *New* | Gates for the size, for only tests changed and for no existing test changed, and the exception for a test that the plan names |
 | *New* | The comparison of `work` and `bugfix` |
 
+*Note 2026-12-23: the ten pilot tasks of the introduction are cancelled, so `work` waits for nothing there. The tasks were also gone through again: the plan that an agent leaves with its change is a task of its own, 21.29, and so are the models for each role, 21.30. 21.25 is now a scoreboard of models and no decision about the phase, and 21.28 also compares models on the same items. The pipeline does not wait for 21.11 [Coverage], 21.12 [Dependencies] and 21.13 [Risk tiers]. 21.12 has to exist before the mode `auto`, because there the checks decide about a new package ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
 ## Alternatives considered
 
 - **A pipeline for each type.** Easy to predict and to compare. But each needs its own building, tests and upkeep, mixed work fits nowhere, and the steps would be nearly the same. What differs is the proof.
