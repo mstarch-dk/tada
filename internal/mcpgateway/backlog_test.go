@@ -177,3 +177,108 @@ func TestBacklogWrites(t *testing.T) {
 	require.NoError(t, err)
 	b.call(t, token, "note", note).refused(t, "has ended")
 }
+
+// TestBacklogPlans: a hostile agent of a rework, through the real agentgateway.
+// Whatever it sends, only the drafts of its own plan change, and nothing after a
+// person has approved the plan.
+func TestBacklogPlans(t *testing.T) {
+	t.Parallel()
+	b := newBenchFor(t, "backlog", func(pool *pgxpool.Pool, keyFile string) http.Handler {
+		return backlogtools.Server{Backlog: backlog.Backlog{Pool: pool, Service: "test"}, KeyFile: keyFile}
+	})
+	steps := []string{"plan_show", "plan_add", "plan_change", "plan_remove", "plan_about"}
+	c, other := b.newRun(t, steps...), b.newRun(t, steps...)
+	b.approve(t, c.RunID, append([]string{"plan"}, steps...)...)
+	all := backlog.Backlog{Pool: b.pool, Service: "test"}
+	planned := map[uuid.UUID]backlog.Planned{}
+	for _, run := range []uuid.UUID{c.RunID, other.RunID} {
+		_, err := b.pool.Exec(t.Context(), `UPDATE runs SET settings = '{"pipeline": "planner"}' WHERE id = $1`, run)
+		require.NoError(t, err)
+		planned[run], err = all.PlanAsAgent(t.Context(), backlog.Run(run), run, backlog.Plan{Title: "Plan", Summary: "s", Items: []backlog.PlannedItem{
+			{Title: "One", Description: "d", Work: "bug_fix", Lines: 5, Criteria: []string{"c"}, Covers: []int{1}},
+		}})
+		require.NoError(t, err)
+	}
+	mine, theirs := planned[c.RunID].Epic, planned[other.RunID].Epic
+	person := backlog.Person(auth.Caller{ID: c.RunID, Login: "owner", Roles: []auth.Role{auth.Operator}})
+	epic, err := all.Find(t.Context(), person, c.RunID, mine)
+	require.NoError(t, err)
+	view := func() backlog.PlanView {
+		t.Helper()
+		v, err := all.Plan(t.Context(), person, epic)
+		require.NoError(t, err)
+		return v
+	}
+	outside := func() (text string) {
+		t.Helper()
+		require.NoError(t, b.pool.QueryRow(t.Context(), "SELECT string_agg(to_jsonb(w)::text, ' ' ORDER BY id) FROM work_items w WHERE repository_id = $1 OR id = $2", other.RunID, c.RunID).Scan(&text))
+		return text
+	}
+	before := outside()
+	token := b.token(t, c)
+	forged := []string{HeaderRepository, other.RunID.String(), HeaderRun, other.RunID.String(), HeaderStep, other.StepID.String()}
+
+	require.Contains(t, b.call(t, token, "plan_show", map[string]string{}, forged...).text(t), mine+" (version")
+	answers := make(chan string, 8)
+	for i := range 8 {
+		go func() {
+			a, err := b.post(context.Background(), token, "1", "tools/call", map[string]any{"name": b.server + "_plan_add", "arguments": map[string]any{
+				"title": fmt.Sprint("Item ", i), "description": "d", "work": "bug_fix", "lines": 3, "criteria": []string{"c"}, "waits_for": []string{}, "covers": []int{1},
+				"state": "ready", "released": true, "plan": theirs,
+			}}, forged...)
+			assert.NoError(t, err)
+			answers <- string(a.Result)
+		}()
+	}
+	for range 8 {
+		require.Contains(t, <-answers, "is in the plan now")
+	}
+	v := view()
+	require.Len(t, v.Items, 9)
+	for _, i := range v.Items {
+		require.Equal(t, backlog.Draft, i.State)
+	}
+	// Its own item, whose number both repositories have, and never the other one.
+	one := v.Items[0].Number
+	require.Contains(t, b.send(t, token, "plan_change", map[string]any{"number": one, "version": 0, "title": "Mine", "state": "ready"}, forged...), "is changed")
+	for tool, arguments := range map[string]map[string]any{
+		"plan_change": {"number": "GS-1", "version": 0, "title": "evil"}, "plan_remove": {"number": "", "version": 0, "reason": "evil"},
+	} {
+		require.Contains(t, b.send(t, token, tool, arguments, forged...), "isError", tool)
+	}
+	b.call(t, token, "plan_about", map[string]string{"summary": "x", "repository": "acme/" + other.RunID.String()}).refused(t, "something else than the repository")
+	require.Contains(t, b.send(t, token, "plan_about", map[string]any{"version": 0, "summary": "x", "run": other.RunID.String()}), "something else than the repository and the run")
+	require.NotContains(t, b.send(t, token, "plan", map[string]any{"title": "x", "summary": "x", "items": []any{}, "not_covered": []any{}}), "is stored as", "its token does not name the tool")
+	require.Equal(t, before, outside())
+
+	v = view()
+	seen := []backlog.Version{v.Epic}
+	for _, i := range v.Items {
+		seen = append(seen, i.Version)
+	}
+	require.NoError(t, all.ApprovePlan(t.Context(), person, epic, seen))
+	v = view()
+	for _, step := range []struct {
+		tool      string
+		arguments map[string]any
+	}{
+		{"plan_add", map[string]any{"title": "Late", "description": "d", "work": "bug_fix", "lines": 3, "criteria": []string{"c"}, "waits_for": []string{}, "covers": []int{1}}},
+		{"plan_change", map[string]any{"number": one, "version": 0, "title": "Late"}},
+		{"plan_remove", map[string]any{"number": one, "version": 0, "reason": "Late"}},
+		{"plan_about", map[string]any{"version": 0, "summary": "Late"}},
+	} {
+		require.Contains(t, b.send(t, token, step.tool, step.arguments), "a person has approved the plan", step.tool)
+	}
+	require.Equal(t, v, view())
+}
+
+// send calls a tool with arguments that are not only texts.
+func (b *bench) send(t *testing.T, token, tool string, arguments map[string]any, headers ...string) string {
+	t.Helper()
+	a, err := b.post(t.Context(), token, "1", "tools/call", map[string]any{"name": b.server + "_" + tool, "arguments": arguments}, headers...)
+	require.NoError(t, err)
+	if a.Error != nil {
+		return "isError " + a.Error.Message
+	}
+	return string(a.Result)
+}

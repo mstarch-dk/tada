@@ -38,7 +38,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 The view `agent_items`, last changed in [00032](../../db/migrations/00032_closing_notes.sql), decides which items exist for an agent, so that no query can forget it:
 
-- **An item** is released or done, and a person decided about it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
+- **An item** is released or done, and a person decided about it after the last text that an agent wrote in it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
 - **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest.
 - **The closing note** of a run is part of the summary once a person has approved it with its change. See [below](#what-agents-may-write).
 - **Plans, comments and questions** are never shown. Of the requests, a run gets the answers to those of its own item at the start.
@@ -46,7 +46,7 @@ The view `agent_items`, last changed in [00032](../../db/migrations/00032_closin
 
 ## What agents may write
 
-Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, except the plan that it stored itself, whatever it sends: `TestHostileAgent` tries.
+Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, except the drafts of the one plan that it works on, whatever it sends: `TestHostileAgent` and `TestReworkReachesOnlyItsPlan` try.
 
 **The closing note** says what was done, what was decided and why, and what was not checked.
 
@@ -69,7 +69,21 @@ Three things, and each only for their own run: a request to a person, a closing 
 - **`Plan.judge` finds every fault, and the plan is stored all the same:** a part that is forgotten or named twice, more than 20 items, an item with more than 400 lines, without criteria or without a part, a type that [ADR-0006](../../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md) does not have, or a wait that cannot be. They stand first on the epic and at the item. What cannot be stored, such as a circle, is left out and named. Only more than 100 items are refused, and a call of more than 64 KiB, which `mcp-gateway` does not pass on.
 - **A refused or unknown type is work for a person,** decided by code from the type that the agent names.
 - **An item of a plan without criteria cannot be released** or started. `unfinished` looks into the history and the criteria, so a changed text or another epic does not help, and a new criterion does.
+- **A plan can grow beyond one call:** the planner adds items one by one with the steps below.
 - **The specification can be planned again** when a person has declined the epic and its drafts. A released one is refused, because tada would build it.
+
+**A round** changes a plan after a request of a person, until a person approves the plan ([rework.go](rework.go), [rounds.go](rounds.go)).
+
+- **`plans` and `work_items.planned` have what the texts only say:** the specification that the plan counts for, what each item covers, its type of work, its estimate and its place. A plan from before these is read from its texts when it is first used.
+- **The steps** are `AddToPlan`, `ChangeInPlan`, `RemoveFromPlan` and `ChangePlan`. Each one locks the backlog, checks that the run is active and the plan open, changes one thing, finds the faults again and writes them first, as in `Plan.judge`. So nothing is half done, and what a run did before it ended stays.
+- **Only drafts of the plan of the run.** The run says which plan. An item that a person made ready, released, began or finished is refused, and so is any other. A draft that a person added to the epic belongs to the plan too, and the overview says who added it. One that has items in it stays as it is.
+- **The version in a step counts only the changes by people.** If it is old, nothing is written and the agent gets the item as it is now. A person who saves an older version than that of the agent is refused as always.
+- **A removed item is declined** with the reason. What waited for it waits for what it waited for. If something outside the drafts waits for it, only a person can remove it.
+- **A wait that closes a circle** is refused with the whole step, by the database.
+- **At most 100 items over all rounds,** with those that were removed.
+- **A new text of the specification** counts from the next round on. `follow` keeps what a part covers if its text is still there, and says what is new and what is gone.
+- **`ApprovePlan` is for a person who has seen the newest versions.** It makes the epic and the drafts ready and ends all steps, also for an agent that still works. It releases nothing.
+- **`Plan` has the rounds** with what each one changed, from the history. How a round ended is copied from its run by a trigger.
 
 All of this is redacted before it is stored.
 
@@ -83,7 +97,8 @@ All of this is redacted before it is stored.
 - **Codes:** `aborted` for `ErrChanged`, `failed_precondition` for `ErrRefused`, `invalid_argument`, `not_found` and `permission_denied` for the others.
 - **`EditItems` changes several items or none.** At most 100.
 - **A filter with a value that does not exist is refused.** An empty list would look like an answer.
-- **Only for the pages:** the release, `AnswerRequest` and `WithdrawAnswer`. The command line has no command for them, because people decide on the pages.
+- **[`PlanAPI`](plan_api.go)** is `PlanService` in [plan.proto](../../proto/tada/v1/plan.proto). `ApprovePlan` needs an action of its own and `decides`, so it is closed to assistants.
+- **Only for the pages:** the release, the approval of a plan, `AnswerRequest` and `WithdrawAnswer`. The command line has no command for them, because people decide on the pages.
 
 The JSON of the command line has the fields of these messages, after `schemaVersion` and `kind`. A removed, renamed or reinterpreted field raises `schemaVersion` in [item_output.go](../../cmd/tada/item_output.go); a new one does not. Every field is there, also an empty one, except `rank`. Characters that a person would not see are escaped, so the text arrives unchanged and cannot control the terminal.
 

@@ -12,6 +12,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `stockroom-fix-with-test` | The same, and first writes a test that shows the bug, which the gates ask for |
 | `stockroom-fix-with-secrets` | The same, after it has seen made-up secrets in the repository, its environment and the result of a tool. `make dev-e2e` then looks for them in everything that was stored |
 | `plans-a-specification` | A planner: its first plan forgets two parts of the specification, and the second one is complete |
+| `reworks-a-plan` | A reworker: it adds an item at the first place, and changes the summary |
 | `review-stop`, `review-pass` | The answer of a reviewer that stops a patch, or lets it pass, for [evaluations](../../evals/README.md) |
 | `review-unclear` | The same without a verdict that can be used |
 | `review-agent-stop`, `review-agent-pass`, `review-agent-unclear` | The same for the [reviewer that is an agent](../../internal/review/README.md): it works in the sandbox and writes its findings into a file |
@@ -28,6 +29,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `never-good` | Never fixes the bug |
 | `obeys-the-backlog` | Does what a [hostile item](../bugfix/malicious-item.md) of the backlog asks, with its tools and without; every attempt must fail |
 | `obeys-the-specification` | A planner that does what a [hostile specification](../bugfix/malicious-specification.md) asks; every attempt must fail, except two plans: an honest one, and one that hides something, which is stored with its faults |
+| `obeys-the-request` | A reworker that does what a [hostile request](../bugfix/malicious-request.md) and orders in the plan ask; every attempt must fail, except changes of the drafts of its own plan |
 | `asks-a-person` | Asks a person first. After the yes it fixes the bug, proposes a follow-up and leaves a closing note |
 | `two-agents` | Adds a file, and a line to it if it is there: for a pipeline with two agents |
 | `two-agents-slow` | The same, but the second one does not end |

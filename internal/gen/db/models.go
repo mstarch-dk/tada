@@ -394,6 +394,35 @@ type Person struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+// The plan that an agent made of a specification: an epic, what is wrong with it, and the approval of a person
+type Plan struct {
+	EpicID          pgtype.UUID
+	SpecificationID pgtype.UUID
+	Specification   string
+	NotCovered      []byte
+	Noted           []byte
+	Faults          []byte
+	Head            string
+	ApprovedAt      pgtype.Timestamptz
+	ApprovedBy      pgtype.UUID
+}
+
+// Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history
+type PlanRound struct {
+	RunID         pgtype.UUID
+	EpicID        pgtype.UUID
+	Number        int32
+	Request       string
+	ChangedParts  string
+	StartedBy     pgtype.UUID
+	StartedAt     pgtype.Timestamptz
+	FaultsBefore  int32
+	FaultsAfter   pgtype.Int4
+	Outcome       pgtype.Text
+	OutcomeReason pgtype.Text
+	EndedAt       pgtype.Timestamptz
+}
+
 // The pull request on the product for an approved tree, and the commits of its merge
 type Promotion struct {
 	ID                pgtype.UUID
@@ -668,4 +697,6 @@ type WorkItem struct {
 	ReleasedBy    pgtype.UUID
 	ReleaseType   pgtype.Text
 	ReleaseMode   pgtype.Text
+	// Of an item in a plan: its place, type of work (ADR-0006), estimated lines, and the parts of the specification that it covers
+	Planned []byte
 }

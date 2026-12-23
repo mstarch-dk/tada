@@ -43,9 +43,12 @@ type Settings struct {
 	GatewayMode string     `json:"gateway_mode"`
 	FakeScript  string     `json:"fake_script,omitempty"`
 	RecordedRun *uuid.UUID `json:"recorded_run,omitempty"`
-	// Pipeline is empty for a bug fix, or backlog.Planner.
+	// Pipeline is empty for a bug fix, or one that plans.
 	Pipeline string `json:"pipeline,omitempty"`
 }
+
+// plans says that the agent of a pipeline leaves drafts, and no change.
+func plans(pipeline string) bool { return pipeline == backlog.Planner || pipeline == backlog.Rework }
 
 // pipeline is the name of the definition.
 func (s Settings) pipeline() string { return cmp.Or(s.Pipeline, pipelineName) }
@@ -69,8 +72,8 @@ func (s Settings) check(dataLevel string) error {
 		return errors.New("a script for the model belongs to the mode fake")
 	case (s.GatewayMode == runtoken.Replay) != (s.RecordedRun != nil):
 		return errors.New("a recorded run belongs to the mode replay")
-	case s.Pipeline != "" && s.Pipeline != backlog.Planner:
-		return fmt.Errorf("there is no pipeline %q; there is %s, or none for a bug fix", s.Pipeline, backlog.Planner)
+	case s.Pipeline != "" && !plans(s.Pipeline):
+		return fmt.Errorf("there is no pipeline %q; there are %s and %s, or none for a bug fix", s.Pipeline, backlog.Planner, backlog.Rework)
 	}
 	switch s.GatewayMode {
 	case runtoken.Fake, runtoken.Replay:

@@ -7,6 +7,7 @@ import type { BacklogItem, BacklogItemDetails, BacklogRequest, Criterion, Histor
 import type { Person } from "./gen/tada/v1/auth_pb";
 import { fieldName, History } from "./history";
 import { isOpen, know, personReasons } from "./plan";
+import { planAddress } from "./planpage";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { Block, Note, plain, Text } from "./text";
@@ -76,6 +77,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {item.labels.includes("plan") && <Link to={planAddress(repository, number)}>Faults, changes and approval of the plan</Link>}
         {save && releasable && (
           <Link to={releaseAddress(repository, [number])} button>
             Release to tada

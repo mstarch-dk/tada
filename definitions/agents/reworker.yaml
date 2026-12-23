@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../schemas/agent.schema.json
+language: 1
+kind: agent
+name: reworker
+description: Changes a plan that no person has approved, after the request of a person. It adds, changes, moves and removes drafts of this one plan.
+role: planner
+executor: openhands
+model: {chosen_at_start: true}
+prompt: reworker
+inputs:
+  work-item: required
+  request: required
+  drafts: required
+outputs: [drafts]
+repository: read # tada takes no change from it
+tools: [backlog/search, backlog/read, backlog/plan_show, backlog/plan_add, backlog/plan_change, backlog/plan_remove, backlog/plan_about]
+sandbox:
+  profile: repository
+  egress: {packages: false, addresses: []}
+budget: {cost_eur: 2, model_calls: 100, minutes: 45, quiet_minutes: 20}
+independence: {other_model_family_than: []}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}

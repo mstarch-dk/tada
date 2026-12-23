@@ -25,7 +25,7 @@ func TestAssistantMay(t *testing.T) {
 		tadav1connect.BacklogServiceListItemsProcedure: true, tadav1connect.BacklogServiceGetItemProcedure: true, tadav1connect.BacklogServiceGetItemHistoryProcedure: true,
 		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
 		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
-		tadav1connect.ReleaseServicePreviewReleaseProcedure: true,
+		tadav1connect.ReleaseServicePreviewReleaseProcedure: true, tadav1connect.PlanServiceGetPlanProcedure: true,
 	}
 	person := Caller{Roles: []Role{Admin}, Fresh: true}
 	assistant := person
@@ -45,6 +45,9 @@ func TestAssistantMay(t *testing.T) {
 
 	// The release has an RPC, and its action is one that no assistant may do.
 	require.Equal(t, ReleaseItem, rules[tadav1connect.ReleaseServiceReleaseItemsProcedure])
+
+	require.Equal(t, ApprovePlan, rules[tadav1connect.PlanServiceApprovePlanProcedure])
+	require.Equal(t, StartRun, rules[tadav1connect.RunServiceStartRunProcedure], "a rework is a run")
 
 	// Without an RPC today, and an action that nobody knows yet.
 	for _, action := range []Action{PullPackages, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, "something new"} {

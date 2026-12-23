@@ -127,7 +127,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var hidden *tadav1.HiddenText
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, err = start(ctx, db.New(tx), beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings})
+		hidden, err = start(ctx, db.New(tx), beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -159,6 +159,9 @@ type beginning struct {
 	Person, Item, Run uuid.UUID
 	Released          bool // tada starts it by itself
 	Settings          Settings
+	// Only for a rework: who asks for it, and what the agent should change.
+	Caller  auth.Caller
+	Request string
 }
 
 // start copies the text to the run, with the criteria, the parent, the results of
@@ -175,6 +178,16 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 	// In this order, as internal/backlog does. Nobody takes back a yes meanwhile.
 	if _, err := q.LockBacklog(ctx, repository); err != nil {
 		return nil, err
+	}
+	switch rework := settings.Pipeline == backlog.Rework; {
+	case rework:
+		specification, err := backlog.MayRework(ctx, q, pgUUID(item))
+		if err != nil {
+			return nil, precondition(err)
+		}
+		item = specification.Bytes
+	case b.Request != "":
+		return nil, invalid("only a rework of a plan has a request")
 	}
 	row, err := q.LockWorkItem(ctx, pgUUID(item))
 	if err != nil {
@@ -199,14 +212,15 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 	if err := settings.check(row.DataLevel); err != nil {
 		return nil, invalid(err.Error())
 	}
-	may := backlog.Unfinished
-	if settings.Pipeline == backlog.Planner {
-		may = backlog.MayPlan
+	switch settings.Pipeline {
+	case backlog.Rework:
+	case backlog.Planner:
+		err = backlog.MayPlan(ctx, q, pgUUID(item))
+	default:
+		err = backlog.Unfinished(ctx, q, pgUUID(item))
 	}
-	if err := may(ctx, q, pgUUID(item)); errors.Is(err, backlog.ErrRefused) || errors.Is(err, backlog.ErrInvalid) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	} else if err != nil {
-		return nil, err
+	if err != nil {
+		return nil, precondition(err)
 	}
 	stored, err := json.Marshal(settings)
 	if err != nil {
@@ -222,10 +236,16 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 	}); err != nil {
 		return nil, err
 	}
+	if settings.Pipeline == backlog.Rework {
+		plans := backlog.Backlog{Service: b.Service}
+		if err := plans.StartRound(ctx, q, backlog.Person(b.Caller), pgUUID(item), run, b.Request); err != nil {
+			return nil, precondition(err)
+		}
+	}
 	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(person)}), q.StartWorkItem(ctx, pgUUID(item))); err != nil {
 		return nil, err
 	}
-	hidden := hiddenIn(row.Title, row.Body+"\n"+around)
+	hidden := hiddenIn(row.Title, row.Body+"\n"+around+"\n"+b.Request)
 	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released})
 	if err != nil {
 		return nil, err
@@ -234,6 +254,16 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
 	})
+}
+
+// precondition is what internal/backlog refuses, for the client.
+func precondition(err error) error {
+	for _, known := range []error{backlog.ErrRefused, backlog.ErrInvalid, backlog.ErrNotFound, backlog.ErrForbidden} {
+		if errors.Is(err, known) {
+			return connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+	}
+	return err
 }
 
 // Begin starts the workflow of a run, unless it has one or had one.

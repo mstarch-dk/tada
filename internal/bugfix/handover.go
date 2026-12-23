@@ -71,6 +71,12 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 		}
 		texts[definition.WorkItem] = workItemText(run.Title, body, run.Backlog)
 	}
+	if reworks(agent) {
+		texts[definition.Request], texts[definition.Drafts], err = backlog.PlanFor(ctx, db.New(a.Pool), in.Run)
+		if err != nil {
+			return nil, false, err
+		}
+	}
 	if !in.Plan.Typed {
 		feedback, err := a.feedback(ctx, in)
 		if feedback != "" {

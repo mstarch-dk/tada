@@ -239,6 +239,7 @@ The command follows the run until the change is in staging or a person must look
 | `tada item <owner/name> <file>` | Stores the work item, and starts nothing | operator |
 | `tada start [flags] <work item id>` | Starts a run on it and follows it; the flags are those of `tada run` | operator |
 | `tada plan [flags] <number>`, or `<owner/name> <file>` | [Turns a specification into drafts](#plan-a-specification) | operator |
+| `tada rework [flags] <number> [<file>]` | [Lets an agent change a plan](#change-a-plan) after a request | operator |
 | `tada follow <run id>` | Follows a run live until it ends. Ctrl-C ends only the following | viewer |
 | `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
 | `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
@@ -273,15 +274,29 @@ Every line that the client writes shows control characters as `<U+001B>`, so a t
 
 ### Plan a specification
 
-A planner turns a description of something larger into an epic with drafts. The specification is an item, or a file whose first line is the title. An administrator has to [approve the tool](../internal/backlogtools/README.md#a-new-environment) `backlog/plan` once.
+A planner turns a description of something larger into an epic with drafts. The specification is an item, or a file whose first line is the title. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once.
 
 ```bash
 go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-specification acme/go-stockroom specification.md
 ```
 
 - **Read the epic first.** It begins with the faults that tada found, and then the parts of the specification that no item covers. A plan with faults is stored too. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
-- **Nothing starts.** Make each draft ready, change it or decline it. One without criteria cannot be released. An item "for a person" is work that tada does not do, such as a database migration.
-- **To plan again,** decline the epic and its drafts with `tada item archive`, change the specification and start again.
+- **Nothing starts.** Approve the plan on its page, or make each draft ready, change it or decline it. One without criteria cannot be released. An item "for a person" is work that tada does not do, such as a database migration.
+- **To plan again from nothing,** decline the epic and its drafts with `tada item archive`, change the specification and start again.
+
+### Change a plan
+
+Until somebody approves a plan, an agent can change it after your request, as often as you want. Name the epic or the specification.
+
+```bash
+go run ./cmd/tada rework --model claude-sonnet-5-5 --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
+```
+
+- **A longer request** goes in a file, as the last argument, or `-` for the standard input.
+- **A new specification:** `--specification <file>` replaces its text, with the title in the first line. Then a request is not needed. You can also change the item yourself first.
+- **The page of the plan** is at `/backlog/<owner>/<name>/<number>/plan`, with a link on the epic. It has the faults, what each round changed with the text from before, and which changed items a person had edited.
+- **A person approves the plan there.** The epic and its drafts become ready, and no agent can change them any more. Release them when tada should do them.
+- **When a round ends in the middle,** what it had changed stays, and the page says so. Start another round.
 
 ### End-to-end test
 

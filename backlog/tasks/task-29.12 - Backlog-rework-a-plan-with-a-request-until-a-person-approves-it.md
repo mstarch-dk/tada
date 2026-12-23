@@ -1,9 +1,15 @@
 ---
 id: TASK-29.12
 title: 'Backlog: rework a plan with a request until a person approves it'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T15:21:03Z'
+updated_date: '2026-12-23T16:17:51Z'
+field_updated_at:
+  status: '2026-12-23T16:17:25.324Z'
+  assignee: '2026-12-23T16:17:25.324Z'
+  content: '2026-12-23T16:17:51.164Z'
 labels:
   - backlog
   - pipeline
@@ -21,6 +27,9 @@ ordinal: 101000
 workflow_history:
   - at: '2026-12-23T15:21:03Z'
     status: To Do
+  - at: '2026-12-23T16:17:25Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -55,3 +64,30 @@ Assumptions, NOT words of the owner. Confirm them before building:
 - [ ] #9 A changed specification can be the reason for a rework, and the faults count for its new text
 - [ ] #10 ADR-0038 and the threat model describe the exception to criterion 5 of 29.8
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. A round is a run on the specification with a pipeline of its own, rework. A person starts it with tada rework, a request (text or file) and perhaps a new text of the specification. The run is tied to its plan in the database, so no argument of the agent names a plan.
+2. Migration 00034, only additions: what an item covers, its type of work, its estimate and its place in work_items.planned (so the history has it); the tables plans (text of the specification, what is not covered, faults, approval) and plan_rounds (request, who, how the run ended). A plan from before it, also one that an older worker stores after it, is read from its texts at its first round, so nothing has to be converted.
+3. internal/backlog: small steps for the agent (show, add, change, remove, about), each in one transaction with the faults found again. Each step checks again that the plan is a draft that nobody approved, and that no person changed the item since the agent read it. Approving is for a person, on the versions that they saw.
+4. The planner may use add and change for its own plan too, so that a first plan can be larger than one call.
+5. A changed specification: parts with the same text keep their items, and new ones count as forgotten.
+6. Pages: the plan with its faults, its items and what each round changed, and the button to approve. Text only as text.
+7. Tests: rules and storage (backlog-test), real gateway (mcp-test), hostile agent and request with parallel calls in a sandbox (bugfix-test), OpenHands with the fake model on compose (dev-e2e), pages (web-test).
+8. ADR-0038, threat model, user stories, diagrams, README files.
+<!-- SECTION:PLAN:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-23T16:17:50Z by @claude
+
+> Are the three assumptions in the description right?
+
+Answered 2026-12-23T16:17:50Z by owner
+
+> The owner on 2026-12-23: agreed. (1) Approving a plan makes its drafts ready, and releasing stays a decision of its own. (2) The agent may change items that a person has edited, and the overview of the round marks them. (3) The refusal to plan the same specification twice points to the rework.
+<!-- SECTION:QUESTIONS:END -->

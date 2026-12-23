@@ -53,7 +53,7 @@ func (b Backlog) SearchAsAgent(ctx context.Context, a Actor, repository uuid.UUI
 	if len(words) > mostWords {
 		return nil, 0, refuse(ErrInvalid, "the query has too many words: at most %d", mostWords)
 	}
-	if _, err := b.itemOfRun(ctx, a, repository); err != nil {
+	if _, err := itemOfRun(ctx, db.New(b.Pool), a, repository); err != nil {
 		return nil, 0, err
 	}
 	rows, err := db.New(b.Pool).SearchForAgent(ctx, db.SearchForAgentParams{RepositoryID: pgUUID(repository), Words: list(words), Most: mostFound})
@@ -73,7 +73,7 @@ func (b Backlog) ReadAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 		return ForAgent{}, err
 	}
 	number = strings.ToUpper(strings.TrimSpace(number))
-	if _, err := b.itemOfRun(ctx, a, repository); err != nil {
+	if _, err := itemOfRun(ctx, db.New(b.Pool), a, repository); err != nil {
 		return ForAgent{}, err
 	}
 	// One snapshot, so that nothing is shown that was hidden meanwhile.

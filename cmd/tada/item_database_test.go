@@ -71,6 +71,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
+	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	server := httptest.NewServer(mux)
