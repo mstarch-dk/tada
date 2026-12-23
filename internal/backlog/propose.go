@@ -58,6 +58,11 @@ func redacted(c Change) Change {
 		add[i] = modelgateway.Redact(s, nil)
 	}
 	c.Criteria.Add = add
+	set := make([]string, len(c.Criteria.Set))
+	for i, s := range c.Criteria.Set {
+		set[i] = modelgateway.Redact(s, nil)
+	}
+	c.Criteria.Set = set
 	return c
 }
 

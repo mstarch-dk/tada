@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:43Z'
-updated_date: '2026-12-23T14:44:24Z'
+updated_date: '2026-12-23T15:21:21Z'
 field_updated_at:
   status: '2026-12-23T14:44:24.999Z'
   assignee: '2026-12-23T13:56:09.335Z'
-  content: '2026-12-23T14:44:24.999Z'
+  content: '2026-12-23T15:21:21.801Z'
 labels:
   - backlog
   - intake
@@ -55,8 +55,8 @@ A larger solution has to be cut into items before tada can build it, and the pla
 
 <!-- SECTION:PLAN:BEGIN -->
 1. A person starts it on an item whose text is the specification: tada plan [flags] <item> or tada plan [flags] <owner/name> <file>. It is a run with the pipeline planner, so budgets, stops, pauses and the audit log are those of every run.
-2. tada splits the text into numbered parts by fixed rules. The agent reads the parts, the code and the backlog, and calls the new tool backlog/plan once.
-3. internal/backlog checks the plan and stores it in one transaction: an epic (draft, label plan, discovered from the specification) with its drafts. Every part must be named by an item or be listed as not covered with a reason; every item has criteria, a type of ADR-0006 and at most 400 lines; an item waits only for earlier ones; refused types become for a person. One mistake refuses all of it and names every mistake.
+2. tada splits the text into numbered parts by fixed rules. The agent reads the parts, the code and the backlog, and stores the plan with the new tool backlog/plan.
+3. internal/backlog looks for the faults of the plan and stores it in one transaction, also with faults: an epic (draft, label plan, discovered from the specification) with its drafts. The faults stand first on the epic and at the item. The agent can send the plan again, and the last version counts. (Changed on 2026-12-23: the first version refused a plan with a mistake.)
 4. The worker ends the run with success only if the plan is there. No patch is taken, no gates run.
 5. Tests: rules and storage (backlog-test), hostile specification in a real sandbox (bugfix-test), OpenHands with the fake model on compose (dev-e2e).
 6. ADR notes, architecture diagrams, threat model, user stories, README files.
@@ -68,22 +68,29 @@ A larger solution has to be cut into items before tada can build it, and the pla
 Check before the start, on 2026-12-23: an assistant with the tools of 29.4 [MCP for assistants] cut a specification of six parts into drafts on a throwaway database.
 Worked: epic, drafts, criteria, dependencies, items for a person.
 Missing: two parts that were left out on purpose were noticed by nobody (#2); an item with 5000 lines and a migration was accepted as work for tada (#1, #3); a call that failed left half a plan, and the same item could be made twice; the assistant can only use the code that its person has at hand.
-The planner adds: coverage, size and types checked by code, all or nothing, a sandbox with the code, and a budget. So it was built.
+The planner adds: coverage, size and types checked by code, one transaction for each version, a sandbox with the code, and a budget. So it was built.
+
+Changed by the owner on 2026-12-23, before the merge: "the plan (however incomplete) should be made by the planning agent in draft mode." The first version (6ce7526) refused a plan with a mistake and one with more than 20 items. Now:
+- A plan is stored also with faults. They stand first on the epic and at the item, and the agent gets them back. It can replace its plan until its run ends or somebody else has changed something in it. What is left over is declined with a reason.
+- More than 20 items are a fault. 100 are a hard stop.
+- An unknown type of work is for a person, as a refused one. An item of a plan without criteria cannot be released or started.
+- So criteria 1 and 2 mean: a missing criterion or a forgotten part is found by code and shown first, and no longer refused.
+The second half, changing a plan with a request until a person approves it, is TASK-29.12 [Rework a plan].
 
 Decided:
 - A second run on the same specification is refused before it costs anything, as long as the epic of the first is open or has drafts in it. Decline them to plan again.
-- At most 20 items in a plan and 150 parts in a specification. Starting values. The five follow-ups of other runs stay as they are: only a run of the pipeline planner may call backlog/plan, and its agent has no backlog/propose.
+- 150 parts in a specification, a starting value. The five follow-ups of other runs stay as they are: only a run of the pipeline planner may call backlog/plan, and its agent has no backlog/propose.
 - After the run the specification is needs_person: a person checks the drafts.
-- Not done: following a changed specification (story 4, last point), a button on the pages. Runs are started with the command line today.
+- Not done: a button on the pages. Runs are started with the command line today.
 
 An agent that finishes had to leave a change or a file. Migration 00033 also allows a tool, so that a planner without a change does not count as failed. Found on compose.
-make check passed on 6ce7526, with dev-e2e and kind-e2e. Evidence: TestParts, TestPlanCheck and TestPlanIsStored (criteria 1 to 4), TestMaliciousSpecification in a sandbox (4), TestPlan with OpenHands and the fake model on compose (5).
+make check passed on 6ce7526, with dev-e2e and kind-e2e. After the change of the owner only the suites whose code changed ran again: backlog-test, TestMaliciousSpecification and TestPlan on compose. Evidence: TestParts, TestJudge, TestPlanIsStored and TestPlanWithFaults (criteria 1 to 4), TestMaliciousSpecification in a sandbox (4), TestPlan with OpenHands and the fake model on compose (5).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-tada plan turns a specification, an item or a file, into an epic with drafts. tada numbers the parts of the text, and the new tool backlog/plan stores the whole plan or nothing: every part needs an item or a reason why not, every item criteria and at most 400 estimated lines, and refused types of ADR-0006 are for a person. Nothing is released, also with a hostile specification.
+tada plan turns a specification, an item or a file, into an epic with drafts. tada numbers the parts of the text, and the new tool backlog/plan stores the plan, also one with faults: a forgotten part, too many items, an item that is too large or has no criteria. They stand first, and the agent can correct them in the same run. Refused and unknown types of work are for a person, and an item without criteria cannot be released. Nothing is released by the planner, also with a hostile specification.
 Risks: only tried with a scripted model; lines and type of work are the agent's own word. An administrator has to approve backlog/plan in each environment.
-Not built: a button on the pages, and following a changed specification.
+Not built: a button on the pages, and changing a plan with a request or after a changed specification (TASK-29.12 [Rework a plan]).
 <!-- SECTION:FINAL_SUMMARY:END -->

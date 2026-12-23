@@ -89,7 +89,7 @@ func TestPlan(t *testing.T) {
 		}
 	}()
 	assert.Equal(t, "needs_person", state)
-	require.Len(t, made, 3, "the epic and its two items, and nothing of the plan that was refused")
+	require.Len(t, made, 3, "the epic and two items: the second version of the plan took the places of the first")
 	for _, i := range made {
 		assert.Equal(t, "draft", i.State, i.Title)
 		assert.False(t, i.Released, i.Title)

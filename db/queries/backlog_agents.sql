@@ -117,7 +117,26 @@ WHERE l.kind = 'discovered_from' AND l.other_id = @specification AND @label::tex
 ORDER BY e.created_at, e.id LIMIT 1;
 
 -- name: GetPlanOfRun :one
-SELECT e.number, (SELECT count(*) FROM work_items c WHERE c.parent_id = e.id) AS items
+-- The epic is what the run made and linked to its specification.
+SELECT e.id, e.number, e.body, (SELECT count(*) FROM work_items c WHERE c.parent_id = e.id AND c.state <> 'declined') AS items
 FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items e ON e.id = h.item_id
-WHERE a.run_id = @run_id AND h.field = 'created' AND @label::text = ANY (e.labels)
+WHERE a.run_id = @run_id AND h.field = 'created'
+  AND EXISTS (SELECT FROM backlog_history l WHERE l.item_id = e.id AND l.field = 'discovered_from' AND l.actor_id = h.actor_id)
 LIMIT 1;
+
+-- name: ListPlannedItems :many
+-- In the order in which they were made, which is that of the plan.
+SELECT id FROM work_items WHERE parent_id = @epic ORDER BY length(number), number;
+
+-- name: IsPlanTouched :one
+-- Whether anybody else than the run has changed what is in the epic, or what the
+-- run made, also when it is in the epic no longer.
+SELECT EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items w ON w.id = h.item_id
+WHERE (w.parent_id = @epic OR w.id IN (SELECT c.item_id FROM backlog_history c JOIN actors r ON r.id = c.actor_id WHERE r.run_id = @run_id::uuid AND c.field = 'created'))
+  AND a.run_id IS DISTINCT FROM @run_id::uuid);
+
+-- name: IsPlannedWithoutCriteria :one
+-- Only a planner puts an item of an agent into an epic. A person who moves it
+-- elsewhere does not make it finished.
+SELECT (EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = @id AND h.field = 'parent' AND a.kind = 'run')
+   AND NOT EXISTS (SELECT FROM item_criteria c WHERE c.item_id = @id AND c.list = 'acceptance'))::boolean AS unfinished;

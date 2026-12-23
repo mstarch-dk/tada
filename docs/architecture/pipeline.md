@@ -108,8 +108,8 @@ flowchart LR
 
   specification -->|"numbered parts"| planner
   planner -->|"whole plan"| check
-  check -->|"all mistakes"| planner
-  check -->|"complete"| drafts
+  check -->|"each version,<br/>faults first"| drafts
+  check -->|"faults,<br/>to correct"| planner
   drafts --> decide
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
@@ -120,7 +120,7 @@ flowchart LR
   class planner sandbox
 ```
 
-A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check says that each part of the specification has an item or a reason why not, that items are small, and that refused work is for a person ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each draft goes the way of every other item, from the start.
+A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each draft goes the way of every other item, from the start.
 
 ## Gates of phase 1
 

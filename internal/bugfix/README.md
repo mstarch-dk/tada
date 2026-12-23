@@ -22,7 +22,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 ## The planner
 
-`tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or staging, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
+`tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or staging, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. If the agent fails after it stored one, the run has failed too, but the plan stays and the reason names it. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
 
 ## What to know
 

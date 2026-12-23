@@ -46,7 +46,7 @@ The view `agent_items`, last changed in [00032](../../db/migrations/00032_closin
 
 ## What agents may write
 
-Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, whatever it sends: `TestHostileAgent` tries.
+Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, except the plan that it stored itself, whatever it sends: `TestHostileAgent` tries.
 
 **The closing note** says what was done, what was decided and why, and what was not checked.
 
@@ -64,10 +64,11 @@ Three things, and each only for their own run: a request to a person, a closing 
 
 **A plan** is an epic with the label `plan` and its drafts, from the specification that the item of the run has.
 
-- **Only a run of the pipeline `planner`,** which a person starts with `tada plan`, may store one, and only one.
+- **Only a run of the pipeline `planner`,** which a person starts with `tada plan`, may store one. The same run can replace it: the items keep their places, and what is left over is declined with a reason. After anybody else has changed the epic or one of its items, this is refused.
 - **`Parts` cuts the specification,** always in the same way. Each part is covered by an item or stands in the list of what is not covered. The epic says both first, before the words of the agent.
-- **`Plan.check` finds every mistake at once,** and then nothing is stored: a part that is forgotten or named twice, more than 20 items, an item with more than 400 lines, without criteria or without a part, a type that [ADR-0006](../../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md) does not have, or an item that waits for a later one.
-- **A refused type is work for a person,** decided by code from the type that the agent names.
+- **`Plan.judge` finds every fault, and the plan is stored all the same:** a part that is forgotten or named twice, more than 20 items, an item with more than 400 lines, without criteria or without a part, a type that [ADR-0006](../../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md) does not have, or a wait that cannot be. They stand first on the epic and at the item. What cannot be stored, such as a circle, is left out and named. Only more than 100 items are refused, and a call of more than 64 KiB, which `mcp-gateway` does not pass on.
+- **A refused or unknown type is work for a person,** decided by code from the type that the agent names.
+- **An item of a plan without criteria cannot be released** or started. `unfinished` looks into the history and the criteria, so a changed text or another epic does not help, and a new criterion does.
 - **The specification can be planned again** when a person has declined the epic and its drafts. A released one is refused, because tada would build it.
 
 All of this is redacted before it is stored.

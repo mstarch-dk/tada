@@ -84,12 +84,12 @@ var tools = []any{
 			{"not_checked", "What you did not check, or are not sure of. Say so if there is nothing."},
 		}, nil),
 	writes("plan", "Store the plan of a specification",
-		"Store the whole plan of a specification: an epic with its items, in the order of the work. Only a run that plans can use it, and only once. Everything becomes a draft, and a person decides about each: nothing starts. The plan is checked. If something is wrong, nothing is stored, and you get a list of every mistake: correct them and send the whole plan again.",
+		"Store the whole plan of a specification: an epic with its items, in the order of the work. Only a run that plans can use it. Everything becomes a draft, and a person decides about each: nothing starts. A plan is stored also when it is incomplete. You get a list of its faults, which the person sees too. Send the whole plan again to correct it: the new version replaces the old one.",
 		[][2]string{
 			{"title", "The epic in one line: what people can do when all of it is done."},
 			{"summary", "The epic for a person who decides about it: the goal, how you cut the work and why, what you assumed, and what is still open. At most 4000 characters."},
 		}, map[string]any{
-			"items": objects("The items, at most 20. An item can only wait for items before it.", map[string]any{
+			"items": objects("All items that the solution needs. More than 20 are hard to review together, but do not leave out work to stay below that. At most 100 can be stored.", map[string]any{
 				"title":       text("What is different afterwards, in one line."),
 				"description": text("Why it is needed and what it has to do, for somebody who sees only this item. Name the parts of the code that it is about."),
 				"work": map[string]any{"type": "string", "enum": backlog.Works(), "description": "The type of the work. tada does the first five, a person does the others. " +
@@ -308,10 +308,12 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 		if err != nil {
 			return "", err
 		}
-		if p.Known {
-			return fmt.Sprintf("You have stored a plan already, %s. Nothing was changed. End your work.", p.Epic), nil
+		stored := fmt.Sprintf("The plan is stored as %s, with %d drafts, and a person decides about them.", p.Epic, p.Items)
+		if len(p.Faults) == 0 {
+			return stored + " End your work.", nil
 		}
-		return fmt.Sprintf("The plan is stored as %s, with %d drafts, and a person decides about them. End your work.", p.Epic, p.Items), nil
+		return stored + " tada found these faults, and the person sees them:\n- " + strings.Join(p.Faults, "\n- ") +
+			"\nCorrect what you can and send the whole plan again: it replaces this version. What only a person can decide can stay as it is.", nil
 	}
 	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
 }

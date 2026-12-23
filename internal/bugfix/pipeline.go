@@ -286,7 +286,14 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 			break
 		}
 		if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
-			return AgentResult{}, person("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			ended := fmt.Sprintf("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			if in.Drafts { // what it had stored stays, and a person should know where
+				var made string
+				if err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &made); err == nil {
+					ended += ". Before that it stored a plan: " + made
+				}
+			}
+			return AgentResult{}, person("%s", ended)
 		}
 	}
 	result := AgentResult{Attempt: step.Attempt, Lost: lost}
@@ -303,14 +310,14 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 // Drafted says which plan the agent of a run has stored. A run without one has
 // failed, whatever its agent says.
 func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error) {
-	plan, found, err := backlog.PlanOf(ctx, db.New(a.Pool), run)
+	plan, err := backlog.PlanOf(ctx, db.New(a.Pool), run)
 	if err != nil {
 		return "", err
 	}
-	if !found {
+	if plan == "" {
 		return "", person("the agent ended without a plan, so there are no drafts. Its transcript says why. If it could not use backlog/plan, an administrator has to approve that tool: tada tools show backlog/plan")
 	}
-	return fmt.Sprintf("the plan is %s, with %d drafts. Nothing is released", plan.Epic, plan.Items), nil
+	return plan, nil
 }
 
 // Definition returns the pipeline for a new run. Its steps are data of tada, and

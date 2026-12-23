@@ -3,6 +3,7 @@
 package backlog
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,20 +38,15 @@ func TestPlanIsStored(t *testing.T) {
 	run := w.planner(origin)
 	items := func() int { return w.count("work_items WHERE repository_id = $1", w.repository) }
 
-	// Nothing at all is stored of a plan with a mistake, also if only the
-	// database can find it: the second title is not text for Postgres.
+	// More than an agent can mean is refused, and nothing of it stays.
 	bad := goodPlan()
-	bad.NotCovered = nil
+	bad.Items = slices.Repeat(bad.Items, 34)
 	_, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, bad)
 	require.ErrorIs(t, err, ErrInvalid)
-	bad = goodPlan()
-	bad.Items[2].Title = "x\x00"
-	_, err = w.PlanAsAgent(t.Context(), Run(run), w.repository, bad)
-	require.Error(t, err)
 	require.Equal(t, 1, items())
-	_, found, err := PlanOf(t.Context(), db.New(w.Pool), run)
+	where, err := PlanOf(t.Context(), db.New(w.Pool), run)
 	require.NoError(t, err)
-	require.False(t, found)
+	require.Empty(t, where)
 
 	// A person edits the item. The plan is for the text that the run has.
 	require.NoError(t, w.edit(w.operator, origin, Change{Body: ptr("only one")}))
@@ -107,10 +103,12 @@ func TestPlanIsStored(t *testing.T) {
 	require.ElementsMatch(t, []string{table.Number, count.Number}, links(show, "blocked_by"))
 	require.Len(t, count.AcceptanceCriteria, 1)
 
-	// The same run again changes nothing, and another run is refused.
+	// The same again makes nothing new, and another run is refused.
 	again, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, plan)
 	require.NoError(t, err)
-	require.Equal(t, Planned{Epic: stored.Epic, Items: 3, Known: true}, again)
+	require.Equal(t, stored, again)
+	require.Equal(t, 5, items())
+	require.ElementsMatch(t, []string{table.Number, count.Number}, links(w.get(show.ID), "blocked_by"))
 	require.ErrorContains(t, w.mayPlan(origin), stored.Epic)
 	w.exec("UPDATE work_items SET body = E'one\n\ntwo\n\nthree\n\nfour' WHERE id = $1", origin)
 	_, err = w.PlanAsAgent(t.Context(), Run(w.planner(origin)), w.repository, goodPlan())
@@ -126,6 +124,101 @@ func TestPlanIsStored(t *testing.T) {
 	require.NoError(t, w.mayPlan(origin))
 	_, err = w.PlanAsAgent(t.Context(), Run(w.planner(origin)), w.repository, goodPlan())
 	require.NoError(t, err)
+}
+
+// TestPlanWithFaults: a faulty plan is stored with its faults, the same run can
+// correct it, and what is unfinished cannot be released.
+func TestPlanWithFaults(t *testing.T) {
+	w := newWorld(t)
+	const text = "one\n\ntwo\n\nthree\n\nfour"
+	run := w.planner(w.item("Discounts", Change{Body: ptr(text)}))
+	store := func(p Plan) Planned {
+		t.Helper()
+		stored, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, p)
+		require.NoError(t, err)
+		return stored
+	}
+	drafts := func(epic string) (all []Details) {
+		t.Helper()
+		id, err := w.Find(t.Context(), w.viewer, w.repository, epic)
+		require.NoError(t, err)
+		ids, err := db.New(w.Pool).ListPlannedItems(t.Context(), pgUUID(id))
+		require.NoError(t, err)
+		for _, id := range ids {
+			all = append(all, w.get(id.Bytes))
+		}
+		return all
+	}
+
+	bad := goodPlan()
+	bad.NotCovered = nil
+	bad.Items = append(bad.Items, slices.Repeat(bad.Items[1:2], 18)...)
+	bad.Items[0].WaitsFor = []int{2} // a circle
+	bad.Items[1].Criteria, bad.Items[2].Work, bad.Items[2].Title = nil, "magic", "x\x00"
+	first := store(bad)
+	require.Equal(t, 21, first.Items)
+	require.Len(t, first.Faults, 5, first.Faults)
+	all := drafts(first.Epic)
+	require.Len(t, all, 21)
+	require.True(t, strings.HasPrefix(all[1].Body, "**Faults: 2**"), all[1].Body)
+	require.True(t, all[2].ForPerson, "nobody knows what it is")
+	where, err := PlanOf(t.Context(), db.New(w.Pool), run)
+	require.NoError(t, err)
+	require.Contains(t, where, "with 21 drafts and 5 faults")
+
+	// Not released, also when a person has made it ready, moved it out of the epic
+	// and removed the text about it.
+	loose := all[1].ID
+	other := all[3].ID
+	require.NoError(t, w.edit(w.operator, all[0].ID, Change{ForPerson: ptr(false)}))
+	touchedPlan := goodPlan()
+	_, err = w.PlanAsAgent(t.Context(), Run(run), w.repository, touchedPlan)
+	require.ErrorContains(t, err, "somebody works with the plan", "a person was faster than the agent")
+	require.NoError(t, w.edit(w.operator, loose, Change{Parent: ptr(""), Body: ptr("Clean."), State: ptr(Ready)}))
+	require.ErrorContains(t, w.release(loose), "has no criteria")
+	p, err := w.PreviewRelease(t.Context(), w.operator, w.repository, []string{w.get(loose).Number})
+	require.NoError(t, err)
+	require.Contains(t, p.Items[0].Refused, "has no criteria")
+	require.ErrorIs(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(loose)), ErrRefused)
+	require.NoError(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(other)))
+	require.NoError(t, w.edit(w.operator, loose, Change{Criteria: Checklist{Add: []string{"It works"}}}))
+	require.NoError(t, w.release(loose))
+	require.NoError(t, w.release(w.item("by a person", Change{})), "the rule is only for plans")
+
+	// Another run: first too much, then right, then with one more again.
+	run = w.planner(w.item("Taxes", Change{Body: ptr(text)}))
+	bad = goodPlan()
+	bad.Items = append(bad.Items, bad.Items[1])
+	bad.Items[3].Title = "Too much"
+	first = store(bad)
+	was := drafts(first.Epic)
+	turned := goodPlan() // the wait goes the other way round
+	turned.Items[0].WaitsFor, turned.Items[1].WaitsFor, turned.Items[2].WaitsFor = []int{2}, nil, nil
+	second := store(turned)
+	require.Equal(t, Planned{Epic: first.Epic, Items: 3}, second)
+	now := drafts(first.Epic)
+	require.Len(t, now, 4)
+	require.Equal(t, was[0].Number, now[0].Number)
+	require.Equal(t, []string{now[1].Number}, now[0].Blockers)
+	require.Empty(t, now[1].Blockers)
+	require.Equal(t, []string{Draft, Draft, Draft, Declined}, []string{now[0].State, now[1].State, now[2].State, now[3].State})
+	require.Contains(t, now[3].DeclineReason, "left it out")
+	store(bad)
+	require.Equal(t, Draft, drafts(first.Epic)[3].State)
+
+	// An item of a person in the epic, or one of the plan that they took out of it,
+	// is not written over.
+	for _, change := range []func(){
+		func() { require.NoError(t, w.edit(w.operator, w.item("mine", Change{}), Change{Parent: &first.Epic})) },
+		func() { require.NoError(t, w.edit(w.operator, now[2].ID, Change{Parent: ptr("")})) },
+	} {
+		run = w.planner(w.item("Again", Change{Body: ptr(text)}))
+		first = store(goodPlan())
+		now = drafts(first.Epic)
+		change()
+		_, err = w.PlanAsAgent(t.Context(), Run(run), w.repository, goodPlan())
+		require.ErrorContains(t, err, "somebody works with the plan")
+	}
 }
 
 // TestPlanOnlyByAPlanner: no other agent and no person gets past the limit of

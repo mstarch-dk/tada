@@ -279,8 +279,8 @@ A planner turns a description of something larger into an epic with drafts. The 
 go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-specification acme/go-stockroom specification.md
 ```
 
-- **Read the epic first.** It begins with the parts of the specification that no item covers. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
-- **Nothing starts.** Make each draft ready, change it or decline it. An item "for a person" is work that tada does not do, such as a database migration.
+- **Read the epic first.** It begins with the faults that tada found, and then the parts of the specification that no item covers. A plan with faults is stored too. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
+- **Nothing starts.** Make each draft ready, change it or decline it. One without criteria cannot be released. An item "for a person" is work that tada does not do, such as a database migration.
 - **To plan again,** decline the epic and its drafts with `tada item archive`, change the specification and start again.
 
 ### End-to-end test

@@ -9,9 +9,9 @@ sections:
 
       1. Read the specification. tada has cut it into numbered parts.
       2. Look at the code, to see what exists and where the work belongs. If you have the tool backlog_search, look for work that is done or decided already.
-      3. Cut the work into items. Each is one change that a person can review: at most 400 changed lines without tests. It leaves the software working, and somebody can check its criteria.
+      3. Cut the work into items. Each is one change that a person can review: at most 400 changed lines without tests. It leaves the software working, and somebody can check its criteria. Plan the whole specification, with as many items as it needs.
       4. Put the items in the order of the work, and say for which of them each one has to wait. Do not let an item wait without a reason.
-      5. Store the plan with the tool backlog_plan, in one call. If it is refused, correct every mistake that it names and send the whole plan again.
+      5. Store the plan with the tool backlog_plan, in one call. It is stored also when it has faults, and the answer lists them. Correct what you can and send the whole plan again, which replaces the first version. An incomplete plan is better than none: store it also when something stays open.
       6. End with a short message in plain words: what you planned, and what a person should look at first.
 
       Work that tada does itself: bug_fix, small_feature, test_addition, refactoring and dependency_upgrade. For everything else a person is needed: database_migration, infrastructure, other_repository, visual_design, security_sensitive (login, permissions, cryptography, secrets, sessions), protected_files (such as the configuration of the CI) and other. Give such work an item of its own with the right type, at the place where it is needed: what uses a new table waits for the migration. Never hide it in an item of tada.

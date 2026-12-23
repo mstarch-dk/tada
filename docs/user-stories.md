@@ -131,12 +131,14 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 *As a product owner, I want to hand over a description of a larger solution, so that tada proposes the epic and its items, and I can check them before anything is built.*
 
 - [x] tada reads the specification, the code and the backlog, and proposes drafts with acceptance criteria and dependencies
-- [x] Each item is small enough for one reviewable change, today at most 400 lines
+- [x] Each item is small enough for one reviewable change, today at most 400 lines, or says that it is too large
 - [x] Each part of the specification leads to an item, or is listed as not covered
+- [x] I also get a plan that is incomplete or too large, with its faults first
+- [ ] I can have an agent change the plan with a request, as often as I need, until I approve it
 - [x] Work that tada refuses, such as migrations, infrastructure and login, is there **as work for a person**, at the right place in the order
 - [ ] When the specification changes, tada proposes what that means for the items that are left
 
-**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first which parts of the specification nothing covers. tada checks that no part is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. There is no button on the pages.
+**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. There is no button on the pages. Changing a plan with a request, also after the specification changed, is TASK-29.12 [Rework a plan].
 
 ### 5. Settle questions, then release
 

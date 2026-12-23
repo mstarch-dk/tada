@@ -199,12 +199,14 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 	if err := settings.check(row.DataLevel); err != nil {
 		return nil, invalid(err.Error())
 	}
+	may := backlog.Unfinished
 	if settings.Pipeline == backlog.Planner {
-		if err := backlog.MayPlan(ctx, q, pgUUID(item)); errors.Is(err, backlog.ErrRefused) || errors.Is(err, backlog.ErrInvalid) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-		} else if err != nil {
-			return nil, err
-		}
+		may = backlog.MayPlan
+	}
+	if err := may(ctx, q, pgUUID(item)); errors.Is(err, backlog.ErrRefused) || errors.Is(err, backlog.ErrInvalid) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	} else if err != nil {
+		return nil, err
 	}
 	stored, err := json.Marshal(settings)
 	if err != nil {

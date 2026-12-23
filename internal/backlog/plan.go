@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,13 +23,18 @@ import (
 // in the settings of the run. Only such a run may store a plan.
 const Planner = "planner"
 
-// The limits of a plan. They are starting values, except for mostLines, which is
-// the size limit of ADR-0006.
+// What a good plan keeps to. More is stored all the same, with a fault that a
+// person sees. mostLines is the size limit of ADR-0006.
 const (
 	mostPlanned  = 20
-	mostParts    = 150
 	mostLines    = 400
 	mostCriteria = 10
+	// mostStored stops an agent that runs wild: more items are refused.
+	mostStored = 100
+	// mostParts keeps the lists at the top of the epic readable.
+	mostParts = 150
+	// mostShown faults stand in one text.
+	mostShown = 50
 	// planLabel marks the epic of a plan. A person who removes it says that it is
 	// not one any more.
 	planLabel = "plan"
@@ -78,6 +85,17 @@ var works = []work{
 	{"security_sensitive", "task", "R5, security-sensitive code"},
 	{"protected_files", "task", "R6, files that control how work is checked"},
 	{"other", "task", "R7, no type of work that tada can check"},
+}
+
+// unknownWork stands for a type that is not one of works. tada cannot check such
+// work, so a person has it until somebody has decided what it is.
+var unknownWork = work{"", "task", "R7, its type of work is not known"}
+
+func kindOfWork(name string) work {
+	if i := slices.IndexFunc(works, func(w work) bool { return w.name == name }); i >= 0 {
+		return works[i]
+	}
+	return unknownWork
 }
 
 // Works are the names of the types of ADR-0006, first those that tada can do.
@@ -202,23 +220,54 @@ func noPlan(ctx context.Context, q *db.Queries, specification db.WorkItem) error
 
 // Planned is a plan that is stored.
 type Planned struct {
-	Epic  string // its number
-	Items int
-	Known bool // this run had stored one already, and nothing was changed
+	Epic   string // its number
+	Items  int
+	Faults []string // that tada found in it, for the agent
 }
 
-// PlanOf returns the plan that a run has stored, or false.
-func PlanOf(ctx context.Context, q *db.Queries, run uuid.UUID) (Planned, bool, error) {
-	row, err := q.GetPlanOfRun(ctx, db.GetPlanOfRunParams{RunID: pgUUID(run), Label: planLabel})
+// faultsLine is the first line of an epic whose plan has faults.
+var faultsLine = regexp.MustCompile(`^\*\*Faults: (\d+)\*\*\n`)
+
+// PlanOf says where the plan is that a run has stored, or returns nothing.
+func PlanOf(ctx context.Context, q *db.Queries, run uuid.UUID) (string, error) {
+	epic, err := q.GetPlanOfRun(ctx, pgUUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Planned{}, false, nil
+		return "", nil
 	}
-	return Planned{Epic: row.Number, Items: int(row.Items), Known: true}, err == nil, err
+	if err != nil {
+		return "", err
+	}
+	said := fmt.Sprintf("the plan is %s, with %d drafts", epic.Number, epic.Items)
+	if faults := faultsLine.FindStringSubmatch(epic.Body); faults != nil {
+		said += fmt.Sprintf(" and %s faults, which stand first in it", faults[1])
+	}
+	return said + ". Nothing is released", nil
 }
 
-// PlanAsAgent stores the plan of a planner as drafts: all of it, or nothing. It
-// checks what can be checked without a model, and names every mistake at once,
-// so that the agent can correct them.
+// unfinished says why nobody can release an item that a planner drafted, or
+// nothing. It asks the history, so no later change of the item hides where it
+// comes from.
+func unfinished(ctx context.Context, q *db.Queries, id pgtype.UUID, number string) (string, error) {
+	missing, err := q.IsPlannedWithoutCriteria(ctx, id)
+	if err != nil || !missing {
+		return "", err
+	}
+	return number + " comes from a plan and has no criteria: add how somebody sees that it is done", nil
+}
+
+// Unfinished is unfinished as an error, for the start of a run by hand.
+func Unfinished(ctx context.Context, q *db.Queries, id pgtype.UUID) error {
+	why, err := unfinished(ctx, q, id, "the work item")
+	if err == nil && why != "" {
+		err = refuse(ErrRefused, "%s", why)
+	}
+	return err
+}
+
+// PlanAsAgent stores the plan of a planner as drafts, also one with faults: they
+// stand first on the epic and at the item, and the agent gets them back. Another
+// call of the same run replaces the plan. Each version is stored completely or
+// not at all.
 func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID, plan Plan) (planned Planned, err error) {
 	if a.kind != run {
 		return planned, refuse(ErrForbidden, "only an agent of tada plans, and this is %s", a.what())
@@ -234,49 +283,50 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	if row.Pipeline != Planner {
 		return planned, refuse(ErrForbidden, "only a run that a person started as a planner may store a plan")
 	}
+	if n := len(plan.Items); n > mostStored {
+		return planned, refuse(ErrInvalid, "nothing was stored: the plan has %d items, and at most %d can be stored", n, mostStored)
+	}
 	// The text that the person accepted, and not the one of now.
 	parts := Parts(row.Body)
-	if err := plan.check(len(parts)); err != nil {
-		return planned, err
-	}
+	plan, faults := plan.judge(len(parts))
 	err = b.write(ctx, a, repository, func(q *db.Queries, settings db.Backlog) error {
-		if known, found, err := PlanOf(ctx, q, a.run); err != nil || found {
-			planned = known
-			return err
-		}
 		specification, err := q.LockItem(ctx, origin.ID)
 		if err != nil {
 			return err
 		}
-		if err := noPlan(ctx, q, specification); err != nil {
-			return err
-		}
-		insert := func(title string) (db.WorkItem, error) {
-			// The history keeps this title too.
-			id, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pgUUID(repository), Title: modelgateway.Redact(strings.TrimSpace(title), nil)})
-			if err != nil {
-				return db.WorkItem{}, err
-			}
-			return q.LockItem(ctx, id)
-		}
-		// First without its text, which names the items.
-		epic, err := insert(plan.Title)
+		epic, items, err := b.planItems(ctx, q, a, specification, repository, plan, settings.DoneDefaults)
 		if err != nil {
 			return err
 		}
 		numbers := make([]string, len(plan.Items))
+		for i := range plan.Items {
+			numbers[i] = items[i].Number
+		}
 		for i, item := range plan.Items {
-			created, err := insert(item.Title)
-			if err != nil {
-				return err
-			}
-			numbers[i] = created.Number
-			if err := b.edit(ctx, q, a, created, item.change(epic.Number, specification.Number, numbers, settings.DoneDefaults)); err != nil {
+			if err := b.edit(ctx, q, a, items[i], item.change(epic.Number, specification.Number, faults.of(i+1))); err != nil {
 				return fmt.Errorf("item %d: %w", i+1, err)
 			}
 		}
-		title, body := plan.Title, plan.body(specification.Number, parts, numbers)
-		planned = Planned{Epic: epic.Number, Items: len(numbers)}
+		// The rest of the version before. Nothing disappears.
+		for _, item := range items[len(plan.Items):] {
+			if item.State == Declined {
+				continue
+			}
+			state := Declined
+			if err := b.edit(ctx, q, a, item, Change{State: &state, DeclineReason: "The planner left it out of the next version of its plan."}); err != nil {
+				return err
+			}
+		}
+		// Last, when no wait of the version before is left that could close a circle.
+		for i, item := range plan.Items {
+			for _, n := range item.WaitsFor {
+				if err := q.AddRelation(ctx, db.AddRelationParams{RepositoryID: pgUUID(repository), ItemID: items[i].ID, Kind: "blocked_by", OtherID: items[n-1].ID}); err != nil {
+					return err
+				}
+			}
+		}
+		title, body := plan.Title, plan.body(specification.Number, parts, numbers, faults)
+		planned = Planned{Epic: epic.Number, Items: len(numbers), Faults: faults.all()}
 		return b.edit(ctx, q, a, epic, redacted(Change{
 			Title: &title, Body: &body, Labels: List{Add: []string{planLabel}}, DiscoveredFrom: List{Add: []string{specification.Number}},
 		}))
@@ -287,100 +337,270 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	return planned, nil
 }
 
-// check finds every mistake that needs no look into the database. parts is how
-// many the specification has.
-func (p Plan) check(parts int) error {
-	var wrong []string
-	say := func(format string, args ...any) { wrong = append(wrong, fmt.Sprintf(format, args...)) }
-	words := func(what, s string, most int) {
-		if err := text(what, s, most, true); err != nil {
-			say("%s", err)
+// planItems returns the epic and at least as many items as the plan has: those of
+// the version before, and new ones. They wait for nothing.
+func (b Backlog) planItems(ctx context.Context, q *db.Queries, a Actor, specification db.WorkItem, repository uuid.UUID, plan Plan, done []string) (epic db.WorkItem, items []db.WorkItem, err error) {
+	insert := func(title string) (db.WorkItem, error) {
+		// The history keeps this title too.
+		id, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pgUUID(repository), Title: modelgateway.Redact(title, nil)})
+		if err != nil {
+			return db.WorkItem{}, err
 		}
+		return q.LockItem(ctx, id)
 	}
-	words("title of the plan", p.Title, 500)
-	words("summary of the plan", p.Summary, 4000)
-	if n := len(p.Items); n == 0 || n > mostPlanned {
-		say("a plan has 1 to %d items, and this one has %d: if the specification is larger, plan the first part of it and list the rest as not covered", mostPlanned, n)
-	}
-	where := map[int]string{} // the parts, with who names them
-	for i, item := range p.Items {
-		name := fmt.Sprintf("item %d", i+1)
-		words("title of "+name, item.Title, 500)
-		words("description of "+name, item.Description, 20000)
-		at := slices.IndexFunc(works, func(w work) bool { return w.name == item.Work })
-		if at < 0 {
-			say("%s: work is one of %s", name, strings.Join(Works(), ", "))
+	before, err := q.GetPlanOfRun(ctx, pgUUID(a.run))
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if err := noPlan(ctx, q, specification); err != nil {
+			return epic, nil, err
 		}
-		least := 1
-		if at >= 0 && works[at].refused != "" {
-			least = 0 // such as making an account
+		if epic, err = insert(plan.Title); err != nil {
+			return epic, nil, err
 		}
-		if item.Lines < least || item.Lines > mostLines {
-			say("%s: lines is %d, and it must be %d to %d: cut a larger item into several", name, item.Lines, least, mostLines)
+	case err != nil:
+		return epic, nil, err
+	default:
+		if epic, err = q.LockItem(ctx, before.ID); err != nil {
+			return epic, nil, err
 		}
-		if n := len(item.Criteria); n == 0 || n > mostCriteria {
-			say("%s needs 1 to %d criteria, and has %d", name, mostCriteria, n)
+		ids, err := q.ListPlannedItems(ctx, before.ID)
+		if err != nil {
+			return epic, nil, err
 		}
-		for n, c := range item.Criteria {
-			words(fmt.Sprintf("criterion %d of %s", n+1, name), c, 4000)
+		for _, id := range ids {
+			item, err := q.LockItem(ctx, id)
+			if err != nil {
+				return epic, nil, err
+			}
+			items = append(items, item)
 		}
-		for _, n := range item.WaitsFor {
-			if n < 1 || n > i {
-				say("%s waits for %d, and it can only wait for an item before it in the list", name, n)
+		// After the locks, so that no change of a person comes in between.
+		touched, err := q.IsPlanTouched(ctx, db.IsPlanTouchedParams{Epic: before.ID, RunID: pgUUID(a.run)})
+		if err != nil {
+			return epic, nil, err
+		}
+		if touched {
+			return epic, nil, refuse(ErrRefused, "somebody works with the plan %s already, so it stays as it is. End your work", before.Number)
+		}
+		for _, item := range items {
+			if err := relations(ctx, q, item, Change{BlockedBy: List{Replace: true}}); err != nil {
+				return epic, nil, err
 			}
 		}
-		if len(item.Covers) == 0 {
-			say("%s covers no part of the specification: leave it out, or name the part that needs it", name)
-		}
-		for _, part := range item.Covers {
-			if part < 1 || part > parts {
-				say("%s covers part %d, and the specification has the parts 1 to %d", name, part, parts)
-				continue
-			}
-			where[part] = name
-		}
 	}
-	for _, n := range p.NotCovered {
-		words(fmt.Sprintf("reason for part %d", n.Part), n.Reason, 1000)
-		switch by := where[n.Part]; {
-		case n.Part < 1 || n.Part > parts:
-			say("not_covered names part %d, and the specification has the parts 1 to %d", n.Part, parts)
-		case by == "not_covered":
-			say("part %d is there twice in not_covered", n.Part)
-		case by != "":
-			say("part %d is in not_covered, and %s covers it: decide for one", n.Part, by)
-		default:
-			where[n.Part] = "not_covered"
+	for i := len(items); i < len(plan.Items); i++ {
+		item, err := insert(plan.Items[i].Title)
+		if err != nil {
+			return epic, nil, err
 		}
-	}
-	for part := 1; part <= parts; part++ {
-		if where[part] == "" {
-			say("part %d of the specification is missing: let an item cover it, or list it in not_covered with the reason", part)
+		if _, _, err := criteria(ctx, q, item.ID, Change{DoneList: Checklist{Add: done}}); err != nil {
+			return epic, nil, err
 		}
+		items = append(items, item)
 	}
-	if len(wrong) > 0 {
-		return refuse(ErrInvalid, "nothing was stored. Correct this and send the whole plan again:\n- %s", strings.Join(wrong, "\n- "))
-	}
-	return nil
+	return epic, items, nil
 }
 
-// change is a planned item as a draft. numbers has those of the items before it.
-func (i PlannedItem) change(epic, specification string, numbers, done []string) Change {
-	w := works[slices.IndexFunc(works, func(w work) bool { return w.name == i.Work })]
+// fault is something that a person should know about a plan. item is its place
+// in the plan, or 0 for the plan itself.
+type fault struct {
+	item int
+	text string
+}
+
+type faults []fault
+
+// of returns those of an item, in words that need no number.
+func (f faults) of(item int) (texts []string) {
+	for _, one := range f {
+		if one.item == item {
+			texts = append(texts, one.text)
+		}
+	}
+	return texts
+}
+
+func (f faults) all() (texts []string) {
+	for _, one := range f {
+		if one.item > 0 {
+			one.text = fmt.Sprintf("item %d: %s", one.item, one.text)
+		}
+		texts = append(texts, one.text)
+	}
+	return texts
+}
+
+// judge finds every fault that needs no look into the database, and returns the
+// plan as it can be stored. parts is how many the specification has.
+func (p Plan) judge(parts int) (Plan, faults) {
+	var found faults
+	place := 0
+	say := func(format string, args ...any) { found = append(found, fault{place, fmt.Sprintf(format, args...)}) }
+	// clean makes a text that can be stored.
+	clean := func(what, s, instead string, most int) string {
+		s = strings.TrimSpace(strings.ReplaceAll(strings.ToValidUTF8(s, "�"), "\x00", "�"))
+		if s == "" {
+			say("the %s is empty", what)
+			return instead
+		}
+		if utf8.RuneCountInString(s) > most {
+			say("the %s was cut: it had more than %d characters", what, most)
+			s = strings.TrimSpace(string([]rune(s)[:most]))
+		}
+		return s
+	}
+	p.Title = clean("title of the plan", p.Title, "A plan without a title", 500)
+	p.Summary = clean("summary of the plan", p.Summary, "Nothing.", 4000)
+	switch n := len(p.Items); {
+	case n == 0:
+		say("the plan has no items")
+	case n > mostPlanned:
+		say("the plan has %d items. More than %d are hard to review together: look whether it is one solution or several", n, mostPlanned)
+	}
+
+	covered := map[int]bool{}
+	waits := make([][]int, len(p.Items)) // places from 0
+	p.Items = slices.Clone(p.Items)
+	for i := range p.Items {
+		item := &p.Items[i]
+		place = i + 1
+		item.Title = clean("title", item.Title, fmt.Sprintf("Item %d without a title", place), 500)
+		item.Description = clean("description", item.Description, "The planner gave no description.", 20000)
+		least := 1
+		switch w := kindOfWork(item.Work); {
+		case w.name == "":
+			say("%.40q is no type of work that tada knows, so it is for a person", item.Work)
+			least = 0
+		case w.refused != "":
+			least = 0 // such as making an account
+		}
+		switch {
+		case item.Lines > mostLines:
+			say("about %d changed lines are expected, and at most %d can be reviewed well: cut it into several items", item.Lines, mostLines)
+		case item.Lines < least:
+			say("it has no estimate of its changed lines")
+		}
+		var criteria []string
+		for n, c := range item.Criteria {
+			if c = clean(fmt.Sprintf("criterion %d", n+1), c, "", 4000); c != "" {
+				criteria = append(criteria, c)
+			}
+		}
+		switch item.Criteria = criteria; {
+		case len(criteria) == 0:
+			say("it has no criteria, so it cannot be released")
+		case len(criteria) > mostCriteria:
+			say("it has %d criteria. More than %d are a sign that it is several items", len(criteria), mostCriteria)
+		}
+		if len(item.Criteria) > mostStored {
+			item.Criteria = item.Criteria[:mostStored]
+			say("only the first %d criteria were stored", mostStored)
+		}
+		var after []int
+		for _, n := range item.WaitsFor {
+			switch {
+			case n < 1 || n > len(p.Items):
+				say("it waits for item %d of the plan, which does not exist. This was left out", n)
+			case n == place || reaches(waits, n-1, i):
+				say("it waits for item %d of the plan, which waits for it. This was left out, so one of the two is in the wrong place", n)
+			case !slices.Contains(after, n):
+				after = append(after, n)
+				waits[i] = append(waits[i], n-1)
+			}
+		}
+		item.WaitsFor = after
+		var covers []int
+		for _, part := range item.Covers {
+			if part < 1 || part > parts {
+				say("it covers part %d, and the specification has the parts 1 to %d", part, parts)
+				continue
+			}
+			covers, covered[part] = append(covers, part), true
+		}
+		if item.Covers = covers; len(covers) == 0 {
+			say("it covers no part of the specification: who needs it?")
+		}
+	}
+
+	place = 0
+	left := map[int]bool{}
+	var out []NotCovered
+	for _, n := range p.NotCovered {
+		switch {
+		case n.Part < 1 || n.Part > parts:
+			say("the list of what is not covered names part %d, and the specification has the parts 1 to %d", n.Part, parts)
+		case left[n.Part]:
+			say("part %d is there twice in the list of what is not covered", n.Part)
+		case covered[n.Part]:
+			say("part %d is in the list of what is not covered, and an item covers it", n.Part)
+		default:
+			left[n.Part] = true
+			n.Reason = clean(fmt.Sprintf("reason why part %d is not covered", n.Part), n.Reason, "no reason", 1000)
+			out = append(out, n)
+		}
+	}
+	p.NotCovered = out
+	var forgotten []int
+	for part := 1; part <= parts; part++ {
+		if !covered[part] && !left[part] {
+			forgotten = append(forgotten, part)
+		}
+	}
+	if len(forgotten) > 0 {
+		say("the plan forgets %s of the specification: no item covers it, and no reason says why", partNumbers(forgotten))
+	}
+	return p, found
+}
+
+// reaches says whether from waits for to, also through others.
+func reaches(waits [][]int, from, to int) bool {
+	seen := map[int]bool{}
+	var look func(at int) bool
+	look = func(at int) bool {
+		if at == to {
+			return true
+		}
+		if seen[at] {
+			return false
+		}
+		seen[at] = true
+		return slices.ContainsFunc(waits[at], look)
+	}
+	return look(from)
+}
+
+// some joins at most so many texts. rest counts the others.
+func some(all []string, most int, between, rest string) string {
+	if len(all) > most {
+		all = append(slices.Clone(all[:most]), fmt.Sprintf(rest, len(all)-most))
+	}
+	return strings.Join(all, between)
+}
+
+// faultList has the faults, as the first thing in a text.
+func faultList(found []string) string {
+	if len(found) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("**Faults: %d**\n\n- %s\n\n", len(found), some(found, mostShown, "\n- ", "and %d more"))
+}
+
+// change is a planned item as a draft, for a new item and for one of the version
+// before.
+func (i PlannedItem) change(epic, specification string, found []string) Change {
+	w := kindOfWork(i.Work)
 	draft, forPerson := Draft, w.refused != ""
-	body := fmt.Sprintf("%s\n\nPlanned from %s of %s. The planner expects about %d changed lines without tests.",
-		strings.TrimSpace(i.Description), partNumbers(i.Covers), specification, i.Lines)
+	from := specification
+	if len(i.Covers) > 0 {
+		from = partNumbers(i.Covers) + " of " + specification
+	}
+	body := fmt.Sprintf("%s%s\n\nPlanned from %s. The planner expects about %d changed lines without tests.",
+		faultList(found), i.Description, from, i.Lines)
 	if forPerson {
 		body += fmt.Sprintf(" It is for a person, because tada does not do this type of work (ADR-0006, %s).", w.refused)
 	}
-	c := redacted(Change{Title: &i.Title, Body: &body, Criteria: Checklist{Add: i.Criteria}})
+	c := redacted(Change{Title: &i.Title, Body: &body, Criteria: Checklist{Replace: true, Set: i.Criteria}})
 	c.State, c.Type, c.ForPerson, c.Parent = &draft, &w.itemType, &forPerson, &epic
-	c.DoneList.Add = done
-	for _, n := range i.WaitsFor {
-		if number := numbers[n-1]; !slices.Contains(c.BlockedBy.Add, number) {
-			c.BlockedBy.Add = append(c.BlockedBy.Add, number)
-		}
-	}
 	return c
 }
 
@@ -394,7 +614,7 @@ func partNumbers(parts []int) string {
 
 // body of the epic. What tada found out stands first, so that no text of the
 // agent can pretend to be it.
-func (p Plan) body(specification string, parts, items []string) string {
+func (p Plan) body(specification string, parts, items []string, found faults) string {
 	reasons, covered := map[int]string{}, map[int][]string{}
 	for _, n := range p.NotCovered {
 		reasons[n.Part] = n.Reason
@@ -404,30 +624,50 @@ func (p Plan) body(specification string, parts, items []string) string {
 			covered[part] = append(covered[part], items[i])
 		}
 	}
-	quote := func(part int) string {
-		s := []rune(strings.Join(strings.Fields(parts[part-1]), " "))
-		if len(s) > 100 {
-			s = append(s[:99], '…')
+	short := func(text string, most int) string {
+		s := []rune(strings.Join(strings.Fields(text), " "))
+		if len(s) > most {
+			s = append(s[:most-1], '…')
 		}
-		return fmt.Sprintf("%q", string(s))
+		return string(s)
 	}
+	quote := func(part int) string { return strconv.Quote(short(parts[part-1], 100)) }
 	var b strings.Builder
-	fmt.Fprintf(&b, "The plan for %s. An agent of tada made it. tada checked that each of the %d parts of the specification is in one of the two lists, and not whether an item does all that its part asks for.\n\n", specification, len(parts))
-	fmt.Fprintf(&b, "**Not covered: %d of %d parts**\n\n", len(reasons), len(parts))
-	for part := range len(parts) {
-		if reason, ok := reasons[part+1]; ok {
-			fmt.Fprintf(&b, "- Part %d, %s: %s\n", part+1, quote(part+1), strings.Join(strings.Fields(reason), " "))
+	texts := make([]string, len(found)) // with the numbers of the items
+	for i, one := range found {
+		texts[i] = one.text
+		if one.item > 0 {
+			texts[i] = items[one.item-1] + ": " + one.text
 		}
 	}
-	if len(reasons) > 0 {
+	if len(texts) > 0 {
+		fmt.Fprintf(&b, "**Faults: %d**\n\n- %s\n\n", len(texts), some(texts, mostShown, "\n- ", "and %d more, at the items"))
+	}
+	fmt.Fprintf(&b, "The plan for %s. An agent of tada made it. tada looked for each of the %d parts of the specification in it, and not whether an item does all that its part asks for.\n\n", specification, len(parts))
+	left := len(parts) - len(covered)
+	fmt.Fprintf(&b, "**Not covered: %d of %d parts**\n\n", left, len(parts))
+	for part := range len(parts) {
+		if len(covered[part+1]) > 0 {
+			continue
+		}
+		reason, ok := reasons[part+1]
+		if !ok {
+			reason = "**forgotten**, the agent says nothing about it"
+		}
+		fmt.Fprintf(&b, "- Part %d, %s: %s\n", part+1, quote(part+1), short(reason, 200))
+	}
+	if left > 0 {
 		b.WriteString("\n")
 	}
-	fmt.Fprintf(&b, "**Covered: %d of %d parts**\n\n", len(parts)-len(reasons), len(parts))
+	fmt.Fprintf(&b, "**Covered: %d of %d parts**\n\n", len(covered), len(parts))
 	for part := range len(parts) {
 		if by := covered[part+1]; len(by) > 0 {
-			fmt.Fprintf(&b, "- Part %d, %s: %s\n", part+1, quote(part+1), strings.Join(by, ", "))
+			fmt.Fprintf(&b, "- Part %d, %s: %s\n", part+1, quote(part+1), some(by, 5, ", ", "and %d more"))
 		}
 	}
-	fmt.Fprintf(&b, "\n**What the agent says about it**\n\n%s", strings.TrimSpace(p.Summary))
-	return b.String()
+	text := []rune(b.String())
+	if most := bodyText - 5000; len(text) > most { // with room for the summary
+		text = append(text[:most], '…', '\n')
+	}
+	return string(text) + "\n**What the agent says about it**\n\n" + p.Summary
 }

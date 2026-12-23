@@ -9,14 +9,14 @@ The MCP server with which the agents of tada read the backlog of their repositor
 | `ask` | `question` that a yes or a no answers, and `reason` | The answer, if a person has decided about it. Otherwise it raises a request and the run ends |
 | `propose` | `title`, `description`, and `type` if the agent knows it | The number of the new draft, or of the same proposal from before, and how many are left of five |
 | `note` | `done`, `decided`, `not_checked` | That the note is kept. Another call replaces it |
-| `plan` | `title`, `summary`, `items`, `not_covered` | The number of the new epic, or every mistake of the plan. Only for a [planner](../backlog/README.md#what-agents-may-write) |
+| `plan` | `title`, `summary`, `items`, `not_covered` | The number of the epic, and every fault of the plan, which is stored all the same. Another call replaces it. Only for a [planner](../backlog/README.md#what-agents-may-write) |
 
 - **It is a service of its own,** because `api` must keep refusing the tokens of runs, and `mcp-gateway` must not judge its own answers. It sees no token.
 - **Only agentgateway and `mcp-gateway` can use it:** every request needs its key (`KEY_FILE`), and the network lets nobody else in.
 - **Run, step and repository come from the headers** `X-Tada-Run`, `X-Tada-Step` and `X-Tada-Repository`, which agentgateway sets from the checked token and removes from what an agent sent. A call cannot name another repository, and a run that has ended gets nothing.
 - **What an agent may see** is decided in [internal/backlog](../backlog/README.md#what-agents-may-read) and in the database, not here.
 - **A failure is a result** with `isError`, because agentgateway does not show JSON-RPC errors to `mcp-gateway`.
-- **It writes only requests, drafts, among them those of a plan, and the closing note of the step,** and changes no item that exists. The [rules](../backlog/README.md#what-agents-may-write) are not here.
+- **It writes only requests, drafts, among them those of a plan, and the closing note of the step,** and changes no item that exists, except the plan that its own run has stored. The [rules](../backlog/README.md#what-agents-may-write) are not here.
 
 ## A new environment
 

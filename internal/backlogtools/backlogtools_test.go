@@ -59,7 +59,7 @@ func (r *reader) NoteAsAgent(_ context.Context, _ backlog.Actor, repository uuid
 
 func (r *reader) PlanAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, p backlog.Plan) (backlog.Planned, error) {
 	r.repository, r.asked = repository, fmt.Sprintf("%+v", p)
-	return backlog.Planned{Epic: "MR-20", Items: len(p.Items), Known: p.Title == "known"}, r.err
+	return backlog.Planned{Epic: "MR-20", Items: len(p.Items), Faults: map[string][]string{"faulty": {"item 1: it has no criteria"}}[p.Title]}, r.err
 }
 
 type bench struct {
@@ -168,9 +168,10 @@ func TestPlan(t *testing.T) {
 	require.Equal(t, "The plan is stored as MR-20, with 1 drafts, and a person decides about them. End your work.", text)
 	require.Equal(t, "{Title:T Summary:S Items:[{Title:a Description:d Work:bug_fix Lines:5 Criteria:[c] WaitsFor:[] Covers:[1]}] NotCovered:[{Part:2 Reason:r}]}", b.asked)
 	require.Equal(t, b.headers[headerRepository], b.repository.String())
-	text, failed = b.call(t, "plan", `{"title": "known"}`)
-	require.False(t, failed)
-	require.Contains(t, text, "Nothing was changed")
+	text, failed = b.call(t, "plan", `{"title": "faulty"}`)
+	require.False(t, failed, "it is stored")
+	require.Contains(t, text, "stored as MR-20")
+	require.Contains(t, text, "\n- item 1: it has no criteria\nCorrect what you can and send the whole plan again")
 	text, failed = b.call(t, "plan", `{"title": "T", "items": "all of it"}`)
 	require.True(t, failed)
 	require.Contains(t, text, "does not have the form")
