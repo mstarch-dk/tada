@@ -4,6 +4,9 @@ title: 'Backlog pages: an agent proposes acceptance criteria'
 status: To Do
 assignee: []
 created_date: '2026-12-23T11:40:35Z'
+updated_date: '2026-12-23T20:38:55Z'
+field_updated_at:
+  content: '2026-12-23T20:38:55.380Z'
 labels:
   - backlog
   - ui
@@ -40,3 +43,9 @@ To decide before the work begins: whether the agent also reads the code of the r
 - [ ] #5 Hostile text in an item can at most lead to a bad proposal, which is shown only as text
 - [ ] #6 It runs with the fake model on compose
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: 21.14 has no analyst agent any more, so proposing criteria for one item is only here.
+<!-- SECTION:NOTES:END -->

@@ -4,6 +4,9 @@ title: UI for intake, questions and steering
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:40Z'
+updated_date: '2026-12-23T20:38:59Z'
+field_updated_at:
+  content: '2026-12-23T20:38:59.119Z'
 labels:
   - phase-2
   - ui
@@ -36,3 +39,9 @@ Intake, clarification and steering are first built for the command line. This ta
 - [ ] #2 A person can answer questions of a run in the UI
 - [ ] #3 A person can send a message, pause, resume and take over a run in the UI
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: archived by decision of the owner. Criteria, declining and questions of an item are on the pages since 29.9. Questions of a run went to 30.4, steering to 21.18.
+<!-- SECTION:NOTES:END -->

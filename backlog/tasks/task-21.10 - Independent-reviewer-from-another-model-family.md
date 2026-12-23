@@ -1,15 +1,15 @@
 ---
 id: TASK-21.10
 title: Independent reviewer from another model family
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:34Z'
-updated_date: '2026-12-22T21:08:18Z'
+updated_date: '2026-12-23T20:38:57Z'
 field_updated_at:
-  status: '2026-12-22T13:29:43.424Z'
+  status: '2026-12-23T20:38:57.957Z'
   assignee: '2026-12-22T13:29:43.424Z'
-  content: '2026-12-22T21:08:18.691Z'
+  content: '2026-12-23T20:38:57.957Z'
 labels:
   - phase-2
   - gates
@@ -34,6 +34,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T15:42:25Z'
     checked: {ac: [1, 2, 3, 4, 6]}
+  - at: '2026-12-23T20:38:57Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -48,8 +51,7 @@ The baseline shows what is missing: a check that finds faults which tests miss. 
 - [x] #2 The validator refuses a reviewer of the same model family as the implementer
 - [x] #3 The reviewer runs without internet and on the version of the code before the fix
 - [x] #4 Text of findings is shown safely to a person, and never goes to GitHub without the approval
-- [ ] #5 On the replay set the stopped wrong and right patches are reported against criterion 1, with k = 3
-- [x] #6 The recording is replayable, so make test runs the reviewer on the fixture suite without cost
+- [x] #5 The recording is replayable, so make test runs the reviewer on the fixture suite without cost
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -73,6 +75,8 @@ Built: agent and prompt reviewer, internal/review, internal/untrusted, Attempt.O
 Seen on the local stack with scripts (mode fake, no cost): 7 cases, k = 3, wrong 3 of 3, right 1 of 3, minor 1 of 1, 2 split, 1 without an answer, as the scripts say. That run also found two faults that stand-ins did not: the database rule about the patch, and sandboxes that stayed after a failed repeat. Both are fixed.
 
 make check passed on ad84ccd: migrations-test, artifacts-test, dev-e2e, bugfix-test; agentrun-test on ca557b1, and with gVisor on 07b62b7. After the last merge of main only the unit tests ran: the owner asked to stop dev-e2e and open the pull request. kind-e2e was skipped. Criterion 5 is open: it needs the owner's yes for the costs, a key for Anthropic, and the data level standard for eval:market-radar.
+
+2026-12-23: Criterion 5, the result on the replay set against criterion 1, is dropped: the number of wrong patches found no longer judges tada. The reviewer has not run with a real model yet; 21.28 [Comparison] records its first real use, with findings and cost. All other criteria are met.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -86,3 +90,9 @@ created: 2026-12-22T21:08:18Z
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed on 2026-12-23 by decision of the owner. Criterion 5, the result on the replay set against criterion 1, is dropped: the number of wrong patches found no longer judges tada. The reviewer has not run with a real model yet; 21.28 [Comparison] records its first real use, with findings and cost. All other criteria are met.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -4,12 +4,16 @@ title: Pull requests without an approval in tada, allowed once per repository
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:51Z'
+updated_date: '2026-12-23T20:38:54Z'
+field_updated_at:
+  content: '2026-12-23T20:38:54.631Z'
 labels:
   - promotion
   - security
 dependencies:
   - TASK-30.1
   - TASK-21.26
+  - TASK-21.12
 references:
   - >-
     docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
@@ -38,3 +42,9 @@ The approval in tada also protects against agent code in CI (T11) and against ca
 - [ ] #5 The repository of tada stays manual
 - [ ] #6 Threat model, validator and promotion diagram are updated
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: 21.12 [Dependency and licence gate] has to exist first, by decision of the owner: in auto its checks decide about a new package.
+<!-- SECTION:NOTES:END -->

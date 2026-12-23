@@ -1,15 +1,15 @@
 ---
 id: TASK-21.4
 title: 'platform-config: a protected repository, synced as signed immutable versions'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:30Z'
-updated_date: '2026-12-22T15:47:35Z'
+updated_date: '2026-12-23T20:38:56Z'
 field_updated_at:
-  status: '2026-12-22T13:26:12.138Z'
+  status: '2026-12-23T20:38:56.004Z'
   assignee: '2026-12-22T13:26:12.138Z'
-  content: '2026-12-22T15:47:35.688Z'
+  content: '2026-12-23T20:38:56.004Z'
 labels:
   - phase-2
   - definitions
@@ -34,6 +34,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T15:44:59Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-23T20:38:56Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -48,7 +51,6 @@ Definitions decide what agents may do and how they are judged, so whoever can ch
 - [x] #2 A merged change is synced into Postgres as an immutable version with its content hash; an old version stays readable
 - [x] #3 An ADR decides how versions are signed, and an unsigned or unapproved change is refused by the sync
 - [x] #4 The run manifest names the version of every definition that a run used
-- [ ] #5 After the owner's yes, it runs on the pilot, and the proof of the pilot covers it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,4 +77,12 @@ The user stopped the last make check to shut down the computer: promotion-test, 
 Criterion 5 needs: the yes of the owner; a signing key made by the owner; an own Forgejo account of the owner on the pilot; organisation tada with platform-config, protected with FORGEJO_OWNER; read access for tada-bot; the signers file mounted into orchestrator-worker with DEFINITION_SIGNERS; migration 00018; signed version 1; an alert for refused versions; a step in deploy/pilot/test/run.sh.
 
 Renumbered: the migration is now 00020, because TASK-21.10 merged 00019 first. Read 00020 for 00018 above.
+
+2026-12-23: The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed on 2026-12-23 by decision of the owner. The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->

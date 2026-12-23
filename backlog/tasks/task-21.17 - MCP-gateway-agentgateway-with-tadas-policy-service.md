@@ -1,15 +1,15 @@
 ---
 id: TASK-21.17
 title: 'MCP gateway: agentgateway with tada''s policy service'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:38Z'
-updated_date: '2026-12-22T22:52:37Z'
+updated_date: '2026-12-23T20:38:56Z'
 field_updated_at:
-  status: '2026-12-22T21:41:33.357Z'
+  status: '2026-12-23T20:38:56.635Z'
   assignee: '2026-12-22T21:41:33.357Z'
-  content: '2026-12-22T22:52:37.015Z'
+  content: '2026-12-23T20:38:56.635Z'
 labels:
   - phase-2
   - tools
@@ -49,6 +49,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T22:52:37Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-23T20:38:56Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -64,7 +67,6 @@ Agents have no tools besides their sandbox today. ADR-0015 chose agentgateway wi
 - [x] #3 Every call is written to tool_calls with run, redacted arguments, size and trace
 - [x] #4 A changed tool name, description or schema is blocked until a person approves it again
 - [x] #5 T2 tests show the allowlist and the pinning, and fixtures with a malicious tool output and a changed description pass
-- [ ] #6 After the owner's yes, it runs on the pilot, and the proof covers it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -124,4 +126,12 @@ Evidence for criteria 1 to 5, 2026-12-22
 - 2, 3, 4, 5: make mcp-test with the real agentgateway (TestAccess, TestPinning, TestHostile, TestParallel), again after the merge with main.
 - Not run, because the user decided so: the full dev-e2e, and after the merge with main kind-e2e, protection-test, scan and credentials-test (they had passed before it), kind-sandbox-test, kind-gvisor-test and pilot-test.
 - Numbers of the migrations now: main has 00022, this has 00023, TASK-21.26 has 00024. Merge this one before 21.26.
+
+2026-12-23: The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed on 2026-12-23 by decision of the owner. The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->

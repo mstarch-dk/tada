@@ -4,9 +4,9 @@ title: Modes auto, plan and manual, and the page Waiting for me
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-22T21:19:08Z'
+updated_date: '2026-12-23T20:38:54Z'
 field_updated_at:
-  content: '2026-12-22T21:19:08.953Z'
+  content: '2026-12-23T20:38:54.995Z'
 labels:
   - pipeline
   - ui
@@ -45,4 +45,11 @@ The operator decides per item how much tada involves them. The mode says where t
 - [ ] #6 The same change passes the same gates in all three modes, shown in a test
 - [ ] #7 The page shows quick decisions (requests, questions, plans, changes) apart from items for a person
 - [ ] #8 For a request, the page says in the words of tada what a yes does, and shows the text of an agent as such
+- [ ] #9 A question of a run is answered on this page, with the plan and the item next to it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: the answers to questions of a run came from 21.21 [UI for intake], which is archived.
+<!-- SECTION:NOTES:END -->

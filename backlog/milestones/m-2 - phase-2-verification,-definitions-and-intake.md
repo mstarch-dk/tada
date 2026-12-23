@@ -5,4 +5,4 @@ title: "Phase 2: Verification, definitions and intake"
 
 ## Description
 
-The differentiator: definitions in YAML, a pipeline interpreter, the full gate set of plan v3 section 6, a reviewer from a second model family, intake and clarification, the MCP gateway, steering, PR follow-up and UI v1. Ends with the second decision of docs/research/success-criteria.md: does tada find more faults that tests miss than the same agent followed by one review with a second model? See plans/01-platform-plan-v3.md section 16.
+One general pipeline for bug fixes, small features, added tests and refactorings, on definitions in YAML, with gates that follow the work, an independent reviewer, the MCP gateway, clarification, steering, PR follow-up and pages. tada also records which model did which work, how much was accepted and at what cost, so that the owner can choose models. Until 2026-12-23 the phase ended with a comparison of tada against one review by a second model; the owner dropped that. See TASK-21, ADR-0039 and plans/01-platform-plan-v3.md section 16.

@@ -4,6 +4,9 @@ title: Dependency and licence gate
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:35Z'
+updated_date: '2026-12-23T20:38:53Z'
+field_updated_at:
+  content: '2026-12-23T20:38:53.613Z'
 labels:
   - phase-2
   - gates
@@ -37,3 +40,9 @@ A run may add dependencies, and ADR-0021 approves them only at promotion until a
 - [ ] #3 The approver sees the list of new dependencies
 - [ ] #4 ADR-0021 and the threat model no longer name the missing gate
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: the owner decided that this gate is required before the mode auto, because there the checks decide about a new package (ADR-0040). So 30.2 depends on it, and 21.23 no longer does.
+<!-- SECTION:NOTES:END -->

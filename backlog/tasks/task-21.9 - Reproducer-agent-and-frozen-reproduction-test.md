@@ -4,18 +4,18 @@ title: Reproducer agent and frozen reproduction test
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:33Z'
-updated_date: '2026-12-22T21:08:18Z'
+updated_date: '2026-12-23T20:38:53Z'
 field_updated_at:
-  content: '2026-12-22T21:08:18.291Z'
+  content: '2026-12-23T20:38:53.948Z'
 labels:
   - phase-2
   - gates
-milestone: m-2
 dependencies:
   - TASK-21.5
   - TASK-21.6
   - TASK-21.7
   - TASK-21.26
+  - TASK-21.28
 references:
   - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
   - plans/01-platform-plan-v3.md
@@ -49,4 +49,6 @@ In phase 1 the same agent writes the failing test and the fix, so it can write a
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22, ADR-0039: optional. The failing test stays required for a bug fix, a separate agent for it does not. Decide after 21.28 [Comparison].
+
+2026-12-23: left phase 2 by decision of the owner. Decide after 21.28 [Comparison] whether it is built at all.
 <!-- SECTION:NOTES:END -->

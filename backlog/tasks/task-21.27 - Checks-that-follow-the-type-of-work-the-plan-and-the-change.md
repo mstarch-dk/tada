@@ -4,11 +4,17 @@ title: Checks that follow the type of work, the plan and the change
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:54Z'
+updated_date: '2026-12-23T20:38:53Z'
+field_updated_at:
+  labels: '2026-12-23T20:38:53.319Z'
+  content: '2026-12-23T20:38:53.319Z'
 labels:
   - gates
+  - phase-2
 milestone: m-2
 dependencies:
   - TASK-21.26
+  - TASK-21.29
 references:
   - >-
     docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
@@ -35,3 +41,9 @@ ADR-0039 lets one pipeline do all supported types. What has to be shown depends 
 - [ ] #4 existing_tests leaves out exactly the tests that the plan names with a criterion, never for a refactoring, and the result lists them
 - [ ] #5 The evidence says which gates did not apply and why; a bug fix keeps its seven gates
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: the plan that when reads comes from 21.29.
+<!-- SECTION:NOTES:END -->

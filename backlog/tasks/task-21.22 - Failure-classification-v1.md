@@ -4,6 +4,9 @@ title: Failure classification v1
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:41Z'
+updated_date: '2026-12-23T20:38:52Z'
+field_updated_at:
+  content: '2026-12-23T20:38:52.950Z'
 labels:
   - phase-2
   - eval
@@ -11,6 +14,8 @@ milestone: m-2
 dependencies: []
 references:
   - plans/01-platform-plan-v3.md
+  - >-
+    docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
 parent_task_id: TASK-21
 priority: medium
 type: feature
@@ -23,13 +28,20 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Failed runs are only useful if somebody sees why they fail. Plan v3 section 9.1 has a starter taxonomy, from spec ambiguity to provider outage, and wants runs classified with help of a model and confirmed by a person on a sample. The ten pilot tasks of TASK-12.18 are the first data. It needs no other phase 2 task.
+Failed runs are only useful if somebody sees why they fail. Plan v3 section 9.1 has a starter taxonomy, from spec ambiguity to provider outage. The class also has to say whose cause it was, so that 21.25 [Scoreboard of models] does not count a failure of tada or of a provider against a model. A run that ends with a question, a proposal to split, nothing to do, or a draft pull request (ADR-0039, ADR-0040) is an end of its own and not a failure. The ten pilot tasks of TASK-12.18 are the first data.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Tables failure_classes, with the starter taxonomy, and run_classifications exist
+- [ ] #1 Tables failure_classes, with the starter taxonomy, and run_classifications exist, and each class says whose cause it is: model, item, tada, provider or environment
 - [ ] #2 Fixed rules classify what they can, a model proposes the rest, and a person confirms a sample
-- [ ] #3 tada failures shows counts by class and definition version
-- [ ] #4 The runs of TASK-12.18 are classified
+- [ ] #3 A question, a proposal to split, nothing to do and a draft are recorded as ends and not as failures
+- [ ] #4 tada failures shows counts by class, model and definition version
+- [ ] #5 The runs of TASK-12.18 are classified
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: the cause and the counts by model are new, because 21.25 needs them.
+<!-- SECTION:NOTES:END -->

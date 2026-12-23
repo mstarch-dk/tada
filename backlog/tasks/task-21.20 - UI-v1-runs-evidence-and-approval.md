@@ -1,15 +1,15 @@
 ---
 id: TASK-21.20
 title: 'UI v1: runs, evidence and approval'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:40Z'
-updated_date: '2026-12-22T14:18:06Z'
+updated_date: '2026-12-23T20:38:57Z'
 field_updated_at:
-  status: '2026-12-22T11:55:52.395Z'
+  status: '2026-12-23T20:38:57.252Z'
   assignee: '2026-12-22T11:55:52.395Z'
-  content: '2026-12-22T14:18:06.187Z'
+  content: '2026-12-23T20:38:57.252Z'
 labels:
   - phase-2
   - ui
@@ -32,6 +32,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T14:18:06Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-23T20:38:57Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -46,7 +49,6 @@ The owner reviews and approves through the command line, and the evidence is tex
 - [x] #2 It lists work items and runs, and a run page shows steps, cost, gates with evidence and what was not checked, the diff and findings
 - [x] #3 A person approves or rejects exactly one tree, through the same API as tada approve
 - [x] #4 Text of agents is rendered as text, shown by a test with hostile content
-- [ ] #5 After the owner's yes, it runs on the pilot platform server behind the login
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -71,4 +73,12 @@ Evidence 2026-12-22.
 #4: 'text of an agent is only text' in App.test.tsx and source.test.ts; both fail when a block is rendered as HTML. In a browser with hostile text everywhere: nothing ran and no other host got a request.
 #5 is open: the deployment on the pilot needs the owner's own yes. Before that, api needs https or a host name of its own, because cookies ignore ports (ADR-0035).
 Checks: all required suites except pilot-test passed before the last merges of main (7c6c270; kind-e2e on 0b08a5e; scan on 14b75e2). On the owner's request they were not repeated after TASK-21.5 and TASK-21.7 were merged in. pilot-test has not passed: two old mistakes in its script are corrected here, and the steps after them have not been seen to pass.
+
+2026-12-23: The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed on 2026-12-23 by decision of the owner. The criterion for the pilot moved to 21.31 [Phase 2 on the pilot]. All others are met, with the evidence in the notes.
+<!-- SECTION:FINAL_SUMMARY:END -->

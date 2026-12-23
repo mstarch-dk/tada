@@ -4,11 +4,18 @@ title: Compare the general pipeline with the bug-fix flow on the baseline tasks
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:54Z'
+updated_date: '2026-12-23T20:38:50Z'
+field_updated_at:
+  labels: '2026-12-23T20:38:50.273Z'
+  content: '2026-12-23T20:38:50.273Z'
 labels:
+  - phase-2
   - evals
+  - spend
 milestone: m-2
 dependencies:
   - TASK-21.23
+  - TASK-21.25
 references:
   - >-
     docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
@@ -25,13 +32,21 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-More freedom can suit one model and confuse another. ADR-0039 keeps the bug-fix flow until the general pipeline is at least about as good. Runs cost money: ask the owner before the first.
+More freedom can suit one model and confuse another. ADR-0039 keeps the bug-fix flow until the general pipeline is at least about as good. The same runs are the first fair comparison of models, because each gets the same items, and the first use of the reviewer with a real model. Runs cost money: ask the owner before the first.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Both ran on the ten bug-fix tasks of the baseline with the same model: usable patches, wrong results, cost and time
+- [ ] #1 Both flows ran on the ten bug-fix tasks of the baseline with the same model: usable patches, wrong results, cost and time, against the threshold of ADR-0039
 - [ ] #2 The general pipeline ran on the six other tasks, with result per type
-- [ ] #3 The owner decided whether the bug-fix flow goes, with the reason in ADR-0039
-- [ ] #4 It is said how many tasks are behind each figure
+- [ ] #3 The owner chose which further models run on the same items, and 21.25 shows all results by model
+- [ ] #4 The findings of the reviewer are recorded with their cost, and which of them a person agreed with
+- [ ] #5 The owner decided whether the bug-fix flow goes, with the reason in ADR-0039
+- [ ] #6 It is said how many tasks are behind each figure
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: also the first comparison of models (see 21.25), and it takes over the real use of the reviewer from 21.10.
+<!-- SECTION:NOTES:END -->

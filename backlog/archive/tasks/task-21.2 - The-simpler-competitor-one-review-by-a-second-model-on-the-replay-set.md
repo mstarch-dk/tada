@@ -4,6 +4,9 @@ title: 'The simpler competitor: one review by a second model on the replay set'
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:29Z'
+updated_date: '2026-12-23T20:38:58Z'
+field_updated_at:
+  content: '2026-12-23T20:38:58.372Z'
 labels:
   - phase-2
   - eval
@@ -36,3 +39,9 @@ The second decision of the success criteria compares tada with something simpler
 - [ ] #3 The calls are recorded, so that a rerun replays without cost
 - [ ] #4 Stopped wrong patches, stopped right patches and the cost are in a research document, without details of hidden checks
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: archived by decision of the owner. The question whether one review by a second model is as good as tada no longer decides anything (see 21.25).
+<!-- SECTION:NOTES:END -->

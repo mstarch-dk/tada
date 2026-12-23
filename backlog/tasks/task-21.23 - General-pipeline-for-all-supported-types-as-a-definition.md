@@ -4,9 +4,9 @@ title: General pipeline for all supported types, as a definition
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-22T21:08:17Z'
+updated_date: '2026-12-23T20:38:49Z'
 field_updated_at:
-  content: '2026-12-22T21:08:17.372Z'
+  content: '2026-12-23T20:38:49.943Z'
 labels:
   - phase-2
   - definitions
@@ -16,11 +16,10 @@ dependencies:
   - TASK-21.5
   - TASK-21.8
   - TASK-21.10
-  - TASK-21.11
-  - TASK-21.12
-  - TASK-21.13
   - TASK-21.16
   - TASK-21.27
+  - TASK-21.29
+  - TASK-21.30
 references:
   - plans/01-platform-plan-v3.md
   - docs/architecture/pipeline.md
@@ -38,16 +37,25 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The parts of phase 2 are measured one by one. This task puts them together in one pipeline for bug fixes, small features, test additions and refactorings (ADR-0039): the agent works freely and leaves a plan, tada selects the gates, and the reviewer follows. What is specific to a type becomes a guide that the agent can read. It runs beside the bug-fix flow until TASK-21.28 has compared them. It is what 21.25 [Phase 2 decision] measures.
+The parts of phase 2 are built one by one. This task puts them together in one pipeline, work, for bug fixes, small features, test additions and refactorings (ADR-0039): the agent works freely and leaves a plan, tada selects the gates, and the reviewer follows. What is specific to a type becomes a guide that the agent can read. It runs beside the bug-fix flow until TASK-21.28 has compared them.
+
+The plan and the other ways for a run to end are 21.29 [Plan with the change]; the models of implementer and reviewer come from 21.30 [Model for each role]. Until 30.4 [Modes] is built, every item is manual, with the approval in tada. The gate for dependencies (21.12), the risk tiers (21.13) and coverage (21.11) join later without a change of the pipeline; until then the approver sees them as not checked.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 One definition runs all four types: agent with a plan, the selected gates, reviewer, approval where the mode asks for it, and promotion
-- [ ] #2 The agent leaves a plan with types, criteria and assumptions; a run can also end with a question, a proposal to split, or the reason why nothing has to be done
-- [ ] #3 Each version of the plan and each assumption is recorded with its time, so that TASK-30.5 can show them later
-- [ ] #4 Guides per type are texts that the agent can read, and no gate depends on them
-- [ ] #5 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
-- [ ] #6 The cost of a run with all steps is estimated from replays and compared with criterion 7
-- [ ] #7 docs/architecture/pipeline.md shows the new flow
+- [ ] #1 One definition runs all four types: agent with a plan, the selected gates, reviewer, approval, and promotion
+- [ ] #2 Items of all four types can be released, and the start by itself uses this pipeline where the owner has chosen it
+- [ ] #3 The reviewer gets the criteria and the plan too, and a finding that blocks counts as a failed try
+- [ ] #4 Promotion asks for the gates that applied to the change and for the reviewer, and no longer for the fixed seven, and shows which did not apply and why
+- [ ] #5 Guides per type are texts that the agent can read, and no gate depends on them
+- [ ] #6 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
+- [ ] #7 The cost of a run with all steps is estimated from replays and compared with the limits of ADR-0026
+- [ ] #8 docs/architecture/pipeline.md shows the new flow
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: 21.11, 21.12 and 21.13 no longer hold it up, because ADR-0039 does not need them at the start. The plan and the ends of a run moved to 21.29.
+<!-- SECTION:NOTES:END -->
