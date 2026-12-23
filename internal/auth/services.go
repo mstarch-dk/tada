@@ -23,7 +23,7 @@ func (a SessionAPI) GetCaller(ctx context.Context, _ *connect.Request[tadav1.Get
 	for _, r := range c.Roles {
 		person.Roles = append(person.Roles, string(r))
 	}
-	return connect.NewResponse(&tadav1.GetCallerResponse{Person: person}), nil
+	return connect.NewResponse(&tadav1.GetCallerResponse{Person: person, Assistant: c.Assistant}), nil
 }
 
 // Logout ends the session of the caller.

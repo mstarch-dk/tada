@@ -24,11 +24,11 @@ import (
 type API struct {
 	Backlog Backlog
 	// who says who sent a request, from what they have proven. nil: the person
-	// of the session.
+	// of the session, or the assistant of the token. Only tests set it.
 	who func(context.Context) (Actor, error)
 }
 
-func personOfSession(ctx context.Context) (Actor, error) {
+func whoeverLoggedIn(ctx context.Context) (Actor, error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
 		return Actor{}, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
@@ -40,7 +40,7 @@ func personOfSession(ctx context.Context) (Actor, error) {
 func (a API) in(ctx context.Context, repository string) (Actor, uuid.UUID, error) {
 	who := a.who
 	if who == nil {
-		who = personOfSession
+		who = whoeverLoggedIn
 	}
 	actor, err := who(ctx)
 	if err != nil {

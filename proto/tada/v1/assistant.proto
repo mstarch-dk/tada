@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// AssistantService gives the assistants of a person, such as Claude Code, tokens
+// of their own (ADR-0038). An assistant sends its token as a person sends that
+// of a session. It may read, and change the backlog, but only as far as its
+// person may. Everything else is refused, such as releasing work, starting a run
+// or approving a change.
+//
+// Only a person can call this, with a session of their own, and only for their
+// own assistants.
+service AssistantService {
+  // CreateAssistantToken returns the token, this one time.
+  rpc CreateAssistantToken(CreateAssistantTokenRequest) returns (CreateAssistantTokenResponse) {}
+  // ListAssistantTokens returns those that have not ended.
+  rpc ListAssistantTokens(ListAssistantTokensRequest) returns (ListAssistantTokensResponse) {}
+  // EndAssistantToken takes effect at the next request of the assistant.
+  rpc EndAssistantToken(EndAssistantTokenRequest) returns (EndAssistantTokenResponse) {}
+}
+
+message AssistantToken {
+  string id = 1;
+  // The history of the backlog shows it, with the name of the person.
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp last_used_at = 4;
+  // At the latest: 12 hours after the login with which it was made. It ends
+  // before that after 1 hour without use.
+  google.protobuf.Timestamp ends_at = 5;
+}
+
+message CreateAssistantTokenRequest {
+  // Such as claude-laptop. Another assistant of the person must not have it.
+  string name = 1;
+}
+
+message CreateAssistantTokenResponse {
+  string token = 1;
+  AssistantToken assistant = 2;
+}
+
+message ListAssistantTokensRequest {}
+
+message ListAssistantTokensResponse {
+  repeated AssistantToken assistants = 1;
+}
+
+message EndAssistantTokenRequest {
+  string id = 1;
+}
+
+message EndAssistantTokenResponse {}

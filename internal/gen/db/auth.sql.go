@@ -51,6 +51,35 @@ func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) 
 	return id, err
 }
 
+const createAssistantToken = `-- name: CreateAssistantToken :one
+INSERT INTO assistant_tokens (token_sha256, person_id, name, logged_in_at)
+SELECT $1, s.person_id, $2, s.logged_in_at FROM sessions s WHERE s.token_sha256 = $3
+RETURNING id, token_sha256, person_id, name, logged_in_at, created_at, last_used_at
+`
+
+type CreateAssistantTokenParams struct {
+	TokenSha256   []byte
+	Name          string
+	SessionSha256 []byte
+}
+
+// Only with the session of a person: the token of an assistant is not in this
+// table, so it cannot make another one.
+func (q *Queries) CreateAssistantToken(ctx context.Context, arg CreateAssistantTokenParams) (AssistantToken, error) {
+	row := q.db.QueryRow(ctx, createAssistantToken, arg.TokenSha256, arg.Name, arg.SessionSha256)
+	var i AssistantToken
+	err := row.Scan(
+		&i.ID,
+		&i.TokenSha256,
+		&i.PersonID,
+		&i.Name,
+		&i.LoggedInAt,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+	)
+	return i, err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (token_sha256, person_id) VALUES ($1, $2)
 `
@@ -62,6 +91,25 @@ type CreateSessionParams struct {
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
 	_, err := q.db.Exec(ctx, createSession, arg.TokenSha256, arg.PersonID)
+	return err
+}
+
+const deleteAssistantToken = `-- name: DeleteAssistantToken :exec
+DELETE FROM assistant_tokens WHERE token_sha256 = $1
+`
+
+func (q *Queries) DeleteAssistantToken(ctx context.Context, tokenSha256 []byte) error {
+	_, err := q.db.Exec(ctx, deleteAssistantToken, tokenSha256)
+	return err
+}
+
+const deleteEndedAssistantTokens = `-- name: DeleteEndedAssistantTokens :exec
+DELETE FROM assistant_tokens
+WHERE logged_in_at <= now() - interval '12 hours' OR last_used_at <= now() - interval '1 hour'
+`
+
+func (q *Queries) DeleteEndedAssistantTokens(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteEndedAssistantTokens)
 	return err
 }
 
@@ -82,6 +130,23 @@ DELETE FROM sessions WHERE token_sha256 = $1
 func (q *Queries) DeleteSession(ctx context.Context, tokenSha256 []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, tokenSha256)
 	return err
+}
+
+const endAssistantToken = `-- name: EndAssistantToken :one
+DELETE FROM assistant_tokens WHERE id = $1 AND person_id = $2 RETURNING name
+`
+
+type EndAssistantTokenParams struct {
+	ID       pgtype.UUID
+	PersonID pgtype.UUID
+}
+
+// Only one of this person.
+func (q *Queries) EndAssistantToken(ctx context.Context, arg EndAssistantTokenParams) (string, error) {
+	row := q.db.QueryRow(ctx, endAssistantToken, arg.ID, arg.PersonID)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const getTiesToRun = `-- name: GetTiesToRun :one
@@ -141,6 +206,40 @@ func (q *Queries) GrantRole(ctx context.Context, arg GrantRoleParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listAssistantTokens = `-- name: ListAssistantTokens :many
+SELECT id, token_sha256, person_id, name, logged_in_at, created_at, last_used_at FROM assistant_tokens
+WHERE person_id = $1 AND logged_in_at > now() - interval '12 hours' AND last_used_at > now() - interval '1 hour'
+ORDER BY name
+`
+
+func (q *Queries) ListAssistantTokens(ctx context.Context, personID pgtype.UUID) ([]AssistantToken, error) {
+	rows, err := q.db.Query(ctx, listAssistantTokens, personID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssistantToken
+	for rows.Next() {
+		var i AssistantToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.TokenSha256,
+			&i.PersonID,
+			&i.Name,
+			&i.LoggedInAt,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPeople = `-- name: ListPeople :many
@@ -214,6 +313,40 @@ func (q *Queries) SavePerson(ctx context.Context, arg SavePersonParams) (pgtype.
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const useAssistantToken = `-- name: UseAssistantToken :one
+UPDATE assistant_tokens t SET last_used_at = now()
+FROM people p
+WHERE t.token_sha256 = $1 AND p.id = t.person_id AND p.issuer = $2
+  AND t.logged_in_at > now() - interval '12 hours' AND t.last_used_at > now() - interval '1 hour'
+RETURNING p.id AS person_id, p.login, t.name,
+          ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
+`
+
+type UseAssistantTokenParams struct {
+	TokenSha256 []byte
+	Issuer      string
+}
+
+type UseAssistantTokenRow struct {
+	PersonID pgtype.UUID
+	Login    string
+	Name     string
+	Roles    []string
+}
+
+// As UseSession, with the same limits. The roles are those of the person.
+func (q *Queries) UseAssistantToken(ctx context.Context, arg UseAssistantTokenParams) (UseAssistantTokenRow, error) {
+	row := q.db.QueryRow(ctx, useAssistantToken, arg.TokenSha256, arg.Issuer)
+	var i UseAssistantTokenRow
+	err := row.Scan(
+		&i.PersonID,
+		&i.Login,
+		&i.Name,
+		&i.Roles,
+	)
+	return i, err
 }
 
 const useSession = `-- name: UseSession :one

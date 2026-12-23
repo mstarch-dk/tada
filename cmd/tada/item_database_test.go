@@ -27,6 +27,8 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/bugfix"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
+	"tada/internal/promotion"
+	"tada/internal/runcontrol"
 )
 
 type cli struct {
@@ -60,8 +62,13 @@ func newCLI(t *testing.T) *cli {
 		c.tokens[role] = token
 	}
 
-	options := connect.WithInterceptors((&auth.Sessions{Pool: pool, Issuer: "cli-test"}).Check())
+	sessions := &auth.Sessions{Pool: pool, Issuer: "cli-test"}
+	options := connect.WithInterceptors(sessions.Check())
 	mux := http.NewServeMux()
+	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options))
+	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options))
+	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options))
+	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options))
 	server := httptest.NewServer(mux)

@@ -1,0 +1,54 @@
+package auth
+
+import (
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
+)
+
+// TestAssistantMay has every RPC that changes something and that an assistant
+// can use. An RPC that is not here must be refused, or only read. So a new one,
+// such as the release of an item, is refused until somebody adds it knowingly.
+func TestAssistantMay(t *testing.T) {
+	writes := map[string]bool{
+		tadav1connect.BacklogServiceCreateItemProcedure: true, tadav1connect.BacklogServiceEditItemsProcedure: true, tadav1connect.BacklogServiceTakeItemProcedure: true,
+		tadav1connect.BacklogServiceCreateMilestoneProcedure: true, tadav1connect.BacklogServiceEditMilestoneProcedure: true,
+		tadav1connect.BacklogServiceRaiseRequestProcedure: true,
+	}
+	reads := map[string]bool{
+		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,
+		tadav1connect.OverviewServiceListWorkItemsProcedure: true, tadav1connect.OverviewServiceListRunsProcedure: true, tadav1connect.OverviewServiceGetGateEvidenceProcedure: true,
+		tadav1connect.ChangeServiceGetChangeProcedure: true, tadav1connect.ControlServiceGetStatusProcedure: true, tadav1connect.OutcomeServiceGetOutcomesProcedure: true,
+		tadav1connect.BacklogServiceListItemsProcedure: true, tadav1connect.BacklogServiceGetItemProcedure: true, tadav1connect.BacklogServiceGetItemHistoryProcedure: true,
+		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
+		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
+	}
+	person := Caller{Roles: []Role{Admin}, Fresh: true}
+	assistant := person
+	assistant.Assistant = "claude"
+	for procedure, action := range rules {
+		if action == everybody {
+			continue
+		}
+		require.NoError(t, person.May(action), procedure)
+		if err := assistant.May(action); writes[procedure] || reads[procedure] {
+			require.NoError(t, err, procedure)
+		} else {
+			require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), procedure)
+			require.ErrorContains(t, err, "an assistant may not")
+		}
+	}
+
+	// Without an RPC today, and an action that nobody knows yet.
+	for _, action := range []Action{ReleaseItem, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, "something new"} {
+		require.ErrorContains(t, assistant.May(action), "an assistant may not", action)
+	}
+	// Never more than the person.
+	viewer := Caller{Roles: []Role{Viewer}, Assistant: "claude"}
+	require.NoError(t, viewer.May(See))
+	require.ErrorContains(t, viewer.May(ChangeBacklog), "you need the role operator")
+	require.Error(t, Caller{Assistant: "claude"}.May(See), "a person without a role")
+}

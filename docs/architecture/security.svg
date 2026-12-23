@@ -211,7 +211,7 @@
     <text class="tech" x="12" y="46">by a person, role approver</text>
     <text class="small" x="12" y="64">this exact state, with a</text>
     <text class="small" x="12" y="80">login of the last hour;</text>
-    <text class="small" x="12" y="96">a service cannot approve</text>
+    <text class="small" x="12" y="96">no service or assistant can</text>
   </g>
   <rect x="1040" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1072" y="747">T20 T26</text>
   <path class="line git" d="M1113 789H1141" marker-end="url(#a-git)"/>

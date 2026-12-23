@@ -30,7 +30,7 @@ type command struct {
 const ownHelp = -1
 
 var commands = append([]command{
-	{"login", "[--dev viewer|operator|approver|admin]", "log in with GitHub; --dev only works with a development server", 0, login},
+	{"login", "[--dev viewer|operator|approver|admin | --assistant]", "log in with GitHub; --dev only works with a development server. --assistant stores the token of an assistant instead, from the standard input", 0, login},
 	{"logout", "", "end the session", 0, logout},
 	{"whoami", "", "show who you are and your roles", 0, whoami},
 	{"people", "", "list everybody who tried to log in, with their id", 0, people},
@@ -67,7 +67,7 @@ var commands = append([]command{
 		printLine("tada", version)
 		return nil
 	}},
-}, backlogCommands...)
+}, slices.Concat(assistantCommands, backlogCommands)...)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -106,6 +106,9 @@ func run(ctx context.Context, args []string) error {
 // message is an error without the code that connect puts in front of it.
 func message(err error) string {
 	if c := (*connect.Error)(nil); errors.As(err, &c) {
+		if tokens, err := readSessions(); err == nil && isAssistantToken(tokens[apiURL()]) {
+			return c.Message() // a login or another role is nothing for an assistant
+		}
 		switch connect.CodeOf(err) {
 		case connect.CodeUnauthenticated:
 			return c.Message() + " (tada login)"

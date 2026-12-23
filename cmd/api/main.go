@@ -115,6 +115,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(login.Handler(sessions, options...))
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
+	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
