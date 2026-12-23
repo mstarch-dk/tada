@@ -34,6 +34,10 @@ make check
 - Say in the pull request description which checks ran, which recommended ones you skipped and why, the results and the commit.
 - Do not start `e2e.yml` on GitHub or add CI jobs unless the user asks.
 
+## Documentation
+
+[docs/README.md](docs/README.md) leads users, administrators and developers to a contents page each. When you change a command, a page, a role, an alert, a runbook or a step that a person does, update what describes it for its readers in the same change. A new file in `docs/`, and a new `README.md` elsewhere, needs a link from a contents page, and a new runbook one from [docs/admin/README.md](docs/admin/README.md). "Operator" is the role in tada; who looks after the servers is the "server administrator".
+
 ## Architecture diagrams
 
 [docs/architecture/](docs/architecture/README.md) shows the current architecture. When you change a service, a data store, a pipeline step, a gate, the agent runtime, promotion, a server or an external system, update the matching diagram in the same change. Its README says which file belongs to which change. The posters in [overview.md](docs/architecture/overview.md) are part of this.
