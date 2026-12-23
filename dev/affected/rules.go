@@ -75,7 +75,10 @@ var checks = []check{
 		// Its triggers and view are in the migration. It also runs the commands and
 		// every line of the instructions.
 		name: "backlog-test", run: []string{"backlog-test"},
-		paths: []string{"internal/backlog/", "cmd/tada/item*.go", "cmd/tada/agent-instructions.md", "db/queries/backlog.sql", "db/migrations/*_backlog.sql"},
+		paths: []string{
+			"internal/backlog/", "internal/backlogimport/", "cmd/tada/item*.go", "cmd/tada/agent-instructions.md",
+			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/migrations/*_backlog.sql",
+		},
 	},
 	{
 		name: "migrations-test", run: []string{"migrations-test"},

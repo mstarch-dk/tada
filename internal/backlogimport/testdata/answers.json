@@ -1,0 +1,1049 @@
+{
+  "config get checkActiveBranches": "false\n",
+  "config get definitionOfDone": "Documented\n",
+  "decision list --archived --json": {
+    "schemaVersion": 2,
+    "kind": "decision-list",
+    "decisions": [
+      {
+        "id": "decision-3",
+        "title": "Old way",
+        "status": "proposed",
+        "date": "2026-11-04T10:11:12Z",
+        "supersededBy": null,
+        "archived": true
+      }
+    ]
+  },
+  "decision list --json": {
+    "schemaVersion": 2,
+    "kind": "decision-list",
+    "decisions": [
+      {
+        "id": "decision-1",
+        "title": "Use UTC",
+        "status": "proposed",
+        "date": "2026-11-02T17:15:15Z",
+        "supersededBy": null
+      },
+      {
+        "id": "decision-2",
+        "title": "Which format?",
+        "status": "proposed",
+        "date": "2026-11-02T17:52:16Z",
+        "supersededBy": null
+      }
+    ]
+  },
+  "doc list --archived --json": {
+    "schemaVersion": 2,
+    "kind": "document-list",
+    "documents": [
+      {
+        "id": "doc-2",
+        "title": "Old guide",
+        "path": "backlog/archive/docs/Old-guide.md",
+        "labels": [],
+        "createdAt": "2026-11-04T10:11:12Z",
+        "updatedAt": null,
+        "archived": true
+      }
+    ]
+  },
+  "doc list --json": {
+    "schemaVersion": 2,
+    "kind": "document-list",
+    "documents": [
+      {
+        "id": "doc-1",
+        "title": "Guide",
+        "path": "backlog/docs/Guide.md",
+        "labels": [],
+        "createdAt": "2026-11-02T18:29:17Z",
+        "updatedAt": null
+      }
+    ]
+  },
+  "draft list --archived --json": {
+    "schemaVersion": 2,
+    "kind": "draft-list",
+    "drafts": []
+  },
+  "draft list --json": {
+    "schemaVersion": 2,
+    "kind": "draft-list",
+    "drafts": [
+      {
+        "id": "DRAFT-1",
+        "title": "An idea",
+        "status": "Draft",
+        "archived": false,
+        "type": "docs",
+        "priority": null,
+        "assignees": [],
+        "reporter": null,
+        "labels": [],
+        "milestone": null,
+        "parentTaskId": "FIX-1",
+        "acceptanceCriteriaCompleted": 0,
+        "acceptanceCriteriaCount": 1,
+        "dependencies": [
+          "FIX-2"
+        ],
+        "references": [],
+        "modifiedFiles": [],
+        "ordinal": null,
+        "createdAt": "2026-11-02T19:06:18Z",
+        "updatedAt": null,
+        "dueDate": null
+      }
+    ]
+  },
+  "milestone list --archived --json": {
+    "schemaVersion": 2,
+    "kind": "milestone-list",
+    "milestones": [
+      {
+        "id": "m-1",
+        "title": "Old plan",
+        "dueDate": null
+      }
+    ]
+  },
+  "milestone list --show-completed --json": {
+    "schemaVersion": 2,
+    "kind": "milestone-list",
+    "milestones": [
+      {
+        "id": "m-0",
+        "title": "Phase one",
+        "dueDate": "2027-01-31",
+        "total": 1,
+        "doneCount": 0,
+        "progress": 0,
+        "isCompleted": false
+      }
+    ]
+  },
+  "task list --archived --json": {
+    "schemaVersion": 2,
+    "kind": "task-list",
+    "tasks": [
+      {
+        "id": "FIX-3",
+        "title": "Not wanted any more",
+        "status": "To Do",
+        "archived": true,
+        "type": null,
+        "priority": null,
+        "assignees": [],
+        "reporter": null,
+        "labels": [],
+        "milestone": "m-1",
+        "parentTaskId": null,
+        "acceptanceCriteriaCompleted": 0,
+        "acceptanceCriteriaCount": 0,
+        "dependencies": [],
+        "references": [],
+        "modifiedFiles": [],
+        "ordinal": 4000,
+        "createdAt": "2026-11-02T08:37:01Z",
+        "updatedAt": null,
+        "dueDate": null,
+        "isReady": false,
+        "isBlocked": false,
+        "needsFeedback": false,
+        "openQuestionCount": 0
+      }
+    ]
+  },
+  "task list --completed --json": {
+    "schemaVersion": 2,
+    "kind": "task-list",
+    "tasks": [
+      {
+        "id": "FIX-1.1",
+        "title": "A finished one",
+        "status": "Done",
+        "archived": true,
+        "type": "bug",
+        "priority": "low",
+        "assignees": [],
+        "reporter": "@carol",
+        "labels": [],
+        "milestone": null,
+        "parentTaskId": "FIX-1",
+        "acceptanceCriteriaCompleted": 3,
+        "acceptanceCriteriaCount": 3,
+        "dependencies": [],
+        "references": [],
+        "modifiedFiles": [],
+        "ordinal": 2000,
+        "createdAt": "2026-11-02T09:51:03Z",
+        "updatedAt": "2026-11-02T10:28:04Z",
+        "dueDate": null,
+        "isReady": false,
+        "isBlocked": false,
+        "needsFeedback": false,
+        "openQuestionCount": 0
+      }
+    ]
+  },
+  "task list --json": {
+    "schemaVersion": 2,
+    "kind": "task-list",
+    "tasks": [
+      {
+        "id": "FIX-1.2",
+        "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>",
+        "status": "To Do",
+        "archived": false,
+        "type": "spike",
+        "priority": "medium",
+        "assignees": [
+          "@claude"
+        ],
+        "reporter": null,
+        "labels": [
+          "data",
+          "for-person",
+          "with space"
+        ],
+        "milestone": "m-0",
+        "parentTaskId": "FIX-1",
+        "acceptanceCriteriaCompleted": 1,
+        "acceptanceCriteriaCount": 2,
+        "dependencies": [
+          "FIX-1.1"
+        ],
+        "references": [
+          "https://example.org/a?b=c",
+          "docs/a \"b\".md"
+        ],
+        "modifiedFiles": [
+          "cmd/a b.go",
+          "x{y}.go"
+        ],
+        "ordinal": 12.5,
+        "createdAt": "2026-11-02T22:48:24Z",
+        "updatedAt": "2026-11-02T23:25:25Z",
+        "dueDate": "2027-02-28",
+        "isReady": true,
+        "isBlocked": false,
+        "needsFeedback": true,
+        "openQuestionCount": 1
+      },
+      {
+        "id": "FIX-1",
+        "title": "Epic: exports",
+        "status": "In Progress",
+        "archived": false,
+        "type": "feature",
+        "priority": "high",
+        "assignees": [
+          "@sara",
+          "@bob"
+        ],
+        "reporter": "@carol",
+        "labels": [],
+        "milestone": "m-1",
+        "parentTaskId": null,
+        "acceptanceCriteriaCompleted": 0,
+        "acceptanceCriteriaCount": 1,
+        "dependencies": [],
+        "references": [],
+        "modifiedFiles": [],
+        "ordinal": 1000,
+        "createdAt": "2026-11-02T19:43:19Z",
+        "updatedAt": "2026-11-02T20:20:20Z",
+        "dueDate": null,
+        "isReady": false,
+        "isBlocked": false,
+        "needsFeedback": false,
+        "openQuestionCount": 0
+      },
+      {
+        "id": "FIX-2",
+        "title": "Bare",
+        "status": "To Do",
+        "archived": false,
+        "type": null,
+        "priority": null,
+        "assignees": [],
+        "reporter": null,
+        "labels": [],
+        "milestone": null,
+        "parentTaskId": null,
+        "acceptanceCriteriaCompleted": 0,
+        "acceptanceCriteriaCount": 0,
+        "dependencies": [
+          "FIX-1.2",
+          "FIX-1.1"
+        ],
+        "references": [],
+        "modifiedFiles": [],
+        "ordinal": 3000,
+        "createdAt": "2026-11-03T06:12:36Z",
+        "updatedAt": null,
+        "dueDate": null,
+        "isReady": false,
+        "isBlocked": true,
+        "needsFeedback": false,
+        "openQuestionCount": 0
+      }
+    ]
+  },
+  "task view FIX-1 --json": {
+    "schemaVersion": 2,
+    "kind": "task-view",
+    "task": {
+      "id": "FIX-1",
+      "title": "Epic: exports",
+      "status": "In Progress",
+      "archived": false,
+      "type": "feature",
+      "priority": "high",
+      "assignees": [
+        "@sara",
+        "@bob"
+      ],
+      "reporter": "@carol",
+      "labels": [],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 1,
+      "dependencies": [],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 1000,
+      "createdAt": "2026-11-02T19:43:19Z",
+      "updatedAt": "2026-11-02T20:20:20Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0,
+      "path": "backlog/tasks/fix-1 - Epic-exports.md",
+      "description": "Why exports matter",
+      "dependencyGraph": {
+        "root": "FIX-1",
+        "nodes": [
+          {
+            "id": "FIX-1",
+            "title": "Epic: exports",
+            "status": "In Progress",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": 0,
+            "dependentDepth": 0
+          }
+        ],
+        "edges": []
+      },
+      "readiness": {
+        "isReady": false,
+        "isBlocked": false,
+        "blockingDependencies": [],
+        "missingDependencies": []
+      },
+      "documentation": [],
+      "decisions": [],
+      "resolvedDecisions": [],
+      "decisionNotices": [],
+      "subtasks": [
+        {
+          "id": "FIX-1.2",
+          "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>"
+        }
+      ],
+      "acceptanceCriteria": [
+        {
+          "index": 1,
+          "text": "Exports work",
+          "checked": false
+        }
+      ],
+      "definitionOfDone": [],
+      "implementationPlan": null,
+      "implementationNotes": null,
+      "comments": [],
+      "questions": [],
+      "finalSummary": null,
+      "workflowHistory": [
+        {
+          "at": "2026-11-02T21:34:22Z",
+          "from": null,
+          "status": "To Do",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T22:11:23Z",
+          "from": "To Do",
+          "status": "In Progress",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        }
+      ]
+    }
+  },
+  "task view FIX-1.1 --json": {
+    "schemaVersion": 2,
+    "kind": "task-view",
+    "task": {
+      "id": "FIX-1.1",
+      "title": "A finished one",
+      "status": "Done",
+      "archived": true,
+      "type": "bug",
+      "priority": "low",
+      "assignees": [],
+      "reporter": "@carol",
+      "labels": [],
+      "milestone": null,
+      "parentTaskId": "FIX-1",
+      "acceptanceCriteriaCompleted": 3,
+      "acceptanceCriteriaCount": 3,
+      "dependencies": [],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 2000,
+      "createdAt": "2026-11-02T09:51:03Z",
+      "updatedAt": "2026-11-02T10:28:04Z",
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0,
+      "path": "backlog/completed/fix-1.1 - A-finished-one.md",
+      "description": "Was done",
+      "dependencyGraph": {
+        "root": "FIX-1.1",
+        "nodes": [
+          {
+            "id": "FIX-1.1",
+            "title": "A finished one",
+            "status": "Done",
+            "state": "resolved",
+            "completed": true,
+            "dependencyDepth": 0,
+            "dependentDepth": 0
+          },
+          {
+            "id": "FIX-1.2",
+            "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": null,
+            "dependentDepth": 1
+          },
+          {
+            "id": "FIX-2",
+            "title": "Bare",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": null,
+            "dependentDepth": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "FIX-1.2",
+            "to": "FIX-1.1"
+          },
+          {
+            "from": "FIX-2",
+            "to": "FIX-1.1"
+          },
+          {
+            "from": "FIX-2",
+            "to": "FIX-1.2"
+          }
+        ]
+      },
+      "readiness": {
+        "isReady": false,
+        "isBlocked": false,
+        "blockingDependencies": [],
+        "missingDependencies": []
+      },
+      "documentation": [],
+      "decisions": [],
+      "resolvedDecisions": [],
+      "decisionNotices": [],
+      "subtasks": [],
+      "acceptanceCriteria": [
+        {
+          "index": 1,
+          "text": "one",
+          "checked": true
+        },
+        {
+          "index": 2,
+          "text": "two",
+          "checked": true
+        },
+        {
+          "index": 3,
+          "text": "three",
+          "checked": true
+        }
+      ],
+      "definitionOfDone": [
+        {
+          "index": 1,
+          "text": "Documented",
+          "checked": true
+        }
+      ],
+      "implementationPlan": null,
+      "implementationNotes": null,
+      "comments": [],
+      "questions": [],
+      "finalSummary": "Done.\n\nWith two paragraphs.",
+      "workflowHistory": [
+        {
+          "at": "2026-11-02T12:19:07Z",
+          "from": null,
+          "status": "To Do",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T12:56:08Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [
+              1
+            ],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T13:33:09Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [
+              2
+            ],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T14:10:10Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [
+              3
+            ],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T14:47:11Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [
+              2
+            ],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T15:24:12Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [
+              2
+            ],
+            "dod": [
+              1
+            ]
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T16:01:13Z",
+          "from": "To Do",
+          "status": "In Progress",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-02T16:38:14Z",
+          "from": "In Progress",
+          "status": "Done",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        }
+      ]
+    }
+  },
+  "task view FIX-1.2 --json": {
+    "schemaVersion": 2,
+    "kind": "task-view",
+    "task": {
+      "id": "FIX-1.2",
+      "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>",
+      "status": "To Do",
+      "archived": false,
+      "type": "spike",
+      "priority": "medium",
+      "assignees": [
+        "@claude"
+      ],
+      "reporter": null,
+      "labels": [
+        "data",
+        "for-person",
+        "with space"
+      ],
+      "milestone": "m-0",
+      "parentTaskId": "FIX-1",
+      "acceptanceCriteriaCompleted": 1,
+      "acceptanceCriteriaCount": 2,
+      "dependencies": [
+        "FIX-1.1"
+      ],
+      "references": [
+        "https://example.org/a?b=c",
+        "docs/a \"b\".md"
+      ],
+      "modifiedFiles": [
+        "cmd/a b.go",
+        "x{y}.go"
+      ],
+      "ordinal": 12.5,
+      "createdAt": "2026-11-02T22:48:24Z",
+      "updatedAt": "2026-11-02T23:25:25Z",
+      "dueDate": "2027-02-28",
+      "isReady": true,
+      "isBlocked": false,
+      "needsFeedback": true,
+      "openQuestionCount": 1,
+      "path": "backlog/tasks/fix-1.2 - Everything.md",
+      "description": "# A heading\n\nText with `code`, a \\ and a \"quote\".\n\n```go\nfunc main() {}\n```\n\n- [ ] not a criterion",
+      "dependencyGraph": {
+        "root": "FIX-1.2",
+        "nodes": [
+          {
+            "id": "FIX-1.2",
+            "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": 0,
+            "dependentDepth": 0
+          },
+          {
+            "id": "FIX-1.1",
+            "title": "A finished one",
+            "status": "Done",
+            "state": "resolved",
+            "completed": true,
+            "dependencyDepth": 1,
+            "dependentDepth": null
+          },
+          {
+            "id": "FIX-2",
+            "title": "Bare",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": null,
+            "dependentDepth": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "FIX-1.2",
+            "to": "FIX-1.1"
+          },
+          {
+            "from": "FIX-2",
+            "to": "FIX-1.2"
+          }
+        ]
+      },
+      "readiness": {
+        "isReady": true,
+        "isBlocked": false,
+        "blockingDependencies": [],
+        "missingDependencies": []
+      },
+      "documentation": [
+        "docs/guide.md"
+      ],
+      "decisions": [
+        "decision-1"
+      ],
+      "resolvedDecisions": [
+        {
+          "id": "decision-1",
+          "title": "Use UTC",
+          "status": "proposed"
+        }
+      ],
+      "decisionNotices": [],
+      "subtasks": [],
+      "acceptanceCriteria": [
+        {
+          "index": 1,
+          "text": "First, with a comma",
+          "checked": true
+        },
+        {
+          "index": 2,
+          "text": "Second \"quoted\"",
+          "checked": false
+        }
+      ],
+      "definitionOfDone": [
+        {
+          "index": 1,
+          "text": "Documented",
+          "checked": false
+        },
+        {
+          "index": 2,
+          "text": "Reviewed",
+          "checked": true
+        }
+      ],
+      "implementationPlan": "1. First\n2. Second",
+      "implementationNotes": "A note.\n\n## With a heading",
+      "comments": [
+        {
+          "index": 1,
+          "body": "A remark",
+          "createdAt": "2026-11-03T01:53:29Z",
+          "author": "@sara"
+        },
+        {
+          "index": 2,
+          "body": "Without a name",
+          "createdAt": "2026-11-03T02:30:30Z",
+          "author": null
+        }
+      ],
+      "questions": [
+        {
+          "index": 1,
+          "body": "Which columns?",
+          "createdAt": "2026-11-03T03:07:31Z",
+          "author": "@claude",
+          "answer": {
+            "body": "Order ID.\n\nAnd total.",
+            "createdAt": "2026-11-03T03:44:32Z",
+            "author": "@bob"
+          }
+        },
+        {
+          "index": 2,
+          "body": "Which format?",
+          "createdAt": "2026-11-03T04:21:33Z",
+          "author": "@claude",
+          "answer": {
+            "body": "CSV",
+            "createdAt": "2026-11-03T04:58:34Z",
+            "author": null
+          },
+          "decisionId": "decision-2"
+        },
+        {
+          "index": 3,
+          "body": "Still open?",
+          "createdAt": "2026-11-03T05:35:35Z",
+          "author": null,
+          "answer": null
+        }
+      ],
+      "finalSummary": null,
+      "workflowHistory": [
+        {
+          "at": "2026-11-03T00:39:27Z",
+          "from": null,
+          "status": "To Do",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        },
+        {
+          "at": "2026-11-03T01:16:28Z",
+          "from": null,
+          "status": null,
+          "checked": {
+            "ac": [
+              1
+            ],
+            "dod": [
+              2
+            ]
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        }
+      ]
+    }
+  },
+  "task view FIX-2 --json": {
+    "schemaVersion": 2,
+    "kind": "task-view",
+    "task": {
+      "id": "FIX-2",
+      "title": "Bare",
+      "status": "To Do",
+      "archived": false,
+      "type": null,
+      "priority": null,
+      "assignees": [],
+      "reporter": null,
+      "labels": [],
+      "milestone": null,
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 0,
+      "dependencies": [
+        "FIX-1.2",
+        "FIX-1.1"
+      ],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 3000,
+      "createdAt": "2026-11-03T06:12:36Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": true,
+      "needsFeedback": false,
+      "openQuestionCount": 0,
+      "path": "backlog/tasks/fix-2 - Bare.md",
+      "description": null,
+      "dependencyGraph": {
+        "root": "FIX-2",
+        "nodes": [
+          {
+            "id": "FIX-2",
+            "title": "Bare",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": 0,
+            "dependentDepth": 0
+          },
+          {
+            "id": "FIX-1.1",
+            "title": "A finished one",
+            "status": "Done",
+            "state": "resolved",
+            "completed": true,
+            "dependencyDepth": 1,
+            "dependentDepth": null
+          },
+          {
+            "id": "FIX-1.2",
+            "title": "Everything: \"quotes\", æøå 漢字 🚀 & <b>",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": 1,
+            "dependentDepth": null
+          }
+        ],
+        "edges": [
+          {
+            "from": "FIX-1.2",
+            "to": "FIX-1.1"
+          },
+          {
+            "from": "FIX-2",
+            "to": "FIX-1.1"
+          },
+          {
+            "from": "FIX-2",
+            "to": "FIX-1.2"
+          }
+        ]
+      },
+      "readiness": {
+        "isReady": false,
+        "isBlocked": true,
+        "blockingDependencies": [
+          "FIX-1.2"
+        ],
+        "missingDependencies": []
+      },
+      "documentation": [],
+      "decisions": [],
+      "resolvedDecisions": [],
+      "decisionNotices": [],
+      "subtasks": [],
+      "acceptanceCriteria": [],
+      "definitionOfDone": [],
+      "implementationPlan": null,
+      "implementationNotes": null,
+      "comments": [],
+      "questions": [],
+      "finalSummary": null,
+      "workflowHistory": [
+        {
+          "at": "2026-11-03T06:49:37Z",
+          "from": null,
+          "status": "To Do",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        }
+      ]
+    }
+  },
+  "task view FIX-3 --json": {
+    "schemaVersion": 2,
+    "kind": "task-view",
+    "task": {
+      "id": "FIX-3",
+      "title": "Not wanted any more",
+      "status": "To Do",
+      "archived": true,
+      "type": null,
+      "priority": null,
+      "assignees": [],
+      "reporter": null,
+      "labels": [],
+      "milestone": "m-1",
+      "parentTaskId": null,
+      "acceptanceCriteriaCompleted": 0,
+      "acceptanceCriteriaCount": 0,
+      "dependencies": [],
+      "references": [],
+      "modifiedFiles": [],
+      "ordinal": 4000,
+      "createdAt": "2026-11-02T08:37:01Z",
+      "updatedAt": null,
+      "dueDate": null,
+      "isReady": false,
+      "isBlocked": false,
+      "needsFeedback": false,
+      "openQuestionCount": 0,
+      "path": "backlog/archive/tasks/fix-3 - Not-wanted-any-more.md",
+      "description": "Old idea",
+      "dependencyGraph": {
+        "root": "FIX-3",
+        "nodes": [
+          {
+            "id": "FIX-3",
+            "title": "Not wanted any more",
+            "status": "To Do",
+            "state": "resolved",
+            "completed": false,
+            "dependencyDepth": 0,
+            "dependentDepth": 0
+          }
+        ],
+        "edges": []
+      },
+      "readiness": {
+        "isReady": false,
+        "isBlocked": false,
+        "blockingDependencies": [],
+        "missingDependencies": []
+      },
+      "documentation": [],
+      "decisions": [],
+      "resolvedDecisions": [],
+      "decisionNotices": [],
+      "subtasks": [],
+      "acceptanceCriteria": [],
+      "definitionOfDone": [],
+      "implementationPlan": null,
+      "implementationNotes": null,
+      "comments": [],
+      "questions": [],
+      "finalSummary": null,
+      "workflowHistory": [
+        {
+          "at": "2026-11-02T09:14:02Z",
+          "from": null,
+          "status": "To Do",
+          "checked": {
+            "ac": [],
+            "dod": []
+          },
+          "unchecked": {
+            "ac": [],
+            "dod": []
+          }
+        }
+      ]
+    }
+  }
+}
