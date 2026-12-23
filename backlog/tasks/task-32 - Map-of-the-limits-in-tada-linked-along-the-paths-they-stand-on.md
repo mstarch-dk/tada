@@ -5,10 +5,10 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T17:26:00Z'
-updated_date: '2026-12-23T17:35:26Z'
+updated_date: '2026-12-23T18:18:06Z'
 field_updated_at:
   assignee: '2026-12-23T17:35:26.520Z'
-  content: '2026-12-23T17:35:26.520Z'
+  content: '2026-12-23T18:18:06.956Z'
 labels:
   - documentation
 dependencies: []
@@ -47,4 +47,6 @@ Approved by the owner on 2026-12-23. 1) dev/limits checks docs/limits/limits.yam
 
 <!-- SECTION:NOTES:BEGIN -->
 List complete with 189 limits, 8 paths and 22 candidates, checked against the branch of TASK-29.12. Committed locally only: the tests need TASK-29.12 on main. Then: merge main, make targets, rules, links, draft pull request. The owner chooses the view.
+
+TASK-29.12 is merged, and all entries fit to main. The owner chose pictures for each path and a search command (2026-12-23). A clickable graph was not wanted.
 <!-- SECTION:NOTES:END -->
