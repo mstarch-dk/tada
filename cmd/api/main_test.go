@@ -40,6 +40,17 @@ func TestNothingWithoutLogin(t *testing.T) {
 			service := file.Services().Get(i)
 			for j := range service.Methods().Len() {
 				path := "/" + string(service.FullName()) + "/" + string(service.Methods().Get(j).Name())
+				if service.Methods().Get(j).IsStreamingClient() {
+					// A message with its length in front. The error is in the last one of
+					// the answer, whose status is always 200.
+					req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("\x00\x00\x00\x00\x02{}"))
+					req.Header.Set("Content-Type", "application/connect+json")
+					resp := httptest.NewRecorder()
+					mux.ServeHTTP(resp, req)
+					require.Contains(t, resp.Body.String(), `"code":"unauthenticated"`, path)
+					count++
+					continue
+				}
 				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 				req.Header.Set("Content-Type", "application/json")
 				resp := httptest.NewRecorder()

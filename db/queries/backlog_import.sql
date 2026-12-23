@@ -25,3 +25,7 @@ VALUES (@item_id, @number, @text, actor_id('imported', NULL, NULL, sqlc.narg(aut
 -- name: ImportHistory :exec
 INSERT INTO backlog_history (repository_id, item_id, field, before, after, actor_id, occurred_at, imported)
 VALUES (@repository_id, @item_id, @field, @before, @after, actor_id('imported', NULL, NULL, sqlc.narg(actor)::text), @occurred_at, true);
+
+-- name: ListUsedNumbers :many
+-- Also those of deleted items.
+SELECT number FROM item_numbers WHERE repository_id = $1;

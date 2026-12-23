@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package tada.v1;
+
+// BacklogFilesService brings a backlog in from Backlog.md, and out again as
+// files that Backlog.md reads (ADR-0038). Only a person can use it: the files
+// can publish text of agents, and an import sets numbers, dates and names. The
+// code is in internal/backlogimport.
+service BacklogFilesService {
+  // ExportBacklog returns the whole backlog. It is a copy: tada does not follow
+  // later changes in it.
+  rpc ExportBacklog(ExportBacklogRequest) returns (ExportBacklogResponse) {}
+  // ImportBacklog stores a project that the caller has read with Backlog.md, or
+  // nothing if anything is wrong. It is a stream only because a project is
+  // larger than other requests.
+  rpc ImportBacklog(stream ImportBacklogRequest) returns (ImportBacklogResponse) {}
+}
+
+message ExportBacklogRequest {
+  // As owner/name, on staging or on GitHub.
+  string repository = 1;
+}
+
+message ExportBacklogResponse {
+  repeated BacklogFile files = 1;
+  int32 item_count = 2;
+  // What is not in a field of Backlog.md, or not exactly. It is also in one of
+  // the files, for the reader.
+  repeated string missing = 3;
+}
+
+message BacklogFile {
+  // Below the directory that the person chooses, with slashes.
+  string path = 1;
+  string content = 2;
+}
+
+message ImportBacklogRequest {
+  // These two count in the first message.
+  string repository = 1;
+  // How many values without a place in tada the person accepts to lose. Another
+  // number than there are refuses the import.
+  int32 accepted_losses = 2;
+  // The next part of the project as JSON, as internal/backlogimport writes it.
+  bytes part = 3;
+}
+
+message ImportBacklogResponse {
+  int32 item_count = 1;
+  int32 milestone_count = 2;
+  // The same project was imported before, and nothing was changed.
+  bool already_there = 3;
+}

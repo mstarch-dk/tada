@@ -22,7 +22,7 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `backlog` has the rules of the shared backlog: who may change what, when an item can begin, and how a person answers a request (ADR-0038); see [its README](backlog/README.md). `api` serves it to the command line. `make backlog-test` runs it on a real Postgres. `integrations` uses it for the merged pull requests of people.
 
-`backlogimport` reads a project of Backlog.md and says what the shared backlog could not store; see [its README](backlogimport/README.md). `tada backlog import --trial` uses it.
+`backlogimport` brings a project of Backlog.md into the shared backlog, and writes the shared backlog as files that Backlog.md reads; see [its README](backlogimport/README.md). `api` serves both to people only, and `tada backlog import` and `tada backlog export` use it.
 
 `overview` lists work items and runs for the pages, and reads the evidence of gates; see [its README](overview/README.md). `webui` serves the pages of `web/` and sets the headers that protect them.
 

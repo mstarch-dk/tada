@@ -133,6 +133,13 @@ func project(t *testing.T) Project {
 	return p
 }
 
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	text, err := json.MarshalIndent(v, "", " ")
+	require.NoError(t, err)
+	return string(text)
+}
+
 // lost has the losses without their explanation.
 func lost(p Plan) []string {
 	var all []string

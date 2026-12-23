@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -25,8 +26,8 @@ import (
 type world struct {
 	*testing.T
 	backlog.Backlog
-	repository uuid.UUID
-	viewer     backlog.Actor
+	repository                         uuid.UUID
+	viewer, operator, admin, assistant backlog.Actor // the last is that of the admin
 }
 
 func newWorld(t *testing.T) world {
@@ -34,7 +35,16 @@ func newWorld(t *testing.T) world {
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
-	w := world{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, repository: uuid.New(), viewer: backlog.Person(auth.Caller{ID: uuid.New(), Roles: []auth.Role{auth.Viewer}})}
+	w := world{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, repository: uuid.New()}
+	person := func(role auth.Role) auth.Caller {
+		id := uuid.New()
+		_, err := pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'import-test', $1::uuid::text, $2)", id, role)
+		require.NoError(t, err)
+		return auth.Caller{ID: id, Login: string(role), Roles: []auth.Role{role}}
+	}
+	admin := person(auth.Admin)
+	w.viewer, w.operator, w.admin = backlog.Person(person(auth.Viewer)), backlog.Person(person(auth.Operator)), backlog.Person(admin)
+	w.assistant = backlog.AssistantOf(admin, "claude")
 	_, err = pool.Exec(t.Context(), "INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, 'acme/shop-' || $1::uuid::text, $1::uuid::text || '/shop')", w.repository)
 	require.NoError(t, err)
 	return w
@@ -91,25 +101,29 @@ func compareStored(t *testing.T, p Project) {
 			m.Archived && slices.ContainsFunc(p.ArchivedMilestones, is), "%+v", m)
 	}
 
+	back := map[string]Task{}
+	for _, t := range w.export().Tasks {
+		back[t.ID] = t
+	}
 	for _, task := range p.Tasks {
-		id, err := w.Find(t.Context(), w.viewer, w.repository, task.ID)
-		require.NoError(t, err)
-		require.Equal(t, asJSON(t, comparable(task)), asJSON(t, comparable(w.asTask(id))), task.ID)
+		require.Equal(t, asJSON(t, comparable(task)), asJSON(t, comparable(back[task.ID])), task.ID)
 	}
 	for _, draft := range p.Drafts {
-		id, err := w.Find(t.Context(), w.viewer, w.repository, draft.ID)
-		require.NoError(t, err)
-		back := comparable(w.asTask(id)).Summary
-		back.AcceptanceCriteriaCount = draft.AcceptanceCriteriaCount // a loss
-		require.Equal(t, asJSON(t, comparable(Task{Listed: Listed{Summary: draft}}).Summary), asJSON(t, back), draft.ID)
+		one := comparable(back[draft.ID]).Summary
+		one.AcceptanceCriteriaCount = draft.AcceptanceCriteriaCount // a loss
+		require.Equal(t, asJSON(t, comparable(Task{Listed: Listed{Summary: draft}}).Summary), asJSON(t, one), draft.ID)
 	}
 }
 
-func asJSON(t *testing.T, v any) string {
-	t.Helper()
-	text, err := json.MarshalIndent(v, "", " ")
-	require.NoError(t, err)
-	return string(text)
+func (w world) export() Out {
+	w.Helper()
+	whole, err := w.Export(w.Context(), w.operator, w.repository)
+	require.NoError(w, err)
+	return Unmap(whole)
+}
+
+func (w world) load(p Plan) (bool, error) {
+	return Import(w.Context(), w.Backlog, w.admin, w.repository, p, len(p.Losses))
 }
 
 // comparable takes away what differs on purpose. Everything else must be the
@@ -119,13 +133,9 @@ func comparable(t Task) Task {
 	// compared at the child, because Backlog.md leaves out those put away.
 	t.Path, t.DependencyGraph, t.ResolvedDecisions, t.DecisionNotices, t.Readiness, t.Subtasks = nil, Graph{}, nil, nil, Readiness{}, nil
 	t.Archived = t.Archived && t.Status != "Done" // a loss
-	// These have no order in tada.
-	t.Dependencies, t.Assignees, t.Labels = sorted(t.Dependencies), sorted(t.Assignees), slices.Clone(t.Labels)
+	t.Labels = slices.Clone(t.Labels)
 	if i := slices.Index(t.Labels, ForPerson); i >= 0 { // a mark, and no label
 		t.Labels = append(slices.Delete(t.Labels, i, i+1), ForPerson)
-	}
-	if t.UpdatedAt == nil {
-		t.UpdatedAt = t.CreatedAt
 	}
 	t.Questions = slices.Clone(t.Questions)
 	for i := range t.Questions {
@@ -134,130 +144,292 @@ func comparable(t Task) Task {
 	return t
 }
 
-func sorted(s []string) []string { return append([]string{}, slices.Sorted(slices.Values(s))...) }
-
-// asTask is the way back, without the code of the way in.
-func (w world) asTask(id uuid.UUID) Task {
-	w.Helper()
-	d, err := w.Get(w.Context(), w.viewer, id)
-	require.NoError(w, err)
-	maybe := func(s string) *string {
-		if s == "" {
-			return nil
-		}
-		return &s
+// TestRoundTrip is import, export and import again, with the installed
+// Backlog.md: for the fixture project, and for the one in BACKLOG_PROJECT. It
+// compares the whole JSON of each task view, and prints every difference.
+func TestRoundTrip(t *testing.T) {
+	if _, err := exec.LookPath("backlog"); err != nil {
+		t.Skip("Backlog.md is not installed")
 	}
-	stamp := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
-	status := func(state string) string {
-		return map[string]string{"ready": "To Do", "in_progress": "In Progress", "done": "Done", "draft": "Draft"}[state]
-	}
-	created, updated := stamp(d.CreatedAt), stamp(d.UpdatedAt)
-	var t Task
-	t.Summary = Summary{
-		ID: d.Number, Title: d.Title, Status: status(d.State), Type: maybe(d.Type), Priority: maybe(d.Priority), Assignees: d.Assignees, Labels: d.Labels,
-		Milestone: maybe(d.Milestone), AcceptanceCriteriaCompleted: int(d.CriteriaMet), AcceptanceCriteriaCount: int(d.Criteria),
-		References: d.References, ModifiedFiles: d.ChangedFiles, Ordinal: d.Rank, CreatedAt: &created, UpdatedAt: &updated, DueDate: maybe(d.Due),
-	}
-	if d.State == backlog.Declined {
-		t.Archived = true
-		_, t.Status, _ = strings.Cut(d.DeclineReason, "with the status ")
-	}
-	if d.ForPerson {
-		t.Labels = append(t.Labels, "for-person")
-	}
-	t.IsReady, t.IsBlocked, t.OpenQuestionCount, t.NeedsFeedback = d.Ready, d.Blocked, int(d.OpenQuestions), d.OpenQuestions > 0
-	t.Description, t.ImplementationPlan, t.ImplementationNotes, t.FinalSummary = maybe(d.Body), maybe(d.Plan), maybe(d.Notes), maybe(d.FinalSummary)
-	t.Documentation, t.Decisions = d.Documentation, d.Decisions
-	t.AcceptanceCriteria, t.DefinitionOfDone, t.Comments, t.Questions, t.WorkflowHistory = []Check{}, []Check{}, []Remark{}, []Question{}, []Step{}
-	for _, l := range d.Links {
-		switch {
-		case l.Kind == "parent" && !l.From:
-			t.ParentTaskID = &l.Number
-		case l.Kind == "blocked_by" && !l.From:
-			t.Dependencies = append(t.Dependencies, l.Number)
-		case l.Kind != "blocked_by" && l.Kind != "parent":
-			w.Errorf("%s has a link %s", d.Number, l.Kind)
-		}
-	}
-	for _, c := range d.AcceptanceCriteria {
-		t.AcceptanceCriteria = append(t.AcceptanceCriteria, Check{c.Number, c.Text, c.Met})
-	}
-	for _, c := range d.DoneList {
-		t.DefinitionOfDone = append(t.DefinitionOfDone, Check{c.Number, c.Text, c.Met})
-	}
-	for _, c := range d.Comments {
-		t.Comments = append(t.Comments, Remark{c.Number, Said{c.Text, stamp(c.At), maybe(c.Author)}})
-	}
-	for _, q := range d.Questions {
-		one := Question{Remark: Remark{q.Number, Said{q.Text, stamp(q.AskedAt), maybe(q.AskedBy)}}}
-		if q.Answer != "" {
-			one.Answer = &Said{q.Answer, stamp(q.AnsweredAt), maybe(q.AnsweredBy)}
-		}
-		t.Questions = append(t.Questions, one)
-	}
-
-	history, err := w.History(w.Context(), w.viewer, id)
-	require.NoError(w, err)
-	imported := 0
-	for _, h := range history {
-		if !h.Imported {
-			continue
-		}
-		imported++
-		at := stamp(h.At)
-		if h.Field == "created" {
-			require.Equal(w, created, at)
-			t.Reporter = maybe(h.By)
-			continue
-		}
-		last := len(t.WorkflowHistory) - 1
-		// One entry of Backlog.md is several here, all with its time.
-		if last < 0 || t.WorkflowHistory[last].At != at || h.Field == "state" {
-			t.WorkflowHistory = append(t.WorkflowHistory, Step{At: at, Checked: Ticks{[]int32{}, []int32{}}, Unchecked: Ticks{[]int32{}, []int32{}}})
-			last++
-		}
-		step := &t.WorkflowHistory[last]
-		if h.Field == "state" {
-			var before, after string
-			require.NoError(w, json.Unmarshal(h.After, &after))
-			if h.Before != nil {
-				require.NoError(w, json.Unmarshal(h.Before, &before))
+	t.Run("fixture", func(t *testing.T) {
+		require.Equal(t, map[string][]string{
+			"path":   {"FIX-1.1", "FIX-1.2"},
+			"labels": {"FIX-1.2"}, // the mark for a person comes last
+			// Done and put away: it is only done, and no longer missing in the epic.
+			"archived": {"FIX-1.1"}, "subtasks": {"FIX-1"},
+			// Decisions are no part of the backlog of tada.
+			"questions": {"FIX-1.2"}, "decisionNotices": {"FIX-1.2"}, "resolvedDecisions": {"FIX-1.2"},
+		}, roundTrip(t, project(t)))
+	})
+	if dir := os.Getenv("BACKLOG_PROJECT"); dir != "" {
+		t.Run("project", func(t *testing.T) {
+			p, err := Read(t.Context(), Command(dir))
+			require.NoError(t, err)
+			differences := roundTrip(t, p)
+			t.Logf("%d tasks. Fields that differ, with their tasks: %s", len(p.Tasks), asJSON(t, differences))
+			for field := range differences { // those of the fixture, which the README lists
+				require.Contains(t, []string{"path", "labels", "archived", "subtasks", "questions", "decisionNotices", "resolvedDecisions"}, field)
 			}
-			step.From, step.Status = maybe(status(before)), maybe(status(after))
-			continue
-		}
-		list, number, _ := strings.Cut(h.Field, ".")
-		var n int32
-		var after struct{ Met bool }
-		_, err := fmt.Sscan(number, &n)
-		require.NoError(w, err)
-		require.NoError(w, json.Unmarshal(h.After, &after))
-		ticks := &step.Unchecked
-		if after.Met {
-			ticks = &step.Checked
-		}
-		to := &ticks.Done
-		if list == "acceptance" {
-			to = &ticks.Acceptance
-		}
-		*to = append(*to, n)
+		})
 	}
-	require.Positive(w, imported)
-	return t
 }
 
-// TestSecondImport is refused as a whole. Finding what changed is TASK-29.11.
+// roundTrip returns the tasks that differ, by field.
+func roundTrip(t *testing.T, p Project) map[string][]string {
+	first, second := newWorld(t), newWorld(t)
+	there, err := first.load(Map(p, time.Now()))
+	require.NoError(t, err)
+	require.False(t, there)
+	files, missing := Files(first.export())
+	for _, l := range missing {
+		t.Log("missing:", l)
+	}
+	require.Empty(t, missing, "a backlog from Backlog.md has a field for everything")
+	again, err := Read(t.Context(), Command(save(t, files)))
+	require.NoError(t, err)
+	require.Len(t, again.Tasks, len(p.Tasks))
+
+	// What came back gives the same backlog and the same files.
+	there, err = second.load(Map(again, time.Now()))
+	require.NoError(t, err)
+	require.False(t, there)
+	filesAgain, _ := Files(second.export())
+	if len(p.Drafts) == 0 { // their texts are not in the JSON
+		require.Equal(t, files, filesAgain)
+	}
+
+	back := map[string]Task{}
+	for _, one := range again.Tasks {
+		back[one.ID] = one
+	}
+	differences := map[string][]string{}
+	fields := func(one Task) (all map[string]json.RawMessage) {
+		require.NoError(t, json.Unmarshal([]byte(asJSON(t, one)), &all))
+		return all
+	}
+	for _, one := range p.Tasks {
+		before, after := fields(one), fields(back[one.ID])
+		require.Len(t, after, len(before))
+		for name, value := range before {
+			if string(value) == string(after[name]) {
+				continue
+			}
+			differences[name] = append(differences[name], one.ID)
+			if name != "path" {
+				t.Logf("%s %s\nbefore %s\nafter  %s", one.ID, name, value, after[name])
+			}
+		}
+	}
+	for _, all := range differences {
+		slices.SortFunc(all, byNumber)
+	}
+	return differences
+}
+
+// TestSecondImport changes nothing if everything is as it was. Otherwise it
+// names what is not, and still changes nothing.
 func TestSecondImport(t *testing.T) {
+	p := project(t)
+	plan := Map(p, now)
+	other := func(change func(*Project)) Plan {
+		q := project(t)
+		change(&q)
+		return Map(q, now)
+	}
+	edit := func(number string, c backlog.Change) func(world) {
+		return func(w world) {
+			id, err := w.Find(t.Context(), w.operator, w.repository, number)
+			require.NoError(t, err)
+			d, err := w.Get(t.Context(), w.operator, id)
+			require.NoError(t, err)
+			require.NoError(t, w.Edit(t.Context(), w.operator, id, d.Version, c))
+		}
+	}
+	milestone := func(c backlog.MilestoneChange) func(world) {
+		return func(w world) {
+			all, err := w.Milestones(t.Context(), w.viewer, w.repository)
+			require.NoError(t, err)
+			require.NoError(t, w.EditMilestone(t.Context(), w.operator, all[0].ID, all[0].Version, c))
+		}
+	}
+	nothing := func(world) {}
+	for name, c := range map[string]struct {
+		inTada func(world)
+		plan   Plan
+		says   string // empty: it is there already
+	}{
+		"the same":                   {nothing, plan, ""},
+		"later":                      {nothing, Map(p, now.AddDate(0, 0, 1)), ""},
+		"description of a milestone": {milestone(backlog.MilestoneChange{Body: new("By hand")}), plan, ""},
+		"a text":                     {edit("FIX-2", backlog.Change{Notes: backlog.Text{Append: []string{"x"}}}), plan, "FIX-2 was changed in tada since: notes, by operator, 20"},
+		"a comment":                  {edit("FIX-2", backlog.Change{Comments: []string{"x"}}), plan, "FIX-2 was changed in tada since: comment.1, by operator"},
+		"a label":                    {edit("FIX-1.2", backlog.Change{Labels: backlog.List{Add: []string{"x"}}}), plan, "FIX-1.2 was changed in tada since: labels"},
+		"there and back": {func(w world) {
+			edit("FIX-2", backlog.Change{Title: new("x")})(w)
+			edit("FIX-2", backlog.Change{Title: new("Bare")})(w)
+		}, plan, "FIX-2 was changed in tada since: title"},
+		"title of a milestone": {milestone(backlog.MilestoneChange{Title: new("Other")}), plan, "m-0 is another milestone in tada, or was changed"},
+		"deleted": {func(w world) {
+			id, err := w.Find(t.Context(), w.admin, w.repository, "FIX-3")
+			require.NoError(t, err)
+			require.NoError(t, w.Delete(t.Context(), w.admin, id, 1))
+		}, plan, "FIX-3 was deleted in tada"},
+		"other text in Backlog.md":    {nothing, other(func(p *Project) { p.Tasks[0].ImplementationNotes = new("New") }), p.Tasks[0].ID + " was changed in Backlog.md since: Notes"},
+		"other history in Backlog.md": {nothing, other(func(p *Project) { p.Tasks[0].WorkflowHistory = nil }), p.Tasks[0].ID + " was changed in Backlog.md since: History"},
+		"new in Backlog.md":           {nothing, other(func(p *Project) { p.Tasks[0].ID = "FIX-9" }), "FIX-9 is new in Backlog.md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			there, err := w.load(plan)
+			require.NoError(t, err)
+			require.False(t, there)
+			c.inTada(w)
+			before := w.count()
+			there, err = w.load(c.plan)
+			if c.says == "" {
+				require.NoError(t, err)
+				require.True(t, there)
+			} else {
+				require.ErrorIs(t, err, backlog.ErrRefused)
+				require.ErrorContains(t, err, c.says)
+			}
+			require.Equal(t, before, w.count())
+		})
+	}
+}
+
+// count has the entries of the history and of the audit log.
+func (w world) count() (n [2]int) {
+	require.NoError(w, w.Pool.QueryRow(w.Context(), "SELECT (SELECT count(*) FROM backlog_history WHERE repository_id = $1), (SELECT count(*) FROM events WHERE repository_id = $1)", w.repository).Scan(&n[0], &n[1]))
+	return n
+}
+
+// TestImportBesideOthers: items of tada that are there already stay, and one
+// with the same number stops the import.
+func TestImportBesideOthers(t *testing.T) {
+	plan := Map(project(t), now)
+	w := newWorld(t)
+	own, err := w.Create(t.Context(), w.operator, w.repository, backlog.Change{Title: new("Own")})
+	require.NoError(t, err)
+	_, err = w.load(plan)
+	require.NoError(t, err)
+	d, err := w.Get(t.Context(), w.viewer, own)
+	require.NoError(t, err)
+	require.Equal(t, "Own", d.Title)
+
+	w = newWorld(t)
+	require.NoError(t, w.ChangeSettings(t.Context(), w.admin, w.repository, backlog.Settings{Prefix: "FIX", Version: 1}))
+	_, err = w.Create(t.Context(), w.operator, w.repository, backlog.Change{Title: new("Own")})
+	require.NoError(t, err)
+	before := w.count()
+	_, err = w.load(plan)
+	require.ErrorContains(t, err, "FIX-1 was made in tada, and is another item")
+	require.Equal(t, before, w.count())
+}
+
+// TestRightsOfFiles: only a person exports or imports, and the audit log has it.
+func TestRightsOfFiles(t *testing.T) {
 	w := newWorld(t)
 	plan := Map(project(t), now)
-	require.NoError(t, w.write(plan))
-	count := func() (n int) {
-		require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT count(*) FROM backlog_history WHERE repository_id = $1", w.repository).Scan(&n))
-		return n
+	agent := backlog.Run(uuid.New())
+	for name, who := range map[string]backlog.Actor{"viewer": w.viewer, "operator": w.operator, "assistant of an admin": w.assistant, "run": agent, "tada": backlog.Tada()} {
+		_, err := Import(t.Context(), w.Backlog, who, w.repository, plan, len(plan.Losses))
+		require.ErrorIs(t, err, backlog.ErrForbidden, name)
 	}
-	before := count()
-	require.Error(t, w.write(plan))
-	require.Equal(t, before, count())
+	for name, who := range map[string]backlog.Actor{"viewer": w.viewer, "assistant of an admin": w.assistant, "run": agent, "tada": backlog.Tada()} {
+		_, err := w.Export(t.Context(), who, w.repository)
+		require.ErrorIs(t, err, backlog.ErrForbidden, name)
+	}
+	require.Equal(t, [2]int{}, w.count())
+
+	_, err := Import(t.Context(), w.Backlog, w.admin, w.repository, plan, len(plan.Losses)-1)
+	require.ErrorContains(t, err, "values of the project have no place in tada, and you accepted")
+	require.Equal(t, [2]int{}, w.count())
+
+	_, err = w.load(plan)
+	require.NoError(t, err)
+	w.export()
+	var events []string
+	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT array_agg(type || ' ' || (data ->> 'items') ORDER BY id) FROM events WHERE repository_id = $1 AND person_id IS NOT NULL", w.repository).Scan(&events))
+	require.Equal(t, []string{"backlog.imported 6", "backlog.exported 6"}, events)
+}
+
+// TestExportOfTada has what Backlog.md does not know, made in tada.
+func TestExportOfTada(t *testing.T) {
+	w := newWorld(t)
+	create := func(c backlog.Change) backlog.Details {
+		id, err := w.Create(t.Context(), w.operator, w.repository, c)
+		require.NoError(t, err)
+		d, err := w.Get(t.Context(), w.viewer, id)
+		require.NoError(t, err)
+		return d
+	}
+	edit := func(d backlog.Details, c backlog.Change) backlog.Details {
+		require.NoError(t, w.Edit(t.Context(), w.operator, d.ID, d.Version, c))
+		d, err := w.Get(t.Context(), w.viewer, d.ID)
+		require.NoError(t, err)
+		return d
+	}
+	one := create(backlog.Change{Title: new("One"), Criteria: backlog.Checklist{Add: []string{"a", "b", "c"}}, ForPerson: new(true)})
+	one = edit(one, backlog.Change{Criteria: backlog.Checklist{Check: []int32{1, 3}}})
+	one = edit(one, backlog.Change{Criteria: backlog.Checklist{Remove: []int32{2}}, State: new(backlog.NeedsPerson)})
+	two := create(backlog.Change{Title: new("Two"), Related: backlog.List{Add: []string{one.Number}}, State: new(backlog.Draft), Body: new("Of a draft")})
+	three := create(backlog.Change{Title: new("Three")})
+	three = edit(three, backlog.Change{State: new(backlog.Declined), DeclineReason: "Not\nwanted"})
+	_, err := w.Raise(t.Context(), w.operator, w.repository, backlog.NewRequest{Question: "May we?", Reason: "It helps", Waiting: []string{one.Number}})
+	require.NoError(t, err)
+	require.NoError(t, w.ChangeSettings(t.Context(), w.admin, w.repository, backlog.Settings{Prefix: "NEW", Version: 1}))
+	four := create(backlog.Change{Title: new("Four")})
+	require.Equal(t, "NEW-1", four.Number)
+
+	o := w.export()
+	tasks := map[string]Task{}
+	for _, one := range o.Tasks {
+		tasks[one.ID] = one
+	}
+	first := tasks[one.Number]
+	require.Equal(t, []Check{{1, "a", true}, {2, "c", true}}, first.AcceptanceCriteria)
+	require.Equal(t, "Needs Person", first.Status)
+	require.Equal(t, []string{ForPerson}, first.Labels)
+	require.Equal(t, "operator", *first.Reporter)
+	var states []string // the ticks can be in an entry of their own, or with a state of the same second
+	var ticks []int32
+	for _, step := range first.WorkflowHistory {
+		if step.Status != nil {
+			states = append(states, value(step.From)+">"+*step.Status)
+		}
+		ticks = append(ticks, step.Checked.Acceptance...)
+	}
+	require.Equal(t, []string{">To Do", "To Do>Needs Person"}, states)
+	require.Equal(t, []int32{1, 2}, ticks)
+	require.True(t, tasks[three.Number].Archived)
+	require.Equal(t, "Of a draft", *tasks[two.Number].Description)
+
+	files, missing := Files(o)
+	require.Equal(t, prefixOf(one.Number), o.Prefix, "that of most items")
+	var says []string
+	for _, l := range missing {
+		says = append(says, l.String())
+	}
+	all := strings.Join(says, "\n")
+	for _, want := range []string{
+		one.Number + " acceptance criterion: 3 (it is number 2", two.Number + " related: " + one.Number, three.Number + " declined: Not", "request 1: May we?. Reason: It helps. Waiting: " + one.Number,
+		"NEW-1 (Backlog.md shows only numbers with " + o.Prefix,
+	} {
+		require.Contains(t, all, want)
+	}
+	require.Equal(t, MissingFile, files[len(files)-1].Path)
+
+	if _, err := exec.LookPath("backlog"); err != nil {
+		t.Skip("Backlog.md is not installed")
+	}
+	p, err := Read(t.Context(), Command(save(t, files)))
+	require.NoError(t, err)
+	back := map[string]string{}
+	for _, i := range Map(p, time.Now()).Items {
+		back[i.Number] = i.State
+	}
+	require.Equal(t, map[string]string{one.Number: "needs_person", two.Number: "draft", three.Number: "declined"}, back)
 }
 
 // TestLimits: what Map lets through fits, and one more does not. So the limits
