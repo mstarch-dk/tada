@@ -1,5 +1,7 @@
 # Check the audit log
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how to find out whether somebody changed the audit log, what to do after the database was restored, and how far you can trust the result (threat [T28](../threat-model.md#t28-tampering-with-the-audit-log)).
 
 The audit log is the table `events`. The service `audit-copier` copies new entries every 10 seconds to the bucket `audit-log`. Nobody can change or delete an object there before its retention ends.

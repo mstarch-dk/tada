@@ -1,5 +1,7 @@
 # Recorded data: read it, change the periods, remove a secret
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure). [ADR-0027](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) says what is recorded, who may read it and why it is kept that long.
 
 ## Read what an agent did

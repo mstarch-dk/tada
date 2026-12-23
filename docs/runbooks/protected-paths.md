@@ -1,5 +1,7 @@
 # When the rules of a git host differ from the list
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): what the owner does when an alert says that the rules on the pilot's Forgejo or on GitHub are not those of the [list of protected paths](../../definitions/protected-paths/) ([ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md)). The rules, not tada's own code, stop an agent that changes a protected path. So a difference is a hole until somebody closes it.
 
 On the platform server, the timer `tada-protection` runs `protection check` every 15 minutes ([protection.sh](../../deploy/pilot/platform/protection.sh)). It checks every repository on Forgejo and every product in [definitions/products](../../definitions/products/) on GitHub. It writes metrics, and three alerts read them:

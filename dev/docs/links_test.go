@@ -237,6 +237,29 @@ func TestRunbooksAreInContents(t *testing.T) {
 	}
 }
 
+// TestAlertsAreExplained fails for an alert of the pilot without a section in
+// the guide, and for a mail that names a place which does not exist.
+func TestAlertsAreExplained(t *testing.T) {
+	const guide = "docs/admin/alerts.md"
+	rules, err := os.ReadFile(filepath.Join(root, "deploy/pilot/platform/config/alerts.yaml"))
+	require.NoError(t, err)
+	all := pages(t)
+
+	alerts := regexp.MustCompile(`- alert: (\w+)`).FindAllSubmatch(rules, -1)
+	require.NotEmpty(t, alerts)
+	for _, alert := range alerts {
+		if !anchors(all[guide])[anchor(string(alert[1]))] {
+			t.Errorf("%s has no section for the alert %s", guide, alert[1])
+		}
+	}
+	for _, named := range regexp.MustCompile(`(docs/[\w/-]+\.md)(?:#([\w-]+))?`).FindAllSubmatch(rules, -1) {
+		file, fragment := string(named[1]), string(named[2])
+		if text, exists := all[file]; !exists || fragment != "" && !anchors(text)[fragment] {
+			t.Errorf("the mail of an alert names %s, which does not exist", named[0])
+		}
+	}
+}
+
 func TestAnchorsAreThoseOfGitHub(t *testing.T) {
 	require.Equal(t, map[string]bool{
 		"tadas-own-services-in-the-cluster": true,

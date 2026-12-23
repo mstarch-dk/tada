@@ -1,6 +1,8 @@
 # Restore the pilot on an empty server
 
-For tada (Think, Architect, Develop, Assure): what the operator does when the platform server is lost or broken. The sandbox server has nothing to restore: create it again, run `pilot setup` and `pilot deploy`, close it, and run `pilot proof`.
+[Contents for administrators](../admin/README.md)
+
+For tada (Think, Architect, Develop, Assure): what the server administrator does when the platform server is lost or broken. The sandbox server has nothing to restore: create it again, run `pilot setup` and `pilot deploy`, close it, and run `pilot proof`.
 
 ## What is in a backup
 

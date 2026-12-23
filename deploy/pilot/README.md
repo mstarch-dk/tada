@@ -16,7 +16,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 
 | Path | What it does |
 | --- | --- |
-| `pilot` | The command of the operator. It works over SSH from your machine |
+| `pilot` | The command of the server administrator. It works over SSH from your machine |
 | `terraform/` | Servers, private network, Hetzner's Cloud Firewall. `terraform.sh` runs the pinned version in a container |
 | `common/` | Packages, SSH, and metrics of both servers. `versions.env` has the versions that Debian does not update |
 | `platform/` | Services, firewall, secrets, backup and restore, telemetry |
@@ -29,7 +29,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 ## Rules that hold it together
 
 - **The platform connects to the sandbox server, never the other way round.** It fetches metrics and logs too.
-- **The worker's SSH key opens one socket,** that of `docker-proxy`. The operator's key opens everything.
+- **The worker's SSH key opens one socket,** that of `docker-proxy`. The server administrator's key opens everything.
 - **No sandbox before the proof.** `docker-proxy` compares the server with the [record](../../internal/dockerproxy/README.md#the-proof-of-the-server) of `proof.sh`. A new command that changes a server must call `unproven` in `pilot` first, and a new file on which the isolation depends belongs in the record.
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.
 - **A published port** is on the address of the VPN or of the private network. Docker ignores the rules in `input`; those in `forward` count.
@@ -103,6 +103,6 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
 - **The backups keep runs that tada has deleted** for up to about 6 months more, but no transcripts; see [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
 - **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs a name and region that can be set.
-- **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the operator starts it, with `DOCKER_HOST=ssh://` to that server. It goes past `docker-proxy`, so nothing stops it before the proof.
+- **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the server administrator starts it, with `DOCKER_HOST=ssh://` to that server. It goes past `docker-proxy`, so nothing stops it before the proof.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.
 - **Whoever takes over the platform server can delete the backups,** because restic needs that right to clean up. Versioning of the bucket helps only as long as nobody deletes the versions too.
