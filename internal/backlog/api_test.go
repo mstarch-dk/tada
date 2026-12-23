@@ -101,7 +101,9 @@ func TestTableOfRights(t *testing.T) {
 		{"Link", edit(func() *tadav1.ItemChange {
 			return &tadav1.ItemChange{BlockedBy: &tadav1.ListChange{Add: []string{hostNumber}}}
 		}), writers, func() error { return editByAgent(Change{BlockedBy: List{Add: []string{hostNumber}}}) }, false},
-		{"Add notes", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{Notes: &tadav1.TextChange{Append: []string{"Seen"}}} }), writers,
+		{"Add notes", edit(func() *tadav1.ItemChange {
+			return &tadav1.ItemChange{Notes: &tadav1.TextChange{Append: []string{"Seen"}}}
+		}), writers,
 			func() error { return editByAgent(Change{Notes: Text{Append: []string{"Seen"}}}) }, false}, // until 29.8 [Closing notes]
 
 		{"Take an item", func(a Actor) error {
@@ -129,9 +131,15 @@ func TestTableOfRights(t *testing.T) {
 			return w.Release(ctx, a, id, items[0].Version, "bug_fix", "")
 		}, []string{operator, admin}, func() error { id, items := fresh(); return w.Release(ctx, agent, id, items[0].Version, "bug_fix", "") }, false},
 		{"Answer a request", answers(false), []string{operator, admin},
-			func() error { r := w.request(question(false).Number); return w.Answer(ctx, agent, r.ID, r.Version, Yes, "r") }, false},
+			func() error {
+				r := w.request(question(false).Number)
+				return w.Answer(ctx, agent, r.ID, r.Version, Yes, "r")
+			}, false},
 		{"Answer a request that widens rights", answers(true), []string{admin},
-			func() error { r := w.request(question(true).Number); return w.Answer(ctx, agent, r.ID, r.Version, Yes, "r") }, false},
+			func() error {
+				r := w.request(question(true).Number)
+				return w.Answer(ctx, agent, r.ID, r.Version, Yes, "r")
+			}, false},
 		{"Start a run", func(a Actor) error { return a.decides(auth.StartRun) }, []string{operator, admin},
 			func() error { return agent.decides(auth.StartRun) }, false},
 		{"Approve a change", func(a Actor) error {
