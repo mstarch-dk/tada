@@ -1,15 +1,15 @@
 ---
 id: TASK-29.4
 title: 'Backlog: MCP for assistants, with a token of their own'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:39Z'
-updated_date: '2026-12-23T10:36:18Z'
+updated_date: '2026-12-23T10:50:07Z'
 field_updated_at:
-  status: '2026-12-23T10:25:52.557Z'
+  status: '2026-12-23T10:50:07.615Z'
   assignee: '2026-12-23T10:25:52.557Z'
-  content: '2026-12-23T10:36:18.973Z'
+  content: '2026-12-23T10:50:07.616Z'
 labels:
   - backlog
   - mcp
@@ -33,6 +33,10 @@ workflow_history:
   - at: '2026-12-23T10:25:52Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-23T10:50:07Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -43,12 +47,12 @@ A developer works on the product with an assistant such as Claude Code. It needs
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A person who is logged in makes a token for an assistant and can end it; it has no more rights than the person and ends like a session
-- [ ] #2 With this token, releasing, starting a run and approving are refused, on every way in, shown in a test
-- [ ] #3 An MCP server offers reading, searching, creating, editing, linking, taking and notes, with the rules of the package
-- [ ] #4 The history says by the assistant of whom a change was made
-- [ ] #5 It is described how to keep the session of the person away from the assistant
-- [ ] #6 The threat model covers a misled assistant and a hostile item
+- [x] #1 A person who is logged in makes a token for an assistant and can end it; it has no more rights than the person and ends like a session
+- [x] #2 With this token, releasing, starting a run and approving are refused, on every way in, shown in a test
+- [x] #3 An MCP server offers reading, searching, creating, editing, linking, taking and notes, with the rules of the package
+- [x] #4 The history says by the assistant of whom a change was made
+- [x] #5 It is described how to keep the session of the person away from the assistant
+- [x] #6 The threat model covers a misled assistant and a hostile item
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -70,3 +74,9 @@ A developer works on the product with an assistant such as Claude Code. It needs
 
 Token, refusal rule, tada mcp, page Assistants and docs/assistants.md are built. Decided on the way: the token counts from the login that made it (12 hours at most), a logout or new login does not end it, transcripts are refused, and the MCP server is a command and not an address of api, so that a new token each day needs no new settings.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+An assistant has a token of its own (table assistant_tokens, page Assistants, tada assistant). It may see and change the backlog as far as its person may; every other action is refused by default, so a later release call is closed to it too. tada mcp offers ten tools as a client of BacklogService, without rules of its own. The history names the assistant and its person. docs/assistants.md says how to keep the session of the person away; T30 and T32 are extended. Shown by TestAssistantMay, TestAssistantToken, TestAssistantTokenEnds, TestAssistantCannotApprove, TestAssistantWorks, TestAssistantIsRefused and TestTableOfRights; make check passed on d214e0b, and the command was tried on the local stack. Not checked: the page in a real browser, and a real assistant such as Claude Code with the tools.
+<!-- SECTION:FINAL_SUMMARY:END -->
