@@ -1,15 +1,15 @@
 ---
 id: TASK-29.9
 title: 'Backlog: pages with a map of the work'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:42Z'
-updated_date: '2026-12-23T10:27:36Z'
+updated_date: '2026-12-23T10:51:25Z'
 field_updated_at:
-  status: '2026-12-23T10:27:36.079Z'
+  status: '2026-12-23T10:51:25.853Z'
   assignee: '2026-12-23T10:27:36.079Z'
-  content: '2026-12-23T10:27:36.079Z'
+  content: '2026-12-23T10:51:25.853Z'
 labels:
   - backlog
   - ui
@@ -29,6 +29,10 @@ workflow_history:
   - at: '2026-12-23T10:27:36Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-23T10:51:25Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -39,10 +43,10 @@ The pages show lists of runs and items, so nobody sees where a goal stands or wh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A map shows epics, items and dependencies, with what works, what waits for a person, and what is blocked and by what
-- [ ] #2 A page of an item shows all its fields, history, runs, pull requests and cost, also for work of people
-- [ ] #3 A person creates, edits, orders, links and declines items there
-- [ ] #4 Text of agents and people is shown only as text
+- [x] #1 A map shows epics, items and dependencies, with what works, what waits for a person, and what is blocked and by what
+- [x] #2 A page of an item shows all its fields, history, runs, pull requests and cost, also for work of people
+- [x] #3 A person creates, edits, orders, links and declines items there
+- [x] #4 Text of agents and people is shown only as text
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,3 +60,28 @@ The pages show lists of runs and items, so nobody sees where a goal stands or wh
 6. Look at it in a browser with the backlog of tada itself, imported into a throwaway Postgres, so that the shared stack is not touched.
 7. Docs: web/README, internal/backlog, user stories, services.md. Then main, make check, pull request.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence on commit 388404f:
+- #1: web/src/plan.test.ts and backlog.test.tsx (map: epics, items, arrows, five groups, reasons, requests). Seen in a browser with the 119 items of tada itself, in less than 0.4 s.
+- #2: backlog.test.tsx (every field), TestWorkOfItem on a real Postgres (runs, pull requests and cost, also for an item that only people worked on).
+- #3: backlog.test.tsx (each write names the version and only what changed; roles) and by hand in a browser with two people on one item, who created, edited, ordered, linked, took and declined.
+- #4: backlog.test.tsx with hostile text in every field of the map, list and item, also while editing and in a refusal; seen in a browser with the content security policy.
+make check passed: backlog-test, overview-test, dev-e2e.
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+People see the backlog of a repository as a map and as an ordered list, open an item with everything about it, and create, edit, order, link, take and decline items there. A write that came too late says who changed what, and keeps the text.
+
+Decided here:
+- No new RPC, because every one needs a line in internal/auth, which belonged to TASK-29.4 at the time. GetItem returns the work of an item, ListItems the finished blockers, and ListWorkItems the repositories.
+- An arrow is drawn only inside an epic, and only if it does not follow from others. What an item waits for elsewhere is text on its card.
+- An address in a text is never a link, also not that of a pull request.
+- An epic without open items is shown as waiting for a person: is the goal reached?
+
+For 29.6: requests are listed on the map and on the page of an item, without a way to answer. The buttons for the state of an item are in State in web/src/item.tsx. Milestones can be chosen but not made on a page, and deleting an item stays on the command line.
+<!-- SECTION:FINAL_SUMMARY:END -->
