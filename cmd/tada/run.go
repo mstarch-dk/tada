@@ -91,6 +91,9 @@ func newItem(ctx context.Context, args []string) error {
 	if err := f.parse(args, 2, "want a repository and a file with the text (- for the standard input)"); err != nil {
 		return helped(err)
 	}
+	if !strings.Contains(f.set.Arg(0), "/") {
+		return fmt.Errorf("%q is neither a repository as owner/name nor a command for items; tada shows all commands", f.set.Arg(0))
+	}
 	client, _, err := runs()
 	if err != nil {
 		return err
@@ -161,12 +164,17 @@ func readItem(file string) (title, body string, err error) {
 		defer func() { _ = f.Close() }()
 		in = f
 	}
-	text, err := io.ReadAll(io.LimitReader(in, 1<<20))
+	text, err := readText(in)
 	if err != nil {
 		return "", "", err
 	}
-	title, body, _ = strings.Cut(strings.TrimSpace(string(text)), "\n")
+	title, body, _ = strings.Cut(strings.TrimSpace(text), "\n")
 	return strings.TrimSpace(strings.TrimLeft(title, "# ")), strings.TrimSpace(body), nil
+}
+
+func readText(in io.Reader) (string, error) {
+	text, err := io.ReadAll(io.LimitReader(in, 1<<20))
+	return string(text), err
 }
 
 func followRun(ctx context.Context, args []string) error {

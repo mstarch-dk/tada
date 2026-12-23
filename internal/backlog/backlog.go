@@ -151,15 +151,24 @@ func (b Backlog) writeItem(ctx context.Context, a Actor, id uuid.UUID, version i
 		return missing(err, "item")
 	}
 	return b.write(ctx, a, repository.Bytes, func(q *db.Queries, _ db.Backlog) error {
-		item, err := q.LockItem(ctx, pgUUID(id))
+		item, err := lockVersion(ctx, q, pgUUID(id), version)
 		if err != nil {
-			return missing(err, "item")
-		}
-		if item.Version != version {
-			return changed(item.Number, version, item.Version)
+			return err
 		}
 		return work(q, item)
 	})
+}
+
+// lockVersion locks an item that is still as the caller has read it.
+func lockVersion(ctx context.Context, q *db.Queries, id pgtype.UUID, version int32) (db.WorkItem, error) {
+	item, err := q.LockItem(ctx, id)
+	if err != nil {
+		return item, missing(err, "item")
+	}
+	if item.Version != version {
+		return item, changed(item.Number, version, item.Version)
+	}
+	return item, nil
 }
 
 func changed(what string, read, now int32) error {
