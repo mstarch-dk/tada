@@ -45,6 +45,8 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 
 *Note 2026-12-22, built: the budgets of definitions can lower the limits of a run and a try, and never raise them ([ADR-0041](0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).*
 
+*Note 2026-12-23: one exception to point 2. A patch above 20 MB does not leave the sandbox whole, because the worker and the storage hold it in memory. tada then keeps the patch without the largest files, and the reason of the run names these with their sizes (TASK-33.2 [Changes nobody can approve]).*
+
 *Note 2026-12-22, decided and not built yet: items that were only too hard no longer pause a repository, and the unusual cost ends the run instead of pausing everything ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
 *Note 2026-12-23, built with TASK-33.1 [No model call paid twice]: a model call has one time limit of 10 minutes for all attempts together, and an agent waits 12. Before, the gateway could work for 30 minutes and OpenHands gave up after 11, so a run could pay for two equal calls at once. An equal request of the same step now gets the answer of the first call if nobody waits for that one any more. The gateway knows this from the closed connection, because two equal requests can also be meant. A call that reaches the 10 minutes counts with its highest cost. The times are in [calltime.go](../../internal/modelgateway/calltime/calltime.go), with their reasons.*

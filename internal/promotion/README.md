@@ -4,7 +4,8 @@ The promotion of tada (Think, Architect, Develop, Assure): it brings a change fr
 
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
-go run ./cmd/tada approve <run> <tree>
+go run ./cmd/tada file <run> <number> <new file>  # save a file that the difference does not show
+go run ./cmd/tada approve [--unseen <number>] <run> <tree>
 go run ./cmd/tada reject <run> <tree> "why"
 go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, and the signals behind it
 ```
@@ -22,13 +23,15 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 
 ## What to know
 
-- **One check, used twice.** `Load` runs before the approval and again before the promotion: every gate passed for this tree, a real model did the work, and the whole difference can be seen. **No setting makes it weaker.** A run with the modes `fake` or `replay` is always refused; the tests of the success write the rows of a real run into a throwaway database.
+- **One check, used twice.** `Load` runs before the approval and again before the promotion: every gate passed for this tree, a real model did the work, and what the person sees is stored. **No setting makes it weaker.** A run with the modes `fake` or `replay` is always refused; the tests of the success write the rows of a real run into a throwaway database.
 - **The tree is compared at the last moment:** after the branch was pushed and before the pull request opens, with staging, the product and the branch itself. All three are asked again.
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres and a unique index allow one promotion at a time for each repository.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
 - **An approver can take an approval back** until the change is merged, with `tada reject`. tada then closes its pull request.
 - **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. Staging stays in step, open pull requests are followed, and withdrawn ones are closed.
-- **What a person cannot see cannot be approved:** a difference of more than 1 MB, or a new or changed file that is not text.
+- **What the page does not show, the approver confirms** ([ADR-0042](../../docs/adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)): a new or changed file that is not text, and the longest differences when all together have more than 1 MB. The number of these files is part of the approval, and the server refuses another one. `tada file` saves their content, or the difference if only that is too long.
+- **A byte that is not text hides nothing.** git shows nothing of a script with one zero byte; tada decides itself what people can read, and shows it.
+- **There is no limit here that refuses a change.** The limits are in [internal/changelimits](../changelimits/changelimits.go), for the commit and the gate, and `TestDescribe` proves that what passes them can be approved.
 - **A staging branch that is gone is made anew only for a repository that never had a change.** Otherwise a person [repairs it](../../docs/runbooks/repair-staging.md).
 - **After the merge, tada only watches.** In the round of the keeper, once an hour, it reads the new commits on the product's `main` and the pull requests merged since the last look. Only fixed patterns count: `This reverts commit <sha>`, `Reverts #<n>` and `Caused-by: #<n>`. It keeps their hashes and numbers and the login of the author, and no text, so nothing of a signal can reach an agent; and `integrations` cannot start a run. GitHub never calls tada.
 - **Only a certain link counts** in the revert rate: a revert of a commit of the merge, or of its pull request, and `Caused-by` or `Reverts` from an author who may write. Uncertain ones are shown with `tada outcomes`. A revert of a revert cancels the first one. The links are worked out again from all signals in each look, so a late merge record or a later revert is taken into account.

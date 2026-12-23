@@ -5,8 +5,6 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 - **The role `admin` in tada** gives people roles, resumes after a pause, approves tools, and sets the models.
 - **A server administrator** has access to the machines, the secrets and the database.
 
-*Guides for access, connecting a repository, the routine work and all alerts are being written (TASK-35.3 [Guide for administrators]). Some runbooks still say "operator" for the server administrator.*
-
 ## Understand
 
 1. [What tada is](../introduction.md): how the work goes, and what works today
@@ -24,24 +22,25 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 
 ## Give access
 
-1. [People and roles](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people): how login and roles work. `tada people`, `tada role grant` and `tada role revoke` change them
+1. [Give and take access](access.md): the first administrator, roles, and what to do when somebody leaves
 2. [Assistants](../assistants.md): what the token of an assistant may do, and how it ends
 
 ## Connect a repository
 
-1. [Add its environment, and read the report](../../internal/environment/README.md#add-a-repository)
-2. [Who may see its code](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md): the data level
-3. [Protected paths](../../internal/protection/README.md): set and compare the rules on Forgejo and GitHub
-4. [Approve the tools for agents](../../internal/backlogtools/README.md#a-new-environment)
-5. [Set the models](../dev-setup.md#set-the-models): one for each role, and another for a repository if needed
-6. [Let tada start released items by itself](../runbooks/stop-runs.md#let-tada-start-released-items)
+1. [Connect a repository](repositories.md): the whole order, from "does it fit" to the first run
+2. [Its environment and the report](../../internal/environment/README.md#add-a-repository)
+3. [Protected paths](../../internal/protection/README.md): the rules on Forgejo and GitHub
+4. [The tools for agents](../../internal/backlogtools/README.md#a-new-environment)
+5. [Who may see its code](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md): the data level
+6. [The models](models.md): one for each role, and another for a repository if needed
 
 ## Do regularly
 
-1. [The weekly round](../supply-chain.md#the-weekly-round): vulnerabilities and updates
-2. [Update the servers](../runbooks/update-pilot.md): once a week, after the round
-3. [Check the audit log](../runbooks/check-audit-log.md)
-4. [Try the restore](../runbooks/restore-pilot.md#try-it-twice-a-year): twice a year
+1. [Routine work](routine.md): each day, week and year, in short lists
+2. [The weekly round](../supply-chain.md#the-weekly-round): vulnerabilities and updates
+3. [Update the servers](../runbooks/update-pilot.md)
+4. [Check the audit log](../runbooks/check-audit-log.md)
+5. [Try the restore](../runbooks/restore-pilot.md#try-it-twice-a-year)
 
 ## Change something
 
@@ -63,9 +62,8 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 | An update failed, or tada does not start | [When something is wrong](../runbooks/update-pilot.md#when-something-is-wrong) |
 | The platform server is lost | [Restore it](../runbooks/restore-pilot.md) |
 | Staging is damaged | [Repair it](../runbooks/repair-staging.md) |
-| `ProtectionDiffers`, `RulesetChanged` or `ProtectionUnknown` | [The rules of a git host differ](../runbooks/protected-paths.md) |
-| `GitHubUnusable` or `GitHubUnknown` | [GitHub does not accept tada](../runbooks/github-app.md#when-githubunusable-or-githubunknown-fires) |
-| `AuditLogNotCopied` or `AuditLogUnknown` | [Check the audit log](../runbooks/check-audit-log.md) |
-| Another alert | It has no instructions yet. Its text in [alerts.yaml](../../deploy/pilot/platform/config/alerts.yaml) says what it means |
+| The rules of a git host differ | [Set them again](../runbooks/protected-paths.md) |
+| Nobody can log in | [Access](access.md#when-nobody-can-log-in) |
+| A mail with an alert came | [All alerts](alerts.md): what each means, how urgent it is, and what to do first |
 | A secret was recorded | [Remove it](../runbooks/recorded-data.md#a-secret-was-recorded) |
 | A key was stolen | [Run tokens](../runbooks/change-run-token-key.md#if-the-key-was-stolen), [GitHub App](../runbooks/github-app.md#if-the-key-was-stolen), [definitions](../runbooks/platform-config.md#the-key-was-stolen), [other secrets](../runbooks/change-pilot-secrets.md) |

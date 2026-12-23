@@ -1,32 +1,20 @@
-// Package docs checks the documentation of tada: that every link leads
-// somewhere, and that a reader can find every page from docs/README.md.
-package docs
+package main
 
 import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
-	"unicode"
 
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	root = "../.."
-	hub  = "docs/README.md"
-)
-
-// notRead are Markdown files that are not documentation of tada: input of
-// tests, copies of other repositories, and records of Backlog.md, which only
-// its own command changes.
-var notRead = regexp.MustCompile(`^(backlog|\.claude)/|/testdata/|^dev/fixtures/[^/]+/|^dev/bugfix/malicious-|^evals/.*/task\.md$`)
+const root = "../.."
 
 // notInContents are pages that need no way from the hub, with the reason.
 var notInContents = map[string]string{
@@ -36,30 +24,14 @@ var notInContents = map[string]string{
 // pages returns the documentation: the path of each file, and its text.
 func pages(t *testing.T) map[string]string {
 	t.Helper()
-	command := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")
-	command.Dir = root
-	out, err := command.Output()
+	all, err := readPages(root)
 	require.NoError(t, err)
-	all := map[string]string{}
-	for file := range strings.SplitSeq(strings.Trim(string(out), "\x00"), "\x00") {
-		if notRead.MatchString(file) {
-			continue
-		}
-		text, err := os.ReadFile(filepath.Join(root, file))
-		if os.IsNotExist(err) {
-			continue // deleted, and not committed yet
-		}
-		require.NoError(t, err)
-		all[file] = string(text)
-	}
-	require.Contains(t, all, hub)
 	return all
 }
 
 var (
 	codeSpan    = regexp.MustCompile("`+[^`\n]*`+")
 	linkTarget  = regexp.MustCompile(`\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)`)
-	linkText    = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
 	headingLine = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*$`)
 	namedAnchor = regexp.MustCompile(`<a (?:id|name)="([^"]+)"`)
 )
@@ -120,41 +92,6 @@ func anchors(text string) map[string]bool {
 	return names
 }
 
-func anchor(heading string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == ' ':
-			return '-'
-		case r == '-', r == '_', unicode.IsLetter(r), unicode.IsNumber(r):
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, linkText.ReplaceAllString(heading, "$1"))
-}
-
-// target returns the file that a link on a page leads to, and the anchor. A
-// directory stands for its README.md, if it has one.
-func target(from, link string) (file, fragment string, err error) {
-	link, fragment, _ = strings.Cut(link, "#")
-	if link, err = url.PathUnescape(link); err != nil {
-		return "", "", err
-	}
-	if link == "" {
-		return from, fragment, nil
-	}
-	file = path.Join(path.Dir(from), link)
-	info, err := os.Stat(filepath.Join(root, file))
-	if err != nil {
-		return "", "", fmt.Errorf("%s does not exist", file)
-	}
-	if readme := path.Join(file, "README.md"); info.IsDir() {
-		if _, err := os.Stat(filepath.Join(root, readme)); err == nil {
-			file = readme
-		}
-	}
-	return file, fragment, nil
-}
-
 // TestLinks fails for a link to a file or a heading that does not exist. After
 // a heading has changed, correct the links to it.
 func TestLinks(t *testing.T) {
@@ -165,7 +102,7 @@ func TestLinks(t *testing.T) {
 	}
 	for from, text := range all {
 		for _, link := range links(text) {
-			file, fragment, err := target(from, link)
+			file, fragment, err := target(root, from, link)
 			if err != nil {
 				t.Errorf("%s: the link %s leads nowhere: %v", from, link, err)
 			} else if known, ok := names[file]; ok && fragment != "" && !known[fragment] {
@@ -185,7 +122,7 @@ func TestEveryPageCanBeFound(t *testing.T) {
 		from := next[0]
 		next = next[1:]
 		for _, link := range links(all[from]) {
-			file, _, err := target(from, link)
+			file, _, err := target(root, from, link)
 			if _, isPage := all[file]; err == nil && isPage && !found[file] {
 				found[file] = true
 				next = append(next, file)
@@ -226,13 +163,36 @@ func TestRunbooksAreInContents(t *testing.T) {
 	all := pages(t)
 	var linked []string
 	for _, link := range links(all[contents]) {
-		file, _, err := target(contents, link)
+		file, _, err := target(root, contents, link)
 		require.NoError(t, err)
 		linked = append(linked, file)
 	}
 	for file := range all {
 		if strings.HasPrefix(file, "docs/runbooks/") && !slices.Contains(linked, file) {
 			t.Errorf("%s has no link to %s", contents, file)
+		}
+	}
+}
+
+// TestAlertsAreExplained fails for an alert of the pilot without a section in
+// the guide, and for a mail that names a place which does not exist.
+func TestAlertsAreExplained(t *testing.T) {
+	const guide = "docs/admin/alerts.md"
+	rules, err := os.ReadFile(filepath.Join(root, "deploy/pilot/platform/config/alerts.yaml"))
+	require.NoError(t, err)
+	all := pages(t)
+
+	alerts := regexp.MustCompile(`- alert: (\w+)`).FindAllSubmatch(rules, -1)
+	require.NotEmpty(t, alerts)
+	for _, alert := range alerts {
+		if !anchors(all[guide])[anchor(string(alert[1]))] {
+			t.Errorf("%s has no section for the alert %s", guide, alert[1])
+		}
+	}
+	for _, named := range regexp.MustCompile(`(docs/[\w/-]+\.md)(?:#([\w-]+))?`).FindAllStringSubmatch(string(rules), -1) {
+		file, fragment := named[1], named[2]
+		if text, exists := all[file]; !exists || fragment != "" && !anchors(text)[fragment] {
+			t.Errorf("the mail of an alert names %s, which does not exist", named[0])
 		}
 	}
 }

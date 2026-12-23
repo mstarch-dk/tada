@@ -11,7 +11,7 @@ What the words mean in tada. A word can mean something else in another product.
 | **Epic** | An item that holds other items, for a larger goal |
 | **Draft** | An item that nobody has agreed to yet, for example a proposal of an agent. It starts nothing |
 | **Blocker** | An item that has to be done before another one can begin |
-| **Plan** | An epic with drafts that an agent made from a specification. A person approves it, which releases nothing ([how](dev-setup.md#plan-a-specification)) |
+| **Plan** | An epic with drafts that an agent made from a specification. A person approves it, which releases nothing ([how](guide/backlog.md#let-an-agent-plan)) |
 | **Release** | A person allows tada to do an item. An assistant cannot |
 | **Request** | A question that a person answers with yes or no before tada may go on |
 | **Assistant** | An AI tool that works for a person, such as Claude Code, with a token of its own ([how](assistants.md)). It is not an agent of tada |
@@ -47,7 +47,7 @@ What the words mean in tada. A word can mean something else in another product.
 | Word | Meaning |
 | --- | --- |
 | **Role** | What a person may do in tada: `viewer`, `operator`, `approver` or `admin`. Each includes the ones before it ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)) |
-| **Operator** | The role that releases work and starts, steers and stops runs. Some runbooks still use the word for the server administrator |
+| **Operator** | The role that releases work and starts, steers and stops runs. |
 | **Server administrator** | The person who looks after the servers. This is access to machines, and not a role in tada |
 | **Data level** | Which model providers may see the code of a repository: `none` (the default), `eu` or `standard` ([ADR-0004](adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)) |
 | **Protected path** | A file that no agent may change, because it controls how work is checked ([ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md)) |

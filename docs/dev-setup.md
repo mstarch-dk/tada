@@ -220,101 +220,33 @@ OpenHands fixes the seeded bug of a fixture three times, through the real `model
 
 The modes and the rules for replay are in [internal/modelgateway/](../internal/modelgateway/README.md#modes), and the scripts in [dev/fakes/](../dev/fakes/README.md).
 
-### Start a run
+### Try tada as a user
 
-With `make dev-app-up` and the snapshot of `make dev-snapshot`, a script in place of the model, and no key:
+The [guide for users](guide/README.md) counts here too, with these differences:
 
-```bash
-go run ./cmd/tada login --dev operator
-```
+- **The client** is `bin/tada` after `make build`, or `go run ./cmd/tada`.
+- **The login** needs no password: `go run ./cmd/tada login --dev operator`, and `--dev approver` for a decision. The pages are at <http://localhost:8080>.
+- **A script answers in place of a model,** so nothing needs a key or costs money. That takes `--mode fake` and a script from [dev/fakes/](../dev/fakes/README.md).
+- **The [models](admin/models.md)** of the roles are set by `make dev-app-up`.
+- **A change made with a script can never be approved,** and tada says so. Everything before that works, also the page of the decision and rejecting.
+
+With `make dev-app-up` and the snapshot of `make dev-snapshot`, a run from a file with a bug until its change is in staging:
 
 ```bash
 go run ./cmd/tada run --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
-The command follows the run until the change is in staging or a person must look, and then says why it ended, what it cost, and where its change, transcript and gate results are. `--detach` only starts it. The same in steps, as the owner of the pilot works:
-
-| Command | What it does | Role |
-| --- | --- | --- |
-| `tada item <owner/name> <file>` | Stores the work item, and starts nothing | operator |
-| `tada start [flags] <work item id>` | Starts a run on it and follows it; the flags are those of `tada run` | operator |
-| `tada plan [flags] <number>`, or `<owner/name> <file>` | [Turns a specification into drafts](#plan-a-specification) | operator |
-| `tada rework [flags] <number> [<file>]` | [Lets an agent change a plan](#change-a-plan) after a request | operator |
-| `tada follow <run id>` | Follows a run live until it ends. Ctrl-C ends only the following | viewer |
-| `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
-| `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
-| `tada interrupt <run id> [why]` | Stops the agent and keeps what it changed. `tada stop run` ends the whole run at once | operator |
-
-### Set the models
-
-A start takes the model of each role from settings that an administrator makes once. `make dev-app-up` sets some for the example repositories. On a new installation:
-
-```bash
-go run ./cmd/tada models set implementer claude-sonnet-5-5
-```
-
-| Command | What it does | Role |
-| --- | --- | --- |
-| `tada models` | The model of each role, who set it and when, and the models that tada knows | viewer |
-| `tada models set <role> <model> [<owner/name>]` | Sets it for all repositories, or for one, which comes first | admin |
-| `tada models unset <role> [<owner/name>]` | Removes a setting | admin |
-
-- **Another model for one run:** `--model <model>` for the role that does the main work, or `--model <role>=<model>`. The flag can stand more than once.
-- **A change counts from the next run on.** Runs that exist keep their models, also those that wait.
-- **A start is refused before it costs anything** if a role has no model, the data level of the repository does not allow a provider, or two agents that must be independent have models of one family ([ADR-0043](adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).
-
-### Use the backlog
-
-The [shared backlog](../internal/backlog/README.md) has commands of its own. They work like those of Backlog.md. People can do the same on the pages, at <http://localhost:8080/backlog>, which also show a map:
-
-```bash
-export TADA_REPOSITORY=acme/go-stockroom
-go run ./cmd/tada item create "Totals ignore the discount" --type bug --priority high --ac "The total is right"
-go run ./cmd/tada item list --ready
-```
-
-| Command | What it does | Role |
-| --- | --- | --- |
-| `tada mcp` | The same for an assistant as an MCP server, with a token of its own: [Work with an assistant](assistants.md) | that of its person |
-| `tada agent-instructions` | How an assistant finds, creates, does and finishes work. Put a line into the `CLAUDE.md` or `AGENTS.md` of the product that says to start there | none |
-| `tada item list`, `search`, `flow`, `view`, `history` | Read: `--ready` is what can begin, `--blocked` what waits and for what, `flow` the steps by dependency. With `--json` for programs | viewer |
-| `tada item create`, `edit`, `take`, `ask`, `answer`, `comment` | Write; `edit` changes several items at once | operator |
-| `tada item archive`, `restore`, `promote`, `demote` | Decline an item with a reason, bring it back, and turn a draft into an item or back | operator |
-| `tada item delete`, and `tada item settings` with flags | Remove an item for good; the prefix of new numbers and the default definition of done | admin |
-| `tada milestone list`, `create`, `edit` | Milestones | viewer, operator |
-| `tada request list`, `raise` | Questions that a person answers with yes or no. No page offers the answer yet | viewer, operator |
-| `tada backlog export <new directory>` | Write everything as files that Backlog.md reads: a copy for when the server is down. Not for an assistant | operator |
-| `tada backlog import <directory>` | [Bring in a project of Backlog.md](../internal/backlogimport/README.md). With `--trial` it only says what would be lost, and needs no server. Not for an assistant | admin |
-
-`-h` after a command shows its flags. In a checkout, the repository comes from the remote `origin`; otherwise use `--repo` or `TADA_REPOSITORY`. `tada item <owner/name> <file>` stores a bug as before, and `tada start` wants the id that `tada item view` shows.
-
-Every line that the client writes shows control characters as `<U+001B>`, so a text from an agent or a repository cannot control the terminal. A command without the needed role is refused, with the role that it needs and the roles that you have. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
-
-### Plan a specification
-
-A planner turns a description of something larger into an epic with drafts. The specification is an item, or a file whose first line is the title. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once.
+A plan from a specification, and a change of it. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once. The first script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model:
 
 ```bash
 go run ./cmd/tada plan --mode fake --script plans-a-specification acme/go-stockroom specification.md
 ```
 
-- **Read the epic first.** It begins with the faults that tada found, and then the parts of the specification that no item covers. A plan with faults is stored too. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
-- **Nothing starts.** Approve the plan on its page, or make each draft ready, change it or decline it. One without criteria cannot be released. An item "for a person" is work that tada does not do, such as a database migration.
-- **To plan again from nothing,** decline the epic and its drafts with `tada item archive`, change the specification and start again.
-
-### Change a plan
-
-Until somebody approves a plan, an agent can change it after your request, as often as you want. Name the epic or the specification.
-
 ```bash
 go run ./cmd/tada rework --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
 ```
 
-- **A longer request** goes in a file, as the last argument, or `-` for the standard input.
-- **A new specification:** `--specification <file>` replaces its text, with the title in the first line. Then a request is not needed. You can also change the item yourself first.
-- **The page of the plan** is at `/backlog/<owner>/<name>/<number>/plan`, with a link on the epic. It has the faults, what each round changed with the text from before, and which changed items a person had edited.
-- **A person approves the plan there.** The epic and its drafts become ready, and no agent can change them any more. Release them when tada should do them.
-- **When a round ends in the middle,** what it had changed stays, and the page says so. Start another round.
+With the profile `obs`, the trace of a run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
 
 ### End-to-end test
 

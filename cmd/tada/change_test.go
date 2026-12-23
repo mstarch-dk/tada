@@ -1,12 +1,20 @@
 package main
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
 
 // TestPrintChange: everything that criterion 4 of TASK-12.12 asks for is there.
@@ -14,7 +22,7 @@ func TestPrintChange(t *testing.T) {
 	c := &tadav1.GetChangeResponse{
 		Repository: "acme/a", Product: "acme/product", Title: "Items missing", Tree: "abc", CostMicroeuro: 1_230_000,
 		Explanation: "Before: 2 pages. After: 3 pages.\x1b[2J", Diff: "-old\n+new\u202E\n",
-		Files: []*tadav1.ChangedFile{{Path: "a.go", Kind: "changed", AddedLines: 1, RemovedLines: 1}, {Path: "logo.png", Kind: "added", Binary: true}},
+		Files: []*tadav1.ChangedFile{{Path: "a.go", Kind: "changed", AddedLines: 1, RemovedLines: 1}, {Path: "logo.png", Kind: "added", Binary: true, NotShown: "not_text", Type: "image/png", Size: 512, Program: true, Unseen: true}},
 		Gates: []*tadav1.GateResult{{Gate: "tests", Outcome: "passed", Summary: "12 tests", NotChecked: []string{"slow tests"}},
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
@@ -27,17 +35,57 @@ func TestPrintChange(t *testing.T) {
 	}
 	text := show()
 	for _, want := range []string{
-		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png: the difference does NOT show",
-		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve run-1 abc", "tada reject run-1 abc",
+		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png (image/png, 512 bytes, before 0, CAN RUN AS A PROGRAM): the difference does NOT show it", "tada file run-1 2 <new file>",
+		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve --unseen 1 run-1 abc", "tada reject run-1 abc",
 	} {
 		assert.Contains(t, text, want)
 	}
 	assert.NotContains(t, text, "\x1b")
+
+	c.Files = c.Files[:1]
+	assert.Contains(t, show(), "tada approve run-1 abc")
 
 	c.ClosingNote, c.Explanation, c.Problems = nil, "", []string{"The gate tests has not passed for this tree."}
 	text = show()
 	assert.Contains(t, text, "gave no explanation")
 	assert.Contains(t, text, "THERE IS NONE")
 	assert.Contains(t, text, "has not passed")
-	assert.NotContains(t, text, "tada approve run-1")
+	assert.NotContains(t, text, "tada approve")
+}
+
+// TestSaveFile: the file of an agent cannot run and replaces nothing.
+func TestSaveFile(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(tadav1connect.NewChangeServiceHandler(oneFile{}))
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	t.Setenv("TADA_API", server.URL)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	to := filepath.Join(t.TempDir(), "x")
+	require.NoError(t, saveFile(t.Context(), []string{"run-1", "2", to}))
+	content, err := os.ReadFile(to)
+	require.NoError(t, err)
+	assert.Equal(t, "evil", string(content))
+	about, err := os.Stat(to)
+	require.NoError(t, err)
+	assert.Zero(t, about.Mode()&0o111)
+	require.ErrorIs(t, saveFile(t.Context(), []string{"run-1", "2", to}), os.ErrExist)
+	for _, number := range []string{"0", "1", "3", "x"} {
+		require.ErrorContains(t, saveFile(t.Context(), []string{"run-1", number, to + "2"}), "is not the number")
+	}
+}
+
+type oneFile struct {
+	tadav1connect.UnimplementedChangeServiceHandler
+}
+
+func (oneFile) GetChange(context.Context, *connect.Request[tadav1.GetChangeRequest]) (*connect.Response[tadav1.GetChangeResponse], error) {
+	return connect.NewResponse(&tadav1.GetChangeResponse{Tree: "abc", Files: []*tadav1.ChangedFile{{Path: "a.go"}, {Path: "$(evil)", Unseen: true}}}), nil
+}
+
+func (oneFile) GetChangedFile(_ context.Context, r *connect.Request[tadav1.GetChangedFileRequest]) (*connect.Response[tadav1.GetChangedFileResponse], error) {
+	if r.Msg.Tree != "abc" || r.Msg.Path != "$(evil)" {
+		return nil, connect.NewError(connect.CodeNotFound, nil)
+	}
+	return connect.NewResponse(&tadav1.GetChangedFileResponse{Content: []byte("evil")}), nil
 }

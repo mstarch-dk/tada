@@ -1,0 +1,106 @@
+# Connect a repository
+
+What an administrator does so that tada (Think, Architect, Develop, Assure) can work on a product. It takes work by hand in several places, and there is no single command for it.
+
+*This order was put together from the parts on 2026-12-23, and nobody has followed it from start to end. Each part was used for `market-radar` or in the local stack, except where it says otherwise.*
+
+## Does it fit?
+
+- [ ] **It is public on GitHub.** A private one does not work yet: nothing can clone it.
+- [ ] **Its tests run without a person,** pass, and can write their results as JSON of Go or as JUnit.
+- [ ] **CI cannot reach a secret** in a pull request. Otherwise the report says "blocked".
+- [ ] **There is work of a [type that tada supports](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#supported).** Today that is bugs that a test can show.
+
+## 1. Describe its environment
+
+Write `definitions/environments/<name>.yaml`, [as described here](../../internal/environment/README.md#add-a-repository): the image to start from, how to install, build, lint and test, and which files are tests. Then make the report:
+
+```bash
+GITHUB_TOKEN=$(gh auth token) make environment NAME=<name>
+```
+
+Read the [verdict](../../internal/environment/README.md#the-readiness-report) in `docs/readiness/<name>.md`. Go on only with "ready", or with known failures that you accept. Commit both files.
+
+## 2. Set the rules on GitHub
+
+Add `definitions/products/<name>.yaml` with the repository, its owner and the checks that must pass, like [market-radar](../../definitions/products/market-radar.yaml). Then, as the owner of the product:
+
+1. Commit `.github/CODEOWNERS` to the product. This prints it:
+
+   ```bash
+   go run ./cmd/protection codeowners <name>
+   ```
+
+2. Set the rules:
+
+   ```bash
+   GITHUB_TOKEN=$(gh auth token) go run ./cmd/protection apply-github <name>
+   ```
+
+3. Compare them. It must find no difference:
+
+   ```bash
+   make protection-check
+   ```
+
+What each rule does is in [internal/protection](../../internal/protection/README.md#the-rules-on-github). On a free account, GitHub has these rules only for public repositories.
+
+## 3. Let the GitHub App in
+
+On GitHub: *Settings → Applications → Installed GitHub Apps → Configure → Only select repositories*, and add the product. Then [show that the app can do nothing else](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) there. That opens and closes a pull request which everybody can see.
+
+## 4. Make its place on Forgejo
+
+Make an empty repository on Forgejo, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then makes the staging branch from the product.
+
+## 5. Tell tada about it
+
+**There is no command for this yet.** The local stack gets its repositories from [a script](../../dev/seed/repositories.sql). Elsewhere, a server administrator adds a row to the database. In the local stack, [this opens it](../runbooks/recorded-data.md#change-a-period-or-the-role). On the pilot, the same role in the container `tada-postgres-1`, which nobody has tried for this:
+
+```bash
+deploy/pilot/pilot ssh platform -t docker exec -it tada-postgres-1 psql -U tada_migrator -d tada
+```
+
+*This statement was tried in the local stack only:*
+
+```sql
+INSERT INTO repositories (staging_name, product_name) VALUES ('<owner>/<name on Forgejo>', '<owner>/<name on GitHub>');
+```
+
+## 6. Decide who may see its code
+
+The data level is `none` at first, and then no model gets the code, so no run works. **Raise it only after [the proof](../runbooks/set-up-pilot.md#7-the-proof-before-any-real-repository) has passed.**
+
+| Level | Who may see the code |
+| --- | --- |
+| `none` | Nobody |
+| `eu`, `standard` | The providers in [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md#decision). **At both, Mistral may train on it** ([terms](../research/provider-terms.md#mistral)) |
+
+This too is a row in the database, with your name and the reason. *Tried in the local stack only:*
+
+```sql
+UPDATE repositories SET data_level = 'eu', data_level_set_by = '<you>', data_level_set_at = now(), data_level_reason = '<why>' WHERE product_name = '<owner>/<name>';
+```
+
+The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-needs) too, with a spending limit at the provider.
+
+## 7. Bring the environment to the servers
+
+The definitions are part of tada, so [update the servers](../runbooks/update-pilot.md). Then somebody builds the snapshot on the sandbox server with `env-builder`. It needs the whole Docker there and goes past the check of the proof, so run it only after the proof has passed.
+
+## 8. Choose the settings
+
+- [ ] **Agents can read the backlog:** [approve the tools](../../internal/backlogtools/README.md#a-new-environment). This counts for all repositories, so it is needed only once.
+- [ ] **How long data is kept, and who may read transcripts:** [change the period or the role](../runbooks/recorded-data.md#change-a-period-or-the-role), if the default of 30 days does not fit.
+- [ ] **Which models work on it:** [the models of the roles](models.md), if those for all repositories do not fit its data level.
+- [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
+- [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well.
+- [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.
+
+## 9. Try it
+
+Start one small bug, follow it, and look at the change with the approver. Then look whether `make protection-check` still finds no difference.
+
+## Take a repository out
+
+There is no command for this either. `tada stop repository <owner/name> "why"` ends its runs and lets nothing begin. Then set its data level to `none`, and take the product out of the GitHub App.

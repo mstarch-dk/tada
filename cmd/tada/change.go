@@ -3,8 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"math"
+	"os"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -71,12 +75,14 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	line("%s", indent(revealed(c.Diff)))
 
 	section("Files")
-	for _, f := range c.Files {
-		if f.Binary {
-			line("  %-8s %s: the difference does NOT show its content", f.Kind, name(f.Path))
+	unseen := 0
+	for i, f := range c.Files {
+		if !f.Unseen {
+			line("  %-8s %s (%s)", f.Kind, name(f.Path), changed(f))
 			continue
 		}
-		line("  %-8s %s (+%d -%d)", f.Kind, name(f.Path), f.AddedLines, f.RemovedLines)
+		unseen++
+		line("  %-8s %s (%s): the difference does NOT show it. To look at it: tada file %s %d <new file>", f.Kind, name(f.Path), changed(f), run, i+1)
 	}
 
 	section("Gates")
@@ -122,10 +128,62 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		return
 	}
 	line("\nTo decide:")
-	if len(c.Problems) == 0 {
+	if len(c.Problems) == 0 && unseen == 0 {
 		line("  tada approve %s %s", run, c.Tree)
+	} else if len(c.Problems) == 0 {
+		line("  tada approve --unseen %d %s %s\n    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen, run, c.Tree, unseen)
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
+}
+
+// changed says how much of a file changed, and what is unusual about it.
+func changed(f *tadav1.ChangedFile) string {
+	text := fmt.Sprintf("+%d -%d", f.AddedLines, f.RemovedLines)
+	if f.Binary || f.NotShown != "" {
+		text = fmt.Sprintf("%s, %d bytes, before %d", revealed(f.Type), f.Size, f.OldSize)
+	}
+	if f.Program {
+		text += ", CAN RUN AS A PROGRAM"
+	}
+	return text
+}
+
+// saveFile writes a file that the difference does not show, so that a person can
+// look at it. An agent made it: it gets no right to run, replaces nothing, and
+// its name is only a number here, because a name could be a command for a shell.
+func saveFile(ctx context.Context, args []string) error {
+	client, err := changes()
+	if err != nil {
+		return err
+	}
+	change, err := client.GetChange(ctx, connect.NewRequest(&tadav1.GetChangeRequest{RunId: args[0]}))
+	if err != nil {
+		return err
+	}
+	files := change.Msg.Files
+	number, err := strconv.Atoi(args[1])
+	if err != nil || number < 1 || number > len(files) || !files[number-1].Unseen {
+		return fmt.Errorf("%q is not the number of a file that the difference does not show; tada review %s has them", args[1], args[0])
+	}
+	file := files[number-1]
+	answer, err := client.GetChangedFile(ctx, connect.NewRequest(&tadav1.GetChangedFileRequest{RunId: args[0], Tree: change.Msg.Tree, Path: file.Path}))
+	if err != nil {
+		return err
+	}
+	to, err := os.OpenFile(args[2], os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = to.Write(answer.Msg.Content)
+	if err := errors.Join(err, to.Close()); err != nil {
+		return err
+	}
+	what := "the new content"
+	if answer.Msg.IsDifference {
+		what = "the difference"
+	}
+	say("%s of %s is in %s. An agent made it, and nobody has checked it: do not run it, and open it only with a program that you trust with files of strangers", what, name(file.Path), args[2])
+	return nil
 }
 
 func problems(line func(string, ...any), c *tadav1.GetChangeResponse) {
@@ -152,12 +210,21 @@ func exceptionText(exception bool) string {
 }
 
 func approveChange(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("approve", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	unseen := flags.Int("unseen", 0, "how many files the difference did not show you; you take them as they are")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if args = flags.Args(); len(args) < 2 || *unseen < 0 || *unseen > math.MaxInt32 {
+		return errors.New("usage: tada approve [--unseen <number>] <run id> <tree> [reason]")
+	}
 	client, err := changes()
 	if err != nil {
 		return err
 	}
 	answer, err := client.ApproveChange(ctx, connect.NewRequest(&tadav1.ApproveChangeRequest{
-		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "),
+		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "), Unseen: int32(*unseen), //nolint:gosec // checked above
 	}))
 	if err != nil {
 		return err

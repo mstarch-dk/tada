@@ -35,6 +35,9 @@ const (
 const (
 	// ChangeServiceGetChangeProcedure is the fully-qualified name of the ChangeService's GetChange RPC.
 	ChangeServiceGetChangeProcedure = "/tada.v1.ChangeService/GetChange"
+	// ChangeServiceGetChangedFileProcedure is the fully-qualified name of the ChangeService's
+	// GetChangedFile RPC.
+	ChangeServiceGetChangedFileProcedure = "/tada.v1.ChangeService/GetChangedFile"
 	// ChangeServiceApproveChangeProcedure is the fully-qualified name of the ChangeService's
 	// ApproveChange RPC.
 	ChangeServiceApproveChangeProcedure = "/tada.v1.ChangeService/ApproveChange"
@@ -47,6 +50,10 @@ const (
 type ChangeServiceClient interface {
 	// GetChange returns everything that a person needs for the decision.
 	GetChange(context.Context, *connect.Request[v1.GetChangeRequest]) (*connect.Response[v1.GetChangeResponse], error)
+	// GetChangedFile returns what the difference of a change does not show, so that
+	// a person can look at it with another program. It is work of an agent, and
+	// nobody has checked it.
+	GetChangedFile(context.Context, *connect.Request[v1.GetChangedFileRequest]) (*connect.Response[v1.GetChangedFileResponse], error)
 	// ApproveChange allows tada to open a pull request on the product for exactly
 	// this tree. If the tree changes afterwards, the approval is worth nothing.
 	ApproveChange(context.Context, *connect.Request[v1.ApproveChangeRequest]) (*connect.Response[v1.ApproveChangeResponse], error)
@@ -72,6 +79,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("GetChange")),
 			connect.WithClientOptions(opts...),
 		),
+		getChangedFile: connect.NewClient[v1.GetChangedFileRequest, v1.GetChangedFileResponse](
+			httpClient,
+			baseURL+ChangeServiceGetChangedFileProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("GetChangedFile")),
+			connect.WithClientOptions(opts...),
+		),
 		approveChange: connect.NewClient[v1.ApproveChangeRequest, v1.ApproveChangeResponse](
 			httpClient,
 			baseURL+ChangeServiceApproveChangeProcedure,
@@ -89,14 +102,20 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // changeServiceClient implements ChangeServiceClient.
 type changeServiceClient struct {
-	getChange     *connect.Client[v1.GetChangeRequest, v1.GetChangeResponse]
-	approveChange *connect.Client[v1.ApproveChangeRequest, v1.ApproveChangeResponse]
-	rejectChange  *connect.Client[v1.RejectChangeRequest, v1.RejectChangeResponse]
+	getChange      *connect.Client[v1.GetChangeRequest, v1.GetChangeResponse]
+	getChangedFile *connect.Client[v1.GetChangedFileRequest, v1.GetChangedFileResponse]
+	approveChange  *connect.Client[v1.ApproveChangeRequest, v1.ApproveChangeResponse]
+	rejectChange   *connect.Client[v1.RejectChangeRequest, v1.RejectChangeResponse]
 }
 
 // GetChange calls tada.v1.ChangeService.GetChange.
 func (c *changeServiceClient) GetChange(ctx context.Context, req *connect.Request[v1.GetChangeRequest]) (*connect.Response[v1.GetChangeResponse], error) {
 	return c.getChange.CallUnary(ctx, req)
+}
+
+// GetChangedFile calls tada.v1.ChangeService.GetChangedFile.
+func (c *changeServiceClient) GetChangedFile(ctx context.Context, req *connect.Request[v1.GetChangedFileRequest]) (*connect.Response[v1.GetChangedFileResponse], error) {
+	return c.getChangedFile.CallUnary(ctx, req)
 }
 
 // ApproveChange calls tada.v1.ChangeService.ApproveChange.
@@ -113,6 +132,10 @@ func (c *changeServiceClient) RejectChange(ctx context.Context, req *connect.Req
 type ChangeServiceHandler interface {
 	// GetChange returns everything that a person needs for the decision.
 	GetChange(context.Context, *connect.Request[v1.GetChangeRequest]) (*connect.Response[v1.GetChangeResponse], error)
+	// GetChangedFile returns what the difference of a change does not show, so that
+	// a person can look at it with another program. It is work of an agent, and
+	// nobody has checked it.
+	GetChangedFile(context.Context, *connect.Request[v1.GetChangedFileRequest]) (*connect.Response[v1.GetChangedFileResponse], error)
 	// ApproveChange allows tada to open a pull request on the product for exactly
 	// this tree. If the tree changes afterwards, the approval is worth nothing.
 	ApproveChange(context.Context, *connect.Request[v1.ApproveChangeRequest]) (*connect.Response[v1.ApproveChangeResponse], error)
@@ -134,6 +157,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("GetChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceGetChangedFileHandler := connect.NewUnaryHandler(
+		ChangeServiceGetChangedFileProcedure,
+		svc.GetChangedFile,
+		connect.WithSchema(changeServiceMethods.ByName("GetChangedFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceApproveChangeHandler := connect.NewUnaryHandler(
 		ChangeServiceApproveChangeProcedure,
 		svc.ApproveChange,
@@ -150,6 +179,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case ChangeServiceGetChangeProcedure:
 			changeServiceGetChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceGetChangedFileProcedure:
+			changeServiceGetChangedFileHandler.ServeHTTP(w, r)
 		case ChangeServiceApproveChangeProcedure:
 			changeServiceApproveChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceRejectChangeProcedure:
@@ -165,6 +196,10 @@ type UnimplementedChangeServiceHandler struct{}
 
 func (UnimplementedChangeServiceHandler) GetChange(context.Context, *connect.Request[v1.GetChangeRequest]) (*connect.Response[v1.GetChangeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ChangeService.GetChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) GetChangedFile(context.Context, *connect.Request[v1.GetChangedFileRequest]) (*connect.Response[v1.GetChangedFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ChangeService.GetChangedFile is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) ApproveChange(context.Context, *connect.Request[v1.ApproveChangeRequest]) (*connect.Response[v1.ApproveChangeResponse], error) {

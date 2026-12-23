@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} - tada</title>
+<link rel="stylesheet" href="{{.Root}}style.css">
+<script defer src="{{.Root}}search.js"></script>
+</head>
+<body data-root="{{.Root}}">
+<a class="skip" href="#text">Go to the text</a>
+<header>
+<a class="name" href="{{.Root}}index.html">tada</a>
+<nav aria-label="Parts">
+{{- range .Parts}}
+<a href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{.Label}}</a>
+{{- end}}
+</nav>
+<div class="search" role="search" hidden>
+<input type="search" id="search" placeholder="Search ( / )" aria-label="Search the documentation" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results">
+<ul id="results" role="listbox" aria-label="Results" hidden></ul>
+</div>
+</header>
+<div class="columns">
+<main id="text">
+<p class="to-contents"><a href="#contents">Contents: {{.Part}}</a></p>
+<article>
+{{.Body}}
+</article>
+<nav class="next" aria-label="Previous and next page">
+{{with .Before}}<a rel="prev" href="{{.Href}}"><small>Previous</small>{{.Label}}</a>{{end}}
+{{with .After}}<a rel="next" href="{{.Href}}"><small>Next</small>{{.Label}}</a>{{end}}
+</nav>
+<footer><a href="{{.Source}}">The source of this page</a>, at the commit {{.Commit}}</footer>
+</main>
+<nav class="contents" id="contents" aria-label="Contents: {{.Part}}">
+<p><a href="{{.Home}}">{{.Part}}</a></p>
+{{- range .Groups}}
+{{if .Title}}<h2>{{.Title}}</h2>{{end}}
+<ul>
+{{- range .Links}}
+<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a></li>
+{{- end}}
+</ul>
+{{- end}}
+</nav>
+{{if .Headings}}<nav class="headings" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+{{- range .Headings}}
+<li{{if .Sub}} class="sub"{{end}}><a href="{{.Href}}">{{.Label}}</a></li>
+{{- end}}
+</ul>
+</nav>{{end}}
+</div>
+</body>
+</html>

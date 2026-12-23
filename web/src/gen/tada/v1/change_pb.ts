@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/change.proto.
  */
 export const file_tada_v1_change: GenFile = /*@__PURE__*/
-  fileDesc("ChR0YWRhL3YxL2NoYW5nZS5wcm90bxIHdGFkYS52MSIiChBHZXRDaGFuZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKuAwoRR2V0Q2hhbmdlUmVzcG9uc2USEgoKcmVwb3NpdG9yeRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEg0KBXRpdGxlGAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkSDAoEdHJlZRgFIAEoCRIQCghwcm9ibGVtcxgGIAMoCRITCgtleHBsYW5hdGlvbhgHIAEoCRIjCgVmaWxlcxgIIAMoCzIULnRhZGEudjEuQ2hhbmdlZEZpbGUSDAoEZGlmZhgJIAEoCRIiCgVnYXRlcxgKIAMoCzITLnRhZGEudjEuR2F0ZVJlc3VsdBIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJwdWxsX3JlcXVlc3RfdGl0bGUYDCABKAkSGQoRcHVsbF9yZXF1ZXN0X2JvZHkYDSABKAkSIwoIZGVjaXNpb24YDiABKAsyES50YWRhLnYxLkRlY2lzaW9uEiUKCXByb21vdGlvbhgPIAEoCzISLnRhZGEudjEuUHJvbW90aW9uEioKDGNsb3Npbmdfbm90ZRgQIAEoCzIULnRhZGEudjEuQ2xvc2luZ05vdGUiQQoLQ2xvc2luZ05vdGUSDAoEZG9uZRgBIAEoCRIPCgdkZWNpZGVkGAIgASgJEhMKC25vdF9jaGVja2VkGAMgASgJImUKC0NoYW5nZWRGaWxlEgwKBHBhdGgYASABKAkSDAoEa2luZBgCIAEoCRITCgthZGRlZF9saW5lcxgDIAEoBRIVCg1yZW1vdmVkX2xpbmVzGAQgASgFEg4KBmJpbmFyeRgFIAEoCCJRCgpHYXRlUmVzdWx0EgwKBGdhdGUYASABKAkSDwoHb3V0Y29tZRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhMKC25vdF9jaGVja2VkGAQgAygJIn4KCERlY2lzaW9uEhAKCGRlY2lzaW9uGAEgASgJEg4KBnJlYXNvbhgCIAEoCRINCgVsb2dpbhgDIAEoCRIuCgpkZWNpZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglleGNlcHRpb24YBSABKAgiOAoJUHJvbW90aW9uEg4KBnN0YXR1cxgBIAEoCRIbChNwdWxsX3JlcXVlc3RfbnVtYmVyGAIgASgFIkQKFEFwcHJvdmVDaGFuZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgR0cmVlGAIgASgJEg4KBnJlYXNvbhgDIAEoCSIqChVBcHByb3ZlQ2hhbmdlUmVzcG9uc2USEQoJZXhjZXB0aW9uGAEgASgIIkMKE1JlamVjdENoYW5nZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRyZWUYAiABKAkSDgoGcmVhc29uGAMgASgJIhYKFFJlamVjdENoYW5nZVJlc3BvbnNlMvYBCg1DaGFuZ2VTZXJ2aWNlEkQKCUdldENoYW5nZRIZLnRhZGEudjEuR2V0Q2hhbmdlUmVxdWVzdBoaLnRhZGEudjEuR2V0Q2hhbmdlUmVzcG9uc2UiABJQCg1BcHByb3ZlQ2hhbmdlEh0udGFkYS52MS5BcHByb3ZlQ2hhbmdlUmVxdWVzdBoeLnRhZGEudjEuQXBwcm92ZUNoYW5nZVJlc3BvbnNlIgASTQoMUmVqZWN0Q2hhbmdlEhwudGFkYS52MS5SZWplY3RDaGFuZ2VSZXF1ZXN0Gh0udGFkYS52MS5SZWplY3RDaGFuZ2VSZXNwb25zZSIAQn8KC2NvbS50YWRhLnYxQgtDaGFuZ2VQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChR0YWRhL3YxL2NoYW5nZS5wcm90bxIHdGFkYS52MSIiChBHZXRDaGFuZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKuAwoRR2V0Q2hhbmdlUmVzcG9uc2USEgoKcmVwb3NpdG9yeRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEg0KBXRpdGxlGAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkSDAoEdHJlZRgFIAEoCRIQCghwcm9ibGVtcxgGIAMoCRITCgtleHBsYW5hdGlvbhgHIAEoCRIjCgVmaWxlcxgIIAMoCzIULnRhZGEudjEuQ2hhbmdlZEZpbGUSDAoEZGlmZhgJIAEoCRIiCgVnYXRlcxgKIAMoCzITLnRhZGEudjEuR2F0ZVJlc3VsdBIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJwdWxsX3JlcXVlc3RfdGl0bGUYDCABKAkSGQoRcHVsbF9yZXF1ZXN0X2JvZHkYDSABKAkSIwoIZGVjaXNpb24YDiABKAsyES50YWRhLnYxLkRlY2lzaW9uEiUKCXByb21vdGlvbhgPIAEoCzISLnRhZGEudjEuUHJvbW90aW9uEioKDGNsb3Npbmdfbm90ZRgQIAEoCzIULnRhZGEudjEuQ2xvc2luZ05vdGUiQQoLQ2xvc2luZ05vdGUSDAoEZG9uZRgBIAEoCRIPCgdkZWNpZGVkGAIgASgJEhMKC25vdF9jaGVja2VkGAMgASgJItcBCgtDaGFuZ2VkRmlsZRIMCgRwYXRoGAEgASgJEgwKBGtpbmQYAiABKAkSEwoLYWRkZWRfbGluZXMYAyABKAUSFQoNcmVtb3ZlZF9saW5lcxgEIAEoBRIOCgZiaW5hcnkYBSABKAgSEAoIb2xkX3NpemUYBiABKAMSDAoEc2l6ZRgHIAEoAxIMCgR0eXBlGAggASgJEg8KB3Byb2dyYW0YCSABKAgSEQoJbm90X3Nob3duGAogASgJEg4KBnVuc2VlbhgLIAEoCBIOCgZzaGEyNTYYDCABKAkiQwoVR2V0Q2hhbmdlZEZpbGVSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgR0cmVlGAIgASgJEgwKBHBhdGgYAyABKAkiQAoWR2V0Q2hhbmdlZEZpbGVSZXNwb25zZRIPCgdjb250ZW50GAEgASgMEhUKDWlzX2RpZmZlcmVuY2UYAiABKAgiUQoKR2F0ZVJlc3VsdBIMCgRnYXRlGAEgASgJEg8KB291dGNvbWUYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRITCgtub3RfY2hlY2tlZBgEIAMoCSJ+CghEZWNpc2lvbhIQCghkZWNpc2lvbhgBIAEoCRIOCgZyZWFzb24YAiABKAkSDQoFbG9naW4YAyABKAkSLgoKZGVjaWRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJZXhjZXB0aW9uGAUgASgIIjgKCVByb21vdGlvbhIOCgZzdGF0dXMYASABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgCIAEoBSJUChRBcHByb3ZlQ2hhbmdlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdHJlZRgCIAEoCRIOCgZyZWFzb24YAyABKAkSDgoGdW5zZWVuGAQgASgFIioKFUFwcHJvdmVDaGFuZ2VSZXNwb25zZRIRCglleGNlcHRpb24YASABKAgiQwoTUmVqZWN0Q2hhbmdlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdHJlZRgCIAEoCRIOCgZyZWFzb24YAyABKAkiFgoUUmVqZWN0Q2hhbmdlUmVzcG9uc2UyywIKDUNoYW5nZVNlcnZpY2USRAoJR2V0Q2hhbmdlEhkudGFkYS52MS5HZXRDaGFuZ2VSZXF1ZXN0GhoudGFkYS52MS5HZXRDaGFuZ2VSZXNwb25zZSIAElMKDkdldENoYW5nZWRGaWxlEh4udGFkYS52MS5HZXRDaGFuZ2VkRmlsZVJlcXVlc3QaHy50YWRhLnYxLkdldENoYW5nZWRGaWxlUmVzcG9uc2UiABJQCg1BcHByb3ZlQ2hhbmdlEh0udGFkYS52MS5BcHByb3ZlQ2hhbmdlUmVxdWVzdBoeLnRhZGEudjEuQXBwcm92ZUNoYW5nZVJlc3BvbnNlIgASTQoMUmVqZWN0Q2hhbmdlEhwudGFkYS52MS5SZWplY3RDaGFuZ2VSZXF1ZXN0Gh0udGFkYS52MS5SZWplY3RDaGFuZ2VSZXNwb25zZSIAQn8KC2NvbS50YWRhLnYxQgtDaGFuZ2VQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.GetChangeRequest
@@ -199,11 +199,58 @@ export type ChangedFile = Message<"tada.v1.ChangedFile"> & {
   removedLines: number;
 
   /**
-   * The diff does not show the content.
+   * git takes the file for something else than text.
    *
    * @generated from field: bool binary = 5;
    */
   binary: boolean;
+
+  /**
+   * Bytes before and after.
+   *
+   * @generated from field: int64 old_size = 6;
+   */
+  oldSize: bigint;
+
+  /**
+   * @generated from field: int64 size = 7;
+   */
+  size: bigint;
+
+  /**
+   * What the first bytes look like. A file can lie about it.
+   *
+   * @generated from field: string type = 8;
+   */
+  type: string;
+
+  /**
+   * The file has the right to run.
+   *
+   * @generated from field: bool program = 9;
+   */
+  program: boolean;
+
+  /**
+   * Why the diff does not show the change: not_text or too_long. Empty: it does.
+   *
+   * @generated from field: string not_shown = 10;
+   */
+  notShown: string;
+
+  /**
+   * The approver must confirm this file, and GetChangedFile returns it.
+   *
+   * @generated from field: bool unseen = 11;
+   */
+  unseen: boolean;
+
+  /**
+   * The hash of what GetChangedFile returns.
+   *
+   * @generated from field: string sha256 = 12;
+   */
+  sha256: string;
 };
 
 /**
@@ -212,6 +259,59 @@ export type ChangedFile = Message<"tada.v1.ChangedFile"> & {
  */
 export const ChangedFileSchema: GenMessage<ChangedFile> = /*@__PURE__*/
   messageDesc(file_tada_v1_change, 3);
+
+/**
+ * @generated from message tada.v1.GetChangedFileRequest
+ */
+export type GetChangedFileRequest = Message<"tada.v1.GetChangedFileRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * The tree that the person saw.
+   *
+   * @generated from field: string tree = 2;
+   */
+  tree: string;
+
+  /**
+   * @generated from field: string path = 3;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message tada.v1.GetChangedFileRequest.
+ * Use `create(GetChangedFileRequestSchema)` to create a new message.
+ */
+export const GetChangedFileRequestSchema: GenMessage<GetChangedFileRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 4);
+
+/**
+ * @generated from message tada.v1.GetChangedFileResponse
+ */
+export type GetChangedFileResponse = Message<"tada.v1.GetChangedFileResponse"> & {
+  /**
+   * The new content, or the difference of the file if that is only too long.
+   *
+   * @generated from field: bytes content = 1;
+   */
+  content: Uint8Array;
+
+  /**
+   * @generated from field: bool is_difference = 2;
+   */
+  isDifference: boolean;
+};
+
+/**
+ * Describes the message tada.v1.GetChangedFileResponse.
+ * Use `create(GetChangedFileResponseSchema)` to create a new message.
+ */
+export const GetChangedFileResponseSchema: GenMessage<GetChangedFileResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 5);
 
 /**
  * @generated from message tada.v1.GateResult
@@ -243,7 +343,7 @@ export type GateResult = Message<"tada.v1.GateResult"> & {
  * Use `create(GateResultSchema)` to create a new message.
  */
 export const GateResultSchema: GenMessage<GateResult> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 4);
+  messageDesc(file_tada_v1_change, 6);
 
 /**
  * @generated from message tada.v1.Decision
@@ -284,7 +384,7 @@ export type Decision = Message<"tada.v1.Decision"> & {
  * Use `create(DecisionSchema)` to create a new message.
  */
 export const DecisionSchema: GenMessage<Decision> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 5);
+  messageDesc(file_tada_v1_change, 7);
 
 /**
  * @generated from message tada.v1.Promotion
@@ -308,7 +408,7 @@ export type Promotion = Message<"tada.v1.Promotion"> & {
  * Use `create(PromotionSchema)` to create a new message.
  */
 export const PromotionSchema: GenMessage<Promotion> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 6);
+  messageDesc(file_tada_v1_change, 8);
 
 /**
  * @generated from message tada.v1.ApproveChangeRequest
@@ -332,6 +432,14 @@ export type ApproveChangeRequest = Message<"tada.v1.ApproveChangeRequest"> & {
    * @generated from field: string reason = 3;
    */
   reason: string;
+
+  /**
+   * How many files are unseen in this change. The person confirms with it that
+   * the diff did not show them; another number is refused.
+   *
+   * @generated from field: int32 unseen = 4;
+   */
+  unseen: number;
 };
 
 /**
@@ -339,7 +447,7 @@ export type ApproveChangeRequest = Message<"tada.v1.ApproveChangeRequest"> & {
  * Use `create(ApproveChangeRequestSchema)` to create a new message.
  */
 export const ApproveChangeRequestSchema: GenMessage<ApproveChangeRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 7);
+  messageDesc(file_tada_v1_change, 9);
 
 /**
  * @generated from message tada.v1.ApproveChangeResponse
@@ -356,7 +464,7 @@ export type ApproveChangeResponse = Message<"tada.v1.ApproveChangeResponse"> & {
  * Use `create(ApproveChangeResponseSchema)` to create a new message.
  */
 export const ApproveChangeResponseSchema: GenMessage<ApproveChangeResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 8);
+  messageDesc(file_tada_v1_change, 10);
 
 /**
  * @generated from message tada.v1.RejectChangeRequest
@@ -383,7 +491,7 @@ export type RejectChangeRequest = Message<"tada.v1.RejectChangeRequest"> & {
  * Use `create(RejectChangeRequestSchema)` to create a new message.
  */
 export const RejectChangeRequestSchema: GenMessage<RejectChangeRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 9);
+  messageDesc(file_tada_v1_change, 11);
 
 /**
  * @generated from message tada.v1.RejectChangeResponse
@@ -396,7 +504,7 @@ export type RejectChangeResponse = Message<"tada.v1.RejectChangeResponse"> & {
  * Use `create(RejectChangeResponseSchema)` to create a new message.
  */
 export const RejectChangeResponseSchema: GenMessage<RejectChangeResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 10);
+  messageDesc(file_tada_v1_change, 12);
 
 /**
  * ChangeService is for the person who decides whether a change in staging goes
@@ -414,6 +522,18 @@ export const ChangeService: GenService<{
     methodKind: "unary";
     input: typeof GetChangeRequestSchema;
     output: typeof GetChangeResponseSchema;
+  },
+  /**
+   * GetChangedFile returns what the difference of a change does not show, so that
+   * a person can look at it with another program. It is work of an agent, and
+   * nobody has checked it.
+   *
+   * @generated from rpc tada.v1.ChangeService.GetChangedFile
+   */
+  getChangedFile: {
+    methodKind: "unary";
+    input: typeof GetChangedFileRequestSchema;
+    output: typeof GetChangedFileResponseSchema;
   },
   /**
    * ApproveChange allows tada to open a pull request on the product for exactly

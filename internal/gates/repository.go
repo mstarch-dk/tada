@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"tada/internal/changelimits"
 )
 
 // Repository is the directory of a bare clone, or the .git of another one. It
@@ -224,8 +226,9 @@ func (r Repository) tar(ctx context.Context, to io.Writer, from files, date time
 	return archive.Close()
 }
 
-// maxRead is more than source code has in one file.
-const maxRead = 4 << 20
+// maxRead is the largest file of a change, so that each one that passes the
+// limits is also read. Only what was there before can be larger.
+const maxRead = changelimits.MaxFile
 
 // text returns the content of a file, or nothing if there is none. It is false
 // for a file that is too large to be source code.

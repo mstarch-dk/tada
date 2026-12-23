@@ -6,8 +6,8 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 
 | With the token of an assistant | |
 | --- | --- |
-| Read items, runs and changes | If you may |
-| Create, edit, link, take and decline items, add notes, raise requests | If you may |
+| Read items, runs and changes | As far as your role allows |
+| Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
 | Release an item to tada, start, steer or stop a run, approve or reject a change, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
 
@@ -30,7 +30,7 @@ Whatever is added to tada later is refused too, until somebody allows it for ass
 
    Other clients start the command `tada mcp` as an MCP server over standard input and output. The repository comes from the remote `origin` of the checkout, from `TADA_REPOSITORY`, or from `tada mcp --repo <owner/name>`. `TADA_API` is the address of the server.
 
-The assistant can also use the [commands](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how to work. Both ways have the same rights.
+The assistant can also use the [commands](guide/commands.md#items), and `tada agent-instructions` tells it how to work. Both ways have the same rights.
 
 **The token ends** 30 days after you made it, after 7 days without use, or when you end it on the page. The page shows the dates, and so does `tada assistant list`. Your own session is shorter, and its end or a logout does not end the token. When you lose your last role, it can do nothing any more.
 
@@ -63,4 +63,4 @@ On a development stack none of this protects anything: its login needs no passwo
 
 ## If something looks wrong
 
-End the token on the page. It is refused from the next request on. Then look at the [history](dev-setup.md#use-the-backlog) of the items that it changed, with `tada item history <number>`. The audit log has `assistant.token_created` and `assistant.token_ended`. What remains possible is in the threat model, under [T32](threat-model.md#t32-misled-assistant-of-a-person).
+End the token on the page. It is refused from the next request on. Then look at the [history](guide/commands.md#items) of the items that it changed, with `tada item history <number>`. The audit log has `assistant.token_created` and `assistant.token_ended`. What remains possible is in the threat model, under [T32](threat-model.md#t32-misled-assistant-of-a-person).

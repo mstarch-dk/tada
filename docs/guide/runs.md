@@ -1,0 +1,94 @@
+# Runs
+
+What tada (Think, Architect, Develop, Assure) does with an item, how to follow it, and what to do when it waits or fails. The [picture of a run](../architecture/agent-run.md) has the details.
+
+## Start
+
+A released item begins by itself where that is switched on. Otherwise start it with its id, which `tada item view` shows:
+
+```bash
+tada start <id of the item>
+```
+
+An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores a bug from a file and starts it in one step.
+
+## Follow
+
+```bash
+tada follow <run id>
+```
+
+```bash
+tada show <run id>
+```
+
+`follow` shows what happens until the run ends. `show` says how it stands or why it ended, what it cost, and where its change, transcript and gate results are. On the pages, *Runs* lists all of them, and the page of a run has its steps, gates and findings. Pages do not refresh by themselves: use *Refresh*.
+
+One run usually goes like this:
+
+1. **An agent works** on the item in a sandbox.
+2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. A file that no agent may change ends the run at once.
+3. **The change goes to staging,** and waits for the [decision](decide.md).
+
+## Steer
+
+```bash
+tada message <run id> "The discount is before tax"
+```
+
+The agent reads it before its next step. **This counts as steering:** somebody else has to approve the change then, if there is somebody with that role.
+
+```bash
+tada interrupt <run id> "It works on the wrong file"
+```
+
+This stops the agent and keeps what it changed. The run ends, and the item goes to a person.
+
+## Stop
+
+| Command | What it does |
+| --- | --- |
+| `tada stop run <run id> "why"` | Ends one run at once, with its agent |
+| `tada stop repository <owner/name> "why"` | Ends the runs of a repository, and pauses it |
+| `tada stop all "why"` | Ends every run, and pauses everything |
+
+After a pause, only an administrator can let it go on, with `tada resume`. [What a stop does](../runbooks/stop-runs.md#what-a-stop-does) says what is left behind.
+
+## When something waits
+
+`tada status` shows what is paused, which runs work, and why others wait.
+
+| It waits because | What helps |
+| --- | --- |
+| All places are taken. Two runs work at the same time | Wait |
+| The money for the day is spent | Wait, or ask an administrator to [change the limit](../runbooks/stop-runs.md#change-a-limit) |
+| The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. **Nobody gets a message about it** |
+| The item waits for another one, or for an answer | The page of the item names it |
+| It works, but nothing new appears | `tada follow` shows the last step. A run without a sign of life ends [by itself](../limits/README.md#from-a-symptom-to-the-limit). Do not wait for it if it costs too much: stop it |
+| The item is released, and nothing happens | The page of the release says what holds everything up. Perhaps nothing starts by itself in this repository |
+
+## When a run has ended
+
+`tada show <run id>` has the reason. The item is then:
+
+| State of the item | Why | What you can do |
+| --- | --- | --- |
+| `in_progress`, with a change in staging | It went well | [Decide](decide.md) |
+| `ready`, with an open request | The agent needs a decision | Answer it. After a yes, tada begins again |
+| `needs_person` | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
+
+For an item that needs a person:
+
+1. **Read why,** and what the gates found.
+2. **Improve the item** if the agent misunderstood it: add what it did not know to the description or the criteria. A new run starts from nothing and sees only that.
+3. **Start a new run,** do the work yourself, or decline the item.
+
+If an answer was cut, an agent forgot something, or a run was dearer than expected, look in [from a symptom to the limit](../limits/README.md#from-a-symptom-to-the-limit).
+
+## Read what an agent did
+
+```bash
+tada transcript <run id>
+```
+
+It shows all that the agents said and did. You need the role `operator`, or a higher one if the repository requires it. **Your name is recorded each time,** and after 30 days the transcript is gone.

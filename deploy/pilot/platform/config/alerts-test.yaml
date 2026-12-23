@@ -18,17 +18,17 @@ tests:
         alertname: DiskFillsUp
         exp_alerts:
           - exp_labels: {server: platform, mountpoint: /, fstype: ext4}
-            exp_annotations: {summary: "/ on the platform server has 10% left"}
+            exp_annotations: {summary: "/ on the platform server has 10% left. docs/admin/alerts.md#diskfillsup"}
       - eval_time: 12m
         alertname: ServiceDown
         exp_alerts:
           - exp_labels: {server: platform, service: forgejo}
-            exp_annotations: {summary: "forgejo on the platform server does not run"}
+            exp_annotations: {summary: "forgejo on the platform server does not run. docs/admin/alerts.md#servicedown"}
       - eval_time: 12m
         alertname: ServerDown
         exp_alerts:
           - exp_labels: {server: sandbox, job: servers}
-            exp_annotations: {summary: "sandbox server does not answer"}
+            exp_annotations: {summary: "sandbox server does not answer. docs/admin/alerts.md#serverdown"}
   - interval: 1m
     input_series:
       - {series: 'tada_backup_success_seconds{server="platform"}', values: "0x1700"}
@@ -38,7 +38,7 @@ tests:
       - {eval_time: 25h, alertname: BackupOld, exp_alerts: []}
       - eval_time: 27h
         alertname: BackupOld
-        exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "There is no new backup"}}]
+        exp_alerts: [{exp_labels: {server: platform}, exp_annotations: {summary: "There is no new backup. docs/admin/alerts.md#backupold"}}]
       - {eval_time: 65m, alertname: AuditLogNotCopied, exp_alerts: []}
       - eval_time: 80m
         alertname: AuditLogNotCopied
@@ -50,7 +50,7 @@ tests:
       - {eval_time: 1h, alertname: SandboxServerOpen, exp_alerts: []}
       - eval_time: 3h
         alertname: SandboxServerOpen
-        exp_alerts: [{exp_labels: {server: sandbox}, exp_annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over?"}}]
+        exp_alerts: [{exp_labels: {server: sandbox}, exp_annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over? docs/admin/alerts.md#sandboxserveropen"}}]
   - interval: 1m
     input_series:
       - {series: 'tada_protection_differs{server="platform",host="github",repository="mstarch-dk/market-radar",what="the ruleset \"main\" is missing"}', values: "_x10 1x10"}

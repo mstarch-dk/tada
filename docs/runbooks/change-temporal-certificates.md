@@ -1,5 +1,7 @@
 # Change the certificates for Temporal
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how a person makes, renews and withdraws the certificates with which Temporal and its clients know each other (threat [T24](../threat-model.md#t24-misuse-of-internal-services)).
 
 Temporal has no logins of its own in our set-up. Instead, **every one of its ports refuses a caller without a certificate of our own CA**, also where no network policy exists, such as on the pilot servers with Docker. [deploy/temporal-certs.sh](../../deploy/temporal-certs.sh) makes one directory for each service, with `ca.crt`, `tls.crt` and `tls.key`:
@@ -15,7 +17,7 @@ Temporal has no logins of its own in our set-up. Instead, **every one of its por
 
 ## Make them
 
-In a directory on the machine of the operator:
+In a directory on the machine of the server administrator:
 
 ```bash
 deploy/temporal-certs.sh temporal-certificates api orchestrator-worker temporal-namespace temporal-ui

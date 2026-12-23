@@ -71,8 +71,8 @@ type StepInput struct {
 // Committed is the work of an agent on the branch of the run.
 type Committed struct {
 	Head Point
-	// Refused says that the agent changed a file that no agent may change.
-	// Nothing was pushed then.
+	// Refused says that the agent changed a file that no agent may change, or
+	// that its change is too large. Nothing was pushed then.
 	Refused string
 }
 

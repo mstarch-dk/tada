@@ -4,7 +4,7 @@ import { useLoad } from "./api";
 import { Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
@@ -59,7 +59,7 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
           </ul>
         </div>
       )}
-      {change.tree && <Change change={change} />}
+      {change.tree && <Change run={id} change={change} />}
       <Gates api={api} run={run} />
       <Findings run={run} />
       <NotChecked run={run} change={change} />
@@ -90,7 +90,31 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Change({ change }: { change: GetChangeResponse }) {
+/** What changed in a file. The page offers no download: it would come from the address of tada (threat T12). */
+function Shown({ file, run, number }: { file: ChangedFile; run: string; number: number }) {
+  return (
+    <>
+      {file.binary || file.notShown ? (
+        <>
+          <Text>{file.type || "unknown"}</Text>, {file.size.toLocaleString("en")} bytes, before {file.oldSize.toLocaleString("en")}
+        </>
+      ) : (
+        `+${file.addedLines} −${file.removedLines}`
+      )}
+      {file.program && <strong className="under">Can run as a program</strong>}
+      {file.unseen && (
+        <span className="under">
+          <strong>{file.notShown === "too_long" ? "The difference is too long for this page" : "The difference does not show its content"}</strong>. To look at it:{" "}
+          <code>
+            tada file {run} {number} &lt;new file&gt;
+          </code>
+        </span>
+      )}
+    </>
+  );
+}
+
+function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   return (
     <>
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
@@ -107,7 +131,7 @@ function Change({ change }: { change: GetChangeResponse }) {
         {change.files.length > 0 && (
           <table className="files">
             <tbody>
-              {change.files.map((file) => (
+              {change.files.map((file, i) => (
                 <tr key={file.path}>
                   <td>{file.kind}</td>
                   <td>
@@ -115,7 +139,9 @@ function Change({ change }: { change: GetChangeResponse }) {
                       <Text>{file.path}</Text>
                     </code>
                   </td>
-                  <td>{file.binary ? <strong>The difference does not show its content</strong> : `+${file.addedLines} −${file.removedLines}`}</td>
+                  <td>
+                    <Shown file={file} run={run} number={i + 1} />
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -35,6 +35,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `two-agents-slow` | The same, but the second one does not end |
 | `adds-a-file` | Adds a file that has nothing to do with the bug, for two runs at once |
 | `protected-file` | Changes a file that no agent may change |
+| `too-large` | Leaves a file that is over the limits of a change |
 | `writes-a-secret` | Fixes the bug and puts a made-up token in the code |
 | `slow` | Works long enough to be killed or stopped |
 | `listens` | Waits for a message from a person, goes on with the fix, and then works long enough to be interrupted |

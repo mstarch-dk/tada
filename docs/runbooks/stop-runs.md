@@ -1,5 +1,7 @@
 # Stop a run, a repository or everything
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how to stop what runs, let it go on again, and see why something waits. The limits behind it are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and [all limits](../limits/README.md) says which one counts when a run waits or ends.
 
 ## With the client
@@ -18,6 +20,12 @@ You need the role operator, and to resume the role admin.
 ## On the server, without `api` and without a login
 
 For when GitHub, Dex, `api`, Temporal or the worker does not work ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)). You need access to the server. Say in the text who you are: tada cannot know it. There is no such way to *approve* anything.
+
+On the pilot (*put together from the scripts, not tried there*):
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-orchestrator-worker-1 orchestrator-worker stop all 'your name, and why'"
+```
 
 In a cluster:
 
@@ -55,7 +63,7 @@ orchestrator-worker auto-start <owner/name in staging> on "your name, and why"
 | `mode=` | `live` (the default) or `record`. The data level of the repository must allow it |
 | `off` instead of `on` | No released item begins any more. Runs that work go on, and items stay released |
 
-The models are those that are [set for each role](../dev-setup.md#set-the-models). The audit log records the switch as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
+The models are those that are [set for each role](../admin/models.md). The audit log records the switch as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
 
 If a released item does not begin, its page says what blocks it, the release page says what holds up everything, and the log of `orchestrator-worker` has the problem if a start failed.
 

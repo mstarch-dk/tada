@@ -1,5 +1,7 @@
 # Repair a damaged staging branch
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): what a person does when `staging/main` on Forgejo is damaged. It needs only git, so it also works when tada does not. [How staging is built](../architecture/promotion.md#how-staging-is-reset).
 
 `make staging-test` runs the commands below on a throwaway Forgejo, exactly as they are written here.

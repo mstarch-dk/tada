@@ -613,6 +613,16 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 		}
 		defer remove()
 		commit, err := write(ctx, c, in, patch)
+		var large *gitclone.TooLargeError
+		if errors.As(err, &large) {
+			// Like the gate for changed files, which looks at all tries together.
+			committed.Refused = shorten("Your last change was not taken, so make it again without this problem: "+strings.Join(large.Problems, " ")+
+				" Leave out what can be built or downloaded again. If such a file has to be there, say so at the end, and a person adds it.", 3000)
+			if err := a.keepRefusal(ctx, in, step, commit.Tree, changeSize, committed.Refused); err != nil {
+				return err
+			}
+			return a.endStep(ctx, step, "failed", committed.Refused)
+		}
 		if errors.Is(err, gitclone.ErrRefused) {
 			return person("the work of the agent is refused: %v", err)
 		}
@@ -631,7 +641,7 @@ func (a *Activities) Commit(ctx context.Context, in StepInput) (committed Commit
 			if errors.As(err, &failed) {
 				if found := protectedFile.FindStringSubmatch(failed.Stderr); found != nil {
 					committed.Refused = shorten("No agent may change the file "+strings.TrimSpace(found[1])+". Undo the change to it.", 500)
-					if err := a.keepRefusal(ctx, in, step, commit.Tree, committed.Refused); err != nil {
+					if err := a.keepRefusal(ctx, in, step, commit.Tree, protectedFiles, committed.Refused); err != nil {
 						return err
 					}
 					return a.endStep(ctx, step, "failed", committed.Refused)

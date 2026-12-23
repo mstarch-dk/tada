@@ -1,5 +1,7 @@
 # Release definitions, and change the key
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how the owner releases a version of the agents, pipelines, gates and prompts in the repository `platform-config` on Forgejo, and what to do when the key changes or a version is refused. Why it works this way is in [ADR-0036](../adr/0036-the-owner-signs-each-version-of-the-definitions.md).
 
 **This runs only in the local stack so far.** The pilot has no `platform-config` yet.

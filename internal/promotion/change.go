@@ -75,14 +75,14 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		problem("No call to a model is recorded for this run, so it is not known who did the work.")
 	}
 
-	c.evidence, err = q.GetEvidence(ctx, db.GetEvidenceParams{RunID: pgUUID(run), Types: []string{typeEvidence, typeEvidenceCut}})
+	c.evidence, err = q.GetEvidence(ctx, db.GetEvidenceParams{RunID: pgUUID(run), Types: []string{typeEvidence, typeEvidencePartly, typeEvidenceCut}})
 	switch {
 	case isNoRows(err):
 		problem("The difference is not stored, so nobody can look at it.")
 	case err != nil:
 		return c, err
 	case c.evidence.Type == typeEvidenceCut:
-		problem("A person cannot see all of the change: it is too large, or a file has content that is not text.")
+		problem("tada stored this change before it could say which files a person does not see. Start a new run.")
 	}
 	return c, nil
 }
@@ -119,6 +119,9 @@ func pullRequest(c Change) (title, body string) {
 	fmt.Fprintf(&b, "| Passed in staging | %s |\n", strings.Join(names[string(gates.Passed)], ", "))
 	if quarantined := names[string(gates.Quarantined)]; len(quarantined) > 0 {
 		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
+	}
+	if c.evidence.Type == typeEvidencePartly {
+		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
 	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()

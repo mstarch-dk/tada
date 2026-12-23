@@ -23,7 +23,7 @@ const run: MessageInitShape<typeof GetRunResponseSchema> = {
 };
 const change: MessageInitShape<typeof GetChangeResponseSchema> = {
   repository: "acme/a", product: "acme/product", title: "Items missing", tree, explanation: "Before: 2 pages. After: 3 pages.",
-  files: [{ path: "a.go", kind: "changed", addedLines: 1, removedLines: 1 }, { path: "logo.png", kind: "added", binary: true }],
+  files: [{ path: "a.go", kind: "changed", addedLines: 1, removedLines: 1 }, { path: "data.csv", kind: "changed", addedLines: 2 }],
   diff: "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-old\n+new\n",
   gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }],
   pullRequestTitle: "tada: Items missing", pullRequestBody: "An agent did this",
@@ -105,7 +105,7 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   await screen.findByText("Not checked");
   for (const text of [
     "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
-    "+new", "The difference does not show its content", "No reviewer has looked at it", "tada: Items missing", tree,
+    "+new", "No reviewer has looked at it", "tada: Items missing", tree,
   ]) {
     expect(container.textContent).toContain(text);
   }
@@ -132,6 +132,26 @@ test("an approval names exactly the tree on the page, and needs a second click",
   await waitFor(() => expect(approved).toHaveLength(1));
   expect(approved[0]).toMatchObject({ runId: id, tree });
   expect(rejected).toHaveLength(0);
+});
+
+test("files that the page does not show are named, and an approval confirms them", async () => {
+  const files = [
+    { path: "logo.png", kind: "added", binary: true, size: 2048n, type: "image/png", notShown: "not_text", unseen: true, program: true },
+    { path: "old.png", kind: "deleted", binary: true, oldSize: 9n, type: "image/png", notShown: "not_text" },
+    { path: "x.lock", kind: "changed", size: 3_000_000n, type: "text/plain", notShown: "too_long", unseen: true },
+  ];
+  const { container } = open(`/runs/${id}`, { change: { ...change, files } });
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  for (const text of ["image/png, 2,048 bytes", "Can run as a program", `tada file ${id} 1 <new file>`, `tada file ${id} 3 <new file>`, "did not show you 2 files"]) {
+    expect(container.textContent).toContain(text);
+  }
+  expect(container.textContent).not.toContain(`tada file ${id} 2`);
+  const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
+  expect(button.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(button);
+  await waitFor(() => expect(approved).toHaveLength(1));
+  expect(approved[0]).toMatchObject({ tree, unseen: 2 });
 });
 
 test("a rejection needs a reason and names the tree", async () => {
@@ -203,7 +223,7 @@ test("text of an agent is only text", async () => {
     },
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
-      files: [{ path: attack, kind: "added" }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
+      files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
     },
     evidence: { [attack]: attack, commands: [{ output: attack }, attack] },

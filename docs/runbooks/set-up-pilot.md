@@ -1,5 +1,7 @@
 # Order and set up the two servers of the pilot
 
+[Contents for administrators](../admin/README.md)
+
 For the owner of tada (Think, Architect, Develop, Assure): what to order, what it costs, which accounts and keys you need, and in which order to do it. The design is in [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) and [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md), and the code in [deploy/pilot/](../../deploy/pilot/README.md).
 
 Both servers run since 2026-12-21. Steps 1 to 3 cost nothing. Step 4 creates the servers, and from then on they cost money.
@@ -125,7 +127,7 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform docker exec tada-integrat
 | Grafana, user `admin`, password in `secrets.sops.yaml` | `http://10.78.0.1:3002` |
 | Temporal | `http://10.78.0.1:8233` |
 
-tada has no web page yet. Build the command line with `make build`, and log in with GitHub:
+The pages of tada are not on the pilot yet. Build the command line with `make build`, and log in with GitHub:
 
 ```bash
 TADA_API=http://10.78.0.1:8080 bin/tada login

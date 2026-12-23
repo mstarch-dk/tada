@@ -24,9 +24,11 @@ import (
 
 // What the steps of a run hand to each other, as typed artifacts (ADR-0041).
 
-// protectedFiles is the name of the result for a commit that staging refused,
-// because of a file that no agent may change.
-const protectedFiles = "protected_files"
+// The names of the results for a commit that was refused before the gates.
+const (
+	protectedFiles = "protected_files" // by staging: no agent may change the file
+	changeSize     = "change_size"     // over changelimits
+)
 
 func (a *Activities) artifacts() *artifact.Store {
 	return &artifact.Store{Pool: a.Pool, Objects: a.Objects}
@@ -132,7 +134,7 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 	in.Source = in.Attempt // as Commit gets it
 	commit, err := write(ctx, c, in, patch)
 	if errors.Is(err, gitclone.ErrRefused) {
-		return "", nil // Commit refuses it too, and tells a person
+		return "", nil // Commit refuses it too, and tells the agent or a person
 	}
 	if err != nil {
 		return "", err
@@ -200,18 +202,22 @@ func gateInputs(stages [][]string, all map[string]definition.Gate) definition.In
 	return inputs
 }
 
-// keepRefusal writes the results of a commit that staging refused, so that the
-// next try reads them like those of the gates.
-func (a *Activities) keepRefusal(ctx context.Context, in StepInput, step uuid.UUID, tree, refused string) error {
+// keepRefusal writes the results of a commit that was refused, so that the next
+// try reads them like those of the gates.
+func (a *Activities) keepRefusal(ctx context.Context, in StepInput, step uuid.UUID, tree, check, refused string) error {
 	if !in.Plan.Typed {
 		return nil
 	}
-	_, ended, err := a.begin(ctx, step, definition.Inputs{definition.Diff: definition.Required}, false)
+	inputs, untrusted := definition.Inputs{definition.Diff: definition.Required}, false
+	if check == changeSize { // then keepDiff wrote none, and the names of the files are from the agent
+		inputs, untrusted = definition.Inputs{}, true
+	}
+	_, ended, err := a.begin(ctx, step, inputs, untrusted)
 	if err != nil || ended {
 		return err
 	}
 	_, err = a.artifacts().Write(ctx, step, artifact.GateResults{Tree: tree, Results: []artifact.GateResult{{
-		Gate: protectedFiles, Outcome: string(gates.Failed), Summary: refused, NotChecked: []string{}, Feedback: refused,
+		Gate: check, Outcome: string(gates.Failed), Summary: refused, NotChecked: []string{}, Feedback: refused,
 	}}})
 	return err
 }

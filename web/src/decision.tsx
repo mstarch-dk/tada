@@ -15,8 +15,10 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const [reason, setReason] = useState("");
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   const { tree, decision, promotion } = change;
+  const unseen = change.files.filter((file) => file.unseen);
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
   const canApprove = mayDecide && !decision && change.problems.length === 0;
@@ -27,7 +29,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
     setBusy(true);
     setError(undefined);
     try {
-      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason });
+      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length });
       else await api.changes.rejectChange({ runId: run, tree, reason });
       setAsking(undefined);
       setReason("");
@@ -67,7 +69,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
       {!asking && (
         <div className="actions">
           {canApprove && (
-            <button className="primary" onClick={() => setAsking("approve")}>
+            <button className="primary" onClick={() => (setConfirmed(false), setAsking("approve"))}>
               Approve this tree
             </button>
           )}
@@ -94,12 +96,29 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
               {promotion && " tada closes its pull request."}
             </p>
           )}
+          {asking === "approve" && unseen.length > 0 && (
+            <>
+              <p className="warning">This page did not show you {unseen.length === 1 ? "one file" : `${unseen.length} files`} of this change:</p>
+              <ul>
+                {unseen.map((file) => (
+                  <li key={file.path}>
+                    <code>
+                      <Text>{file.path}</Text>
+                    </code>
+                  </li>
+                ))}
+              </ul>
+              <label>
+                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> I take {unseen.length === 1 ? "this file as it is" : "these files as they are"}
+              </label>
+            </>
+          )}
           <label>
             {asking === "approve" ? "Reason (can be empty)" : "Reason (a person must be able to go on from it)"}
             <textarea value={reason} maxLength={1900} rows={3} required={asking === "reject"} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
-            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || (asking === "reject" && reason.trim() === "")}>
+            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || (asking === "reject" ? reason.trim() === "" : unseen.length > 0 && !confirmed)}>
               {asking === "approve" ? `Approve ${tree.slice(0, 12)}` : `Reject ${tree.slice(0, 12)}`}
             </button>
             <button type="button" disabled={busy} onClick={() => setAsking(undefined)}>
