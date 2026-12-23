@@ -1,0 +1,126 @@
+# Commands of tada
+
+All commands of the client of tada (Think, Architect, Develop, Assure), by what you want to do. `tada` alone lists them, and `-h` after a command shows its flags where it has some.
+
+- **Role** is the lowest that may use the command; the higher ones may too. *none* works without a login, *any* with any role.
+- **An assistant** has the rights of its person, but never those to release, start, steer, stop, decide or read transcripts ([more](../assistants.md)).
+- A command without the needed role is refused, and says which one it needs.
+- Every line that the client writes shows control characters as `<U+001B>`, so that a text of an agent cannot control your terminal.
+
+| Setting | |
+| --- | --- |
+| `TADA_API` | The address of the server |
+| `TADA_REPOSITORY`, or `--repo <owner/name>` | The repository for commands about the backlog. In a checkout, the remote `origin` counts without it |
+
+## Log in
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada login` | Logs in with GitHub. `--assistant` stores the token of an assistant instead. `--dev <role>` works only with a development server | none |
+| `tada logout` | Ends the session | any |
+| `tada whoami` | Shows who you are, and your roles | any |
+| `tada version` | Shows the version of the client | none |
+
+## Items
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada item list` | Open items in their order. `--ready` is what can begin, `--blocked` what waits and for what | viewer |
+| `tada item search <text>` | Finds items by any of their texts, also finished and declined ones | viewer |
+| `tada item flow` | Open items in the steps that their dependencies allow | viewer |
+| `tada item view <number>` | Everything about an item | viewer |
+| `tada item history <number>` | Who changed what, and when | viewer |
+| `tada item create <title>` | Adds an item | operator |
+| `tada item edit <number>...` | Changes one item, or the same in several | operator |
+| `tada item take <number>` | You work on it, so that nobody else begins it | operator |
+| `tada item ask <number> <question>` | Asks something about an item | operator |
+| `tada item answer <number> <question number> <answer>` | Answers such a question | operator |
+| `tada item comment <number> <text>` | Adds a remark | operator |
+| `tada item archive <number> <reason>` | Declines an item. It stays readable | operator |
+| `tada item restore <number>...` | Makes a declined or finished item ready again | operator |
+| `tada item promote <number>...` | Makes a draft ready | operator |
+| `tada item demote <number>...` | Makes an item a draft | operator |
+| `tada item delete --yes <number>` | Removes an item and its history for good | admin |
+| `tada item settings` | Shows the prefix of new numbers and the default definition of done. Changing them needs admin | viewer |
+| `tada item <owner/name> <file>` | Stores a bug from a file. Its first line is the title | operator |
+
+Commands that read have `--json` for programs.
+
+## Milestones, requests and files
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada milestone list` | Milestones, and how far they are | viewer |
+| `tada milestone create <title>` | Adds one | operator |
+| `tada milestone edit <key>` | Changes or archives one | operator |
+| `tada request list` | Questions that a person answers with yes or no | viewer |
+| `tada request raise <question>` | Asks one, and lets items wait for it. The answer is given on the pages | operator |
+| `tada backlog export <new directory>` | Writes everything as files that Backlog.md reads | operator |
+| `tada backlog import <directory>` | [Brings in a project of Backlog.md](../../internal/backlogimport/README.md). `--trial` only says what would be lost, and needs no server | admin |
+
+## Let agents work
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada start --model <model> <id>` | Starts a run on an item, and follows it | operator |
+| `tada run --model <model> <owner/name> <file>` | Stores a bug from a file and starts it | operator |
+| `tada plan --model <model> <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
+| `tada rework --model <model> <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |
+
+## Follow, steer and stop
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada status` | Which runs work or wait, and what is paused | viewer |
+| `tada follow <run id>` | Follows a run until it ends. Ctrl-C ends only the following | viewer |
+| `tada show <run id>` | Why it ended, what it cost, and where its results are | viewer |
+| `tada transcript <run id>` | What the agents said and did. tada records that you read it | operator, or higher if the repository requires it |
+| `tada message <run id> <text>` | Tells the agent something. Counts as steering | operator |
+| `tada interrupt <run id> [reason]` | Stops the agent, and keeps what it changed | operator |
+| `tada stop run <run id> <reason>` | Ends a run at once | operator |
+| `tada stop repository <owner/name> <reason>` | Ends the runs of a repository, and pauses it | operator |
+| `tada stop all <reason>` | Ends every run, and pauses everything | operator |
+| `tada resume repository <owner/name> <reason>` | Ends the pause of a repository | admin |
+| `tada resume all <reason>` | Ends the pause of everything | admin |
+
+## Decide
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada review <run id>` | Shows a change, and everything that you need to decide about it | viewer |
+| `tada approve <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree | approver |
+| `tada reject <run id> <tree> <reason>` | Takes the change out of staging, or an approval back | approver |
+| `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days | viewer |
+
+## Assistants
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada assistant token <name>` | Makes a token for an assistant, and shows it once | viewer |
+| `tada assistant list` | Your assistants whose token has not ended | viewer |
+| `tada assistant end <name>` | Ends a token at once | viewer |
+| `tada mcp` | Serves the backlog to an assistant, with the token of that assistant | that of its person |
+| `tada agent-instructions` | Tells an assistant how to work with the backlog | none |
+
+## Administration
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada people` | Everybody who tried to log in, with their id | admin |
+| `tada role grant <person id> <role>` | Gives a role | admin |
+| `tada role revoke <person id> <role>` | Takes a role away, from the next request on | admin |
+| `tada tools` | Tools of the MCP servers, and which of them runs can use | viewer |
+| `tada tools show <server>/<tool>` | Everything that an agent sees of a tool | viewer |
+| `tada tools approve <server>/<tool> <sha256>` | Lets agents use a tool exactly as it was shown | admin |
+| `tada tools block <server>/<tool> <reason>` | Takes the approval of a tool away | admin |
+| `tada definitions sign --key <file> <directory>` | [Releases a version of the definitions](../runbooks/platform-config.md) | the owner, with their key |
+
+## For developers of tada
+
+These work on a development machine, with a database and no server. [evals/](../../evals/README.md) explains them.
+
+| Command | What it does |
+| --- | --- |
+| `tada eval run <directory>` | Measures how many wrong and right patches a reviewer stops |
+| `tada eval check <directory>` | Proves the verdicts of a suite |
+| `tada eval snapshots <directory>` | Lists the environments that a suite needs |
