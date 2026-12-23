@@ -273,7 +273,7 @@
   <!-- Never -->
   <rect class="plain" x="30" y="1010" width="1640" height="44" rx="12"/>
   <use href="#stop" x="46" y="1021" width="22" height="22"/>
-  <text x="78" y="1037" style="font-size:14px"><tspan class="strong">Refused to every assistant and agent:</tspan> release work, approve a plan or a change, answer a question of tada. An assistant can edit items. An agent can only propose new ones.</text>
+  <text x="78" y="1037" style="font-size:14px"><tspan class="strong">Refused to every assistant and agent:</tspan> release work, approve a plan or a change, answer a question of tada. An assistant can edit items. An agent can only write drafts, which start nothing.</text>
   <rect class="person" x="30" y="1076" width="24" height="18" rx="4"/>
   <text x="61" y="1090">a person decides or acts</text>
   <rect class="service" x="261" y="1076" width="24" height="18" rx="4"/>
