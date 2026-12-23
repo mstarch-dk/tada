@@ -1,15 +1,15 @@
 ---
 id: TASK-29.10
 title: 'Backlog: planner that turns a specification into drafts'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:43Z'
-updated_date: '2026-12-23T13:59:42Z'
+updated_date: '2026-12-23T14:44:24Z'
 field_updated_at:
-  status: '2026-12-23T13:56:09.335Z'
+  status: '2026-12-23T14:44:24.999Z'
   assignee: '2026-12-23T13:56:09.335Z'
-  content: '2026-12-23T13:59:42.237Z'
+  content: '2026-12-23T14:44:24.999Z'
 labels:
   - backlog
   - intake
@@ -30,6 +30,10 @@ workflow_history:
   - at: '2026-12-23T13:56:09Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-23T14:44:24Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -40,11 +44,11 @@ A larger solution has to be cut into items before tada can build it, and the pla
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 From a specification, the planner drafts an epic with items, criteria and dependencies, each within the size limit of ADR-0006
-- [ ] #2 Each part of the specification leads to an item or is listed as not covered
-- [ ] #3 Refused types of ADR-0006 are drafted as work for a person, at the right place in the order
-- [ ] #4 Nothing is released by the planner
-- [ ] #5 It runs with the fake model on compose
+- [x] #1 From a specification, the planner drafts an epic with items, criteria and dependencies, each within the size limit of ADR-0006
+- [x] #2 Each part of the specification leads to an item or is listed as not covered
+- [x] #3 Refused types of ADR-0006 are drafted as work for a person, at the right place in the order
+- [x] #4 Nothing is released by the planner
+- [x] #5 It runs with the fake model on compose
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -71,4 +75,15 @@ Decided:
 - At most 20 items in a plan and 150 parts in a specification. Starting values. The five follow-ups of other runs stay as they are: only a run of the pipeline planner may call backlog/plan, and its agent has no backlog/propose.
 - After the run the specification is needs_person: a person checks the drafts.
 - Not done: following a changed specification (story 4, last point), a button on the pages. Runs are started with the command line today.
+
+An agent that finishes had to leave a change or a file. Migration 00033 also allows a tool, so that a planner without a change does not count as failed. Found on compose.
+make check passed on 6ce7526, with dev-e2e and kind-e2e. Evidence: TestParts, TestPlanCheck and TestPlanIsStored (criteria 1 to 4), TestMaliciousSpecification in a sandbox (4), TestPlan with OpenHands and the fake model on compose (5).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada plan turns a specification, an item or a file, into an epic with drafts. tada numbers the parts of the text, and the new tool backlog/plan stores the whole plan or nothing: every part needs an item or a reason why not, every item criteria and at most 400 estimated lines, and refused types of ADR-0006 are for a person. Nothing is released, also with a hostile specification.
+Risks: only tried with a scripted model; lines and type of work are the agent's own word. An administrator has to approve backlog/plan in each environment.
+Not built: a button on the pages, and following a changed specification.
+<!-- SECTION:FINAL_SUMMARY:END -->
