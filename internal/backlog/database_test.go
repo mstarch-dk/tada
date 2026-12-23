@@ -695,7 +695,7 @@ func TestRequests(t *testing.T) {
 	require.Equal(t, []string{"MR-1", "MR-2", "MR-3"}, r.Waiting)
 	require.True(t, r.Widens, "an assistant cannot say that an operator is enough")
 	require.Equal(t, "claude, the assistant of "+w.operator.caller.Login, r.AskedBy)
-	require.EqualValues(t, 2, w.get(one).OpenRequests)
+	require.Len(t, w.get(one).WaitsFor, 2)
 	require.Len(t, w.get(one).Requests, 2)
 
 	// Only a person answers, and an admin if it widens a right.

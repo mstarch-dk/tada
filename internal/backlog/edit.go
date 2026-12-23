@@ -299,6 +299,56 @@ func (b Backlog) Edit(ctx context.Context, a Actor, id uuid.UUID, version int32,
 	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error { return b.edit(ctx, q, a, item, c) })
 }
 
+// Version is an item as the caller has read it.
+type Version struct {
+	Number  string
+	Version int32
+}
+
+// mostAtOnce is how many items one change may have.
+const mostAtOnce = 100
+
+// EditAll makes the same change in several items, or in none if one refuses it.
+// It returns their ids in the same order.
+func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, items []Version, c Change) (ids []uuid.UUID, err error) {
+	if err := a.may(auth.ChangeBacklog); err != nil {
+		return nil, err
+	}
+	switch {
+	case len(items) == 0:
+		return nil, refuse(ErrInvalid, "which item?")
+	case len(items) > mostAtOnce:
+		return nil, refuse(ErrInvalid, "at most %d items at once", mostAtOnce)
+	}
+	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
+		for _, one := range items {
+			id, err := byNumber(ctx, q, pgUUID(repository), one.Number)
+			if err != nil {
+				return err
+			}
+			if slices.Contains(ids, uuid.UUID(id.Bytes)) {
+				return refuse(ErrInvalid, "%s is there twice", one.Number)
+			}
+			item, err := lockVersion(ctx, q, id, one.Version)
+			if err == nil {
+				err = b.edit(ctx, q, a, item, c)
+			}
+			if err = explain(err); len(items) > 1 && errors.As(err, new(refusal)) {
+				return refuse(errors.Unwrap(err), "%s: %s. Nothing was changed", item.Number, err)
+			}
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id.Bytes)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
 func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, c Change) error {
 	before := item
 	if err := fields(&item, c); err != nil {

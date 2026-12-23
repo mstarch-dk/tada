@@ -231,6 +231,37 @@ func (q *Queries) FindPeopleByLogin(ctx context.Context, login string) ([]pgtype
 	return items, nil
 }
 
+const findRepositories = `-- name: FindRepositories :many
+SELECT id, staging_name, product_name FROM repositories WHERE lower(staging_name) = lower($1::text) OR lower(product_name) = lower($1::text)
+`
+
+type FindRepositoriesRow struct {
+	ID          pgtype.UUID
+	StagingName string
+	ProductName string
+}
+
+// By the name on staging or on GitHub, which writes names in any case.
+func (q *Queries) FindRepositories(ctx context.Context, name string) ([]FindRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, findRepositories, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FindRepositoriesRow
+	for rows.Next() {
+		var i FindRepositoriesRow
+		if err := rows.Scan(&i.ID, &i.StagingName, &i.ProductName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findRequest = `-- name: FindRequest :one
 SELECT id, repository_id, number, question, reason, item_id, widens, asked_by, asked_at, answer, answered_by, answered_at, answer_reason, version FROM requests WHERE repository_id = $1 AND number = $2
 `
@@ -743,7 +774,11 @@ SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.p
        (SELECT count(*) FROM item_criteria c WHERE c.item_id = w.id AND c.list = 'acceptance')::integer AS criteria,
        (SELECT count(*) FROM item_criteria c WHERE c.item_id = w.id AND c.list = 'acceptance' AND c.met)::integer AS criteria_met,
        (SELECT count(*) FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL)::integer AS open_questions,
-       r.open_blockers, r.open_requests, r.children, r.blocked::boolean AS blocked, r.ready::boolean AS ready, r.startable::boolean AS startable
+       ARRAY(SELECT b.number FROM item_relations l JOIN work_items b ON b.id = l.other_id
+             WHERE l.item_id = w.id AND l.kind = 'blocked_by' AND b.state <> 'done' ORDER BY b.created_at, b.id)::text[] AS blockers,
+       ARRAY(SELECT q.number FROM item_waits i JOIN requests q ON q.id = i.request_id
+             WHERE i.item_id = w.id AND q.answer IS DISTINCT FROM 'yes' ORDER BY 1)::integer[] AS waits_for,
+       r.children, r.blocked::boolean AS blocked, r.ready::boolean AS ready, r.startable::boolean AS startable
 FROM work_items w
 JOIN item_readiness r ON r.item_id = w.id
 LEFT JOIN milestones m ON m.id = w.milestone_id
@@ -821,8 +856,8 @@ type ListItemsRow struct {
 	Criteria      int32
 	CriteriaMet   int32
 	OpenQuestions int32
-	OpenBlockers  int32
-	OpenRequests  int32
+	Blockers      []string
+	WaitsFor      []int32
 	Children      int32
 	Blocked       bool
 	Ready         bool
@@ -885,8 +920,8 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 			&i.Criteria,
 			&i.CriteriaMet,
 			&i.OpenQuestions,
-			&i.OpenBlockers,
-			&i.OpenRequests,
+			&i.Blockers,
+			&i.WaitsFor,
 			&i.Children,
 			&i.Blocked,
 			&i.Ready,

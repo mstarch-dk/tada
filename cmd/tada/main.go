@@ -22,11 +22,14 @@ type command struct {
 	name  string // can be two words
 	usage string // what follows the name
 	help  string
-	args  int // the least number of arguments
+	args  int // the least number of arguments; ownHelp: it counts them itself
 	run   func(ctx context.Context, args []string) error
 }
 
-var commands = []command{
+// ownHelp marks a command that also shows its flags after --help.
+const ownHelp = -1
+
+var commands = append([]command{
 	{"login", "[--dev viewer|operator|approver|admin]", "log in with GitHub; --dev only works with a development server", 0, login},
 	{"logout", "", "end the session", 0, logout},
 	{"whoami", "", "show who you are and your roles", 0, whoami},
@@ -63,7 +66,7 @@ var commands = []command{
 		printLine("tada", version)
 		return nil
 	}},
-}
+}, backlogCommands...)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -76,12 +79,13 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
-	for _, c := range commands {
-		for words := 1; words <= min(2, len(args)); words++ {
+	// The longer name first: item list is not a repository for item.
+	for words := min(2, len(args)); words > 0; words-- {
+		for _, c := range commands {
 			if c.name != strings.Join(args[:words], " ") {
 				continue
 			}
-			if rest := args[words:]; len(rest) >= c.args && !slices.Contains(rest, "--help") {
+			if rest := args[words:]; c.args == ownHelp || len(rest) >= c.args && !slices.Contains(rest, "--help") {
 				return c.run(ctx, rest)
 			}
 			return fmt.Errorf("usage: tada %s %s", c.name, c.usage)

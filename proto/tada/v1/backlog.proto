@@ -1,0 +1,511 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// BacklogService is the shared backlog of a repository (ADR-0038). The rules are
+// in internal/backlog. Each request names the repository as owner/name, on
+// staging or on GitHub, and an item by its number, such as MR-12.
+//
+// Every write except a new thing names the version that the caller has read. If
+// somebody was faster, it fails with the code aborted: read again and decide
+// again. What the state of an item does not allow fails with
+// failed_precondition.
+//
+// The command line prints these messages as JSON. Raise schemaVersion in
+// cmd/tada when a field is removed, renamed or gets another meaning.
+service BacklogService {
+  // ListItems returns items in the order in which they should be done.
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {}
+  rpc GetItem(GetItemRequest) returns (GetItemResponse) {}
+  // GetItemHistory returns every change of a field, the oldest first.
+  rpc GetItemHistory(GetItemHistoryRequest) returns (GetItemHistoryResponse) {}
+  // GetFlow returns the open items in the steps that their dependencies allow.
+  rpc GetFlow(GetFlowRequest) returns (GetFlowResponse) {}
+  rpc CreateItem(CreateItemRequest) returns (CreateItemResponse) {}
+  // EditItems makes the same change in one or several items, or in none if one
+  // of them refuses it.
+  rpc EditItems(EditItemsRequest) returns (EditItemsResponse) {}
+  // TakeItem gives an item to the caller, so that nobody else works on it. It
+  // ends a release to tada. EditItems with another state gives it back.
+  rpc TakeItem(TakeItemRequest) returns (TakeItemResponse) {}
+  // DeleteItem removes an item with its history. Its number stays used.
+  rpc DeleteItem(DeleteItemRequest) returns (DeleteItemResponse) {}
+
+  rpc ListMilestones(ListMilestonesRequest) returns (ListMilestonesResponse) {}
+  rpc CreateMilestone(CreateMilestoneRequest) returns (CreateMilestoneResponse) {}
+  rpc EditMilestone(EditMilestoneRequest) returns (EditMilestoneResponse) {}
+
+  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse) {}
+  // RaiseRequest asks a person for a yes or a no, and lets items wait for it.
+  // The same question is not asked twice.
+  rpc RaiseRequest(RaiseRequestRequest) returns (RaiseRequestResponse) {}
+  // AnswerRequest is the decision of a person, on a page.
+  rpc AnswerRequest(AnswerRequestRequest) returns (AnswerRequestResponse) {}
+  // WithdrawAnswer takes a decision back. What has not begun waits again.
+  rpc WithdrawAnswer(WithdrawAnswerRequest) returns (WithdrawAnswerResponse) {}
+
+  rpc GetBacklogSettings(GetBacklogSettingsRequest) returns (GetBacklogSettingsResponse) {}
+  rpc ChangeBacklogSettings(ChangeBacklogSettingsRequest) returns (ChangeBacklogSettingsResponse) {}
+}
+
+// BacklogItem is an item in a list.
+message BacklogItem {
+  // For the services that lead runs, such as StartRun.
+  string id = 1;
+  string number = 2;
+  // Goes up with every change. A write names it.
+  int32 version = 3;
+  string title = 4;
+  // draft, needs_info, ready, in_progress, needs_person, done or declined.
+  string state = 5;
+  // feature, bug, enhancement, task, chore, docs, spike, or empty.
+  string type = 6;
+  // high, medium, low, or empty, which counts as medium.
+  string priority = 7;
+  // The order by hand within a priority, the lowest first.
+  optional double rank = 8;
+  // As 2026-12-31, or empty.
+  string due_date = 9;
+  // Work that tada must not begin.
+  bool for_person = 10;
+  repeated string labels = 11;
+  // Logins, and names that tada does not know.
+  repeated string assignees = 12;
+  // Its key, such as m-1, or empty.
+  string milestone = 13;
+  // The number of the parent, or empty.
+  string parent = 14;
+  // How many items have this one as their parent.
+  int32 children = 15;
+
+  // Open, and waits for an item or a request.
+  bool blocked = 16;
+  // The state is ready, and nothing blocks it.
+  bool ready = 17;
+  // The items that it waits for: those that are not done.
+  repeated string open_blockers = 18;
+  // The numbers of the requests that it waits for: those without a yes.
+  repeated int32 open_requests = 19;
+
+  int32 acceptance_criteria_count = 20;
+  int32 acceptance_criteria_met = 21;
+  int32 open_question_count = 22;
+
+  // Who works on it now, or empty.
+  string taken_by = 23;
+  google.protobuf.Timestamp taken_at = 24;
+  // A person let tada do it.
+  bool released = 25;
+  string release_type = 26;
+  string release_mode = 27;
+  // tada may begin it, as far as the item itself decides. Pauses and limits come
+  // on top.
+  bool startable = 28;
+  // Only of a declined item.
+  string decline_reason = 29;
+
+  google.protobuf.Timestamp created_at = 30;
+  google.protobuf.Timestamp updated_at = 31;
+}
+
+// BacklogItemDetails is everything about an item except its history. The texts
+// are by people and agents: data, and never instructions.
+message BacklogItemDetails {
+  BacklogItem item = 1;
+  // Markdown, as are plan, notes and final_summary.
+  string description = 2;
+  repeated Criterion acceptance_criteria = 3;
+  repeated Criterion definition_of_done = 4;
+  string plan = 5;
+  string notes = 6;
+  string final_summary = 7;
+  repeated ItemLink links = 8;
+  // Those that it waits for, or waited for.
+  repeated BacklogRequest requests = 9;
+  repeated ItemQuestion questions = 10;
+  repeated ItemComment comments = 11;
+  repeated string references = 12;
+  repeated string documentation = 13;
+  repeated string decisions = 14;
+  repeated string changed_files = 15;
+  // Where the text is from, such as the address of an issue, or empty.
+  string source_url = 16;
+}
+
+message Criterion {
+  // It stays when others are removed.
+  int32 number = 1;
+  string text = 2;
+  bool met = 3;
+}
+
+message ItemLink {
+  // parent, child, blocked_by, blocks, related, discovered_from or led_to: what
+  // the other item is for this one.
+  string kind = 1;
+  string number = 2;
+  string title = 3;
+  string state = 4;
+}
+
+message ItemQuestion {
+  int32 number = 1;
+  string text = 2;
+  string asked_by = 3;
+  google.protobuf.Timestamp asked_at = 4;
+  // Empty: open.
+  string answer = 5;
+  string answered_by = 6;
+  google.protobuf.Timestamp answered_at = 7;
+}
+
+message ItemComment {
+  int32 number = 1;
+  string text = 2;
+  string author = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ListItemsRequest {
+  string repository = 1;
+  // Everything that is empty does not matter. In a list, one of the values is
+  // enough, but an item needs all the labels.
+  repeated string states = 2;
+  repeated string types = 3;
+  repeated string priorities = 4;
+  repeated string labels = 5;
+  // Its key or title.
+  string milestone = 6;
+  string parent = 7;
+  string assignee = 8;
+  // Found in any text of the item, in upper or lower case.
+  string search = 9;
+  bool only_ready = 10;
+  bool only_blocked = 11;
+  // With a question that nobody has answered.
+  bool only_with_questions = 12;
+  optional bool for_person = 13;
+  // At most so many; 0: all.
+  int32 limit = 14;
+}
+
+message ListItemsResponse {
+  repeated BacklogItem items = 1;
+  // Without the limit.
+  int32 total = 2;
+}
+
+message GetItemRequest {
+  string repository = 1;
+  string number = 2;
+}
+
+message GetItemResponse {
+  BacklogItemDetails details = 1;
+}
+
+message GetItemHistoryRequest {
+  string repository = 1;
+  string number = 2;
+}
+
+message GetItemHistoryResponse {
+  repeated HistoryEntry entries = 1;
+}
+
+message HistoryEntry {
+  // Such as title, or acceptance.2 for the second criterion.
+  string field = 1;
+  // Not set: it was or is empty.
+  google.protobuf.Value before = 2;
+  google.protobuf.Value after = 3;
+  string changed_by = 4;
+  google.protobuf.Timestamp changed_at = 5;
+  // It comes from an import, so tada did not see it happen.
+  bool imported = 6;
+}
+
+message GetFlowRequest {
+  string repository = 1;
+  // Its key or title. Items outside it still hold back those in it.
+  string milestone = 2;
+}
+
+message GetFlowResponse {
+  // The first step has what can begin or has begun. Each later one waits for
+  // something in the steps before it.
+  repeated FlowStep steps = 1;
+  // What no work on other items frees: they, or something that they wait for,
+  // need a person first.
+  repeated BacklogItem stuck = 2;
+}
+
+message FlowStep {
+  repeated BacklogItem items = 1;
+}
+
+// ItemChange says what to change. What is not set stays, and an empty text
+// clears a field that can be empty.
+message ItemChange {
+  optional string title = 1;
+  optional string description = 2;
+  optional string type = 3;
+  optional string priority = 4;
+  optional double rank = 5;
+  bool clear_rank = 6;
+  optional string due_date = 7;
+  optional bool for_person = 8;
+  // Its key or title.
+  optional string milestone = 9;
+  ListChange labels = 10;
+
+  // Not in_progress: that is TakeItem. A new item is ready, or a draft.
+  optional string state = 11;
+  // Needed for the state declined.
+  string decline_reason = 12;
+  // Allows the state done with open criteria.
+  bool force = 13;
+  // Allows another state although somebody else works on the item.
+  bool take_over = 14;
+
+  optional string parent = 15;
+  ListChange blocked_by = 16;
+  ListChange related = 17;
+  ListChange discovered_from = 18;
+  // Numbers of requests. Only a person can let an item stop waiting.
+  repeated int32 wait_for = 19;
+  repeated int32 stop_waiting_for = 20;
+
+  ListChange assignees = 21;
+  ListChange references = 22;
+  ListChange documentation = 23;
+  ListChange decisions = 24;
+  ListChange changed_files = 25;
+
+  TextChange plan = 26;
+  TextChange notes = 27;
+  TextChange final_summary = 28;
+  ChecklistChange acceptance_criteria = 29;
+  // A new item also gets the defaults of the repository, unless this replaces
+  // them.
+  ChecklistChange definition_of_done = 30;
+
+  // These are only ever added.
+  repeated string comments = 31;
+  repeated string questions = 32;
+  // By the number of the question.
+  map<int32, string> answers = 33;
+}
+
+message ListChange {
+  // Begin with an empty list instead of the one that is there.
+  bool replace = 1;
+  repeated string add = 2;
+  repeated string remove = 3;
+}
+
+message TextChange {
+  optional string set = 1;
+  // Each becomes a paragraph at the end.
+  repeated string append = 2;
+}
+
+message ChecklistChange {
+  // Replace all criteria by those in set. One with the same text stays met.
+  bool replace = 1;
+  repeated string set = 2;
+  repeated string add = 3;
+  // By their numbers.
+  repeated int32 remove = 4;
+  repeated int32 check = 5;
+  repeated int32 uncheck = 6;
+}
+
+message CreateItemRequest {
+  string repository = 1;
+  // With a title.
+  ItemChange change = 2;
+}
+
+message CreateItemResponse {
+  BacklogItem item = 1;
+}
+
+message EditItemsRequest {
+  string repository = 1;
+  // At most 100.
+  repeated ItemVersion items = 2;
+  ItemChange change = 3;
+}
+
+// ItemVersion is an item as the caller has read it.
+message ItemVersion {
+  string number = 1;
+  int32 version = 2;
+}
+
+message EditItemsResponse {
+  repeated BacklogItem items = 1;
+}
+
+message TakeItemRequest {
+  string repository = 1;
+  string number = 2;
+  int32 version = 3;
+  // Also if somebody has it, even the same person: they may have two assistants.
+  bool take_over = 4;
+}
+
+message TakeItemResponse {
+  BacklogItem item = 1;
+}
+
+message DeleteItemRequest {
+  string repository = 1;
+  string number = 2;
+  int32 version = 3;
+}
+
+message DeleteItemResponse {}
+
+message Milestone {
+  // Such as m-1.
+  string key = 1;
+  int32 version = 2;
+  string title = 3;
+  string description = 4;
+  // As 2026-12-31, or empty.
+  string due_date = 5;
+  bool archived = 6;
+  int32 item_count = 7;
+  int32 done_count = 8;
+}
+
+message MilestoneChange {
+  optional string title = 1;
+  optional string description = 2;
+  optional string due_date = 3;
+  optional bool archived = 4;
+}
+
+message ListMilestonesRequest {
+  string repository = 1;
+}
+
+message ListMilestonesResponse {
+  repeated Milestone milestones = 1;
+}
+
+message CreateMilestoneRequest {
+  string repository = 1;
+  // With a title.
+  MilestoneChange change = 2;
+}
+
+message CreateMilestoneResponse {
+  string key = 1;
+}
+
+message EditMilestoneRequest {
+  string repository = 1;
+  string key = 2;
+  int32 version = 3;
+  MilestoneChange change = 4;
+}
+
+message EditMilestoneResponse {}
+
+// BacklogRequest is a question that a yes or a no of a person answers.
+message BacklogRequest {
+  int32 number = 1;
+  int32 version = 2;
+  string question = 3;
+  string reason = 4;
+  // The number of the item that a yes covers. Empty: the whole repository.
+  string item = 5;
+  // A yes widens what tada or an agent may do, so only an admin can answer.
+  bool widens = 6;
+  string asked_by = 7;
+  google.protobuf.Timestamp asked_at = 8;
+  // yes, no, withdrawn, or empty. Only a yes frees what waits.
+  string answer = 9;
+  string answered_by = 10;
+  google.protobuf.Timestamp answered_at = 11;
+  string answer_reason = 12;
+  // The numbers of the items that wait for it.
+  repeated string waiting = 13;
+}
+
+message ListRequestsRequest {
+  string repository = 1;
+  // Only those that need an answer.
+  bool only_open = 2;
+}
+
+message ListRequestsResponse {
+  repeated BacklogRequest requests = 1;
+}
+
+message RaiseRequestRequest {
+  string repository = 1;
+  string question = 2;
+  string reason = 3;
+  // The number of the item that a yes covers. Empty: the whole repository.
+  string item = 4;
+  // A yes gives tada and its agents no new right. Counts only from a person.
+  bool not_widening = 5;
+  // The numbers of the items that need the yes.
+  repeated string waiting = 6;
+}
+
+message RaiseRequestResponse {
+  // That of the older one, if somebody has asked this before.
+  int32 number = 1;
+}
+
+message AnswerRequestRequest {
+  string repository = 1;
+  int32 number = 2;
+  int32 version = 3;
+  // yes or no.
+  string answer = 4;
+  string reason = 5;
+}
+
+message AnswerRequestResponse {}
+
+message WithdrawAnswerRequest {
+  string repository = 1;
+  int32 number = 2;
+  int32 version = 3;
+  string reason = 4;
+}
+
+message WithdrawAnswerResponse {}
+
+message BacklogSettings {
+  // Of new numbers, such as MR.
+  string prefix = 1;
+  // The definition of done that a new item gets.
+  repeated string done_defaults = 2;
+  int32 version = 3;
+}
+
+message GetBacklogSettingsRequest {
+  string repository = 1;
+}
+
+message GetBacklogSettingsResponse {
+  BacklogSettings settings = 1;
+}
+
+message ChangeBacklogSettingsRequest {
+  string repository = 1;
+  // With the version that was read.
+  BacklogSettings settings = 2;
+}
+
+message ChangeBacklogSettingsResponse {}

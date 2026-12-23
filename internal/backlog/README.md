@@ -14,15 +14,30 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 | Function | For |
 | --- | --- |
-| `Create`, `Edit` | All fields, lists, relations, criteria, comments, questions and answers, in one [`Change`](edit.go) |
+| `Create`, `Edit`, `EditAll` | All fields, lists, relations, criteria, comments, questions and answers, in one [`Change`](edit.go) |
 | `Take`, and `Edit` with a state | Work on an item, give it back, complete, decline or restore it |
 | `Release`, `EndRelease` | Let tada do an item |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
-| `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
+| `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `CreateMilestone`, `EditMilestone`, `Milestones`, `Settings`, `ChangeSettings`, `Delete` | The rest |
 
 - **An actor comes from what the caller has proven,** such as a session or the token of a run, and never from the content of a request.
 - **Every write except a new thing names the version that was read.** An older one gives `ErrChanged`: read again and decide again. The other reasons are `ErrNotFound`, `ErrInvalid`, `ErrForbidden` and `ErrRefused`; the message is for the person or the assistant.
+
+## API and command line
+
+[`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone` and `tada request` use it. It only translates; no rule is there.
+
+- **The actor comes from one place,** the field `who`, which is the person of the session for now. 29.4 [MCP for assistants] adds the assistant of a token there.
+- **An item is named by its repository and number.** The repository can have its name on staging or on GitHub.
+- **Codes:** `aborted` for `ErrChanged`, `failed_precondition` for `ErrRefused`, `invalid_argument`, `not_found` and `permission_denied` for the others.
+- **`EditItems` changes several items or none.** At most 100.
+- **A filter with a value that does not exist is refused.** An empty list would look like an answer.
+- **Not here yet:** the release (29.6 [Release and start by itself]). `AnswerRequest` and `WithdrawAnswer` exist for the pages; the command line has no command for them, because people answer on the pages.
+
+The JSON of the command line has the fields of these messages, after `schemaVersion` and `kind`. A removed, renamed or reinterpreted field raises `schemaVersion` in [item_output.go](../../cmd/tada/item_output.go); a new one does not. Every field is there, also an empty one, except `rank`. Characters that a person would not see are escaped, so the text arrives unchanged and cannot control the terminal.
+
+[agent-instructions.md](../../cmd/tada/agent-instructions.md) is what `tada agent-instructions` prints. A test runs every command in it.
 
 ## What the database enforces
 
@@ -53,4 +68,4 @@ ADR-0038 left these open:
 - **Reading by agents** is refused for now: 29.7 [Agents read the backlog] decides what they see. A run can propose five drafts and raise requests for its own item.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
-`make backlog-test` runs the tests on a throwaway Postgres, one with `RUN=TestTake`.
+`make backlog-test` runs the tests of the package, the API and the commands on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.
