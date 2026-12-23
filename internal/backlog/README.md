@@ -24,6 +24,17 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 - **An actor comes from what the caller has proven,** such as a session or the token of a run, and never from the content of a request.
 - **Every write except a new thing names the version that was read.** An older one gives `ErrChanged`: read again and decide again. The other reasons are `ErrNotFound`, `ErrInvalid`, `ErrForbidden` and `ErrRefused`; the message is for the person or the assistant.
 
+## What agents may read
+
+[agent.go](agent.go) has it all, and `Find`, `Get` and `List` refuse a run. `SearchAsAgent` and `ReadAsAgent` are for [the tools](../backlogtools/README.md), and only for an active run in its own repository. `ForStart` makes the text that a run gets [at its start](../bugfix/README.md).
+
+The view `agent_items` in [00028](../../db/migrations/00028_backlog_for_agents.sql) decides which items exist for an agent, so that no query can forget it:
+
+- **An item** is released or done, and a person decided about it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
+- **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest. 29.8 brings the approval.
+- **Plans, comments, questions and requests** are never shown.
+- What is hidden looks as if it did not exist.
+
 ## What the database enforces
 
 [00022_backlog.sql](../../db/migrations/00022_backlog.sql) holds what must be true whoever writes, because the services that lead runs change the state of items too:
@@ -50,7 +61,7 @@ ADR-0038 left these open:
 ## For the tasks that build on it
 
 - **Import:** `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
-- **Reading by agents** is refused for now: 29.7 [Agents read the backlog] decides what they see. A run can propose five drafts and raise requests for its own item.
+- **Writing by agents** is 29.8 [Agents propose]. The functions for it are here: a run can propose five drafts and raise requests for its own item, but no tool calls them yet.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
 `make backlog-test` runs the tests on a throwaway Postgres, one with `RUN=TestTake`.

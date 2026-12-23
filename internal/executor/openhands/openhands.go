@@ -120,9 +120,9 @@ func (e *Executor) Start(ctx context.Context, id string, job executor.Job) error
 			"kind": "Agent", "llm": llm("agent"),
 			"tools":     []any{map[string]any{"name": "terminal"}, map[string]any{"name": "file_editor"}, map[string]any{"name": "task_tracker"}},
 			"condenser": map[string]any{"kind": "LLMSummarizingCondenser", "llm": llm("condenser")},
-			// These are the defaults today. Nothing may come from the repository
-			// or from the home directory.
-			"mcp_config": map[string]any{},
+			// Nothing may come from the repository or from the home directory. The
+			// values below are the defaults today.
+			"mcp_config": servers(job),
 			"agent_context": map[string]any{
 				"system_message_suffix": job.System, "skills": []any{},
 				"load_user_skills": false, "load_public_skills": false, "load_memory": false,
@@ -133,6 +133,17 @@ func (e *Executor) Start(ctx context.Context, id string, job executor.Job) error
 		"initial_message": message(job.Task, true),
 	}
 	return e.api(ctx, id, http.MethodPost, "/api/conversations", request, nil)
+}
+
+// servers has agentgateway, which gives its tools their names. If it does not
+// answer, OpenHands goes on without them.
+func servers(job executor.Job) map[string]any {
+	if job.ToolToken == "" {
+		return map[string]any{}
+	}
+	return map[string]any{"tada": map[string]any{
+		"url": job.ToolGateway, "transport": "http", "headers": map[string]string{"Authorization": "Bearer " + job.ToolToken},
+	}}
 }
 
 // conversation is the id of the only conversation in a sandbox.

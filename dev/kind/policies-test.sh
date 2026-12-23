@@ -23,8 +23,9 @@ env-builder:snapshots:5000 env-builder:registry:5000 env-builder:github-standin:
 env-builder:kubernetes-service:443 env-builder:kubernetes-api:6443
 model-gateway:postgres:5432 model-gateway:minio:9000 model-gateway:external:443
 package-mirror:external:443
-agentgateway:mcp-gateway:8080 agentgateway:mcp-fixture:8080
-mcp-gateway:postgres:5432 mcp-gateway:mcp-fixture:8080
+agentgateway:mcp-gateway:8080 agentgateway:backlog-tools:8080 agentgateway:mcp-fixture:8080
+mcp-gateway:postgres:5432 mcp-gateway:backlog-tools:8080 mcp-gateway:mcp-fixture:8080
+backlog-tools:postgres:5432
 audit-copier:postgres:5432 audit-copier:minio:9000
 integrations:postgres:5432 integrations:forgejo:3000 integrations:github-standin:3000 integrations:external:443
 temporal:postgres:5432

@@ -49,6 +49,9 @@ type Attempt struct {
 	// by path, from main of the product and not from the branch (threat T02).
 	Context map[string]string
 	Task    string
+	// Tools of the MCP gateway, as server/tool, for which Issuer gives a token.
+	// None if Runner has no ToolGateway.
+	Tools []string
 	// Keep gets the change of an agent that has finished, while the step still
 	// runs, so that it can write an artifact. Its answers are those of
 	// Output.Take. Nil for nothing.
@@ -93,9 +96,11 @@ type Environment struct {
 	Prepare func(ctx context.Context, sandboxes sandbox.Provider, id string) error
 }
 
-// Credentials belong to one step and end with it. The agent can read ModelToken.
+// Credentials belong to one step and end with it. The agent can read ModelToken
+// and ToolToken.
 type Credentials struct {
 	ModelToken        string
+	ToolToken         string // empty without Attempt.Tools
 	GitUser, GitToken string // for Repository; used once, before the agent starts
 }
 
@@ -138,6 +143,9 @@ type Runner struct {
 	Issuer    Issuer
 	Store     Store
 	Gateway   string // address of model-gateway in the sandbox
+	// ToolGateway is the address of MCP at agentgateway in the sandbox. Empty in
+	// an installation without it, where agents have no tools of tada.
+	ToolGateway string
 	// Poll is the time between two looks at the agent, 2 seconds by default.
 	Poll time.Duration
 	// Grace is the constant with this name by default.
@@ -212,6 +220,8 @@ func (r *Runner) check(a Attempt) (executor.Executor, error) {
 		return nil, errors.New("an attempt needs a limit on its time and its steps")
 	case a.Output != nil && (!path.IsAbs(a.Output.File) || strings.HasPrefix(path.Clean(a.Output.File)+"/", executor.Repo+"/") || a.Output.Take == nil):
 		return nil, errors.New("an output needs an absolute path outside the repository, and somebody who takes it")
+	case len(a.Tools) > 0 && r.ToolGateway == "":
+		return nil, errors.New("this installation has no gateway for the tools of an agent")
 	case a.Repository == "" && a.Environment.Copy == "":
 		return nil, errors.New("an attempt needs a repository")
 	}
@@ -237,6 +247,9 @@ func (r *Runner) spec(agent executor.Executor, a Attempt) sandbox.Spec {
 	needed := []string{"model-gateway"}
 	if a.Repository != "" {
 		needed = append(needed, "forgejo")
+	}
+	if len(a.Tools) > 0 {
+		needed = append(needed, "agentgateway")
 	}
 	for _, name := range needed {
 		if !slices.Contains(spec.Services, name) {
@@ -318,6 +331,9 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{}, fmt.Errorf("credentials: %w", err)
 	}
 	job := a.job(r.Gateway, credentials)
+	if len(a.Tools) > 0 {
+		job.ToolGateway, job.ToolToken = r.ToolGateway, credentials.ToolToken
+	}
 	versions, err := agent.Prepare(ctx, id, job)
 	if err != nil {
 		return Result{}, err
@@ -422,7 +438,7 @@ type ending struct {
 // limit.
 func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt, record Record, created time.Time, credentials Credentials) (ending, error) {
 	id, position := a.Step.String(), record.Position
-	secrets := []string{credentials.ModelToken, credentials.GitToken}
+	secrets := []string{credentials.ModelToken, credentials.ToolToken, credentials.GitToken}
 	// Without an event the agent begins now. Otherwise a crash of this worker
 	// does not give it more time.
 	progress := time.Now()

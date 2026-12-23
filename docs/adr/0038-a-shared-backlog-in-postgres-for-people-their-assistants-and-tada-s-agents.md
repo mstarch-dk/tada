@@ -177,10 +177,10 @@ It is released, not for a person, not taken, every request that it waits for has
 
 **Not proven yet:**
 
-- How the identity of the run gets from agentgateway to the backlog tools. The tools must not trust a run id in the arguments
+- **Answered 2026-12-23 (29.7):** how the identity of the run gets from agentgateway to the backlog tools. agentgateway sets the headers `X-Tada-Run` and `X-Tada-Repository` from the checked token and removes what an agent sent. The tools refuse everybody without their key, and take nothing from the arguments
 - Whether an assistant works better with the command line or with MCP. Backlog.md has given up its MCP server for its command line
 - Whether the export can give everything back to Backlog.md, such as the history
-- Which service runs the tools for agents. `api` accepts no run tokens, and that should stay so
+- **Answered 2026-12-23 (29.7):** which service runs the tools for agents: `backlog-tools`, a small service of its own. `api` keeps refusing run tokens, and `mcp-gateway` does not judge its own answers. It sees no token at all, only what agentgateway says about it
 
 ## Alternatives considered
 

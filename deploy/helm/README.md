@@ -14,7 +14,7 @@ tada-deps/             the backing services, installed as one release
     forgejo/           used twice: forgejo (staging layer) and github-standin
     minio/             MinIO and tada's buckets
 tada/                  tada's own services: api, model-gateway, orchestrator-worker, integrations, audit-copier and package-mirror,
-                       mcp-gateway with agentgateway,
+                       mcp-gateway with agentgateway and backlog-tools,
                        and the CronJob env-builder
 tada-sandboxes/        the namespace of the sandboxes, and what keeps them in
 ```

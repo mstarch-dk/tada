@@ -1,6 +1,6 @@
 # An agent run in tada (Think, Architect, Develop, Assure)
 
-**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). The [bug-fix flow](../../internal/bugfix/README.md) starts it, gives it the credentials of the run, and pushes its branch; `make agentrun-test` and `make bugfix-test` test it. Tools through `agentgateway` and `mcp-gateway` are built and tested, but no agent has one yet ([internal/mcpgateway](../../internal/mcpgateway/README.md)). **Still missing:** the first tools, and their connection to OpenHands. [How to read the diagrams](README.md#how-to-read-them).
+**How does one agent run start, work, recover and end?** This is one step of the [pipeline](pipeline.md), for example `implementer`. Built are the sandbox, `agent-runner`, OpenHands and a fake agent, `model-gateway`, and the code in `orchestrator-worker` that follows an agent ([internal/agentrun](../../internal/agentrun/README.md)). The [bug-fix flow](../../internal/bugfix/README.md) starts it, gives it the credentials of the run, and pushes its branch; `make agentrun-test` and `make bugfix-test` test it. Its tools go through `agentgateway` and `mcp-gateway` ([internal/mcpgateway](../../internal/mcpgateway/README.md)). The first ones read the backlog. The pilot does not have them yet. [How to read the diagrams](README.md#how-to-read-them).
 
 ## From start to end
 
@@ -14,7 +14,8 @@ sequenceDiagram
   participant R as Sandbox
   participant F as forgejo
 
-  W->>S: fix the inputs, read them for the prompt
+  A->>S: start: the item, and what the backlog says around it
+  W->>S: fix the inputs, read them and the item for the prompt
   W->>F: make the run's branch, user and token
   W->>R: create and prepare, with run tokens
   R->>F: fetch the repository
@@ -42,6 +43,8 @@ sequenceDiagram
 
 Inside the sandbox, `agent-runner` is the main process. It starts the server of OpenHands and prepares the workspace: the commit, and the context files from `main` of the product instead of those of the branch. "Stores" are Postgres and object storage; events and the new position are stored in one transaction. The loop ends when the agent is finished, interrupted, over a limit or has failed. `api` cannot reach a sandbox, so it only stores what a person tells an agent (`run_messages`) and the request to stop. The worker gives the agent the messages in their order and marks them delivered; an agent that has ended or was told to stop gets none. A message counts as steering, so its sender may not approve the change while somebody else could ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
+**What an agent knows at the start.** When a person starts a run, `api` stores a text with the item, its criteria, its parent and the results of the items that blocked it. Every step of every try gets this same text, inside one mark that says it is data; later changes of the backlog do not reach it. A note or summary that an agent wrote is left out until a person can approve it (29.8 [Agents propose]).
+
 ## While the agent works
 
 ```mermaid
@@ -52,17 +55,20 @@ sequenceDiagram
   participant M as model-gateway
   participant T as agentgateway
   participant P as mcp-gateway
+  participant B as backlog-tools
 
   O->>M: model call
   Note over M: checks token, run, model,<br/>data level, budget
   Note over M: asks the provider, or the<br/>script or recording of the run
   M-->>O: answer
-  O->>T: tool call (no agent has a tool yet)
+  O->>T: tool call, such as backlog_read
   Note over T: checks token and allowlist
   T->>P: allowed?
   Note over P: checks run, allowlist, approved<br/>definition, arguments and limits,<br/>writes tool_calls
   P-->>T: yes or no, with the id of the call
-  Note over T: calls the MCP server
+  T->>B: call, with run and repository from the token
+  Note over B: checks its key and the run,<br/>reads only this repository
+  B-->>T: result
   T->>P: result, with the id
   P-->>T: checked result
   T-->>O: result
@@ -70,7 +76,7 @@ sequenceDiagram
 
 `model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details.
 
-The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on. It limits the size of a result, and marks one that a stranger can have written; [its README](../../internal/mcpgateway/README.md) has the details.
+The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on. It limits the size of a result, and marks one that a stranger can have written; [its README](../../internal/mcpgateway/README.md) has the details. `backlog-tools` finds only released and finished items of the repository of the run, and no drafts or notes that nobody approved ([its README](../../internal/backlogtools/README.md)).
 
 ## What to know
 
@@ -81,7 +87,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **A reviewer gets less than an implementer.** Its sandbox has the version before the change as the only commit, the change as a file, and `model-gateway` as the only service. It gets no Forgejo token. Its result is a file with findings, which the worker checks and stores as the artifact `review-findings`; what it changes in the checkout is thrown away ([internal/review](../../internal/review/README.md), [ADR-0037](../adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)). Only `tada eval` runs it so far.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
-- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and, from phase 2, tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, only the token for models reaches the sandbox: no service serves artifacts yet.
+- **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, the tokens for models and for tools reach the sandbox: no service serves artifacts yet. An agent without tools gets no token for them.
 - **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). A run hands over the change (`diff`) and the results of its gates (`gate-results`) this way, and the prompt has the text of the inputs ([ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **The branches go with the run,** 180 days after its last use: see [below](#when-the-run-is-deleted).
@@ -107,9 +113,9 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |
+| `agentgateway` does not answer when the agent starts | OpenHands works without the tools |
+| The environment has no `agentgateway` | The agent works without tools, and the worker says so in its log |
 | The agent needs information | The run waits without a sandbox, see [pipeline.md](pipeline.md#work-item-states) |
-
-**Not decided yet:** how a request and its result are matched in `tool_calls` (ADR-0015).
 
 Sources: plan sections [7](../../plans/01-platform-plan-v3.md#7-execution-environments-and-sandboxing), 8 and 12, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0005](../adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md), [ADR-0015](../adr/0015-use-agentgateway-with-a-tada-policy-service-for-mcp-tools.md).
 

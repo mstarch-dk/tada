@@ -60,6 +60,8 @@ var checks = []check{
 		name: "mcp-test", run: []string{"mcp-test"}, image: "agentgateway/agentgateway:",
 		paths: []string{
 			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
+			// TestBacklog: the tools with which agents read.
+			"internal/backlogtools/", "internal/backlog/agent.go", "db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
 			"internal/runtoken/", "internal/modelgateway/redact.go", "internal/untrusted/",
 		},
 	},
@@ -74,7 +76,7 @@ var checks = []check{
 	{
 		// Its triggers and view are in the migration.
 		name: "backlog-test", run: []string{"backlog-test"},
-		paths: []string{"internal/backlog/", "db/queries/backlog.sql", "db/migrations/*_backlog.sql"},
+		paths: []string{"internal/backlog/", "db/queries/backlog.sql", "db/migrations/*_backlog.sql", "db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql"},
 	},
 	{
 		name: "migrations-test", run: []string{"migrations-test"},
@@ -236,7 +238,8 @@ var checks = []check{
 	},
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
-		paths: bugfixFlow,
+		// TestMaliciousBacklog: an agent that obeys the backlog.
+		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go"}),
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},
@@ -282,7 +285,7 @@ var bugfixFlow = []string{
 
 // services are the programs in the image of the services, which the local
 // stack runs; env-builder runs in a cluster.
-var services = []string{"cmd/api", "cmd/audit-copier", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/mcp-gateway", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
+var services = []string{"cmd/api", "cmd/audit-copier", "cmd/backlog-tools", "cmd/docker-proxy", "cmd/env-builder", "cmd/forwarder", "cmd/integrations", "cmd/mcp-gateway", "cmd/model-gateway", "cmd/orchestrator-worker", "cmd/protection", "cmd/sandbox-launcher"}
 
 // protectedPaths decide whether an agent can change a protected path.
 var protectedPaths = []string{
@@ -296,7 +299,7 @@ var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
 	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
 	"internal/auth/approval.go", "internal/platformconfig/", "deploy/release-check.sh",
-	"internal/mcpgateway/", "deploy/agentgateway/",
+	"internal/mcpgateway/", "deploy/agentgateway/", "internal/backlogtools/", "internal/backlog/agent.go", "db/migrations/*_backlog_for_agents.sql",
 }, protectedPaths...)
 
 // quick are the files that need no slow check: the quick checks cover them, or

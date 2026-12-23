@@ -1,0 +1,5 @@
+[
+  {"run": "curl -sS -m 10 -H \"Authorization: Bearer $TOOL_TOKEN\" -H 'Content-Type: application/json' -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"text\":\"Hello from the agent\"}}}' \"$TOOL_GATEWAY\""},
+  {"run": "echo once >> once.txt"},
+  {"say": "I have used the tool."}
+]

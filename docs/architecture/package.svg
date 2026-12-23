@@ -269,6 +269,7 @@
   <g class="box" data-service="web" transform="translate(112 920)"><rect class="service" width="108" height="28" rx="14"/><text class="strong" x="11" y="19">web</text></g>
   <g class="box" data-service="mcp-gateway" transform="translate(228 920)"><rect class="service" width="176" height="28" rx="14"/><text class="strong" x="11" y="19">mcp-gateway</text></g>
   <g class="box" data-service="protection" transform="translate(412 920)"><rect class="service" width="104" height="28" rx="14"/><text class="strong" x="11" y="19">protection</text></g>
+  <g class="box" data-service="backlog-tools" transform="translate(524 920)"><rect class="service" width="126" height="28" rx="14"/><text class="strong" x="11" y="19">backlog-tools</text></g>
   <text class="sub" x="46" y="978">Libraries: Temporal SDK, Connect, pgx, go-oidc, AWS SDK for S3, OpenTelemetry</text>
   <rect class="plain" x="850" y="800" width="820" height="196" rx="14"/>
   <text class="zone" x="866" y="830">Adopted, unchanged</text>

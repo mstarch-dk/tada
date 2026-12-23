@@ -474,7 +474,11 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			used[at] = *in.Plan.Pipeline
 		}
 		runner := *a.Runner
-		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute}
+		tools := agent.Tools
+		if runner.ToolGateway == "" { // the worker says so when it starts
+			tools = nil
+		}
+		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		var keep func(context.Context, []byte) (string, error)
 		if in.Plan.Typed {
 			keep = func(ctx context.Context, patch []byte) (string, error) {
@@ -490,7 +494,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
-			Context: instructions, Task: text, Keep: keep,
+			Context: instructions, Task: text, Tools: tools, Keep: keep,
 			MaxSteps: limits.calls, MaxTime: limits.time, MaxQuiet: limits.quiet, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)
@@ -508,12 +512,15 @@ type issuer struct {
 	settings Settings
 	run      uuid.UUID
 	lifetime time.Duration
+	tools    []string
 }
 
 // Credentials implements agentrun.Issuer.
 func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Credentials, error) {
-	c, err := i.keeper.Issue(ctx, i.settings.claims(i.run, step), i.lifetime)
-	return agentrun.Credentials{ModelToken: c.ModelToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
+	claims := i.settings.claims(i.run, step)
+	claims.Tools = i.tools
+	c, err := i.keeper.Issue(ctx, claims, i.lifetime)
+	return agentrun.Credentials{ModelToken: c.ModelToken, ToolToken: c.ToolToken, GitUser: c.ForgejoUser, GitToken: c.ForgejoToken}, err
 }
 
 // contextFiles returns the instructions for agents as they are in the product,

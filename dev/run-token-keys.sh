@@ -3,7 +3,7 @@
 # orchestrator-worker signs with the private key, and model-gateway and
 # mcp-gateway check with the public one. docs/runbooks/change-run-token-key.md
 # says how to change them. It also makes the keys that agentgateway shows to
-# mcp-gateway and to the MCP server for tests.
+# mcp-gateway and to the MCP servers.
 # Usage: dev/run-token-keys.sh   (make dev-app-up and make kind-app run it)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,7 +22,7 @@ cd ..
 mkdir -p .mcp-keys
 # agentgateway runs as another user in its container, so everybody may read them.
 chmod 755 .mcp-keys
-for name in hook fixture; do
+for name in hook backlog fixture; do
   [[ -s .mcp-keys/$name.key ]] || openssl rand -hex 32 >.mcp-keys/$name.key
   chmod 644 .mcp-keys/$name.key
 done

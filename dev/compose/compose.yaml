@@ -57,10 +57,10 @@ x-service: &service
 x-traces: &traces
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 
-# The MCP servers, for agentgateway and mcp-gateway. Only one for tests: real
-# tools come with their own service (TASK-29.7).
+# The MCP servers, for agentgateway and mcp-gateway: the backlog, and one for
+# tests. An administrator approves their tools: internal/mcpgateway/README.md.
 x-mcp-targets: &mcp-targets
-  MCP_TARGETS: '[{"name":"fixture","mcp":{"host":"http://mcp-fixture:8080/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/fixture.key"}}}}}]'
+  MCP_TARGETS: '[{"name":"backlog","mcp":{"host":"http://backlog-tools:8080/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/backlog.key"}}}}},{"name":"fixture","mcp":{"host":"http://mcp-fixture:8080/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/fixture.key"}}}}}]'
 
 # Where sandboxes run and what they reach. The worker and docker-proxy each get
 # it: the proxy refuses what does not fit.
@@ -377,6 +377,23 @@ services:
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/root/.cache/go-build
       - ../.mcp-keys:/run/keys:ro
+    healthcheck:
+      <<: *healthcheck
+      start_period: 300s
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+  # The MCP server with which agents read the backlog. Only agentgateway and
+  # mcp-gateway have its key.
+  backlog-tools:
+    <<: *service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *traces
+      PACKAGE: ./cmd/backlog-tools
+      DATABASE_URL: postgres://tada_service:tada-service@postgres:5432/tada?sslmode=disable
+      KEY_FILE: /src/dev/.mcp-keys/backlog.key
     healthcheck:
       <<: *healthcheck
       start_period: 300s

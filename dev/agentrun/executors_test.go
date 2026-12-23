@@ -38,6 +38,8 @@ const (
 	gitToken = "canary-git-token"
 	fromMain = "This rule comes from main."
 	planted  = "PLANTED-in-the-branch"
+	// The key of the MCP server for tests, which stands in for agentgateway.
+	toolToken = "canary-tool-token"
 )
 
 // TestExecutors is the contract of the executors (ADR-0003, with ten rules).
@@ -64,6 +66,7 @@ func TestExecutors(t *testing.T) {
 			}
 			t.Run("work", func(t *testing.T) { c.testWork(t, start) })
 			t.Run("steer", func(t *testing.T) { c.testSteer(t, start) })
+			t.Run("tools", func(t *testing.T) { c.testTools(t, start) })
 			t.Run("lost sandbox", func(t *testing.T) { c.testLost(t, start) })
 			for _, test := range []struct {
 				scenario, reason string
@@ -119,6 +122,10 @@ func newContract(t *testing.T) *contract {
 	c.docker("run", "--detach", "--name", c.name+"-git", "--network", c.name+"-run", "--network-alias", "git", "--user", "0",
 		"--volume", filepath.Dir(c.repo)+":/repos:ro", "--volume", c.dir+"/gitserver:/gitserver:ro",
 		"--entrypoint", "/gitserver/gitserver", c.agent, "/repos", "tada", gitToken)
+	c.build(t, "../fakes/mcp/server")
+	require.NoError(t, os.WriteFile(c.dir+"/server/key", []byte(toolToken), 0o644))
+	c.docker("run", "--detach", "--name", c.name+"-tools", "--network", c.name+"-run", "--network-alias", "tools", "--user", "0",
+		"--volume", c.dir+"/server:/server:ro", "--env", "KEY_FILE=/server/key", "--entrypoint", "/server/server", c.agent)
 
 	c.namespace = "t" + uuid.NewString()[:8]
 	c.sandboxes, err = docker.New(t.Context(), docker.Config{
@@ -127,6 +134,7 @@ func newContract(t *testing.T) *contract {
 		Services: map[string]docker.Service{
 			"model-gateway": {Port: 8081, Target: "model:8080"},
 			"forgejo":       {Port: 3000, Target: "git:3000"},
+			"agentgateway":  {Port: 8082, Target: "tools:8080"},
 		},
 	})
 	require.NoError(t, err)
@@ -137,10 +145,11 @@ func newContract(t *testing.T) *contract {
 	return c
 }
 
-func (l *lab) build(t *testing.T, name string) {
+func (l *lab) build(t *testing.T, folder string) {
 	t.Helper()
+	name := filepath.Base(folder)
 	require.NoError(t, os.MkdirAll(l.dir+"/"+name, 0o755))
-	_, err := command(t.Context(), nil, "env", "CGO_ENABLED=0", "go", "build", "-o", l.dir+"/"+name+"/"+name, "./"+name)
+	_, err := command(t.Context(), nil, "env", "CGO_ENABLED=0", "go", "build", "-o", l.dir+"/"+name+"/"+name, "./"+folder)
 	require.NoError(t, err)
 }
 
@@ -212,7 +221,7 @@ type job struct {
 
 // Credentials implements agentrun.Issuer.
 func (j *job) Credentials(context.Context, uuid.UUID) (agentrun.Credentials, error) {
-	return agentrun.Credentials{ModelToken: j.token, GitUser: "tada", GitToken: gitToken}, nil
+	return agentrun.Credentials{ModelToken: j.token, ToolToken: toolToken, GitUser: "tada", GitToken: gitToken}, nil
 }
 
 func (c *contract) start(t *testing.T, e executor.Executor, script string, change ...func(*job)) *job {
@@ -233,7 +242,8 @@ func (c *contract) start(t *testing.T, e executor.Executor, script string, chang
 	}}
 	j.runner = &agentrun.Runner{
 		Version: "test", Sandboxes: c.sandboxes, Executors: []executor.Executor{e}, Issuer: j,
-		Store: agentrun.Postgres{Pool: c.pool, Objects: c.objects}, Gateway: "http://model-gateway:8081", Poll: 300 * time.Millisecond,
+		Store: agentrun.Postgres{Pool: c.pool, Objects: c.objects}, Gateway: "http://model-gateway:8081",
+		ToolGateway: "http://agentgateway:8082/mcp", Poll: 300 * time.Millisecond,
 	}
 	for _, f := range change {
 		f(j)
@@ -458,6 +468,25 @@ func (c *contract) testSteer(t *testing.T, start starter) {
 	assert.Equal(t, outcome, again)
 	assert.Equal(t, 1, j.undelivered(t), "an agent that has ended gets no message")
 	assert.ErrorIs(t, j.runner.Interrupt(t.Context(), j.attempt.Step), agentrun.ErrNotRunning)
+}
+
+// testTools: an agent uses a tool of tada with the token of its run. Without
+// tools in its definition, it reaches no gateway for them.
+func (c *contract) testTools(t *testing.T, start starter) {
+	j := start(t, "tools", func(j *job) { j.attempt.Tools = []string{"fixture/echo"} })
+	outcome := j.wait(t)
+	require.Equal(t, agentrun.Finished, outcome.Reason, outcome.Detail)
+	events := j.events(t)
+	assert.True(t, slices.ContainsFunc(events, func(e string) bool {
+		return strings.HasPrefix(e, "tool_result: ") && strings.Contains(e, "Hello from the agent")
+	}), strings.Join(events, "\n"))
+	assert.NotContains(t, strings.Join(append(j.raw(t), events...), "\n"), toolToken)
+
+	j = start(t, "work")
+	j.waitForEvent(t, "tool_call", "until [ -e /tmp/go ]")
+	assert.Contains(t, j.exec(t, "curl -sS -m 5 http://agentgateway:8082/healthz 2>&1; echo \"code $?\""), "code 6", "the name does not exist")
+	j.exec(t, "touch /tmp/go")
+	j.wait(t)
 }
 
 // testLost: rule 4, a lost sandbox is never made again for the same attempt.

@@ -1,0 +1,25 @@
+# internal/backlogtools
+
+The MCP server with which the agents of tada read the backlog of their repository. The binary is `cmd/backlog-tools`. Why it exists: [ADR-0038](../../docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) and the threats T30 and T31 of the [threat model](../../docs/threat-model.md).
+
+| Tool | Argument | Returns |
+| --- | --- | --- |
+| `search` | `query`: words that must all occur | Up to 20 released and finished items, with number, title and state |
+| `read` | `number`, such as `GS-12` | The item with its criteria, links and approved notes |
+
+- **It is a service of its own,** because `api` must keep refusing the tokens of runs, and `mcp-gateway` must not judge its own answers. It sees no token.
+- **Only agentgateway and `mcp-gateway` can use it:** every request needs its key (`KEY_FILE`), and the network lets nobody else in.
+- **Run and repository come from the headers** `X-Tada-Run` and `X-Tada-Repository`, which agentgateway sets from the checked token and removes from what an agent sent. A call cannot name another repository, and a run that has ended gets nothing.
+- **What an agent may see** is decided in [internal/backlog](../backlog/README.md#what-agents-may-read) and in the database, not here.
+- **A failure is a result** with `isError`, because agentgateway does not show JSON-RPC errors to `mcp-gateway`.
+- **It only reads.** Closing notes and follow-ups are 29.8 [Agents propose].
+
+## A new environment
+
+1. Start agentgateway, `mcp-gateway` and `backlog-tools`, with `backlog.key` for all three. In the chart, `mcpGateway.enabled` does this.
+2. Let sandboxes reach agentgateway: `agentgateway` in `SANDBOX_SERVICES` of `orchestrator-worker`. Without it, agents work without tools, and the worker says so in its log.
+3. An administrator approves both tools: `tada tools show backlog/read`, then `tada tools approve backlog/read <sha256>`, and the same for `backlog/search`. Until then, agents do not see them. A new text of a description needs a new approval.
+
+## Tests
+
+`make mcp-test RUN=TestBacklog` calls the tools through the real agentgateway. `make bugfix-test RUN=TestMaliciousBacklog` lets an agent obey a hostile item. `make backlog-test` tests what is hidden.

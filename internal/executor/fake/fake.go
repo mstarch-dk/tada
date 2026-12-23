@@ -80,6 +80,7 @@ func (e *Executor) Start(ctx context.Context, id string, job executor.Job) error
 	input, err := json.Marshal(agentrunner.FakeJob{
 		Steps: e.steps, MaxSteps: job.MaxSteps,
 		Model: job.Model, Gateway: job.Gateway, Token: job.Token, System: job.System, Task: job.Task,
+		ToolGateway: job.ToolGateway, ToolToken: job.ToolToken,
 	})
 	if err != nil {
 		return err

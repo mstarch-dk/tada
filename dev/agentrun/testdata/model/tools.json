@@ -1,0 +1,5 @@
+[
+  [{"type": "tool_use", "name": "echo", "input": {"text": "Hello from the agent"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "echo once >> once.txt"}}],
+  "I have used the tool."
+]
