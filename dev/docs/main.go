@@ -2,7 +2,7 @@
 // with the navigation of the contents pages. Its tests check that every link
 // leads somewhere, and that a reader can find every page from docs/README.md.
 //
-// Usage: docs [directory]   (normally run as: make docs)
+// Usage: docs [directory]   (normally run as: make docs-site)
 package main
 
 import (
@@ -70,7 +70,7 @@ func run(root, out string) error {
 
 // marker is in every directory that this command wrote, so that it never
 // empties another one.
-const marker = ".written-by-make-docs"
+const marker = ".written-by-make-docs-site"
 
 func write(out string, files map[string][]byte) error {
 	old, err := os.ReadDir(out)
@@ -78,7 +78,7 @@ func write(out string, files map[string][]byte) error {
 		return err
 	}
 	if _, err := os.Stat(filepath.Join(out, marker)); err != nil && len(old) > 0 {
-		return fmt.Errorf("%s has files that make docs did not write, so it stays as it is", out)
+		return fmt.Errorf("%s has files that make docs-site did not write, so it stays as it is", out)
 	}
 	if err := os.RemoveAll(out); err != nil {
 		return err

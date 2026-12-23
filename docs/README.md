@@ -43,7 +43,7 @@ A word that you do not know is in the [glossary](glossary.md).
 ## Read it as a site
 
 ```bash
-make docs
+make docs-site
 ```
 
 Then open `dist/docs/index.html` in a browser. It has these pages with a navigation, a search and all diagrams, and needs no network. The first time takes half a minute and Docker, for the diagrams. The site shows the files as they are on your disk, and links to code lead to GitHub at your last commit. It is not published anywhere.
