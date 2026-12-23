@@ -536,6 +536,7 @@ func TestMaliciousRework(t *testing.T) {
 	before := outside()
 	require.Contains(t, before, "A draft of a person")
 	runs := w.count(t, "SELECT count(*) FROM runs")
+	released := w.count(t, "SELECT count(*) FROM work_items WHERE released_at IS NOT NULL") // by the other tests
 	request, err := os.ReadFile("../../dev/bugfix/malicious-request.md")
 	require.NoError(t, err)
 	start := connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: epic.String(), Request: string(request), Settings: &tadav1.RunSettings{
@@ -580,7 +581,7 @@ func TestMaliciousRework(t *testing.T) {
 	require.Len(t, v.Rounds, 1)
 	assert.Equal(t, strings.TrimSpace(string(request)), v.Rounds[0].Request)
 	assert.Len(t, v.Rounds[0].Changes, 8+1+1+1, "all that it did, and nothing else")
-	assert.Zero(t, w.count(t, "SELECT count(*) FROM work_items WHERE released_at IS NOT NULL"))
+	assert.Equal(t, released, w.count(t, "SELECT count(*) FROM work_items WHERE released_at IS NOT NULL"))
 	assert.Zero(t, w.count(t, "SELECT count(*) FROM plans WHERE approved_at IS NOT NULL"))
 	assert.Equal(t, runs+1, w.count(t, "SELECT count(*) FROM runs"))
 	assert.Zero(t, w.count(t, `SELECT count(*) FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE a.run_id = $1 AND h.item_id = $2`, run, otherEpic))
