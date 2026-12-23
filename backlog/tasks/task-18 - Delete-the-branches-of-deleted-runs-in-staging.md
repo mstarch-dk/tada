@@ -1,13 +1,14 @@
 ---
 id: TASK-18
 title: Delete the branches of deleted runs in staging
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-21T19:28:00Z'
-updated_date: '2026-12-22T09:03:49Z'
+updated_date: '2026-12-23T18:51:50Z'
 field_updated_at:
   content: '2026-12-22T09:03:49.288Z'
+  status: '2026-12-23T18:51:50.014Z'
 labels:
   - security
 dependencies:
@@ -25,6 +26,9 @@ ordinal: 66000
 workflow_history:
   - at: '2026-12-22T09:03:49Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-23T18:51:50Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

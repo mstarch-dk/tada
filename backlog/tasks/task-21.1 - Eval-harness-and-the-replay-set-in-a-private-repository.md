@@ -1,12 +1,12 @@
 ---
 id: TASK-21.1
 title: Eval harness and the replay set in a private repository
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-22T07:39:01Z'
-updated_date: '2026-12-22T12:19:24Z'
+updated_date: '2026-12-23T18:51:50Z'
 field_updated_at:
-  status: '2026-12-22T09:05:06.823Z'
+  status: '2026-12-23T18:51:50.375Z'
   content: '2026-12-22T12:19:24.569Z'
 labels:
   - phase-2
@@ -29,6 +29,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T10:22:05Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-23T18:51:50Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

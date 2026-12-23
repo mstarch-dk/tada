@@ -1,13 +1,14 @@
 ---
 id: TASK-27
 title: 'Cheaper pilot-test: rerun a step on kept servers'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T17:11:23Z'
-updated_date: '2026-12-22T18:40:32Z'
+updated_date: '2026-12-23T18:51:50Z'
 field_updated_at:
-  content: '2026-12-22T18:40:32.820Z'
+  content: '2026-12-23T18:51:50.718Z'
+  status: '2026-12-23T18:51:50.718Z'
 labels: []
 dependencies: []
 references:
@@ -20,6 +21,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T18:40:32Z'
     checked: {ac: [1, 2, 3, 4, 5, 6]}
+  - at: '2026-12-23T18:51:50Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -61,3 +65,9 @@ The first make check found an old mistake after 101 s: pilot forgejo-tokens name
 
 make check on 707711e passed: the full rehearsal took 1314 s, without a check less than before. The two full runs before this change took 1792 and 1826 s; the step github took 46 s instead of 301 s, and the machine was less busy.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+make pilot-test goes on after a failed step with the steps that do not need it, lists every failed and skipped step, and keeps the servers. STEP=<names> runs steps again on them; a partial run never counts as passed. Merged as pull request 91. Evidence: two mistakes seeded in one full run were both found in 1576 s, a repair in protected was confirmed in 61 s instead of 1792 s, and make check on 707711e passed with the full rehearsal in 1314 s. A full run at the end stays necessary.
+<!-- SECTION:FINAL_SUMMARY:END -->
