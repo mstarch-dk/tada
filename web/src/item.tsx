@@ -124,7 +124,7 @@ function Refused({ refusal: { error, since }, busy, onShow, onClose }: { refusal
         <ul>
           {who.map((name) => (
             <li key={name}>
-              <Text>{name}</Text> changed <Text>{[...new Set(since.filter((entry) => entry.changedBy === name).map((entry) => fieldName(entry.field)))].join(", ")}</Text>
+              Changed by <Text>{name}</Text>: <Text>{[...new Set(since.filter((entry) => entry.changedBy === name).map((entry) => fieldName(entry.field)))].join(", ")}</Text>
             </li>
           ))}
         </ul>
@@ -284,7 +284,7 @@ function State({ item, save, take, busy, login }: Editable & { save: Save; take:
   const open = item.acceptanceCriteriaCount - item.acceptanceCriteriaMet;
   const someoneElse = item.takenBy !== "" && item.takenBy !== login;
   // What the person must know before they do it anyway. api asks for the same.
-  const warnings = [...(state && someoneElse ? [`${item.takenBy} works on it.`] : []), ...(state === "done" && open > 0 ? [`${open} acceptance ${open === 1 ? "criterion is" : "criteria are"} open.`] : [])];
+  const warnings = [...(state && someoneElse ? [`Taken by ${item.takenBy}.`] : []), ...(state === "done" && open > 0 ? [`${open} acceptance ${open === 1 ? "criterion is" : "criteria are"} open.`] : [])];
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const done = state === "take" ? await take(sure) : await save({ state, declineReason: state === "declined" ? reason : "", force: state === "done" && sure, takeOver: sure });

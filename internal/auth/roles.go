@@ -51,6 +51,8 @@ const (
 	AnswerRequest Action = "answer a request"
 	WidenRights   Action = "answer a request that widens what tada or an agent may do"
 	DeleteItem    Action = "delete an item"
+
+	ManageAssistants Action = "make or end the token of an assistant"
 )
 
 // needs has the lowest role for each action.
@@ -73,23 +75,33 @@ var needs = map[Action]Role{
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,
 	DeleteItem:         Admin,
+	ManageAssistants:   Viewer,
 }
 
-// Caller is the person who sent a request, as the database knew them when it
-// arrived.
+// Caller is the person who sent a request, or for whom their assistant did, as
+// the database knew them when it arrived.
 type Caller struct {
 	ID    uuid.UUID
 	Login string // only for display
 	Roles []Role
 	Fresh bool // logged in less than 1 hour ago
+	// Assistant is the name of the assistant that sent the request, with a token of
+	// its own. Empty: the person did.
+	Assistant string
 }
 
 // May returns nil if the caller may do this, and otherwise an error for the
 // response. The check in front of every RPC calls it already; call it again for
-// an action that depends on the contents of a request.
+// an action that depends on the contents of a request. An assistant may at most
+// what its person may, and only what is in assistantMay.
 func (c Caller) May(action Action) error {
 	if len(c.Roles) == 0 {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("you have no role in tada any more; ask an administrator"))
+	}
+	if c.Assistant != "" {
+		if err := notForAssistants(action); err != nil {
+			return err
+		}
 	}
 	least, known := needs[action]
 	if !known {

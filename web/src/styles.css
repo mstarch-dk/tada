@@ -99,6 +99,7 @@ summary { cursor: pointer; color: var(--accent); overflow-wrap: anywhere; }
 
 .confirm { border: 1px solid var(--accent); border-radius: 8px; padding: 0.9rem; margin-top: 0.75rem; }
 .confirm label { display: block; margin: 0.6rem 0; }
+.token input { display: block; width: 100%; max-width: 26rem; margin-top: 0.25rem; }
 textarea { display: block; width: 100%; font: inherit; margin-top: 0.25rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); }
 
 .login { text-align: center; padding-top: 20vh; }

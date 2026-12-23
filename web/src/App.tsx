@@ -1,4 +1,5 @@
 import { useLoad, isLoggedOut, type Api } from "./api";
+import { Assistants } from "./assistants";
 import { BacklogPage } from "./backlog";
 import { ItemPage } from "./item";
 import { Backlogs, Runs } from "./lists";
@@ -51,6 +52,9 @@ export function App({ api }: { api: Api }) {
           <Link to="/backlog" current={url.pathname === "/backlog"}>
             Backlog
           </Link>
+          <Link to="/assistants" current={url.pathname === "/assistants"}>
+            Assistants
+          </Link>
         </nav>
         <div className="who">
           <span>
@@ -72,6 +76,8 @@ export function App({ api }: { api: Api }) {
           <ItemPage key={url.pathname} api={api} repository={backlog[1]!} number={backlog[2]} person={person} />
         ) : backlog ? (
           <BacklogPage key={url.pathname} api={api} repository={backlog[1]!} query={url.searchParams} roles={person.roles} />
+        ) : url.pathname === "/assistants" ? (
+          <Assistants api={api} />
         ) : (
           <p>There is no such page.</p>
         )}

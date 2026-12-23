@@ -104,7 +104,7 @@ test("the page of an item shows its fields, history, runs, pull requests and cos
         pullRequests: [{ number: 7, status: "merged", author: "octo-dev", completes: true }, { number: 8, status: "open", runId: run }],
       },
     },
-    milestones: [{ key: "m-1", title: "Phase 1" }], history: [change("created", "mona"), change("acceptance.2", "ada", "met")],
+    milestones: [{ key: "m-1", title: "Phase 1" }], history: [change("created", "mona"), change("acceptance.2", "claude, the assistant of ada", "met")],
   });
   await screen.findByText("Why");
   for (const text of [
@@ -148,12 +148,12 @@ test("each change names the version on the page, and only what was changed", asy
 });
 
 test("completing with open criteria, or what somebody else has, needs a second look", async () => {
-  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { acceptanceCriteriaCount: 2, acceptanceCriteriaMet: 1, takenBy: "ada", state: "in_progress" }) } });
+  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { acceptanceCriteriaCount: 2, acceptanceCriteriaMet: 1, takenBy: "claude, the assistant of mona", state: "in_progress" }) } });
   fireEvent.click(await screen.findByText("Complete it"));
   const button = screen.getByText<HTMLButtonElement>("Change the state");
   expect(button.disabled).toBe(true);
   expect(screen.getByText<HTMLButtonElement>("Cancel").disabled).toBe(false);
-  fireEvent.click(screen.getByLabelText(/ada works on it. 1 acceptance criterion is open./));
+  fireEvent.click(screen.getByLabelText(/Taken by claude, the assistant of mona. 1 acceptance criterion is open./));
   fireEvent.click(button);
   await waitFor(() => expect(edits).toHaveLength(1));
   expect(edits[0]!.change).toMatchObject({ state: "done", force: true, takeOver: true });
@@ -165,12 +165,13 @@ test("a write that came too late says who was faster, and keeps the text", async
   const text = () => screen.getByLabelText<HTMLTextAreaElement>("Notes").value;
   fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "my long note" } });
   server.refuse = new ConnectError("MR-1 was changed since you read it", Code.Aborted);
-  server.history = [...server.history, change("notes", "ada"), change("priority", "ada")];
+  server.history = [...server.history, change("notes", "claude, the assistant of mona"), change("priority", "claude, the assistant of mona"), change("title", "ada")];
   server.details = { item: item("MR-1", { version: 5 }), notes: "the note of ada" };
   fireEvent.click(screen.getByText("Save"));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("Somebody was faster, so nothing was saved.");
-  expect(alert.textContent).toContain("ada changed notes, priority");
+  expect(alert.textContent).toContain("Changed by claude, the assistant of mona: notes, priority");
+  expect(alert.textContent).toContain("Changed by ada: title");
   expect(text()).toBe("my long note");
   // Nothing newer is loaded before the person wants it.
   expect(screen.queryByText("the note of ada")).toBeNull();
@@ -244,7 +245,7 @@ const attack = [
 function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new$|view=list$)))|runs\/[0-9a-f-]+$)/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new$|view=list$)))|runs\/[0-9a-f-]+$)/);
   const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {

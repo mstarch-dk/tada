@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient, type Client, type Transport } from "@
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { useCallback, useEffect, useState } from "react";
 import { SessionService } from "./gen/tada/v1/auth_pb";
+import { AssistantService } from "./gen/tada/v1/assistant_pb";
 import { BacklogService } from "./gen/tada/v1/backlog_pb";
 import { ChangeService } from "./gen/tada/v1/change_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
@@ -10,6 +11,7 @@ import { RunService } from "./gen/tada/v1/run_pb";
 /** The services that the pages use. */
 export interface Api {
   session: Client<typeof SessionService>;
+  assistants: Client<typeof AssistantService>;
   overview: Client<typeof OverviewService>;
   runs: Client<typeof RunService>;
   changes: Client<typeof ChangeService>;
@@ -20,6 +22,7 @@ export interface Api {
 export function connect(transport: Transport = createConnectTransport({ baseUrl: window.location.origin })): Api {
   return {
     session: createClient(SessionService, transport),
+    assistants: createClient(AssistantService, transport),
     overview: createClient(OverviewService, transport),
     runs: createClient(RunService, transport),
     changes: createClient(ChangeService, transport),

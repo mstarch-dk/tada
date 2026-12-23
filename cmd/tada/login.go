@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -14,8 +15,14 @@ import (
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
 
-// login gets a session and remembers it.
+// login gets a session and remembers it, or the token of an assistant.
 func login(ctx context.Context, args []string) error {
+	if len(args) == 1 && args[0] == "--assistant" {
+		return storeAssistant(ctx, os.Stdin)
+	}
+	if err := noAssistantHere(); err != nil {
+		return err
+	}
 	httpClient, url, _, err := connection() // an old session does not matter
 	if err != nil {
 		return err
@@ -34,7 +41,7 @@ func login(ctx context.Context, args []string) error {
 			token = resp.Msg.SessionToken
 		}
 	default:
-		return errors.New("usage: tada login [--dev viewer|operator|approver|admin]")
+		return errors.New("usage: tada login [--dev viewer|operator|approver|admin | --assistant]")
 	}
 	if err != nil {
 		return err
@@ -96,6 +103,10 @@ func whoami(ctx context.Context, _ []string) error {
 		return err
 	}
 	p := resp.Msg.Person
+	if name := resp.Msg.Assistant; name != "" {
+		printf("%s, the assistant of %s, who has the roles: %s\nIt can read, and change the backlog as far as these roles allow. Nothing else\n", oneLine(name), oneLine(p.Login), strings.Join(p.Roles, ", "))
+		return nil
+	}
 	printf("%s, with the roles: %s\n", oneLine(p.Login), strings.Join(p.Roles, ", "))
 	tellPauses(ctx, tadav1connect.NewControlServiceClient(httpClient, url, session))
 	return nil

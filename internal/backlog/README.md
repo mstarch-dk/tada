@@ -6,7 +6,7 @@ The rules of the shared backlog of tada (Think, Architect, Develop, Assure), dec
 
 ```go
 b := backlog.Backlog{Pool: pool, Service: "api"}
-who := backlog.Person(caller) // or AssistantOf(caller, token), Run(id), Tada()
+who := backlog.Person(caller) // or their assistant, if the caller has the token of one; or Run(id), Tada()
 id, err := b.Create(ctx, who, repository, backlog.Change{Title: &title})
 item, err := b.Get(ctx, who, id)
 err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add: []string{"ui"}}})
@@ -41,7 +41,8 @@ The view `agent_items` in [00028](../../db/migrations/00028_backlog_for_agents.s
 
 [`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone`, `tada request` and the [pages](../../web/README.md) use it. It only translates; no rule is there.
 
-- **The actor comes from one place,** the field `who`, which is the person of the session for now. 29.4 [MCP for assistants] adds the assistant of a token there.
+- **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. So an RPC for the release needs the action `ReleaseItem` and `decides`, and is then closed to assistants.
+- **MCP for assistants** is [`tada mcp`](../../cmd/tada/mcp.go), a client of this API like the commands. A new field of `ItemChange` needs a place in one of its tools; a test finds it. [Work with an assistant](../../docs/assistants.md) is for people.
 - **An item is named by its repository and number.** The repository can have its name on staging or on GitHub.
 - **Codes:** `aborted` for `ErrChanged`, `failed_precondition` for `ErrRefused`, `invalid_argument`, `not_found` and `permission_denied` for the others.
 - **`EditItems` changes several items or none.** At most 100.

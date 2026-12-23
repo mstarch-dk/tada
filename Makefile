@@ -313,8 +313,8 @@ gateway-test: $(GOOSE) ## Test model-gateway with a throwaway Postgres and stand
 mcp-test: $(GOOSE) ## Test who can use which tool, and hostile MCP servers, with the real agentgateway and a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags mcp -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/mcpgateway'
 
-auth-test: $(GOOSE) ## Test sessions, roles and the rules on approvals, on a throwaway Postgres
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres,devauth -count=1 -race ./internal/auth'
+auth-test: $(GOOSE) ## Test sessions, roles, the tokens of assistants and the rules on approvals, on a throwaway Postgres
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres,devauth -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/auth'
 
 runcontrol-test: $(GOOSE) ## Test the limits, stops and pauses of runs, with many workers at the same time, on a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/runcontrol'

@@ -24,6 +24,7 @@ Two more posters, about the security and about what this repository contains, ar
 | `evals/` | Evaluation suites and golden tasks |
 | `dev/` | Local development environment (compose, kind, seed data, fakes) |
 | `docs/architecture/` | Diagrams of the current architecture, and how to keep them current |
+| `docs/assistants.md` | How an assistant such as Claude Code uses the backlog for you, without your session |
 | `docs/user-stories.md` | What a user wants from tada, how the work flows, and what is missing |
 | `docs/capabilities/` | What tada does well and badly today, scored on twelve axes, and what would raise each score |
 | `docs/adr/` | Architecture decision records |
