@@ -4,6 +4,9 @@ title: 'Phase 1: Walking skeleton and first real pull request (epic)'
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-23T20:45:06Z'
+field_updated_at:
+  content: '2026-12-23T20:45:06.572Z'
 labels:
   - phase-1
   - epic
@@ -28,5 +31,10 @@ tada has a tested local environment and its decisions, but no code that does its
 - [ ] #1 All tasks of milestone m-1 are Done
 - [ ] #2 A bug fix made by tada is merged in market-radar, approved by a person
 - [ ] #3 The same flow is green with the fake model on compose and on kind
-- [ ] #4 The owner has recorded the decision to go on, change course or stop
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. So the decision to go on or stop after phase 1 is dropped too. Criterion 2, a bug fix by tada that is merged in market-radar, stays open and has no task of its own now.
+<!-- SECTION:NOTES:END -->

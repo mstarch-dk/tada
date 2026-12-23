@@ -4,15 +4,14 @@ title: 'Phase 2: General pipeline, definitions and choice of models (epic)'
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:37:29Z'
-updated_date: '2026-12-23T20:39:14Z'
+updated_date: '2026-12-23T20:45:04Z'
 field_updated_at:
-  content: '2026-12-23T20:39:14.066Z'
+  content: '2026-12-23T20:45:04.890Z'
 labels:
   - phase-2
   - epic
 milestone: m-2
-dependencies:
-  - TASK-12.18
+dependencies: []
 references:
   - plans/01-platform-plan-v3.md
   - docs/research/success-criteria.md
@@ -36,7 +35,7 @@ Phase 1 makes a pull request for one bug, with a fixed flow and one agent. Phase
 
 What tada is measured by, decided by the owner on 2026-12-23: tada contributes tooling, controls, gates and security. It can hardly make a model write better code, so the number of wrong patches does not judge tada. What counts is which model did which work, how much of it was accepted, and at what cost, so that the owner can choose models with it (21.25 [Scoreboard of models], 21.30 [Model for each role]). This replaces the second decision of the success criteria, tada against one review by a second model.
 
-Start rule, decided by the owner on 2026-12-22: tasks that work with the fake or replay model on compose and kind may start now. A task that spends money on real models (label spend) or deploys to the pilot (label pilot) does that part only after the go of TASK-12.18 [Pilot: ten tasks], and with the owner's yes.
+Start rule, decided by the owner on 2026-12-22: tasks that work with the fake or replay model on compose and kind may start now. A task that spends money on real models (label spend) or deploys to the pilot (label pilot) needs the owner's yes first. A real run on a real repository also needs 12.17 [Security review]. (Until 2026-12-23 both also waited for 12.18 [Pilot: ten tasks], which the owner cancelled.)
 
 For whoever works on these tasks:
 - Eval cases and their hidden checks live in a private repository (21.1 [Eval harness]). Do not describe new faults in this public repository while they are used for measuring.
@@ -65,4 +64,6 @@ Beside it, at any time: 21.22 [Failure classification] and then 21.25 [Scoreboar
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: goal, order and criteria changed after ADR-0038 to 0040, TASK-29 and the decision of the owner about the measuring. Before, the phase ended with a decision to go on or stop, from the wrong patches found by tada and by one review with a second model. 21.2 [Simpler competitor] and 21.21 [UI for intake] are archived. 21.9 [Reproducer] and 21.11 [Coverage] left the phase.
+
+2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. Its go is no longer a condition for phase 2.
 <!-- SECTION:NOTES:END -->

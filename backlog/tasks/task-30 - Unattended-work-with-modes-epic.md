@@ -4,6 +4,9 @@ title: Unattended work with modes (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:51Z'
+updated_date: '2026-12-23T20:45:06Z'
+field_updated_at:
+  content: '2026-12-23T20:45:06.240Z'
 labels:
   - pipeline
   - git-layer
@@ -23,7 +26,7 @@ workflow_history:
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A night of work gives at most one pull request today, and only after an approval in tada. ADR-0040 decides that a person releases items with a mode (auto, plan or manual) and merges on GitHub, and that tada waits in between only where the mode says so. The release itself is TASK-29.6, the general pipeline TASK-21.23. It starts after the ten pilot tasks (TASK-12.18), which test the way that exists.
+A night of work gives at most one pull request today, and only after an approval in tada. ADR-0040 decides that a person releases items with a mode (auto, plan or manual) and merges on GitHub, and that tada waits in between only where the mode says so. The release itself is TASK-29.6, the general pipeline TASK-21.23. The way with an approval in tada stays as the mode manual.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -33,3 +36,9 @@ A night of work gives at most one pull request today, and only after an approval
 - [ ] #3 tada merges nothing in any mode, shown against the rules on GitHub
 - [ ] #4 The owner merges the results of a night in one sitting, and the time it took is recorded
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. This epic no longer waits for it.
+<!-- SECTION:NOTES:END -->
