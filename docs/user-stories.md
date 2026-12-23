@@ -71,17 +71,17 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
 | 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works | – |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | On the command line, not on the pilot | – |
-| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Intake], 21.15 [Clarification] |
+| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Check before the release], 21.15 [Clarification], 31.7 [Agent proposes criteria] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Built, not on the pilot | 21.10 [Independent reviewer] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Built, not on the pilot | – |
-| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 21.21 [UI for intake] |
+| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 30.4 [Modes] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
 | 14 | [Stay in control](#14-stay-in-control-of-money-and-risk) | Works | – |
-| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Missing | **No task** |
+| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Missing | 21.30 [Model for each role], 21.25 [Scoreboard of models] |
 
 How the backlog is built, and who may do what in it, is decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). The work is TASK-29 [Shared backlog], which covers the backlog parts of stories 2 to 4 and 6 to 10.
 
@@ -283,7 +283,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] The operator can override it, but never has to
 - [ ] A better model is tried on known cases before it becomes the default
 
-**Today:** every start needs `--model`. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse.
+**Today:** every start needs `--model`. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse. 21.30 [Model for each role] and 21.25 [Scoreboard of models] are to do this.
 
 ## An example from start to end
 
@@ -347,6 +347,13 @@ The 26 tasks of phase 2, by what they are for:
 7. **Add a criterion for the promise:** *the share of released items that become a pull request which is merged, without a person acting in between.* Set its target after 12.18, from the notes of point 1.
 
 Points 6 and 7 change the [success criteria](research/success-criteria.md) that the owner accepted on 2026-12-19, so they need the owner's decision.
+
+*Note 2026-12-23, decided by the owner:*
+
+- *Point 5: 21.11 [Coverage] is moved back, out of phase 2. 21.12 [Dependencies] is not: it has to exist before the mode `auto`.*
+- *Point 6 goes further: 21.2 [Simpler competitor] is dropped, and [wrong patches no longer decide about tada](research/success-criteria.md). 21.25 is now the scoreboard of models: accepted work and its cost.*
+- *Point 7 is still open. The scoreboard records what such a criterion would need.*
+- *Point 3: 21.14 is now the check before the release and keeps priority medium. 21.15 has priority high.*
 
 **Risks of this order:**
 

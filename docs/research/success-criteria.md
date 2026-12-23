@@ -2,6 +2,15 @@
 
 **Status: accepted by Martin Starch on 2026-12-19.** They replace the criteria in [plan v3, section 16](../../plans/01-platform-plan-v3.md#16-roadmap), which has a note about it. Work of TASK-6, from the results in [baseline.md](baseline.md).
 
+> **Note 2026-12-23, decision of the owner: wrong patches no longer decide about tada.** tada contributes tooling, controls, gates and security. It can hardly make a model write better code, so criteria 1 and 2 would judge the model and not tada.
+>
+> - **Criteria 1 and 2 are no longer targets,** and the second decision below, after phase 2, is dropped. Wrong results that somebody finds are still recorded.
+> - **What counts instead:** which model did which work, how much of it was accepted, and what an accepted change cost. This steers the choice of models (TASK-21.25 [Scoreboard of models], TASK-21.30 [Model for each role]).
+> - **Criteria 3 to 7 stay,** and are shown for each model where that is possible.
+> - **Still open:** the first decision, after phase 1, has "at most 3 give wrong results" as a condition. The owner has not decided whether that stays.
+>
+> The text below is that of 2026-12-19.
+
 ## What the baseline says
 
 An existing agent with Mistral 5 Flash, without tada, on twelve tasks of market-radar:
