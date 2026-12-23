@@ -53,7 +53,7 @@ tada reject <run id> <tree> "The discount is still ignored for returns"
 | Reason | What to do |
 | --- | --- |
 | Your login is older than 1 hour | Log in again |
-| The difference is larger than 1 MB, or has a file that is not text | Nobody can see such a change, so nobody can approve it. Reject it, and split the item or do it by hand |
+| Files that the difference does not show: they are not text, or the difference is longer than 1 MB | Save each one with `tada file <run id> <number> <new file>` and look at it with a program that you trust with files of strangers. To approve, confirm them on the page, or with `tada approve --unseen <number>` |
 | The tree is another one by now | Load the page again and look at the new one |
 | The answers came from a script and not from a model | It was a test. Such a run can never be approved |
 

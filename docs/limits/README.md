@@ -197,9 +197,9 @@ How large can a change be, and why does it not move on?
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
 flowchart TB
   s0["<b>It leaves the sandbox</b><br/>Change that leaves the sandbox: 20 MiB"]
-  s1["<b>git checks it</b><br/>Data that git fetches: 2 GiB<br/>Output of one command of git, also a patch: 64 MiB<br/>Changed file that goes to a person: 10 MiB<br/>Path of a file: 1000 bytes, one part 200"]
+  s1["<b>git checks it</b><br/>Data that git fetches: 2 GiB<br/>Output of one command of git, also a patch: 64 MiB<br/>Files in a change: 2000<br/>Changed files: 10 MiB each, 32 MiB together<br/>Path of a file: 1000 bytes, one part 200"]
   s0 --> s1
-  s2["<b>The gates</b><br/>Files in a change: 2000<br/>Changed files for the agent: 4 MiB each, 32 MiB together<br/>Tries of the agent until the gates pass: 3"]
+  s2["<b>The gates</b><br/>Files in a change: 2000<br/>Changed files: 10 MiB each, 32 MiB together<br/>Tries of the agent until the gates pass: 3"]
   s1 --> s2
   s3["<b>A person decides</b><br/>Explanation of the agent for the approval: 8000 characters<br/>Stored evidence of a change: 16 MiB<br/>Age of the login for an approval: 1 h<br/>Reason of a decision: 1900 characters"]
   s2 --> s3
@@ -207,7 +207,7 @@ flowchart TB
   s3 --> s4
   s5["<b>After the merge</b><br/>Pull requests that changed since the last look: 1000<br/>New commits on main in one look: 10,000<br/>Commits of a merge that are read: 250<br/>Text searched for reverts and items: 64 KiB, 20 targets<br/>Time in which a revert counts: 30 days"]
   s4 --> s5
-  s3 -.- e0["Diff that a person can approve: 1 MiB, only text"]:::counts
+  s3 -.- e0["Difference on the page of a change: 1 MiB"]:::counts
   s4 -.- e1["Changes of a repository that are promoted at once: 1"]:::also
   classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
   classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
@@ -216,13 +216,13 @@ flowchart TB
 | Step | Limits, in order |
 | --- | --- |
 | It leaves the sandbox | [Change that leaves the sandbox: 20 MiB](#patch) |
-| git checks it | [Data that git fetches: 2 GiB](#git-fetch)<br/>[Output of one command of git, also a patch: 64 MiB](#git-output)<br/>[Changed file that goes to a person: 10 MiB](#commit-file-size)<br/>[Path of a file: 1000 bytes, one part 200](#path-length) |
-| The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files for the agent: 4 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
-| A person decides | **[Diff that a person can approve: 1 MiB, only text](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Age of the login for an approval: 1 h](#approval-login)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
+| git checks it | [Data that git fetches: 2 GiB](#git-fetch)<br/>[Output of one command of git, also a patch: 64 MiB](#git-output)<br/>[Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Path of a file: 1000 bytes, one part 200](#path-length) |
+| The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
+| A person decides | **[Difference on the page of a change: 1 MiB](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Age of the login for an approval: 1 h](#approval-login)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
 | The promotion | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Attempts to update staging: 5](#staging-attempts)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests searched for its own: the newest 50](#own-pull)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
 | After the merge | [Pull requests that changed since the last look: 1000](#pulls-in-a-look)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Time in which a revert counts: 30 days](#revert-window) |
 
-- **Counts:** [Diff that a person can approve: 1 MiB, only text](#approval-diff). All limits before it are higher. So a change can pass each gate, and then nobody can approve it
+- **Counts:** [Difference on the page of a change: 1 MiB](#approval-diff). It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)
 - Also: [Changes of a repository that are promoted at once: 1](#one-promotion). For the time. The first change in staging holds up the others
 
 <a id="path-plan"></a>
@@ -312,7 +312,7 @@ flowchart TB
 | An item does not start | [Types of work that tada can do: only bug_fix](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
 | A run ended without a clear reason | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
 | A test fails only in the sandbox | [CPU, memory, processes: 4, 4 GiB, 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) | Result of the gate |
-| A change is good, and nobody can approve it | [Diff that a person can approve: 1 MiB, only text](#approval-diff)<br/>[Age of the login for an approval: 1 h](#approval-login) | The page of the change |
+| A change is good, and nobody can approve it | [Age of the login for an approval: 1 h](#approval-login) | The page of the change |
 | An approved change does not move on | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Attempts to update staging: 5](#staging-attempts) | The open pull request of the repository, and the log of `integrations` |
 | A revert or a merge was not noticed | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Pull requests searched for its own: the newest 50](#own-pull) | Nothing shows it. Compare with GitHub |
 | An item shows old faults of its plan | [Text of an item with its faults: 65,536 characters](#plan-faults) | The page of the plan has the right ones |
@@ -330,8 +330,8 @@ In the order of the alphabet. … stands for what differs.
 | `` [tada: the rest is not here, because it is too long] `` | [Result and notes of an item: 20,000 characters each](#tool-read-text) |
 | `` [… characters left out] `` | [Text of an event in the transcript: 3000 characters](#event-text) |
 | `` a branch moved at every attempt `` | [Attempts to update staging: 5](#staging-attempts) |
+| `` A changed file may have at most … MB. Too large `` | [Changed files: 10 MiB each, 32 MiB together](#gate-file-size) |
 | `` a message needs a text of at most 64 KB `` | [Message of a person to an agent: 64 KiB](#steer-text) |
-| `` A person cannot see all of the change: it is too large, or a file has content that is not text. `` | [Diff that a person can approve: 1 MiB, only text](#approval-diff) |
 | `` a run may propose at most … items `` | [Items that an agent may propose: 5](#proposals) |
 | `` a run token lasts at most …, not … `` | [Lifetime of a run token: 2 h](#run-token) |
 | `` a specification has 1 to … parts `` | [Parts of a specification: 150](#plan-parts) |
@@ -342,7 +342,6 @@ In the order of the alphabet. … stands for what differs.
 | `` an assistant needs a name of at most 60 characters `` | [Name of an assistant: 60 characters](#assistant-name) |
 | `` at most … items at once `` | [Items that are changed or released together: 100](#items-at-once) |
 | `` Blob data size exceeds limit. `` | [Input or result of an activity: 2 MiB, warning at 512 KiB](#temporal-payload) |
-| `` bytes, more than `` | [Changed file that goes to a person: 10 MiB](#commit-file-size) |
 | `` failed after … retries; model_calls has the error `` | [Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts) |
 | `` File is too large (…MB). Maximum allowed size is 10MB. `` | [File that the agent can edit: 10 MB](#file-edit) |
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
@@ -368,7 +367,6 @@ In the order of the alphabet. … stands for what differs.
 | `` the answer is too long `` | [Answer of agent-runner: 64 MiB, within 10 min](#runner-output) |
 | `` the arguments have … bytes, and … are allowed `` | [Arguments of a call: 256 KiB](#tool-arguments) |
 | `` the change has … MB `` | [Change that leaves the sandbox: 20 MiB](#patch) |
-| `` The changed files are too large `` | [Changed files for the agent: 4 MiB each, 32 MiB together](#gate-file-size) |
 | `` The command has no new output after 30 seconds `` | [Time without new output of a command: 30 s](#terminal-quiet) |
 | `` The commit changes … files, and at most … are allowed. `` | [Files in a change: 2000](#gate-files) |
 | `` the cost limit of one try `` | [Cost of one try of an agent: €2, reviewer €0.80](#step-cost) |
@@ -465,11 +463,9 @@ Nothing here is decided: each change is a decision of its own.
 | silent | The 101st connection of a sandbox is closed without a line in the log | [Connections of a sandbox to one service: 100 at the same time](#forwarder-connections) |
 | silent | New faults are not written if the text of an item is full | [Text of an item with its faults: 65,536 characters](#plan-faults) |
 | contradictory | A definition may ask for a try of 6 hours, but a token lasts 2. Today's 45 minutes are safe | [Lifetime of a run token: 2 h](#run-token)<br/>[Budgets that a definition can ask for: €100, 1000 calls, 360 min for an agent, 1440 min for a pipeline, 10 rounds](#definition-ranges) |
-| contradictory | A change may have 2000 files of 10 MiB, and nobody can approve more than 1 MiB. The run is paid for by then | [Files in a change: 2000](#gate-files)<br/>[Changed file that goes to a person: 10 MiB](#commit-file-size)<br/>[Diff that a person can approve: 1 MiB, only text](#approval-diff) |
 | contradictory | Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Memory of a sandbox with its files: 10 GiB](#sandbox-memory)<br/>[Runs at the same time: 2](#runs-at-once) |
 | contradictory | A gate may work for up to 270 minutes, and counts as lost after 90 | [Time without a sign of life of a run: 90 min](#lost-time)<br/>[Lifetime of the sandbox of a gate: up to 270 min](#gate-lifetime) |
 | contradictory | A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded | [Cost of a run: €2](#run-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost) |
-| contradictory | A change above 20 MiB is lost, although ADR-0026 says that the work stays | [Change that leaves the sandbox: 20 MiB](#patch) |
 | no effect | €2 stands in the database, in the pipeline and in the agent. Raising one changes nothing | [Cost of a run: €2](#run-cost)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost) |
 | no effect | The setting accepts 8 MiB and `backlog-tools` 9 MiB, but agentgateway stops at 2 MiB | [Arguments of a call: 256 KiB](#tool-arguments)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body)<br/>[Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
 | no effect | The highest values of the schemas are far above the row `run_controls`, which counts | [Budgets that a definition can ask for: €100, 1000 calls, 360 min for an agent, 1440 min for a pipeline, 10 rounds](#definition-ranges) |
@@ -546,7 +542,7 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="stuck"></a>Times that the agent repeats itself | **4 with the same result, 3 with the same error**, try | OpenHands, default | stops<br/>It can end a try long before its calls, time or money. | End reason of the run: "the agent repeated itself without progress" | money. Default | [A run from start to end](#path-run) |
 | <a id="agent-start"></a>Time until the server of the agent starts | **3 min**, try | `agent-runner`, constant: [openhands.go](../../internal/executor/openhands/openhands.go) | stops: `` the agent server does not start `` | End reason of the run | stability. Under gVisor it takes about 20 seconds | [A run from start to end](#path-run) |
 | <a id="agent-grace"></a>Time for the agent to stop | **2 min**, try | `orchestrator-worker`, constant: [agentrun.go](../../internal/agentrun/agentrun.go) | stops: `` the agent does not answer: … ``<br/>tada then saves the change so far, within 1 minute. | End reason of the run | stability. No reason is written down |  |
-| <a id="patch"></a>Change that leaves the sandbox | **20 MiB**, try | `agent-runner`, constant: [workspace.go](../../internal/agentrunner/workspace.go) | refuses: `` the change has … MB ``<br/>The change is lost, although ADR-0026 says that the work stays. | End reason of the run | stability. No reason is written down | [A change on its way to the product](#path-change)<br/>[Artifact or snapshot](#path-upload) |
+| <a id="patch"></a>Change that leaves the sandbox | **20 MiB**, try | `agent-runner`, constant: [workspace.go](../../internal/agentrunner/workspace.go) | refuses: `` the change has … MB ``<br/>The largest files stay behind and are named, the rest is kept as a patch, and the run ends. | End reason of the run | stability. Room for the patch in an artifact of 32 MiB, also in base64 | [A change on its way to the product](#path-change)<br/>[Artifact or snapshot](#path-upload) |
 | <a id="runner-output"></a>Answer of agent-runner | **64 MiB, within 10 min**, call | `orchestrator-worker`, constant: [runner.go](../../internal/executor/runner.go) | stops: `` the answer is too long ``<br/>Its error output is cut at 4 KiB without a word. | End reason of the run | stability. No reason is written down |  |
 | <a id="agent-server-answer"></a>Answer of the server of the agent | **40 MiB, within 2 min**, request | `agent-runner`, constant: [agentrunner.go](../../internal/agentrunner/agentrunner.go) | cuts | As an error of JSON that does not name the size | stability. No reason is written down |  |
 | <a id="output-file"></a>File with the result of an agent, such as a review | **4 MiB**, try | `orchestrator-worker`, constant: [agentrun.go](../../internal/agentrun/agentrun.go) | refuses: `` … is too large `` | End reason of the run | stability. Far more than a person can read |  |
@@ -604,10 +600,9 @@ Nothing here is decided: each change is a decision of its own.
 
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
-| <a id="gate-files"></a>Files in a change | **2000**, change | `orchestrator-worker`, constant: [files.go](../../internal/gates/files.go), [check.go](../../internal/gitclone/check.go) | refuses: `` The commit changes … files, and at most … are allowed. `` | Result of the gate. The agent can try again | quality. Nobody can review more | [A change on its way to the product](#path-change) |
-| <a id="gate-file-size"></a>Changed files that go back to the agent | **4 MiB each, 32 MiB together**, file | `orchestrator-worker`, constant: [repository.go](../../internal/gates/repository.go), [files.go](../../internal/gates/files.go) | refuses: `` The changed files are too large `` | Result of the gate. The agent can try again | quality. No reason is written down | [A change on its way to the product](#path-change) |
-| <a id="commit-file-size"></a>Changed file that goes to a person | **10 MiB**, file | `orchestrator-worker`, constant: [check.go](../../internal/gitclone/check.go) | refuses: `` bytes, more than ``<br/>The agent gets no second try, unlike for a file between 4 and 10 MiB. | End reason of the run: "the work of the agent is refused" | quality. Nobody can review more | [A change on its way to the product](#path-change) |
-| <a id="path-length"></a>Path of a file | **1000 bytes, one part 200**, file | `orchestrator-worker`, constant: [files.go](../../internal/gates/files.go), [check.go](../../internal/gitclone/check.go) | refuses: `` These paths are too long `` | Result of the gate | stability. No reason is written down | [A change on its way to the product](#path-change) |
+| <a id="gate-files"></a>Files in a change | **2000**, change | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go) | refuses: `` The commit changes … files, and at most … are allowed. `` | Result of the commit or of the gate. The agent can try again | stability. git is asked about each file, and the page names each one. Not measured | [A change on its way to the product](#path-change) |
+| <a id="gate-file-size"></a>Changed files | **10 MiB each, 32 MiB together**, file | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go) | refuses: `` A changed file may have at most … MB. Too large ``<br/>The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0042). | Result of the commit or of the gate. The agent can try again | stability. The worker holds a file, its patch and what the approver sees in memory. Not measured | [A change on its way to the product](#path-change) |
+| <a id="path-length"></a>Path of a file | **1000 bytes, one part 200**, file | `orchestrator-worker`, constant: [changelimits.go](../../internal/changelimits/changelimits.go), [check.go](../../internal/gitclone/check.go) | refuses: `` These paths are too long `` | Result of the gate | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="gate-output"></a>Output of a command that is kept | **the last 64 KiB**, command | `orchestrator-worker`, constant: [environment.go](../../internal/environment/environment.go) | cuts | The text begins with "…" | stability. No reason is written down |  |
 | <a id="gate-feedback"></a>What the agent learns from failed gates | **16 KiB, from the last 8000 characters of each output**, try | `orchestrator-worker`, constant: [gates.go](../../internal/gates/gates.go) | cuts | The text has "…", without the number of characters that are missing | quality, money. No reason is written down |  |
 | <a id="test-results"></a>File with the results of the tests | **64 MiB, read within 60 s**, command | `orchestrator-worker`, constant: [environment.go](../../internal/environment/environment.go) | refuses: `` the results of the tests are missing or too large ``<br/>Missing, too large and too slow have the same text. | Result of the gate | stability. No reason is written down | [Artifact or snapshot](#path-upload) |
@@ -621,7 +616,7 @@ Nothing here is decided: each change is a decision of its own.
 | --- | --- | --- | --- | --- | --- | --- |
 | <a id="git-fetch"></a>Data that git fetches | **2 GiB**, fetch | `orchestrator-worker`, constant: [gitclone.go](../../internal/gitclone/gitclone.go) | stops | An error of git that does not name the size | safety. git has no limit of its own | [A change on its way to the product](#path-change) |
 | <a id="git-output"></a>Output of one command of git, also a patch | **64 MiB**, command | `orchestrator-worker`, constant: [gitclone.go](../../internal/gitclone/gitclone.go) | refuses: `` printed more than … MB `` | End reason of the run | stability. No reason is written down | [A change on its way to the product](#path-change) |
-| <a id="approval-diff"></a>Diff that a person can approve | **1 MiB, only text**, change | `integrations`, constant: [evidence.go](../../internal/promotion/evidence.go) | refuses: `` A person cannot see all of the change: it is too large, or a file has content that is not text. ``<br/>The run is paid for by then, and no gate says it earlier. A file that is not text has the same effect at any size. | The page of the change | safety. Far more than a person reads | [A change on its way to the product](#path-change) |
+| <a id="approval-diff"></a>Difference on the page of a change | **1 MiB**, change | `orchestrator-worker`, constant: [evidence.go](../../internal/promotion/evidence.go) | cuts<br/>The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0042). | The page and `tada review` name each file that is not shown | stability. Far more than a person reads, and a browser still shows it | [A change on its way to the product](#path-change) |
 | <a id="explanation"></a>Explanation of the agent for the approval | **8000 characters**, change | `integrations`, constant: [evidence.go](../../internal/promotion/evidence.go) | cuts | The text ends with "…" | quality. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="evidence-object"></a>Stored evidence of a change | **16 MiB**, change | `api`, constant: [evidence.go](../../internal/promotion/evidence.go) | refuses | As "the object ... is not the one that was stored", which is misleading | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="pull-title"></a>Title of a pull request | **200 characters**, change | `integrations`, constant: [change.go](../../internal/promotion/change.go) | cuts | The title ends with "…" | quality. No reason is written down |  |

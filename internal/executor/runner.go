@@ -61,14 +61,15 @@ func (r Runner) Prepare(ctx context.Context, id string, source Source) (map[stri
 }
 
 // Patch returns what changed in the workspace since Prepare.
-func (r Runner) Patch(ctx context.Context, id string) ([]byte, error) {
-	var answer struct{ Patch []byte }
+func (r Runner) Patch(ctx context.Context, id string) (Patch, error) {
+	var answer Patch
 	err := r.Call(ctx, id, "patch", nil, &answer)
-	return answer.Patch, err
+	return answer, err
 }
 
 // WithPatch adds the patch to a result. Work that cannot be read is a failure,
-// but a lost sandbox is an error.
+// and so is work of which only a part can be kept, but a lost sandbox is an
+// error.
 func (r Runner) WithPatch(ctx context.Context, id string, result Result) (Result, error) {
 	patch, err := r.Patch(ctx, id)
 	switch {
@@ -77,7 +78,11 @@ func (r Runner) WithPatch(ctx context.Context, id string, result Result) (Result
 	case err != nil:
 		return Result{Reason: Failed, Detail: "the change cannot be read: " + err.Error()}, nil
 	}
-	result.Patch = patch
+	result.Patch, result.LeftOut = patch.Patch, patch.LeftOut
+	if len(patch.LeftOut) > 0 && result.Reason == Finished {
+		result.Reason = Failed // never on to the gates, which would judge something else
+		result.Detail = "it left a change that is not complete"
+	}
 	return result, nil
 }
 

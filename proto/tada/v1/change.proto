@@ -9,6 +9,10 @@ import "google/protobuf/timestamp.proto";
 service ChangeService {
   // GetChange returns everything that a person needs for the decision.
   rpc GetChange(GetChangeRequest) returns (GetChangeResponse) {}
+  // GetChangedFile returns what the difference of a change does not show, so that
+  // a person can look at it with another program. It is work of an agent, and
+  // nobody has checked it.
+  rpc GetChangedFile(GetChangedFileRequest) returns (GetChangedFileResponse) {}
   // ApproveChange allows tada to open a pull request on the product for exactly
   // this tree. If the tree changes afterwards, the approval is worth nothing.
   rpc ApproveChange(ApproveChangeRequest) returns (ApproveChangeResponse) {}
@@ -64,8 +68,34 @@ message ChangedFile {
   string kind = 2;
   int32 added_lines = 3;
   int32 removed_lines = 4;
-  // The diff does not show the content.
+  // git takes the file for something else than text.
   bool binary = 5;
+  // Bytes before and after.
+  int64 old_size = 6;
+  int64 size = 7;
+  // What the first bytes look like. A file can lie about it.
+  string type = 8;
+  // The file has the right to run.
+  bool program = 9;
+  // Why the diff does not show the change: not_text or too_long. Empty: it does.
+  string not_shown = 10;
+  // The approver must confirm this file, and GetChangedFile returns it.
+  bool unseen = 11;
+  // The hash of what GetChangedFile returns.
+  string sha256 = 12;
+}
+
+message GetChangedFileRequest {
+  string run_id = 1;
+  // The tree that the person saw.
+  string tree = 2;
+  string path = 3;
+}
+
+message GetChangedFileResponse {
+  // The new content, or the difference of the file if that is only too long.
+  bytes content = 1;
+  bool is_difference = 2;
 }
 
 message GateResult {
@@ -97,6 +127,9 @@ message ApproveChangeRequest {
   string tree = 2;
   // Can be empty.
   string reason = 3;
+  // How many files are unseen in this change. The person confirms with it that
+  // the diff did not show them; another number is refused.
+  int32 unseen = 4;
 }
 
 message ApproveChangeResponse {

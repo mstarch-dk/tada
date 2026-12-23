@@ -701,10 +701,11 @@ func TestFeedback(t *testing.T) {
 	for agent, reason := range map[string]string{
 		"never-good":     "after 3 tries of the agent: the last page is still missing",
 		"protected-file": "after 3 tries of the agent: No agent may change the file .github/workflows/mine.yml",
+		"too-large":      "after 3 tries of the agent: Your last change was not taken, so make it again without this problem: A changed file may have at most 10 MB. Too large: build/app.bin.",
 	} {
 		run := w.start(t, agent, issue)
 		state := w.end(t, run)
-		if agent == "protected-file" { // what staging refused goes to the next try as the results of gates do
+		if agent != "never-good" { // what is refused before the gates goes to the next try as their results do
 			assert.Contains(t, w.handed(t, run), "implement 2 reads gate-results of commit 1")
 		}
 		assert.Equal(t, "failed", state.Status)

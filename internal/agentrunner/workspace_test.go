@@ -1,6 +1,8 @@
 package agentrunner
 
 import (
+	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"net/http/cgi" //nolint:gosec // a test
 	"net/http/httptest"
@@ -120,9 +122,9 @@ func TestPrepareAndPatch(t *testing.T) {
 	out, err := exec.Command("grep", "--recursive", "--files-with-matches", "-e", "secret-token", "-e", "Authorization", w.repo+"/.git/config", w.home, w.state).Output()
 	require.Error(t, err, "the token is stored: %s", out)
 
-	none, err := patch(w)
+	none, err := patch(w, maxPatch)
 	require.NoError(t, err)
-	assert.Empty(t, none)
+	assert.Empty(t, none.Patch)
 
 	// A second call leaves the work alone, also without the server.
 	write(t, w.repo, "code.txt", "two\n")
@@ -140,17 +142,52 @@ func TestPrepareAndPatch(t *testing.T) {
 	write(t, w.repo, ".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n")
 	git(t, w.repo, "config", "diff.external", "false")
 	git(t, w.repo, "config", "core.pager", "false")
-	change, err := patch(w)
+	change, err := patch(w, maxPatch)
 	require.NoError(t, err)
-	assert.Contains(t, string(change), "+two")
-	assert.Contains(t, string(change), "GIT binary patch")
-	assert.NotContains(t, string(change), "library")
-	assert.NotContains(t, string(change), "AGENTS.md")
+	assert.Empty(t, change.LeftOut)
+	assert.Contains(t, string(change.Patch), "+two")
+	assert.Contains(t, string(change.Patch), "GIT binary patch")
+	assert.NotContains(t, string(change.Patch), "library")
+	assert.NotContains(t, string(change.Patch), "AGENTS.md")
 
 	// It applies to the commit that the run began with.
-	write(t, repository, ".patch", string(change))
+	write(t, repository, ".patch", string(change.Patch))
 	git(t, repository, "apply", ".patch")
 	assert.Equal(t, "two\n", readFile(t, repository, "code.txt"))
+}
+
+// TestTooLarge: what does not fit stays behind and is named, and the rest of the
+// work is a patch that applies.
+func TestTooLarge(t *testing.T) {
+	repository, commit := newRepository(t)
+	w := newWorkspace(t)
+	git(t, repository, "clone", "--quiet", repository, w.repo)
+	done, err := json.Marshal(prepared{Base: commit})
+	require.NoError(t, err)
+	write(t, w.state, "prepared.json", string(done))
+	noise := func(size int) string {
+		data := make([]byte, size)
+		_, err := rand.Read(data)
+		require.NoError(t, err)
+		return string(data)
+	}
+	write(t, w.repo, "code.txt", "two\n")
+	write(t, w.repo, "build/large one", noise(80<<10))
+	write(t, w.repo, "build/smaller", noise(30<<10))
+	write(t, w.repo, "docs/agents.md", noise(50<<10)) // there before
+	require.NoError(t, os.Remove(w.repo+"/AGENTS.md"))
+
+	change, err := patch(w, 64<<10)
+	require.NoError(t, err)
+	assert.Equal(t, []executor.LeftOut{{Path: "build/large one", Bytes: 80 << 10}, {Path: "docs/agents.md", Bytes: 50 << 10}}, change.LeftOut)
+	assert.LessOrEqual(t, len(change.Patch), 64<<10)
+	write(t, repository, ".patch", string(change.Patch))
+	git(t, repository, "apply", ".patch")
+	assert.Equal(t, "two\n", readFile(t, repository, "code.txt"))
+	assert.Equal(t, "normal documentation", readFile(t, repository, "docs/agents.md"))
+	assert.Len(t, readFile(t, repository, "build/smaller"), 30<<10)
+	assert.NoFileExists(t, repository+"/AGENTS.md")
+	assert.Contains(t, git(t, w.repo, "status", "--porcelain"), "?? build/", "the index of the agent is as it was")
 }
 
 func TestPrepareRefuses(t *testing.T) {

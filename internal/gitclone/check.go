@@ -10,14 +10,22 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"tada/internal/changelimits"
 )
 
-// Limits on what one change of a run may bring. They are far above what a
-// person can review.
-const (
-	MaxFiles    = 2000
-	MaxFileSize = 10 << 20
-)
+// TooLargeError means that a change is over changelimits. It is also ErrRefused,
+// but the agent can repair it.
+type TooLargeError struct {
+	Problems []string // for the agent
+}
+
+func (e *TooLargeError) Error() string {
+	return ErrRefused.Error() + ": " + strings.Join(e.Problems, " ")
+}
+
+// Unwrap makes it an ErrRefused.
+func (e *TooLargeError) Unwrap() error { return ErrRefused }
 
 // Modes of files in git.
 const (
@@ -70,6 +78,20 @@ func (c *Clone) Changed(ctx context.Context, base, head string) ([]File, error) 
 // in the repository can hide a part of it. If it is longer than the limit in
 // bytes, only the start comes back, and cut is true.
 func (c *Clone) Diff(ctx context.Context, base, head string, limit int) (diff string, cut bool, err error) {
+	return c.diff(ctx, base, head, limit, nil)
+}
+
+// DiffFile is Diff for one path. text also shows a file that git takes for
+// something else, because of a single byte in it.
+func (c *Clone) DiffFile(ctx context.Context, base, head, path string, text bool, limit int) (diff string, cut bool, err error) {
+	options := []string{}
+	if text {
+		options = append(options, "--text")
+	}
+	return c.diff(ctx, base, head, limit, options, path)
+}
+
+func (c *Clone) diff(ctx context.Context, base, head string, limit int, options []string, paths ...string) (diff string, cut bool, err error) {
 	if err := errors.Join(checkHash(base), checkHash(head)); err != nil {
 		return "", false, err
 	}
@@ -78,8 +100,8 @@ func (c *Clone) Diff(ctx context.Context, base, head string, limit int) (diff st
 		return "", false, err
 	}
 	out := limited{left: limit}
-	err = c.stream(ctx, []string{attributes}, nil, &out,
-		"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--submodule=short", base, head, "--")
+	args := slices.Concat([]string{"diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--submodule=short"}, options, []string{base, head, "--"}, paths)
+	err = c.stream(ctx, []string{attributes, "GIT_LITERAL_PATHSPECS=1"}, nil, &out, args...)
 	return validUTF8(out.String()), out.left < 0, err
 }
 
@@ -171,6 +193,19 @@ func (c *Clone) List(ctx context.Context, commit string) ([]File, error) {
 	return files, nil
 }
 
+// Blob returns the size of an object, such as File.Old, and its content if that
+// is not over the limit.
+func (c *Clone) Blob(ctx context.Context, object string, limit int64) (content string, size int64, err error) {
+	if err := checkHash(object); err != nil {
+		return "", 0, err
+	}
+	if size, err = c.size(ctx, object); err != nil || size > limit {
+		return "", size, err
+	}
+	content, err = c.Run(ctx, "cat-file", "blob", object)
+	return content, size, err
+}
+
 // Content returns the content of a normal file from Changed or List.
 func (c *Clone) Content(ctx context.Context, file File, limit int64) (string, error) {
 	if file.NewMode != modeFile && file.NewMode != modeProgram {
@@ -194,7 +229,7 @@ func (c *Clone) size(ctx context.Context, object string) (int64, error) {
 
 // Check refuses a change that a later reader could not handle safely:
 // submodules, links that leave the repository, names that a terminal or another
-// system reads in another way, and sizes that nobody can review. It says
+// system reads in another way, and what is over changelimits. It says
 // nothing about whether the change is good: that is the job of the gates.
 func (c *Clone) Check(ctx context.Context, base, head string) error {
 	files, err := c.Changed(ctx, base, head)
@@ -204,8 +239,12 @@ func (c *Clone) Check(ctx context.Context, base, head string) error {
 	refuse := func(f File, format string, args ...any) error {
 		return fmt.Errorf("%w: %q %s", ErrRefused, f.Path, fmt.Sprintf(format, args...))
 	}
-	if len(files) > MaxFiles {
-		return fmt.Errorf("%w: the change has %d files, more than %d", ErrRefused, len(files), MaxFiles)
+	sizes := make(map[string]int64, len(files))
+	for _, f := range files {
+		sizes[f.Path] = 0
+	}
+	if len(sizes) > changelimits.MaxFiles { // before asking for each size
+		return tooLarge(sizes)
 	}
 	for _, f := range files {
 		if f.Deleted() {
@@ -228,9 +267,7 @@ func (c *Clone) Check(ctx context.Context, base, head string) error {
 		if err != nil {
 			return err
 		}
-		if size > MaxFileSize {
-			return refuse(f, "has %d bytes, more than %d", size, MaxFileSize)
-		}
+		sizes[f.Path] = size
 		if f.NewMode == modeLink {
 			if size > 4096 {
 				return refuse(f, "is a link with a very long target")
@@ -243,6 +280,14 @@ func (c *Clone) Check(ctx context.Context, base, head string) error {
 				return refuse(f, "is a link to %q, outside the repository", target)
 			}
 		}
+	}
+	return tooLarge(sizes)
+}
+
+// tooLarge comes last: whatever an agent cannot repair goes first.
+func tooLarge(sizes map[string]int64) error {
+	if problems := changelimits.Problems(sizes); len(problems) > 0 {
+		return &TooLargeError{problems}
 	}
 	return nil
 }

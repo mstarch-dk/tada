@@ -47,8 +47,7 @@ func Main(version string, args []string, in io.Reader, out io.Writer) error {
 		}
 		return answer(prepare(workspace{repo: executor.Repo, state: stateDir(), home: executor.Home}, source, version))
 	case "patch":
-		patch, err := patch(workspace{repo: executor.Repo, state: stateDir(), home: executor.Home})
-		return answer(map[string]any{"Patch": patch}, err)
+		return answer(patch(workspace{repo: executor.Repo, state: stateDir(), home: executor.Home}, maxPatch))
 	case "http":
 		var request Request
 		if err := json.NewDecoder(in).Decode(&request); err != nil {

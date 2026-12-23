@@ -824,8 +824,8 @@ limits:
     effect: refuses
     message: the change has … MB
     seen: End reason of the run
-    note: The change is lost, although ADR-0026 says that the work stays.
-    why: No reason is written down
+    note: The largest files stay behind and are named, the rest is kept as a patch, and the run ends.
+    why: Room for the patch in an artifact of 32 MiB, also in base64
   - id: runner-output
     area: agent
     what: Answer of agent-runner
@@ -1296,48 +1296,31 @@ limits:
     compare: 2000 files
     by: orchestrator-worker
     set: constant
-    at:
-      - 'internal/gates/files.go: maxFiles = 2000'
-      - 'internal/gitclone/check.go: MaxFiles = 2000'
+    at: ['internal/changelimits/changelimits.go: MaxFiles = 2000']
     per: change
-    protects: quality
+    protects: stability
     effect: refuses
     message: The commit changes … files, and at most … are allowed.
-    seen: Result of the gate. The agent can try again
-    why: Nobody can review more
+    seen: Result of the commit or of the gate. The agent can try again
+    why: git is asked about each file, and the page names each one. Not measured
   - id: gate-file-size
     area: gates
-    what: Changed files that go back to the agent
-    value: 4 MiB each, 32 MiB together
-    brief: 'Changed files for the agent: 4 MiB each, 32 MiB together'
-    compare: 4194304 bytes
-    by: orchestrator-worker
-    set: constant
-    at:
-      - 'internal/gates/repository.go: const maxRead = 4 << 20'
-      - 'internal/gates/files.go: maxSize = 32 << 20'
-    per: file
-    protects: quality
-    effect: refuses
-    message: 'The changed files are too large'
-    message_in: internal/gates/files.go
-    seen: Result of the gate. The agent can try again
-    why: No reason is written down
-  - id: commit-file-size
-    area: gates
-    what: Changed file that goes to a person
-    value: 10 MiB
+    what: Changed files
+    value: 10 MiB each, 32 MiB together
+    brief: 'Changed files: 10 MiB each, 32 MiB together'
     compare: 10485760 bytes
     by: orchestrator-worker
     set: constant
-    at: ['internal/gitclone/check.go: MaxFileSize = 10 << 20']
+    at:
+      - 'internal/changelimits/changelimits.go: MaxFile  = 10 << 20'
+      - 'internal/changelimits/changelimits.go: MaxTotal = 32 << 20'
     per: file
-    protects: quality
+    protects: stability
     effect: refuses
-    message: bytes, more than
-    seen: 'End reason of the run: "the work of the agent is refused"'
-    note: The agent gets no second try, unlike for a file between 4 and 10 MiB.
-    why: Nobody can review more
+    message: A changed file may have at most … MB. Too large
+    seen: Result of the commit or of the gate. The agent can try again
+    note: The same rule for both. The gate counts all tries together. What passes it, a person can approve (ADR-0042).
+    why: The worker holds a file, its patch and what the approver sees in memory. Not measured
   - id: path-length
     area: gates
     what: Path of a file
@@ -1345,8 +1328,8 @@ limits:
     by: orchestrator-worker
     set: constant
     at:
-      - 'internal/gates/files.go: maxPath = 1000'
-      - 'internal/gates/files.go: maxName = 200'
+      - 'internal/changelimits/changelimits.go: maxPath  = 1000'
+      - 'internal/changelimits/changelimits.go: maxName  = 200'
       - 'internal/gitclone/check.go: len(name) > 1024'
     per: file
     protects: stability
@@ -1465,20 +1448,18 @@ limits:
     why: No reason is written down
   - id: approval-diff
     area: product
-    what: Diff that a person can approve
-    value: 1 MiB, only text
+    what: Difference on the page of a change
+    value: 1 MiB
     compare: 1048576 bytes
-    by: integrations
+    by: orchestrator-worker
     set: constant
-    at: ['internal/promotion/evidence.go: maxDiff = 1 << 20']
+    at: ['internal/promotion/evidence.go: maxDiff        = 1 << 20']
     per: change
-    protects: safety
-    effect: refuses
-    message: 'A person cannot see all of the change: it is too large, or a file has content that is not text.'
-    message_in: internal/promotion/change.go
-    seen: The page of the change
-    note: The run is paid for by then, and no gate says it earlier. A file that is not text has the same effect at any size.
-    why: Far more than a person reads
+    protects: stability
+    effect: cuts
+    seen: The page and `tada review` name each file that is not shown
+    note: The shortest differences come first. For the others, and for files that are not text, the approver confirms that they were not shown, and `tada file` saves them (ADR-0042).
+    why: Far more than a person reads, and a browser still shows it
   - id: explanation
     area: product
     what: Explanation of the agent for the approval
@@ -2868,13 +2849,13 @@ paths:
     question: How large can a change be, and why does it not move on?
     steps:
       - {at: It leaves the sandbox, limits: [patch]}
-      - {at: git checks it, limits: [git-fetch, git-output, commit-file-size, path-length]}
+      - {at: git checks it, limits: [git-fetch, git-output, gate-files, gate-file-size, path-length]}
       - {at: The gates, limits: [gate-files, gate-file-size, tries]}
       - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
       - {at: The promotion, limits: [one-promotion, staging-attempts, keeper-time, own-pull, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
-      - {limit: approval-diff, why: 'All limits before it are higher. So a change can pass each gate, and then nobody can approve it'}
+      - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)'}
       - {limit: one-promotion, why: 'For the time. The first change in staging holds up the others'}
   - id: plan
     title: A plan with many items
@@ -2915,7 +2896,7 @@ symptoms:
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
   - {what: 'A run ended without a clear reason', limits: [server-memory, sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
   - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
-  - {what: 'A change is good, and nobody can approve it', limits: [approval-diff, approval-login], look: 'The page of the change'}
+  - {what: 'A change is good, and nobody can approve it', limits: [approval-login], look: 'The page of the change'}
   - {what: 'An approved change does not move on', limits: [one-promotion, github-rate, staging-attempts], look: 'The open pull request of the repository, and the log of `integrations`'}
   - {what: 'A revert or a merge was not noticed', limits: [signal-text, merge-commits, main-commits, own-pull], look: 'Nothing shows it. Compare with GitHub'}
   - {what: 'An item shows old faults of its plan', limits: [plan-faults], look: 'The page of the plan has the right ones'}
@@ -2930,11 +2911,9 @@ revise:
   - {kind: silent, limits: [forwarder-connections], what: 'The 101st connection of a sandbox is closed without a line in the log'}
   - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
   - {kind: contradictory, limits: [run-token, definition-ranges], what: 'A definition may ask for a try of 6 hours, but a token lasts 2. Today''s 45 minutes are safe'}
-  - {kind: contradictory, limits: [gate-files, commit-file-size, approval-diff], what: 'A change may have 2000 files of 10 MiB, and nobody can approve more than 1 MiB. The run is paid for by then'}
   - {kind: contradictory, limits: [server-memory, sandbox-memory, runs-at-once], what: 'Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each'}
   - {kind: contradictory, limits: [lost-time, gate-lifetime], what: 'A gate may work for up to 270 minutes, and counts as lost after 90'}
   - {kind: contradictory, limits: [run-cost, unusual-cost], what: 'A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded'}
-  - {kind: contradictory, limits: [patch], what: 'A change above 20 MiB is lost, although ADR-0026 says that the work stays'}
   - {kind: no effect, limits: [run-cost, step-cost], what: '€2 stands in the database, in the pipeline and in the agent. Raising one changes nothing'}
   - {kind: no effect, limits: [tool-arguments, agentgateway-body, tool-server-body], what: 'The setting accepts 8 MiB and `backlog-tools` 9 MiB, but agentgateway stops at 2 MiB'}
   - {kind: no effect, limits: [definition-ranges], what: 'The highest values of the schemas are far above the row `run_controls`, which counts'}
@@ -2970,8 +2949,9 @@ left_out:
   - {in: internal/agentrun/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/gates/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/gates/gates.go, text: 'shorten(text, 2000)', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/gates/files.go, text: 'const most = 10', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/gates/files.go, text: '> 120', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/changelimits/changelimits.go, text: 'const most = 10', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/changelimits/changelimits.go, text: '> 120', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/promotion/evidence.go, text: 'maxFileDiff    = 32 << 20', reason: 'Refuses nothing: above it, the approver can save the new content instead of the difference'}
   - {in: internal/gates/quarantine.go, reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/environment/readiness.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/modelgateway/gateway.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}

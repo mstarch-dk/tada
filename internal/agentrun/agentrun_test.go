@@ -29,6 +29,7 @@ type machine struct {
 	created int
 	spec    sandbox.Spec
 	patch   string // what agent-runner answers
+	left    []executor.LeftOut
 	output  string // the file of an Output; empty if the agent wrote none
 }
 
@@ -40,7 +41,7 @@ func (m *machine) Exec(_ context.Context, _ string, c sandbox.Command) (int, err
 		_, err := io.WriteString(c.Stdout, m.output)
 		return 0, err
 	}
-	return 0, json.NewEncoder(c.Stdout).Encode(map[string][]byte{"Patch": []byte(m.patch)})
+	return 0, json.NewEncoder(c.Stdout).Encode(executor.Patch{Patch: []byte(m.patch), LeftOut: m.left})
 }
 
 func (m *machine) Create(_ context.Context, id string, spec sandbox.Spec) error {
@@ -422,6 +423,32 @@ func TestInterrupt(t *testing.T) {
 		assert.Equal(t, want, outcome.Reason, outcome.Detail)
 		assert.Equal(t, "half", w.store.patch, "what there was is kept")
 	}
+}
+
+// TestTooLarge: a part of the work is kept, a person learns what is missing, and
+// it never counts as finished.
+func TestTooLarge(t *testing.T) {
+	left := []executor.LeftOut{{Path: "build/app.bin", Bytes: 30 << 20}}
+	want := "the change was too large to leave the sandbox. These files are not kept: build/app.bin (30.0 MB)"
+	w := newWorld()
+	w.agent.result = executor.Result{Reason: executor.Failed, Patch: []byte("rest"), LeftOut: left}
+	outcome, err := w.Run(t.Context(), attempt())
+	require.NoError(t, err)
+	assert.Equal(t, Failed, outcome.Reason)
+	assert.Contains(t, outcome.Detail, want)
+	assert.Equal(t, "rest", w.store.patch)
+
+	w = newWorld()
+	w.agent.result = executor.Result{Reason: executor.Finished, Patch: []byte("rest"), LeftOut: left}
+	_, err = w.Run(t.Context(), attempt())
+	require.ErrorContains(t, err, "a part is missing")
+
+	// agent-runner answers for an executor that says finished.
+	m := &machine{patch: "rest", left: left}
+	result, err := executor.Runner{Sandboxes: m}.WithPatch(t.Context(), "x", executor.Result{Reason: executor.Finished})
+	require.NoError(t, err)
+	assert.Equal(t, executor.Failed, result.Reason)
+	assert.Equal(t, left, result.LeftOut)
 }
 
 // TestLimitsOnTime: each one ends the try, also with an agent that does not
