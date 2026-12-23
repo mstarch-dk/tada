@@ -1,0 +1,291 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1160" width="1700" height="1160" role="img" aria-labelledby="title desc">
+  <title id="title">The way of the work in tada: from an idea to a merged change, and where people decide</title>
+  <desc id="desc">People, their assistants and a planner write items into one backlog. A person releases items. tada starts them by itself, an agent works in a sandbox, and checks judge the change. A person approves the change and a person merges it on GitHub. The merge completes the item, so that what waited for it can begin.</desc>
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
+    .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
+    .zone { font-size: 18px; font-weight: 700; } .sub { font-size: 13px; fill: #52617a; }
+    .name { font-size: 13.5px; font-weight: 700; } .tech { font-size: 12.5px; fill: #52617a; font-weight: 600; }
+    .mid { text-anchor: middle; } .end { text-anchor: end; } .small { font-size: 12px; } .strong { font-weight: 700; }
+    .chip { font-size: 11px; font-weight: 600; fill: #fff; }
+    .page { fill: #fbfcfe; } .server { fill: #f1f5fa; stroke: #b4c0d0; stroke-width: 2; }
+    .danger { fill: #fff5f1; stroke: #cf6a45; stroke-width: 2; } .plain { fill: #fff; stroke: #c3ccd8; stroke-width: 1.5; }
+    .service { fill: #e3edfb; stroke: #4a7fc1; stroke-width: 1.6; } .store { fill: #e2f4ea; stroke: #3f9a68; stroke-width: 1.6; }
+    .sandbox { fill: #fde8e1; stroke: #cf6a45; stroke-width: 1.6; } .external { fill: #eceff3; stroke: #8a94a3; stroke-width: 1.6; }
+    .person { fill: #fff3d6; stroke: #d19a1d; stroke-width: 1.6; }
+    .planned > rect:first-of-type, rect.planned, path.planned { stroke-dasharray: 7 5; }
+    .line { fill: none; stroke-width: 2.4; } .http { stroke: #2f6fbf; } .grpc { stroke: #7a4fb5; } .git { stroke: #c8641b; }
+    .ssh { stroke: #2b3648; } .s3 { stroke: #3f9a68; } .out { stroke: #7a8699; }
+    .icon { fill: none; stroke: #33415a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .halo { stroke: #fbfcfe; stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <marker id="a-out" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse" overflow="visible"><path d="M-3 -1.500L10 5L-3 11.500z" fill="#7a8699"/></marker>
+    <symbol id="check" viewBox="0 0 24 24"><g class="icon"><circle cx="12" cy="12" r="10"/><path d="M7 12l3.500 3.500L17 9"/></g></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><g class="icon"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></g></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><g class="icon"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></g></symbol>
+    <symbol id="db" viewBox="0 0 24 24"><g class="icon"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g></symbol>
+    <symbol id="door" viewBox="0 0 24 24"><g class="icon"><path d="M10 3h10v18H10M3 12h11M10 8l4 4-4 4"/></g></symbol>
+    <symbol id="flow" viewBox="0 0 24 24"><g class="icon"><rect x="2" y="3" width="7" height="6" rx="1"/><rect x="15" y="9" width="7" height="6" rx="1"/><rect x="2" y="15" width="7" height="6" rx="1"/><path d="M9 6h3v12H9M12 12h3"/></g></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="#181717" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><g class="icon"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></g></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><g class="icon"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></g></symbol>
+    <symbol id="logs" viewBox="0 0 24 24"><g class="icon"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></g></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><g class="icon"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.500-8 8-8s8 3 8 8"/></g></symbol>
+    <symbol id="robot" viewBox="0 0 24 24"><g class="icon"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v2M15 13v2M2 13v3M22 13v3"/><circle cx="12" cy="3" r="1"/></g></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><g class="icon"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8zM12 7v6M12 17h.01"/></g></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><g class="icon"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/></g></symbol>
+  </defs>
+  <rect class="page" width="1700" height="1160" rx="16"/>
+  <text class="title" x="30" y="52">tada: the way of the work</text>
+  <text class="ask" x="30" y="82">How does work get from an idea to a merged change, and where do people decide?</text>
+  <text class="end sub" x="1670" y="52">tada (Think, Architect, Develop, Assure)</text>
+  <text class="end sub" x="1670" y="74">As of 2026-12-23</text>
+  <rect class="person" x="30" y="102" width="1640" height="48" rx="12"/>
+  <use href="#person" x="46" y="115" width="22" height="22"/>
+  <text x="78" y="132" style="font-size:16px"><tspan class="strong">People decide what tada may do, and what goes into the product.</tspan> In between, tada works alone. Each yellow box is a person.</text>
+
+  <!-- Ideas -->
+  <text class="zone" x="30" y="188">1  Ideas</text>
+  <g class="box" transform="translate(30 204)">
+    <rect class="person" width="240" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person writes</text>
+    <text class="small" x="12" y="46">items in their own words, on</text>
+    <text class="small" x="12" y="62">the pages or the command line</text>
+  </g>
+  <g class="box" transform="translate(30 360)">
+    <rect class="external" width="240" height="106" rx="10"/>
+    <use href="#terminal" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">An assistant writes</text>
+    <text class="small" x="12" y="46">such as Claude Code, for its</text>
+    <text class="small" x="12" y="62">person, with a token of its own</text>
+  </g>
+  <g class="box" transform="translate(30 516)">
+    <rect class="person" width="240" height="106" rx="10"/>
+    <use href="#logs" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person hands over</text>
+    <text class="small" x="12" y="46">a specification: the text of</text>
+    <text class="small" x="12" y="62">a larger solution</text>
+  </g>
+
+  <!-- Plan -->
+  <text class="zone" x="320" y="188">2  Plan</text>
+  <g class="box" transform="translate(320 204)">
+    <rect class="store" width="260" height="106" rx="10"/>
+    <use href="#layers" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Items</text>
+    <text class="small" x="12" y="46">what is wanted, how to see that it</text>
+    <text class="small" x="12" y="62">is done, and what has to come first.</text>
+    <text class="small" x="12" y="78">Nothing starts from an item alone</text>
+  </g>
+  <g class="box planned" transform="translate(320 360)">
+    <rect class="person" width="260" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person approves the plan</text>
+    <text class="small" x="12" y="46">or asks for changes,</text>
+    <text class="small" x="12" y="62">as often as needed</text>
+  </g>
+  <g class="box" transform="translate(320 516)">
+    <rect class="sandbox" width="260" height="106" rx="10"/>
+    <use href="#robot" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Planner</text>
+    <text class="small" x="12" y="46">an agent that cuts the work into</text>
+    <text class="small" x="12" y="62">small items. tada checks that no part</text>
+    <text class="small" x="12" y="78">of the specification is forgotten</text>
+  </g>
+  <path class="line out" d="M270 257H317" marker-end="url(#a-out)"/>
+  <path class="line out" d="M270 413H295V285H317" marker-end="url(#a-out)"/>
+  <path class="line out" d="M270 569H317" marker-end="url(#a-out)"/>
+  <path class="line out planned" d="M390 516V469" marker-end="url(#a-out)"/>
+  <text class="small halo" x="400" y="496">plan</text>
+  <path class="line out planned" d="M510 466V513" marker-end="url(#a-out)"/>
+  <text class="small halo end" x="500" y="496">changes</text>
+  <path class="line out planned" d="M450 360V313" marker-end="url(#a-out)"/>
+  <text class="small halo" x="460" y="340">approved</text>
+
+  <!-- Release -->
+  <text class="zone" x="630" y="188">3  Release</text>
+  <g class="box" transform="translate(630 204)">
+    <rect class="person" width="220" height="122" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person releases</text>
+    <text class="small" x="12" y="46">one item, several or a whole</text>
+    <text class="small" x="12" y="62">goal. tada asks first what it</text>
+    <text class="small" x="12" y="78">will need to know</text>
+  </g>
+  <g class="box" transform="translate(630 376)">
+    <rect class="person" width="220" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person answers</text>
+    <text class="small" x="12" y="46">yes or no. The agent has</text>
+    <text class="small" x="12" y="62">stopped; after a yes, tada</text>
+    <text class="small" x="12" y="78">begins again</text>
+  </g>
+  <g class="box" transform="translate(630 516)">
+    <rect class="person" width="220" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person takes over</text>
+    <text class="small" x="12" y="46">when three tries failed, or</text>
+    <text class="small" x="12" y="62">the change was rejected</text>
+  </g>
+  <path class="line out" d="M580 257H627" marker-end="url(#a-out)"/>
+
+  <!-- tada works -->
+  <text class="zone" x="900" y="188">4  tada works</text>
+  <rect class="server" x="900" y="204" width="360" height="432" rx="14"/>
+  <text class="mid strong" x="1080" y="227">No person needed, also at night</text>
+  <g class="box" transform="translate(916 240)">
+    <rect class="service" width="328" height="86" rx="10"/>
+    <use href="#flow" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">tada starts the next item</text>
+    <text class="small" x="12" y="46">the most important one that nothing blocks,</text>
+    <text class="small" x="12" y="62">within the limits on money and number</text>
+  </g>
+  <g class="box" transform="translate(916 376)">
+    <rect class="sandbox" width="328" height="106" rx="10"/>
+    <use href="#robot" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">An agent does the work</text>
+    <text class="small" x="12" y="46">in a sandbox, with no way to GitHub.</text>
+    <text class="small" x="12" y="62">It knows the item, its goal, and the results</text>
+    <text class="small" x="12" y="78">of the work before it</text>
+  </g>
+  <g class="box" transform="translate(916 532)">
+    <rect class="service" width="328" height="90" rx="10"/>
+    <use href="#check" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">tada checks the change</text>
+    <text class="small" x="12" y="46">builds it, runs old and new tests, looks for</text>
+    <text class="small" x="12" y="62">secrets. The agent has three tries</text>
+  </g>
+  <path class="line out" d="M850 280H913" marker-end="url(#a-out)"/>
+  <path class="line out" d="M1080 326V373" marker-end="url(#a-out)"/>
+  <path class="line out" d="M1040 482V529" marker-end="url(#a-out)"/>
+  <text class="small halo end" x="1030" y="510">change</text>
+  <path class="line out" d="M1140 532V485" marker-end="url(#a-out)"/>
+  <text class="small halo" x="1150" y="510">try again</text>
+  <path class="line out" d="M916 455H853" marker-end="url(#a-out)"/>
+  <text class="small halo mid" x="885" y="447">question</text>
+  <path class="line out" d="M850 400H875V305H913" marker-end="url(#a-out)"/>
+  <text class="small halo end" x="867" y="356">yes</text>
+  <path class="line out" d="M916 577H853" marker-end="url(#a-out)"/>
+
+  <!-- Decide, product -->
+  <text class="zone" x="1288" y="188">5  Decide</text>
+  <text class="zone" x="1494" y="188">6  Product</text>
+  <g class="box" transform="translate(1288 516)">
+    <rect class="person" width="176" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person approves</text>
+    <text class="small" x="12" y="46">sees the change, the</text>
+    <text class="small" x="12" y="62">checks, and what was</text>
+    <text class="small" x="12" y="78">not checked</text>
+  </g>
+  <g class="box planned" transform="translate(1288 340)">
+    <rect class="plain" width="176" height="126" rx="10"/>
+    <use href="#door" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Later</text>
+    <text class="small" x="12" y="46">Without this stop,</text>
+    <text class="small" x="12" y="62">if the item was released</text>
+    <text class="small" x="12" y="78">in the mode "auto" or</text>
+    <text class="small" x="12" y="94">"plan". The merge stays</text>
+  </g>
+  <g class="box" transform="translate(1494 516)">
+    <rect class="person" width="176" height="106" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person merges</text>
+    <text class="small" x="12" y="46">the pull request</text>
+    <text class="small" x="12" y="62">on GitHub. tada</text>
+    <text class="small" x="12" y="78">never can</text>
+  </g>
+  <g class="box" transform="translate(1494 340)">
+    <rect class="external" width="176" height="126" rx="10"/>
+    <use href="#github" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">The product</text>
+    <text class="small" x="12" y="46">the change is in the</text>
+    <text class="small" x="12" y="62">main branch</text>
+  </g>
+  <path class="line out" d="M1244 577H1285" marker-end="url(#a-out)"/>
+  <path class="line out" d="M1464 577H1491" marker-end="url(#a-out)"/>
+  <path class="line out" d="M1582 516V469" marker-end="url(#a-out)"/>
+  <path class="line out planned" d="M1376 466V516"/>
+
+  <!-- The backlog -->
+  <rect class="store" x="30" y="700" width="1640" height="104" rx="14"/>
+  <use href="#db" x="46" y="714" width="26" height="26"/>
+  <text class="zone" x="80" y="734">The backlog</text>
+  <text class="sub" x="200" y="734">one list for people, their assistants and tada</text>
+  <text class="strong" x="46" y="766">Goals and items</text>
+  <text class="small" x="46" y="784">what is wanted, and why</text>
+  <text class="strong" x="370" y="766">Order</text>
+  <text class="small" x="370" y="784">priority, and what blocks what</text>
+  <text class="strong" x="694" y="766">Questions</text>
+  <text class="small" x="694" y="784">and the answers of people</text>
+  <text class="strong" x="1018" y="766">Results</text>
+  <text class="small" x="1018" y="784">what was done and decided</text>
+  <text class="strong" x="1342" y="766">History</text>
+  <text class="small" x="1342" y="784">who changed what, and when</text>
+  <path class="line out" d="M450 622V697" marker-end="url(#a-out)" marker-start="url(#a-out)"/>
+  <text class="small halo" x="462" y="666">items and plans</text>
+  <path class="line out" d="M985 697V639" marker-end="url(#a-out)"/>
+  <text class="small halo" x="997" y="672">context</text>
+  <path class="line out" d="M1110 636V697" marker-end="url(#a-out)"/>
+  <text class="small halo" x="1122" y="672">note, new ideas as drafts</text>
+  <path class="line out" d="M1582 622V697" marker-end="url(#a-out)"/>
+  <text class="small halo end" x="1570" y="666">done: what waited can begin</text>
+
+  <!-- Beside tada -->
+  <rect class="plain" x="30" y="868" width="1130" height="122" rx="14"/>
+  <text class="zone" x="46" y="896">The same backlog, without tada</text>
+  <text class="sub" x="340" y="896">useful also when no agent works</text>
+  <g class="box" transform="translate(46 910)">
+    <rect class="person" width="330" height="64" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person takes an item</text>
+    <text class="small" x="12" y="46">so tada leaves it alone</text>
+  </g>
+  <g class="box" transform="translate(431 910)">
+    <rect class="person" width="330" height="64" rx="10"/>
+    <use href="#code" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">A person builds it</text>
+    <text class="small" x="12" y="46">alone, or with an assistant</text>
+  </g>
+  <g class="box" transform="translate(816 910)">
+    <rect class="external" width="330" height="64" rx="10"/>
+    <use href="#github" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">The pull request names the item</text>
+    <text class="small" x="12" y="46">"Completes: MR-12"; the merge completes it</text>
+  </g>
+  <path class="line out" d="M376 942H428" marker-end="url(#a-out)"/>
+  <path class="line out" d="M761 942H813" marker-end="url(#a-out)"/>
+  <path class="line out" d="M210 804V865" marker-end="url(#a-out)"/>
+  <text class="small halo" x="222" y="840">an item</text>
+  <path class="line out" d="M980 868V807" marker-end="url(#a-out)"/>
+  <text class="small halo" x="992" y="840">done</text>
+  <rect class="plain" x="1190" y="868" width="480" height="122" rx="14"/>
+  <use href="#copy" x="1204" y="879" width="22" height="22"/>
+  <text class="zone" x="1236" y="896">Move in, move out</text>
+  <text class="small" x="1206" y="924">A whole backlog comes in from Backlog.md, and goes back as files</text>
+  <text class="small" x="1206" y="942">that Backlog.md reads. Only a person can do this, and an import</text>
+  <text class="small" x="1206" y="960">starts nothing.</text>
+  <path class="line out" d="M1430 807V865" marker-end="url(#a-out)" marker-start="url(#a-out)"/>
+  <text class="small halo" x="1442" y="840">import, export</text>
+
+  <!-- Never -->
+  <rect class="plain" x="30" y="1010" width="1640" height="44" rx="12"/>
+  <use href="#stop" x="46" y="1021" width="22" height="22"/>
+  <text x="78" y="1037" style="font-size:14px"><tspan class="strong">Refused to every assistant and agent:</tspan> release work, approve a plan or a change, answer a question of tada. An assistant can edit items. An agent can only propose new ones.</text>
+  <rect class="person" x="30" y="1076" width="24" height="18" rx="4"/>
+  <text x="61" y="1090">a person decides or acts</text>
+  <rect class="service" x="261" y="1076" width="24" height="18" rx="4"/>
+  <text x="292" y="1090">tada works alone</text>
+  <rect class="sandbox" x="436" y="1076" width="24" height="18" rx="4"/>
+  <text x="467" y="1090">an agent, untrusted</text>
+  <rect class="store" x="632" y="1076" width="24" height="18" rx="4"/>
+  <text x="663" y="1090">kept in the backlog</text>
+  <rect class="external" x="828" y="1076" width="24" height="18" rx="4"/>
+  <text x="859" y="1090">outside tada</text>
+  <rect class="service planned" x="975" y="1076" width="24" height="18" rx="4"/>
+  <text x="1006" y="1090">not built yet</text>
+  <text class="sub" x="30" y="1120">Built and tested, but not yet used for a real change: no paid model has worked with the planner or the backlog, and the pilot does not have the pages and the tools for agents.</text>
+  <text class="sub" x="30" y="1140">tada starts items by itself only in a repository where an administrator has switched this on. Without it, a person starts each run.</text>
+</svg>

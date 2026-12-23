@@ -1,6 +1,17 @@
 # Overview of tada (Think, Architect, Develop, Assure)
 
-**What does tada consist of, where does it run, and what keeps it safe?** Three posters for somebody who sees tada for the first time. The [other diagrams](README.md#the-other-diagrams) have the details and the flows. Click a poster to read it at full size.
+**How does work flow through tada, what does it consist of, where does it run, and what keeps it safe?** Four posters for somebody who sees tada for the first time. The [other diagrams](README.md#the-other-diagrams) have the details and the flows. Click a poster to read it at full size.
+
+## The way of the work
+
+How does work get from an idea to a merged change, and where do people decide?
+
+[![The way from an idea through the backlog, the release, the work of tada and the approval to the merge, with each place where a person decides](flow.svg)](flow.svg)
+
+- **It shows what is built,** with planned parts dashed, and not what the pilot already has.
+- **It leaves out the details:** the checks, the states of an item and when a run waits are in [pipeline.md](pipeline.md).
+
+Details: [pipeline.md](pipeline.md), [promotion.md](promotion.md) and [Work with an assistant](../assistants.md).
 
 ## The platform
 
