@@ -376,6 +376,8 @@ WSL2 resource limits (document `.wslconfig`); Docker socket exposure (proxy); co
 
 *(Note 2026-12-19, TASK-6: the baseline is done, and the owner replaced these criteria with [success-criteria.md](../docs/research/success-criteria.md). Two decide: the review in tada stops patches that give wrong results although all tests pass, and at most 1 in 10 such patches reaches the owner. It also makes the gate after phase 1 concrete, and adds one after phase 2: tada must beat the same agent followed by a single review with a second model.)*
 
+*(Note 2026-12-23: the owner dropped both gates, after phase 1 and after phase 2, and cancelled the ten pilot tasks (TASK-12.18). Wrong patches no longer decide about tada. Phase 2 ends with one general pipeline and a scoreboard: which model did which work, how much was accepted, and at what cost. See the note in [success-criteria.md](../docs/research/success-criteria.md) and TASK-21.)*
+
 ---
 
 ## 17. Verification of the platform

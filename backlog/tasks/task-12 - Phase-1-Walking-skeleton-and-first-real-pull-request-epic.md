@@ -4,9 +4,9 @@ title: 'Phase 1: Walking skeleton and first real pull request (epic)'
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-23T20:45:06Z'
+updated_date: '2026-12-23T20:49:04Z'
 field_updated_at:
-  content: '2026-12-23T20:45:06.572Z'
+  content: '2026-12-23T20:49:04.504Z'
 labels:
   - phase-1
   - epic
@@ -37,4 +37,6 @@ tada has a tested local environment and its decisions, but no code that does its
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. So the decision to go on or stop after phase 1 is dropped too. Criterion 2, a bug fix by tada that is merged in market-radar, stays open and has no task of its own now.
+
+2026-12-23: criterion 2 has its task now: TASK-12.21 [First real bug fix].
 <!-- SECTION:NOTES:END -->
