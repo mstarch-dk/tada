@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/gen/db"
 	"tada/internal/runtoken"
 )
 
@@ -188,13 +189,51 @@ func TestPostgresBudgetAtTheSameTime(t *testing.T) {
 	}
 }
 
+// A repeated request is recorded, costs nothing, and does not hide how the call
+// ended whose answer it got.
+func TestPostgresRepeatedRequest(t *testing.T) {
+	pool := connect(t)
+	run, _, step := newRun(t, pool, levelStandard, 20_000)
+	store := Postgres{pool}
+	id, err := store.Begin(t.Context(), run, step, func(Run) (Call, error) { return Call{Highest: 100}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Begin(t.Context(), run, step, func(r Run) (Call, error) {
+		if r.Spent != 100 {
+			t.Errorf("spent %d", r.Spent)
+		}
+		return Call{}, refusal{status: http.StatusConflict, stop: StopRepeated, message: "repeats"}
+	})
+	if r := (refusal{}); !errors.As(err, &r) || r.stop != StopRepeated {
+		t.Fatal(err)
+	}
+	if err := store.Finish(t.Context(), id, Result{Cost: 10, Stop: StopCutOff}); err != nil {
+		t.Fatal(err)
+	}
+	last, err := db.New(pool).GetLastModelCall(t.Context(), pgUUID(step))
+	if err != nil || last.Status != "succeeded" || last.StopReason.String != StopCutOff {
+		t.Errorf("the last call is %+v, %v", last, err)
+	}
+	if _, err := store.Begin(t.Context(), run, step, func(r Run) (Call, error) {
+		if r.Spent != 10 || r.Calls != 1 {
+			t.Errorf("spent %d in %d calls", r.Spent, r.Calls)
+		}
+		return Call{}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A recording is found by its hash, only in the named run, and only by a run of
 // the same repository.
 func TestPostgresRecording(t *testing.T) {
 	pool := connect(t)
 	recordedRun, _, step := newRun(t, pool, levelStandard, 20_000)
 	sameRepository, _, _ := newRun(t, pool, levelStandard, 20_000)
-	if _, err := pool.Exec(t.Context(), `UPDATE work_items SET repository_id = $1 WHERE id = $2`, recordedRun, sameRepository); err != nil {
+	// An item keeps its repository, so the run gets another item.
+	if _, err := pool.Exec(t.Context(), `WITH item AS (INSERT INTO work_items (repository_id, type, title, body, created_by)
+		VALUES ($1, 'bug_fix', 't', 'b', $1) RETURNING id) UPDATE runs SET work_item_id = item.id FROM item WHERE runs.id = $2`, recordedRun, sameRepository); err != nil {
 		t.Fatal(err)
 	}
 	otherRepository, _, _ := newRun(t, pool, levelStandard, 20_000)

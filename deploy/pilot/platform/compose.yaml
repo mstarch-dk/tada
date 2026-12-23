@@ -259,7 +259,7 @@ services:
     image: ${TADA_IMAGE:?deploy sets it}
     command: [model-gateway]
     read_only: true
-    stop_grace_period: 310s # calls that are under way have to be paid for
+    stop_grace_period: 730s # calls that are under way have to be paid for; see internal/modelgateway/calltime
     depends_on: {migrations: {condition: service_completed_successfully}}
     env_file: [{path: /run/tada/env/model-gateway.env, format: raw}]
     environment:

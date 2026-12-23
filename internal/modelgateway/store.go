@@ -54,6 +54,9 @@ const (
 	// StopSteps means that the call was refused, because the agent did not stop
 	// at its limit on steps.
 	StopSteps = "over_steps"
+	// StopRepeated means that the request was not sent, because it got the answer
+	// of an equal call that was already paid for.
+	StopRepeated = "repeated"
 )
 
 var errUnknownRun = errors.New("the run or the step does not exist")

@@ -110,7 +110,9 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | Nothing of a run shows a sign of life for 90 minutes | The worker ends the run, and a person gets the work item |
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
 | The worker stops and never comes back to a run | A check every 15 seconds removes sandboxes of runs that are not active or past their lifetime. In the local stacks, this check and the one for users run every 2 seconds (`CLEAN_UP_INTERVAL`), so that tests do not wait |
-| The provider is busy or does not answer | `model-gateway` tries up to three times; only an answer counts against the budget |
+| The provider is busy or does not answer | `model-gateway` tries up to three times, within 10 minutes for the whole call. A failure costs nothing; a call that reaches the 10 minutes counts with its highest cost, because the provider may charge for it |
+| OpenHands gives up on a model call and asks again | It waits 12 minutes, longer than a call may take, so this needs a lost connection. The first call goes on, because it is paid for, and the second request gets its answer |
+| `model-gateway` is restarted during a call | It takes no new calls, and ends when the running ones have their answer. A call that is lost in a crash counts with its highest cost |
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |

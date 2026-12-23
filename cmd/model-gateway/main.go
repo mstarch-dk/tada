@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/modelgateway"
+	"tada/internal/modelgateway/calltime"
 	"tada/internal/runtoken"
 	"tada/internal/tracing"
 )
@@ -72,7 +73,7 @@ func run() error {
 		defer close(stopped)
 		<-ctx.Done()
 		// Calls that are under way have to be paid for, so let them end.
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		shutdown, cancel := context.WithTimeout(context.Background(), calltime.Stop)
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
