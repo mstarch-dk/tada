@@ -68,7 +68,7 @@ func (s *Sessions) begin(ctx context.Context, who identity) (token string, err e
 				"%s has no role in tada; an administrator can give you one. You are person %s", printable(who.login), uuid.UUID(person.Bytes)))
 			return writeEvent(ctx, q, "person.login_refused", person, nil)
 		}
-		if err := errors.Join(q.DeleteEndedSessions(ctx), q.DeleteEndedAssistantTokens(ctx)); err != nil {
+		if err := errors.Join(q.DeleteEndedSessions(ctx), q.DeleteEndedAssistantTokens(ctx, db.DeleteEndedAssistantTokensParams{Life: interval(assistantLife), Unused: interval(assistantUnused)})); err != nil {
 			return err
 		}
 		if err := writeEvent(ctx, q, "person.logged_in", person, nil); err != nil {

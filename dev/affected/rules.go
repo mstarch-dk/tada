@@ -67,7 +67,7 @@ var checks = []check{
 	},
 	{
 		name: "auth-test", run: []string{"auth-test"},
-		paths: []string{"internal/auth/", "db/queries/auth.sql", "db/migrations/*_sessions.sql", "db/migrations/*_assistant_tokens.sql"},
+		paths: []string{"internal/auth/", "db/queries/auth.sql", "db/migrations/*_sessions.sql", "db/migrations/*_assistant_tokens*.sql"},
 	},
 	{
 		name: "runcontrol-test", run: []string{"runcontrol-test"},

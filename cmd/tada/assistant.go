@@ -86,8 +86,8 @@ func newAssistant(ctx context.Context, args []string) error {
 		return err
 	}
 	// The token alone on the standard output, for a pipe.
-	_, _ = fmt.Fprintf(stderr, "The token of %s, shown only now. It ends at %s, or after 1 hour without use.\nWhere the assistant works: tada login --assistant\n",
-		oneLine(made.Msg.Assistant.Name), minute(made.Msg.Assistant.EndsAt))
+	_, _ = fmt.Fprintf(stderr, "The token of %s, shown only now. It ends at %s, or at %s if it is not used before.\nWhere the assistant works: tada login --assistant\n",
+		oneLine(made.Msg.Assistant.Name), minute(made.Msg.Assistant.EndsAt), minute(made.Msg.Assistant.EndsUnusedAt))
 	printLine(made.Msg.Token)
 	return nil
 }
@@ -106,7 +106,7 @@ func listAssistants(ctx context.Context, _ []string) error {
 	}
 	table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	for _, a := range list.Msg.Assistants {
-		_, _ = fmt.Fprintf(table, "%s\tlast used %s\tends at %s\n", oneLine(a.Name), minute(a.LastUsedAt), minute(a.EndsAt))
+		_, _ = fmt.Fprintf(table, "%s\tlast used %s\tends at %s\tor, if not used before, at %s\n", oneLine(a.Name), minute(a.LastUsedAt), minute(a.EndsAt), minute(a.EndsUnusedAt))
 	}
 	return table.Flush()
 }
