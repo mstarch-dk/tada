@@ -16,7 +16,7 @@ func TestAssistantMay(t *testing.T) {
 	writes := map[string]bool{
 		tadav1connect.BacklogServiceCreateItemProcedure: true, tadav1connect.BacklogServiceEditItemsProcedure: true, tadav1connect.BacklogServiceTakeItemProcedure: true,
 		tadav1connect.BacklogServiceCreateMilestoneProcedure: true, tadav1connect.BacklogServiceEditMilestoneProcedure: true,
-		tadav1connect.BacklogServiceRaiseRequestProcedure: true,
+		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true,
 	}
 	reads := map[string]bool{
 		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,
@@ -25,6 +25,7 @@ func TestAssistantMay(t *testing.T) {
 		tadav1connect.BacklogServiceListItemsProcedure: true, tadav1connect.BacklogServiceGetItemProcedure: true, tadav1connect.BacklogServiceGetItemHistoryProcedure: true,
 		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
 		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
+		tadav1connect.ReleaseServicePreviewReleaseProcedure: true,
 	}
 	person := Caller{Roles: []Role{Admin}, Fresh: true}
 	assistant := person
@@ -42,8 +43,11 @@ func TestAssistantMay(t *testing.T) {
 		}
 	}
 
+	// The release has an RPC, and its action is one that no assistant may do.
+	require.Equal(t, ReleaseItem, rules[tadav1connect.ReleaseServiceReleaseItemsProcedure])
+
 	// Without an RPC today, and an action that nobody knows yet.
-	for _, action := range []Action{ReleaseItem, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, "something new"} {
+	for _, action := range []Action{PullPackages, TakeOverRun, AnswerGate, WidenRights, ChangeBudgets, "something new"} {
 		require.ErrorContains(t, assistant.May(action), "an assistant may not", action)
 	}
 	// Never more than the person.

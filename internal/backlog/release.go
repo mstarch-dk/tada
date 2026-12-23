@@ -1,0 +1,371 @@
+package backlog
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"tada/internal/auth"
+	"tada/internal/gen/db"
+)
+
+// Choice is an item that a person releases, as they have read it.
+type Choice struct {
+	Number  string
+	Version int32
+	Type    string // one of ReleaseTypes
+	// Parent is the version of its parent, whose text the agent gets too.
+	Parent int32
+}
+
+// Release lets tada do an item, as it is in this version. Only a person can.
+// workType is one of ReleaseTypes. The mode is Manual when it is empty.
+func (b Backlog) Release(ctx context.Context, a Actor, id uuid.UUID, version int32, workType, mode string) error {
+	if err := a.decides(auth.ReleaseItem); err != nil {
+		return err
+	}
+	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error { return b.release(ctx, q, a, item, workType, mode) })
+}
+
+// ReleaseAll releases several items, or none if one refuses it. It returns their
+// ids in the same order. An epic is not one of them: PreviewRelease says which
+// items are in it, so that a person has seen each.
+func (b Backlog) ReleaseAll(ctx context.Context, a Actor, repository uuid.UUID, items []Choice) (ids []uuid.UUID, err error) {
+	if err := a.decides(auth.ReleaseItem); err != nil {
+		return nil, err
+	}
+	switch {
+	case len(items) == 0:
+		return nil, refuse(ErrInvalid, "which item?")
+	case len(items) > mostAtOnce:
+		return nil, refuse(ErrInvalid, "at most %d items at once", mostAtOnce)
+	}
+	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
+		for _, one := range items {
+			id, err := byNumber(ctx, q, pgUUID(repository), one.Number)
+			if err != nil {
+				return err
+			}
+			if slices.Contains(ids, uuid.UUID(id.Bytes)) {
+				return refuse(ErrInvalid, "%s is there twice", one.Number)
+			}
+			item, err := lockVersion(ctx, q, id, one.Version)
+			if err == nil && item.ParentID.Valid {
+				_, err = lockVersion(ctx, q, item.ParentID, one.Parent)
+			}
+			if err == nil {
+				err = b.release(ctx, q, a, item, one.Type, "")
+			}
+			if err = explain(err); len(items) > 1 && errors.As(err, new(refusal)) {
+				return refuse(errors.Unwrap(err), "%s: %s. Nothing was released", one.Number, err)
+			}
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id.Bytes)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// unfit says why nobody can release an item now, or nothing.
+func unfit(number, state, body string, forPerson, epic bool) string {
+	switch {
+	case forPerson:
+		return number + " is for a person, so it cannot be released"
+	case state == InProgress || state == Done || state == Declined:
+		return number + " is " + state
+	case strings.TrimSpace(body) == "":
+		return number + " has no description, and an agent gets nothing else"
+	case epic:
+		return number + " has children: release them instead"
+	}
+	return ""
+}
+
+func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode string) error {
+	if !slices.Contains(ReleaseTypes, workType) {
+		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
+	}
+	if mode = cmp.Or(mode, Manual); mode != Manual {
+		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
+	}
+	rows, err := q.ListRelations(ctx, item.ID)
+	if err != nil {
+		return err
+	}
+	epic := slices.ContainsFunc(rows, func(r db.ListRelationsRow) bool { return r.Kind == "parent" && !r.Outgoing })
+	if why := unfit(item.Number, item.State, item.Body, item.ForPerson, epic); why != "" {
+		return refuse(ErrRefused, "%s", why)
+	}
+	version := item.Version
+	item.State = Ready
+	item.ReleasedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	item.ReleasedBy = pgUUID(a.caller.ID)
+	item.ReleaseType, item.ReleaseMode = pgText(workType), pgText(mode)
+	if err := updateRelease(ctx, q, item); err != nil {
+		return err
+	}
+	if err := b.audit(ctx, q, a, "work_item.released", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "version": version, "type": workType, "mode": mode}); err != nil {
+		return err
+	}
+
+	// What tada foresees, it asks now, and not in the middle of a run.
+	settings, err := q.GetStartSettings(ctx, item.RepositoryID)
+	if err != nil {
+		return err
+	}
+	criteria, err := q.ListCriteria(ctx, item.ID)
+	if err != nil {
+		return err
+	}
+	foreseen := foresee(settings.ProductName, item.Number, item.Title, item.Body, checklist(criteria, "acceptance"))
+	if len(foreseen) == 0 {
+		return nil
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: tada}); err != nil {
+		return err
+	}
+	for _, r := range foreseen {
+		if _, err := raise(ctx, q, item.RepositoryID, r, false); err != nil {
+			return err
+		}
+	}
+	return q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID), Name: pgText(a.name)})
+}
+
+// EndRelease takes a release back. A run that has begun goes on.
+func (b Backlog) EndRelease(ctx context.Context, a Actor, id uuid.UUID, version int32) error {
+	if err := a.may(auth.ChangeBacklog); err != nil {
+		return err
+	}
+	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error {
+		if !item.ReleasedAt.Valid {
+			return refuse(ErrRefused, "%s is not released", item.Number)
+		}
+		if err := b.endRelease(ctx, q, a, &item, "taken back"); err != nil {
+			return err
+		}
+		return updateRelease(ctx, q, item)
+	})
+}
+
+func (b Backlog) endRelease(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, why string) error {
+	item.ReleasedAt, item.ReleasedBy, item.ReleaseType, item.ReleaseMode = pgtype.Timestamptz{}, pgtype.UUID{}, pgtype.Text{}, pgtype.Text{}
+	return b.audit(ctx, q, a, "work_item.release_ended", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "reason": why})
+}
+
+// endReleaseOfChildren follows a new text of an epic that nobody accepted: the
+// agents of its items would get it.
+func (b Backlog) endReleaseOfChildren(ctx context.Context, q *db.Queries, a Actor, epic db.WorkItem) error {
+	children, err := q.ListReleasedChildren(ctx, epic.ID)
+	if err != nil {
+		return err
+	}
+	for _, child := range children {
+		if err := b.endRelease(ctx, q, a, &child, "the text of its parent "+epic.Number+" was changed by "+a.what()); err != nil {
+			return err
+		}
+		if err := updateRelease(ctx, q, child); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func updateRelease(ctx context.Context, q *db.Queries, item db.WorkItem) error {
+	return q.SetRelease(ctx, db.SetReleaseParams{
+		ID: item.ID, State: item.State, ReleasedAt: item.ReleasedAt, ReleasedBy: item.ReleasedBy, ReleaseType: item.ReleaseType, ReleaseMode: item.ReleaseMode,
+	})
+}
+
+// Starter returns who released an item that tada is about to start, in the
+// transaction of the start. Afterwards nobody can change the item before that
+// transaction ends. It returns nil if the item cannot start any more. If the
+// person may not release any more, the release ends.
+func (b Backlog) Starter(ctx context.Context, q *db.Queries, repository, item pgtype.UUID) (releaser *uuid.UUID, err error) {
+	if _, err := q.LockBacklog(ctx, repository); err != nil {
+		return nil, err
+	}
+	// A new look, because the caller chose the item before the lock.
+	if startable, err := q.IsItemStartable(ctx, item); err != nil || !startable {
+		return nil, err
+	}
+	row, err := q.GetReleaser(ctx, item)
+	if err != nil {
+		return nil, err
+	}
+	caller := auth.Caller{ID: row.ID.Bytes, Login: row.Login}
+	for _, role := range row.Roles {
+		caller.Roles = append(caller.Roles, auth.Role(role))
+	}
+	if Person(caller).decides(auth.ReleaseItem) == nil {
+		return &caller.ID, nil
+	}
+	locked, err := q.LockItem(ctx, item)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: tada}); err != nil {
+		return nil, err
+	}
+	if err := b.endRelease(ctx, q, Tada(), &locked, "the person who released it may not do that any more"); err != nil {
+		return nil, err
+	}
+	return nil, updateRelease(ctx, q, locked)
+}
+
+// Preview is what a person sees before they release something.
+type Preview struct {
+	Items    []PreviewItem
+	Parents  []Details    // of the items; agents get their title and body
+	Requests []Request    // without a yes, and they hold back one of the items
+	Foreseen []NewRequest // tada raises them with the release
+	// Obstacles say why nothing begins now, in words of tada.
+	Obstacles []string
+	MayPull   bool // the runs may pull packages, if this person releases the items
+}
+
+// PreviewItem is an item with everything that the person decides about.
+type PreviewItem struct {
+	Details
+	Refused string // why it cannot be released
+}
+
+// PreviewRelease returns the items of these numbers, and in place of an epic the
+// open ones inside it.
+func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UUID, numbers []string) (p Preview, err error) {
+	all, err := b.List(ctx, a, repository, Filter{})
+	if err != nil {
+		return p, err
+	}
+	byNumber, inside := map[string]Item{}, map[string][]Item{}
+	for _, item := range all {
+		byNumber[item.Number] = item
+		if item.Parent != "" {
+			inside[item.Parent] = append(inside[item.Parent], item)
+		}
+	}
+	chosen := map[string]bool{}
+	var add func(item Item, named bool)
+	add = func(item Item, named bool) {
+		if children := inside[item.Number]; len(children) > 0 {
+			for _, child := range children {
+				add(child, false)
+			}
+			return
+		}
+		if finished := item.State == Done || item.State == Declined; chosen[item.Number] || finished && !named {
+			return
+		}
+		chosen[item.Number] = true
+		p.Items = append(p.Items, PreviewItem{Details: Details{Item: item}})
+	}
+	for _, number := range upper(numbers) {
+		item, ok := byNumber[number]
+		if !ok {
+			return p, refuse(ErrNotFound, "there is no item %s in this repository", number)
+		}
+		add(item, true)
+	}
+	if len(p.Items) > mostAtOnce {
+		return p, refuse(ErrInvalid, "these are %d items, and at most %d can be released at once", len(p.Items), mostAtOnce)
+	}
+	settings, err := db.New(b.Pool).GetStartSettings(ctx, pgUUID(repository))
+	if err != nil {
+		return p, missing(err, "repository")
+	}
+	asked, err := b.Requests(ctx, a, repository, false)
+	if err != nil {
+		return p, err
+	}
+	for i := range p.Items {
+		item := &p.Items[i]
+		if item.Details, err = b.Get(ctx, a, item.ID); err != nil {
+			return p, err
+		}
+		item.Refused = unfit(item.Number, item.State, item.Body, item.ForPerson, false)
+		if item.Refused != "" {
+			continue
+		}
+		for _, r := range foresee(settings.ProductName, item.Number, item.Title, item.Body, item.AcceptanceCriteria) {
+			// One for the whole repository answers it too, as in raise.
+			if !slices.ContainsFunc(asked, func(known Request) bool {
+				return known.Question == r.Question && (known.Item == "" || known.Item == r.Item)
+			}) {
+				p.Foreseen = append(p.Foreseen, r)
+			}
+		}
+	}
+
+	shown := map[string]bool{}
+	for _, item := range p.Items {
+		if item.Parent == "" || shown[item.Parent] {
+			continue
+		}
+		shown[item.Parent] = true
+		parent, err := b.Get(ctx, a, byNumber[item.Parent].ID)
+		if err != nil {
+			return p, err
+		}
+		p.Parents = append(p.Parents, parent)
+	}
+
+	// A request can hold back an item through others that it waits for.
+	held := map[string]bool{}
+	var hold func(number string)
+	hold = func(number string) {
+		if held[number] {
+			return
+		}
+		held[number] = true
+		for _, blocker := range byNumber[number].Blockers {
+			hold(blocker)
+		}
+	}
+	for number := range chosen {
+		hold(number)
+	}
+	for _, r := range asked {
+		if r.Answer != Yes && (chosen[r.Item] || slices.ContainsFunc(r.Waiting, func(n string) bool { return held[n] })) {
+			p.Requests = append(p.Requests, r)
+		}
+	}
+	p.Obstacles = obstacles(settings)
+	p.MayPull = a.decides(auth.PullPackages) == nil
+	return p, nil
+}
+
+// obstacles are what the repository or the platform holds against a start.
+func obstacles(s db.GetStartSettingsRow) (all []string) {
+	if s.AllPausedAt.Valid {
+		all = append(all, "Everything is paused: "+s.AllPausedReason.String)
+	}
+	if s.PausedAt.Valid {
+		all = append(all, "The repository is paused: "+s.PausedReason.String)
+	}
+	var settings struct {
+		Mode string `json:"gateway_mode"`
+	}
+	switch {
+	case len(s.StartSettings) == 0:
+		all = append(all, "tada starts nothing by itself in this repository yet. An administrator turns it on, on the server: orchestrator-worker auto-start.")
+	case json.Unmarshal(s.StartSettings, &settings) != nil:
+		all = append(all, "The settings for runs that tada starts by itself cannot be read.")
+	case s.DataLevel == "none" && settings.Mode != "fake" && settings.Mode != "replay":
+		all = append(all, fmt.Sprintf("No model may see this repository yet: its data level is %s.", s.DataLevel))
+	}
+	return all
+}

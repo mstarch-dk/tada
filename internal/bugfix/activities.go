@@ -68,6 +68,9 @@ type Activities struct {
 	Runner *agentrun.Runner
 	Images Snapshots
 	Gates  Gates
+	// Mirror: the sandboxes of this worker can reach the package mirror. Without
+	// it, no run pulls packages, whatever its person may do.
+	Mirror bool
 	// Definitions are those that the workflow Pipeline runs.
 	Definitions *definition.Set
 	// Used returns the definitions of a pipeline, for the manifest of a run. Nil
@@ -397,7 +400,7 @@ func (a *Activities) change(ctx context.Context, step uuid.UUID, run db.GetRunRo
 	if err != nil {
 		return Change{}, nil, err
 	}
-	change := Change{Step: step, Clone: dir, Base: in.Plan.Base.Commit, Commit: in.Head.Commit}
+	change := Change{Step: step, Clone: dir, Base: in.Plan.Base.Commit, Commit: in.Head.Commit, Pull: a.pulls(run)}
 	if in.Onto != "" {
 		change.Base = in.Onto
 		change.Commit, err = merged(ctx, c, in)
@@ -488,7 +491,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
-				Spec: snapshot.Sandbox(limits.time, false), Hash: snapshot.SHA256(), Copy: environment.Checkout,
+				Spec: snapshot.Sandbox(limits.time, a.pulls(run) && agent.Sandbox.Egress.Packages), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
 					return environment.Prepare(ctx, sandboxes, id, snapshot)
 				},
@@ -505,6 +508,10 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 	})
 	return outcome, err
 }
+
+// pulls says whether a run may pull packages: its person had the right when it
+// began (ADR-0021).
+func (a *Activities) pulls(run db.GetRunRow) bool { return a.Mirror && run.PullPackages }
 
 // issuer gives a step its credentials. They never leave the activity.
 type issuer struct {

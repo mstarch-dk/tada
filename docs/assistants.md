@@ -45,7 +45,7 @@ Without the pages, `tada assistant token <name>`, `tada assistant list` and `tad
 **tada cannot tell you and an assistant apart if it uses your session.** The token helps only if your session is not where the assistant can take it.
 
 1. **Do not log in with the command line where the assistant works.** The session would be in `~/.config/tada/sessions.json`, which every program of your account can read. `tada login` refuses while the token of an assistant is stored there, `tada login --assistant` refuses while your session is, and `tada mcp` never uses a session. If you logged in there before, end that session with `tada logout`.
-2. **Release, approve and answer on the pages,** in your browser.
+2. **Release, approve and answer on the pages,** in your browser. When an assistant changes the title, text or criteria of a released item, or the text of its epic, the release ends and you release it again.
 3. **Do not let the assistant use that browser.** An assistant that controls a browser in which you are logged in acts as you. Give it another browser profile, and log out of tada when you have finished.
 4. **Better: give the assistant an account of its own,** a container or a virtual machine. Programs of one account can read each other's files, also those in which a browser keeps its cookies. Only a separate account closes this.
 5. **Never confirm a login that you did not start.** `tada login` shows an address and a code. If an assistant sends you one, whoever started it gets your session.

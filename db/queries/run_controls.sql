@@ -36,7 +36,10 @@ ORDER BY p.paused_at IS NOT NULL, r.created_at, r.id
 LIMIT 100;
 
 -- name: AdmitRun :execrows
-UPDATE runs SET admitted_at = now(), deadline = now() + make_interval(secs => @run_seconds::integer)
+-- The right to pull packages is the one of now, of the person who started the
+-- run or released its item (ADR-0021).
+UPDATE runs SET admitted_at = now(), deadline = now() + make_interval(secs => @run_seconds::integer),
+    pull_packages = EXISTS (SELECT FROM role_bindings b WHERE b.person_id = runs.started_by AND b.role = ANY (@pullers::text[]))
 WHERE id = @id AND admitted_at IS NULL AND ended_at IS NULL;
 
 -- name: LowerLimitsOfRun :exec

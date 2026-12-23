@@ -40,6 +40,9 @@ var Known = Catalog{
 		// Outsiders and agents write items too, also those that a person released.
 		"backlog/search": {PrivateData: true, UntrustedContent: true},
 		"backlog/read":   {PrivateData: true, UntrustedContent: true},
+		// It writes only into tada's own backlog, which no outsider reads. The
+		// answer is the text of a person of tada.
+		"backlog/ask": {PrivateData: true},
 	},
 }
 

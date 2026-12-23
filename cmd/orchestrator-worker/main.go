@@ -171,6 +171,9 @@ func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activi
 		log.Print("agentgateway is not in SANDBOX_SERVICES, so agents work without the tools that their definitions name")
 	}
 	flow.Gates = newGates(store, provider)
+	if _, flow.Mirror = place.ports[sandbox.PackageMirror]; !flow.Mirror {
+		log.Print("package-mirror is not in SANDBOX_SERVICES, so no run can pull packages")
+	}
 	flow.SandboxForgejo = address("forgejo")
 	flow.Images = place.snapshots
 	go func() {

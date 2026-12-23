@@ -33,6 +33,9 @@ type Change struct {
 	Clone        string
 	Base, Commit string
 	Snapshot     environment.Snapshot
+	// Pull: the gates may pull packages, as the run may. Otherwise they could not
+	// install what it added.
+	Pull bool
 	// Plan has the gates that Judge runs. Nil for Baseline.
 	Plan *gates.Plan
 }

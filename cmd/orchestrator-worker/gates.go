@@ -19,8 +19,7 @@ type flowGates struct {
 }
 
 func change(c bugfix.Change) gates.Change {
-	// The agent may not pull packages yet, so the gates may not either.
-	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Plan: c.Plan}
+	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan}
 }
 
 func (g flowGates) Baseline(ctx context.Context, c bugfix.Change) (string, error) {

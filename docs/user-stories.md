@@ -71,14 +71,14 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | --- | --- | --- | --- |
 | 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | – |
 | 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
-| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works for people; tada does not follow the priorities yet | 29.6 [Release and start by itself] |
+| 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works | – |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
-| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
-| 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
+| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Intake], 21.15 [Clarification] |
+| 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
-| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.6 [Release and start by itself], 21.18 [Live steering], 21.21 [UI for intake] |
+| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 21.21 [UI for intake] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
@@ -124,7 +124,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] I can change direction at any time, without stopping what already works well
 - [x] I see who changed what, and when
 
-**Today:** all of this works on the pages and [on the command line](dev-setup.md#use-the-backlog). **tada does not follow the priorities:** a person still starts each run, until 29.6 [Release and start by itself].
+**Today:** all of this works on the pages and [on the command line](dev-setup.md#use-the-backlog). tada begins the released items in the same order, where an administrator has switched that on.
 
 ### 4. Turn a specification into items
 
@@ -145,12 +145,12 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] tada proposes acceptance criteria, and the release confirms them
 - [ ] Questions about several items come together
 - [ ] I see an estimate of the cost
-- [ ] I release items to tada, one, many or a whole epic, and only a person can do that
-- [ ] With the release I see the decisions that tada will need from me, and answer them at once
+- [x] I release items to tada, one, many or a whole epic, and only a person can do that
+- [x] With the release I see the decisions that tada will need from me, and answer them at once
 - [ ] With the release I choose how much tada involves me: `auto` never, `plan` once before the work, `manual` at each decision
 - [ ] In `auto`, the agent takes the most sensible reading of what is unclear and notes it
 
-**Today:** the operator alone judges whether a text is clear, and starts each run by hand. An agent that lacks something guesses or fails.
+**Today:** the operator reads the items on one page, answers there what tada foresees by a few fixed rules, and releases them. The operator alone judges whether a text is clear. An agent that lacks a decision asks for it, which ends its run until a person has answered.
 
 ### 6. Let tada work alone
 
@@ -158,15 +158,15 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [x] Runs wait for a free place and for money of the day, and then begin by themselves
 - [x] A failed check goes back to the agent, up to three tries
-- [ ] An item begins when what it needs is done
-- [ ] One failed item does not stop the independent ones
+- [x] An item begins when what it needs is done
+- [x] One failed item does not stop the independent ones
 - [ ] When the product changes, tada checks waiting changes again by itself
 - [ ] In `auto`, no step between the release and the pull request waits for me. An item that waits in another mode does not hold up the rest
 - [ ] Each independent item gets its own pull request, and none waits for the merge of another
 - [ ] Work that did not pass everything comes as a draft that says what is missing
 - [ ] In the morning, one screen shows what is ready, what is a draft, what was left and what it cost
 
-**Today:** two runs work at a time and the others queue. But several items would soon get stuck. [ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) changes that:
+**Today:** two runs work at a time, and released items follow by themselves. But several items would soon get stuck. [ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) changes that:
 
 - **One pull request at a time.** The next change waits until the one before is merged, so a night gives at most one for each repository.
 - **Each change needs an approval in tada first,** and then the merge on GitHub.
@@ -198,7 +198,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has two [tools](../internal/backlogtools/README.md) to search and read the backlog. The pilot does not have the tools yet. Agents leave no notes. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has [tools](../internal/backlogtools/README.md) to search and read the backlog and to ask a person. The pilot does not have the tools yet. Agents leave no notes. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
 
 ### 9. Turn findings into follow-ups
 
@@ -224,7 +224,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [ ] I can pause a run, or take it over on my own machine and hand it back
 
-**Today:** a map shows the epics with their items, what is done, in progress and blocked, and by what. Above it is what waits for a person, with the reason, and which items free the most. The page of an item has everything about it, also the pull requests of people, and there it can be changed. Requests are shown there, but answered nowhere yet, and nothing can be released, started or steered on a page: 29.6 [Release and start by itself], 21.18 [Live steering]. tada does not know what the time of people costs.
+**Today:** a map shows the epics with their items, what is done, in progress and blocked, and by what. Above it is what waits for a person, with the reason, and which items free the most. The page of an item has everything about it, also the pull requests of people, and there it can be changed. Items are released on a page, and requests answered there. A run can be neither started nor steered on one: 21.18 [Live steering]. tada does not know what the time of people costs.
 
 ### 11. Decide about a change
 
@@ -334,7 +334,7 @@ The 26 tasks of phase 2, by what they are for:
 3. **Then let tada work from it:**
    - 21.26 [Connect the interpreter], which everything here needs
    - 21.23 [General pipeline]: one pipeline for bugs, small features, refactorings and added tests ([ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)) (story 2). It needs 21.16 [Acceptance traceability] early
-   - 29.6: tada starts the next released item by itself (story 6)
+   - 29.6: tada starts the next released item by itself (story 6): done
    - TASK-30 [Unattended work]: it works through the night without a stop, with one pull request for each item ([ADR-0040](adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)) (stories 6, 11 and 12). A prototype comes first
    - 21.14 [Intake] and 21.15 [Clarification], raised to priority high (story 5)
    - 21.17 [MCP gateway], **moved forward,** with the backlog as its first tool (story 8)

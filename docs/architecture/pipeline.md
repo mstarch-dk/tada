@@ -191,7 +191,7 @@ stateDiagram-v2
   draft --> declined: refused
   draft --> ready: criteria confirmed
   ready --> in_progress: run is started
-  in_progress --> needs_info: agent asks
+  in_progress --> ready: agent asks a person
   in_progress --> needs_person: no tries left, limit, stop, rejected
   in_progress --> done: merged
   needs_person --> ready: new run
@@ -200,18 +200,21 @@ stateDiagram-v2
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. A running agent can also ask a question; the run then waits in `needs_info` without a sandbox. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped makes it `needs_person`.
+The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that needs a decision asks for it: its run ends, and its item is `ready` again and waits for the answer. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped by a person makes it `needs_person`.
 
-**The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
+**The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. **Only a release by a person lets tada start an item by itself,** as shown [below](#when-a-run-begins). A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
 
-**Decided and not built yet:** tada starts a released item by itself when nothing blocks it. One general pipeline replaces the flow for bugs ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
+**Decided and not built yet:** One general pipeline replaces the flow for bugs ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
 ## When a run begins
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
+  release["Operator<br/>releases items"]
   start["Operator<br/>starts a run"]
+  free{"Blockers done,<br/>requests have a yes"}
+  answer["Person answers<br/>a request"]
   waits["Run waits"]
   allowed{"Not paused,<br/>place free,<br/>money for the day"}
   works["Run works"]
@@ -219,6 +222,11 @@ flowchart LR
   paused["Repository<br/>is paused"]
   resume["Admin resumes"]
 
+  release --> free
+  free -->|"no"| answer
+  answer --> free
+  free -->|"yes: highest<br/>priority first"| allowed
+  works -->|"needs a decision:<br/>ends, and asks"| answer
   start --> waits
   waits --> allowed
   allowed -->|"no"| waits
@@ -231,10 +239,14 @@ flowchart LR
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
-  class start,resume person
-  class waits,allowed,ended,paused service
+  class release,start,answer,resume person
+  class free,waits,allowed,ended,paused service
   class works sandbox
 ```
+
+**A released item starts by itself** ([internal/bugfix/released.go](../../internal/bugfix/released.go)). `orchestrator-worker` looks every few seconds, and one worker at a time chooses, so an item starts once. Runs that a person started and that wait go first. The run counts as started by the person who released the item, with the rights that they have at that moment, also the right to pull packages. If they may not release any more, the release ends. An item that fails goes to a person and holds up only what depends on it. In a repository where no administrator has switched this on, nothing starts by itself ([runbook](../runbooks/stop-runs.md#let-tada-start-released-items)).
+
+**Requests come early.** The page of the release shows those that hold the items back, and those that tada foresees by fixed rules. A need that shows only during the work ends the run and raises one request; after a yes, tada begins again.
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
 

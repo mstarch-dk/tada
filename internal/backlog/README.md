@@ -16,7 +16,9 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | --- | --- |
 | `Create`, `Edit`, `EditAll` | All fields, lists, relations, criteria, comments, questions and answers, in one [`Change`](edit.go) |
 | `Take`, and `Edit` with a state | Work on an item, give it back, complete, decline or restore it |
-| `Release`, `EndRelease` | Let tada do an item |
+| `Preview`, `Release`, `ReleaseAll`, `EndRelease` | Let tada do items ([release.go](release.go)) |
+| `Starter` | For the worker: may this item begin now, and as whom |
+| `AskAsAgent` | A run needs a decision ([ask.go](ask.go)) |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
@@ -34,20 +36,20 @@ The view `agent_items` in [00028](../../db/migrations/00028_backlog_for_agents.s
 
 - **An item** is released or done, and a person decided about it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
 - **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest. 29.8 brings the approval.
-- **Plans, comments, questions and requests** are never shown.
+- **Plans, comments and questions** are never shown. Of the requests, a run gets the answers to those of its own item at the start.
 - What is hidden looks as if it did not exist.
 
 ## API and command line
 
 [`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone`, `tada request` and the [pages](../../web/README.md) use it. It only translates; no rule is there.
 
-- **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. So an RPC for the release needs the action `ReleaseItem` and `decides`, and is then closed to assistants.
+- **The actor comes from one place,** `Person`, which makes an assistant of a caller with the token of one. The API lets an assistant only see and change the backlog ([assistants.go](../auth/assistants.go)), and `decides` refuses it here again. [`ReleaseAPI`](release_api.go) is `ReleaseService` in [release.proto](../../proto/tada/v1/release.proto). It needs the action `ReleaseItem` and `decides`, so it is closed to assistants.
 - **MCP for assistants** is [`tada mcp`](../../cmd/tada/mcp.go), a client of this API like the commands. A new field of `ItemChange` needs a place in one of its tools; a test finds it. [Work with an assistant](../../docs/assistants.md) is for people.
 - **An item is named by its repository and number.** The repository can have its name on staging or on GitHub.
 - **Codes:** `aborted` for `ErrChanged`, `failed_precondition` for `ErrRefused`, `invalid_argument`, `not_found` and `permission_denied` for the others.
 - **`EditItems` changes several items or none.** At most 100.
 - **A filter with a value that does not exist is refused.** An empty list would look like an answer.
-- **Not here yet:** the release (29.6 [Release and start by itself]). `AnswerRequest` and `WithdrawAnswer` exist for the pages; the command line has no command for them, because people answer on the pages.
+- **Only for the pages:** the release, `AnswerRequest` and `WithdrawAnswer`. The command line has no command for them, because people decide on the pages.
 
 The JSON of the command line has the fields of these messages, after `schemaVersion` and `kind`. A removed, renamed or reinterpreted field raises `schemaVersion` in [item_output.go](../../cmd/tada/item_output.go); a new one does not. Every field is there, also an empty one, except `rank`. Characters that a person would not see are escaped, so the text arrives unchanged and cannot control the terminal.
 
@@ -70,7 +72,10 @@ ADR-0038 left these open:
 
 - **Only `done` frees what waits.** An item that waits for a declined one stays blocked until somebody removes the link.
 - **Taking an item ends its release,** so that tada does not begin it when the person gives it back. Whoever has it must be named knowingly to take over (`takeOver`), also for the same person: they may have two assistants.
-- **An item with children is not released or started.** Its children are.
+- **An item with children is not released or started.** Its children are, and `Preview` of an epic has the open items inside it.
+- **A release covers what the agent gets:** the title, text and criteria of the item, and the title and text of its parent. It names both versions. A change of one of these, or of the parent, by anybody who may not release ends it, in `Edit` and so for every way in.
+- **tada foresees requests by fixed rules** ([foresee.go](foresee.go)): the text names a protected file, or a registry that the mirror does not have. They ask whether the work can be done without it. Those that nobody answered on the page are raised with the release.
+- **A question of an agent** always widens, ends the run and leaves the item released. The same question again gets the answer.
 - **A request widens rights unless a person or tada says otherwise,** so an assistant or an agent cannot lower who must answer. A yes for one item covers no other. The same question finds the request that exists, also after a no.
 - **Only a person lets an item stop waiting for a request.** Otherwise an assistant could go around a no.
 - **Criteria keep their numbers** when another one is removed, because notes and commits name them.
@@ -80,7 +85,7 @@ ADR-0038 left these open:
 ## For the tasks that build on it
 
 - **Import:** [internal/backlogimport](../backlogimport/README.md) does it. `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
-- **Writing by agents** is 29.8 [Agents propose]. The functions for it are here: a run can propose five drafts and raise requests for its own item, but no tool calls them yet.
+- **Writing by agents** is 29.8 [Agents propose]. The functions for it are here: a run can propose five drafts, but no tool calls that yet.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
-`make backlog-test` runs the tests of the package, the API and the commands on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.
+`make backlog-test` runs the tests of the package, the API, the commands and the start of released items on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.

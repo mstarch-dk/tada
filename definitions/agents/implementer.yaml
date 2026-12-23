@@ -12,10 +12,11 @@ inputs:
   gate-results: optional # of the try before
 outputs: [diff]
 repository: write
-tools: [backlog/search, backlog/read]
+tools: [backlog/search, backlog/read, backlog/ask]
 sandbox:
   profile: repository
-  egress: {packages: false, addresses: []}
+  # Only in a run of a person who may pull packages (ADR-0021).
+  egress: {packages: true, addresses: []}
 # The limits of ADR-0026. A lower one in run_controls counts (ADR-0041). All tries together also have the budget of the pipeline.
 budget: {cost_eur: 2, model_calls: 150, minutes: 45, quiet_minutes: 20}
 independence: {other_model_family_than: []}

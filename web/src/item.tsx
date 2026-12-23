@@ -3,10 +3,12 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLoad, type Api } from "./api";
 import { undecidedItems } from "./backlog";
 import { Add, Buttons, Choice, Entries, Field, isTooLate, lines, listChange, Overtaken, priorities, TextEditor, types, type Change, type Save } from "./edit";
-import type { BacklogItem, BacklogItemDetails, Criterion, HistoryEntry, ItemWork, Milestone } from "./gen/tada/v1/backlog_pb";
+import type { BacklogItem, BacklogItemDetails, BacklogRequest, Criterion, HistoryEntry, ItemWork, Milestone } from "./gen/tada/v1/backlog_pb";
 import type { Person } from "./gen/tada/v1/auth_pb";
 import { fieldName, History } from "./history";
 import { isOpen, know, personReasons } from "./plan";
+import { releaseAddress } from "./release";
+import { RequestEntry, type SendAnswer } from "./requests";
 import { Block, plain, Text } from "./text";
 import { backlogAddress, Badge, euro, go, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
@@ -60,6 +62,9 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
   };
   const save: Save | undefined = mayChange(person.roles) ? (change) => write((version) => api.backlog.editItems({ repository, items: [{ number, version }], change })) : undefined;
   const take = (takeOver: boolean) => write((version) => api.backlog.takeItem({ repository, number, version, takeOver }));
+  const answer = (request: BacklogRequest): SendAnswer => (reply, reason) => write(() => api.backlog.answerRequest({ repository, number: request.number, version: request.version, answer: reply, reason }));
+  const endRelease = () => void write((version) => api.release.endRelease({ repository, number, version }));
+  const releasable = !item.released && !item.forPerson && !["in_progress", "done", "declined"].includes(item.state);
   const part: Editable = { item, save, busy };
   const reasons = personReasons(item, know([item], data.undecided));
 
@@ -71,6 +76,16 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {save && releasable && (
+          <Link to={releaseAddress(repository, [number])} button>
+            Release to tada
+          </Link>
+        )}
+        {save && item.released && (
+          <button onClick={endRelease} disabled={busy}>
+            Take the release back
+          </button>
+        )}
         <button onClick={loaded.reload} disabled={busy}>
           Refresh
         </button>
@@ -93,7 +108,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       <Checklist {...part} title="Acceptance criteria" list={details.acceptanceCriteria} change={(acceptanceCriteria) => ({ acceptanceCriteria })} />
       <Checklist {...part} title="Definition of done" list={details.definitionOfDone} change={(definitionOfDone) => ({ definitionOfDone })} />
       <Links {...part} repository={repository} details={details} />
-      <Requests {...part} repository={repository} details={details} />
+      <Requests {...part} repository={repository} details={details} roles={person.roles} onAnswer={save && answer} />
       <LongText {...part} title="Plan" value={details.plan} change={(set) => ({ plan: { set } })} />
       <LongText {...part} title="Notes" value={details.notes} change={(set) => ({ notes: { set } })} />
       <LongText {...part} title="Final summary" value={details.finalSummary} change={(set) => ({ finalSummary: { set } })} />
@@ -438,39 +453,13 @@ function Links({ repository, details, save, busy, item }: Editable & { repositor
   );
 }
 
-/** Only shows them. Answering comes with 29.6 [Release items]. */
-function Requests({ repository, details }: Editable & { repository: string; details: BacklogItemDetails }) {
+function Requests({ repository, details, busy, roles, onAnswer }: Editable & { repository: string; details: BacklogItemDetails; roles: string[]; onAnswer?: (request: BacklogRequest) => SendAnswer }) {
   if (details.requests.length === 0) return null;
   return (
     <Section title="Requests that it waits for, or waited for">
       <ul className="rows">
         {details.requests.map((request) => (
-          <li key={request.number}>
-            Request {request.number} <Badge>{request.answer || "no answer yet"}</Badge>
-            <Block>{request.question}</Block>
-            <span className="under">
-              Asked by <Text>{request.askedBy}</Text>, <Time at={request.askedAt} />
-              {request.item ? (
-                <>
-                  , for <ItemLink repository={repository} number={request.item} />
-                </>
-              ) : (
-                ", for the whole repository"
-              )}
-              {request.widens && ", and a yes widens what tada may do"}
-            </span>
-            {request.reason && <Block>{request.reason}</Block>}
-            {request.answeredBy && (
-              <span className="under">
-                Answered by <Text>{request.answeredBy}</Text>, <Time at={request.answeredAt} />
-                {request.answerReason && (
-                  <>
-                    : <Text>{request.answerReason}</Text>
-                  </>
-                )}
-              </span>
-            )}
-          </li>
+          <RequestEntry key={request.number} repository={repository} request={request} roles={roles} busy={busy} onAnswer={onAnswer?.(request)} />
         ))}
       </ul>
     </Section>

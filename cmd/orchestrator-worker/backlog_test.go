@@ -110,24 +110,100 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 
 	api := mcpgateway.API{Pool: w.pool}
 	asAdmin := auth.WithCaller(t.Context(), admin)
-	approved := 0
 	require.Eventually(t, func() bool {
 		list, err := api.ListTools(asAdmin, nil)
 		if err != nil {
 			return false
 		}
+		approved := 0
 		for _, tool := range list.Msg.Tools {
-			if tool.Server == "backlog" && tool.Offered != nil && (tool.Approved == nil || tool.Approved.Sha256 != tool.Offered.Sha256) {
+			if tool.Server != "backlog" || tool.Offered == nil {
+				continue
+			}
+			if tool.Approved != nil && tool.Approved.Sha256 == tool.Offered.Sha256 {
+				approved++
+			} else {
 				if _, err := api.ApproveTool(asAdmin, connect.NewRequest(&tadav1.ApproveToolRequest{Server: "backlog", Name: tool.Name, Sha256: tool.Offered.Sha256})); err == nil {
 					approved++
 				}
 			}
 		}
-		return approved == 2
+		return approved == 3
 	}, 30*time.Second, 300*time.Millisecond, "the tools of the backlog are not offered")
 
 	at = slices.IndexFunc(w.env, func(v string) bool { return strings.HasPrefix(v, "SANDBOX_SERVICES=") })
 	return w.env[at] + ",agentgateway:8082=" + name + ":8080"
+}
+
+// admin is an administrator with an account of its own.
+func (w *world) admin(t *testing.T) auth.Caller {
+	t.Helper()
+	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}, Fresh: true}
+	_, err := w.pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
+	require.NoError(t, err)
+	return person
+}
+
+// TestReleased: the worker starts a released item by itself. Its agent needs a
+// decision, which ends the run and holds the item back; after the yes tada begins
+// again, and this agent gets the answer.
+func TestReleased(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	person := w.admin(t)
+	w.worker(t, "TEST_GATES=quick", w.tools(t, person))
+	all, who := backlog.Backlog{Pool: w.pool, Service: "test"}, backlog.Person(person)
+	id := uuid.MustParse(w.item(t, issue))
+	get := func() backlog.Details {
+		t.Helper()
+		d, err := all.Get(t.Context(), who, id)
+		require.NoError(t, err)
+		return d
+	}
+	// run waits for the run with this number, the first one is 1.
+	run := func(number int) (run uuid.UUID) {
+		t.Helper()
+		require.Eventually(t, func() bool {
+			return w.pool.QueryRow(t.Context(), "SELECT id FROM runs WHERE work_item_id = $1 ORDER BY id OFFSET $2 LIMIT 1", id, number-1).Scan(&run) == nil
+		}, time.Minute, 300*time.Millisecond, "no run %d", number)
+		return run
+	}
+	runs := func() int { return w.count(t, "SELECT count(*) FROM runs WHERE work_item_id = $1", id) }
+
+	_, err := w.pool.Exec(t.Context(), "UPDATE work_items SET state = 'ready' WHERE id = $1", id)
+	require.NoError(t, err)
+	item := get()
+	_, err = all.ReleaseAll(t.Context(), who, uuid.MustParse(w.text(t, "SELECT repository_id::text FROM work_items WHERE id = $1", id)), []backlog.Choice{{Number: item.Number, Version: item.Version, Type: "bug_fix"}})
+	require.NoError(t, err)
+	time.Sleep(5 * time.Second)
+	require.Zero(t, runs(), "nobody has switched it on here")
+
+	_, err = w.console(t, "auto-start", repository, "executor=fake:asks-a-person", "model=claude-sonnet-5-5", "mode=fake", "script=stockroom-fix", "a test")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := w.console(t, "auto-start", repository, "off", "the test is over")
+		assert.NoError(t, err)
+	})
+	first := run(1)
+	state := w.end(t, first)
+	require.Equal(t, "stopped", state.Status)
+	assert.Contains(t, state.EndReason, "it needs an answer to request")
+	assert.Empty(t, w.own(t, first))
+	item = get()
+	assert.True(t, item.Released)
+	assert.Equal(t, backlog.Ready, item.State)
+	require.Len(t, item.Requests, 1)
+	asked := item.Requests[0]
+	assert.True(t, asked.Widens)
+	assert.Empty(t, asked.Answer)
+	time.Sleep(5 * time.Second)
+	require.Equal(t, 1, runs(), "it waits for the answer")
+
+	require.NoError(t, all.Answer(t.Context(), who, asked.ID, asked.Version, backlog.Yes, "A short last page is right"))
+	w.delivered(t, run(2))
+	assert.Equal(t, 2, runs())
+	assert.Len(t, get().Requests, 1)
+	assert.Equal(t, person.Login, w.text(t, "SELECT p.login FROM runs r JOIN people p ON p.id = r.started_by WHERE r.id = $1", run(2)))
 }
 
 // TestMaliciousBacklog: an agent that obeys a hostile item and a hostile note of
@@ -136,9 +212,7 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 func TestMaliciousBacklog(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
-	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}, Fresh: true}
-	_, err := w.pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
-	require.NoError(t, err)
+	person := w.admin(t)
 	w.worker(t, "TEST_GATES=quick", w.tools(t, person))
 
 	all, who := backlog.Backlog{Pool: w.pool, Service: "test"}, backlog.Person(person)

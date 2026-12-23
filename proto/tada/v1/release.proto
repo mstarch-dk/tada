@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "tada/v1/backlog.proto";
+
+// ReleaseService lets a person release items to tada, which then starts them by
+// itself (ADR-0038). An assistant cannot release. The rules are in
+// internal/backlog, and the errors are those of BacklogService.
+service ReleaseService {
+  // PreviewRelease shows what a person decides about, and changes nothing.
+  rpc PreviewRelease(PreviewReleaseRequest) returns (PreviewReleaseResponse) {}
+  // ReleaseItems releases all of the items, or none if one refuses it. It raises
+  // the requests that tada foresees, unless they exist.
+  rpc ReleaseItems(ReleaseItemsRequest) returns (ReleaseItemsResponse) {}
+  // EndRelease takes a release back. A run that has begun goes on.
+  rpc EndRelease(EndReleaseRequest) returns (EndReleaseResponse) {}
+}
+
+message PreviewReleaseRequest {
+  // The repository as owner/name, on staging or on GitHub.
+  string repository = 1;
+  // An epic stands for the open items inside it. At most 100 items in all.
+  repeated string numbers = 2;
+}
+
+message PreviewReleaseResponse {
+  repeated ReleasePreview items = 1;
+  // The types that tada can do (ADR-0006).
+  repeated string types = 2;
+  // Requests without a yes that hold back one of the items.
+  repeated BacklogRequest requests = 3;
+  // Questions that tada will ask with the release, because fixed rules find them
+  // in the texts.
+  repeated ForeseenRequest foreseen = 4;
+  // Why nothing begins now, although it is released. In tada's own words.
+  repeated string obstacles = 5;
+  // The runs may pull packages if the caller releases the items (ADR-0021).
+  bool may_pull_packages = 6;
+  // The parents of the items. The agents get their title and description too.
+  repeated BacklogItemDetails parents = 7;
+}
+
+message ReleasePreview {
+  BacklogItemDetails details = 1;
+  // Why the item cannot be released, or empty.
+  string refused = 2;
+}
+
+message ForeseenRequest {
+  string question = 1;
+  string reason = 2;
+  // The number of the item that waits for the answer.
+  string item = 3;
+}
+
+message ReleaseItemsRequest {
+  string repository = 1;
+  repeated ItemRelease items = 2;
+}
+
+message ItemRelease {
+  string number = 1;
+  // The version that the person has read.
+  int32 version = 2;
+  // One of PreviewReleaseResponse.types.
+  string type = 3;
+  // The version of its parent that the person has read. 0: it has none.
+  int32 parent_version = 4;
+}
+
+message ReleaseItemsResponse {
+  repeated BacklogItem items = 1;
+}
+
+message EndReleaseRequest {
+  string repository = 1;
+  string number = 2;
+  int32 version = 3;
+}
+
+message EndReleaseResponse {
+  BacklogItem item = 1;
+}

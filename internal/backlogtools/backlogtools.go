@@ -1,5 +1,5 @@
 // Package backlogtools is the MCP server with which the agents of a run search
-// and read the backlog of their repository (ADR-0038). Only agentgateway and
+// and read the backlog of their repository, and ask a person (ADR-0038). Only agentgateway and
 // mcp-gateway talk to it. What an agent may see is decided in internal/backlog.
 package backlogtools
 
@@ -35,6 +35,7 @@ const maxRequest = 128 << 10
 type Reader interface {
 	SearchAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, query string) ([]backlog.Found, int, error)
 	ReadAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string) (backlog.ForAgent, error)
+	AskAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, question, reason string) (backlog.Decision, error)
 }
 
 // Server answers MCP over HTTP, without sessions.
@@ -54,6 +55,18 @@ var tools = []any{
 	describe("read", "Read an item of the backlog",
 		"Read one item of the backlog of this repository: its description, acceptance criteria, links and result.",
 		"number", "The number of the item, such as MR-12."),
+	map[string]any{
+		"name": "ask", "title": "Ask a person",
+		"description": "Ask a person of tada for a decision or a permission without which the work cannot be finished. If somebody has answered the same question before, you get the answer. Otherwise your work ends at once and nothing of it is kept: tada begins the item again after a yes, and then tells you the answer. So ask as soon as you know it, and never for what you can decide yourself.",
+		"inputSchema": map[string]any{
+			"type": "object", "additionalProperties": false, "required": []string{"question", "reason"},
+			"properties": map[string]any{
+				"question": map[string]any{"type": "string", "description": "One question that a yes or a no answers. It must be clear to somebody who sees only this sentence and the item."},
+				"reason":   map[string]any{"type": "string", "description": "Why the work cannot go on without the answer, in plain words."},
+			},
+		},
+		"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false},
+	},
 }
 
 func describe(name, title, description, argument, about string) map[string]any {
@@ -168,7 +181,7 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 	if err != nil {
 		return "", fmt.Errorf("the header of the repository: %w", err)
 	}
-	var given struct{ Query, Number string }
+	var given struct{ Query, Number, Question, Reason string }
 	if len(arguments) > 0 {
 		if err := json.Unmarshal(arguments, &given); err != nil {
 			return "", fmt.Errorf("the arguments must be texts%w", errMistake)
@@ -187,6 +200,15 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 			return "", err
 		}
 		return show(item), nil
+	case "ask":
+		d, err := s.Backlog.AskAsAgent(r.Context(), backlog.Run(run), repository, given.Question, given.Reason)
+		if err != nil {
+			return "", err
+		}
+		if d.Answer != "" {
+			return fmt.Sprintf("A person has decided about this already, in request %d. The answer is %s: %s", d.Request, d.Answer, d.Reason), nil
+		}
+		return fmt.Sprintf("A person has to answer request %d. tada ends your work now. Do nothing else.", d.Request), nil
 	}
 	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
 }

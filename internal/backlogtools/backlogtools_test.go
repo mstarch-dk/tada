@@ -38,6 +38,14 @@ func (r *reader) ReadAsAgent(_ context.Context, _ backlog.Actor, repository uuid
 	}, r.err
 }
 
+func (r *reader) AskAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, question, reason string) (backlog.Decision, error) {
+	r.repository, r.asked = repository, question+"|"+reason
+	if question == "known" {
+		return backlog.Decision{Request: 3, Answer: "no", Reason: "Too slow"}, r.err
+	}
+	return backlog.Decision{Request: 4}, r.err
+}
+
 type bench struct {
 	*reader
 	Server
@@ -97,6 +105,16 @@ func TestTools(t *testing.T) {
 		"Description:\n\nWrong <b>sum</b>.\n\nAcceptance criteria:\n\n2. [x] It adds up\n\nResult:\n\nRounds once.\n\nNotes:\n\n"+strings.Repeat("n", 20000)+"\n\n[tada: the rest is not here, because it is too long]\n", text)
 }
 
+func TestAsk(t *testing.T) {
+	b := newBench(t)
+	text, failed := b.call(t, "ask", `{"question": "May we?", "reason": "r", "repository": "`+uuid.NewString()+`"}`)
+	require.False(t, failed)
+	require.Equal(t, "A person has to answer request 4. tada ends your work now. Do nothing else.", text)
+	require.Equal(t, []string{b.headers[headerRepository], "May we?|r"}, []string{b.repository.String(), b.asked})
+	text, _ = b.call(t, "ask", `{"question": "known", "reason": "r"}`)
+	require.Equal(t, "A person has decided about this already, in request 3. The answer is no: Too slow", text)
+}
+
 func TestFailures(t *testing.T) {
 	b := newBench(t)
 	text, failed := b.call(t, "delete", `{}`)
@@ -146,9 +164,9 @@ func TestProtocol(t *testing.T) {
 		Result struct{ Tools []struct{ Name string } }
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &a))
-	require.Len(t, a.Result.Tools, 2)
+	require.Len(t, a.Result.Tools, 3)
 	for _, tool := range a.Result.Tools {
-		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: true}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
+		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name != "ask"}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
 	}
 	for body, want := range map[string]int{
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`: http.StatusAccepted, `{"id":1,"method":"initialize"}`: http.StatusOK,

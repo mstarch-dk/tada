@@ -83,6 +83,8 @@ var checks = []check{
 			"cmd/tada/mcp*.go", "cmd/tada/assistant.go", "cmd/tada/session.go", "internal/auth/assistants.go",
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
 			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
+			// The release, and the start of what is released.
+			"db/queries/release.sql", "db/migrations/*_release_backlog.sql", "internal/bugfix/released*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 		},
 	},
 	{
@@ -245,8 +247,8 @@ var checks = []check{
 	},
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
-		// TestMaliciousBacklog: an agent that obeys the backlog.
-		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go"}),
+		// TestMaliciousBacklog: an agent that obeys the backlog. TestReleased: one that asks.
+		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go"}),
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},

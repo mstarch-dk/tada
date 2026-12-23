@@ -1,12 +1,15 @@
 ---
 id: TASK-29.6
 title: 'Backlog: release items, and start the next one by itself'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T20:42:40Z'
-updated_date: '2026-12-22T21:19:08Z'
+updated_date: '2026-12-23T11:53:43Z'
 field_updated_at:
-  content: '2026-12-22T21:19:08.486Z'
+  content: '2026-12-23T11:53:43.342Z'
+  status: '2026-12-23T11:53:43.342Z'
+  assignee: '2026-12-23T11:53:43.342Z'
 labels:
   - backlog
   - pipeline
@@ -25,6 +28,9 @@ ordinal: 79000
 workflow_history:
   - at: '2026-12-22T20:42:41Z'
     status: To Do
+  - at: '2026-12-23T11:53:43Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -45,3 +51,15 @@ An operator starts each run by hand, so their time grows with the number of item
 - [ ] #8 An item begins only when all requests that it waits for have a yes; a need that shows during a run ends the run and raises one request
 - [ ] #9 A run of a released item has the right of the person who released it to pull packages, looked up when it begins
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Rules (internal/backlog): release several items or an epic in one transaction (all or none); a preview with the texts that the person accepts, what cannot be released, the open requests, and those that fixed rules foresee (a protected path or an unknown registry in the text). A change of the parent's text by somebody who may not release ends the release too, because the agent gets that text.
+2. Data: migration 00031, only new columns: repositories.start_settings (NULL: nothing starts by itself) and runs.pull_packages.
+3. Start: the worker takes the most important startable item under the lock of run_controls and of the backlog, looks again, creates and admits the run in one transaction, as the person who released it. An administrator sets with `orchestrator-worker auto-start` which model and agent it uses. A start by hand also needs a yes for each request.
+4. Packages: new right PullPackages (admin). Looked up when a run is admitted, stored on the run, used for the sandbox of the agent and the gates.
+5. Need during a run: a tool backlog/ask for agents raises one request, ends the run as stopped and gives the item back with its release. After a yes it begins again, and the agent gets the answer.
+6. API in a new file release.proto (PreviewRelease, ReleaseItems, EndRelease), page /backlog/<repository>/release, where requests are answered too. An assistant is refused by default; a test shows it.
+7. Tests for each criterion, diagrams, threat model T22, ADR notes, READMEs, dev/affected, make check, pull request.
+<!-- SECTION:PLAN:END -->
