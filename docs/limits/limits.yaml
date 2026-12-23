@@ -1,0 +1,3007 @@
+# The limits of tada (Think, Architect, Develop, Assure). `make limits` checks
+# this list and writes README.md from it. dev/limits has the rules.
+#
+# areas     groups of the page
+# products  parts that tada did not write: the version at which their limits
+#           were read, and the pin in the code that has it ("file: text"); or
+#           the day, for a hosted service
+# limits
+#   what      what is limited
+#   value     as a person reads it; compare has "number unit" for the test
+#   brief     what and value for the pictures, if both together are too long
+#   by        who applies it: a directory in cmd/, web, or a product
+#   set       constant, setting, configuration, definition, database row,
+#             database check, server, default (of a product; nobody in tada
+#             chose it) or service (hosted)
+#   show      the command that shows the value in force, if it can be changed
+#   at        "file: text", the text exactly once in the file. The test fails
+#             when it changes
+#   per       call, step, run, ...
+#   protects  money, safety, access, stability, quality
+#   effect    refuses, cuts, stops, expires, waits, remarks or deletes
+#   message   the text of the error; … stands for what differs. It is looked for
+#             in message_in, or in the first file of at
+#   seen      where a person finds it; silent: true if nowhere
+#   why       how the value was chosen
+#   assumed   what nobody has verified. Without it, code or source was read
+# paths     steps in order, and the limit that counts
+# symptoms  what a person sees, without a clear text
+# revise    candidates; nothing is decided
+# left_out  places that look like a limit, with the reason why they are not here
+
+areas:
+  - {id: models, title: Calls of a model}
+  - {id: runs, title: Runs and tries}
+  - {id: agent, title: The agent in its sandbox}
+  - {id: tools, title: Calls of a tool}
+  - {id: sandbox, title: Sandboxes and environments}
+  - {id: gates, title: Gates}
+  - {id: product, title: A change on its way to the product}
+  - {id: backlog, title: Backlog and plans}
+  - {id: definitions, title: Definitions}
+  - {id: records, title: 'Records, pages and retention'}
+  - {id: access, title: Login and tokens}
+  - {id: servers, title: 'Servers, databases and Temporal'}
+  - {id: development, title: Development and evaluation}
+
+products:
+  openhands: {name: OpenHands, version: 1.73.1, pin: 'images/agent/Dockerfile: agent-server:1.73.1-python'}
+  agentgateway: {name: agentgateway, version: v1.8.1, pin: 'dev/compose/compose.yaml: agentgateway/agentgateway:v1.8.1'}
+  temporal: {name: Temporal, version: 1.32.3, pin: 'deploy/pilot/platform/compose.yaml: temporalio/server:1.32.3'}
+  temporal-sdk: {name: Temporal SDK for Go, version: v1.53.0, pin: 'go.mod: go.temporal.io/sdk v1.53.0'}
+  pgx: {name: 'pgx, the client of Postgres', version: v5.13.0, pin: 'go.mod: github.com/jackc/pgx/v5 v5.13.0'}
+  postgres: {name: Postgres, version: pg18, pin: 'deploy/pilot/platform/compose.yaml: pgvector/pgvector:1.0.0-pg18'}
+  forgejo: {name: Forgejo, version: 15.0.14, pin: 'deploy/pilot/platform/compose.yaml: forgejo/forgejo:15.0.14-rootless'}
+  dex: {name: Dex, version: v2.46.1, pin: 'deploy/pilot/platform/compose.yaml: dexidp/dex:v2.46.1'}
+  nginx: {name: nginx in the package mirror, version: 1.31.7, pin: 'deploy/pilot/platform/compose.yaml: nginxinc/nginx-unprivileged:1.31.7'}
+  docker: {name: Docker, version: 29.10.1, pin: 'deploy/pilot/common/versions.env: DOCKER_VERSION=29.10.1'}
+  github: {name: GitHub, checked: 2026-12-23}
+  hetzner: {name: Hetzner Inference, checked: 2026-12-23}
+  mistral: {name: Mistral, checked: 2026-12-23}
+  anthropic: {name: Anthropic, checked: 2026-12-23}
+  pilot: {name: Pilot servers, checked: 2026-12-23}
+  machine: {name: Development machine, checked: 2026-12-23}
+
+limits:
+  # --- Calls of a model ---
+  - id: model-request
+    area: models
+    what: Request to a model
+    value: 8 MiB
+    compare: 8388608 bytes
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: maxBody = 8 << 20']
+    per: call
+    protects: stability
+    effect: refuses
+    message: the request is too large or incomplete
+    silent: true
+    note: Status 413 goes to the agent only. There is no line in the log and no row in `model_calls`.
+    why: A conversation of a million tokens has about 2.5 MB
+  - id: model-request-time
+    area: models
+    what: Time to send a request to a model
+    value: 1 min
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: conn.SetReadDeadline(time.Now().Add(time.Minute))']
+    per: call
+    protects: stability
+    effect: refuses
+    message: the request is too large or incomplete
+    silent: true
+    note: The agent gets the same text as for a request that is too large.
+    why: No reason is written down
+  - id: model-answer
+    area: models
+    what: Answer of a model, with its thinking
+    value: 32,000 tokens
+    compare: 32000 tokens
+    by: model-gateway
+    set: constant
+    at:
+      - 'internal/modelgateway/anthropic.go: MaxTokens: 32000'
+      - 'internal/modelgateway/hetzner.go: MaxTokens: 32000'
+      - 'internal/modelgateway/mistral.go: MaxTokens: 32000'
+      - 'internal/executor/openhands/openhands.go: maxAnswer = 32000'
+    per: call
+    protects: money, time
+    effect: cuts
+    silent: true
+    seen: 'Only when it was the last answer: "the last answer of the model was cut off". Otherwise `stop_reason` in `model_calls`'
+    note: The call counts as succeeded. With Mistral, a call of a tool that was cut off is dropped without a word.
+    why: Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner
+  - id: model-attempt-time
+    area: models
+    what: Time of one attempt at a provider
+    value: 10 min
+    compare: 600 seconds
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: Timeout: 10 * time.Minute']
+    per: attempt
+    protects: stability
+    effect: stops
+    message: the provider did not answer
+    seen: 'Log of `model-gateway`, and `error` in `model_calls`'
+    why: The longest answer takes 5 to 7 minutes
+  - id: model-attempts
+    area: models
+    what: Attempts at a provider
+    value: 3, with 2 and 8 s between them
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: maxAttempts = 3']
+    per: call
+    protects: stability
+    effect: stops
+    message: 'failed after … retries; model_calls has the error'
+    seen: Log of `model-gateway`
+    note: For no answer and for the statuses 408, 429 and 5xx. A provider that asks for more than a minute is not waited for that long.
+    why: No reason is written down
+  - id: model-provider-answer
+    area: models
+    what: Answer of a provider, as sent
+    value: 32 MiB
+    compare: 33554432 bytes
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: maxAnswer = 32 << 20']
+    per: call
+    protects: stability
+    effect: stops
+    seen: 'Log and `model_calls`: "the answer of the provider cannot be used". The size is not named'
+    why: No reason is written down
+  - id: model-settings
+    area: models
+    what: Settings of a call
+    value: 8 KiB
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: len(out) > maxSettings/2']
+    per: call
+    protects: stability
+    effect: refuses
+    message: the settings are too long to be recorded, or have a zero character
+    seen: Answer to the agent, log
+    note: Half of the 16 KiB of the column, because Postgres adds spaces.
+    why: The limit of the column
+  - id: openhands-model-time
+    area: models
+    what: Time that OpenHands waits for an answer
+    value: 11 min
+    compare: 660 seconds
+    by: openhands
+    set: configuration
+    at: ['internal/executor/openhands/openhands.go: "timeout": 660']
+    per: request
+    protects: stability
+    effect: stops
+    seen: Transcript of the run
+    note: The gateway may still be busy with its next attempt. OpenHands asks again, and both calls cost money.
+    why: One minute more than one attempt of the gateway
+    assumed: that both requests really run side by side; nobody has seen it
+  - id: openhands-model-retries
+    area: models
+    what: Attempts of OpenHands
+    value: 5, with 8 to 64 s between them
+    by: openhands
+    set: default
+    per: call
+    protects: stability
+    effect: stops
+    seen: Transcript of the run
+    note: Each one can be 3 attempts of the gateway.
+    why: Default
+  - id: hetzner-time
+    area: models
+    what: Time of a request to Hetzner
+    value: 300 s
+    compare: 300 seconds
+    by: hetzner
+    set: service
+    at: ['internal/modelgateway/hetzner.go: Hetzner ends a request after 300 seconds']
+    per: attempt
+    protects: stability
+    effect: stops
+    seen: '`error` in `model_calls`'
+    why: Chosen by Hetzner
+    assumed: known only from the comment in the code, and not from the page of Hetzner
+  - id: hetzner-rate
+    area: models
+    what: Requests to Hetzner
+    value: 100 per minute
+    by: hetzner
+    set: service
+    per: token and model
+    protects: stability
+    effect: refuses
+    seen: 'Log of `model-gateway`, status 429'
+    note: A spending limit that is reached gives 429 too, so both look the same.
+    why: Chosen by Hetzner. It can be raised in its console
+  - id: mistral-output
+    area: models
+    what: Answer that Mistral 5 Flash allows
+    value: 256,000 tokens
+    compare: 256000 tokens
+    by: mistral
+    set: service
+    per: call
+    protects: stability
+    effect: cuts
+    seen: Not reached behind 32,000
+    why: Chosen by Mistral. Its context is 1M tokens
+  - id: anthropic-request
+    area: models
+    what: Request that Anthropic accepts
+    value: 128 MB
+    compare: 128000000 bytes
+    by: anthropic
+    set: service
+    per: call
+    protects: stability
+    effect: refuses
+    seen: Not reached behind 8 MiB
+    why: Chosen by Anthropic
+  - id: model-stop-time
+    area: models
+    what: Time to finish calls when model-gateway restarts
+    value: 5 min
+    by: model-gateway
+    set: constant
+    at: ['cmd/model-gateway/main.go: context.WithTimeout(context.Background(), 5*time.Minute)']
+    per: restart
+    protects: money
+    effect: stops
+    silent: true
+    note: A call that is still going on stays pending, and then counts with its highest possible cost.
+    why: No reason is written down. One attempt may take 10 minutes
+  - id: model-recording-time
+    area: models
+    what: Time to store or read a recorded call
+    value: 30 s
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/record.go: storageTime = 30 * time.Second']
+    per: object
+    protects: stability
+    effect: stops
+    seen: Log of `model-gateway`. Only in the modes record and replay
+    why: No reason is written down
+
+  # --- Runs and tries ---
+  - id: run-cost
+    area: runs
+    what: Cost of a run
+    value: €2
+    compare: 2 euro
+    by: model-gateway
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at:
+      - 'db/migrations/00010_run_controls.sql: run_cost_microeuro bigint NOT NULL DEFAULT 2000000'
+      - 'definitions/pipelines/bugfix.yaml: budget: {cost_eur: 2, minutes: 240}'
+    per: run
+    protects: money
+    effect: stops
+    message: the cost limit of the run
+    message_in: internal/agentrun/agentrun.go
+    seen: End reason of the run. `model_calls` has the numbers
+    note: The lower one of the two counts, so raising one alone changes nothing. A call is refused if its highest possible cost does not fit, so the last cents are never spent.
+    why: ADR-0026, measured with Mistral
+  - id: step-cost
+    area: runs
+    what: Cost of one try of an agent
+    value: €2, reviewer €0.80
+    compare: 2 euro
+    by: model-gateway
+    set: definition
+    at:
+      - 'definitions/agents/implementer.yaml: budget: {cost_eur: 2,'
+      - 'definitions/agents/planner.yaml: budget: {cost_eur: 2,'
+      - 'definitions/agents/reviewer.yaml: budget: {cost_eur: 0.8,'
+    per: step
+    protects: money
+    effect: stops
+    message: the cost limit of one try
+    message_in: internal/agentrun/agentrun.go
+    seen: End reason of the run
+    note: For the implementer it cannot be reached, because the limit of the run is as high and is checked first.
+    why: ADR-0026, ADR-0037
+  - id: unusual-cost
+    area: runs
+    what: Cost of a run that pauses its repository
+    value: €1
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00010_run_controls.sql: unusual_cost_microeuro bigint NOT NULL DEFAULT 1000000']
+    per: run
+    protects: money
+    effect: waits
+    message: the run … cost …, and … is unusual
+    message_in: internal/runcontrol/runcontrol.go
+    seen: '`tada status`, log of `orchestrator-worker`'
+    note: Also after a run that succeeded.
+    why: ADR-0026. ADR-0040 decided to change it, which is not built
+  - id: day-cost
+    area: runs
+    what: Cost of all runs in 24 hours
+    value: €10
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00010_run_controls.sql: day_cost_microeuro bigint NOT NULL DEFAULT 10000000']
+    per: installation
+    protects: money
+    effect: waits
+    message: 'the limit of … for 24 hours: … are spent, active runs may still spend …, and this one …'
+    message_in: internal/runcontrol/runcontrol.go
+    seen: '`tada status`'
+    note: No new run begins. A run that works is not stopped.
+    why: ADR-0026
+  - id: runs-at-once
+    area: runs
+    what: Runs at the same time
+    value: '2'
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00010_run_controls.sql: runs_at_once integer NOT NULL DEFAULT 2']
+    per: installation
+    protects: stability
+    effect: waits
+    message: … runs work already, and the limit is …
+    message_in: internal/runcontrol/runcontrol.go
+    seen: '`tada status`'
+    why: ADR-0026, for 4 CPUs and 8 GB per sandbox
+  - id: model-calls
+    area: runs
+    what: Calls of a model in one try
+    value: 150, planner 100, reviewer 60
+    compare: 150 model-calls
+    by: openhands
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at:
+      - 'db/migrations/00010_run_controls.sql: step_limit integer NOT NULL DEFAULT 150 CHECK (step_limit > 0), try_seconds'
+      - 'definitions/agents/implementer.yaml: model_calls: 150'
+      - 'definitions/agents/planner.yaml: model_calls: 100'
+      - 'definitions/agents/reviewer.yaml: model_calls: 60'
+    per: step
+    protects: money
+    effect: stops
+    seen: End reason of the run
+    note: OpenHands counts and stops itself.
+    why: ADR-0026
+  - id: model-calls-gateway
+    area: runs
+    what: Calls of a model that the gateway lets through
+    value: a quarter more, so 187, 125 and 75
+    brief: 'Calls of a model that the gateway lets through: 187'
+    compare: 187 model-calls
+    by: model-gateway
+    set: constant
+    at: ['internal/modelgateway/gateway.go: run.Calls >= run.StepLimit+run.StepLimit/4']
+    per: step
+    protects: money
+    effect: stops
+    message: the step has made … calls, and the limit is …
+    seen: 'End reason of the run: "the limit of 150 steps"'
+    why: For an agent that does not stop itself, with room for calls that were tried again
+  - id: try-time
+    area: runs
+    what: Time of one try
+    value: 45 min, reviewer 40 min
+    compare: 2700 seconds
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at:
+      - 'db/migrations/00010_run_controls.sql: CHECK (step_limit > 0), try_seconds integer NOT NULL DEFAULT 2700'
+      - 'definitions/agents/implementer.yaml: minutes: 45'
+      - 'definitions/agents/planner.yaml: minutes: 45'
+      - 'definitions/agents/reviewer.yaml: minutes: 40'
+    per: step
+    protects: stability, money
+    effect: stops
+    message: the time limit of … for one try
+    message_in: internal/agentrun/agentrun.go
+    seen: End reason of the run. The change so far is kept
+    why: ADR-0026
+  - id: quiet-time
+    area: runs
+    what: Time without an event of the agent
+    value: 20 min
+    compare: 1200 seconds
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at:
+      - 'db/migrations/00010_run_controls.sql: CHECK (try_seconds > 0), quiet_seconds integer NOT NULL DEFAULT 1200'
+      - 'definitions/agents/implementer.yaml: quiet_minutes: 20'
+      - 'definitions/agents/planner.yaml: quiet_minutes: 20'
+      - 'definitions/agents/reviewer.yaml: quiet_minutes: 20'
+    per: step
+    protects: stability
+    effect: stops
+    message: no progress for …
+    message_in: internal/agentrun/agentrun.go
+    seen: End reason of the run
+    why: ADR-0026
+  - id: run-time
+    area: runs
+    what: Time of a whole run
+    value: 4 h
+    compare: 14400 seconds
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at:
+      - 'db/migrations/00010_run_controls.sql: run_seconds integer NOT NULL DEFAULT 14400'
+      - 'definitions/pipelines/bugfix.yaml: minutes: 240'
+    per: run
+    protects: stability
+    effect: stops
+    message: the time limit of the whole run
+    message_in: internal/agentrun/agentrun.go
+    seen: End reason of the run
+    note: It stops an agent. Gates do not look at it, and are ended 15 minutes later by the next one.
+    why: ADR-0026
+  - id: run-late
+    area: runs
+    what: Time after which a run is ended from outside
+    value: 15 min after its end time
+    brief: 'End from outside: 15 min after the end time'
+    compare: 15300 seconds
+    by: orchestrator-worker
+    set: constant
+    at: ["db/queries/run_controls.sql: WHERE seen.deadline < now() - interval '15 minutes'"]
+    per: run
+    protects: stability
+    effect: stops
+    message: it did not end within the time for a whole run
+    message_in: internal/runcontrol/runcontrol.go
+    seen: End reason of the run, log of `orchestrator-worker`
+    why: ADR-0026
+  - id: lost-time
+    area: runs
+    what: Time without a sign of life of a run
+    value: 90 min
+    compare: 5400 seconds
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00010_run_controls.sql: lost_seconds integer NOT NULL DEFAULT 5400']
+    per: run
+    protects: stability
+    effect: stops
+    message: no sign of life for …
+    message_in: internal/runcontrol/runcontrol.go
+    seen: End reason of the run, log of `orchestrator-worker`
+    why: ADR-0026
+  - id: failures
+    area: runs
+    what: Runs in a row that fail
+    value: '3'
+    by: orchestrator-worker
+    set: database row
+    show: '`orchestrator-worker limits`'
+    at: ['db/migrations/00010_run_controls.sql: failures_in_a_row integer NOT NULL DEFAULT 3']
+    per: repository
+    protects: money, quality
+    effect: waits
+    message: '… runs in a row failed, the last one …: …'
+    message_in: internal/runcontrol/runcontrol.go
+    seen: '`tada status`'
+    note: The repository is paused. A run that a person interrupted counts as failed.
+    why: ADR-0026
+  - id: tries
+    area: runs
+    what: Tries of the agent until the gates pass
+    value: '3'
+    by: orchestrator-worker
+    set: definition
+    at:
+      - 'definitions/pipelines/bugfix.yaml: max_rounds: 3'
+      - 'internal/gates/gates.go: const MaxTries = 3'
+    per: run
+    protects: money
+    effect: stops
+    seen: 'End reason of the run: "the change was not good enough after 3 tries of the agent"'
+    why: ADR-0023
+  - id: lost-sandboxes
+    area: runs
+    what: Sandboxes that a run may lose
+    value: '2'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/bugfix.go: maxLost = 2']
+    per: run
+    protects: money
+    effect: stops
+    seen: End reason of the run
+    why: No reason is written down
+  - id: staging-moved
+    area: runs
+    what: Times that another change was faster in staging
+    value: '3'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/bugfix.go: maxUpdates = 3']
+    per: run
+    protects: stability
+    effect: stops
+    seen: 'End reason of the run: "staging moved 3 times while the gates ran"'
+    why: No reason is written down
+  - id: activity-attempts
+    area: runs
+    what: Attempts at a step of the workflow
+    value: 15 in about 20 min, gates 3
+    brief: 'Attempts at a step of the workflow: 15, gates 3'
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/bugfix/workflow.go: InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumInterval: 2 * time.Minute,'
+      - 'internal/bugfix/bugfix.go: gateAttempts = 3'
+    per: step
+    protects: stability
+    effect: stops
+    seen: 'End reason of the run: "tada could not go on: ...". The Temporal UI has each attempt'
+    why: '"Then a person looks"'
+  - id: heartbeat
+    area: runs
+    what: Time after which a worker counts as gone
+    value: 30 s
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/workflow.go: HeartbeatTimeout: 30 * time.Second, // a killed worker is noticed after this time']
+    per: activity
+    protects: stability
+    effect: stops
+    seen: Temporal UI. The next attempt begins
+    why: No reason is written down
+  - id: end-time
+    area: runs
+    what: Time to end a run and clean up
+    value: 5 min, tried again until it works
+    brief: 'Time to end a run and clean up: 5 min'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/workflow.go: StartToCloseTimeout: 5 * time.Minute']
+    per: attempt
+    protects: stability
+    effect: stops
+    seen: Temporal UI
+    why: No reason is written down
+  - id: waiting-runs
+    area: runs
+    what: Waiting runs that are looked at together
+    value: '100'
+    by: orchestrator-worker
+    set: constant
+    at: ['db/queries/run_controls.sql: ORDER BY p.paused_at IS NOT NULL, r.created_at, r.id LIMIT 100']
+    per: look
+    protects: stability
+    effect: waits
+    silent: true
+    note: The oldest first, and paused repositories last, so later ones only wait for the next look.
+    why: No reason is written down
+  - id: startable-items
+    area: runs
+    what: Released items that are looked at together
+    value: '100'
+    by: orchestrator-worker
+    set: constant
+    at: ['db/queries/release.sql: w.created_at, w.id LIMIT 100']
+    per: look
+    protects: stability
+    effect: waits
+    silent: true
+    note: The most important first.
+    why: No reason is written down
+  - id: stop-command-time
+    area: runs
+    what: Time of a command on the server, such as stop all
+    value: 30 s
+    by: orchestrator-worker
+    set: constant
+    at: ['cmd/orchestrator-worker/control.go: const stopTime = 30 * time.Second']
+    per: command
+    protects: safety
+    effect: stops
+    seen: The console
+    why: ADR-0026
+  - id: reason-length
+    area: runs
+    what: Reason to stop, pause or resume
+    value: 1800 characters
+    by: api
+    set: constant
+    at: ['internal/runcontrol/api.go: const MaxReason = 1800']
+    per: action
+    protects: stability
+    effect: refuses
+    message: the reason is too long
+    seen: Answer to the person
+    why: Room in the 2000 characters of the column
+  - id: steer-text
+    area: runs
+    what: Message of a person to an agent
+    value: 64 KiB
+    by: api
+    set: constant
+    at: ['cmd/tada/steer.go: io.LimitReader(os.Stdin, 64<<10+1)']
+    per: message
+    protects: stability
+    effect: refuses
+    message: a message needs a text of at most 64 KB
+    message_in: internal/bugfix/steer.go
+    seen: Answer to the person
+    note: Counted in bytes. The database counts characters.
+    why: No reason is written down
+  - id: work-item-size
+    area: runs
+    what: Work item from a source, such as an issue
+    value: 500 characters for the title, 65,536 for the text, 2000 bytes for the address
+    by: api
+    set: constant
+    at: ['internal/bugfix/api.go: utf8.RuneCountInString(m.Title) > 500 || utf8.RuneCountInString(m.Body) > 65536 || len(m.SourceUrl) > 2000']
+    per: item
+    protects: stability
+    effect: refuses
+    message: 'the work item is too long: at most 500 characters for the title and 65536 for the text'
+    seen: Answer to the person. An address that is too long gives the same text
+    why: GitHub allows as much text
+
+  # --- The agent in its sandbox ---
+  - id: terminal-output
+    area: agent
+    what: Output of a command that the agent sees
+    value: 30,000 characters
+    by: openhands
+    set: default
+    per: command
+    protects: quality, money
+    effect: cuts
+    silent: true
+    seen: 'Only in the transcript, as "<response clipped>". The agent is told in which file the whole output is'
+    note: The beginning and the end stay.
+    why: Default
+  - id: terminal-lines
+    area: agent
+    what: Lines of a command that are kept at all
+    value: 10,000, with 256 characters each
+    by: openhands
+    set: default
+    per: command
+    protects: stability
+    effect: cuts
+    silent: true
+    note: Older lines are gone.
+    why: Default
+    assumed: that they are missing in the saved output too
+  - id: terminal-quiet
+    area: agent
+    what: Time without new output of a command
+    value: 30 s
+    by: openhands
+    set: default
+    per: command
+    protects: stability
+    effect: waits
+    message: The command has no new output after 30 seconds
+    seen: Transcript of the run
+    note: The command goes on, and the model is asked what to do. Each time is a call that costs money. The model can ask for more time.
+    why: Default
+  - id: file-view
+    area: agent
+    what: Part of a file that the agent sees at once
+    value: 16,000 characters
+    by: openhands
+    set: default
+    per: call
+    protects: quality, money
+    effect: cuts
+    seen: 'Transcript: "only part of this file has been shown to you"'
+    why: Default
+  - id: file-edit
+    area: agent
+    what: File that the agent can edit
+    value: 10 MB
+    by: openhands
+    set: default
+    per: file
+    protects: stability
+    effect: refuses
+    message: File is too large (…MB). Maximum allowed size is 10MB.
+    seen: Transcript of the run
+    why: Default
+  - id: condenser
+    area: agent
+    what: Events in the memory of the agent
+    value: '240'
+    by: openhands
+    set: default
+    per: try
+    protects: quality, money
+    effect: cuts
+    silent: true
+    seen: Only in the transcript
+    note: Older events become a summary, and details are lost. For Mistral and GLM only this number counts, because OpenHands does not know how much text they can take.
+    why: Default
+    assumed: the effect with Mistral and GLM; read in the source and in the price list of LiteLLM, not seen
+  - id: stuck
+    area: agent
+    what: Times that the agent repeats itself
+    value: 4 with the same result, 3 with the same error
+    brief: 'Times that the agent repeats itself: 4, with an error 3'
+    by: openhands
+    set: default
+    per: try
+    protects: money
+    effect: stops
+    seen: 'End reason of the run: "the agent repeated itself without progress"'
+    note: It can end a try long before its calls, time or money.
+    why: Default
+  - id: agent-start
+    area: agent
+    what: Time until the server of the agent starts
+    value: 3 min
+    by: agent-runner
+    set: constant
+    at: ['internal/executor/openhands/openhands.go: startTime = 3 * time.Minute']
+    per: try
+    protects: stability
+    effect: stops
+    message: the agent server does not start
+    seen: End reason of the run
+    why: Under gVisor it takes about 20 seconds
+  - id: agent-grace
+    area: agent
+    what: Time for the agent to stop
+    value: 2 min
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/agentrun/agentrun.go: const Grace = 2 * time.Minute']
+    per: try
+    protects: stability
+    effect: stops
+    message: 'the agent does not answer: …'
+    seen: End reason of the run
+    note: tada then saves the change so far, within 1 minute.
+    why: No reason is written down
+  - id: patch
+    area: agent
+    what: Change that leaves the sandbox
+    value: 20 MiB
+    compare: 20971520 bytes
+    by: agent-runner
+    set: constant
+    at: ['internal/agentrunner/workspace.go: const maxPatch = 20 << 20']
+    per: try
+    protects: stability
+    effect: refuses
+    message: the change has … MB
+    seen: End reason of the run
+    note: The change is lost, although ADR-0026 says that the work stays.
+    why: No reason is written down
+  - id: runner-output
+    area: agent
+    what: Answer of agent-runner
+    value: 64 MiB, within 10 min
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/executor/runner.go: const maxOutput = 64 << 20'
+      - 'internal/executor/runner.go: context.WithTimeout(ctx, 10*time.Minute)'
+    per: call
+    protects: stability
+    effect: stops
+    message: the answer is too long
+    seen: End reason of the run
+    note: Its error output is cut at 4 KiB without a word.
+    why: No reason is written down
+  - id: agent-server-answer
+    area: agent
+    what: Answer of the server of the agent
+    value: 40 MiB, within 2 min
+    by: agent-runner
+    set: constant
+    at:
+      - 'internal/agentrunner/agentrunner.go: io.LimitReader(resp.Body, 40<<20)'
+      - 'internal/agentrunner/agentrunner.go: Timeout: 2 * time.Minute'
+    per: request
+    protects: stability
+    effect: cuts
+    seen: As an error of JSON that does not name the size
+    why: No reason is written down
+  - id: output-file
+    area: agent
+    what: File with the result of an agent, such as a review
+    value: 4 MiB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/agentrun/agentrun.go: const maxFile = 4 << 20']
+    per: try
+    protects: stability
+    effect: refuses
+    message: … is too large
+    seen: End reason of the run
+    why: Far more than a person can read
+  - id: event-text
+    area: agent
+    what: Text of an event in the transcript
+    value: 3000 characters
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/agentrun/agentrun.go: const maxText = 3000']
+    per: event
+    protects: stability
+    effect: cuts
+    message: '[… characters left out]'
+    seen: Transcript. The whole event is in the object storage
+    note: The explanation that a person approves comes from this text, so it can miss the middle.
+    why: Below the 32 KiB of the column
+  - id: instructions
+    area: agent
+    what: Files with instructions in a repository
+    value: 1 MiB together
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/activities.go: total > 1<<20']
+    per: run
+    protects: quality, money
+    effect: refuses
+    message: the instructions for agents are larger than 1 MB
+    seen: End reason of the run
+    why: No reason is written down
+  - id: prompt-diff
+    area: agent
+    what: Diff in a prompt
+    value: 100 KiB and 200 files
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/bugfix/prompt.go: const mostPatch, mostFiles = 100 << 10, 200'
+      - 'internal/review/review.go: maxDiff = 100 << 10'
+    per: prompt
+    protects: quality, money
+    effect: cuts
+    seen: A note in the prompt tells the agent
+    why: No reason is written down
+
+  # --- Calls of a tool: the products on the way ---
+  - id: agentgateway-body
+    area: tools
+    what: Request and answer in agentgateway
+    value: 2 MiB each
+    compare: 2097152 bytes
+    by: agentgateway
+    set: default
+    per: request
+    protects: stability
+    effect: refuses
+    message: request body too large
+    silent: true
+    note: The agent gets a general error, and `tool_calls` has no row.
+    why: Default
+    assumed: that the own log of agentgateway does not help either; it was not checked
+  - id: agentgateway-time
+    area: tools
+    what: Time for a tool to answer
+    value: 10 s
+    compare: 10 seconds
+    by: agentgateway
+    set: default
+    per: call
+    protects: stability
+    effect: stops
+    seen: The agent gets a general error. A row in `tool_calls` can stay pending
+    note: Nobody chose it for tada, and no configuration names it.
+    why: Default
+  - id: agentgateway-rate
+    area: tools
+    what: Requests of a run to its tools
+    value: 120 per minute
+    by: agentgateway
+    set: configuration
+    at: ['deploy/agentgateway/config.yaml: maxTokens: 120 tokensPerFill: 120 fillInterval: 60s']
+    per: run
+    protects: stability
+    effect: refuses
+    silent: true
+    note: The agent gets status 429, and `tool_calls` has no row.
+    why: No reason is written down
+    assumed: the status 429, and that the own log of agentgateway does not help either
+  - id: openhands-tool-answer
+    area: tools
+    what: Answer of a tool that the model sees
+    value: 50,000 characters
+    compare: 50000 characters
+    by: openhands
+    set: default
+    per: call
+    protects: quality, money
+    effect: cuts
+    message: <response clipped>
+    silent: true
+    seen: Only in the log of OpenHands in the sandbox
+    note: The middle is missing. The stored event can show more than the model saw, and `tool_calls` says that the call succeeded.
+    why: Default
+  - id: openhands-tool-time
+    area: tools
+    what: Time that OpenHands waits for a tool
+    value: 300 s, 30 s for the list of tools
+    brief: 'Time that OpenHands waits for a tool: 300 s'
+    compare: 300 seconds
+    by: openhands
+    set: default
+    per: call
+    protects: stability
+    effect: stops
+    seen: Transcript of the run
+    note: Without the list in time, the agent goes on without its tools.
+    why: Default
+
+  # --- Sandboxes and environments ---
+  - id: sandbox-resources
+    area: sandbox
+    what: CPU, memory and processes of a sandbox
+    value: 4 CPUs, 4 GiB and 2048 for market-radar
+    brief: 'CPU, memory, processes: 4, 4 GiB, 2048 for market-radar'
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/environments/market-radar.yaml: limits: {cpu: 4, memory_mb: 4096, processes: 2048, disk_mb: 4096}']
+    per: sandbox
+    protects: stability
+    effect: stops
+    seen: 'End reason of the run: "the sandbox ended: out of memory" or "too many processes"'
+    note: The directories below count as memory too. Nothing compares the sum with the server.
+    why: No reason is written down. A trial under gVisor needed 0.8 GB at most
+  - id: sandbox-memory
+    area: sandbox
+    what: Memory of a sandbox with its files
+    value: 10 GiB for an agent on market-radar, 9 GiB for a gate
+    brief: 'Memory of a sandbox with its files: 10 GiB'
+    compare: 10737418240 bytes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/docker/docker.go: memory += dir.Size']
+    per: sandbox
+    protects: stability
+    effect: stops
+    seen: 'End reason of the run: "the sandbox ended: out of memory"'
+    note: 4 GiB of memory, 4 GiB of workspace, 1 GiB of /tmp and 1 GiB of the home directory, which the documents leave out.
+    why: Files are kept in memory, because only that has a limit on every server
+  - id: sandbox-disk
+    area: sandbox
+    what: Files in the workspace
+    value: 4 GiB for market-radar
+    compare: 4294967296 bytes
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/environments/market-radar.yaml: disk_mb: 4096']
+    per: sandbox
+    protects: stability
+    effect: refuses
+    seen: Output of the command, in the transcript
+    why: No reason is written down
+    assumed: 'the text, which should be "No space left on device"'
+  - id: sandbox-tmp
+    area: sandbox
+    what: Files in /tmp and in the home directory
+    value: 1 GiB each
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/environment/snapshot.go: tmpMB = 1024'
+      - 'internal/agentrun/agentrun.go: {Path: "/tmp", Size: 1 << 30}, {Path: executor.Home, Size: 1 << 30}'
+    per: sandbox
+    protects: stability
+    effect: refuses
+    seen: Output of the command, in the transcript
+    why: OpenHands unpacks 320 MB in /tmp
+  - id: server-memory
+    area: sandbox
+    what: Memory of the server for sandboxes
+    value: 16 GB
+    compare: 16000000000 bytes
+    by: pilot
+    set: server
+    at: ['deploy/pilot/terraform/variables.tf: 8 vCPU and 16 GB']
+    per: server
+    protects: stability
+    effect: stops
+    seen: The alert MemoryLow, by mail. The run may only say that the sandbox ended
+    note: Two sandboxes of market-radar may use 20 GiB.
+    why: ADR-0026 reckons with 8 GB per sandbox
+    assumed: how it looks when the server runs out; nobody has tried it
+  - id: shm
+    area: sandbox
+    what: Shared memory of a container
+    value: 64 MiB
+    by: docker
+    set: default
+    per: container
+    protects: stability
+    effect: refuses
+    seen: Output of the program, such as Postgres or a browser in a test
+    why: Default
+    assumed: that a program under gVisor meets the same limit
+  - id: docker-networks
+    area: sandbox
+    what: Networks on the server for sandboxes
+    value: '31'
+    by: docker
+    set: default
+    per: server
+    protects: stability
+    effect: refuses
+    message: all predefined address pools have been fully subnetted
+    seen: End reason of the run
+    note: One for each sandbox. The platform server has more by its configuration, and this one does not.
+    why: Default
+  - id: sandbox-lifetime
+    area: sandbox
+    what: Lifetime of the sandbox of an agent
+    value: time of the try and 30 min
+    brief: 'Lifetime of the sandbox of an agent: try + 30 min'
+    compare: 4500 seconds
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/agentrun/agentrun.go: spec.Lifetime = a.MaxTime + 30*time.Minute']
+    per: try
+    protects: money, stability
+    effect: deletes
+    message: the sandbox is gone
+    seen: End reason of the run
+    note: The text is the same as for a sandbox that was lost for another reason.
+    why: For a worker that is gone
+  - id: gate-lifetime
+    area: sandbox
+    what: Lifetime of the sandbox of a gate
+    value: time of a command × (commands + 2)
+    brief: 'Lifetime of the sandbox of a gate: up to 270 min'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/gates.go: j.spec.TimeoutMinutes*(commands+2)']
+    per: gate
+    protects: stability
+    effect: deletes
+    seen: End reason of the run
+    note: Up to 270 min for market-radar, so the 90 min without a sign of life come first.
+    why: Derived
+    assumed: the number of commands of each gate
+  - id: command-time
+    area: sandbox
+    what: Time of one command of a gate
+    value: 30 min for market-radar, 5 min for the fixtures
+    brief: 'Time of one command of a gate: 30 min for market-radar'
+    compare: 1800 seconds
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/environments/market-radar.yaml: timeout_minutes: 30']
+    per: command
+    protects: stability
+    effect: stops
+    message: was ended, because it took too long or too much memory
+    message_in: internal/gates/gates.go
+    seen: Result of the gate
+    note: Time and memory have the same text.
+    why: Its tests take up to 15 min
+  - id: service-start
+    area: sandbox
+    what: Time until a service answers, such as Postgres
+    value: 60 s
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/environment/environment.go: "timeout", "60", "bash", "-c", wait']
+    per: service
+    protects: stability
+    effect: stops
+    message: 'the service … does not answer'
+    seen: End reason of the run
+    why: No reason is written down
+  - id: forwarder-connections
+    area: sandbox
+    what: Connections of a sandbox to one service
+    value: 100 at the same time
+    by: forwarder
+    set: constant
+    at: ['cmd/forwarder/main.go: const connections = 100']
+    per: sandbox
+    protects: stability
+    effect: refuses
+    silent: true
+    note: The next connection is closed at once. A program in the sandbox sees a broken connection.
+    why: No reason is written down
+  - id: sandbox-log
+    area: sandbox
+    what: Log of a container
+    value: 2 files of 1 MB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/docker/docker.go: "max-size=1m", "--log-opt", "max-file=2"']
+    per: container
+    protects: stability
+    effect: deletes
+    silent: true
+    note: The oldest lines go.
+    why: No reason is written down
+  - id: small-containers
+    area: sandbox
+    what: Containers with tada's own commands
+    value: 1 CPU, 128 MB and 256 processes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/docker/docker.go: "--cpus", "1", "--memory", "128m"']
+    per: container
+    protects: stability
+    effect: stops
+    silent: true
+    note: The sandbox loses its way to the gateways.
+    why: No reason is written down
+  - id: snapshot-size
+    area: sandbox
+    what: Archive with the dependencies of a repository
+    value: twice the workspace
+    brief: 'Archive with the dependencies: twice the workspace'
+    compare: 8589934592 bytes
+    by: env-builder
+    set: constant
+    at: ['internal/environment/snapshot.go: left: 2 * spec.Limits.DiskMB << 20']
+    per: snapshot
+    protects: safety
+    effect: refuses
+    message: the dependencies are larger than the workspace
+    seen: Error of the build
+    why: '"More than that is an attack"'
+  - id: snapshot-build
+    area: sandbox
+    what: Time to build a snapshot
+    value: time of a command × (installations + 1)
+    brief: 'Time to build a snapshot: one command × (installations + 1)'
+    by: env-builder
+    set: constant
+    at: ['internal/environment/snapshot.go: time.Minute * time.Duration(len(spec.Install)+1)']
+    per: snapshot
+    protects: stability
+    effect: stops
+    seen: Error of the build. The older snapshot stays in use
+    why: Derived
+  - id: registry-metadata
+    area: sandbox
+    what: Description of a snapshot in the registry
+    value: 4 MiB, within 30 s
+    by: env-builder
+    set: constant
+    at:
+      - 'internal/environment/registry.go: const most = 4 << 20'
+      - 'internal/environment/registry.go: Timeout: 30 * time.Second'
+    per: request
+    protects: stability
+    effect: refuses
+    message: is too large
+    seen: Error of the build
+    note: The layers have no limit on time.
+    why: Both parts are small
+  - id: docker-proxy-body
+    area: sandbox
+    what: Request to Docker
+    value: 1 MiB, own questions 1 min
+    by: docker-proxy
+    set: constant
+    at:
+      - 'internal/dockerproxy/proxy.go: const maxBody = 1 << 20'
+      - 'internal/dockerproxy/proxy.go: Timeout: time.Minute'
+    per: request
+    protects: safety
+    effect: refuses
+    seen: Log of `docker-proxy`
+    why: No reason is written down
+  - id: pod-start
+    area: sandbox
+    what: Time until a pod starts, in a cluster
+    value: 5 min
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/kubernetes/kubernetes.go: const startTimeout = 5 * time.Minute']
+    per: sandbox
+    protects: stability
+    effect: stops
+    message: the sandbox did not start in …
+    seen: End reason of the run
+    why: No reason is written down
+  - id: mirror-connections
+    area: sandbox
+    what: Connections to the package mirror
+    value: 512, so about 250 downloads
+    by: nginx
+    set: default
+    per: server
+    protects: stability
+    effect: refuses
+    seen: Output of the package manager
+    why: Default
+  - id: mirror-time
+    area: sandbox
+    what: Time without an answer of a package registry
+    value: 60 s
+    by: nginx
+    set: default
+    per: request
+    protects: stability
+    effect: stops
+    seen: Status 504 in the output of the package manager, and the log of `package-mirror`
+    why: Default
+  - id: mirror-cache
+    area: sandbox
+    what: Cache of the package mirror
+    value: 20 GB, or 90 days without use
+    by: nginx
+    set: configuration
+    at: ['deploy/package-mirror/nginx.conf: max_size=20g inactive=90d']
+    per: server
+    protects: stability
+    effect: deletes
+    seen: The package is fetched again
+    why: No reason is written down
+
+  # --- Gates ---
+  - id: gate-files
+    area: gates
+    what: Files in a change
+    value: '2000'
+    compare: 2000 files
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/gates/files.go: maxFiles = 2000'
+      - 'internal/gitclone/check.go: MaxFiles = 2000'
+    per: change
+    protects: quality
+    effect: refuses
+    message: The commit changes … files, and at most … are allowed.
+    seen: Result of the gate. The agent can try again
+    why: Nobody can review more
+  - id: gate-file-size
+    area: gates
+    what: Changed files that go back to the agent
+    value: 4 MiB each, 32 MiB together
+    brief: 'Changed files for the agent: 4 MiB each, 32 MiB together'
+    compare: 4194304 bytes
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/gates/repository.go: const maxRead = 4 << 20'
+      - 'internal/gates/files.go: maxSize = 32 << 20'
+    per: file
+    protects: quality
+    effect: refuses
+    message: 'The changed files are too large'
+    message_in: internal/gates/files.go
+    seen: Result of the gate. The agent can try again
+    why: No reason is written down
+  - id: commit-file-size
+    area: gates
+    what: Changed file that goes to a person
+    value: 10 MiB
+    compare: 10485760 bytes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gitclone/check.go: MaxFileSize = 10 << 20']
+    per: file
+    protects: quality
+    effect: refuses
+    message: bytes, more than
+    seen: 'End reason of the run: "the work of the agent is refused"'
+    note: The agent gets no second try, unlike for a file between 4 and 10 MiB.
+    why: Nobody can review more
+  - id: path-length
+    area: gates
+    what: Path of a file
+    value: 1000 bytes, one part 200
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/gates/files.go: maxPath = 1000'
+      - 'internal/gates/files.go: maxName = 200'
+      - 'internal/gitclone/check.go: len(name) > 1024'
+    per: file
+    protects: stability
+    effect: refuses
+    message: 'These paths are too long'
+    seen: Result of the gate
+    why: No reason is written down
+  - id: gate-output
+    area: gates
+    what: Output of a command that is kept
+    value: the last 64 KiB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/environment/environment.go: maxOutput = 64 << 10']
+    per: command
+    protects: stability
+    effect: cuts
+    seen: The text begins with "…"
+    why: No reason is written down
+  - id: gate-feedback
+    area: gates
+    what: What the agent learns from failed gates
+    value: 16 KiB, from the last 8000 characters of each output
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/gates/gates.go: const maxFeedback = 16 << 10'
+      - 'internal/gates/gates.go: const most = 8000'
+    per: try
+    protects: quality, money
+    effect: cuts
+    seen: The text has "…", without the number of characters that are missing
+    why: No reason is written down
+  - id: test-results
+    area: gates
+    what: File with the results of the tests
+    value: 64 MiB, read within 60 s
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/environment/environment.go: maxResults = 64 << 20'
+      - 'internal/environment/environment.go: "timeout", "--kill-after=10", "60", "bash"'
+    per: command
+    protects: stability
+    effect: refuses
+    message: the results of the tests are missing or too large
+    message_in: internal/environment/environment.go
+    seen: Result of the gate
+    note: Missing, too large and too slow have the same text.
+    why: No reason is written down
+  - id: test-names
+    area: gates
+    what: Names of the tests that run again
+    value: 1 MiB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/gates.go: const maxNames = 1 << 20']
+    per: gate
+    protects: stability
+    effect: refuses
+    message: the names of the tests are too long or too many
+    seen: Result of the gate
+    why: No reason is written down
+  - id: rule-cost
+    area: gates
+    what: Work of a rule of a gate
+    value: 10,000,000 units of CEL
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/rule/rule.go: const maxCost = 10_000_000']
+    per: rule
+    protects: stability
+    effect: stops
+    seen: 'End reason of the run: "tada could not go on: ..."'
+    why: No reason is written down
+  - id: gate-report
+    area: gates
+    what: Stored report of a gate
+    value: 512 MiB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/store.go: const maxObject = 512 << 20']
+    per: gate
+    protects: stability
+    effect: refuses
+    seen: End reason of the run
+    why: No reason is written down
+
+  # --- A change on its way to the product ---
+  - id: git-fetch
+    area: product
+    what: Data that git fetches
+    value: 2 GiB
+    compare: 2147483648 bytes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gitclone/gitclone.go: maxPack = 2 << 30']
+    per: fetch
+    protects: safety
+    effect: stops
+    seen: An error of git that does not name the size
+    why: git has no limit of its own
+  - id: git-output
+    area: product
+    what: Output of one command of git, also a patch
+    value: 64 MiB
+    compare: 67108864 bytes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gitclone/gitclone.go: maxOutput = 64 << 20']
+    per: command
+    protects: stability
+    effect: refuses
+    message: printed more than … MB
+    seen: End reason of the run
+    why: No reason is written down
+  - id: approval-diff
+    area: product
+    what: Diff that a person can approve
+    value: 1 MiB, only text
+    compare: 1048576 bytes
+    by: integrations
+    set: constant
+    at: ['internal/promotion/evidence.go: maxDiff = 1 << 20']
+    per: change
+    protects: safety
+    effect: refuses
+    message: 'A person cannot see all of the change: it is too large, or a file has content that is not text.'
+    message_in: internal/promotion/change.go
+    seen: The page of the change
+    note: The run is paid for by then, and no gate says it earlier. A file that is not text has the same effect at any size.
+    why: Far more than a person reads
+  - id: explanation
+    area: product
+    what: Explanation of the agent for the approval
+    value: 8000 characters
+    by: integrations
+    set: constant
+    at: ['internal/promotion/evidence.go: maxExplanation = 8000']
+    per: change
+    protects: quality
+    effect: cuts
+    seen: The text ends with "…"
+    why: No reason is written down
+  - id: evidence-object
+    area: product
+    what: Stored evidence of a change
+    value: 16 MiB
+    compare: 16777216 bytes
+    by: api
+    set: constant
+    at: ['internal/promotion/evidence.go: maxObject = 16 << 20']
+    per: change
+    protects: stability
+    effect: refuses
+    seen: 'As "the object ... is not the one that was stored", which is misleading'
+    why: No reason is written down
+  - id: pull-title
+    area: product
+    what: Title of a pull request
+    value: 200 characters
+    by: integrations
+    set: constant
+    at: ['internal/promotion/change.go: len(runes) > 200']
+    per: change
+    protects: quality
+    effect: cuts
+    seen: The title ends with "…"
+    why: No reason is written down
+  - id: decision-reason
+    area: product
+    what: Reason of a decision
+    value: 1900 characters
+    by: api
+    set: constant
+    at: ['internal/promotion/api.go: utf8.RuneCountInString(reason) > 1900']
+    per: decision
+    protects: stability
+    effect: refuses
+    message: 'the reason is too long: at most 1900 characters'
+    seen: The page. The field stops there without a message
+    why: Room in the 2000 characters of the column
+  - id: one-promotion
+    area: product
+    what: Changes of a repository that are promoted at once
+    value: '1'
+    by: integrations
+    set: constant
+    at: ['internal/promotion/keeper.go: first := staging.Changes[0]']
+    per: repository
+    protects: safety
+    effect: waits
+    silent: true
+    note: Later changes wait while a pull request is open, without a limit on time.
+    why: ADR-0010, staging and product stay in step
+  - id: keeper-time
+    area: product
+    what: Time for one repository in a round
+    value: 10 min
+    by: integrations
+    set: constant
+    at: ['internal/promotion/keeper.go: context.WithTimeout(ctx, 10*time.Minute)']
+    per: round
+    protects: stability
+    effect: stops
+    seen: Log of `integrations`. The next round tries again
+    why: No reason is written down
+  - id: github-call
+    area: product
+    what: Call of GitHub
+    value: 30 s, answer 16 MiB
+    by: integrations
+    set: constant
+    at:
+      - 'internal/promotion/github.go: Timeout: 30 * time.Second'
+      - 'internal/promotion/github.go: io.LimitReader(resp.Body, 16<<20)'
+    per: call
+    protects: stability
+    effect: stops
+    seen: Log of `integrations`. An answer that was cut looks like an error of JSON
+    why: No reason is written down
+  - id: github-rate
+    area: product
+    what: Calls of GitHub
+    value: 5000 per hour, 80 new contents per minute
+    by: github
+    set: service
+    per: installation of the app
+    protects: stability
+    effect: refuses
+    seen: 'Log of `integrations`, status 403 or 429'
+    note: tada does not read how long it should wait, and tries again in the next round.
+    why: Chosen by GitHub
+  - id: github-token
+    area: product
+    what: Token of the GitHub App
+    value: 1 h, renewed when 10 min are left
+    by: github
+    set: service
+    at: ['internal/promotion/github.go: time.Until(known.Expires) > 10*time.Minute']
+    per: repository
+    protects: access
+    effect: expires
+    seen: Log of `integrations`, status 401
+    why: Chosen by GitHub
+  - id: own-pull
+    area: product
+    what: Pull requests among which tada looks for its own
+    value: the newest 50
+    brief: 'Pull requests searched for its own: the newest 50'
+    by: integrations
+    set: constant
+    at: ['internal/promotion/github.go: "/pulls?state=all&per_page=50&limit=50"']
+    per: look
+    protects: stability
+    effect: cuts
+    silent: true
+    note: An older one counts as missing.
+    why: One page
+  - id: signal-text
+    area: product
+    what: Text that is searched for reverts and names of items
+    value: 64 KiB and 20 targets
+    brief: 'Text searched for reverts and items: 64 KiB, 20 targets'
+    by: integrations
+    set: constant
+    at:
+      - 'internal/promotion/outcome.go: maxText = 64 << 10'
+      - 'internal/promotion/outcome.go: maxTargets = 20'
+    per: pull request or commit
+    protects: stability
+    effect: cuts
+    silent: true
+    note: The rest is ignored.
+    why: No reason is written down
+  - id: merge-commits
+    area: product
+    what: Commits of a merge that are read
+    value: '250'
+    by: integrations
+    set: constant
+    at: ['internal/promotion/outcome.go: maxCommits = 250']
+    per: merge
+    protects: stability
+    effect: cuts
+    silent: true
+    note: The rest is ignored.
+    why: GitHub lists no more
+  - id: pulls-in-a-look
+    area: product
+    what: Pull requests that changed since the last look
+    value: '1000'
+    by: integrations
+    set: constant
+    at: ['internal/promotion/outcome.go: maxPages = 20']
+    per: look
+    protects: stability
+    effect: stops
+    message: more than … pull requests changed since …
+    message_in: internal/promotion/github.go
+    seen: Log of `integrations`, in each round
+    why: No reason is written down
+  - id: main-commits
+    area: product
+    what: New commits on main in one look
+    value: 10,000
+    by: integrations
+    set: constant
+    at: ['internal/promotion/outcome.go: "--max-count=10000"']
+    per: look
+    protects: stability
+    effect: cuts
+    silent: true
+    note: The oldest are left out, and main counts as read.
+    why: No reason is written down
+  - id: revert-window
+    area: product
+    what: Time in which a revert counts
+    value: 30 days
+    by: integrations
+    set: constant
+    at: ['internal/promotion/outcome.go: const Window = 30 * 24 * time.Hour']
+    per: merge
+    protects: quality
+    effect: remarks
+    seen: The page with the outcomes
+    why: ADR-0018
+  - id: staging-attempts
+    area: product
+    what: Attempts to update staging
+    value: '5'
+    by: integrations
+    set: constant
+    at: ['internal/stagingsync/sync.go: attempts = 5']
+    per: round
+    protects: stability
+    effect: stops
+    message: a branch moved at every attempt
+    seen: Log of `integrations`
+    why: No reason is written down
+  - id: forgejo-call
+    area: product
+    what: Call of Forgejo
+    value: 30 s, answer 8 MiB
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/runcreds/forgejo.go: Timeout: 30 * time.Second'
+      - 'internal/runcreds/forgejo.go: io.LimitReader(resp.Body, 8<<20)'
+    per: call
+    protects: stability
+    effect: stops
+    seen: Log. An answer that was cut looks like an error of JSON
+    why: No reason is written down
+
+  # --- Definitions ---
+  - id: definition-size
+    area: definitions
+    what: File of a definition
+    value: 256 KiB
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/definition/load.go: const maxFile = 256 << 10'
+      - 'internal/platformconfig/sync.go: maxFile = 256 << 10'
+    per: file
+    protects: stability
+    effect: refuses
+    message: the file is larger than … KB
+    seen: Log of `orchestrator-worker`, which does not start
+    why: No reason is written down
+  - id: definition-files
+    area: definitions
+    what: Files of a version
+    value: 500, together 4 MiB
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/platformconfig/sync.go: maxFiles = 500'
+      - 'db/migrations/00020_definition_versions.sql: octet_length(files::text) <= 4194304'
+    per: version
+    protects: stability
+    effect: refuses
+    message: it has more than … files
+    seen: Log of `orchestrator-worker`, once. The older version stays
+    why: No reason is written down
+  - id: definition-ranges
+    area: definitions
+    what: Budgets that a definition can ask for
+    value: €100, 1000 calls, 360 min for an agent, 1440 min for a pipeline, 10 rounds
+    by: orchestrator-worker
+    set: definition
+    at:
+      - 'definitions/schemas/common.schema.json: "maximum": 100'
+      - 'definitions/schemas/agent.schema.json: "model_calls": {"type": "integer", "minimum": 1, "maximum": 1000}'
+      - 'definitions/schemas/pipeline.schema.json: "minimum": 1, "maximum": 1440'
+    per: definition
+    protects: money
+    effect: refuses
+    seen: Error of the validator
+    note: They have no effect above the row `run_controls`, because the lower one counts.
+    why: ADR-0041
+
+  # --- Records, pages and retention ---
+  - id: transcript-events
+    area: records
+    what: Events of a transcript that a person sees
+    value: '5000'
+    by: api
+    set: constant
+    at: ['internal/recordeddata/api.go: const maxEvents = 5000']
+    per: transcript
+    protects: stability
+    effect: cuts
+    seen: The page says that it was cut. There is no way to see the rest there
+    why: No reason is written down
+  - id: evidence-page
+    area: records
+    what: Evidence of a gate on the page
+    value: 8000 characters of a text, 200 entries of a list, 400,000 characters in all
+    brief: 'Evidence of a gate on the page: 400,000 characters'
+    by: api
+    set: constant
+    at:
+      - 'internal/overview/evidence.go: maxText = 8000'
+      - 'internal/overview/evidence.go: maxList = 200'
+      - 'internal/overview/evidence.go: maxAnswer = 400_000'
+    per: page
+    protects: stability
+    effect: cuts
+    seen: 'The page: "Long texts and lists are cut. All of it is in object storage."'
+    why: No reason is written down
+  - id: evidence-report
+    area: records
+    what: Report of a gate that a page can read
+    value: 32 MiB
+    by: api
+    set: constant
+    at: ['internal/overview/overview.go: maxReport = 32 << 20']
+    per: report
+    protects: stability
+    effect: refuses
+    message: the evidence is too large to show
+    seen: The page, with the place in the object storage
+    note: A gate may store 512 MiB.
+    why: No reason is written down
+  - id: artifact
+    area: records
+    what: Artifact that a step hands over
+    value: 32 MiB
+    compare: 33554432 bytes
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/artifact/schema.go: const maxContent = 32 << 20']
+    per: artifact
+    protects: stability
+    effect: refuses
+    message: it is larger than … MB
+    seen: End reason of the run
+    why: Room for a change of 20 MiB in base64
+  - id: artifact-problems
+    area: records
+    what: Problems of an artifact that are named
+    value: 20, with 300 characters each
+    brief: 'Problems of an artifact that are named: 20'
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/artifact/schema.go: const maxProblems = 20'
+      - 'internal/artifact/schema.go: len(runes) > 300'
+    per: artifact
+    protects: quality
+    effect: cuts
+    silent: true
+    note: Nothing says that there are more.
+    why: No reason is written down
+  - id: transcript-retention
+    area: records
+    what: Transcripts
+    value: 30 days
+    by: orchestrator-worker
+    set: database row
+    show: '[recorded-data.md](../runbooks/recorded-data.md)'
+    at: ['db/migrations/00011_recorded_data.sql: transcript_days integer NOT NULL DEFAULT 30']
+    per: repository
+    protects: safety
+    effect: deletes
+    seen: Audit log
+    why: ADR-0027
+  - id: run-retention
+    area: records
+    what: Runs with their events
+    value: 180 days
+    by: orchestrator-worker
+    set: database row
+    show: '[recorded-data.md](../runbooks/recorded-data.md)'
+    at: ['db/migrations/00011_recorded_data.sql: run_days integer NOT NULL DEFAULT 180']
+    per: repository
+    protects: safety
+    effect: deletes
+    seen: Audit log
+    why: ADR-0027
+  - id: deletion-rate
+    area: records
+    what: Transcripts and runs that are deleted
+    value: 100 of each per hour
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/recordeddata/keeper.go: const Interval = time.Hour'
+      - 'db/queries/recorded_data.sql: ORDER BY r.ended_at LIMIT 100'
+      - 'db/queries/recorded_data.sql: ORDER BY e.run_until LIMIT 100'
+    per: installation
+    protects: stability
+    effect: waits
+    silent: true
+    note: With more, data stays longer than ADR-0027 says.
+    why: No reason is written down
+  - id: audit-copy
+    area: records
+    what: Copy of the audit log
+    value: every 10 s, 30 s for the storage, 1 s for the lock
+    by: audit-copier
+    set: constant
+    at:
+      - 'cmd/audit-copier/main.go: const interval = 10 * time.Second'
+      - 'internal/auditlog/auditlog.go: lockTime = time.Second'
+      - 'internal/auditlog/auditlog.go: storageTime = 30 * time.Second'
+    per: round
+    protects: safety
+    effect: waits
+    seen: Log of `audit-copier`, and an alert after 10 min
+    why: A service that writes an event waits as long as the lock, at most
+  - id: audit-retention
+    area: records
+    what: Copy of the audit log on the pilot
+    value: 365 days, and nobody can delete it earlier
+    by: pilot
+    set: configuration
+    at: ['deploy/pilot/platform/compose.yaml: compliance 365d']
+    per: object
+    protects: safety
+    effect: deletes
+    seen: '[check-audit-log.md](../runbooks/check-audit-log.md)'
+    why: ADR-0027
+
+  # --- Login and tokens ---
+  - id: session
+    area: access
+    what: Session of a person
+    value: 12 h, or 1 h without use
+    by: api
+    set: constant
+    at: ["db/queries/auth.sql: AND s.logged_in_at > now() - interval '12 hours' AND s.last_used_at > now() - interval '1 hour'"]
+    per: login
+    protects: access
+    effect: expires
+    message: 'your session has ended: log in again'
+    message_in: internal/auth/sessions.go
+    seen: The page or the command
+    why: ADR-0019
+  - id: approval-login
+    area: access
+    what: Age of the login for an approval
+    value: 1 h
+    by: api
+    set: constant
+    at: ["db/queries/auth.sql: (s.logged_in_at > now() - interval '1 hour')::boolean AS fresh"]
+    per: approval
+    protects: access
+    effect: refuses
+    message: 'an approval needs a login that is less than 1 hour old: log in again'
+    message_in: internal/auth/roles.go
+    seen: The page or the command
+    why: ADR-0019
+  - id: device-login
+    area: access
+    what: Time to finish a login of the command line
+    value: 5 min
+    by: dex
+    set: default
+    per: login
+    protects: access
+    effect: expires
+    seen: 'The command: "this login has ended: start again"'
+    why: Default
+  - id: assistant-token
+    area: access
+    what: Token of an assistant
+    value: 30 days, or 7 days without use
+    by: api
+    set: constant
+    at:
+      - 'internal/auth/assistants.go: assistantLife = 30 * 24 * time.Hour'
+      - 'internal/auth/assistants.go: assistantUnused = 7 * 24 * time.Hour'
+    per: token
+    protects: access
+    effect: expires
+    message: the token of this assistant has ended
+    seen: Answer to the assistant
+    why: ADR-0038, chosen by the owner
+  - id: run-token
+    area: access
+    what: Lifetime of a run token
+    value: 2 h
+    compare: 7200 seconds
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/runtoken/runtoken.go: const MaxLifetime = 2 * time.Hour']
+    per: step
+    protects: access
+    effect: refuses
+    message: a run token lasts at most …, not …
+    seen: End reason of the run
+    note: A try longer than 110 min could not begin.
+    why: ADR-0019, the second barrier
+  - id: run-token-step
+    area: access
+    what: Lifetime of the token of a try
+    value: time of the try and 10 min
+    compare: 3300 seconds
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/activities.go: limits.time + 10*time.Minute']
+    per: step
+    protects: access
+    effect: expires
+    seen: 'Log of the gateways: "refused a request without a valid run token"'
+    why: No reason is written down
+  - id: sweep
+    area: access
+    what: Time until the login of an ended run is removed
+    value: 15 s
+    by: orchestrator-worker
+    set: setting
+    show: '`CLEAN_UP_INTERVAL`, from 1 s to 15 s'
+    at: ['internal/runcreds/runcreds.go: const SweepInterval = 15 * time.Second']
+    per: installation
+    protects: access
+    effect: deletes
+    seen: Log of `orchestrator-worker`
+    why: ADR-0026, a stop works within 30 s
+  - id: login-service
+    area: access
+    what: Answer of the login service
+    value: 10 s, 1 MiB
+    by: api
+    set: constant
+    at:
+      - 'internal/auth/oidc.go: Timeout: 10 * time.Second'
+      - 'internal/auth/oidc.go: io.LimitReader(resp.Body, 1<<20)'
+    per: request
+    protects: stability
+    effect: stops
+    message: nobody can log in now, because the login service does not work
+    message_in: internal/auth/oidc.go
+    seen: The page or the command
+    why: No reason is written down
+  - id: person-name
+    area: access
+    what: Name of a person
+    value: 100 characters
+    by: api
+    set: constant
+    at: ['internal/auth/sessions.go: len(r) > 100']
+    per: person
+    protects: stability
+    effect: cuts
+    silent: true
+    note: The end is missing.
+    why: No reason is written down
+
+  # --- Servers, databases and Temporal ---
+  - id: api-message
+    area: servers
+    what: Message to the API
+    value: 1 MiB
+    compare: 1048576 bytes
+    by: api
+    set: constant
+    at: ['cmd/api/main.go: connect.WithReadMaxBytes(1 << 20)']
+    per: request
+    protects: stability
+    effect: refuses
+    seen: The page, the command or the assistant, with a text of the library
+    note: Several long texts of an item in one change can reach it before the limit of a text.
+    why: No reason is written down
+  - id: header-time
+    area: servers
+    what: Time to send the head of a request
+    value: 10 s
+    by: api
+    set: constant
+    at:
+      - 'cmd/api/main.go: ReadHeaderTimeout: 10 * time.Second'
+      - 'cmd/model-gateway/main.go: ReadHeaderTimeout: 10 * time.Second'
+      - 'cmd/mcp-gateway/main.go: ReadHeaderTimeout: 10 * time.Second'
+      - 'cmd/docker-proxy/main.go: ReadHeaderTimeout: 10 * time.Second'
+    per: request, in every service
+    protects: stability
+    effect: stops
+    silent: true
+    note: The connection is closed. The other parts of a request have no limit on time.
+    why: No reason is written down
+  - id: postgres-connections
+    area: servers
+    what: Connections to Postgres
+    value: '200'
+    by: postgres
+    set: configuration
+    at: ['deploy/pilot/platform/compose.yaml: max_connections=200']
+    per: server
+    protects: stability
+    effect: refuses
+    message: too many clients already
+    seen: Log of the service
+    note: tada, Temporal and Forgejo share them. Forgejo takes up to 30.
+    why: No reason is written down
+  - id: postgres-pool
+    area: servers
+    what: Connections of one service to Postgres
+    value: the number of CPUs, at least 4
+    by: pgx
+    set: default
+    per: service
+    protects: stability
+    effect: waits
+    silent: true
+    note: Everybody else waits, without a limit on time.
+    why: Default
+  - id: postgres-time
+    area: servers
+    what: Time of a query, a lock or an open transaction
+    value: no limit
+    by: postgres
+    set: default
+    per: query
+    protects: stability
+    effect: waits
+    silent: true
+    note: One query that is stuck can stop a service, because the connections are few.
+    why: Default
+  - id: temporal-payload
+    area: servers
+    what: Input or result of an activity
+    value: 2 MiB, warning at 512 KiB
+    compare: 2097152 bytes
+    by: temporal
+    set: default
+    per: payload
+    protects: stability
+    effect: refuses
+    message: Blob data size exceeds limit.
+    seen: Temporal UI
+    note: tada hands over addresses of objects, and stays far below.
+    why: Default
+  - id: temporal-history
+    area: servers
+    what: History of a workflow
+    value: 51,200 events or 50 MiB
+    by: temporal
+    set: default
+    per: workflow
+    protects: stability
+    effect: stops
+    message: Workflow history size exceeds limit.
+    seen: Temporal UI
+    note: tada begins a new history after 5 rounds, or when Temporal suggests it.
+    why: Default
+  - id: temporal-error
+    area: servers
+    what: Error of an attempt in Temporal
+    value: 4 KiB
+    by: temporal
+    set: default
+    per: attempt
+    protects: stability
+    effect: cuts
+    silent: true
+    note: A long error looks complete in the Temporal UI and is not.
+    why: Default
+  - id: temporal-retention
+    area: servers
+    what: History of a workflow that has ended
+    value: 72 h
+    by: temporal
+    set: configuration
+    at: ['deploy/helm/tada-deps/charts/temporal/files/namespace.sh: --retention 72h']
+    per: workflow
+    protects: safety
+    effect: deletes
+    silent: true
+    note: Look at the attempts of a failed run before that.
+    why: ADR-0027
+  - id: worker-stop
+    area: servers
+    what: Time for activities when the worker stops
+    value: 0 s
+    by: temporal-sdk
+    set: default
+    per: restart
+    protects: stability
+    effect: stops
+    seen: Temporal UI. The next attempt begins after 30 s without a heartbeat
+    note: Each update of the worker costs the running activities an attempt.
+    why: Default
+  - id: forgejo-gc
+    area: servers
+    what: Time of git gc for a repository
+    value: 60 s
+    by: forgejo
+    set: default
+    at: ['deploy/pilot/platform/compose.yaml: FORGEJO__cron_0X2E_git_gc_repos__ENABLED: "true"']
+    per: night
+    protects: stability
+    effect: stops
+    seen: Log and admin page of Forgejo
+    note: tada switches the task on, but does not set its time. A large repository would never be packed.
+    why: Default
+    assumed: that git gc takes longer for a large product; nobody has measured it
+  - id: disk-alert
+    area: servers
+    what: Free disk and memory
+    value: 20 % and 8 %
+    by: pilot
+    set: configuration
+    at:
+      - 'deploy/pilot/platform/config/alerts.yaml: node_filesystem_size_bytes < 0.2'
+      - 'deploy/pilot/platform/config/alerts.yaml: node_memory_MemTotal_bytes < 0.08'
+    per: server
+    protects: stability
+    effect: remarks
+    seen: Mail
+    why: No reason is written down
+  - id: service-memory
+    area: servers
+    what: Memory of a service on the pilot
+    value: no limit, on a server with 8 GB
+    by: pilot
+    set: server
+    at: ['deploy/pilot/terraform/variables.tf: 4 vCPU and 8 GB']
+    per: server
+    protects: stability
+    effect: stops
+    seen: The alert MemoryLow, by mail
+    note: One service can take the memory of the others.
+    why: Nobody has chosen one
+  - id: logs-pilot
+    area: servers
+    what: Logs and metrics of the pilot
+    value: logs 30 days, metrics 60 days or 5 GB, journal 2 GB
+    by: pilot
+    set: configuration
+    at:
+      - 'deploy/pilot/platform/config/loki.yaml: retention_period: 30d'
+      - 'deploy/pilot/platform/config/prometheus.yaml: retention: {time: 60d, size: 5GB}'
+      - 'deploy/pilot/platform/setup.sh: SystemMaxUse=2G'
+    per: server
+    protects: stability
+    effect: deletes
+    silent: true
+    note: Older lines are gone when somebody looks for a cause.
+    why: ADR-0027 for the logs
+  - id: backups
+    area: servers
+    what: Backups of the pilot
+    value: 14 days, 8 weeks and 6 months
+    by: pilot
+    set: configuration
+    at: ['deploy/pilot/platform/backup.sh: --keep-daily 14 --keep-weekly 8 --keep-monthly 6']
+    per: server
+    protects: stability
+    effect: deletes
+    seen: '[restore-pilot.md](../runbooks/restore-pilot.md). An alert after 26 h without a backup'
+    why: ADR-0027
+
+  # --- Development and evaluation ---
+  - id: suites-at-once
+    area: development
+    what: Test suites on throwaway containers
+    value: 2, others wait up to 60 min
+    by: machine
+    set: setting
+    show: '`TADA_SUITES`'
+    at: ['dev/lock.sh: places=${TADA_SUITES:-2}']
+    per: machine
+    protects: stability
+    effect: waits
+    message: no place for a test suite after 60 minutes
+    seen: The console
+    why: Each one starts databases and compiles tests
+  - id: stack-lock
+    area: development
+    what: Wait for the compose stack or the kind cluster
+    value: 30 min
+    by: machine
+    set: constant
+    at: ['dev/lock.sh: stack is still in use after 30 minutes']
+    per: machine
+    protects: stability
+    effect: waits
+    message: the … stack is still in use after 30 minutes
+    seen: The console
+    why: No reason is written down
+  - id: eval-patch
+    area: development
+    what: Case of an evaluation
+    value: patch 1 MiB, title 500 and text 65,536 characters
+    by: tada
+    set: constant
+    at:
+      - 'internal/evals/suite.go: maxPatch = 1 << 20'
+      - 'internal/evals/suite.go: maxTitle = 500'
+      - 'internal/evals/suite.go: maxBody = 65536'
+    per: case
+    protects: stability
+    effect: refuses
+    message: is empty or larger than 1 MB
+    seen: The console
+    why: The limits of the tables
+  - id: eval-time
+    area: development
+    what: One review by a model in an evaluation
+    value: 20 min, 3 attempts
+    by: tada
+    set: constant
+    at:
+      - 'internal/evals/model.go: reviewTime = 20 * time.Minute'
+      - 'internal/evals/run.go: const tries = 3'
+    per: repeat
+    protects: money
+    effect: stops
+    seen: Report of the evaluation
+    why: No reason is written down
+  - id: eval-files
+    area: development
+    what: Files in the prompt of a review by a model
+    value: 400 KiB
+    by: tada
+    set: constant
+    at: ['internal/evals/model.go: maxFiles = 400 << 10']
+    per: prompt
+    protects: money
+    effect: cuts
+    seen: 'The prompt says "too long, or not a text" for each file'
+    why: No reason is written down
+
+  # --- Calls of a tool: tada's own limits ---
+  - id: tool-arguments
+    area: tools
+    what: Arguments of a call
+    value: 256 KiB
+    compare: 262144 bytes
+    by: mcp-gateway
+    set: setting
+    show: '`MAX_ARGUMENT_BYTES` of the service'
+    at: ['internal/mcpgateway/arguments.go: const defaultArguments = 256 << 10']
+    per: call
+    protects: stability
+    effect: refuses
+    message: the arguments have … bytes, and … are allowed
+    seen: The agent, the log of `mcp-gateway`, and `tool_calls`
+    note: The setting accepts 8 MiB, but nothing above 2 MiB gets through agentgateway.
+    why: Room for a plan. Not measured
+  - id: tool-calls
+    area: tools
+    what: Calls of tools
+    value: '500'
+    by: mcp-gateway
+    set: constant
+    at: ['internal/mcpgateway/gateway.go: const maxCalls = 500']
+    per: run
+    protects: money, stability
+    effect: refuses
+    message: the run has made … calls of tools, which is its limit
+    seen: The agent, the log of `mcp-gateway`, and `tool_calls`
+    note: Refused calls count too, and so do those of earlier tries.
+    why: No reason is written down
+  - id: tool-result
+    area: tools
+    what: Answer of a tool that tada passes on
+    value: 256 KiB
+    compare: 262144 bytes
+    by: mcp-gateway
+    set: constant
+    at: ['internal/mcpgateway/result.go: const maxResult = 256 << 10']
+    per: call
+    protects: money, quality
+    effect: refuses
+    message: the result has … bytes, and … are allowed; ask for less
+    seen: The agent, and `tool_calls` with the status withheld
+    note: All or nothing. For one item with many long criteria, the agent cannot ask for less.
+    why: About 60,000 tokens
+  - id: tool-hook
+    area: tools
+    what: Message between agentgateway and mcp-gateway
+    value: 8 MiB, within 8 s
+    brief: 'Message to and from mcp-gateway: 8 MiB, within 8 s'
+    compare: 8388608 bytes
+    by: mcp-gateway
+    set: constant
+    at:
+      - 'internal/mcpgateway/registry.go: const maxAnswer = 8 << 20'
+      - 'internal/mcpgateway/gateway.go: context.WithTimeout(ctx, 8*time.Second)'
+    per: call
+    protects: stability
+    effect: stops
+    seen: Log of `mcp-gateway`. The agent gets a general error
+    why: Less than the 10 s that agentgateway waits
+  - id: tool-definition
+    area: tools
+    what: Description of a tool
+    value: 64 KiB
+    by: mcp-gateway
+    set: constant
+    at: ['internal/mcpgateway/definition.go: maxDefinition = 64 << 10']
+    per: tool
+    protects: quality, money
+    effect: refuses
+    message: the definition of … has … bytes, and … are allowed
+    seen: Log of `mcp-gateway`. Agents do not see the tool
+    why: A server could fill the context of a model
+  - id: tool-count
+    area: tools
+    what: Tools of one server
+    value: '200'
+    by: mcp-gateway
+    set: constant
+    at: ['internal/mcpgateway/definition.go: maxTools = 200']
+    per: server
+    protects: stability
+    effect: refuses
+    message: it has more than … tools
+    message_in: internal/mcpgateway/registry.go
+    seen: Log of `mcp-gateway`, once. The older list stays
+    why: No reason is written down
+  - id: tool-look
+    area: tools
+    what: Look at the tools of a server
+    value: every minute, within 30 s
+    by: mcp-gateway
+    set: setting
+    show: '`LOOK_INTERVAL` of the service'
+    at: ['internal/mcpgateway/registry.go: context.WithTimeout(ctx, 30*time.Second)']
+    per: server
+    protects: safety
+    effect: stops
+    seen: Log of `mcp-gateway`
+    note: A tool that changed can be used until the next look.
+    why: No reason is written down
+  - id: tool-server-body
+    area: tools
+    what: Request to backlog-tools
+    value: 9 MiB, within 30 s
+    compare: 9437184 bytes
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlogtools/backlogtools.go: const maxRequest = 9 << 20'
+      - 'cmd/backlog-tools/main.go: ReadTimeout: 30 * time.Second'
+    per: call
+    protects: stability
+    effect: refuses
+    message: this is not a message of MCP
+    seen: The agent. The text does not name the size
+    why: More than `mcp-gateway` can let through
+  - id: tool-read-text
+    area: tools
+    what: Result and notes of an item that an agent reads
+    value: 20,000 characters each
+    brief: 'Result and notes of an item: 20,000 characters each'
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlogtools/backlogtools.go: const most = 20000']
+    per: text
+    protects: quality, money
+    effect: cuts
+    message: '[tada: the rest is not here, because it is too long]'
+    seen: The agent
+    note: The description and the criteria have no such limit.
+    why: No reason is written down
+
+  # --- Backlog and plans ---
+  - id: search-results
+    area: backlog
+    what: Items that a search of an agent returns
+    value: '20'
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlog/agent.go: mostFound = 20']
+    per: call
+    protects: quality, money
+    effect: cuts
+    seen: 'The agent: "These are 20 of ... items. Add a word to find fewer."'
+    why: No reason is written down
+  - id: search-query
+    area: backlog
+    what: Search of an agent
+    value: 10 words, 500 characters
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlog/agent.go: mostWords = 10'
+      - 'internal/backlog/agent.go: mostQuery = 500'
+    per: call
+    protects: stability
+    effect: refuses
+    message: 'the query has too many words: at most …'
+    seen: The agent
+    why: No reason is written down
+  - id: backlog-start
+    area: backlog
+    what: Backlog that an agent gets at its start
+    value: 10,000 characters of a text, 262,144 in all
+    brief: 'Backlog at the start of an agent: 262,144 characters'
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/backlog/agent.go: startText = 10000'
+      - 'internal/backlog/agent.go: startAll = 262144'
+    per: run
+    protects: quality, money
+    effect: cuts
+    seen: A note in the prompt tells the agent, and nobody else
+    why: No reason is written down
+  - id: start-blockers
+    area: backlog
+    what: Finished blockers that an agent gets at its start
+    value: '20'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/backlog/agent.go: mostBlockers = 20']
+    per: run
+    protects: quality, money
+    effect: cuts
+    seen: A note in the prompt tells the agent
+    why: No reason is written down
+  - id: proposals
+    area: backlog
+    what: Items that an agent may propose
+    value: '5'
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlog/edit.go: const mostDrafts = 5']
+    per: run
+    protects: quality
+    effect: refuses
+    message: a run may propose at most … items
+    seen: The agent
+    why: ADR-0038
+  - id: closing-note
+    area: backlog
+    what: Closing note of an agent
+    value: 4000 characters for each of 3 parts
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlog/note.go: const mostNote = 4000'
+      - 'db/migrations/00032_closing_notes.sql: done text NOT NULL CHECK (char_length(done) BETWEEN 1 AND 4000)'
+      - 'db/migrations/00032_closing_notes.sql: decided text NOT NULL CHECK (char_length(decided) BETWEEN 1 AND 4000)'
+      - 'db/migrations/00032_closing_notes.sql: not_checked text NOT NULL CHECK (char_length(not_checked) BETWEEN 1 AND 4000)'
+    per: step
+    protects: quality
+    effect: refuses
+    message: 'the … is too long: at most … characters'
+    message_in: internal/backlog/backlog.go
+    seen: The agent
+    why: No reason is written down
+  - id: item-texts
+    area: backlog
+    what: Texts of an item
+    value: 'title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144'
+    brief: 'Description, comment or question of an item: 65,536 characters'
+    by: api
+    set: constant
+    at:
+      - 'internal/backlog/edit.go: bodyText = 65536'
+      - 'internal/backlog/edit.go: longText = 262144'
+      - 'db/migrations/00022_backlog.sql: title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 500)'
+      - 'db/migrations/00022_backlog.sql: body text NOT NULL DEFAULT '''' CHECK (char_length(body) <= 65536)'
+      - 'db/migrations/00022_backlog.sql: CHECK (char_length(plan) <= 262144)'
+      - 'db/migrations/00022_backlog.sql: CHECK (char_length(notes) <= 262144)'
+      - 'db/migrations/00022_backlog.sql: CHECK (char_length(final_summary) <= 262144)'
+    per: item
+    protects: stability
+    effect: refuses
+    message: 'the … is too long: at most … characters'
+    message_in: internal/backlog/backlog.go
+    seen: Answer to the person or the agent
+    why: GitHub allows 65,536 characters
+  - id: item-lists
+    area: backlog
+    what: Lists of an item
+    value: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each
+    brief: 'Lists of an item: 50 labels, 1000 references'
+    by: postgres
+    set: database check
+    at:
+      - 'db/migrations/00022_backlog.sql: cardinality(labels) <= 50 AND octet_length(labels::text) <= 8192'
+      - 'db/migrations/00022_backlog.sql: cardinality("references") <= 1000'
+      - 'db/migrations/00022_backlog.sql: cardinality(documentation) <= 1000'
+      - 'db/migrations/00022_backlog.sql: cardinality(decisions) <= 1000'
+      - 'db/migrations/00022_backlog.sql: cardinality(changed_files) <= 1000'
+      - 'db/migrations/00022_backlog.sql: cardinality(done_defaults) <= 50'
+    per: item
+    protects: stability
+    effect: refuses
+    message: a value is too long or not allowed
+    message_in: internal/backlog/backlog.go
+    seen: Answer to the person or the agent. It names the rule and not the number
+    why: No reason is written down
+  - id: items-at-once
+    area: backlog
+    what: Items that are changed or released together
+    value: '100'
+    compare: 100 items
+    by: api
+    set: constant
+    at: ['internal/backlog/edit.go: const mostAtOnce = 100']
+    per: action
+    protects: safety
+    effect: refuses
+    message: at most … items at once
+    seen: The page or the command
+    why: No reason is written down
+  - id: foreseen
+    area: backlog
+    what: Requests that tada foresees for an item
+    value: '5'
+    by: api
+    set: constant
+    at: ['internal/backlog/foresee.go: const mostForeseen = 5']
+    per: item
+    protects: quality
+    effect: cuts
+    silent: true
+    note: The others are not shown at the release.
+    why: No reason is written down
+  - id: plan-remark
+    area: backlog
+    what: Items of a plan that a person can review well
+    value: '20'
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlog/plan.go: mostPlanned = 20']
+    per: plan
+    protects: quality
+    effect: remarks
+    seen: The page of the plan, and the agent
+    why: ADR-0038
+  - id: item-remark
+    area: backlog
+    what: Size of an item in a plan
+    value: 400 changed lines as the agent expects, 10 criteria
+    brief: 'Size of an item in a plan: 400 changed lines, 10 criteria'
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlog/plan.go: mostLines = 400'
+      - 'internal/backlog/plan.go: mostCriteria = 10'
+    per: item
+    protects: quality
+    effect: remarks
+    message: about … changed lines are expected, and at most … can be reviewed well
+    seen: The page of the plan, and the agent
+    note: No gate counts the lines of a change.
+    why: ADR-0006, a value to start with
+  - id: plan-items
+    area: backlog
+    what: Items of a plan in all its rounds
+    value: '100'
+    compare: 100 items
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlog/plan.go: mostStored = 100']
+    per: plan
+    protects: stability
+    effect: refuses
+    message: 'nothing was stored: the plan has … items, and at most … can be stored'
+    seen: The agent
+    note: Items that were removed count too. It is also the limit for the criteria of an item, and there the rest is left out.
+    why: ADR-0038, against an agent that runs wild
+  - id: plan-parts
+    area: backlog
+    what: Parts of a specification
+    value: '150'
+    by: api
+    set: constant
+    at: ['internal/backlog/plan.go: mostParts = 150']
+    per: plan
+    protects: quality
+    effect: refuses
+    message: 'a specification has 1 to … parts'
+    seen: The page or the command, at the start
+    why: ADR-0038, a value to start with
+  - id: plan-texts
+    area: backlog
+    what: Description of an item in a plan
+    value: 20,000 characters
+    compare: 20000 characters
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlog/plan.go: mostDescription = 20000'
+      - 'internal/backlog/plan.go: mostReason = 1000'
+    per: item
+    protects: quality
+    effect: cuts
+    message: 'the … was cut: it had more than … characters'
+    seen: The page of the plan, and the agent
+    note: When a plan is reworked, a text that is too long is refused.
+    why: No reason is written down
+  - id: plan-faults
+    area: backlog
+    what: Text of an item with its faults
+    value: 65,536 characters
+    compare: 65536 characters
+    by: backlog-tools
+    set: constant
+    at: ['internal/backlog/rework.go: if body == i.Body || text("", body, bodyText, false) != nil']
+    per: item
+    protects: stability
+    effect: cuts
+    silent: true
+    note: The new faults are not written, and the older ones stay in the text. The page of the plan has the new ones.
+    why: The limit of a description
+  - id: release-types
+    area: backlog
+    what: Types of work that tada can do
+    value: only bug_fix
+    by: api
+    set: constant
+    at: ['internal/backlog/edit.go: ReleaseTypes = []string{"bug_fix"}']
+    per: item
+    protects: safety
+    effect: refuses
+    message: tada cannot do the type
+    message_in: internal/backlog/release.go
+    seen: The page or the command, at the release
+    why: ADR-0006
+  - id: plan-run
+    area: backlog
+    what: Run that writes or reworks a plan
+    value: €2, 60 min and 100 calls of a model
+    by: orchestrator-worker
+    set: definition
+    at:
+      - 'definitions/pipelines/planner.yaml: budget: {cost_eur: 2, minutes: 60}'
+      - 'definitions/pipelines/rework.yaml: budget: {cost_eur: 2, minutes: 60}'
+      - 'definitions/agents/reworker.yaml: budget: {cost_eur: 2, model_calls: 100, minutes: 45, quiet_minutes: 20}'
+    per: round
+    protects: money
+    effect: stops
+    seen: End reason of the run
+    note: Each round has its own budget, and nothing limits the number of rounds.
+    why: No reason is written down
+  - id: rework-prompt
+    area: backlog
+    what: Texts of a plan that an agent gets for a rework
+    value: 160,000 bytes, 2000 characters of an older request
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/backlog/rework.go: b.Len()+len(text) > 160000']
+    per: run
+    protects: quality, money
+    effect: cuts
+    seen: The prompt names the items without a text, and the agent can read them
+    why: About 40,000 tokens
+  - id: plan-page-text
+    area: backlog
+    what: Text before and after a change, on the page of a plan
+    value: 10,000 characters
+    by: api
+    set: constant
+    at: ['internal/backlog/plan_api.go: const most = 10000']
+    per: text
+    protects: stability
+    effect: cuts
+    message: '[tada: the rest is in the history of the item]'
+    seen: The page
+    why: No reason is written down
+  - id: plan-shown-faults
+    area: backlog
+    what: Faults of a plan that are named
+    value: '50'
+    by: backlog-tools
+    set: constant
+    at:
+      - 'internal/backlogtools/backlogtools.go: const most = 50'
+      - 'internal/backlog/plan.go: mostShown = 50'
+    per: text
+    protects: quality
+    effect: cuts
+    seen: The agent, with the number of the others
+    why: No reason is written down
+  - id: import-size
+    area: backlog
+    what: Import of a project from Backlog.md
+    value: 64 MiB
+    by: api
+    set: constant
+    at: ['internal/backlogimport/api.go: mostProject = 64 << 20']
+    per: import
+    protects: stability
+    effect: refuses
+    message: the project is too large
+    seen: The command
+    why: No reason is written down
+  - id: assistant-line
+    area: backlog
+    what: Message of an assistant to `tada mcp`
+    value: 4 MiB
+    by: tada
+    set: constant
+    at: ['cmd/tada/mcp.go: const mostLine = 4 << 20']
+    per: message
+    protects: stability
+    effect: stops
+    seen: Error output of `tada mcp`
+    note: The whole program ends, and the assistant loses its tools. From 1 MiB on, the API refuses the message.
+    why: More than the largest text of an item
+  - id: assistant-name
+    area: access
+    what: Name of an assistant
+    value: 60 characters
+    by: api
+    set: constant
+    at: ['internal/auth/assistants.go: utf8.RuneCountInString(name) > 60']
+    per: assistant
+    protects: stability
+    effect: refuses
+    message: an assistant needs a name of at most 60 characters
+    seen: The page
+    why: No reason is written down
+  - id: database-texts
+    area: servers
+    what: Texts of tada in the database, such as an end reason
+    value: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data
+    by: postgres
+    set: database check
+    at:
+      - 'db/migrations/00006_agent_runs.sql: octet_length(data::text) <= 32768'
+      - 'db/migrations/00003_core_schema.sql: error text CHECK (char_length(error) <= 2000)'
+      - 'db/migrations/00003_core_schema.sql: CHECK (octet_length(data::text) <= 16384)'
+    per: row
+    protects: stability
+    effect: refuses
+    message: violates check constraint
+    seen: Log of the service
+    note: The code cuts these texts first, so an error means that somebody forgot it.
+    why: No reason is written down
+
+paths:
+  - id: tool-arguments
+    title: Arguments of a call of a tool
+    question: How much can an agent write in one call, such as a plan?
+    steps:
+      - {at: The model writes the call, limits: [model-answer]}
+      - {at: agentgateway, limits: [agentgateway-rate, agentgateway-body]}
+      - {at: '`mcp-gateway`', limits: [tool-hook, tool-calls, tool-arguments]}
+      - {at: '`backlog-tools`', limits: [tool-server-body]}
+      - {at: The backlog, limits: [closing-note, item-texts, item-lists, plan-items, plan-texts]}
+    effective:
+      - {limit: model-answer, why: 'The whole call is a part of one answer, and thinking counts too. 32,000 tokens are roughly 80,000 to 130,000 characters, which is less than the 256 KiB behind it. So raising the 256 KiB changes little'}
+      - {limit: tool-arguments, why: 'For text that needs many bytes for each character, such as escaped characters'}
+      - {limit: item-texts, why: 'For one long text'}
+  - id: tool-answer
+    title: Answer of a tool
+    question: How much of an answer reaches the model?
+    steps:
+      - {at: '`backlog-tools`', limits: [search-results, tool-read-text]}
+      - {at: agentgateway, limits: [agentgateway-time, agentgateway-body]}
+      - {at: '`mcp-gateway`', limits: [tool-hook, tool-result]}
+      - {at: OpenHands, limits: [openhands-tool-time, openhands-tool-answer]}
+    effective:
+      - {limit: openhands-tool-answer, why: 'From 50,000 characters to 256 KiB, tada records a success, and the model misses the middle'}
+      - {limit: tool-result, why: 'Above 256 KiB the agent gets nothing but the reason'}
+      - {limit: agentgateway-time, why: 'For a slow tool'}
+  - id: model-answer
+    title: Answer of a model
+    question: Why was an answer refused, cut or late?
+    steps:
+      - {at: OpenHands asks, limits: [condenser, model-calls]}
+      - {at: '`model-gateway` takes the request', limits: [model-request-time, model-request, model-settings]}
+      - {at: '`model-gateway` looks at the budget', limits: [run-cost, step-cost, model-calls-gateway]}
+      - {at: The provider answers, limits: [hetzner-rate, hetzner-time, mistral-output, anthropic-request, model-answer]}
+      - {at: '`model-gateway` waits', limits: [model-attempt-time, model-attempts, model-provider-answer]}
+      - {at: OpenHands waits, limits: [openhands-model-time, openhands-model-retries]}
+    effective:
+      - {limit: model-answer, why: 'The length. The request is far from its 8 MiB in a normal run'}
+      - {limit: hetzner-time, why: 'The time with GLM. With the others it is the 10 minutes of an attempt'}
+      - {limit: run-cost, why: 'Near the end of the money. The highest possible cost of the call has to fit'}
+  - id: run
+    title: A run from start to end
+    question: Why does a run wait, or why did it end?
+    steps:
+      - {at: It waits, limits: [waiting-runs, startable-items, runs-at-once, day-cost, unusual-cost, failures]}
+      - {at: The agent works, limits: [agent-start, quiet-time, try-time, model-calls, step-cost, run-cost, stuck, run-token, sandbox-lifetime]}
+      - {at: The gates run, limits: [command-time, gate-lifetime, lost-time]}
+      - {at: It begins again, limits: [tries, staging-moved, lost-sandboxes, activity-attempts, heartbeat]}
+      - {at: It ends, limits: [run-time, run-late, end-time]}
+    effective:
+      - {limit: run-cost, why: 'The money. All tries share it, and the limit of one try is as high'}
+      - {limit: quiet-time, why: 'The time of an agent that shows no progress. Otherwise the 45 min of the try'}
+      - {limit: lost-time, why: 'The time of a gate. Its sandbox could live longer'}
+      - {limit: runs-at-once, why: 'The wait'}
+  - id: sandbox
+    title: Memory, processes and disk of a sandbox
+    question: Why did a sandbox end, or why is it full?
+    steps:
+      - {at: A program, limits: [shm, sandbox-disk, sandbox-tmp, terminal-quiet, command-time]}
+      - {at: The sandbox, limits: [sandbox-resources, sandbox-memory, forwarder-connections, sandbox-log]}
+      - {at: The server, limits: [runs-at-once, server-memory, docker-networks]}
+    effective:
+      - {limit: sandbox-resources, why: 'For one sandbox. A test that starts too many processes ends the whole sandbox'}
+      - {limit: server-memory, why: 'For two sandboxes of market-radar that use what they may'}
+  - id: change
+    title: A change on its way to the product
+    question: How large can a change be, and why does it not move on?
+    steps:
+      - {at: It leaves the sandbox, limits: [patch]}
+      - {at: git checks it, limits: [git-fetch, git-output, commit-file-size, path-length]}
+      - {at: The gates, limits: [gate-files, gate-file-size, tries]}
+      - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
+      - {at: The promotion, limits: [one-promotion, staging-attempts, keeper-time, own-pull, github-call, github-rate, github-token]}
+      - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
+    effective:
+      - {limit: approval-diff, why: 'All limits before it are higher. So a change can pass each gate, and then nobody can approve it'}
+      - {limit: one-promotion, why: 'For the time. The first change in staging holds up the others'}
+  - id: plan
+    title: A plan with many items
+    question: How large can a plan be, from the specification to the release?
+    steps:
+      - {at: A person starts it, limits: [plan-parts, item-texts]}
+      - {at: The planner writes, limits: [model-calls, model-answer, tool-arguments, tool-calls]}
+      - {at: tada stores it, limits: [plan-items, plan-texts, plan-faults]}
+      - {at: A person reads it, limits: [plan-remark, item-remark]}
+      - {at: A person releases it, limits: [items-at-once, release-types, foreseen]}
+      - {at: A run begins, limits: [startable-items, backlog-start]}
+    effective:
+      - {limit: plan-items, why: 'The number of items. A plan can grow over several calls, so the size of one call does not count'}
+      - {limit: plan-remark, why: 'Only a remark, and the first thing that a person sees'}
+      - {limit: release-types, why: 'Most items of a plan cannot be released to tada today'}
+  - id: upload
+    title: Artifact or snapshot
+    question: What can a step store or load?
+    steps:
+      - {at: A change as an artifact, limits: [patch, artifact, artifact-problems]}
+      - {at: A report of a gate, limits: [test-results, gate-report, evidence-report, evidence-page]}
+      - {at: A snapshot, limits: [sandbox-disk, snapshot-build, snapshot-size, docker-proxy-body, registry-metadata]}
+      - {at: A package, limits: [mirror-time, mirror-connections, mirror-cache]}
+    effective:
+      - {limit: patch, why: 'For a change. An artifact has room for it'}
+      - {limit: evidence-report, why: 'For a report. More is stored, and no page can show it'}
+      - {limit: sandbox-disk, why: 'For a snapshot. Twice the workspace is hardly reachable'}
+
+symptoms:
+  - {what: 'The agent missed something in the middle of an answer', limits: [openhands-tool-answer, terminal-output, file-view], look: 'Transcript of the run'}
+  - {what: 'The agent forgot what it did earlier', limits: [condenser], look: 'Transcript, for an event with a summary'}
+  - {what: 'An answer or a call of a tool ends in the middle', limits: [model-answer], look: '`stop_reason` in `model_calls`'}
+  - {what: 'A call of a tool fails with a general error', limits: [agentgateway-time, agentgateway-body, agentgateway-rate, tool-hook], look: 'Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway'}
+  - {what: 'An agent says that it has no tools', limits: [openhands-tool-time, tool-definition, tool-count], look: '`tada tools`, log of `mcp-gateway`'}
+  - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
+  - {what: 'A run was more expensive than its answers', limits: [openhands-model-time, model-attempts, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
+  - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures], look: '`tada status` has the reason'}
+  - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
+  - {what: 'A run ended without a clear reason', limits: [server-memory, sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
+  - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
+  - {what: 'A change is good, and nobody can approve it', limits: [approval-diff, approval-login], look: 'The page of the change'}
+  - {what: 'An approved change does not move on', limits: [one-promotion, github-rate, staging-attempts], look: 'The open pull request of the repository, and the log of `integrations`'}
+  - {what: 'A revert or a merge was not noticed', limits: [signal-text, merge-commits, main-commits, own-pull], look: 'Nothing shows it. Compare with GitHub'}
+  - {what: 'An item shows old faults of its plan', limits: [plan-faults], look: 'The page of the plan has the right ones'}
+  - {what: 'A page or command hangs', limits: [postgres-pool, postgres-time], look: 'Postgres: `pg_stat_activity`'}
+  - {what: 'A history, log or transcript is no longer there', limits: [temporal-retention, logs-pilot, transcript-retention, sandbox-log], look: 'Audit log for transcripts'}
+
+revise:
+  - {kind: silent, limits: [openhands-tool-answer, tool-result], what: 'An answer of a tool from 50,000 characters to 256 KiB is cut without a word, and counts as a success'}
+  - {kind: silent, limits: [model-request, model-request-time], what: 'The gateway refuses a request without a line in the log or a row in the table'}
+  - {kind: silent, limits: [model-answer], what: 'An answer that was cut counts as a success, unless it is the last one'}
+  - {kind: silent, limits: [agentgateway-rate, agentgateway-body], what: 'What agentgateway refuses is not in the records of tada'}
+  - {kind: silent, limits: [forwarder-connections], what: 'The 101st connection of a sandbox is closed without a line in the log'}
+  - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
+  - {kind: contradictory, limits: [run-token, definition-ranges], what: 'A definition may ask for a try of 6 hours, but a token lasts 2. Today''s 45 minutes are safe'}
+  - {kind: contradictory, limits: [model-attempts, model-attempt-time, openhands-model-time], what: 'The gateway may need 30 minutes for a call, and OpenHands gives up after 11. Then a second call can cost money next to the first'}
+  - {kind: contradictory, limits: [model-stop-time, model-attempt-time], what: 'A restart waits 5 minutes for calls that may take 10'}
+  - {kind: contradictory, limits: [gate-files, commit-file-size, approval-diff], what: 'A change may have 2000 files of 10 MiB, and nobody can approve more than 1 MiB. The run is paid for by then'}
+  - {kind: contradictory, limits: [server-memory, sandbox-memory, runs-at-once], what: 'Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each'}
+  - {kind: contradictory, limits: [lost-time, gate-lifetime], what: 'A gate may work for up to 270 minutes, and counts as lost after 90'}
+  - {kind: contradictory, limits: [run-cost, unusual-cost], what: 'A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded'}
+  - {kind: contradictory, limits: [patch], what: 'A change above 20 MiB is lost, although ADR-0026 says that the work stays'}
+  - {kind: no effect, limits: [run-cost, step-cost], what: '€2 stands in the database, in the pipeline and in the agent. Raising one changes nothing'}
+  - {kind: no effect, limits: [tool-arguments, agentgateway-body, tool-server-body], what: 'The setting accepts 8 MiB and `backlog-tools` 9 MiB, but agentgateway stops at 2 MiB'}
+  - {kind: no effect, limits: [definition-ranges], what: 'The highest values of the schemas are far above the row `run_controls`, which counts'}
+  - {kind: no effect, limits: [forgejo-gc], what: 'tada switches on the nightly git gc, but not more time than 60 seconds for it'}
+  - {kind: unclear, limits: [test-results, command-time, work-item-size, sandbox-lifetime], what: 'One text stands for several causes, such as too large and too slow'}
+  - {kind: unclear, limits: [github-call, agent-server-answer, model-provider-answer, evidence-object], what: 'An answer that was cut looks like an error of JSON or of the storage'}
+  - {kind: unclear, limits: [item-lists], what: 'The database refuses, and the text does not say how many are allowed'}
+  - {kind: unclear, limits: [postgres-pool, postgres-time, service-memory], what: 'Limits that are missing: nothing stops a query that is stuck, or a service that takes the memory of the others'}
+
+left_out:
+  - {in: internal/sandbox/sandboxtest/, reason: 'Only for tests'}
+  - {in: internal/hello/, reason: 'The sample workflow'}
+  - {in: internal/agentrunner/fake.go, reason: 'The fake agent of tests'}
+  - {in: internal/auth/dev.go, reason: 'The login for development, which a release cannot contain'}
+  - {in: internal/environment/environment.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/evals/agent.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/evals/check.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/evals/model.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/sandbox/docker/docker.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/sandbox/kubernetes/kubernetes.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/evals/run.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/modelgateway/gateway.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/tracing/tracing.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/evals/check.go, text: '30*time.Second', reason: 'A look at the services before an evaluation begins'}
+  - {in: internal/evals/store.go, text: '5*time.Minute', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/agentrun/agentrun.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'In the note of agent-grace'}
+  - {in: internal/bugfix/activities.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/runcreds/runcreds.go, text: '2*time.Minute', reason: 'One round of the sweep; the next one goes on'}
+  - {in: internal/bugfix/api.go, text: '10*time.Second', reason: 'The start of a workflow, which the worker repeats'}
+  - {in: cmd/api/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: cmd/backlog-tools/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: cmd/mcp-gateway/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: internal/agentrun/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/gates.go, text: 'shorten(text, 2000)', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/files.go, text: 'const most = 10', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/files.go, text: '> 120', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/quarantine.go, reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/environment/readiness.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/modelgateway/gateway.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/mcpgateway/gateway.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/rework.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/rework.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/rework.go, text: '> 100 ', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/bugfix/prompt.go, text: '< 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: cmd/tada/import.go, text: '> 80', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: cmd/tada/item_output.go, reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlogimport/import.go, text: 'const most = 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/foresee.go, text: '> 200', reason: 'A word that long is no path of a file'}
+  - {in: internal/protection/forgejo.go, reason: 'The size of a page of a list. All pages are read'}
+  - {in: internal/runcreds/branches.go, text: 'limit = 50', reason: 'The size of a page of a list. All pages are read'}
+  - {in: internal/runcreds/forgejo.go, text: 'limit = 50', reason: 'The size of a page of a list. All pages are read'}
+  - {in: internal/promotion/github.go, text: '< 50', reason: 'The size of a page of a list. All pages are read'}
+  - {in: internal/overview/overview.go, text: 'pageSize', reason: 'The size of a page of a list, with a button for the next one'}
+  - {in: internal/agentrunner/process.go, text: 'maxRead', reason: 'The size of a part. All parts are read'}
+  - {in: internal/backlogimport/api.go, text: 'partSize', reason: 'The size of a part. All parts are read'}
+  - {in: internal/backlogimport/map.go, text: 'most', reason: 'The limits of the item, checked before the import'}
+  - {in: internal/bugfix/activities.go, text: 'const most = 32 << 20', reason: 'Behind another limit in this list, which comes first'}
+  - {in: cmd/orchestrator-worker/control.go, text: '32<<20', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/bugfix/pipeline.go, text: 'roundsAtOnce', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/bugfix/workflow.go, text: 'until it works', reason: 'In end-time'}
+  - {in: internal/executor/runner.go, text: '4 << 10', reason: 'In the note of runner-output'}
+  - {in: internal/modelgateway/gateway.go, text: 'maxSettings', reason: 'In model-settings'}
+  - {in: internal/modelgateway/gateway.go, text: 'maxWait', reason: 'In the note of model-attempts'}
+  - {in: cmd/tada/run.go, text: '1<<20', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/evals/model.go, text: 'maxReply', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/platformconfig/sync.go, text: 'maxTag', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/promotion/items.go, text: '> 60', reason: 'A number that long is no item'}
+  - {in: internal/gates/repository.go, text: '4<<10', reason: 'The target of a link; git allows no more'}
+  - {in: internal/review/review.go, reason: 'The limits of the schema for a review, which the agent is told'}
+  - {in: internal/evals/model.go, text: 'maxReason', reason: 'Shortens the reason of a review in an evaluation'}
+  - {in: internal/evals/model.go, text: '16 << 20', reason: 'A small directory for an evaluation'}
+  - {in: internal/environment/secrets.go, reason: 'Calls of GitHub for the names of secrets, when an environment is built'}
+  - {in: internal/environment/image.go, reason: 'A commit that is too short, so no limit'}
+  - {in: internal/mcpgateway/hook.go, reason: 'The least length of a key'}
+  - {in: internal/mcpgateway/api.go, text: '> 1000', reason: 'The reason to block a tool; the answer names the limit'}
+  - {in: internal/gitclone/gitclone.go, text: 'len(name) > 200', reason: 'The name of a branch, which tada makes'}
+  - {in: internal/gitclone/gitclone.go, text: 'waitDelay', reason: 'Time for git to end'}
+  - {in: internal/platformconfig/sync.go, text: 'const Interval', reason: 'How often tada looks for new definitions'}
+  - {in: internal/runcontrol/status.go, text: 'euro, minutes', reason: 'Units'}
+  - {in: internal/protection/protection.go, reason: 'A check by a timer; an alert says that it failed'}
+  - {in: cmd/protection/main.go, reason: 'A check by a timer; an alert says that it failed'}
+  - {in: cmd/integrations/main.go, text: '2*time.Minute', reason: 'A check by a timer; an alert says that it failed'}
+  - {in: internal/sandbox/kubernetes/api.go, reason: 'Calls of the API of a cluster, which the pilot does not use'}
+  - {in: cmd/tada/assistant.go, reason: 'The token that a person pastes'}
+  - {in: db/migrations/00003_core_schema.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00006_agent_runs.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00007_bugfix_flow.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00009_promotion.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00010_run_controls.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00012_outcomes.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00013_run_messages.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00015_evals.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00016_typed_artifacts.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00020_definition_versions.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00022_backlog.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00023_tool_calls.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00027_item_pulls.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00028_backlog_for_agents.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00029_assistant_tokens.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/migrations/00034_rework_plans.sql, reason: 'In database-texts, or behind a check in the code'}
+  - {in: db/queries/auth.sql, text: 'WHERE logged_in_at', reason: 'Deletes the sessions of the limit session'}
+  - {in: db/queries/backlog.sql, text: 'LIMIT 2', reason: 'Finds out whether a name is unique'}
+  - {in: db/queries/backlog_agents.sql, text: 'LIMIT 5', reason: 'Likely duplicates, of which five are enough'}
+  - {in: db/queries/run_controls.sql, text: 'interval ''24 hours''', reason: 'In day-cost'}
+  - {in: db/queries/run_controls.sql, text: 'AS late', reason: 'In run-late'}
+  - {in: db/queries/runs.sql, text: 'LIMIT 100', reason: 'Runs that wait for their workflow; the next look takes the others'}

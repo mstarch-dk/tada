@@ -55,7 +55,7 @@ Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) an
 | [deployment.md](deployment.md) | Which machine holds what, and what can reach it? |
 | [schema.md](schema.md) | Which database tables exist, and how are they linked? Generated |
 
-Trust boundaries and threats are in the [threat model](../threat-model.md#data-flows-and-trust-boundaries), and are not repeated here.
+Trust boundaries and threats are in the [threat model](../threat-model.md#data-flows-and-trust-boundaries), and are not repeated here. All [limits](../limits/README.md) of tada have a page of their own, with a picture for each path and the limit that counts on it.
 
 ## How to read them
 

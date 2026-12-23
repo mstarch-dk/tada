@@ -28,6 +28,7 @@ Two more posters, about the security and about what this repository contains, ar
 | `docs/user-stories.md` | What a user wants from tada, how the work flows, and what is missing |
 | `docs/capabilities/` | What tada does well and badly today, scored on twelve axes, and what would raise each score |
 | `docs/adr/` | Architecture decision records |
+| `docs/limits/` | All limits of tada, which one counts on a path, and how to find the one behind an error |
 | `docs/runbooks/` | What a person does when something is broken |
 | `plans/` | Design documents (see below) |
 | `backlog/` | Task tracking with Backlog.md (see below) |
