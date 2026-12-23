@@ -81,7 +81,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
 | 14 | [Stay in control](#14-stay-in-control-of-money-and-risk) | Works | – |
-| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Missing | 21.30 [Model for each role], 21.25 [Scoreboard of models] |
+| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Partly | 21.25 [Scoreboard of models] |
 
 How the backlog is built, and who may do what in it, is decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). The work is TASK-29 [Shared backlog], which covers the backlog parts of stories 2 to 4 and 6 to 10.
 
@@ -279,11 +279,11 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 *As an operator, I want tada to use a good model by default, so that I think about my software and not about models.*
 
-- [ ] The owner sets a model for each role once
-- [ ] The operator can override it, but never has to
+- [x] The owner sets a model for each role once
+- [x] The operator can override it, but never has to
 - [ ] A better model is tried on known cases before it becomes the default
 
-**Today:** every start needs `--model`. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse. 21.30 [Model for each role] and 21.25 [Scoreboard of models] are to do this.
+**Today:** an administrator sets the models with [`tada models`](dev-setup.md#set-the-models), for all repositories or for one, and a start needs no `--model`. tada refuses a combination that is not allowed before it costs anything. Nothing compares models before one becomes the default. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse. 21.25 [Scoreboard of models] is to do this.
 
 ## An example from start to end
 

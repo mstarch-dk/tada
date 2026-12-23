@@ -229,7 +229,7 @@ go run ./cmd/tada login --dev operator
 ```
 
 ```bash
-go run ./cmd/tada run --model claude-sonnet-5-5 --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
+go run ./cmd/tada run --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
 The command follows the run until the change is in staging or a person must look, and then says why it ended, what it cost, and where its change, transcript and gate results are. `--detach` only starts it. The same in steps, as the owner of the pilot works:
@@ -244,6 +244,24 @@ The command follows the run until the change is in staging or a person must look
 | `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
 | `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
 | `tada interrupt <run id> [why]` | Stops the agent and keeps what it changed. `tada stop run` ends the whole run at once | operator |
+
+### Set the models
+
+A start takes the model of each role from settings that an administrator makes once. `make dev-seed` sets those of the example repositories. On a new installation:
+
+```bash
+go run ./cmd/tada models set implementer claude-sonnet-5-5
+```
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada models` | The model of each role, who set it and when, and the models that tada knows | viewer |
+| `tada models set <role> <model> [<owner/name>]` | Sets it for all repositories, or for one, which comes first | admin |
+| `tada models unset <role> [<owner/name>]` | Removes a setting | admin |
+
+- **Another model for one run:** `--model <model>` for the role that does the main work, or `--model <role>=<model>`. The flag can stand more than once.
+- **A change counts from the next run on.** Runs that exist keep their models, also those that wait.
+- **A start is refused before it costs anything** if a role has no model, the data level of the repository does not allow a provider, or two agents that must be independent have models of one family ([ADR-0043](adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).
 
 ### Use the backlog
 
@@ -277,7 +295,7 @@ Every line that the client writes shows control characters as `<U+001B>`, so a t
 A planner turns a description of something larger into an epic with drafts. The specification is an item, or a file whose first line is the title. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once.
 
 ```bash
-go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-specification acme/go-stockroom specification.md
+go run ./cmd/tada plan --mode fake --script plans-a-specification acme/go-stockroom specification.md
 ```
 
 - **Read the epic first.** It begins with the faults that tada found, and then the parts of the specification that no item covers. A plan with faults is stored too. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
@@ -289,7 +307,7 @@ go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-sp
 Until somebody approves a plan, an agent can change it after your request, as often as you want. Name the epic or the specification.
 
 ```bash
-go run ./cmd/tada rework --model claude-sonnet-5-5 --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
+go run ./cmd/tada rework --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
 ```
 
 - **A longer request** goes in a file, as the last argument, or `-` for the standard input.

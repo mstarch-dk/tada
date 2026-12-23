@@ -191,6 +191,7 @@ sequenceDiagram
   participant W as Activities
   participant I as integrations
 
+  Note over P: the models of all roles<br/>were fixed and checked<br/>when the run was created
   P->>W: Definition, once for the run
   P->>W: Start, Baseline
   loop loop_until, a round for each try
