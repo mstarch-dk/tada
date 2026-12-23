@@ -2,6 +2,13 @@
 
 For everybody who wants software built with tada (Think, Architect, Develop, Assure): product owners, operators, approvers, and developers with an assistant. You need no knowledge of how tada is built.
 
+**On the pilot, some things of this guide are not there yet** (2026-12-23):
+
+| Missing there | So |
+| --- | --- |
+| The pages | Use the command line. You cannot release items, answer requests or approve plans. Start each item with `tada start`, and decide with `tada review` and `tada approve` |
+| The service that opens pull requests | An approved change waits |
+
 ## Begin
 
 1. [What tada is](../introduction.md): how the work goes, who does what, and what tada refuses
@@ -11,7 +18,7 @@ For everybody who wants software built with tada (Think, Architect, Develop, Ass
 ## Work with tada
 
 1. [The backlog](backlog.md): good items, their order, plans by an agent, releases and requests
-2. [Runs](runs.md): follow, steer and stop, and what to do when something waits or fails
+2. [Runs](runs.md): follow, steer and stop, and what to do when something waits or fails. In a hurry: [stop](runs.md#stop)
 3. [Decide about a change](decide.md): what to look at, approve or reject, and what happens then
 4. [Work with an assistant](../assistants.md): let Claude Code or another one use the backlog for you, without your session
 

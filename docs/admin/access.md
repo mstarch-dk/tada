@@ -35,26 +35,29 @@ This person gets the role `admin` with each login. Taking the role away only in 
 | `approver` | Also decides about changes. Give it to a second person as soon as there is one: nobody should approve what they steered |
 | `admin` | Also changes people, tools and repositories, and resumes after a pause. The runs of what an admin releases may pull packages |
 
-Each role includes the ones before it. The [guide for users](../guide/README.md#which-role-may-do-what) says what each may do.
+Each role includes the ones before it. [All commands](../guide/commands.md) says which one needs which role.
 
 **A role in tada is not access to the servers,** and the other way round. On the pilot, a person also needs [a place in the VPN](../runbooks/change-pilot-secrets.md#yours) to reach tada at all.
 
 ## Take a role away
 
+`tada people` shows the roles of each person. Take away every one that is there, because each counts by itself:
+
 ```bash
-tada role revoke <person id> operator
+tada role revoke <person id> <role>
 ```
 
 It counts from the next request on. Their assistants can do nothing more once the last role is gone. When somebody leaves, also:
 
-- [ ] Remove their device from the VPN and their SSH key from the servers ([how](../runbooks/change-pilot-secrets.md#yours))
-- [ ] Change the secrets that they could read, first [the key of the GitHub App](../runbooks/github-app.md#change-the-key)
-- [ ] Look at their rights on GitHub, where they could merge
-- [ ] Look at their user on Forgejo, if they have one
+- [ ] Remove the block of their device from `vpn-peers.conf`, then `pilot setup` and `pilot proof` ([more](../runbooks/change-pilot-secrets.md#yours))
+- [ ] Remove their line from `/root/.ssh/authorized_keys` on both servers, and from `terraform.tfvars`
+- [ ] Change the secrets that they could read, first [the key of the GitHub App](../runbooks/github-app.md#change-the-key), and [the password of Grafana](../runbooks/change-pilot-secrets.md#what-each-one-needs), which everybody shares
+- [ ] Remove their rights on GitHub, where they could merge
+- [ ] Remove their user on Forgejo, if they have one
 
 ## Assistants
 
-Everybody makes the tokens of their own assistants, on the page *Assistants* or with `tada assistant token`. An administrator does not have to allow it. An assistant has at most the rights of its person, and can never release, start, approve or answer ([details](../assistants.md)). There is no list of everybody's assistants. The audit log has each new token, as `assistant.token_created`.
+Everybody makes the tokens of their own assistants, on the page *Assistants* or with `tada assistant token`. An administrator does not have to allow it. An assistant has at most the rights of its person, and can never release, start, steer, stop, approve or answer ([details](../assistants.md)). There is no list of everybody's assistants. The audit log has each new token, as `assistant.token_created`.
 
 ## When nobody can log in
 

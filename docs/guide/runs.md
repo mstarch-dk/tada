@@ -64,6 +64,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | The money for the day is spent | Wait, or ask an administrator to [change the limit](../runbooks/stop-runs.md#change-a-limit) |
 | The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. **Nobody gets a message about it** |
 | The item waits for another one, or for an answer | The page of the item names it |
+| It works, but nothing new appears | `tada follow` shows the last step. A run without a sign of life ends [by itself](../limits/README.md#from-a-symptom-to-the-limit). Do not wait for it if it costs too much: stop it |
 | The item is released, and nothing happens | The page of the release says what holds everything up. Perhaps nothing starts by itself in this repository |
 
 ## When a run has ended
