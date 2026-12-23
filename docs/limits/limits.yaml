@@ -705,7 +705,7 @@ limits:
     protects: quality, money
     effect: cuts
     silent: true
-    seen: 'Only in the transcript, as "<response clipped>". The agent is told in which file the whole output is'
+    seen: 'Only in the transcript, as `<response clipped>`. The agent is told in which file the whole output is'
     note: The beginning and the end stay.
     why: Default
   - id: terminal-lines

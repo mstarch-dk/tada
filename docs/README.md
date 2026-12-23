@@ -40,10 +40,18 @@ A word that you do not know is in the [glossary](glossary.md).
 | [Success criteria](research/success-criteria.md) | How it is decided whether tada is worth its effort |
 | [Plan](../plans/01-platform-plan-v3.md) | The design that tada is built from, with the roadmap |
 
+## Read it as a site
+
+```bash
+make docs
+```
+
+Then open `dist/docs/index.html` in a browser. It has these pages with a navigation, a search and all diagrams, and needs no network. The first time takes half a minute and Docker, for the diagrams. The site shows the files as they are on your disk, and links to code lead to GitHub at your last commit. It is not published anywhere.
+
 ## Keep it current
 
 - **These pages are Markdown files in the repository,** and there is no other source. Change a guide in the same change as the thing that it describes.
-- **A new file in `docs/`, and a new `README.md` elsewhere, needs a link** from one of the contents pages. In them, a heading is a group, and the order of the links is the order in which to read.
+- **A new file in `docs/`, and a new `README.md` elsewhere, needs a link** from one of the contents pages. In them, a heading is a group, and the order of the links is the order in which to read. The site takes its navigation from there.
 - **One home for each fact.** A guide says what to do, and links to reference and decisions for the rest.
 - **Say what is not there yet.** What works only in the local stack, or was never tried, has to say so.
 - `make test` fails when a link or an anchor leads nowhere, or when a page cannot be reached from here. CI skips it when only documents changed, so run `make check` before you push.

@@ -1,9 +1,12 @@
 ---
 id: TASK-35.4
 title: 'Documentation: HTML site built with make docs'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T20:49:08Z'
+updated_date: '2026-12-23T21:19:38Z'
+field_updated_at:
+  status: '2026-12-23T21:19:38.077Z'
 labels:
   - documentation
 dependencies:
@@ -15,6 +18,9 @@ ordinal: 116000
 workflow_history:
   - at: '2026-12-23T20:49:09Z'
     status: To Do
+  - at: '2026-12-23T21:19:38Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
