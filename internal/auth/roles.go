@@ -54,6 +54,8 @@ const (
 	AnswerRequest Action = "answer a request"
 	WidenRights   Action = "answer a request that widens what tada or an agent may do"
 	DeleteItem    Action = "delete an item"
+	ExportBacklog Action = "export the backlog"
+	ImportBacklog Action = "import a backlog" // sets numbers, dates and names
 
 	ManageAssistants Action = "make or end the token of an assistant"
 )
@@ -79,6 +81,8 @@ var needs = map[Action]Role{
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,
 	DeleteItem:         Admin,
+	ExportBacklog:      Operator,
+	ImportBacklog:      Admin,
 	ManageAssistants:   Viewer,
 }
 

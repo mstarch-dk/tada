@@ -184,9 +184,9 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] An item that I finish lets tada begin what waited for it
 - [x] My assistant cannot release work to tada or approve a change
 - [ ] It can do what Backlog.md does for tada today, except for [listed differences](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#backlogmd-function-by-function)
-- [ ] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
+- [x] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
 
-**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It can also use MCP. It has [a token of its own](assistants.md), with which releasing, starting a run and approving are refused (29.4 [MCP for assistants]). That holds only if the session of the person is not where the assistant works. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
+**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It can also use MCP. It has [a token of its own](assistants.md), with which releasing, starting a run and approving are refused (29.4 [MCP for assistants]). That holds only if the session of the person is not where the assistant works. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. A backlog of Backlog.md can be [imported and exported again](../internal/backlogimport/README.md). On a copy of tada's own backlog, that gave the same JSON for every task. The move itself waits for the owner (29.11 [Export and move]).
 
 ### 8. Give agents the context
 

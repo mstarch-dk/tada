@@ -82,6 +82,13 @@ The measure is Backlog.md 2.0.5, with which tada itself is built. **What tada's 
 5. **A second import changes nothing,** and stops at an item that was changed in tada since.
 6. **The export writes files that Backlog.md can read.** So it is also the way back, and it can prove the import: import, export, and compare the JSON of both.
 
+*Note 2026-12-23, TASK-29.11 [Export and move]: import and export are built, and the move itself waits for the owner. What the text above left open:*
+
+- *An import needs the role `admin`, because it sets numbers, dates and names. An export needs `operator`. Both are only for a person.*
+- *A finished task stays `done`, also when Backlog.md calls it archived after a clean-up. `declined` would block what waits for it.*
+- *A second import that finds anything changed, in tada or in Backlog.md, is refused as a whole and names it.*
+- *Import, export and import again gave the same JSON for all 132 tasks of tada. The [list of differences](../../internal/backlogimport/README.md#import-export-and-import-again) has what lies outside that JSON, and what other projects can lose.*
+
 After the change to tada, the old files are only for reading. The numbers stay valid, because commits, ADRs and code name them in about a thousand places.
 
 ### Acceptance criteria of the epic
@@ -197,7 +204,7 @@ It is released, not for a person, not taken, every request that it waits for has
 
 - **Answered 2026-12-23 (29.7):** how the identity of the run gets from agentgateway to the backlog tools. agentgateway sets the headers `X-Tada-Run` and `X-Tada-Repository` from the checked token and removes what an agent sent. The tools refuse everybody without their key, and take nothing from the arguments
 - Whether an assistant works better with the command line or with MCP. Both exist since 29.4. Backlog.md has given up its MCP server for its command line
-- Whether the export can give everything back to Backlog.md, such as the history
+- **Answered 2026-12-23 (29.11):** whether the export can give everything back to Backlog.md, such as the history. It can for what came from Backlog.md. What tada has beyond it, such as requests and releases, goes into a file beside
 - **Answered 2026-12-23 (29.7):** which service runs the tools for agents: `backlog-tools`, a small service of its own. `api` keeps refusing run tokens, and `mcp-gateway` does not judge its own answers. It sees no token at all, only what agentgateway says about it
 
 ## Alternatives considered

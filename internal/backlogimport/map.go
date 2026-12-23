@@ -18,6 +18,7 @@ type Plan struct {
 	Milestones []Goal
 	Items      []Item // a parent comes before its children
 	Losses     []Loss // what has no place
+	At         time.Time
 }
 
 // Loss is a value that tada would not have after the import.
@@ -63,7 +64,11 @@ type Event struct {
 // ForPerson is the label for the mark that Backlog.md does not have.
 const ForPerson = "for-person"
 
-var states = map[string]string{"To Do": backlog.Ready, "In Progress": backlog.InProgress, "Done": backlog.Done, "Draft": backlog.Draft}
+// The last two are written by an export.
+var states = map[string]string{
+	"To Do": backlog.Ready, "In Progress": backlog.InProgress, "Done": backlog.Done, "Draft": backlog.Draft,
+	"Needs Info": backlog.NeedsInfo, "Needs Person": backlog.NeedsPerson,
+}
 
 // What the database allows. A test compares both.
 var (
@@ -99,7 +104,7 @@ func (m *mapper) lose(field, value, why string) {
 // without a place is left out, and it is in the losses. now is the time of the
 // import.
 func Map(p Project, now time.Time) Plan {
-	m := &mapper{known: map[string]bool{}, goals: map[string]bool{}, now: now}
+	m := &mapper{plan: Plan{At: now}, known: map[string]bool{}, goals: map[string]bool{}, now: now}
 	for _, one := range p.Milestones {
 		m.milestone(one.ArchivedMilestone, false)
 	}
@@ -289,7 +294,7 @@ func (m *mapper) state(i *Item, s Summary) {
 		// would block what waits for it.
 		m.lose("archived", "true", "a finished item stays done, and tada has no mark that it was put away")
 	case s.Archived:
-		i.DeclineReason = "Archived in Backlog.md, with the status " + s.Status
+		i.DeclineReason = archived + s.Status
 		state = backlog.Declined
 	}
 	i.State = state
@@ -434,7 +439,7 @@ func (m *mapper) time(field, s string) (time.Time, bool) {
 	case at.After(m.now):
 		m.lose(field, s, "it is later than now")
 	default:
-		return at, true
+		return at.UTC(), true
 	}
 	return at, false
 }

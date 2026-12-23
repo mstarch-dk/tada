@@ -263,6 +263,8 @@ go run ./cmd/tada item list --ready
 | `tada item delete`, and `tada item settings` with flags | Remove an item for good; the prefix of new numbers and the default definition of done | admin |
 | `tada milestone list`, `create`, `edit` | Milestones | viewer, operator |
 | `tada request list`, `raise` | Questions that a person answers with yes or no. No page offers the answer yet | viewer, operator |
+| `tada backlog export <new directory>` | Write everything as files that Backlog.md reads: a copy for when the server is down. Not for an assistant | operator |
+| `tada backlog import <directory>` | [Bring in a project of Backlog.md](../internal/backlogimport/README.md). With `--trial` it only says what would be lost, and needs no server. Not for an assistant | admin |
 
 `-h` after a command shows its flags. In a checkout, the repository comes from the remote `origin`; otherwise use `--repo` or `TADA_REPOSITORY`. `tada item <owner/name> <file>` stores a bug as before, and `tada start` wants the id that `tada item view` shows.
 

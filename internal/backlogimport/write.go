@@ -14,10 +14,8 @@ import (
 
 // Write stores a plan in the backlog of a repository. q belongs to a transaction
 // in which act_as says who imports. Nothing is released, and what the plan names
-// as a loss is not there. A number that exists already ends it.
-//
-// Only tests use it. TASK-29.11 decides who may import, and how a second import
-// finds what was changed in tada since.
+// as a loss is not there. A number that exists already ends it. It does not ask
+// who may: use Import.
 func Write(ctx context.Context, q *db.Queries, repository uuid.UUID, p Plan) error {
 	id := pgtype.UUID{Bytes: repository, Valid: true}
 	settings, err := q.LockBacklog(ctx, id)

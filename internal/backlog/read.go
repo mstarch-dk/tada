@@ -330,7 +330,11 @@ func (b Backlog) history(ctx context.Context, a Actor, of db.ListHistoryParams) 
 	if err := a.may(auth.See); err != nil {
 		return nil, err
 	}
-	rows, err := db.New(b.Pool).ListHistory(ctx, of)
+	return entries(ctx, db.New(b.Pool), of)
+}
+
+func entries(ctx context.Context, q *db.Queries, of db.ListHistoryParams) ([]Entry, error) {
+	rows, err := q.ListHistory(ctx, of)
 	if err != nil {
 		return nil, err
 	}
@@ -357,7 +361,11 @@ func (b Backlog) Milestones(ctx context.Context, a Actor, repository uuid.UUID) 
 	if err := a.may(auth.See); err != nil {
 		return nil, err
 	}
-	rows, err := db.New(b.Pool).ListMilestones(ctx, pgUUID(repository))
+	return milestones(ctx, db.New(b.Pool), pgUUID(repository))
+}
+
+func milestones(ctx context.Context, q *db.Queries, repository pgtype.UUID) ([]Milestone, error) {
+	rows, err := q.ListMilestones(ctx, repository)
 	if err != nil {
 		return nil, err
 	}

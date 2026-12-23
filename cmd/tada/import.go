@@ -6,25 +6,32 @@ import (
 	"flag"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"tada/internal/backlogimport"
+	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/gen/proto/tada/v1/tadav1connect"
 )
 
-// importBacklog is the trial run of the import from Backlog.md (ADR-0038). It
-// runs where the project is, and asks no server of tada. The import itself
-// follows with TASK-29.11.
+// importBacklog brings a project of Backlog.md into the shared backlog
+// (ADR-0038). It reads the project where it is. The trial run asks no server.
 func importBacklog(ctx context.Context, args []string) error {
+	const usage = "usage: tada backlog import --trial <directory>, or: tada backlog import [--repo <owner/name>] [--accept-losses <number>] <directory>"
 	flags := flag.NewFlagSet("tada backlog import", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	trial := flags.Bool("trial", false, "only say what would be imported and lost")
+	trial := flags.Bool("trial", false, "only say what would be imported and lost, without a server")
+	repository := repositoryFlag(flags)
+	accepted := flags.Int("accept-losses", 0, "how many values you accept to lose: the `number` that the trial run names")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 || !*trial {
-		return errors.New("want --trial and the directory of the project. Only the trial run exists so far")
+	if flags.NArg() != 1 {
+		return errors.New(usage)
 	}
 	project, err := backlogimport.Read(ctx, backlogimport.Command(flags.Arg(0)))
 	if err != nil {
@@ -33,14 +40,13 @@ func importBacklog(ctx context.Context, args []string) error {
 	plan := backlogimport.Map(project, time.Now())
 	say("%s", summary(plan))
 	if project.OtherBranches {
-		say("\nIn a git checkout, Backlog.md mixes in what other branches and worktrees have. For exactly one commit, unpack it with git archive in a directory outside git and try that.")
+		say("\nIn a git checkout, Backlog.md mixes in what other branches and worktrees have. For exactly one commit, unpack it with git archive in a directory outside git and use that.")
 	}
-	say("\nNothing was written.")
 	if len(plan.Losses) == 0 {
-		say("Everything has a place in tada.")
-		return nil
+		say("\nEverything has a place in tada.")
+	} else {
+		say("\nNo place in tada:")
 	}
-	say("\nNo place in tada:")
 	for _, l := range plan.Losses {
 		value := ""
 		if l.Value != "" {
@@ -48,7 +54,84 @@ func importBacklog(ctx context.Context, args []string) error {
 		}
 		say("  %s  %s%s\n        %s", oneLine(l.Where), oneLine(l.Field), value, oneLine(l.Why))
 	}
-	return fmt.Errorf("%d values have no place", len(plan.Losses))
+	if *trial {
+		say("\nNothing was written.")
+	}
+	switch losses := len(plan.Losses); {
+	case *trial && losses == 0:
+		return nil
+	case *trial:
+		return fmt.Errorf("%d values have no place", losses)
+	case losses != *accepted:
+		return fmt.Errorf("%d values have no place, and nothing was imported. If you accept that, add --accept-losses %d", losses, losses)
+	}
+
+	client, name, err := backlogFiles(*repository)
+	if err != nil {
+		return err
+	}
+	answer, err := backlogimport.Send(ctx, client.ImportBacklog, name, *accepted, project)
+	if err != nil {
+		return err
+	}
+	if answer.AlreadyThere {
+		say("\n%s has exactly this already. Nothing was changed.", oneLine(name))
+		return nil
+	}
+	say("\nImported %d items and %d milestones into %s. Nothing is released to tada.", answer.ItemCount, answer.MilestoneCount, oneLine(name))
+	return nil
+}
+
+// exportBacklog writes the shared backlog as files that Backlog.md reads.
+func exportBacklog(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("tada backlog export", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	repository := repositoryFlag(flags)
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 {
+		return errors.New("usage: tada backlog export [--repo <owner/name>] <new directory>")
+	}
+	client, name, err := backlogFiles(*repository)
+	if err != nil {
+		return err
+	}
+	answer, err := client.ExportBacklog(ctx, connect.NewRequest(&tadav1.ExportBacklogRequest{Repository: name}))
+	if err != nil {
+		return err
+	}
+	files := make([]backlogimport.File, len(answer.Msg.Files))
+	for i, f := range answer.Msg.Files {
+		files[i] = backlogimport.File{Path: f.Path, Content: f.Content}
+	}
+	if err := backlogimport.Save(flags.Arg(0), files); err != nil {
+		return err
+	}
+	say("Wrote %d items of %s to %s. To read them, run backlog there.", answer.Msg.ItemCount, oneLine(name), oneLine(flags.Arg(0)))
+	if n := len(answer.Msg.Missing); n > 0 {
+		say("%d things have no field in Backlog.md, or are not exactly the same. They are in %s.", n, backlogimport.MissingFile)
+	}
+	say("\nThis is a copy: tada does not follow changes in it. It has texts of agents and of strangers. Read it before you put it where others see it, such as a public repository.")
+	return nil
+}
+
+func repositoryFlag(flags *flag.FlagSet) *string {
+	return flags.String("repo", os.Getenv("TADA_REPOSITORY"), "the repository as `owner/name`, on staging or on GitHub. Otherwise TADA_REPOSITORY, or the remote origin of this checkout")
+}
+
+// backlogFiles connects, and returns the repository that is meant.
+func backlogFiles(repository string) (tadav1connect.BacklogFilesServiceClient, string, error) {
+	if repository == "" {
+		if repository = originRepository(); repository == "" {
+			return nil, "", errors.New("which repository? Use --repo <owner/name>, set TADA_REPOSITORY, or work in a checkout with a remote origin")
+		}
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return nil, "", err
+	}
+	return tadav1connect.NewBacklogFilesServiceClient(client, address, option), repository, nil
 }
 
 // summary counts what an import would store, to compare with Backlog.md.
