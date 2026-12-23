@@ -87,7 +87,7 @@ app-up-locked: dev-up web-build
 
 check: ## Before a push: the quick checks, then the slow ones that this branch requires; WITH="a,b" or WITH=all adds recommended ones
 	$(if $(STEP)$(QUICK),$(error STEP and QUICK run a part of pilot-test, which must not count as passed: unset them for make check))
-	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets
+	@$(MAKE) --no-print-directory test generate-check lint helm-lint supply-chain-due secrets limits-check
 	@if git diff --name-only -z --diff-filter=d "$$(git merge-base origin/main HEAD)" -- '*.md' | xargs -0 -r grep -l '^```mermaid' | grep -q .; then \
 		$(MAKE) --no-print-directory diagrams-check; fi
 	@WITH="$(WITH)" GO="$(GO)" $(GO) run ./dev/affected run
@@ -238,6 +238,15 @@ test: ## Run unit tests
 
 backlog-map: ## Draw the backlog and the progress of the plan as an SVG in dist/; needs Docker
 	@$(GO) run ./dev/backlogmap
+
+limits: ## Write docs/limits/README.md, the map of all limits, from limits.yaml, and check it against the code
+	@$(GO) run ./dev/limits write
+
+limits-check: ## Name what looks like a limit in the code and is not in docs/limits/limits.yaml; only a remark
+	@$(GO) run ./dev/limits check
+
+limits-find: ## Find the limit behind an error or a symptom: make limits-find TEXT="no progress for"
+	@$(GO) run ./dev/limits find "$$TEXT"
 
 diagrams-check: ## Render the Mermaid diagrams in docs/; OUT=directory keeps the images
 	@dev/diagrams-check.sh "$(OUT)"

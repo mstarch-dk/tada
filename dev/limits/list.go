@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -44,6 +45,7 @@ type limit struct {
 	Area     string   `yaml:"area"`
 	What     string   `yaml:"what"`
 	Value    string   `yaml:"value"`
+	Brief    string   `yaml:"brief"`
 	Compare  *amount  `yaml:"compare"`
 	By       string   `yaml:"by"`
 	Set      string   `yaml:"set"`
@@ -283,6 +285,11 @@ func (c *checker) path(l *list, p path) {
 	for _, s := range p.Steps {
 		c.links(l, s.Limits)
 		on = append(on, s.Limits...)
+	}
+	for _, id := range on {
+		if x := l.limit(id); x != nil && utf8.RuneCountInString(x.label()) > mostLabel {
+			c.fail("%s needs brief, a label of at most %d characters for the picture: %s", id, mostLabel, x.label())
+		}
 	}
 	for _, e := range p.Effective {
 		if !slices.Contains(on, e.Limit) {

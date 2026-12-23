@@ -323,7 +323,7 @@ var quick = []string{
 	".github/", ".claude/", ".editorconfig", ".gitignore", ".gitleaksignore", ".golangci.yml",
 	"proto/", "db/queries/", "buf.yaml", "buf.gen.yaml", "buf.gen.agentgateway.yaml", "sqlc.yaml", // what they generate counts, not they
 	"definitions/definitions.go", "definitions/schemas/", "definitions/agents/", "definitions/prompts/", "internal/definition/",
-	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "GNUmakefile", "dev/checktimes/", "dev/backlogmap/", "dev/doctor/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
+	"definitions/protected-paths/", "definitions/products/", "dev/affected/", "GNUmakefile", "dev/checktimes/", "dev/backlogmap/", "dev/doctor/", "dev/limits/", "dev/supplychain/", "dev/schema/", "internal/gen/", "internal/hello/testdata/",
 	// By hand, and described where they are.
 	"dev/auth/", "dev/baseline/", "dev/sample/", "dev/obs/", "dev/inspect-agent.sh", "dev/bind-tools.sh", "dev/new-adr.sh", "dev/diagrams-check.sh", "Tiltfile",
 }

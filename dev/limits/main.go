@@ -1,7 +1,8 @@
 // Command limits checks the list of limits in docs/limits/limits.yaml against
 // the code, and writes the page docs/limits/README.md from it.
 //
-// Usage: limits write | check   (normally run as: make limits, make limits-check)
+// Usage: limits write | check | find <text>   (normally run as: make limits,
+// make limits-check, make limits-find TEXT="...")
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const (
@@ -19,15 +21,15 @@ const (
 
 func main() {
 	log.SetFlags(0)
-	if len(os.Args) != 2 {
-		log.Fatal("usage: limits write | check")
+	if len(os.Args) < 2 {
+		log.Fatal("usage: limits write | check | find <text>")
 	}
-	if err := run(".", os.Args[1]); err != nil {
+	if err := run(".", os.Args[1], strings.Join(os.Args[2:], " ")); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(root, command string) error {
+func run(root, command, text string) error {
 	l, err := load(filepath.Join(root, listFile))
 	if err != nil {
 		return err
@@ -40,6 +42,9 @@ func run(root, command string) error {
 		return errors.Join(l.check(root)...)
 	case "check":
 		return remark(root, l)
+	case "find":
+		fmt.Print(l.answer(text))
+		return nil
 	}
 	return fmt.Errorf("unknown command %q", command)
 }
@@ -56,7 +61,7 @@ func remark(root string, l *list) error {
 		fmt.Printf("%s:%d: %s\n", s.file, s.line, s.text)
 	}
 	if len(missing) > 0 {
-		fmt.Printf("REMARK: %d places look like a limit and are not in %s. Add them, or name them under left_out with the reason.\n", len(missing), listFile)
+		fmt.Printf("REMARK: not in %s, and it looks like a limit: %d. Add it, or name it under left_out with the reason.\n", listFile, len(missing))
 	}
 	return nil
 }

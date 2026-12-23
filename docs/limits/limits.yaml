@@ -8,6 +8,7 @@
 # limits
 #   what      what is limited
 #   value     as a person reads it; compare has "number unit" for the test
+#   brief     what and value for the pictures, if both together are too long
 #   by        who applies it: a directory in cmd/, web, or a product
 #   set       constant, setting, configuration, definition, database row,
 #             database check, server, default (of a product; nobody in tada
@@ -88,6 +89,7 @@ limits:
     per: call
     protects: stability
     effect: refuses
+    message: the request is too large or incomplete
     silent: true
     note: The agent gets the same text as for a request that is too large.
     why: No reason is written down
@@ -377,6 +379,7 @@ limits:
     area: runs
     what: Calls of a model that the gateway lets through
     value: a quarter more, so 187, 125 and 75
+    brief: 'Calls of a model that the gateway lets through: 187'
     compare: 187 model-calls
     by: model-gateway
     set: constant
@@ -450,6 +453,7 @@ limits:
     area: runs
     what: Time after which a run is ended from outside
     value: 15 min after its end time
+    brief: 'End from outside: 15 min after the end time'
     compare: 15300 seconds
     by: orchestrator-worker
     set: constant
@@ -535,6 +539,7 @@ limits:
     area: runs
     what: Attempts at a step of the workflow
     value: 15 in about 20 min, gates 3
+    brief: 'Attempts at a step of the workflow: 15, gates 3'
     by: orchestrator-worker
     set: constant
     at:
@@ -561,6 +566,7 @@ limits:
     area: runs
     what: Time to end a run and clean up
     value: 5 min, tried again until it works
+    brief: 'Time to end a run and clean up: 5 min'
     by: orchestrator-worker
     set: constant
     at: ['internal/bugfix/workflow.go: StartToCloseTimeout: 5 * time.Minute']
@@ -730,6 +736,7 @@ limits:
     area: agent
     what: Times that the agent repeats itself
     value: 4 with the same result, 3 with the same error
+    brief: 'Times that the agent repeats itself: 4, with an error 3'
     by: openhands
     set: default
     per: try
@@ -927,6 +934,7 @@ limits:
     area: tools
     what: Time that OpenHands waits for a tool
     value: 300 s, 30 s for the list of tools
+    brief: 'Time that OpenHands waits for a tool: 300 s'
     compare: 300 seconds
     by: openhands
     set: default
@@ -942,6 +950,7 @@ limits:
     area: sandbox
     what: CPU, memory and processes of a sandbox
     value: 4 CPUs, 4 GiB and 2048 for market-radar
+    brief: 'CPU, memory, processes: 4, 4 GiB, 2048 for market-radar'
     by: orchestrator-worker
     set: definition
     at: ['definitions/environments/market-radar.yaml: limits: {cpu: 4, memory_mb: 4096, processes: 2048, disk_mb: 4096}']
@@ -955,6 +964,7 @@ limits:
     area: sandbox
     what: Memory of a sandbox with its files
     value: 10 GiB for an agent on market-radar, 9 GiB for a gate
+    brief: 'Memory of a sandbox with its files: 10 GiB'
     compare: 10737418240 bytes
     by: orchestrator-worker
     set: constant
@@ -1037,6 +1047,7 @@ limits:
     area: sandbox
     what: Lifetime of the sandbox of an agent
     value: time of the try and 30 min
+    brief: 'Lifetime of the sandbox of an agent: try + 30 min'
     compare: 4500 seconds
     by: orchestrator-worker
     set: constant
@@ -1052,6 +1063,7 @@ limits:
     area: sandbox
     what: Lifetime of the sandbox of a gate
     value: time of a command × (commands + 2)
+    brief: 'Lifetime of the sandbox of a gate: up to 270 min'
     by: orchestrator-worker
     set: constant
     at: ['internal/gates/gates.go: j.spec.TimeoutMinutes*(commands+2)']
@@ -1066,6 +1078,7 @@ limits:
     area: sandbox
     what: Time of one command of a gate
     value: 30 min for market-radar, 5 min for the fixtures
+    brief: 'Time of one command of a gate: 30 min for market-radar'
     compare: 1800 seconds
     by: orchestrator-worker
     set: definition
@@ -1134,6 +1147,7 @@ limits:
     area: sandbox
     what: Archive with the dependencies of a repository
     value: twice the workspace
+    brief: 'Archive with the dependencies: twice the workspace'
     compare: 8589934592 bytes
     by: env-builder
     set: constant
@@ -1148,6 +1162,7 @@ limits:
     area: sandbox
     what: Time to build a snapshot
     value: time of a command × (installations + 1)
+    brief: 'Time to build a snapshot: one command × (installations + 1)'
     by: env-builder
     set: constant
     at: ['internal/environment/snapshot.go: time.Minute * time.Duration(len(spec.Install)+1)']
@@ -1255,6 +1270,7 @@ limits:
     area: gates
     what: Changed files that go back to the agent
     value: 4 MiB each, 32 MiB together
+    brief: 'Changed files for the agent: 4 MiB each, 32 MiB together'
     compare: 4194304 bytes
     by: orchestrator-worker
     set: constant
@@ -1541,6 +1557,7 @@ limits:
     area: product
     what: Pull requests among which tada looks for its own
     value: the newest 50
+    brief: 'Pull requests searched for its own: the newest 50'
     by: integrations
     set: constant
     at: ['internal/promotion/github.go: "/pulls?state=all&per_page=50&limit=50"']
@@ -1554,6 +1571,7 @@ limits:
     area: product
     what: Text that is searched for reverts and names of items
     value: 64 KiB and 20 targets
+    brief: 'Text searched for reverts and items: 64 KiB, 20 targets'
     by: integrations
     set: constant
     at:
@@ -1710,6 +1728,7 @@ limits:
     area: records
     what: Evidence of a gate on the page
     value: 8000 characters of a text, 200 entries of a list, 400,000 characters in all
+    brief: 'Evidence of a gate on the page: 400,000 characters'
     by: api
     set: constant
     at:
@@ -1753,6 +1772,7 @@ limits:
     area: records
     what: Problems of an artifact that are named
     value: 20, with 300 characters each
+    brief: 'Problems of an artifact that are named: 20'
     by: orchestrator-worker
     set: constant
     at:
@@ -2285,6 +2305,7 @@ limits:
     area: tools
     what: Message between agentgateway and mcp-gateway
     value: 8 MiB, within 8 s
+    brief: 'Message to and from mcp-gateway: 8 MiB, within 8 s'
     compare: 8388608 bytes
     by: mcp-gateway
     set: constant
@@ -2357,6 +2378,7 @@ limits:
     area: tools
     what: Result and notes of an item that an agent reads
     value: 20,000 characters each
+    brief: 'Result and notes of an item: 20,000 characters each'
     by: backlog-tools
     set: constant
     at: ['internal/backlogtools/backlogtools.go: const most = 20000']
@@ -2400,6 +2422,7 @@ limits:
     area: backlog
     what: Backlog that an agent gets at its start
     value: 10,000 characters of a text, 262,144 in all
+    brief: 'Backlog at the start of an agent: 262,144 characters'
     by: orchestrator-worker
     set: constant
     at:
@@ -2457,6 +2480,7 @@ limits:
     area: backlog
     what: Texts of an item
     value: 'title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144'
+    brief: 'Description, comment or question of an item: 65,536 characters'
     by: api
     set: constant
     at:
@@ -2478,6 +2502,7 @@ limits:
     area: backlog
     what: Lists of an item
     value: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each
+    brief: 'Lists of an item: 50 labels, 1000 references'
     by: postgres
     set: database check
     at:
@@ -2537,6 +2562,7 @@ limits:
     area: backlog
     what: Size of an item in a plan
     value: 400 changed lines as the agent expects, 10 criteria
+    brief: 'Size of an item in a plan: 400 changed lines, 10 criteria'
     by: backlog-tools
     set: constant
     at:

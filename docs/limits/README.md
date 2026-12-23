@@ -5,43 +5,79 @@
 **Which limit counts, and which one was it?** Limits stand behind each other, and only the lowest one on a path has an effect. This page links each limit to what it limits, the part that applies it, the place where it is set, and what stands before and after it.
 
 - **You want to raise a limit:** find its [path](#paths) first. If another limit is marked there, raising yours changes nothing.
-- **Something stopped, or is incomplete:** search this page for the text that you see, or start with the [symptoms](#from-a-symptom-to-the-limit).
+- **Something stopped, or is incomplete:** give the text that you see to `make limits-find TEXT="no progress for"`, search this page for it, or start with the [symptoms](#from-a-symptom-to-the-limit).
 - **You want to know what tada does not tell you:** see the [silent limits](#reached-without-a-message-or-a-log).
 
 The values are those in the code. What an administrator changed on a server is not here: the column "Where to look" has the command that shows it. "Set" says who can change a limit: a *constant* needs a change of the code, a *default* belongs to a product and nobody in tada chose it.
 
 ## Paths
 
-Each table goes from the first limit to the last. The **bold** one counts in the normal case.
+Each path goes from the first step to the last. The red limit counts in the normal case, and the yellow ones in others. The table below a picture links to every limit.
 
 <a id="path-tool-arguments"></a>
 ### Arguments of a call of a tool
 
 How much can an agent write in one call, such as a plan?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>The model writes the call</b>"]
+  s1["<b>agentgateway</b><br/>Requests of a run to its tools: 120 per minute<br/>Request and answer in agentgateway: 2 MiB each"]
+  s0 --> s1
+  s2["<b>mcp-gateway</b><br/>Message to and from mcp-gateway: 8 MiB, within 8 s<br/>Calls of tools: 500"]
+  s1 --> s2
+  s3["<b>backlog-tools</b><br/>Request to backlog-tools: 9 MiB, within 30 s"]
+  s2 --> s3
+  s4["<b>The backlog</b><br/>Closing note of an agent: 4000 characters for each of 3 parts<br/>Lists of an item: 50 labels, 1000 references<br/>Items of a plan in all its rounds: 100<br/>Description of an item in a plan: 20,000 characters"]
+  s3 --> s4
+  s0 -.- e0["Answer of a model, with its thinking: 32,000 tokens"]:::counts
+  s2 -.- e1["Arguments of a call: 256 KiB"]:::also
+  s4 -.- e2["Description, comment or question of an item: 65,536 characters"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
 | The model writes the call | **[Answer of a model, with its thinking: 32,000 tokens](#model-answer)** |
 | agentgateway | [Requests of a run to its tools: 120 per minute](#agentgateway-rate)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body) |
-| `mcp-gateway` | [Message between agentgateway and mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Calls of tools: 500](#tool-calls)<br/>[Arguments of a call: 256 KiB](#tool-arguments) |
+| `mcp-gateway` | [Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Calls of tools: 500](#tool-calls)<br/>[Arguments of a call: 256 KiB](#tool-arguments) |
 | `backlog-tools` | [Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
-| The backlog | [Closing note of an agent: 4000 characters for each of 3 parts](#closing-note)<br/>[Texts of an item: title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144](#item-texts)<br/>[Lists of an item: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each](#item-lists)<br/>[Items of a plan in all its rounds: 100](#plan-items)<br/>[Description of an item in a plan: 20,000 characters](#plan-texts) |
+| The backlog | [Closing note of an agent: 4000 characters for each of 3 parts](#closing-note)<br/>[Description, comment or question of an item: 65,536 characters](#item-texts)<br/>[Lists of an item: 50 labels, 1000 references](#item-lists)<br/>[Items of a plan in all its rounds: 100](#plan-items)<br/>[Description of an item in a plan: 20,000 characters](#plan-texts) |
 
 - **Counts:** [Answer of a model, with its thinking: 32,000 tokens](#model-answer). The whole call is a part of one answer, and thinking counts too. 32,000 tokens are roughly 80,000 to 130,000 characters, which is less than the 256 KiB behind it. So raising the 256 KiB changes little
 - Also: [Arguments of a call: 256 KiB](#tool-arguments). For text that needs many bytes for each character, such as escaped characters
-- Also: [Texts of an item: title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144](#item-texts). For one long text
+- Also: [Description, comment or question of an item: 65,536 characters](#item-texts). For one long text
 
 <a id="path-tool-answer"></a>
 ### Answer of a tool
 
 How much of an answer reaches the model?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>backlog-tools</b><br/>Items that a search of an agent returns: 20<br/>Result and notes of an item: 20,000 characters each"]
+  s1["<b>agentgateway</b><br/>Request and answer in agentgateway: 2 MiB each"]
+  s0 --> s1
+  s2["<b>mcp-gateway</b><br/>Message to and from mcp-gateway: 8 MiB, within 8 s"]
+  s1 --> s2
+  s3["<b>OpenHands</b><br/>Time that OpenHands waits for a tool: 300 s"]
+  s2 --> s3
+  s3 -.- e0["Answer of a tool that the model sees: 50,000 characters"]:::counts
+  s2 -.- e1["Answer of a tool that tada passes on: 256 KiB"]:::also
+  s1 -.- e2["Time for a tool to answer: 10 s"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
-| `backlog-tools` | [Items that a search of an agent returns: 20](#search-results)<br/>[Result and notes of an item that an agent reads: 20,000 characters each](#tool-read-text) |
+| `backlog-tools` | [Items that a search of an agent returns: 20](#search-results)<br/>[Result and notes of an item: 20,000 characters each](#tool-read-text) |
 | agentgateway | [Time for a tool to answer: 10 s](#agentgateway-time)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body) |
-| `mcp-gateway` | [Message between agentgateway and mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Answer of a tool that tada passes on: 256 KiB](#tool-result) |
-| OpenHands | [Time that OpenHands waits for a tool: 300 s, 30 s for the list of tools](#openhands-tool-time)<br/>**[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)** |
+| `mcp-gateway` | [Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Answer of a tool that tada passes on: 256 KiB](#tool-result) |
+| OpenHands | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>**[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)** |
 
 - **Counts:** [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer). From 50,000 characters to 256 KiB, tada records a success, and the model misses the middle
 - Also: [Answer of a tool that tada passes on: 256 KiB](#tool-result). Above 256 KiB the agent gets nothing but the reason
@@ -52,11 +88,32 @@ How much of an answer reaches the model?
 
 Why was an answer refused, cut or late?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>OpenHands asks</b><br/>Events in the memory of the agent: 240<br/>Calls of a model in one try: 150, planner 100, reviewer 60"]
+  s1["<b>model-gateway takes the request</b><br/>Time to send a request to a model: 1 min<br/>Request to a model: 8 MiB<br/>Settings of a call: 8 KiB"]
+  s0 --> s1
+  s2["<b>model-gateway looks at the budget</b><br/>Cost of one try of an agent: €2, reviewer €0.80<br/>Calls of a model that the gateway lets through: 187"]
+  s1 --> s2
+  s3["<b>The provider answers</b><br/>Requests to Hetzner: 100 per minute<br/>Answer that Mistral 5 Flash allows: 256,000 tokens<br/>Request that Anthropic accepts: 128 MB"]
+  s2 --> s3
+  s4["<b>model-gateway waits</b><br/>Time of one attempt at a provider: 10 min<br/>Attempts at a provider: 3, with 2 and 8 s between them<br/>Answer of a provider, as sent: 32 MiB"]
+  s3 --> s4
+  s5["<b>OpenHands waits</b><br/>Time that OpenHands waits for an answer: 11 min<br/>Attempts of OpenHands: 5, with 8 to 64 s between them"]
+  s4 --> s5
+  s3 -.- e0["Answer of a model, with its thinking: 32,000 tokens"]:::counts
+  s3 -.- e1["Time of a request to Hetzner: 300 s"]:::also
+  s2 -.- e2["Cost of a run: €2"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
 | OpenHands asks | [Events in the memory of the agent: 240](#condenser)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls) |
 | `model-gateway` takes the request | [Time to send a request to a model: 1 min](#model-request-time)<br/>[Request to a model: 8 MiB](#model-request)<br/>[Settings of a call: 8 KiB](#model-settings) |
-| `model-gateway` looks at the budget | [Cost of a run: €2](#run-cost)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost)<br/>[Calls of a model that the gateway lets through: a quarter more, so 187, 125 and 75](#model-calls-gateway) |
+| `model-gateway` looks at the budget | [Cost of a run: €2](#run-cost)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost)<br/>[Calls of a model that the gateway lets through: 187](#model-calls-gateway) |
 | The provider answers | [Requests to Hetzner: 100 per minute](#hetzner-rate)<br/>[Time of a request to Hetzner: 300 s](#hetzner-time)<br/>[Answer that Mistral 5 Flash allows: 256,000 tokens](#mistral-output)<br/>[Request that Anthropic accepts: 128 MB](#anthropic-request)<br/>**[Answer of a model, with its thinking: 32,000 tokens](#model-answer)** |
 | `model-gateway` waits | [Time of one attempt at a provider: 10 min](#model-attempt-time)<br/>[Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts)<br/>[Answer of a provider, as sent: 32 MiB](#model-provider-answer) |
 | OpenHands waits | [Time that OpenHands waits for an answer: 11 min](#openhands-model-time)<br/>[Attempts of OpenHands: 5, with 8 to 64 s between them](#openhands-model-retries) |
@@ -70,13 +127,33 @@ Why was an answer refused, cut or late?
 
 Why does a run wait, or why did it end?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>It waits</b><br/>Waiting runs that are looked at together: 100<br/>Released items that are looked at together: 100<br/>Cost of all runs in 24 hours: €10<br/>Cost of a run that pauses its repository: €1<br/>Runs in a row that fail: 3"]
+  s1["<b>The agent works</b><br/>Time until the server of the agent starts: 3 min<br/>Time of one try: 45 min, reviewer 40 min<br/>Calls of a model in one try: 150, planner 100, reviewer 60<br/>Cost of one try of an agent: €2, reviewer €0.80<br/>Times that the agent repeats itself: 4, with an error 3<br/>Lifetime of a run token: 2 h<br/>Lifetime of the sandbox of an agent: try + 30 min"]
+  s0 --> s1
+  s2["<b>The gates run</b><br/>Time of one command of a gate: 30 min for market-radar<br/>Lifetime of the sandbox of a gate: up to 270 min"]
+  s1 --> s2
+  s3["<b>It begins again</b><br/>Tries of the agent until the gates pass: 3<br/>Times that another change was faster in staging: 3<br/>Sandboxes that a run may lose: 2<br/>Attempts at a step of the workflow: 15, gates 3<br/>Time after which a worker counts as gone: 30 s"]
+  s2 --> s3
+  s4["<b>It ends</b><br/>Time of a whole run: 4 h<br/>End from outside: 15 min after the end time<br/>Time to end a run and clean up: 5 min"]
+  s3 --> s4
+  s1 -.- e0["Cost of a run: €2"]:::counts
+  s1 -.- e1["Time without an event of the agent: 20 min"]:::also
+  s2 -.- e2["Time without a sign of life of a run: 90 min"]:::also
+  s0 -.- e3["Runs at the same time: 2"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
 | It waits | [Waiting runs that are looked at together: 100](#waiting-runs)<br/>[Released items that are looked at together: 100](#startable-items)<br/>[Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures) |
-| The agent works | [Time until the server of the agent starts: 3 min](#agent-start)<br/>[Time without an event of the agent: 20 min](#quiet-time)<br/>[Time of one try: 45 min, reviewer 40 min](#try-time)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost)<br/>**[Cost of a run: €2](#run-cost)**<br/>[Times that the agent repeats itself: 4 with the same result, 3 with the same error](#stuck)<br/>[Lifetime of a run token: 2 h](#run-token)<br/>[Lifetime of the sandbox of an agent: time of the try and 30 min](#sandbox-lifetime) |
-| The gates run | [Time of one command of a gate: 30 min for market-radar, 5 min for the fixtures](#command-time)<br/>[Lifetime of the sandbox of a gate: time of a command × (commands + 2)](#gate-lifetime)<br/>[Time without a sign of life of a run: 90 min](#lost-time) |
-| It begins again | [Tries of the agent until the gates pass: 3](#tries)<br/>[Times that another change was faster in staging: 3](#staging-moved)<br/>[Sandboxes that a run may lose: 2](#lost-sandboxes)<br/>[Attempts at a step of the workflow: 15 in about 20 min, gates 3](#activity-attempts)<br/>[Time after which a worker counts as gone: 30 s](#heartbeat) |
-| It ends | [Time of a whole run: 4 h](#run-time)<br/>[Time after which a run is ended from outside: 15 min after its end time](#run-late)<br/>[Time to end a run and clean up: 5 min, tried again until it works](#end-time) |
+| The agent works | [Time until the server of the agent starts: 3 min](#agent-start)<br/>[Time without an event of the agent: 20 min](#quiet-time)<br/>[Time of one try: 45 min, reviewer 40 min](#try-time)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost)<br/>**[Cost of a run: €2](#run-cost)**<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Lifetime of a run token: 2 h](#run-token)<br/>[Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime) |
+| The gates run | [Time of one command of a gate: 30 min for market-radar](#command-time)<br/>[Lifetime of the sandbox of a gate: up to 270 min](#gate-lifetime)<br/>[Time without a sign of life of a run: 90 min](#lost-time) |
+| It begins again | [Tries of the agent until the gates pass: 3](#tries)<br/>[Times that another change was faster in staging: 3](#staging-moved)<br/>[Sandboxes that a run may lose: 2](#lost-sandboxes)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts)<br/>[Time after which a worker counts as gone: 30 s](#heartbeat) |
+| It ends | [Time of a whole run: 4 h](#run-time)<br/>[End from outside: 15 min after the end time](#run-late)<br/>[Time to end a run and clean up: 5 min](#end-time) |
 
 - **Counts:** [Cost of a run: €2](#run-cost). The money. All tries share it, and the limit of one try is as high
 - Also: [Time without an event of the agent: 20 min](#quiet-time). The time of an agent that shows no progress. Otherwise the 45 min of the try
@@ -88,13 +165,27 @@ Why does a run wait, or why did it end?
 
 Why did a sandbox end, or why is it full?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>A program</b><br/>Shared memory of a container: 64 MiB<br/>Files in the workspace: 4 GiB for market-radar<br/>Files in /tmp and in the home directory: 1 GiB each<br/>Time without new output of a command: 30 s<br/>Time of one command of a gate: 30 min for market-radar"]
+  s1["<b>The sandbox</b><br/>Memory of a sandbox with its files: 10 GiB<br/>Connections of a sandbox to one service: 100 at the same time<br/>Log of a container: 2 files of 1 MB"]
+  s0 --> s1
+  s2["<b>The server</b><br/>Runs at the same time: 2<br/>Networks on the server for sandboxes: 31"]
+  s1 --> s2
+  s1 -.- e0["CPU, memory, processes: 4, 4 GiB, 2048 for market-radar"]:::counts
+  s2 -.- e1["Memory of the server for sandboxes: 16 GB"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
-| A program | [Shared memory of a container: 64 MiB](#shm)<br/>[Files in the workspace: 4 GiB for market-radar](#sandbox-disk)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Time without new output of a command: 30 s](#terminal-quiet)<br/>[Time of one command of a gate: 30 min for market-radar, 5 min for the fixtures](#command-time) |
-| The sandbox | **[CPU, memory and processes of a sandbox: 4 CPUs, 4 GiB and 2048 for market-radar](#sandbox-resources)**<br/>[Memory of a sandbox with its files: 10 GiB for an agent on market-radar, 9 GiB for a gate](#sandbox-memory)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Log of a container: 2 files of 1 MB](#sandbox-log) |
+| A program | [Shared memory of a container: 64 MiB](#shm)<br/>[Files in the workspace: 4 GiB for market-radar](#sandbox-disk)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Time without new output of a command: 30 s](#terminal-quiet)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) |
+| The sandbox | **[CPU, memory, processes: 4, 4 GiB, 2048 for market-radar](#sandbox-resources)**<br/>[Memory of a sandbox with its files: 10 GiB](#sandbox-memory)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Log of a container: 2 files of 1 MB](#sandbox-log) |
 | The server | [Runs at the same time: 2](#runs-at-once)<br/>[Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Networks on the server for sandboxes: 31](#docker-networks) |
 
-- **Counts:** [CPU, memory and processes of a sandbox: 4 CPUs, 4 GiB and 2048 for market-radar](#sandbox-resources). For one sandbox. A test that starts too many processes ends the whole sandbox
+- **Counts:** [CPU, memory, processes: 4, 4 GiB, 2048 for market-radar](#sandbox-resources). For one sandbox. A test that starts too many processes ends the whole sandbox
 - Also: [Memory of the server for sandboxes: 16 GB](#server-memory). For two sandboxes of market-radar that use what they may
 
 <a id="path-change"></a>
@@ -102,14 +193,34 @@ Why did a sandbox end, or why is it full?
 
 How large can a change be, and why does it not move on?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>It leaves the sandbox</b><br/>Change that leaves the sandbox: 20 MiB"]
+  s1["<b>git checks it</b><br/>Data that git fetches: 2 GiB<br/>Output of one command of git, also a patch: 64 MiB<br/>Changed file that goes to a person: 10 MiB<br/>Path of a file: 1000 bytes, one part 200"]
+  s0 --> s1
+  s2["<b>The gates</b><br/>Files in a change: 2000<br/>Changed files for the agent: 4 MiB each, 32 MiB together<br/>Tries of the agent until the gates pass: 3"]
+  s1 --> s2
+  s3["<b>A person decides</b><br/>Explanation of the agent for the approval: 8000 characters<br/>Stored evidence of a change: 16 MiB<br/>Age of the login for an approval: 1 h<br/>Reason of a decision: 1900 characters"]
+  s2 --> s3
+  s4["<b>The promotion</b><br/>Attempts to update staging: 5<br/>Time for one repository in a round: 10 min<br/>Pull requests searched for its own: the newest 50<br/>Call of GitHub: 30 s, answer 16 MiB<br/>Calls of GitHub: 5000 per hour, 80 new contents per minute<br/>Token of the GitHub App: 1 h, renewed when 10 min are left"]
+  s3 --> s4
+  s5["<b>After the merge</b><br/>Pull requests that changed since the last look: 1000<br/>New commits on main in one look: 10,000<br/>Commits of a merge that are read: 250<br/>Text searched for reverts and items: 64 KiB, 20 targets<br/>Time in which a revert counts: 30 days"]
+  s4 --> s5
+  s3 -.- e0["Diff that a person can approve: 1 MiB, only text"]:::counts
+  s4 -.- e1["Changes of a repository that are promoted at once: 1"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
 | It leaves the sandbox | [Change that leaves the sandbox: 20 MiB](#patch) |
 | git checks it | [Data that git fetches: 2 GiB](#git-fetch)<br/>[Output of one command of git, also a patch: 64 MiB](#git-output)<br/>[Changed file that goes to a person: 10 MiB](#commit-file-size)<br/>[Path of a file: 1000 bytes, one part 200](#path-length) |
-| The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files that go back to the agent: 4 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
+| The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files for the agent: 4 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
 | A person decides | **[Diff that a person can approve: 1 MiB, only text](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Age of the login for an approval: 1 h](#approval-login)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
-| The promotion | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Attempts to update staging: 5](#staging-attempts)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests among which tada looks for its own: the newest 50](#own-pull)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
-| After the merge | [Pull requests that changed since the last look: 1000](#pulls-in-a-look)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[Text that is searched for reverts and names of items: 64 KiB and 20 targets](#signal-text)<br/>[Time in which a revert counts: 30 days](#revert-window) |
+| The promotion | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Attempts to update staging: 5](#staging-attempts)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests searched for its own: the newest 50](#own-pull)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
+| After the merge | [Pull requests that changed since the last look: 1000](#pulls-in-a-look)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Time in which a revert counts: 30 days](#revert-window) |
 
 - **Counts:** [Diff that a person can approve: 1 MiB, only text](#approval-diff). All limits before it are higher. So a change can pass each gate, and then nobody can approve it
 - Also: [Changes of a repository that are promoted at once: 1](#one-promotion). For the time. The first change in staging holds up the others
@@ -119,14 +230,35 @@ How large can a change be, and why does it not move on?
 
 How large can a plan be, from the specification to the release?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>A person starts it</b><br/>Parts of a specification: 150<br/>Description, comment or question of an item: 65,536 characters"]
+  s1["<b>The planner writes</b><br/>Calls of a model in one try: 150, planner 100, reviewer 60<br/>Answer of a model, with its thinking: 32,000 tokens<br/>Arguments of a call: 256 KiB<br/>Calls of tools: 500"]
+  s0 --> s1
+  s2["<b>tada stores it</b><br/>Description of an item in a plan: 20,000 characters<br/>Text of an item with its faults: 65,536 characters"]
+  s1 --> s2
+  s3["<b>A person reads it</b><br/>Size of an item in a plan: 400 changed lines, 10 criteria"]
+  s2 --> s3
+  s4["<b>A person releases it</b><br/>Items that are changed or released together: 100<br/>Requests that tada foresees for an item: 5"]
+  s3 --> s4
+  s5["<b>A run begins</b><br/>Released items that are looked at together: 100<br/>Backlog at the start of an agent: 262,144 characters"]
+  s4 --> s5
+  s2 -.- e0["Items of a plan in all its rounds: 100"]:::counts
+  s3 -.- e1["Items of a plan that a person can review well: 20"]:::also
+  s4 -.- e2["Types of work that tada can do: only bug_fix"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
-| A person starts it | [Parts of a specification: 150](#plan-parts)<br/>[Texts of an item: title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144](#item-texts) |
+| A person starts it | [Parts of a specification: 150](#plan-parts)<br/>[Description, comment or question of an item: 65,536 characters](#item-texts) |
 | The planner writes | [Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Answer of a model, with its thinking: 32,000 tokens](#model-answer)<br/>[Arguments of a call: 256 KiB](#tool-arguments)<br/>[Calls of tools: 500](#tool-calls) |
 | tada stores it | **[Items of a plan in all its rounds: 100](#plan-items)**<br/>[Description of an item in a plan: 20,000 characters](#plan-texts)<br/>[Text of an item with its faults: 65,536 characters](#plan-faults) |
-| A person reads it | [Items of a plan that a person can review well: 20](#plan-remark)<br/>[Size of an item in a plan: 400 changed lines as the agent expects, 10 criteria](#item-remark) |
+| A person reads it | [Items of a plan that a person can review well: 20](#plan-remark)<br/>[Size of an item in a plan: 400 changed lines, 10 criteria](#item-remark) |
 | A person releases it | [Items that are changed or released together: 100](#items-at-once)<br/>[Types of work that tada can do: only bug_fix](#release-types)<br/>[Requests that tada foresees for an item: 5](#foreseen) |
-| A run begins | [Released items that are looked at together: 100](#startable-items)<br/>[Backlog that an agent gets at its start: 10,000 characters of a text, 262,144 in all](#backlog-start) |
+| A run begins | [Released items that are looked at together: 100](#startable-items)<br/>[Backlog at the start of an agent: 262,144 characters](#backlog-start) |
 
 - **Counts:** [Items of a plan in all its rounds: 100](#plan-items). The number of items. A plan can grow over several calls, so the size of one call does not count
 - Also: [Items of a plan that a person can review well: 20](#plan-remark). Only a remark, and the first thing that a person sees
@@ -137,11 +269,28 @@ How large can a plan be, from the specification to the release?
 
 What can a step store or load?
 
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
+flowchart TB
+  s0["<b>A change as an artifact</b><br/>Artifact that a step hands over: 32 MiB<br/>Problems of an artifact that are named: 20"]
+  s1["<b>A report of a gate</b><br/>File with the results of the tests: 64 MiB, read within 60 s<br/>Stored report of a gate: 512 MiB<br/>Evidence of a gate on the page: 400,000 characters"]
+  s0 --> s1
+  s2["<b>A snapshot</b><br/>Time to build a snapshot: one command × (installations + 1)<br/>Archive with the dependencies: twice the workspace<br/>Request to Docker: 1 MiB, own questions 1 min<br/>Description of a snapshot in the registry: 4 MiB, within 30 s"]
+  s1 --> s2
+  s3["<b>A package</b><br/>Time without an answer of a package registry: 60 s<br/>Connections to the package mirror: 512, so about 250 downloads<br/>Cache of the package mirror: 20 GB, or 90 days without use"]
+  s2 --> s3
+  s0 -.- e0["Change that leaves the sandbox: 20 MiB"]:::counts
+  s1 -.- e1["Report of a gate that a page can read: 32 MiB"]:::also
+  s2 -.- e2["Files in the workspace: 4 GiB for market-radar"]:::also
+  classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
+  classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+```
+
 | Step | Limits, in order |
 | --- | --- |
-| A change as an artifact | **[Change that leaves the sandbox: 20 MiB](#patch)**<br/>[Artifact that a step hands over: 32 MiB](#artifact)<br/>[Problems of an artifact that are named: 20, with 300 characters each](#artifact-problems) |
-| A report of a gate | [File with the results of the tests: 64 MiB, read within 60 s](#test-results)<br/>[Stored report of a gate: 512 MiB](#gate-report)<br/>[Report of a gate that a page can read: 32 MiB](#evidence-report)<br/>[Evidence of a gate on the page: 8000 characters of a text, 200 entries of a list, 400,000 characters in all](#evidence-page) |
-| A snapshot | [Files in the workspace: 4 GiB for market-radar](#sandbox-disk)<br/>[Time to build a snapshot: time of a command × (installations + 1)](#snapshot-build)<br/>[Archive with the dependencies of a repository: twice the workspace](#snapshot-size)<br/>[Request to Docker: 1 MiB, own questions 1 min](#docker-proxy-body)<br/>[Description of a snapshot in the registry: 4 MiB, within 30 s](#registry-metadata) |
+| A change as an artifact | **[Change that leaves the sandbox: 20 MiB](#patch)**<br/>[Artifact that a step hands over: 32 MiB](#artifact)<br/>[Problems of an artifact that are named: 20](#artifact-problems) |
+| A report of a gate | [File with the results of the tests: 64 MiB, read within 60 s](#test-results)<br/>[Stored report of a gate: 512 MiB](#gate-report)<br/>[Report of a gate that a page can read: 32 MiB](#evidence-report)<br/>[Evidence of a gate on the page: 400,000 characters](#evidence-page) |
+| A snapshot | [Files in the workspace: 4 GiB for market-radar](#sandbox-disk)<br/>[Time to build a snapshot: one command × (installations + 1)](#snapshot-build)<br/>[Archive with the dependencies: twice the workspace](#snapshot-size)<br/>[Request to Docker: 1 MiB, own questions 1 min](#docker-proxy-body)<br/>[Description of a snapshot in the registry: 4 MiB, within 30 s](#registry-metadata) |
 | A package | [Time without an answer of a package registry: 60 s](#mirror-time)<br/>[Connections to the package mirror: 512, so about 250 downloads](#mirror-connections)<br/>[Cache of the package mirror: 20 GB, or 90 days without use](#mirror-cache) |
 
 - **Counts:** [Change that leaves the sandbox: 20 MiB](#patch). For a change. An artifact has room for it
@@ -155,17 +304,17 @@ What can a step store or load?
 | The agent missed something in the middle of an answer | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view) | Transcript of the run |
 | The agent forgot what it did earlier | [Events in the memory of the agent: 240](#condenser) | Transcript, for an event with a summary |
 | An answer or a call of a tool ends in the middle | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) | `stop_reason` in `model_calls` |
-| A call of a tool fails with a general error | [Time for a tool to answer: 10 s](#agentgateway-time)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body)<br/>[Requests of a run to its tools: 120 per minute](#agentgateway-rate)<br/>[Message between agentgateway and mcp-gateway: 8 MiB, within 8 s](#tool-hook) | Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway |
-| An agent says that it has no tools | [Time that OpenHands waits for a tool: 300 s, 30 s for the list of tools](#openhands-tool-time)<br/>[Description of a tool: 64 KiB](#tool-definition)<br/>[Tools of one server: 200](#tool-count) | `tada tools`, log of `mcp-gateway` |
+| A call of a tool fails with a general error | [Time for a tool to answer: 10 s](#agentgateway-time)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body)<br/>[Requests of a run to its tools: 120 per minute](#agentgateway-rate)<br/>[Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook) | Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway |
+| An agent says that it has no tools | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>[Description of a tool: 64 KiB](#tool-definition)<br/>[Tools of one server: 200](#tool-count) | `tada tools`, log of `mcp-gateway` |
 | Calls of a model fail, and tada shows no error | [Request to a model: 8 MiB](#model-request)<br/>[Time to send a request to a model: 1 min](#model-request-time) | Transcript of the run. The gateway writes nothing |
 | A run was more expensive than its answers | [Time that OpenHands waits for an answer: 11 min](#openhands-model-time)<br/>[Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts)<br/>[Time to finish calls when model-gateway restarts: 5 min](#model-stop-time)<br/>[Time without new output of a command: 30 s](#terminal-quiet) | `model_calls` of the run, for calls that failed or are pending |
 | A run does not start | [Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures) | `tada status` has the reason |
 | An item does not start | [Types of work that tada can do: only bug_fix](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
-| A run ended without a clear reason | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Lifetime of the sandbox of an agent: time of the try and 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4 with the same result, 3 with the same error](#stuck)<br/>[Attempts at a step of the workflow: 15 in about 20 min, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
-| A test fails only in the sandbox | [CPU, memory and processes of a sandbox: 4 CPUs, 4 GiB and 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar, 5 min for the fixtures](#command-time) | Result of the gate |
+| A run ended without a clear reason | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
+| A test fails only in the sandbox | [CPU, memory, processes: 4, 4 GiB, 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) | Result of the gate |
 | A change is good, and nobody can approve it | [Diff that a person can approve: 1 MiB, only text](#approval-diff)<br/>[Age of the login for an approval: 1 h](#approval-login) | The page of the change |
 | An approved change does not move on | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Attempts to update staging: 5](#staging-attempts) | The open pull request of the repository, and the log of `integrations` |
-| A revert or a merge was not noticed | [Text that is searched for reverts and names of items: 64 KiB and 20 targets](#signal-text)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Pull requests among which tada looks for its own: the newest 50](#own-pull) | Nothing shows it. Compare with GitHub |
+| A revert or a merge was not noticed | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Pull requests searched for its own: the newest 50](#own-pull) | Nothing shows it. Compare with GitHub |
 | An item shows old faults of its plan | [Text of an item with its faults: 65,536 characters](#plan-faults) | The page of the plan has the right ones |
 | A page or command hangs | [Connections of one service to Postgres: the number of CPUs, at least 4](#postgres-pool)<br/>[Time of a query, a lock or an open transaction: no limit](#postgres-time) | Postgres: `pg_stat_activity` |
 | A history, log or transcript is no longer there | [History of a workflow that has ended: 72 h](#temporal-retention)<br/>[Logs and metrics of the pilot: logs 30 days, metrics 60 days or 5 GB, journal 2 GB](#logs-pilot)<br/>[Transcripts: 30 days](#transcript-retention)<br/>[Log of a container: 2 files of 1 MB](#sandbox-log) | Audit log for transcripts |
@@ -178,7 +327,7 @@ In the order of the alphabet. … stands for what differs.
 | --- | --- |
 | `` <response clipped> `` | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) |
 | `` [tada: the rest is in the history of the item] `` | [Text before and after a change, on the page of a plan: 10,000 characters](#plan-page-text) |
-| `` [tada: the rest is not here, because it is too long] `` | [Result and notes of an item that an agent reads: 20,000 characters each](#tool-read-text) |
+| `` [tada: the rest is not here, because it is too long] `` | [Result and notes of an item: 20,000 characters each](#tool-read-text) |
 | `` [… characters left out] `` | [Text of an event in the transcript: 3000 characters](#event-text) |
 | `` a branch moved at every attempt `` | [Attempts to update staging: 5](#staging-attempts) |
 | `` a message needs a text of at most 64 KB `` | [Message of a person to an agent: 64 KiB](#steer-text) |
@@ -186,8 +335,8 @@ In the order of the alphabet. … stands for what differs.
 | `` a run may propose at most … items `` | [Items that an agent may propose: 5](#proposals) |
 | `` a run token lasts at most …, not … `` | [Lifetime of a run token: 2 h](#run-token) |
 | `` a specification has 1 to … parts `` | [Parts of a specification: 150](#plan-parts) |
-| `` a value is too long or not allowed `` | [Lists of an item: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each](#item-lists) |
-| `` about … changed lines are expected, and at most … can be reviewed well `` | [Size of an item in a plan: 400 changed lines as the agent expects, 10 criteria](#item-remark) |
+| `` a value is too long or not allowed `` | [Lists of an item: 50 labels, 1000 references](#item-lists) |
+| `` about … changed lines are expected, and at most … can be reviewed well `` | [Size of an item in a plan: 400 changed lines, 10 criteria](#item-remark) |
 | `` all predefined address pools have been fully subnetted `` | [Networks on the server for sandboxes: 31](#docker-networks) |
 | `` an approval needs a login that is less than 1 hour old: log in again `` | [Age of the login for an approval: 1 h](#approval-login) |
 | `` an assistant needs a name of at most 60 characters `` | [Name of an assistant: 60 characters](#assistant-name) |
@@ -199,7 +348,7 @@ In the order of the alphabet. … stands for what differs.
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
 | `` … is too large `` | [File with the result of an agent, such as a review: 4 MiB](#output-file) |
 | `` is too large `` | [Description of a snapshot in the registry: 4 MiB, within 30 s](#registry-metadata) |
-| `` it did not end within the time for a whole run `` | [Time after which a run is ended from outside: 15 min after its end time](#run-late) |
+| `` it did not end within the time for a whole run `` | [End from outside: 15 min after the end time](#run-late) |
 | `` it has more than … files `` | [Files of a version: 500, together 4 MiB](#definition-files) |
 | `` it has more than … tools `` | [Tools of one server: 200](#tool-count) |
 | `` it is larger than … MB `` | [Artifact that a step hands over: 32 MiB](#artifact) |
@@ -219,13 +368,13 @@ In the order of the alphabet. … stands for what differs.
 | `` the answer is too long `` | [Answer of agent-runner: 64 MiB, within 10 min](#runner-output) |
 | `` the arguments have … bytes, and … are allowed `` | [Arguments of a call: 256 KiB](#tool-arguments) |
 | `` the change has … MB `` | [Change that leaves the sandbox: 20 MiB](#patch) |
-| `` The changed files are too large `` | [Changed files that go back to the agent: 4 MiB each, 32 MiB together](#gate-file-size) |
+| `` The changed files are too large `` | [Changed files for the agent: 4 MiB each, 32 MiB together](#gate-file-size) |
 | `` The command has no new output after 30 seconds `` | [Time without new output of a command: 30 s](#terminal-quiet) |
 | `` The commit changes … files, and at most … are allowed. `` | [Files in a change: 2000](#gate-files) |
 | `` the cost limit of one try `` | [Cost of one try of an agent: €2, reviewer €0.80](#step-cost) |
 | `` the cost limit of the run `` | [Cost of a run: €2](#run-cost) |
 | `` the definition of … has … bytes, and … are allowed `` | [Description of a tool: 64 KiB](#tool-definition) |
-| `` the dependencies are larger than the workspace `` | [Archive with the dependencies of a repository: twice the workspace](#snapshot-size) |
+| `` the dependencies are larger than the workspace `` | [Archive with the dependencies: twice the workspace](#snapshot-size) |
 | `` the evidence is too large to show `` | [Report of a gate that a page can read: 32 MiB](#evidence-report) |
 | `` the file is larger than … KB `` | [File of a definition: 256 KiB](#definition-size) |
 | `` the instructions for agents are larger than 1 MB `` | [Files with instructions in a repository: 1 MiB together](#instructions) |
@@ -237,28 +386,29 @@ In the order of the alphabet. … stands for what differs.
 | `` the reason is too long `` | [Reason to stop, pause or resume: 1800 characters](#reason-length) |
 | `` the reason is too long: at most 1900 characters `` | [Reason of a decision: 1900 characters](#decision-reason) |
 | `` the request is too large or incomplete `` | [Request to a model: 8 MiB](#model-request) |
+| `` the request is too large or incomplete `` | [Time to send a request to a model: 1 min](#model-request-time) |
 | `` the result has … bytes, and … are allowed; ask for less `` | [Answer of a tool that tada passes on: 256 KiB](#tool-result) |
 | `` the results of the tests are missing or too large `` | [File with the results of the tests: 64 MiB, read within 60 s](#test-results) |
 | `` the run has made … calls of tools, which is its limit `` | [Calls of tools: 500](#tool-calls) |
 | `` the run … cost …, and … is unusual `` | [Cost of a run that pauses its repository: €1](#unusual-cost) |
 | `` the sandbox did not start in … `` | [Time until a pod starts, in a cluster: 5 min](#pod-start) |
-| `` the sandbox is gone `` | [Lifetime of the sandbox of an agent: time of the try and 30 min](#sandbox-lifetime) |
+| `` the sandbox is gone `` | [Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime) |
 | `` the service … does not answer `` | [Time until a service answers, such as Postgres: 60 s](#service-start) |
 | `` the settings are too long to be recorded, or have a zero character `` | [Settings of a call: 8 KiB](#model-settings) |
-| `` the step has made … calls, and the limit is … `` | [Calls of a model that the gateway lets through: a quarter more, so 187, 125 and 75](#model-calls-gateway) |
+| `` the step has made … calls, and the limit is … `` | [Calls of a model that the gateway lets through: 187](#model-calls-gateway) |
 | `` the time limit of the whole run `` | [Time of a whole run: 4 h](#run-time) |
 | `` the time limit of … for one try `` | [Time of one try: 45 min, reviewer 40 min](#try-time) |
 | `` the token of this assistant has ended `` | [Token of an assistant: 30 days, or 7 days without use](#assistant-token) |
 | `` the work item is too long: at most 500 characters for the title and 65536 for the text `` | [Work item from a source, such as an issue: 500 characters for the title, 65,536 for the text, 2000 bytes for the address](#work-item-size) |
 | `` the … is too long: at most … characters `` | [Closing note of an agent: 4000 characters for each of 3 parts](#closing-note) |
-| `` the … is too long: at most … characters `` | [Texts of an item: title 500 characters; description, comments and questions 65,536; plan, notes and summary 262,144](#item-texts) |
+| `` the … is too long: at most … characters `` | [Description, comment or question of an item: 65,536 characters](#item-texts) |
 | `` the … stack is still in use after 30 minutes `` | [Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
 | `` the … was cut: it had more than … characters `` | [Description of an item in a plan: 20,000 characters](#plan-texts) |
 | `` These paths are too long `` | [Path of a file: 1000 bytes, one part 200](#path-length) |
 | `` this is not a message of MCP `` | [Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
 | `` too many clients already `` | [Connections to Postgres: 200](#postgres-connections) |
 | `` violates check constraint `` | [Texts of tada in the database, such as an end reason: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data](#database-texts) |
-| `` was ended, because it took too long or too much memory `` | [Time of one command of a gate: 30 min for market-radar, 5 min for the fixtures](#command-time) |
+| `` was ended, because it took too long or too much memory `` | [Time of one command of a gate: 30 min for market-radar](#command-time) |
 | `` Workflow history size exceeds limit. `` | [History of a workflow: 51,200 events or 50 MiB](#temporal-history) |
 | `` your session has ended: log in again `` | [Session of a person: 12 h, or 1 h without use](#session) |
 
@@ -284,11 +434,11 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Log of a container: 2 files of 1 MB](#sandbox-log) | Deletes. The oldest lines go. |
 | [Containers with tada's own commands: 1 CPU, 128 MB and 256 processes](#small-containers) | Stops. The sandbox loses its way to the gateways. |
 | [Changes of a repository that are promoted at once: 1](#one-promotion) | Waits. Later changes wait while a pull request is open, without a limit on time. |
-| [Pull requests among which tada looks for its own: the newest 50](#own-pull) | Cuts. An older one counts as missing. |
-| [Text that is searched for reverts and names of items: 64 KiB and 20 targets](#signal-text) | Cuts. The rest is ignored. |
+| [Pull requests searched for its own: the newest 50](#own-pull) | Cuts. An older one counts as missing. |
+| [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text) | Cuts. The rest is ignored. |
 | [Commits of a merge that are read: 250](#merge-commits) | Cuts. The rest is ignored. |
 | [New commits on main in one look: 10,000](#main-commits) | Cuts. The oldest are left out, and main counts as read. |
-| [Problems of an artifact that are named: 20, with 300 characters each](#artifact-problems) | Cuts. Nothing says that there are more. |
+| [Problems of an artifact that are named: 20](#artifact-problems) | Cuts. Nothing says that there are more. |
 | [Transcripts and runs that are deleted: 100 of each per hour](#deletion-rate) | Waits. With more, data stays longer than ADR-0027 says. |
 | [Name of a person: 100 characters](#person-name) | Cuts. The end is missing. |
 | [Time to send the head of a request: 10 s](#header-time) | Stops. The connection is closed. The other parts of a request have no limit on time. |
@@ -316,17 +466,17 @@ Nothing here is decided: each change is a decision of its own.
 | contradictory | The gateway may need 30 minutes for a call, and OpenHands gives up after 11. Then a second call can cost money next to the first | [Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts)<br/>[Time of one attempt at a provider: 10 min](#model-attempt-time)<br/>[Time that OpenHands waits for an answer: 11 min](#openhands-model-time) |
 | contradictory | A restart waits 5 minutes for calls that may take 10 | [Time to finish calls when model-gateway restarts: 5 min](#model-stop-time)<br/>[Time of one attempt at a provider: 10 min](#model-attempt-time) |
 | contradictory | A change may have 2000 files of 10 MiB, and nobody can approve more than 1 MiB. The run is paid for by then | [Files in a change: 2000](#gate-files)<br/>[Changed file that goes to a person: 10 MiB](#commit-file-size)<br/>[Diff that a person can approve: 1 MiB, only text](#approval-diff) |
-| contradictory | Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Memory of a sandbox with its files: 10 GiB for an agent on market-radar, 9 GiB for a gate](#sandbox-memory)<br/>[Runs at the same time: 2](#runs-at-once) |
-| contradictory | A gate may work for up to 270 minutes, and counts as lost after 90 | [Time without a sign of life of a run: 90 min](#lost-time)<br/>[Lifetime of the sandbox of a gate: time of a command × (commands + 2)](#gate-lifetime) |
+| contradictory | Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Memory of a sandbox with its files: 10 GiB](#sandbox-memory)<br/>[Runs at the same time: 2](#runs-at-once) |
+| contradictory | A gate may work for up to 270 minutes, and counts as lost after 90 | [Time without a sign of life of a run: 90 min](#lost-time)<br/>[Lifetime of the sandbox of a gate: up to 270 min](#gate-lifetime) |
 | contradictory | A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded | [Cost of a run: €2](#run-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost) |
 | contradictory | A change above 20 MiB is lost, although ADR-0026 says that the work stays | [Change that leaves the sandbox: 20 MiB](#patch) |
 | no effect | €2 stands in the database, in the pipeline and in the agent. Raising one changes nothing | [Cost of a run: €2](#run-cost)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost) |
 | no effect | The setting accepts 8 MiB and `backlog-tools` 9 MiB, but agentgateway stops at 2 MiB | [Arguments of a call: 256 KiB](#tool-arguments)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body)<br/>[Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
 | no effect | The highest values of the schemas are far above the row `run_controls`, which counts | [Budgets that a definition can ask for: €100, 1000 calls, 360 min for an agent, 1440 min for a pipeline, 10 rounds](#definition-ranges) |
 | no effect | tada switches on the nightly git gc, but not more time than 60 seconds for it | [Time of git gc for a repository: 60 s](#forgejo-gc) |
-| unclear | One text stands for several causes, such as too large and too slow | [File with the results of the tests: 64 MiB, read within 60 s](#test-results)<br/>[Time of one command of a gate: 30 min for market-radar, 5 min for the fixtures](#command-time)<br/>[Work item from a source, such as an issue: 500 characters for the title, 65,536 for the text, 2000 bytes for the address](#work-item-size)<br/>[Lifetime of the sandbox of an agent: time of the try and 30 min](#sandbox-lifetime) |
+| unclear | One text stands for several causes, such as too large and too slow | [File with the results of the tests: 64 MiB, read within 60 s](#test-results)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time)<br/>[Work item from a source, such as an issue: 500 characters for the title, 65,536 for the text, 2000 bytes for the address](#work-item-size)<br/>[Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime) |
 | unclear | An answer that was cut looks like an error of JSON or of the storage | [Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Answer of the server of the agent: 40 MiB, within 2 min](#agent-server-answer)<br/>[Answer of a provider, as sent: 32 MiB](#model-provider-answer)<br/>[Stored evidence of a change: 16 MiB](#evidence-object) |
-| unclear | The database refuses, and the text does not say how many are allowed | [Lists of an item: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each](#item-lists) |
+| unclear | The database refuses, and the text does not say how many are allowed | [Lists of an item: 50 labels, 1000 references](#item-lists) |
 | unclear | Limits that are missing: nothing stops a query that is stuck, or a service that takes the memory of the others | [Connections of one service to Postgres: the number of CPUs, at least 4](#postgres-pool)<br/>[Time of a query, a lock or an open transaction: no limit](#postgres-time)<br/>[Memory of a service on the pilot: no limit, on a server with 8 GB](#service-memory) |
 
 ## All limits
@@ -336,7 +486,7 @@ Nothing here is decided: each change is a decision of its own.
 | Limit | Value, for each | Applied by, set | When it is reached | Where to look | Protects, and why this value | Paths |
 | --- | --- | --- | --- | --- | --- | --- |
 | <a id="model-request"></a>Request to a model | **8 MiB**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | refuses: `` the request is too large or incomplete ``<br/>Status 413 goes to the agent only. There is no line in the log and no row in `model_calls`. | **tada shows nothing** | stability. A conversation of a million tokens has about 2.5 MB | [Answer of a model](#path-model-answer) |
-| <a id="model-request-time"></a>Time to send a request to a model | **1 min**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | refuses<br/>The agent gets the same text as for a request that is too large. | **tada shows nothing** | stability. No reason is written down | [Answer of a model](#path-model-answer) |
+| <a id="model-request-time"></a>Time to send a request to a model | **1 min**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | refuses: `` the request is too large or incomplete ``<br/>The agent gets the same text as for a request that is too large. | **tada shows nothing** | stability. No reason is written down | [Answer of a model](#path-model-answer) |
 | <a id="model-answer"></a>Answer of a model, with its thinking | **32,000 tokens**, call | `model-gateway`, constant: [anthropic.go](../../internal/modelgateway/anthropic.go), [hetzner.go](../../internal/modelgateway/hetzner.go), [mistral.go](../../internal/modelgateway/mistral.go), [openhands.go](../../internal/executor/openhands/openhands.go) | cuts<br/>The call counts as succeeded. With Mistral, a call of a tool that was cut off is dropped without a word. | **tada shows nothing**. Only when it was the last answer: "the last answer of the model was cut off". Otherwise `stop_reason` in `model_calls` | money, time. Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner | [Arguments of a call of a tool](#path-tool-arguments)<br/>[Answer of a model](#path-model-answer)<br/>[A plan with many items](#path-plan) |
 | <a id="model-attempt-time"></a>Time of one attempt at a provider | **10 min**, attempt | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | stops: `` the provider did not answer `` | Log of `model-gateway`, and `error` in `model_calls` | stability. The longest answer takes 5 to 7 minutes | [Answer of a model](#path-model-answer) |
 | <a id="model-attempts"></a>Attempts at a provider | **3, with 2 and 8 s between them**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | stops: `` failed after … retries; model_calls has the error ``<br/>For no answer and for the statuses 408, 429 and 5xx. A provider that asks for more than a minute is not waited for that long. | Log of `model-gateway` | stability. No reason is written down | [Answer of a model](#path-model-answer) |
@@ -601,10 +751,10 @@ Their limits were read at this version. For a hosted service, the day counts.
 | Development machine | 2026-12-23 | [Test suites on throwaway containers: 2, others wait up to 60 min](#suites-at-once)<br/>[Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
 | Mistral | 2026-12-23 | [Answer that Mistral 5 Flash allows: 256,000 tokens](#mistral-output) |
 | nginx in the package mirror | 1.31.7 | [Connections to the package mirror: 512, so about 250 downloads](#mirror-connections)<br/>[Time without an answer of a package registry: 60 s](#mirror-time)<br/>[Cache of the package mirror: 20 GB, or 90 days without use](#mirror-cache) |
-| OpenHands | 1.73.1 | [Time that OpenHands waits for an answer: 11 min](#openhands-model-time)<br/>[Attempts of OpenHands: 5, with 8 to 64 s between them](#openhands-model-retries)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Lines of a command that are kept at all: 10,000, with 256 characters each](#terminal-lines)<br/>[Time without new output of a command: 30 s](#terminal-quiet)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view)<br/>[File that the agent can edit: 10 MB](#file-edit)<br/>[Events in the memory of the agent: 240](#condenser)<br/>[Times that the agent repeats itself: 4 with the same result, 3 with the same error](#stuck)<br/>[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Time that OpenHands waits for a tool: 300 s, 30 s for the list of tools](#openhands-tool-time) |
+| OpenHands | 1.73.1 | [Time that OpenHands waits for an answer: 11 min](#openhands-model-time)<br/>[Attempts of OpenHands: 5, with 8 to 64 s between them](#openhands-model-retries)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Lines of a command that are kept at all: 10,000, with 256 characters each](#terminal-lines)<br/>[Time without new output of a command: 30 s](#terminal-quiet)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view)<br/>[File that the agent can edit: 10 MB](#file-edit)<br/>[Events in the memory of the agent: 240](#condenser)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Time that OpenHands waits for a tool: 300 s](#openhands-tool-time) |
 | pgx, the client of Postgres | v5.13.0 | [Connections of one service to Postgres: the number of CPUs, at least 4](#postgres-pool) |
 | Pilot servers | 2026-12-23 | [Memory of the server for sandboxes: 16 GB](#server-memory)<br/>[Copy of the audit log on the pilot: 365 days, and nobody can delete it earlier](#audit-retention)<br/>[Free disk and memory: 20 % and 8 %](#disk-alert)<br/>[Memory of a service on the pilot: no limit, on a server with 8 GB](#service-memory)<br/>[Logs and metrics of the pilot: logs 30 days, metrics 60 days or 5 GB, journal 2 GB](#logs-pilot)<br/>[Backups of the pilot: 14 days, 8 weeks and 6 months](#backups) |
-| Postgres | pg18 | [Connections to Postgres: 200](#postgres-connections)<br/>[Time of a query, a lock or an open transaction: no limit](#postgres-time)<br/>[Lists of an item: 50 labels in 8 KiB; 1000 references, documents, decisions and files in 256 KiB each](#item-lists)<br/>[Texts of tada in the database, such as an end reason: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data](#database-texts) |
+| Postgres | pg18 | [Connections to Postgres: 200](#postgres-connections)<br/>[Time of a query, a lock or an open transaction: no limit](#postgres-time)<br/>[Lists of an item: 50 labels, 1000 references](#item-lists)<br/>[Texts of tada in the database, such as an end reason: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data](#database-texts) |
 | Temporal | 1.32.3 | [Input or result of an activity: 2 MiB, warning at 512 KiB](#temporal-payload)<br/>[History of a workflow: 51,200 events or 50 MiB](#temporal-history)<br/>[Error of an attempt in Temporal: 4 KiB](#temporal-error)<br/>[History of a workflow that has ended: 72 h](#temporal-retention) |
 | Temporal SDK for Go | v1.53.0 | [Time for activities when the worker stops: 0 s](#worker-stop) |
 
