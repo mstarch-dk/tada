@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -188,12 +189,21 @@ func TestAssistantIsRefused(t *testing.T) {
 	require.True(t, failed)
 	require.Contains(t, text, "role operator")
 
+	// The person sees when it ends.
+	listed, err := c.as("admin", "assistant", "list")
+	require.NoError(t, err)
+	require.Contains(t, listed, "ends at "+time.Now().Add(30*24*time.Hour).Format("2006-01-02"))
+	require.Contains(t, listed, "if not used before, at "+time.Now().Add(7*24*time.Hour).Format("2006-01-02"))
+
 	// The person ends it, and it is over.
 	_, err = c.as("admin", "assistant", "end", "claude")
 	require.NoError(t, err)
 	_, text, failed = c.tool("claude", "read_item", m{"number": number})
 	require.True(t, failed)
 	require.Contains(t, text, "has ended")
+	require.Contains(t, text, "tada login --assistant")
+	_, err = c.as("claude", "whoami")
+	require.ErrorContains(t, err, "tada login --assistant")
 	out, err := c.as("admin", "assistant", "list")
 	require.NoError(t, err)
 	require.Contains(t, out, "no assistant")

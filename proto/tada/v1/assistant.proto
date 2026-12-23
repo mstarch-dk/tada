@@ -27,9 +27,10 @@ message AssistantToken {
   string name = 2;
   google.protobuf.Timestamp created_at = 3;
   google.protobuf.Timestamp last_used_at = 4;
-  // At the latest: 12 hours after the login with which it was made. It ends
-  // before that after 1 hour without use.
+  // At the latest, however much it is used.
   google.protobuf.Timestamp ends_at = 5;
+  // Before that, if it is not used until then. Never after ends_at.
+  google.protobuf.Timestamp ends_unused_at = 6;
 }
 
 message CreateAssistantTokenRequest {

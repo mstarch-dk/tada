@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -82,7 +83,7 @@ func TestAssistantToken(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestAssistantTokenEnds: like a session, and with the login that made it.
+// TestAssistantTokenEnds: later than a session, and not with the login that made it.
 func TestAssistantTokenEnds(t *testing.T) {
 	w := newWorld(t)
 	alive := func(token string) bool { _, err := w.whoami(token); return err == nil }
@@ -90,10 +91,10 @@ func TestAssistantTokenEnds(t *testing.T) {
 		change string
 		alive  bool
 	}{
-		"11:59 after the login, in use":    {"logged_in_at = now() - interval '11:59', last_used_at = now()", true},
-		"12 hours after the login, in use": {"logged_in_at = now() - interval '12:00', last_used_at = now()", false},
-		"59 minutes without use":           {"last_used_at = now() - interval '59 minutes'", true},
-		"1 hour without use":               {"last_used_at = now() - interval '1 hour'", false},
+		"almost 30 days old, in use": {"created_at = now() - interval '719:59', last_used_at = now()", true},
+		"30 days old, in use":        {"created_at = now() - interval '720:00', last_used_at = now()", false},
+		"almost 7 days without use":  {"last_used_at = now() - interval '167:59'", true},
+		"7 days without use":         {"last_used_at = now() - interval '168:00'", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w.exec("DELETE FROM assistant_tokens")
@@ -111,12 +112,24 @@ func TestAssistantTokenEnds(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a token does not make a login last longer", func(t *testing.T) {
+	t.Run("the session that made it ends before it, and makes no other", func(t *testing.T) {
 		session := w.login(Viewer)
-		w.exec("UPDATE sessions SET logged_in_at = now() - interval '11 hours'")
 		token := w.assistant(session, "late").Token
-		w.exec("UPDATE assistant_tokens SET logged_in_at = logged_in_at - interval '1 hour'")
-		require.False(t, alive(token))
+		w.exec("UPDATE sessions SET logged_in_at = now() - interval '12 hours'")
+		require.Equal(t, []bool{false, true}, []bool{alive(session), alive(token)})
+		_, err := w.assistants().CreateAssistantToken(t.Context(), as(session, &tadav1.CreateAssistantTokenRequest{Name: "later"}))
+		requireCode(t, connect.CodeUnauthenticated, err)
+	})
+	t.Run("its person sees when it ends", func(t *testing.T) {
+		session := w.login(Viewer)
+		w.exec("DELETE FROM assistant_tokens")
+		made := w.assistant(session, "claude").Assistant
+		require.Equal(t, 30*24*time.Hour, made.EndsAt.AsTime().Sub(made.CreatedAt.AsTime()))
+		require.Equal(t, 7*24*time.Hour, made.EndsUnusedAt.AsTime().Sub(made.LastUsedAt.AsTime()))
+		w.exec("UPDATE assistant_tokens SET created_at = now() - interval '25 days'")
+		list, err := w.assistants().ListAssistantTokens(t.Context(), as(session, &tadav1.ListAssistantTokensRequest{}))
+		require.NoError(t, err)
+		require.Equal(t, list.Msg.Assistants[0].EndsAt.AsTime(), list.Msg.Assistants[0].EndsUnusedAt.AsTime(), "use does not make it last longer")
 	})
 	t.Run("the roles of the person count at each request", func(t *testing.T) {
 		token := w.assistant(w.login(Operator), "claude").Token

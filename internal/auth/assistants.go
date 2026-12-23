@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"tada/internal/gen/db"
@@ -22,6 +23,18 @@ import (
 // AssistantPrefix is how the token of an assistant begins. So the command line,
 // a person and a scan for secrets can tell it from the session of a person.
 const AssistantPrefix = "tada_assistant_"
+
+// How long the token of an assistant lives. A session of its person is shorter,
+// but a person renews this token by hand. The owner chose both (ADR-0038).
+// Nothing else in the code has them, but docs/assistants.md and threat T32 do.
+const (
+	assistantLife   = 30 * 24 * time.Hour // after it was made
+	assistantUnused = 7 * 24 * time.Hour  // after the last use
+)
+
+func interval(d time.Duration) pgtype.Interval {
+	return pgtype.Interval{Microseconds: d.Microseconds(), Valid: true}
+}
 
 // assistantMay has everything that the assistant of a person may do, if the
 // person may (ADR-0038). Every other action is refused, also one that is added
@@ -38,9 +51,11 @@ func notForAssistants(action Action) error {
 
 // assistant returns whose assistant has a token.
 func (s *Sessions) assistant(ctx context.Context, token string) (Caller, error) {
-	row, err := db.New(s.Pool).UseAssistantToken(ctx, db.UseAssistantTokenParams{TokenSha256: hash(token), Issuer: s.Issuer})
+	row, err := db.New(s.Pool).UseAssistantToken(ctx, db.UseAssistantTokenParams{
+		TokenSha256: hash(token), Issuer: s.Issuer, Life: interval(assistantLife), Unused: interval(assistantUnused),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("the token of this assistant has ended: its person has to make a new one"))
+		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("the token of this assistant has ended. Its person makes a new one on the page Assistants of tada, and stores it where the assistant works with: tada login --assistant"))
 	}
 	if err != nil {
 		return Caller{}, internal("look up the token of the assistant", err)
@@ -56,8 +71,7 @@ func (s *Sessions) assistant(ctx context.Context, token string) (Caller, error) 
 // AssistantAPI implements tada.v1.AssistantService.
 type AssistantAPI struct{ Sessions *Sessions }
 
-// CreateAssistantToken makes a token that ends with the login of the caller, at
-// the latest.
+// CreateAssistantToken makes a token for an assistant of the caller.
 func (a AssistantAPI) CreateAssistantToken(ctx context.Context, req *connect.Request[tadav1.CreateAssistantTokenRequest]) (*connect.Response[tadav1.CreateAssistantTokenResponse], error) {
 	name := strings.TrimSpace(req.Msg.Name)
 	if name == "" || name != printable(name) || utf8.RuneCountInString(name) > 60 {
@@ -69,7 +83,7 @@ func (a AssistantAPI) CreateAssistantToken(ctx context.Context, req *connect.Req
 	var row db.AssistantToken
 	err := pgx.BeginFunc(ctx, a.Sessions.Pool, func(tx pgx.Tx) (err error) {
 		q := db.New(tx)
-		if err := q.DeleteEndedAssistantTokens(ctx); err != nil { // so that its name is free again
+		if err := q.DeleteEndedAssistantTokens(ctx, db.DeleteEndedAssistantTokensParams{Life: interval(assistantLife), Unused: interval(assistantUnused)}); err != nil { // so that its name is free again
 			return err
 		}
 		if row, err = q.CreateAssistantToken(ctx, db.CreateAssistantTokenParams{TokenSha256: hash(token), Name: name, SessionSha256: hash(session)}); err != nil {
@@ -92,7 +106,9 @@ func (a AssistantAPI) CreateAssistantToken(ctx context.Context, req *connect.Req
 // ListAssistantTokens returns the assistants of the caller.
 func (a AssistantAPI) ListAssistantTokens(ctx context.Context, _ *connect.Request[tadav1.ListAssistantTokensRequest]) (*connect.Response[tadav1.ListAssistantTokensResponse], error) {
 	caller, _ := CallerFrom(ctx)
-	rows, err := db.New(a.Sessions.Pool).ListAssistantTokens(ctx, pgUUID(caller.ID))
+	rows, err := db.New(a.Sessions.Pool).ListAssistantTokens(ctx, db.ListAssistantTokensParams{
+		PersonID: pgUUID(caller.ID), Life: interval(assistantLife), Unused: interval(assistantUnused),
+	})
 	if err != nil {
 		return nil, internal("list the assistants", err)
 	}
@@ -128,8 +144,12 @@ func (a AssistantAPI) EndAssistantToken(ctx context.Context, req *connect.Reques
 }
 
 func tokenMessage(row db.AssistantToken) *tadav1.AssistantToken {
+	ends, unused := row.CreatedAt.Time.Add(assistantLife), row.LastUsedAt.Time.Add(assistantUnused)
+	if unused.After(ends) {
+		unused = ends
+	}
 	return &tadav1.AssistantToken{
 		Id: uuid.UUID(row.ID.Bytes).String(), Name: row.Name, CreatedAt: timestamppb.New(row.CreatedAt.Time), LastUsedAt: timestamppb.New(row.LastUsedAt.Time),
-		EndsAt: timestamppb.New(row.LoggedInAt.Time.Add(12 * time.Hour)), // as in db/queries/auth.sql
+		EndsAt: timestamppb.New(ends), EndsUnusedAt: timestamppb.New(unused),
 	}
 }

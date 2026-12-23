@@ -62,7 +62,9 @@ flowchart LR
 
 Dex and login belong to phase 1, with the first real run. The UI follows in phase 2.
 
-*Note 2026-12-22: [ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) adds a third kind of token, for the assistant of a person, such as Claude Code. It has no more rights than the person, and can never release work to tada, start a run or approve. It is not built yet.*
+*Note 2026-12-22: [ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md) adds a third kind of token, for the assistant of a person, such as Claude Code. It has no more rights than the person, and can never release work to tada, start a run or approve.*
+
+*Note 2026-12-23, TASK-29.4 [MCP for assistants]: that token is built. The owner decided that it lives longer than a session, 30 days or 7 days without use, because a person renews it by hand. The limits of 12 hours and 1 hour stay for the sessions of people.*
 
 *Note 2026-12-20, TASK-9: built in `internal/auth` and `cmd/tada`, for the command line. The session cookie and PKCE come with the UI. What differs from the text above, or makes it more exact:*
 

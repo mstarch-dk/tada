@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:39Z'
-updated_date: '2026-12-23T10:51:07Z'
+updated_date: '2026-12-23T11:10:17Z'
 field_updated_at:
   status: '2026-12-23T10:50:07.615Z'
   assignee: '2026-12-23T10:25:52.557Z'
-  content: '2026-12-23T10:51:07.737Z'
+  content: '2026-12-23T11:10:17.245Z'
 labels:
   - backlog
   - mcp
@@ -73,10 +73,12 @@ A developer works on the product with an assistant such as Claude Code. It needs
 2026-12-22, ADR-0040: the thread of an item (plan, questions, answers) for the assistant comes with 30.4 [Modes].
 
 Token, refusal rule, tada mcp, page Assistants and docs/assistants.md are built. Decided on the way: the token counts from the login that made it (12 hours at most), a logout or new login does not end it, transcripts are refused, and the MCP server is a command and not an address of api, so that a new token each day needs no new settings.
+
+2026-12-23, the owner changed 'ends like a session' in criterion 1: a token ends 30 days after it was made, after 7 days without use, or when its person ends it ('agree with 30/7 days'). The reason is that a person renews it by hand. The two numbers are in one place, internal/auth/assistants.go. This replaces the 12 hours and 1 hour in the plan and the note above. Migration 00029 was already applied to the shared local stack, so 00030 removes logged_in_at instead of a change in place; nothing was reset.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-An assistant has a token of its own (table assistant_tokens, page Assistants, tada assistant). It may see and change the backlog as far as its person may; every other action is refused by default, so a later release call is closed to it too. tada mcp offers ten tools as a client of BacklogService, without rules of its own. The history names the assistant and its person. docs/assistants.md says how to keep the session of the person away; T30 and T32 are extended. Shown by TestAssistantMay, TestAssistantToken, TestAssistantTokenEnds, TestAssistantCannotApprove, TestAssistantWorks, TestAssistantIsRefused and TestTableOfRights; make check passed on d214e0b. Not checked: the page in a real browser, a real assistant such as Claude Code with the tools, and the built command against the running local stack (that stack ran the code of another branch, without the call that makes a token).
+An assistant has a token of its own (table assistant_tokens, page Assistants, tada assistant). It may see and change the backlog as far as its person may; every other action is refused by default, so a later release call is closed to it too. tada mcp offers ten tools as a client of BacklogService, without rules of its own. The history names the assistant and its person. docs/assistants.md says how to keep the session of the person away; T30 and T32 are extended. Shown by TestAssistantMay, TestAssistantToken, TestAssistantTokenEnds, TestAssistantCannotApprove, TestAssistantWorks, TestAssistantIsRefused and TestTableOfRights; make check passed on d214e0b (#102). #102 was merged with 12 hours and 1 hour; a second pull request made it 30 days, or 7 days without use, with make check passed on c308a04, which has the same files as its branch. The built command made, listed, used and ended a token on the local stack. Not checked: the page in a real browser, and a real assistant such as Claude Code with the tools.
 <!-- SECTION:FINAL_SUMMARY:END -->

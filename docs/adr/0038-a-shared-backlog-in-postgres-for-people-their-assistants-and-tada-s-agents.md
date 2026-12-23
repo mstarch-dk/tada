@@ -106,16 +106,17 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 | **Release an item to tada, start a run, approve a change, answer a request** | `operator`, `approver`; see below for requests | **No** | **No** |
 
 1. **Releasing is a person's decision about one text.** The person confirms one of the types of [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md), and an item without one, or one that is for a person, cannot be released. The release is a mark beside the state, and replaces the start of each single run: tada may start a released item later by itself. A change of the title, text or criteria ends the release. This keeps the rule that no text reaches an agent before a person accepted it (T22).
-2. **An assistant gets a token of its own,** made by a person who is logged in. It names both, has no more rights than the person, and lacks the last row. It ends like a session of the person ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)). Every entry in the history says "by the assistant of".
+2. **An assistant gets a token of its own,** made by a person who is logged in. It names both, has no more rights than the person, and lacks the last row. It ends like a session of the person ([ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)); *changed on 2026-12-23, see the note*. Every entry in the history says "by the assistant of".
 3. **The limit only holds if the assistant cannot use the person's own session.** The command line keeps that in a file, and an assistant on the same account can read it. So people release and approve on the pages, and keep only the token of the assistant where it works.
 4. **Every write names the version that it read.** If somebody was faster, it is refused. Two people, or a person and tada, cannot take the same item.
 5. **Every change is in the history,** with who, when, before and after.
 
 *Note 2026-12-23, TASK-29.4 [MCP for assistants]: the token is built, and [Work with an assistant](../assistants.md) says how to use it. What the text above left open:*
 
-- *A token ends 12 hours after the login that made it, not after its own making, so it does not make a login last longer. A new login or a logout does not end it: people log in again for an approval, and their assistants go on.*
+- *A token lives longer than a session. It ends 30 days after it was made, after 7 days without use, or when its person ends it. The owner decided this and both numbers on 2026-12-23, because a person renews it by hand: make one, and paste it where the assistant works. The cost is that a stolen token works for up to 30 days if it is used at least every 7 days, with the rights of an assistant only ([T32](../threat-model.md#t32-misled-assistant-of-a-person)).*
+- *A login, a logout or the end of the session does not end a token. The roles of the person count at each request.*
 - *An assistant has a list of what it may do, and everything else is refused. So a new action is closed to it at first. Transcripts are refused too, although it could read them as the person.*
-- *The MCP server is a command, `tada mcp`, and not an address of `api`. It reads the token for each call, so a new one each day needs no change in the settings of the assistant, and it finds the repository from the checkout.*
+- *The MCP server is a command, `tada mcp`, and not an address of `api`. It reads the token for each call, so a new one needs no change in the settings of the assistant, and it finds the repository from the checkout.*
 
 ### What tada's agents get
 
