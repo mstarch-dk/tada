@@ -232,6 +232,15 @@ func (g GitHub) ClosePull(ctx context.Context, repository string, pull Pull, why
 // standIn says that the API is that of a Forgejo, which sorts by other words.
 func (g GitHub) standIn() bool { return strings.HasSuffix(g.API, "/api/v1") }
 
+// PullAddress is where a person sees a pull request.
+func (g GitHub) PullAddress(repository string, number int32) string {
+	kind := "pull"
+	if g.standIn() {
+		kind = "pulls"
+	}
+	return fmt.Sprintf("%s/%s/%s/%d", g.Git, repository, kind, number)
+}
+
 // MergedPulls returns the pull requests to main that were merged and changed
 // after since, newest first. It reads at most pages of 50.
 func (g GitHub) MergedPulls(ctx context.Context, repository string, since time.Time, pages int) ([]Pull, error) {

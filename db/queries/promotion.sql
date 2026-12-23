@@ -1,7 +1,7 @@
 -- name: GetChange :one
 -- The change of a run, for the person who decides about it and for integrations.
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.withdrawn_reason, r.work_item_id, r.ended_at,
-       w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -88,19 +88,19 @@ WHERE w.repository_id = $1 AND r.status = 'succeeded' AND r.staging_tree IS NOT 
 ORDER BY r.created_at;
 
 -- name: GetPromotion :one
-SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at
+SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1;
 
 -- name: GetActivePromotion :one
-SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
 FROM promotions p JOIN runs r ON r.id = p.run_id
 WHERE p.repository_id = $1 AND p.status IN ('opening', 'open');
 
 -- name: CreatePromotion :exec
 -- The keys of the table refuse a tree that nobody approved, and a second
 -- promotion in the repository.
-INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
-SELECT r.id, a.id, a.tree_hash, @staging_commit, w.repository_id
+INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, branch)
+SELECT r.id, a.id, a.tree_hash, @staging_commit, w.repository_id, @branch::text
 FROM approvals a JOIN runs r ON r.id = a.run_id JOIN work_items w ON w.id = r.work_item_id
 WHERE a.id = @approval_id AND r.withdrawn_at IS NULL;
 

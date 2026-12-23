@@ -20,7 +20,7 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `auth` decides who may do what: login, sessions, roles, and the rules on approvals (ADR-0019). Every RPC of `api` needs a line in `rules` in `check.go`, and is refused without one. Its file `dev.go` is the development login, only in builds with the tag `devauth`. `make auth-test` runs it on a real Postgres.
 
-`backlog` has the rules of the shared backlog: who may change what, when an item can begin, and how a person answers a request (ADR-0038); see [its README](backlog/README.md). `make backlog-test` runs it on a real Postgres. No service uses it yet.
+`backlog` has the rules of the shared backlog: who may change what, when an item can begin, and how a person answers a request (ADR-0038); see [its README](backlog/README.md). `make backlog-test` runs it on a real Postgres. `integrations` uses it for the merged pull requests of people.
 
 `overview` lists work items and runs for the pages, and reads the evidence of gates; see [its README](overview/README.md). `webui` serves the pages of `web/` and sets the headers that protect them.
 
