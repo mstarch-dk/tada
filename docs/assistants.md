@@ -32,7 +32,7 @@ Whatever is added to tada later is refused too, until somebody allows it for ass
 
 The assistant can also use the [commands](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how to work. Both ways have the same rights.
 
-**The token ends** 30 days after you made it, after 7 days without use, or when you end it on the page. Both numbers are starting values. The page shows the dates, and so does `tada assistant list`. Your own session is shorter, and its end or a logout does not end the token. When you lose your last role, it can do nothing any more.
+**The token ends** 30 days after you made it, after 7 days without use, or when you end it on the page. The page shows the dates, and so does `tada assistant list`. Your own session is shorter, and its end or a logout does not end the token. When you lose your last role, it can do nothing any more.
 
 **To renew it,** repeat steps 1 and 2. The assistant says so when its token has ended. A new one counts at once, without a restart of the assistant. If the old one has not ended yet, end it first, or choose another name.
 

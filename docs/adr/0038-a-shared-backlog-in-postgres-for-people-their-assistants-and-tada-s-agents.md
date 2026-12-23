@@ -113,7 +113,7 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 
 *Note 2026-12-23, TASK-29.4 [MCP for assistants]: the token is built, and [Work with an assistant](../assistants.md) says how to use it. What the text above left open:*
 
-- *A token lives longer than a session. The owner chose this on 2026-12-23, because a person renews it by hand: make one, and paste it where the assistant works. It ends 30 days after it was made, after 7 days without use, or when its person ends it. These numbers are starting values. The cost is that a stolen token works for up to 30 days, with the rights of an assistant only ([T32](../threat-model.md#t32-misled-assistant-of-a-person)).*
+- *A token lives longer than a session. It ends 30 days after it was made, after 7 days without use, or when its person ends it. The owner decided this and both numbers on 2026-12-23, because a person renews it by hand: make one, and paste it where the assistant works. The cost is that a stolen token works for up to 30 days if it is used at least every 7 days, with the rights of an assistant only ([T32](../threat-model.md#t32-misled-assistant-of-a-person)).*
 - *A login, a logout or the end of the session does not end a token. The roles of the person count at each request.*
 - *An assistant has a list of what it may do, and everything else is refused. So a new action is closed to it at first. Transcripts are refused too, although it could read them as the person.*
 - *The MCP server is a command, `tada mcp`, and not an address of `api`. It reads the token for each call, so a new one needs no change in the settings of the assistant, and it finds the repository from the checkout.*

@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:39Z'
-updated_date: '2026-12-23T11:01:38Z'
+updated_date: '2026-12-23T11:03:05Z'
 field_updated_at:
   status: '2026-12-23T10:50:07.615Z'
   assignee: '2026-12-23T10:25:52.557Z'
-  content: '2026-12-23T11:01:38.820Z'
+  content: '2026-12-23T11:03:05.093Z'
 labels:
   - backlog
   - mcp
@@ -74,7 +74,7 @@ A developer works on the product with an assistant such as Claude Code. It needs
 
 Token, refusal rule, tada mcp, page Assistants and docs/assistants.md are built. Decided on the way: the token counts from the login that made it (12 hours at most), a logout or new login does not end it, transcripts are refused, and the MCP server is a command and not an address of api, so that a new token each day needs no new settings.
 
-2026-12-23, the owner changed 'ends like a session' in criterion 1 to a longer life ('make the 29.4 token expiry more lenient, unless the assistant login process is transparent and easy'; renewal is by hand, so it is not). A token now ends 30 days after it was made, after 7 days without use, or when its person ends it. The numbers are starting values in internal/auth/assistants.go, proposed by the session of TASK-29 and not by the owner. This replaces the 12 hours and 1 hour in the plan and the note above. Migration 00029 was already applied to the shared local stack, so 00030 removes logged_in_at instead of a change in place; nothing was reset.
+2026-12-23, the owner changed 'ends like a session' in criterion 1: a token ends 30 days after it was made, after 7 days without use, or when its person ends it ('agree with 30/7 days'). The reason is that a person renews it by hand. The two numbers are in one place, internal/auth/assistants.go. This replaces the 12 hours and 1 hour in the plan and the note above. Migration 00029 was already applied to the shared local stack, so 00030 removes logged_in_at instead of a change in place; nothing was reset.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

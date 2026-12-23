@@ -25,8 +25,8 @@ import (
 const AssistantPrefix = "tada_assistant_"
 
 // How long the token of an assistant lives. A session of its person is shorter,
-// but a person renews this token by hand (ADR-0038). Both are starting values,
-// and nothing else in the code has them. docs/assistants.md and threat T32 do.
+// but a person renews this token by hand. The owner chose both (ADR-0038).
+// Nothing else in the code has them, but docs/assistants.md and threat T32 do.
 const (
 	assistantLife   = 30 * 24 * time.Hour // after it was made
 	assistantUnused = 7 * 24 * time.Hour  // after the last use
