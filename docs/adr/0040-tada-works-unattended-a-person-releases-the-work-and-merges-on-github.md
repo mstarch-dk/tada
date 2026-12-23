@@ -161,6 +161,8 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 **Order:** the ten pilot tasks go on with the approval in tada, because they test the way that is built. The prototype comes first after that, since everything else depends on its result.
 
+*Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
+
 ## Alternatives considered
 
 - **Only `auto`.** The simplest. But some items need a look before the work, and then the only choice would be to do them without tada.

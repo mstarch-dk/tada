@@ -353,6 +353,7 @@ Points 6 and 7 change the [success criteria](research/success-criteria.md) that 
 - *Point 5: 21.11 [Coverage] is moved back, out of phase 2. 21.12 [Dependencies] is not: it has to exist before the mode `auto`.*
 - *Point 6 goes further: 21.2 [Simpler competitor] is dropped, and [wrong patches no longer decide about tada](research/success-criteria.md). 21.25 is now the scoreboard of models: accepted work and its cost.*
 - *Point 7 is still open. The scoreboard records what such a criterion would need.*
+- *12.18 [Pilot: ten tasks] in points 1 and 7 is cancelled. The other tasks of point 1 stay.*
 - *Point 3: 21.14 is now the check before the release and keeps priority medium. 21.15 has priority high.*
 
 **Risks of this order:**

@@ -12,7 +12,7 @@
 
 **Suggested order:**
 
-1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], 12.18 [Pilot: ten tasks]. This also lifts the ceiling of 6.
+1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], then a first real bug fix (no task yet; the ten pilot tasks of 12.18 are cancelled). This also lifts the ceiling of 6.
 2. **Verification and measurement together:** 21.1 [Eval harness], then 21.10 [Independent reviewer]. One without the other cannot show that it works.
 3. **Then roles and pipelines,** because the reproducer, intake and clarification all need 21.5 [Interpreter].
 
@@ -160,7 +160,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *How does work get in, and is it ready?* **Score 1.**
 
-**Today:** an operator writes the bug in a file and starts the run with the command line. The person alone decides whether it is clear and suitable. That is safe, and enough for the ten pilot tasks.
+**Today:** an operator writes the bug in a file and starts the run with the command line. The person alone decides whether it is clear and suitable. That is safe, and enough for a few items.
 
 | Level | Means |
 | --- | --- |
@@ -186,7 +186,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Three or more real repositories in different languages, and dependency upgrades |
 | 10 | Most repositories can be added without help, also with user interfaces and changes across repositories |
 
-- **To 4:** 12.18 [Pilot: ten tasks].
+- **To 4:** a first real bug fix (no task yet).
 - **To 6:** 21.16 [Acceptance traceability] gives features their check. 21.23 [General pipeline] does the three types.
 - **To 8:** a second real repository (no task yet). It would also show what in tada fits only market-radar.
 
@@ -238,7 +238,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Months of real load; more sandboxes by configuration; budgets for each type of task |
 | 10 | Survives the loss of a server without a break, and scales by itself |
 
-- **To 8:** 12.18 [Pilot: ten tasks] brings the first real load. More than one sandbox server and budgets for each type: no task yet, and not needed now.
+- **To 8:** real use, which brings the first load. More than one sandbox server and budgets for each type: no task yet, and not needed now.
 
 ### Measurement and learning
 
@@ -254,7 +254,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | tada learns from failures and proposes improvements that are proven before they are used |
 
 - **To 4:** 21.1 [Eval harness].
-- **To 6:** 12.18 [Pilot: ten tasks], 21.22 [Failure classification]. 21.25 [Scoreboard of models] records edits by people. Time of the reviewer: no task yet.
+- **To 6:** real runs, 21.22 [Failure classification]. 21.25 [Scoreboard of models] records edits by people. Time of the reviewer: no task yet.
 - **To 8:** paired evaluation (phase 5, no task yet).
 
 ## Keep it current

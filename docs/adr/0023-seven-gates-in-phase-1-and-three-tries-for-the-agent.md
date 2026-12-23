@@ -57,7 +57,7 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 
 ## Revisit trigger
 
-- The ten pilot tasks (TASK-12.18 [Pilot with ten tasks]) show how often the third try helps, and how often a gate stops a good change.
+- The ten pilot tasks (TASK-12.18 [Pilot with ten tasks]) show how often the third try helps, and how often a gate stops a good change. *(Note 2026-12-23: the owner cancelled them. The first real runs show it instead.)*
 - A try takes more than 30 minutes on market-radar.
 - A defect gets through that one of the named gates should have caught.
 - Phase 2 brings the full set.

@@ -7,7 +7,7 @@
 > - **Criteria 1 and 2 are no longer targets,** and the second decision below, after phase 2, is dropped. Wrong results that somebody finds are still recorded.
 > - **What counts instead:** which model did which work, how much of it was accepted, and what an accepted change cost. This steers the choice of models (TASK-21.25 [Scoreboard of models], TASK-21.30 [Model for each role]).
 > - **Criteria 3 to 7 stay,** and are shown for each model where that is possible.
-> - **Still open:** the first decision, after phase 1, has "at most 3 give wrong results" as a condition. The owner has not decided whether that stays.
+> - **The first decision below is dropped too.** The owner cancelled the ten pilot tasks (TASK-12.18) on the same day.
 >
 > The text below is that of 2026-12-19.
 
