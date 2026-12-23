@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -89,7 +91,8 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 		}
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{
-				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of a diff below 1 MB
+				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of files of at most 10 MB
+				OldSize: f.OldSize, Size: f.Size, Type: f.Type, Program: f.Program, NotShown: string(f.NotShown), Unseen: f.Unseen(), Sha256: f.SHA256,
 			})
 		}
 	}
@@ -111,9 +114,47 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	return connect.NewResponse(answer), nil
 }
 
+// GetChangedFile implements tadav1connect.ChangeServiceHandler.
+func (a API) GetChangedFile(ctx context.Context, req *connect.Request[tadav1.GetChangedFileRequest]) (*connect.Response[tadav1.GetChangedFileResponse], error) {
+	run, err := parseRun(req.Msg.RunId)
+	if err != nil {
+		return nil, err
+	}
+	c, err := load(ctx, db.New(a.Pool), run)
+	if err != nil {
+		return nil, internal(err)
+	}
+	if err := sameTree(c, req.Msg.Tree); err != nil {
+		return nil, err
+	}
+	if c.evidence.ObjectKey == "" {
+		return nil, refuse(connect.CodeNotFound, "the difference is not stored")
+	}
+	evidence, err := a.Objects.Evidence(ctx, c)
+	if err != nil {
+		return nil, internal(err)
+	}
+	at := slices.IndexFunc(evidence.Files, func(f File) bool { return f.Path == req.Msg.Path && f.Unseen() })
+	if at < 0 {
+		return nil, refuse(connect.CodeNotFound, "the change has no such file, or the difference shows it")
+	}
+	content, err := a.Objects.File(ctx, run, evidence.Files[at])
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&tadav1.GetChangedFileResponse{Content: content, IsDifference: evidence.Files[at].Difference}), nil
+}
+
+func sameTree(c Change, tree string) error {
+	if !c.StagingTree.Valid || tree != c.StagingTree.String {
+		return refuse(connect.CodeFailedPrecondition, "the change has the tree "+c.StagingTree.String+" and not the one that you name; look at it again")
+	}
+	return nil
+}
+
 // ApproveChange implements tadav1connect.ChangeServiceHandler.
 func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.ApproveChangeRequest]) (*connect.Response[tadav1.ApproveChangeResponse], error) {
-	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true)
+	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true, int(req.Msg.Unseen))
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -122,13 +163,13 @@ func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.Appr
 
 // RejectChange implements tadav1connect.ChangeServiceHandler.
 func (a API) RejectChange(ctx context.Context, req *connect.Request[tadav1.RejectChangeRequest]) (*connect.Response[tadav1.RejectChangeResponse], error) {
-	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false); err != nil {
+	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false, 0); err != nil {
 		return nil, internal(err)
 	}
 	return connect.NewResponse(&tadav1.RejectChangeResponse{}), nil
 }
 
-func (a API) decide(ctx context.Context, id, tree, reason string, approved bool) (exception bool, err error) {
+func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, unseen int) (exception bool, err error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
 		return false, refuse(connect.CodeUnauthenticated, "who are you?")
@@ -158,8 +199,8 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 		if !c.StagingTree.Valid || c.WithdrawnReason.Valid || c.Status != "succeeded" {
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
 		}
-		if tree != c.StagingTree.String {
-			return refuse(connect.CodeFailedPrecondition, "the change has the tree "+c.StagingTree.String+" and not the one that you name; look at it again")
+		if err := sameTree(c, tree); err != nil {
+			return err
 		}
 		before, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: tree})
 		if err != nil && !isNoRows(err) {
@@ -171,6 +212,16 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 		}
 		if approved && len(c.Problems) > 0 {
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+		}
+		var evidence Evidence
+		if approved {
+			// What the approver saw, and not what is in the database now.
+			if evidence, err = a.Objects.Evidence(ctx, c); err != nil {
+				return err
+			}
+			if count := evidence.Unseen(); count != unseen {
+				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("the difference does not show %d files of this change, and you confirmed %d; look at it again", count, unseen))
+			}
 		}
 		event := "change.approved"
 		if decided {
@@ -184,11 +235,6 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 			return err
 		}
 		if approved {
-			// What the approver saw, and not what is in the database now.
-			evidence, err := a.Objects.Evidence(ctx, c)
-			if err != nil {
-				return err
-			}
 			if evidence.Note != nil {
 				if err := backlog.ApproveNote(ctx, q, backlog.Person(caller), run, *evidence.Note); err != nil {
 					return err
@@ -209,7 +255,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 				return err
 			}
 		}
-		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception})
+		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception, "unseen": unseen})
 		if err != nil {
 			return err
 		}

@@ -2,10 +2,12 @@ package agentrunner
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net/url"
@@ -15,13 +17,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
 	"tada/internal/executor"
 )
 
-// maxPatch is far above what a person can review.
+// maxPatch is what the worker and the storage hold. Above it, the largest files
+// stay behind.
 const maxPatch = 20 << 20
 
 type workspace struct{ repo, state, home string }
@@ -259,32 +263,120 @@ func (w workspace) replaceContext(want map[string]string) error {
 }
 
 // patch returns what differs from the prepared workspace, committed or not. It
-// leaves the index of the agent alone.
-func patch(w workspace) ([]byte, error) {
+// leaves the index of the agent alone. If that is more than limit bytes, the
+// largest files are left out and named, so that the rest of the work stays.
+func patch(w workspace, limit int) (executor.Patch, error) {
 	done, err := w.prepared()
 	if err != nil {
-		return nil, err
+		return executor.Patch{}, err
 	}
 	index, err := os.CreateTemp(w.state, "index-")
 	if err != nil {
-		return nil, err
+		return executor.Patch{}, err
 	}
 	_ = index.Close()
 	defer func() { _ = os.Remove(index.Name()) }()
 	env := []string{"GIT_INDEX_FILE=" + index.Name()}
 	if _, err := w.git(env, "read-tree", done.Base); err != nil {
-		return nil, err
+		return executor.Patch{}, err
 	}
 	if _, err := w.git(env, "add", "--all"); err != nil {
+		return executor.Patch{}, err
+	}
+	diff := func() ([]byte, bool, error) {
+		out := limited{left: limit}
+		err := w.command(env, nil, &out, "git", w.gitArgs("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color",
+			"--src-prefix=a/", "--dst-prefix=b/", done.Base)...)
+		return out.kept.Bytes(), out.left >= 0, err
+	}
+	all, fits, err := diff()
+	if err != nil || fits {
+		return executor.Patch{Patch: all}, err
+	}
+	changed, err := w.changed(env, done.Base)
+	if err != nil {
+		return executor.Patch{}, err
+	}
+	var total int64
+	for _, c := range changed {
+		total += c.size
+	}
+	// A patch can be larger than the contents in it, so not each round is enough.
+	var out executor.Patch
+	for target := int64(limit) / 2; !fits; target /= 2 {
+		if len(changed) == 0 {
+			return executor.Patch{}, fmt.Errorf("the change has more than %d MB", limit>>20)
+		}
+		var back bytes.Buffer
+		for first := true; len(changed) > 0 && (first || total > target); first = false {
+			c := changed[0]
+			changed, total = changed[1:], total-c.size
+			out.LeftOut = append(out.LeftOut, executor.LeftOut{Path: c.path, Bytes: c.now})
+			fmt.Fprintf(&back, "%s %s\t%s\x00", c.mode, c.object, c.path)
+		}
+		if err := w.command(env, &back, nil, "git", w.gitArgs("update-index", "-z", "--index-info")...); err != nil {
+			return executor.Patch{}, err
+		}
+		if out.Patch, fits, err = diff(); err != nil {
+			return executor.Patch{}, err
+		}
+	}
+	return out, nil
+}
+
+// changedFile of the index against a commit, as it was.
+type changedFile struct {
+	path, mode, object string
+	size, now          int64 // of both versions, and of the new one
+}
+
+// changed returns what differs, the largest first.
+func (w workspace) changed(env []string, base string) ([]changedFile, error) {
+	var raw, sizes bytes.Buffer
+	if err := w.command(env, nil, &raw, "git", w.gitArgs("diff", "--cached", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff", base)...); err != nil {
 		return nil, err
 	}
-	var out bytes.Buffer
-	err = w.command(env, &out, "git", w.gitArgs("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color",
-		"--src-prefix=a/", "--dst-prefix=b/", done.Base)...)
-	if err == nil && out.Len() > maxPatch {
-		err = fmt.Errorf("the change has %d MB", out.Len()>>20)
+	var files []changedFile
+	var objects strings.Builder
+	fields := strings.Split(strings.TrimSuffix(raw.String(), "\x00"), "\x00")
+	for entry := range slices.Chunk(fields, 2) {
+		about := strings.Fields(strings.TrimPrefix(entry[0], ":"))
+		if len(entry) != 2 || len(about) != 5 {
+			return nil, fmt.Errorf("git diff: unexpected entry %q", entry[0])
+		}
+		files = append(files, changedFile{path: entry[1], mode: about[0], object: about[2]})
+		fmt.Fprintf(&objects, "%s\n%s\n", about[2], about[3])
 	}
-	return out.Bytes(), err
+	if err := w.command(env, strings.NewReader(objects.String()), &sizes, "git", w.gitArgs("cat-file", "--batch-check=%(objectsize)")...); err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSpace(sizes.String()), "\n")
+	if len(lines) != 2*len(files) {
+		return nil, errors.New("git cat-file: unexpected answer")
+	}
+	for i := range files {
+		// The object of a file that does not exist is missing, and has no size.
+		old, _ := strconv.ParseInt(lines[2*i], 10, 64)
+		now, _ := strconv.ParseInt(lines[2*i+1], 10, 64)
+		files[i].size, files[i].now = old+now, now
+	}
+	slices.SortStableFunc(files, func(a, b changedFile) int { return cmp.Compare(b.size, a.size) })
+	return files, nil
+}
+
+// limited keeps the start of what is written. left is below zero if something
+// is missing.
+type limited struct {
+	kept bytes.Buffer
+	left int
+}
+
+func (l *limited) Write(data []byte) (int, error) {
+	if l.left >= 0 {
+		l.kept.Write(data[:min(len(data), l.left)])
+		l.left -= len(data)
+	}
+	return len(data), nil
 }
 
 func (w workspace) gitArgs(args ...string) []string {
@@ -293,24 +385,22 @@ func (w workspace) gitArgs(args ...string) []string {
 
 func (w workspace) git(env []string, args ...string) (string, error) {
 	var out bytes.Buffer
-	err := w.command(env, &out, "git", w.gitArgs(args...)...)
+	err := w.command(env, nil, &out, "git", w.gitArgs(args...)...)
 	return strings.TrimSpace(out.String()), err
 }
 
 func (w workspace) run(env []string, name string, args ...string) error {
-	return w.command(env, nil, name, args...)
+	return w.command(env, nil, nil, name, args...)
 }
 
-func (w workspace) command(env []string, out *bytes.Buffer, name string, args ...string) error {
+func (w workspace) command(env []string, in io.Reader, out io.Writer, name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.Env = append([]string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + w.home, "LC_ALL=C", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_LFS_SKIP_SMUDGE=1",
 	}, env...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if out != nil {
-		cmd.Stdout = out
-	}
+	cmd.Stdin, cmd.Stdout = in, out
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s %s: %w: %.1000s", name, args[min(len(args)-1, 6)], err, strings.TrimSpace(stderr.String()))
 	}

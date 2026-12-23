@@ -11,7 +11,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
+
+	"tada/internal/changelimits"
 )
 
 // Directories of every sandbox with an agent. They are writable and start empty.
@@ -150,6 +153,33 @@ type Result struct {
 	Reason Reason
 	Detail string // for people
 	Patch  []byte // against the checkout as it was prepared; empty if nothing changed
+	// LeftOut are files that were too large for the patch. Then it is not the
+	// whole work, and Reason is not Finished.
+	LeftOut []LeftOut
+}
+
+// Patch is the answer of agent-runner about the work of an agent.
+type Patch struct {
+	Patch   []byte
+	LeftOut []LeftOut `json:",omitempty"`
+}
+
+// LeftOut is a changed file that is not in the patch.
+type LeftOut struct {
+	Path  string
+	Bytes int64
+}
+
+// Missing says what is not in the patch, for a person. Empty: nothing.
+func Missing(files []LeftOut) string {
+	if len(files) == 0 {
+		return ""
+	}
+	names := make([]string, len(files))
+	for i, f := range files {
+		names[i] = fmt.Sprintf("%s (%.1f MB)", f.Path, float64(f.Bytes)/(1<<20))
+	}
+	return "the change was too large to leave the sandbox. These files are not kept: " + changelimits.List(names)
 }
 
 // Reason why an agent stopped.

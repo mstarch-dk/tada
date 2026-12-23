@@ -10,13 +10,13 @@ import (
 	"path"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	protectedpaths "tada/definitions/protected-paths"
 	refusedfiles "tada/definitions/refused-files"
+	"tada/internal/changelimits"
 	"tada/internal/gates/rule"
 )
 
@@ -102,39 +102,13 @@ var steering = []string{
 // nearest one, so a directory next to the code wins over the trusted one.
 var installed = []string{"node_modules", ".venv", "venv", "site-packages"}
 
-// The limits of a change, so that the sandboxes and the report can hold it.
-const (
-	maxFiles = 2000
-	maxFile  = maxRead
-	maxSize  = 32 << 20
-	maxName  = 200 // of a part of a path, in bytes
-	maxPath  = 1000
-)
-
-// tooLarge says which limits a change is over.
-func tooLarge(changed []string, after files) []string {
-	if len(changed) > maxFiles {
-		return []string{fmt.Sprintf("The commit changes %d files, and at most %d are allowed.", len(changed), maxFiles)}
-	}
-	var problems, large, long []string
-	var total int64
+// sizes of the changed files as they are now.
+func sizes(changed []string, after files) map[string]int64 {
+	found := make(map[string]int64, len(changed))
 	for _, path := range changed {
-		total += after[path].size
-		if after[path].size > maxFile {
-			large = append(large, path)
-		}
-		if len(path) > maxPath || slices.ContainsFunc(strings.Split(path, "/"), func(part string) bool { return len(part) > maxName }) {
-			long = append(long, path)
-		}
+		found[path] = after[path].size
 	}
-	if len(large) > 0 || total > maxSize {
-		problems = append(problems, fmt.Sprintf("The changed files are too large: %d MB in all, and at most %d are allowed, with %d for each file. Too large: %s.",
-			total>>20, int64(maxSize)>>20, int64(maxFile)>>20, list(large)))
-	}
-	if len(long) > 0 {
-		problems = append(problems, "These paths are too long: "+list(long)+".")
-	}
-	return problems
+	return found
 }
 
 // changedFiles compares the paths of a change with the lists. It runs nothing
@@ -146,7 +120,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 	result := Result{Files: changes(before, after)}
-	if problems := tooLarge(result.Files, after); len(problems) > 0 {
+	if problems := changelimits.Problems(sizes(result.Files, after)); len(problems) > 0 {
 		changed := len(result.Files)
 		result.Files = nil
 		result.NotChecked = []string{"Everything else, because the change is too large."}
@@ -250,23 +224,5 @@ func changedLines(ctx context.Context, repository Repository, old, now file) ([]
 	return lines, true, nil
 }
 
-// list shows names that can come from untrusted code: the first ones, cut, and
-// without characters that change how the rest looks.
-func list(names []string) string {
-	const most = 10
-	shown := make([]string, 0, most+1)
-	for _, name := range names[:min(len(names), most)] {
-		if runes := []rune(name); len(runes) > 120 {
-			name = string(runes[:119]) + "…"
-		}
-		quoted := strconv.QuoteToGraphic(name)
-		if quoted == `"`+name+`"` {
-			quoted = name
-		}
-		shown = append(shown, quoted)
-	}
-	if len(names) > most {
-		shown = append(shown, fmt.Sprintf("and %d more", len(names)-most))
-	}
-	return strings.Join(shown, ", ")
-}
+// list shows names that can come from untrusted code.
+func list(names []string) string { return changelimits.List(names) }

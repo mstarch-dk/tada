@@ -101,6 +101,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | --- | --- |
 | The worker stops or a step is retried | Starting the same run id again attaches to the running agent. The id of the step is the id of the sandbox, so there is never a second one |
 | The connection is lost | Reading continues from the last stored position |
+| The change is above 20 MB | The largest files stay behind. The rest is kept as a patch, the reason names what is missing, and a person gets the work item |
 | The sandbox is lost | The attempt ends as `sandbox_lost` and is never repeated under the same id. A new attempt is a new step in a new sandbox, from the last pushed commit |
 | The agent changes its own history | The attempt fails. Events are not read again from the start |
 | The time of the try or of the whole run is over, or the agent has shown no progress for 20 minutes | The agent is interrupted, and the attempt ends as `over_limit`. What it changed is kept, also when it does not listen. A person gets the work item ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)) |

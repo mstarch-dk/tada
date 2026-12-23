@@ -16,6 +16,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/changelimits"
 )
 
 // host is a repository in which somebody hostile can do everything that git
@@ -115,7 +117,7 @@ func TestHostile(t *testing.T) {
 		"a name with a direction mark":    func(host) []entry { return []entry{{modeFile, "a\u202egnp.go", "x"}} },
 		"a name with a backslash":         func(host) []entry { return []entry{{modeFile, `..\x`, "x"}} },
 		"a name that is not text":         func(host) []entry { return []entry{{modeFile, "\xff", "x"}} },
-		"a file that nobody can review":   func(host) []entry { return []entry{{modeFile, "big", strings.Repeat("a", MaxFileSize+1)}} },
+		"a file that is too large":        func(host) []entry { return []entry{{modeFile, "big", strings.Repeat("a", changelimits.MaxFile+1)}} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, c := newHost(t), open(t)
@@ -127,6 +129,8 @@ func TestHostile(t *testing.T) {
 				err = c.Check(t.Context(), base, head)
 			}
 			require.ErrorIs(t, err, ErrRefused)
+			var large *TooLargeError
+			require.Equal(t, name == "a file that is too large", errors.As(err, &large), "only this one can the agent repair")
 			t.Log(err)
 		})
 	}

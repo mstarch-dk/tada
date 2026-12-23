@@ -386,6 +386,9 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{}, err
 	}
 	outcome := judge(result, last, asked, end.limit, a)
+	if len(result.LeftOut) > 0 && outcome.Reason == Finished {
+		return Result{}, errors.New("an executor calls work finished of which a part is missing")
+	}
 	if a.OutputTool != "" {
 		return Result{Outcome: outcome}, nil
 	}
@@ -399,7 +402,7 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 				outcome = Outcome{Reason: Failed, Detail: problem}
 			}
 		}
-		return Result{Outcome: outcome, Patch: result.Patch}, nil
+		return Result{Outcome: missing(outcome, result.LeftOut), Patch: result.Patch}, nil
 	}
 	if outcome.Reason == Finished {
 		problem, err := r.take(ctx, id, *a.Output)
@@ -538,7 +541,15 @@ func (r *Runner) salvage(ctx context.Context, id string, a Attempt, outcome Outc
 	if err != nil {
 		outcome.Detail += " (what it changed cannot be read: " + err.Error() + ")"
 	}
-	return Result{Outcome: outcome, Patch: patch}
+	return Result{Outcome: missing(outcome, patch.LeftOut), Patch: patch.Patch}
+}
+
+// missing adds which files are not in the patch, whatever ended the agent.
+func missing(outcome Outcome, files []executor.LeftOut) Outcome {
+	if text := executor.Missing(files); text != "" {
+		outcome.Detail += "; " + text
+	}
+	return outcome
 }
 
 // judge does not believe an agent that says it has finished.

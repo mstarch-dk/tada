@@ -1,9 +1,15 @@
 ---
 id: TASK-33.2
 title: 'Limits: a change that nobody can approve is noticed before it is paid for'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T18:39:34Z'
+updated_date: '2026-12-23T20:57:43Z'
+field_updated_at:
+  status: '2026-12-23T20:47:45.373Z'
+  assignee: '2026-12-23T20:47:45.373Z'
+  content: '2026-12-23T20:57:43.226Z'
 labels:
   - limits
   - pipeline
@@ -14,6 +20,8 @@ references:
   - internal/agentrunner/workspace.go
   - docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md
   - docs/limits/README.md
+  - >-
+    docs/adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md
 parent_task_id: TASK-33
 priority: high
 type: bug
@@ -21,6 +29,9 @@ ordinal: 104000
 workflow_history:
   - at: '2026-12-23T18:39:34Z'
     status: To Do
+  - at: '2026-12-23T20:47:45Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -36,3 +47,18 @@ The gates let a change with 2000 files of up to 10 MiB through, but a person can
 - [ ] #3 It is decided and written down whether files that are not text, such as a small image, can be approved, and how the person sees them
 - [ ] #4 A change that is too large to leave the sandbox is not lost without a trace: the work stays as ADR-0026 says, or the ADR is corrected with the reason
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. One package for the size limits, used by the commit and the gate
+2. Keep the rest of a patch that is too large for the sandbox
+3. Evidence per file, confirmation in the approval, download with the command line
+4. ADR-0042, map of limits, threat model, diagrams
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+ADR-0042 has the decision: any type of file can be approved, and the approver confirms what was not shown. The owner asked for a general rule instead of one for images.
+<!-- SECTION:NOTES:END -->

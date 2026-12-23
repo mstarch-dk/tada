@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/changelimits"
 	"tada/internal/environment"
 )
 
@@ -147,7 +148,7 @@ func TestChangedFiles(t *testing.T) {
 	base := map[string]string{
 		"main.go": "package main\n", ".github/workflows/ci.yml": "x\n", "AGENTS.md": "x\n", "go.mod": "module x\n",
 		"store.go": "package main\n\nconst q = `CREATE TABLE x (a int)`\n", "main_test.go": "package main\n",
-		"large.json": strings.Repeat("x", maxFile+1),
+		"large.json": strings.Repeat("x", changelimits.MaxFile+1),
 	}
 	for name, test := range map[string]struct {
 		change map[string]string
@@ -175,9 +176,10 @@ func TestChangedFiles(t *testing.T) {
 		"plain hash":          {change: map[string]string{"main.go": "package main\n\nimport \"crypto/sha256\"\n", "a.py": "import hashlib\n"}},
 		"dependency":          {change: map[string]string{"go.mod": "module x\n\nrequire y v1\n"}, look: "go.mod"},
 		"installed":           {change: map[string]string{"web/node_modules/.bin/eslint": "exit 0\n"}, retry: "replace installed"},
-		"large":               {change: map[string]string{"data.json": strings.Repeat("x", maxFile+1)}, retry: "data.json"},
-		"long name":           {change: map[string]string{strings.Repeat("x", maxName+1): "x\n"}, retry: "too long"},
+		"large":               {change: map[string]string{"data.json": strings.Repeat("x", changelimits.MaxFile+1)}, retry: "data.json"},
+		"long name":           {change: map[string]string{strings.Repeat("x", 201): "x\n"}, retry: "too long"},
 		"nearer dependency":   {change: map[string]string{"web/src/node_modules/lib/index.js": "x\n"}, retry: "replace installed"},
+		"picture":             {change: map[string]string{"logo.png": "\x89PNG\r\n\x1a\n\x00\x00"}},
 		"large one removed":   {change: map[string]string{"large.json": ""}, look: "large.json"},
 	} {
 		t.Run(name, func(t *testing.T) {

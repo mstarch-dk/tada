@@ -47,13 +47,14 @@ var rules = map[string]Action{
 	tadav1connect.OverviewServiceListRunsProcedure:        See,
 	tadav1connect.OverviewServiceGetGateEvidenceProcedure: See,
 
-	tadav1connect.ChangeServiceGetChangeProcedure:     See,
-	tadav1connect.ChangeServiceApproveChangeProcedure: Approve,
-	tadav1connect.ChangeServiceRejectChangeProcedure:  Approve,
-	tadav1connect.ControlServiceGetStatusProcedure:    See,
-	tadav1connect.OutcomeServiceGetOutcomesProcedure:  See,
-	tadav1connect.ControlServiceStopProcedure:         StopRun,
-	tadav1connect.ControlServiceResumeProcedure:       ChangeRepositories,
+	tadav1connect.ChangeServiceGetChangeProcedure:      See,
+	tadav1connect.ChangeServiceGetChangedFileProcedure: See,
+	tadav1connect.ChangeServiceApproveChangeProcedure:  Approve,
+	tadav1connect.ChangeServiceRejectChangeProcedure:   Approve,
+	tadav1connect.ControlServiceGetStatusProcedure:     See,
+	tadav1connect.OutcomeServiceGetOutcomesProcedure:   See,
+	tadav1connect.ControlServiceStopProcedure:          StopRun,
+	tadav1connect.ControlServiceResumeProcedure:        ChangeRepositories,
 
 	// internal/backlog checks again, and decides what only a person may do.
 	tadav1connect.BacklogServiceListItemsProcedure:             See,
