@@ -1,9 +1,13 @@
 ---
 id: TASK-21.30
 title: Model for each role, set once by the owner
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T20:38:47Z'
+updated_date: '2026-12-23T21:02:32Z'
+field_updated_at:
+  status: '2026-12-23T21:02:32.540Z'
+  content: '2026-12-23T21:02:32.540Z'
 labels:
   - phase-2
   - definitions
@@ -22,6 +26,9 @@ ordinal: 110000
 workflow_history:
   - at: '2026-12-23T20:38:47Z'
     status: To Do
+  - at: '2026-12-23T21:02:32Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -38,3 +45,15 @@ Every run needs its model at the start, and supportedStart in internal/bugfix/pi
 - [ ] #4 The start by itself (repositories.start_settings) uses the same setting
 - [ ] #5 A change of a model is recorded with person and time, and runs under way keep theirs
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Table role_models: a model for a role, everywhere or for one repository, with person and time. The migration copies the model of start_settings, so that a repository that starts by itself keeps its model.
+2. When a run is made (by hand, or by itself), tada chooses the model of each role of the pipeline: the one of this start, else of the repository, else for everywhere, else of the definition. It refuses there, before a run exists: a role without a model, an unknown model, a data level that does not allow it, two models of one family where the definitions forbid it. The models are stored in runs.settings, so a later change does not reach the run.
+3. The worker checks the same again before the first step, and each step uses the model of the role of its agent, for its token and its manifest. An agent with a fixed model is allowed; a fallback is not yet.
+4. The validator no longer refuses a model chosen at the start beside an independent agent: step 2 checks the real models.
+5. ModelService in api, for administrators: tada models, models set, models unset. --model stays for an operator, and --model <role>=<model> for another role. auto-start loses model=.
+6. Tests in internal/definition, internal/bugfix (unit and postgres), cmd/tada, and the flow on a throwaway stack.
+7. ADR-0043 (0042 is taken by TASK-33.2), diagrams, story 15, dev-setup, runbook.
+<!-- SECTION:PLAN:END -->

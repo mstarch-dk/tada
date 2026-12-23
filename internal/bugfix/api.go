@@ -21,6 +21,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/backlog"
+	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/runcontrol"
@@ -30,7 +31,10 @@ import (
 
 // API implements tada.v1.RunService. internal/auth refuses people without the
 // right before it is called.
-type API struct{ Pool *pgxpool.Pool }
+type API struct {
+	Pool        *pgxpool.Pool
+	Definitions *definition.Set
+}
 
 func invalid(message string) error {
 	return connect.NewError(connect.CodeInvalidArgument, errors.New(message))
@@ -125,23 +129,24 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 		return nil, internal(err)
 	}
 	var hidden *tadav1.HiddenText
+	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, err = start(ctx, db.New(tx), beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
 	if err != nil {
 		return nil, internal(err)
 	}
-	return connect.NewResponse(&tadav1.StartRunResponse{RunId: run.String(), HiddenText: hidden}), nil
+	return connect.NewResponse(&tadav1.StartRunResponse{RunId: run.String(), HiddenText: hidden, Models: models}), nil
 }
 
 func settingsOf(m *tadav1.RunSettings) (Settings, error) {
 	if m == nil {
 		return Settings{}, invalid("a run needs settings")
 	}
-	s := Settings{Executor: m.Executor, Model: m.Model, GatewayMode: m.GatewayMode, FakeScript: m.FakeScript, Pipeline: m.Pipeline}
+	s := Settings{Executor: m.Executor, Model: m.Model, Models: m.Models, GatewayMode: m.GatewayMode, FakeScript: m.FakeScript, Pipeline: m.Pipeline}
 	if m.RecordedRunId != "" {
 		id, err := parseID(m.RecordedRunId)
 		if err != nil {
@@ -165,52 +170,60 @@ type beginning struct {
 }
 
 // start copies the text to the run, with the criteria, the parent, the results of
-// the blockers and the answers of people. That is what the person accepts.
-func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText, error) {
+// the blockers and the answers of people. That is what the person accepts. It also
+// fixes the models, which it returns.
+func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning) (*tadav1.HiddenText, map[string]string, error) {
 	person, item, run, settings := b.Person, b.Item, b.Run, b.Settings
 	repository, err := q.GetItemRepository(ctx, pgUUID(item))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such work item"))
+		return nil, nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such work item"))
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// In this order, as internal/backlog does. Nobody takes back a yes meanwhile.
 	if _, err := q.LockBacklog(ctx, repository); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	switch rework := settings.Pipeline == backlog.Rework; {
 	case rework:
 		specification, err := backlog.MayRework(ctx, q, pgUUID(item))
 		if err != nil {
-			return nil, precondition(err)
+			return nil, nil, precondition(err)
 		}
 		item = specification.Bytes
 	case b.Request != "":
-		return nil, invalid("only a rework of a plan has a request")
+		return nil, nil, invalid("only a rework of a plan has a request")
 	}
 	row, err := q.LockWorkItem(ctx, pgUUID(item))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	switch row.State {
 	case "in_progress":
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has a run already, or a person works on it"))
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item has a run already, or a person works on it"))
 	case "done", "declined":
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
 	}
 	if row.ForPerson {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
 	}
 	open, err := q.ListOpenRequestsOfItem(ctx, pgUUID(item))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(open) > 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the work item waits for a yes to request %d", open[0]))
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the work item waits for a yes to request %d", open[0]))
 	}
 	if err := settings.check(row.DataLevel); err != nil {
-		return nil, invalid(err.Error())
+		return nil, nil, invalid(err.Error())
+	}
+	settings, err = settings.choose(ctx, q, set, row.RepositoryID, row.DataLevel)
+	if errors.As(err, new(unusable)) {
+		return nil, nil, invalid(err.Error())
+	}
+	if err != nil {
+		return nil, nil, err
 	}
 	switch settings.Pipeline {
 	case backlog.Rework:
@@ -220,37 +233,37 @@ func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText,
 		err = backlog.Unfinished(ctx, q, pgUUID(item))
 	}
 	if err != nil {
-		return nil, precondition(err)
+		return nil, nil, precondition(err)
 	}
 	stored, err := json.Marshal(settings)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	around, err := backlog.ForStart(ctx, q, pgUUID(item))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
 		StartedBy: pgUUID(person), Settings: stored,
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if settings.Pipeline == backlog.Rework {
 		plans := backlog.Backlog{Service: b.Service}
 		if err := plans.StartRound(ctx, q, backlog.Person(b.Caller), pgUUID(item), run, b.Request); err != nil {
-			return nil, precondition(err)
+			return nil, nil, precondition(err)
 		}
 	}
 	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(person)}), q.StartWorkItem(ctx, pgUUID(item))); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body+"\n"+around+"\n"+b.Request)
 	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return hidden, q.WriteEvent(ctx, db.WriteEventParams{
+	return hidden, settings.Models, q.WriteEvent(ctx, db.WriteEventParams{
 		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
 	})
@@ -279,11 +292,11 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 
 // StartQueued begins the runs that wait, and then released items, as soon as the
 // limits and the pauses allow it, until the context ends.
-func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client) {
+func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client, set *definition.Set) {
 	said := ""
 	for round := 0; ; round++ {
 		runs, err := runcontrol.Admit(ctx, pool)
-		released, failed := startReleased(ctx, pool)
+		released, failed := startReleased(ctx, pool, set)
 		runs = append(runs, released...)
 		// A problem with an item stays until a person does something, so once is
 		// enough.

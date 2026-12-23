@@ -130,6 +130,10 @@ func (a Actor) what() string {
 type Backlog struct {
 	Pool    *pgxpool.Pool
 	Service string // for the audit log
+	// Obstacle says what the settings of a repository hold against a start by
+	// itself, or nothing. bugfix.Obstacle does it. Only for PreviewRelease; nil if
+	// nobody asks.
+	Obstacle func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, dataLevel string) string
 }
 
 // write makes changes of an actor in one backlog. Only one happens at a time in

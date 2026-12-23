@@ -78,7 +78,8 @@ type Agent struct {
 }
 
 // Model is the policy for the model of an agent. Without ChosenAtStart, there is
-// a Primary.
+// a Primary. It counts while nobody has set or chosen another model for the role
+// (ADR-0043).
 type Model struct {
 	ChosenAtStart bool   `yaml:"chosen_at_start"`
 	Primary       string `yaml:"primary"`
@@ -203,4 +204,19 @@ type Set struct {
 	Gates     map[string]Gate
 	Pipelines map[string]Pipeline
 	Prompts   map[string]Prompt
+}
+
+// AgentsOf returns the agent of each step of a pipeline, in their order.
+func (s *Set) AgentsOf(p Pipeline) (agents []Agent) {
+	var walk func([]Step)
+	walk = func(steps []Step) {
+		for _, step := range steps {
+			if step.Kind == AgentStep {
+				agents = append(agents, s.Agents[step.Agent])
+			}
+			walk(step.Steps)
+		}
+	}
+	walk(p.Steps)
+	return agents
 }

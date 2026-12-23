@@ -20,12 +20,12 @@
       "enum": ["openhands"]
     },
     "model": {
-      "description": "Either chosen_at_start, or primary and perhaps fallback. The data level of the repository applies in both cases (ADR-0004).",
+      "description": "Either chosen_at_start, or primary and perhaps fallback. A model that is set or chosen for the role comes before primary (ADR-0043). The data level of the repository applies in every case (ADR-0004).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "chosen_at_start": {
-          "description": "The person who starts the run names the model.",
+          "description": "The definition names no model: an administrator sets one for the role, or the person who starts the run names it.",
           "const": true
         },
         "primary": {"$ref": "#/$defs/model"},

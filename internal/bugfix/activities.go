@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -245,6 +246,13 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err := a.supports(settings); err != nil {
 			return err
 		}
+		pipeline, err := a.definition(settings.pipeline())
+		if err != nil {
+			return err
+		}
+		if err := settings.fits(a.Definitions.AgentsOf(pipeline)); err != nil {
+			return err
+		}
 		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
@@ -288,10 +296,6 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if base.String != plan.Base.Commit {
 			return errors.New("another worker has started this run")
 		}
-		pipeline, err := a.definition(settings.pipeline())
-		if err != nil {
-			return err
-		}
 		plan.Typed = true
 		return runcontrol.LimitRun(ctx, a.Pool, run, pipeline.Budget)
 	})
@@ -318,11 +322,13 @@ func (a *Activities) supports(settings Settings) error {
 		return person("this installation cannot run agents yet, because it has no sandboxes")
 	}
 	at := slices.IndexFunc(a.Runner.Executors, func(e executor.Executor) bool { return e.Name() == settings.Executor })
-	switch {
-	case at < 0:
+	if at < 0 {
 		return person("there is no agent with the name %s", settings.Executor)
-	case !a.Runner.Executors[at].Supports(settings.Model):
-		return person("the agent %s was not tried with the model %s", settings.Executor, settings.Model)
+	}
+	for _, model := range append(slices.Sorted(maps.Values(settings.Models)), settings.Model) {
+		if !a.Runner.Executors[at].Supports(model) {
+			return person("the agent %s was not tried with the model %s", settings.Executor, model)
+		}
 	}
 	return nil
 }
@@ -453,6 +459,10 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		}
 		agent, prompt, err := a.agentOf(in)
 		if err != nil {
+			return err
+		}
+		// From here on the model of this step, for its token and its manifest.
+		if settings.Model, err = settings.model(agent.Role); err != nil {
 			return err
 		}
 		texts, ended, err := a.inputs(ctx, in, step, run, agent)

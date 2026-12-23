@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ModelService says which model the agents of each role use, so that nobody has to
+// name one at a start (ADR-0043). A run takes the models when it is made, and a
+// later change does not reach it.
+service ModelService {
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {}
+  // SetModel changes the model of a role, or takes it back.
+  rpc SetModel(SetModelRequest) returns (SetModelResponse) {}
+}
+
+message ListModelsRequest {}
+
+message ListModelsResponse {
+  repeated RoleModel models = 1;
+  // Those that model-gateway knows.
+  repeated string known = 2;
+}
+
+message RoleModel {
+  string role = 1;
+  // The repository in staging, or empty for every one without a model of its own.
+  string repository = 2;
+  // Empty: nobody has set one, so each start has to name it.
+  string model = 3;
+  // Nobody has set one, and this is the model of the definition.
+  bool from_definition = 4;
+  // Empty if tada took it over from older settings.
+  string set_by = 5;
+  google.protobuf.Timestamp set_at = 6;
+}
+
+message SetModelRequest {
+  string role = 1;
+  // As in RoleModel.
+  string repository = 2;
+  // Empty: take it back, so that the next wider one counts.
+  string model = 3;
+}
+
+message SetModelResponse {}

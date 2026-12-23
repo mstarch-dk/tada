@@ -58,6 +58,7 @@ erDiagram
   run_notes
   plans
   plan_rounds
+  role_models
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -73,6 +74,7 @@ erDiagram
   people |o--o{ run_notes : "approved_by"
   people |o--o{ plans : "approved_by"
   people ||--o{ plan_rounds : "started_by"
+  people |o--o{ role_models : "set_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -88,6 +90,7 @@ erDiagram
   repositories ||--o{ backlog_history : "repository_id"
   repositories ||--o{ item_pulls : "repository_id"
   repositories ||--o| item_pull_watch : "repository_id"
+  repositories |o--o{ role_models : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -196,6 +199,7 @@ erDiagram
 | `run_notes` | What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text | **step_id**, run_id, item_id → work_items, done, decided, not_checked, written_at, approved_sha256, approved_by → people, approved_at |
 | `plans` | The plan that an agent made of a specification: an epic, what is wrong with it, and the approval of a person | **epic_id** → work_items, specification_id → work_items, specification, not_covered, noted, faults, head, approved_at, approved_by → people |
 | `plan_rounds` | Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history | **run_id**, epic_id → plans, number, request, changed_parts, started_by → people, started_at, faults_before, faults_after, outcome, outcome_reason, ended_at |
+| `role_models` | The model of each role of agents, for one repository or for all. A run copies them when it is made | **id**, repository_id → repositories, role, model, set_by → people, set_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

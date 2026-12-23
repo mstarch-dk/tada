@@ -353,6 +353,11 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		}
 	}
 	p.Obstacles = obstacles(settings)
+	if len(p.Obstacles) == 0 && b.Obstacle != nil {
+		if why := b.Obstacle(ctx, db.New(b.Pool), pgUUID(repository), settings.StartSettings, settings.DataLevel); why != "" {
+			p.Obstacles = append(p.Obstacles, why)
+		}
+	}
 	p.MayPull = a.decides(auth.PullPackages) == nil
 	return p, nil
 }
