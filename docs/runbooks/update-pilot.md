@@ -1,6 +1,8 @@
 # Update the servers of the pilot
 
-For tada (Think, Architect, Develop, Assure): how the operator updates both servers. Once a week, after the [weekly round](../supply-chain.md#the-weekly-round), and at once when the scan finds something that is known to be exploited. It takes 10 to 30 minutes, and runs must wait.
+[Contents for administrators](../admin/README.md)
+
+For tada (Think, Architect, Develop, Assure): how the server administrator updates both servers. Once a week, after the [weekly round](../supply-chain.md#the-weekly-round), and at once when the scan finds something that is known to be exploited. It takes 10 to 30 minutes, and runs must wait.
 
 All commands need `export PILOT_DIR=~/tada-pilot`.
 

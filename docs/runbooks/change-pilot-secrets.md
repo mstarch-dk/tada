@@ -1,6 +1,8 @@
 # Change a secret of the pilot
 
-For tada (Think, Architect, Develop, Assure): how the operator changes each secret on the two servers. All are in `secrets.sops.yaml` in your private directory, encrypted for two keys: yours and that of the platform server. The sandbox server has no secret of tada.
+[Contents for administrators](../admin/README.md)
+
+For tada (Think, Architect, Develop, Assure): how the server administrator changes each secret on the two servers. All are in `secrets.sops.yaml` in your private directory, encrypted for two keys: yours and that of the platform server. The sandbox server has no secret of tada.
 
 ## The normal way
 

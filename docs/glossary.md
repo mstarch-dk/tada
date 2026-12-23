@@ -47,7 +47,7 @@ What the words mean in tada. A word can mean something else in another product.
 | Word | Meaning |
 | --- | --- |
 | **Role** | What a person may do in tada: `viewer`, `operator`, `approver` or `admin`. Each includes the ones before it ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)) |
-| **Operator** | The role that releases work and starts, steers and stops runs. Some runbooks still use the word for the server administrator |
+| **Operator** | The role that releases work and starts, steers and stops runs. |
 | **Server administrator** | The person who looks after the servers. This is access to machines, and not a role in tada |
 | **Data level** | Which model providers may see the code of a repository: `none` (the default), `eu` or `standard` ([ADR-0004](adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md)) |
 | **Protected path** | A file that no agent may change, because it controls how work is checked ([ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md)) |
