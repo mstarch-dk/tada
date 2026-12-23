@@ -191,11 +191,17 @@
     <text class="small" x="12" y="96">checked every 15 minutes</text>
   </g>
   <g class="box" data-service="mcp-gateway" transform="translate(736 680)">
-    <rect class="service" width="196" height="122" rx="10"/>
+    <rect class="service" width="196" height="54" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">mcp-gateway</text>
-    <text class="tech" x="12" y="46">policy service</text>
-    <text class="small" x="12" y="64">decides on tool calls</text>
+    <text class="small" x="12" y="45">decides on tool calls</text>
+    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
+  </g>
+  <g class="box" data-service="backlog-tools" transform="translate(736 748)">
+    <rect class="service" width="196" height="54" rx="10"/>
+    <use href="#plug" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">backlog-tools</text>
+    <text class="small" x="12" y="45">agents read the backlog</text>
     <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
@@ -282,7 +288,8 @@
   <path class="line git" data-from="orchestrator-worker" data-to="forgejo" d="M932 290H944V405H972" marker-end="url(#a-git)"/>
   <path class="line git" data-from="integrations" data-to="forgejo" d="M932 440H972" marker-end="url(#a-git)"/>
   <path class="line s3" data-from="audit-copier" data-to="minio" d="M736 585H723" marker-end="url(#a-s3)"/>
-  <path class="line http" data-from="agentgateway" data-to="mcp-gateway" d="M975 740H935" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="agentgateway" data-to="mcp-gateway" d="M975 712H935" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M975 780H935" marker-end="url(#a-http)"/>
   <path class="line http" d="M125 337V367" marker-end="url(#a-http)"/>
   <path class="line http" data-from="tada" data-to="api" d="M220 430H309" marker-end="url(#a-http)"/>
   <path class="line http" data-from="web" data-to="api" d="M220 585H234V455H309" marker-end="url(#a-http)"/>
@@ -366,7 +373,7 @@
   <text class="small halo mid" x="1242" y="444">:3000 git</text>
   <path class="line http" data-from="forwarder" data-to="package-mirror" d="M1322 586H1173" marker-end="url(#a-http)"/>
   <text class="small halo mid" x="1242" y="578">:8082 HTTP</text>
-  <path class="line http planned" data-from="forwarder" data-to="agentgateway" d="M1322 740H1173" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="forwarder" data-to="agentgateway" d="M1322 740H1173" marker-end="url(#a-http)"/>
   <text class="small halo mid" x="1242" y="732">MCP</text>
 
   <!-- Outside -->

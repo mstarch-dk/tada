@@ -161,7 +161,7 @@ It shows that the token of `tada-agent` can push ordinary files to the branch of
 
 ### Hot reload
 
-`make dev-app-up` runs tada's own services, `api` on <http://localhost:8080>, `model-gateway` on <http://localhost:8081>, `orchestrator-worker`, `audit-copier` and `mcp-gateway`, with hot reload. The endpoint for tools is agentgateway, on <http://localhost:8082/mcp>, with an MCP server for tests behind it ([mcpgateway](../internal/mcpgateway/README.md)). It starts core if needed, seeds the Forgejos and applies the migrations first. A small sample service shows how hot reload works:
+`make dev-app-up` runs tada's own services, `api` on <http://localhost:8080>, `model-gateway` on <http://localhost:8081>, `orchestrator-worker`, `audit-copier`, `mcp-gateway` and `backlog-tools`, with hot reload. The endpoint for tools is agentgateway, on <http://localhost:8082/mcp>, with `backlog-tools` and an MCP server for tests behind it ([mcpgateway](../internal/mcpgateway/README.md)). Agents see the tools of the backlog once you have [approved them](../internal/backlogtools/README.md#a-new-environment). It starts core if needed, seeds the Forgejos and applies the migrations first. A small sample service shows how hot reload works:
 
 ```bash
 make dev-sample  # run it and follow its log; Ctrl-C stops it

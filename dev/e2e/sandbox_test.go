@@ -31,7 +31,7 @@ func TestSandboxNetwork(t *testing.T) {
 	}
 	ports := map[string]string{
 		"postgres": "5432", "temporal": "7233", "minio": "9000", "github-standin": "3000", "api": "8080",
-		"mcp-gateway": "8080", "mcp-fixture": "8080", // only agentgateway may ask them
+		"mcp-gateway": "8080", "mcp-fixture": "8080", "backlog-tools": "8080", // only agentgateway may ask them
 	}
 	var reach map[string]int
 	var outside func(service, port string) (address string, err error)

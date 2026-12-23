@@ -4,7 +4,7 @@ Decides which tools the agents of a run can use. The binary is `cmd/mcp-gateway`
 
 agentgateway is the only tool endpoint for a sandbox. It speaks MCP with agents and servers, and asks `mcp-gateway` before each request and after each result. If `mcp-gateway` does not answer, nothing passes. [Its configuration](../../deploy/agentgateway/config.yaml) is the same everywhere.
 
-**No agent has a tool yet.** The only server is a fixture for tests, `mcp-fixture`. TASK-29.7 [Agents read the backlog] brings the first real one.
+There are two servers: [`backlog-tools`](../backlogtools/README.md), with which agents read the backlog, and a fixture for tests, `mcp-fixture`. An environment without agentgateway runs its agents without tools.
 
 ## What happens to a call
 
@@ -25,7 +25,7 @@ agentgateway is the only tool endpoint for a sandbox. It speaks MCP with agents 
 
 ## Which tools a run has
 
-The run token has a list of `server/tool`, and an empty one allows nothing. An agent without tools gets no token for them ([runcreds](../runcreds/runcreds.go)). An agent sees a tool as `server_tool`.
+The run token has a list of `server/tool`, and an empty one allows nothing. An agent without tools gets no token for them ([runcreds](../runcreds/runcreds.go)). An agent sees a tool as `server_tool`, such as `backlog_read`. The list comes from the definition of the agent (`tools`). A tool that nobody approved in this environment is missing, and the agent works without it.
 
 ## Approving a tool
 

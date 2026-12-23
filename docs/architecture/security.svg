@@ -74,8 +74,8 @@
   <text class="strong" x="172" y="492">Agent and the code of the repository</text>
   <text class="sub" x="172" y="510">untrusted, also when it works for us</text>
   <use href="#key" x="134" y="526" width="22" height="22"/>
-  <text class="small" x="172" y="536">Its only credentials: tokens of this run, for models</text>
-  <text class="small" x="172" y="552">and for one repository. They end with the run.</text>
+  <text class="small" x="172" y="536">Its only credentials: tokens of this run, for models,</text>
+  <text class="small" x="172" y="552">tools and one repository. They end with the run.</text>
   <rect x="557" y="479" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="588" y="492">T07 T14</text>
 
   <!-- The only ways out -->
@@ -156,15 +156,16 @@
   <text class="small" x="1007" y="590">the only way to tools</text>
   <use href="#check" x="985" y="599" width="15" height="15"/>
   <text class="small" x="1007" y="611">mcp-gateway decides on each call and result</text>
-  <rect x="827" y="629" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="858" y="642">T04 T05</text>
-  <g class="box planned" transform="translate(1412 562)">
-    <rect class="external" width="258" height="94" rx="10"/>
+  <rect x="827" y="629" width="117" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="885" y="642">T04 T05 T30 T31</text>
+  <g class="box" data-service="backlog-tools" transform="translate(1412 562)">
+    <rect class="service" width="258" height="94" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
-    <text class="name" x="36" y="25">MCP servers</text>
-    <text class="small" x="12" y="46">each with its own key</text>
+    <text class="name" x="36" y="25">backlog-tools</text>
+    <text class="small" x="12" y="46">MCP server with its own key</text>
+    <text class="small" x="12" y="64">reads the backlog of one repository</text>
   </g>
-  <path class="line http planned" d="M720 609H797" marker-end="url(#a-http)"/>
-  <path class="line http planned" d="M1330 609H1409" marker-end="url(#a-http)"/>
+  <path class="line http" d="M720 609H797" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M1330 609H1409" marker-end="url(#a-http)"/>
 
   <!-- The way of a change -->
   <text class="zone" x="30" y="706">3  The way of a change to the product</text>

@@ -63,9 +63,15 @@ func task(prompt definition.Prompt, texts map[definition.Artifact]string) (strin
 	})
 }
 
-func workItemText(title, body string) string {
+// workItemText is the item as an agent gets it. around is what the backlog knows
+// about it, from backlog.ForStart.
+func workItemText(title, body, around string) string {
 	title, _ = clean(title)
-	return "Title: " + strings.Join(strings.Fields(title), " ") + "\n\n" + body
+	text := "Title: " + strings.Join(strings.Fields(title), " ") + "\n\n" + body
+	if around != "" {
+		text += "\n\n" + around
+	}
+	return text
 }
 
 // inputText is what an agent reads of an artifact.

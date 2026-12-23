@@ -165,6 +165,11 @@ func sandboxes(ctx context.Context, store agentrun.Postgres, flow *bugfix.Activi
 	flow.Runner = &agentrun.Runner{
 		Version: version(), Sandboxes: provider, Executors: executors, Store: store, Gateway: address("model-gateway"),
 	}
+	if place.ports["agentgateway"] != 0 {
+		flow.Runner.ToolGateway = address("agentgateway") + "/mcp"
+	} else {
+		log.Print("agentgateway is not in SANDBOX_SERVICES, so agents work without the tools that their definitions name")
+	}
 	flow.Gates = newGates(store, provider)
 	flow.SandboxForgejo = address("forgejo")
 	flow.Images = place.snapshots

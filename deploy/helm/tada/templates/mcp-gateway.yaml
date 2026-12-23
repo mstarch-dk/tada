@@ -117,4 +117,61 @@ spec:
   selector: {app: mcp-gateway}
   ports:
     - {name: http, port: 8080, targetPort: http}
+---
+# The MCP server with which agents read the backlog of their repository.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backlog-tools
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backlog-tools}
+  template:
+    metadata:
+      labels: {app: backlog-tools}
+      annotations: {tada/config-version: {{ .Values.mcpGateway.configVersion | quote }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: backlog-tools
+          image: {{ include "tada.image" . }}
+          command: [backlog-tools]
+          env:
+            {{- with .Values.tracesEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: postgres-credentials, key: {{ .Values.database.user }}}}
+            # A password with characters that are special in a URL does not work.
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.database.user }}:$(POSTGRES_PASSWORD)@{{ .Values.database.host }}:5432/{{ .Values.database.name }}"
+            - {name: KEY_FILE, value: /run/keys/backlog.key}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: keys, mountPath: /run/keys, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: keys
+          secret:
+            secretName: {{ .Values.mcpGateway.keysSecret }}
+            items: [{key: backlog.key, path: backlog.key}] # and none of the others
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backlog-tools
+spec:
+  selector: {app: backlog-tools}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
 {{- end }}

@@ -55,7 +55,10 @@ type bench struct {
 
 // newBench starts agentgateway in a container. It reaches this process at the
 // address that the host has for containers, which nothing outside reaches.
-func newBench(t *testing.T) *bench {
+func newBench(t *testing.T) *bench { return newBenchFor(t, "", nil) }
+
+// newBenchFor puts another server in the place of the fixture.
+func newBenchFor(t *testing.T, name string, server func(pool *pgxpool.Pool, keyFile string) http.Handler) *bench {
 	t.Helper()
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
@@ -99,7 +102,11 @@ func newBench(t *testing.T) *bench {
 		return s
 	}
 	b.mcp = mcp.New(serverKey)
-	fixture := serve(b.mcp)
+	var served http.Handler = b.mcp
+	if server != nil {
+		b.server, served = name, server(pool, filepath.Join(keys, "server.key"))
+	}
+	fixture := serve(served)
 
 	targets := fmt.Sprintf(`[{"name":%q,"mcp":{"host":"%s/mcp"},"policies":{"backendAuth":{"key":{"value":{"file":"/run/keys/server.key"}}}}}]`, b.server, fixture.URL)
 	servers, err := ParseServers(targets)
@@ -108,6 +115,9 @@ func newBench(t *testing.T) *bench {
 	b.Gateway = &Gateway{Pool: pool, Servers: servers, Tools: map[string]definition.Tool{
 		b.server + "/echo": {}, b.server + "/count": {}, b.server + "/who_am_i": {}, b.server + "/injected": {UntrustedContent: true},
 	}}
+	if server != nil {
+		b.Tools = definition.Known.Tools
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/jwks.json", func(w http.ResponseWriter, _ *http.Request) {
 		set, err := runtoken.KeySet(publicKeys)

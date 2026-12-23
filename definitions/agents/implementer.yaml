@@ -12,7 +12,7 @@ inputs:
   gate-results: optional # of the try before
 outputs: [diff]
 repository: write
-tools: []
+tools: [backlog/search, backlog/read]
 sandbox:
   profile: repository
   egress: {packages: false, addresses: []}

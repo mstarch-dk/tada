@@ -28,9 +28,9 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `modelGateway.runTokenKeysConfigMap` | `dev/.run-token/public.pem` | made from the same file by `make kind-app` | ConfigMap with the public key of `orchestrator-worker` | as staging |
 | `runTokens.signingKeySecret` | `dev/.run-token/private.pem` | made from the same file by `make kind-app` | Secret with the private key of `orchestrator-worker`; [how to change it](runbooks/change-run-token-key.md) | as staging |
 | `forgejo.runAdminTokenSecret` | `dev/.env.forgejo`, from the seed | made from the seed by `make kind-app` | Secret with the token of `tada-run-admin`, see below | as staging |
-| `mcpGateway.enabled` | always runs | `true` | `false`: no agent has a tool yet | as staging |
-| `mcpGateway.targets` | `mcp-fixture`, the MCP server for tests | the same | the MCP servers of this environment | as staging |
-| `mcpGateway.keysSecret` | `dev/.mcp-keys/` | made from the same files by `make kind-app` | Secret with `hook.key`, which only agentgateway and `mcp-gateway` have, and a key for each MCP server | as staging |
+| `mcpGateway.enabled` | always runs | `true` | `false`: agents work without tools until [it is set up](../internal/backlogtools/README.md#a-new-environment) | as staging |
+| `mcpGateway.targets` | `backlog-tools`, and `mcp-fixture` for tests | the same | `backlog-tools`, the default | as staging |
+| `mcpGateway.keysSecret` | `dev/.mcp-keys/` | made from the same files by `make kind-app` | Secret with `hook.key`, which only agentgateway and `mcp-gateway` have, and a key for each MCP server, such as `backlog.key` | as staging |
 | `modelGateway.modes` | all four | all four | `live`, the default | `live`, the default |
 | `modelGateway.fakeScriptsConfigMap` | `dev/fakes/model` | made from the same directory by `make kind-app` | not used | not used |
 | `temporal.certificateSecretPrefix` (both charts) | `dev/.temporal-tls/`, made by `make dev-up` | made from the same files by `make kind-deps` | Secrets from `deploy/temporal-certs.sh`; [how to change them](runbooks/change-temporal-certificates.md) | as staging |
@@ -98,12 +98,13 @@ No two services share one, except for the role `tada_service` in Postgres and th
 | `orchestrator-worker` | `tada_service` | certificate `orchestrator-worker` | user `orchestrator-worker`: read and write `artifacts`, write the events of agents to `recorded-activities`, and list and delete in both | token of `tada-bot` with `write:repository`, which cannot change rules or issues; token of `tada-run-admin`, see above |
 | `model-gateway` | `tada_service` | – | user `model-gateway`: write to and read from `recorded-activities`; only with the modes record and replay | – |
 | `mcp-gateway` | `tada_service` | – | – | – |
+| `backlog-tools` | `tada_service` | – | – | – |
 | agentgateway | – | – | – | – |
 | `audit-copier` | `tada_audit` | – | user `audit-copier`: write to and read from `audit-log`, and list it | – |
 | `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
 | `env-builder` | – | – | – | – |
 
-**For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions.
+**For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions. An MCP server has only its own.
 
 **The registry of snapshots** answers nobody without a login. Only `env-builder` may write, with the Secret `snapshot-writer`; only its pod mounts it. `orchestrator-worker` and the nodes only read, with [another login](#the-login-for-reading-snapshots). No sandbox sees either. In kind, `env-builder` also gets the token of `tada-bot` on the stand-in, to clone the fixtures, which are private there; git sends it only to that address. `make kind-policies` shows that nobody else may write, and that nobody reads without a login.
 

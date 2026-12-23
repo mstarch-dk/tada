@@ -27,9 +27,8 @@ type Tool struct {
 	OutboundChannel bool
 }
 
-// Known is the catalog of this version of tada. There are no tools before
-// the first MCP server (TASK-29.7). The unit tests compare it with model-gateway and the
-// gates.
+// Known is the catalog of this version of tada. The unit tests compare it with
+// model-gateway, the gates and the MCP server of the backlog.
 var Known = Catalog{
 	Models: map[string]string{
 		"claude-sonnet-5-5": "claude",
@@ -37,6 +36,11 @@ var Known = Catalog{
 		"zai-org/GLM-5.3":   "glm",
 	},
 	Checks: rule.Results,
+	Tools: map[string]Tool{
+		// Outsiders and agents write items too, also those that a person released.
+		"backlog/search": {PrivateData: true, UntrustedContent: true},
+		"backlog/read":   {PrivateData: true, UntrustedContent: true},
+	},
 }
 
 // limit is what the table in docs/threat-model.md allows a role.

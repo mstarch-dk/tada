@@ -347,8 +347,8 @@ func supportedAgent(agent definition.Agent) error {
 		return fmt.Errorf("the agent %s must have the right write on the repository", agent.Name)
 	case !agent.Model.ChosenAtStart:
 		return fmt.Errorf("the model of the agent %s must be chosen at the start", agent.Name)
-	case len(agent.Tools) > 0 || agent.Sandbox.Egress.Packages || len(agent.Sandbox.Egress.Addresses) > 0:
-		return fmt.Errorf("the agent %s can have no tools, packages or extra addresses", agent.Name)
+	case agent.Sandbox.Egress.Packages || len(agent.Sandbox.Egress.Addresses) > 0:
+		return fmt.Errorf("the agent %s can have no packages or extra addresses", agent.Name)
 	}
 	return nil
 }

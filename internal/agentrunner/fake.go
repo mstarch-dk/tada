@@ -23,6 +23,8 @@ type FakeJob struct {
 	MaxSteps int
 	// For Ask
 	Model, Gateway, Token, System, Task string
+	// For commands: $TOOL_GATEWAY and $TOOL_TOKEN
+	ToolGateway, ToolToken string
 }
 
 // FakeStep has one of these.
@@ -115,7 +117,7 @@ func fakeAgent(in io.Reader, out io.Writer, inbox string) error {
 			unread = false
 		case step.Run != "":
 			event(executor.ToolCall, executor.Event{Tool: "terminal", Call: call, Text: step.Run})
-			output, err := fakeCommand(ctx, step.Run, message)
+			output, err := fakeCommand(ctx, step.Run, "MESSAGE="+message, "TOOL_GATEWAY="+job.ToolGateway, "TOOL_TOKEN="+job.ToolToken)
 			if ctx.Err() == nil {
 				event(executor.ToolResult, executor.Event{Tool: "terminal", Call: call, Text: output, Failed: err != nil})
 			}
@@ -134,10 +136,10 @@ func fakeAgent(in io.Reader, out io.Writer, inbox string) error {
 	return end(executor.Finished, "")
 }
 
-func fakeCommand(ctx context.Context, script, message string) (string, error) {
+func fakeCommand(ctx context.Context, script string, env ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "bash", "-c", script)
 	cmd.Dir = executor.Repo
-	cmd.Env = append(os.Environ(), "MESSAGE="+message)
+	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second

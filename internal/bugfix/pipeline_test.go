@@ -107,7 +107,7 @@ func TestUnsupported(t *testing.T) {
 		"can only read":               agent(func(a *definition.Agent) { a.Inputs[definition.Plan] = definition.Required }),
 		"have the right write":        agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
 		"must be chosen at the start": agent(func(a *definition.Agent) { a.Model = definition.Model{Primary: "mistral-5-flash"} }),
-		"no tools, packages":          agent(func(a *definition.Agent) { a.Tools = []string{"web/fetch"} }),
+		"no packages":                 agent(func(a *definition.Agent) { a.Sandbox.Egress.Packages = true }),
 	} {
 		t.Run(want, func(t *testing.T) {
 			set := shipped(t)

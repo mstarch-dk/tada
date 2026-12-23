@@ -59,7 +59,7 @@ func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt,
 func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, agent definition.Agent) (texts map[definition.Artifact]string, ended bool, err error) {
 	texts = map[definition.Artifact]string{}
 	if _, ok := agent.Inputs[definition.WorkItem]; ok || !in.Plan.Typed {
-		texts[definition.WorkItem] = workItemText(run.Title, run.Body)
+		texts[definition.WorkItem] = workItemText(run.Title, run.Body, run.Backlog)
 	}
 	if !in.Plan.Typed {
 		feedback, err := a.feedback(ctx, in)

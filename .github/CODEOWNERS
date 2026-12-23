@@ -65,6 +65,8 @@ ruff.toml @mstarch-dk
 /internal/runtoken @mstarch-dk
 /cmd/mcp-gateway @mstarch-dk
 /internal/mcpgateway @mstarch-dk
+/cmd/backlog-tools @mstarch-dk
+/internal/backlogtools @mstarch-dk
 /proto/agentgateway @mstarch-dk
 /internal/runcreds @mstarch-dk
 /cmd/forwarder @mstarch-dk

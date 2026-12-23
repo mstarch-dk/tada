@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"tada/internal/auth"
+	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/runcontrol"
@@ -150,7 +151,8 @@ func settingsOf(m *tadav1.RunSettings) (Settings, error) {
 	return s, nil
 }
 
-// start copies the text to the run. That is what the person accepts.
+// start copies the text to the run, with the criteria, the parent and the results
+// of the blockers. That is what the person accepts.
 func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, settings Settings) (*tadav1.HiddenText, error) {
 	row, err := q.LockWorkItem(ctx, pgUUID(item))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -175,8 +177,12 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	if err != nil {
 		return nil, err
 	}
+	around, err := backlog.ForStart(ctx, q, pgUUID(item))
+	if err != nil {
+		return nil, err
+	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
-		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body,
+		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
 		StartedBy: pgUUID(person), Settings: stored,
 	}); err != nil {
 		return nil, err
@@ -184,7 +190,7 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(person)}), q.StartWorkItem(ctx, pgUUID(item))); err != nil {
 		return nil, err
 	}
-	hidden := hiddenIn(row.Title, row.Body)
+	hidden := hiddenIn(row.Title, row.Body+"\n"+around)
 	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters})
 	if err != nil {
 		return nil, err

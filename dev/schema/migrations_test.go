@@ -155,7 +155,7 @@ INSERT INTO work_items (id, repository_id, type, state, title, body, created_by,
     (id(3), id(1), 'bug_fix', 'declined', 'newer', 'b', id(1), now() + interval '1 minute');
 UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
 	var runs string
-	const allRuns = "SELECT string_agg(r::text, ',' ORDER BY id) FROM runs r"
+	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog')::text, ',' ORDER BY id) FROM runs r" // backlog is new
 	if err := conn.QueryRow(t.Context(), allRuns).Scan(&runs); err != nil {
 		t.Fatal(err)
 	}

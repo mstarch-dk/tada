@@ -76,7 +76,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line | 29.4 [MCP for assistants], 29.11 [Move of the backlog] |
-| 8 | [Give agents the context](#8-give-agents-the-context) | Missing | 29.7 [Agents read the backlog], 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
+| 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.9 [Pages with a map], 21.18 [Live steering], 21.21 [UI for intake] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
@@ -192,13 +192,13 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 *As an operator, I want an agent to know why its item exists and what was decided before, so that it does not have to guess and I do not have to repeat myself.*
 
-- [ ] Each agent gets its item, the criteria, the epic, and the results of what the item depends on
-- [ ] It can search and read the rest of the backlog of its repository
+- [x] Each agent gets its item, the criteria, the epic, and the results of what the item depends on
+- [x] It can search and read the released and finished items of its repository
 - [ ] It leaves a closing note: what was done, what was decided and why, and what was not checked
 - [ ] I see the note when I decide, and later agents can read it after that
 - [ ] The reviewer sees the same purpose and criteria as the implementer
 
-**Today:** an agent gets the title and text of its item, and the repository. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
+**Today:** an agent gets its item with the criteria, the epic and the results of what blocked it, and has two [tools](../internal/backlogtools/README.md) to search and read the backlog. The pilot does not have the tools yet. Agents leave no notes. Work on tada itself shows what is missing: finished tasks with their plan, decisions and open points are what later tasks build on.
 
 ### 9. Turn findings into follow-ups
 

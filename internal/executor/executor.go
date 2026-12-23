@@ -64,6 +64,11 @@ type Job struct {
 	// and Token the run token for it.
 	Model, Gateway, Token string
 
+	// ToolGateway is the address of MCP in the sandbox, and ToolToken the run
+	// token for it. Both are empty for an agent without tools of tada. An agent
+	// must also work when the address does not answer.
+	ToolGateway, ToolToken string
+
 	// System is what tada tells the agent about its work, and Task is the work.
 	System, Task string
 

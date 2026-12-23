@@ -30,11 +30,15 @@ environment: dev
 login: {auth: dev}
 web: {url: "http://localhost:8080"}
 
-# The MCP server for tests, from dev/fakes/mcp. No agent can use its tools.
+# The backlog, and the MCP server for tests from dev/fakes/mcp, whose tools no
+# agent can use.
 mcpGateway:
   enabled: true
   lookInterval: 5s
   targets:
+    - name: backlog
+      mcp: {host: "http://backlog-tools:8080/mcp"}
+      policies: {backendAuth: {key: {value: {file: /run/keys/backlog.key}}}}
     - name: fixture
       mcp: {host: "http://mcp-fixture:8080/mcp"}
       policies: {backendAuth: {key: {value: {file: /run/keys/fixture.key}}}}

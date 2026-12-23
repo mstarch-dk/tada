@@ -77,7 +77,7 @@ func TestTableOfRights(t *testing.T) {
 		{"Read", func(a Actor) error {
 			_, err := w.api(a).GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: in, Number: hostNumber}))
 			return err
-		}, everybody, func() error { _, err := w.Get(ctx, agent, host); return err }, false}, // until 29.7 [Agents read the backlog]
+		}, everybody, func() error { _, err := w.Get(ctx, agent, host); return err }, false}, // agents have ReadAsAgent
 		{"Search", func(a Actor) error {
 			_, err := w.api(a).ListItems(ctx, connect.NewRequest(&tadav1.ListItemsRequest{Repository: in, Search: "host"}))
 			return err

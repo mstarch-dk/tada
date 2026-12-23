@@ -22,7 +22,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 ## What to know
 
-- **Only an operator starts a run.** The text that this person sends is stored in the work item and is the only text that the agent gets. Nothing reads the issue again, so a later edit has no effect.
+- **Only an operator starts a run.** The agent gets the text of the item, its criteria, its parent and the results of what blocked it, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items.
 - **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
 - **A step reads only its declared inputs,** as typed artifacts that are fixed when it begins ([handover.go](handover.go), [ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). What an agent writes is marked as untrusted, and so are the results of the gates about it.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.

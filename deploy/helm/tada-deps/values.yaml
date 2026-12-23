@@ -16,8 +16,9 @@ network:
     orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000}
     model-gateway: {postgres: 5432, minio: 9000}
     # Both also reach the MCP servers; values-kind.yaml has the one for tests.
-    agentgateway: {mcp-gateway: 8080}
-    mcp-gateway: {postgres: 5432}
+    agentgateway: {mcp-gateway: 8080, backlog-tools: 8080}
+    mcp-gateway: {postgres: 5432, backlog-tools: 8080}
+    backlog-tools: {postgres: 5432}
     audit-copier: {postgres: 5432, minio: 9000}
     # The stand-in is only in kind.
     integrations: {postgres: 5432, forgejo: 3000, github-standin: 3000}
