@@ -79,12 +79,12 @@
     <text class="small" x="12" y="62">is done, and what has to come first.</text>
     <text class="small" x="12" y="78">Nothing starts from an item alone</text>
   </g>
-  <g class="box planned" transform="translate(320 360)">
+  <g class="box" transform="translate(320 360)">
     <rect class="person" width="260" height="106" rx="10"/>
     <use href="#person" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">A person approves the plan</text>
-    <text class="small" x="12" y="46">or asks for changes,</text>
-    <text class="small" x="12" y="62">as often as needed</text>
+    <text class="small" x="12" y="46">or asks for changes, as often as</text>
+    <text class="small" x="12" y="62">needed. Approving starts nothing</text>
   </g>
   <g class="box" transform="translate(320 516)">
     <rect class="sandbox" width="260" height="106" rx="10"/>
@@ -97,11 +97,11 @@
   <path class="line out" d="M270 257H317" marker-end="url(#a-out)"/>
   <path class="line out" d="M270 413H295V285H317" marker-end="url(#a-out)"/>
   <path class="line out" d="M270 569H317" marker-end="url(#a-out)"/>
-  <path class="line out planned" d="M390 516V469" marker-end="url(#a-out)"/>
+  <path class="line out" d="M390 516V469" marker-end="url(#a-out)"/>
   <text class="small halo" x="400" y="496">plan</text>
-  <path class="line out planned" d="M510 466V513" marker-end="url(#a-out)"/>
+  <path class="line out" d="M510 466V513" marker-end="url(#a-out)"/>
   <text class="small halo end" x="500" y="496">changes</text>
-  <path class="line out planned" d="M450 360V313" marker-end="url(#a-out)"/>
+  <path class="line out" d="M450 360V313" marker-end="url(#a-out)"/>
   <text class="small halo" x="460" y="340">approved</text>
 
   <!-- Release -->

@@ -49,7 +49,7 @@ Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) an
 | --- | --- |
 | [overview.md](overview.md) | How does work flow through tada, what does it consist of, where does it run, and what keeps it safe? Four posters |
 | [services.md](services.md) | Which services exist, and who calls whom? |
-| [pipeline.md](pipeline.md) | What happens between an issue and a merged pull request, and where do people decide? |
+| [pipeline.md](pipeline.md) | What happens between a work item and a merged pull request, and where do people decide? |
 | [agent-run.md](agent-run.md) | How does one agent run start, work, recover and end? |
 | [promotion.md](promotion.md) | How does code get from an agent's branch to the product, and when do gate results expire? |
 | [deployment.md](deployment.md) | Which machine holds what, and what can reach it? |
