@@ -4,10 +4,10 @@ title: Compare the general pipeline with the bug-fix flow on the baseline tasks
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:54Z'
-updated_date: '2026-12-23T20:38:50Z'
+updated_date: '2026-12-23T20:45:05Z'
 field_updated_at:
   labels: '2026-12-23T20:38:50.273Z'
-  content: '2026-12-23T20:38:50.273Z'
+  content: '2026-12-23T20:45:05.607Z'
 labels:
   - phase-2
   - evals
@@ -16,6 +16,7 @@ milestone: m-2
 dependencies:
   - TASK-21.23
   - TASK-21.25
+  - TASK-12.17
 references:
   - >-
     docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
@@ -49,4 +50,6 @@ More freedom can suit one model and confuse another. ADR-0039 keeps the bug-fix 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: also the first comparison of models (see 21.25), and it takes over the real use of the reviewer from 21.10.
+
+2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. The security review 12.17 stays a condition for real runs, and is now named here directly.
 <!-- SECTION:NOTES:END -->

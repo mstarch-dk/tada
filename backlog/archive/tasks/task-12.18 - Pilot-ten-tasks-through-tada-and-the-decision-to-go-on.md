@@ -4,6 +4,9 @@ title: 'Pilot: ten tasks through tada, and the decision to go on'
 status: To Do
 assignee: []
 created_date: '2026-12-19T20:42:00Z'
+updated_date: '2026-12-23T20:45:06Z'
+field_updated_at:
+  content: '2026-12-23T20:45:06.896Z'
 labels:
   - phase-1
   - pilot
@@ -37,3 +40,9 @@ Plan v3 makes everything after phase 1 depend on this result. The owner accepted
 - [ ] #5 New faults that tests missed are added to the replay set
 - [ ] #6 The owner has recorded the decision to go on, change course or stop, with the reason
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: cancelled by the owner: "it doesn't make sense to do this test". See the note in docs/research/success-criteria.md: wrong patches no longer decide about tada, and results are counted per model in 21.25 [Scoreboard of models].
+<!-- SECTION:NOTES:END -->
