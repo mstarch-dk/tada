@@ -11,7 +11,7 @@ The current picture of tada: what it consists of, how work flows through it, and
 flowchart LR
   requester["Requester"]
   team["Reviewer, owner,<br/>agent engineer"]
-  developer["Product developer"]
+  developer["Product developer,<br/>with an assistant"]
 
   tada["<b>tada</b><br/>Think, Architect,<br/>Develop, Assure"]
 
@@ -20,13 +20,14 @@ flowchart LR
   tools["MCP servers"]
   packages["Package registries"]
 
-  requester -.->|"work items"| tada
-  team -.->|"approvals, steering"| tada
-  tada <-.->|"issues, pull requests"| github
+  requester -->|"items, releases"| tada
+  team -->|"approvals, steering"| tada
+  tada <-->|"code, pull requests"| github
   tada -->|"code, prompts"| models
   tada -.->|"tool calls"| tools
   tada -->|"via a mirror"| packages
   developer -->|"commits, merges"| github
+  developer <-->|"shared backlog"| tada
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -35,10 +36,10 @@ flowchart LR
   class requester,team,developer person
   class tada service
   class github,models,tools,packages external
-  class github,tools planned
+  class tools planned
 ```
 
-Of tada's connections, two exist: to the model providers, in `model-gateway`, and to the package registries, in `package-mirror`. No run of a workflow uses them yet. Requesters can also open an issue on GitHub. People log in to tada with their GitHub account. tada's job ends when the pull request is merged; after that it only watches for reverts and incidents. The way to MCP servers exists, and the first server follows in phase 2, OpenAI and Google in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`. At `eu` and `standard`, Mistral may train on the code that it gets.
+Of tada's connections, three exist: to the model providers, in `model-gateway`, to the package registries, in `package-mirror`, and to GitHub, in `integrations`, which is tested with a test repository and not deployed on the pilot yet. Work comes from the shared backlog in tada, and not from issues on GitHub ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People log in to tada with their GitHub account. tada's job ends when the pull request is merged; after that it only watches for reverts and incidents. The way to MCP servers exists, and the only one so far is tada's own, `backlog-tools`. Servers from outside can follow. OpenAI and Google follow in phase 3. Locally, a second Forgejo stands in for GitHub. Which provider may see the code of a repository depends on its data level: `none` (the default), `eu` or `standard`. At `eu` and `standard`, Mistral may train on the code that it gets.
 
 Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) and 9, [ADR-0003](../adr/0003-run-agents-with-the-openhands-agent-server.md), [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md), [ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md), [ADR-0017](../adr/0017-approve-mistral-for-public-and-private-code.md), [ADR-0018](../adr/0018-tada-ends-at-the-merged-product-pull-request.md), [ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md).
 
@@ -46,7 +47,7 @@ Sources: plan sections [1](../../plans/01-platform-plan-v3.md#1-architecture) an
 
 | File | Question |
 | --- | --- |
-| [overview.md](overview.md) | What does tada consist of, where does it run, and what keeps it safe? Three posters |
+| [overview.md](overview.md) | How does work flow through tada, what does it consist of, where does it run, and what keeps it safe? Four posters |
 | [services.md](services.md) | Which services exist, and who calls whom? |
 | [pipeline.md](pipeline.md) | What happens between an issue and a merged pull request, and where do people decide? |
 | [agent-run.md](agent-run.md) | How does one agent run start, work, recover and end? |
@@ -75,6 +76,7 @@ Update the diagram **in the same change** as the thing it shows:
 | The executor, sandbox, gateways or run tokens | [agent-run.md](agent-run.md) |
 | Promotion, synchronisation, the merge queue, who may write to a branch, or how definitions get to tada | [promotion.md](promotion.md) |
 | A server, a network rule or an environment | [deployment.md](deployment.md) |
+| A place where a person decides, who may write to the backlog, or how work starts and ends | Also [flow.svg](flow.svg) |
 | A service, technology, connection, guard, credential, built image or environment | Also the posters in [overview.md](overview.md#changing-a-poster) |
 | A database table | Run `make generate`, which writes [schema.md](schema.md) from the migrations |
 
