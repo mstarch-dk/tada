@@ -90,7 +90,13 @@ CROSS JOIN LATERAL (SELECT by_agent.last_text IS NULL OR EXISTS (
     WHERE h.item_id = w.id AND a.kind = 'person' AND h.id > by_agent.last_text
       AND (h.field = 'state' AND h.after #>> '{}' IN ('ready', 'in_progress', 'done') OR h.field = 'released_at' AND h.after IS NOT NULL)) AS is) approved;
 
+-- How long the arguments of a call may be is a setting of mcp-gateway now, which
+-- Postgres does not know. It refuses a longer call before it stores anything.
+ALTER TABLE tool_calls DROP CONSTRAINT tool_calls_arguments_check;
+
 -- +goose Down
+-- For new rows only: longer ones can be there.
+ALTER TABLE tool_calls ADD CONSTRAINT tool_calls_arguments_check CHECK (octet_length(arguments::text) <= 65536) NOT VALID;
 CREATE OR REPLACE VIEW agent_items AS
 SELECT w.id, w.repository_id, w.number, w.type, w.state, w.title, w.body, w.labels, w.parent_id, w.updated_at,
        CASE WHEN by_agent.notes THEN '' ELSE w.notes END::text AS notes,

@@ -33,8 +33,9 @@ const (
 	headerRepository = "X-Tada-Repository"
 )
 
-// maxRequest is more than mcp-gateway lets through: 64 KiB of arguments.
-const maxRequest = 128 << 10
+// maxRequest is more than mcp-gateway can be set to let through: 8 MiB for a
+// message. How long the arguments may be is decided there.
+const maxRequest = 9 << 20
 
 // Backlog is what the tools need of it.
 type Backlog interface {

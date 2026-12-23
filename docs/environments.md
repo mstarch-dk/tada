@@ -30,6 +30,7 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `forgejo.runAdminTokenSecret` | `dev/.env.forgejo`, from the seed | made from the seed by `make kind-app` | Secret with the token of `tada-run-admin`, see below | as staging |
 | `mcpGateway.enabled` | always runs | `true` | `false`: agents work without tools until [it is set up](../internal/backlogtools/README.md#a-new-environment) | as staging |
 | `mcpGateway.targets` | `backlog-tools`, and `mcp-fixture` for tests | the same | `backlog-tools`, the default | as staging |
+| `mcpGateway.maxArgumentBytes` | `TADA_MAX_ARGUMENT_BYTES` | default | empty: the arguments of one call of a tool can have [256 KiB](../internal/mcpgateway/README.md#how-long-the-arguments-may-be) | as staging |
 | `mcpGateway.keysSecret` | `dev/.mcp-keys/` | made from the same files by `make kind-app` | Secret with `hook.key`, which only agentgateway and `mcp-gateway` have, and a key for each MCP server, such as `backlog.key` | as staging |
 | `modelGateway.modes` | all four | all four | `live`, the default | `live`, the default |
 | `modelGateway.fakeScriptsConfigMap` | `dev/fakes/model` | made from the same directory by `make kind-app` | not used | not used |
