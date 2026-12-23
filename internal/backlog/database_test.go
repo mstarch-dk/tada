@@ -818,6 +818,12 @@ func TestImportedItem(t *testing.T) {
 	for i := range files {
 		files[i] = fmt.Sprintf("deploy/pilot/platform/file-%d.yaml", i)
 	}
+	// Every repository shares these names. The tests of internal/backlogimport add
+	// them at the same time, in another order: one transaction with all of them
+	// could wait for theirs while they wait for this one.
+	for _, name := range []any{"@claude", "@mstarch", nil} {
+		w.exec("SELECT actor_id('imported', NULL, NULL, $1)", name)
+	}
 	require.NoError(t, pgx.BeginFunc(t.Context(), w.Pool, func(tx pgx.Tx) error {
 		for _, one := range []struct {
 			sql  string

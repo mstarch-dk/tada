@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:38Z'
-updated_date: '2026-12-23T08:06:29Z'
+updated_date: '2026-12-23T08:14:45Z'
 field_updated_at:
   status: '2026-12-23T08:06:29.978Z'
   assignee: '2026-12-23T07:05:49.847Z'
-  content: '2026-12-23T08:06:29.978Z'
+  content: '2026-12-23T08:14:45.658Z'
 labels:
   - backlog
   - cli
@@ -108,6 +108,8 @@ Details that were left open, and what was chosen:
 - Agents are refused in the rows Read and Add notes of the table until 29.7 [Agents read the backlog] and 29.8 [Closing notes].
 
 Found on the way: kind-e2e failed twice in TestFlow. A connection that Temporal refuses can end kubectl port-forward, and TestTemporalNeedsACertificate makes such connections. dev/kind/forward.sh now opens the forward again on the same port.
+
+backlog-test failed once with a deadlock in TestImportedItem: since 29.3 [Trial import] two packages add the same imported names to the table actors at the same time, in another order. The test now adds them first. For 29.11 [Move of the backlog]: two real imports at once, with names that are new to tada, could meet the same deadlock; Postgres then ends one of them, and nothing is half written.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
