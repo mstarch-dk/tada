@@ -61,14 +61,14 @@ flowchart TB
 
 ## What a sandbox can reach
 
-The four services below the sandbox are its only ways out. `agentgateway` asks `mcp-gateway` about every request and every result ([internal/mcpgateway](../../internal/mcpgateway/README.md)). The only tools are those of `backlog-tools`, with which an agent reads the backlog of its repository, asks a person for a decision, proposes other work, leaves a closing note, and stores and changes the plan of a specification ([internal/backlogtools](../../internal/backlogtools/README.md)). The pilot does not have these three yet, so agents there work without tools. A run reaches `package-mirror` only if the role of the person who started it, or released its item, allows that when it begins.
+The four services below the sandbox are its only ways out. `agentgateway` asks `mcp-gateway` about every request and every result ([internal/mcpgateway](../../internal/mcpgateway/README.md)). The only tools are those of `backlog-tools`, with which an agent reads the backlog of its repository, asks a person for a decision, proposes other work, leaves a closing note, and stores and changes the plan of a specification ([internal/backlogtools](../../internal/backlogtools/README.md)). An `implementer` reads, asks, proposes and leaves a note; a `planner` and a `reworker` read, and write the drafts of one plan. None of them can release an item. The pilot does not have these three services yet, so agents there work without tools. A run reaches `package-mirror` only if the role of the person who started it, or released its item, allows that when it begins.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart TB
   subgraph box["Sandbox: one per run"]
     runner["agent-runner"]
-    openhands["OpenHands"]
+    openhands["OpenHands<br/>implementer, planner<br/>or reworker"]
   end
   modelgw["model-gateway"]
   agentgw["agentgateway"]
@@ -78,7 +78,7 @@ flowchart TB
   llm["Model providers"]
   mcpgw["mcp-gateway"]
   backlogtools["backlog-tools"]
-  postgres[("postgres")]
+  postgres[("postgres<br/>the shared backlog")]
 
   runner --> openhands
   openhands -->|"models"| modelgw
@@ -90,7 +90,7 @@ flowchart TB
   agentgw -->|"allowed?"| mcpgw
   mcpgw -->|"reads the tools"| backlogtools
   agentgw -->|"tools of the backlog"| backlogtools
-  backlogtools -->|"backlog"| postgres
+  backlogtools -->|"reads, writes"| postgres
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a

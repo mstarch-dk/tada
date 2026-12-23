@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1250" width="1700" height="1250" role="img" aria-labelledby="title desc">
   <title id="title">The platform of tada: what runs where, and how the parts talk</title>
-  <desc id="desc">Two servers at Hetzner. The platform server holds the services of tada, its data and all credentials. The sandbox server runs the agents in isolated sandboxes, which reach only three services of the platform. People come in through a VPN.</desc>
+  <desc id="desc">Two servers at Hetzner. The platform server holds the services of tada, its data and all credentials. The sandbox server runs the agents in isolated sandboxes, which reach only four services of the platform. One of them, agentgateway, leads the agents to the shared backlog in Postgres, and is not on the pilot yet. People come in through a VPN.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -56,7 +56,7 @@
   <text class="title" x="30" y="52">tada: the platform</text>
   <text class="ask" x="30" y="82">What runs where, and how do the parts talk?</text>
   <text class="end sub" x="1670" y="52">tada (Think, Architect, Develop, Assure)</text>
-  <text class="end sub" x="1670" y="74">The pilot, as of 2026-12-21</text>
+  <text class="end sub" x="1670" y="74">The pilot, as of 2026-12-23</text>
 
   <!-- People and their tools -->
   <text class="zone" x="30" y="133">People</text>
@@ -74,14 +74,16 @@
     <use href="#terminal" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">tada</text>
     <text class="tech" x="12" y="46">Go, command line</text>
-    <text class="small" x="12" y="64">in a terminal</text>
+    <text class="small" x="12" y="64">in a terminal; assistants</text>
+    <text class="small" x="12" y="80">use it too, also by MCP</text>
   </g>
   <g class="box" data-service="web" transform="translate(30 525)">
     <rect class="service" width="190" height="122" rx="10"/>
     <use href="#browser" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">web</text>
     <text class="tech" x="12" y="46">React, TypeScript</text>
-    <text class="small" x="12" y="64">runs and approval</text>
+    <text class="small" x="12" y="64">the backlog with a map,</text>
+    <text class="small" x="12" y="80">runs and approval</text>
     <rect x="36" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="109" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <g class="box" transform="translate(30 680)">
@@ -118,7 +120,8 @@
     <use href="#gear" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">orchestrator-worker</text>
     <text class="tech" x="12" y="46">Go, Temporal SDK</text>
-    <text class="small" x="12" y="64">runs pipelines and gates</text>
+    <text class="small" x="12" y="64">starts released items,</text>
+    <text class="small" x="12" y="80">runs pipelines and gates</text>
     <g data-from="orchestrator-worker" data-to="postgres"><rect x="12" y="97" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="46" y="109.5" class="mid chip">postgres</text></g>
     <g data-from="orchestrator-worker" data-to="minio"><rect x="86.8" y="97" width="49" height="17" rx="8.5" fill="#3f9a68"/><text x="111" y="109.5" class="mid chip">minio</text></g>
   </g>
@@ -127,7 +130,8 @@
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">api</text>
     <text class="tech" x="12" y="46">Go, Connect RPC</text>
-    <text class="small" x="12" y="64">runs, roles, approvals</text>
+    <text class="small" x="12" y="64">the backlog, runs, roles,</text>
+    <text class="small" x="12" y="80">approvals</text>
     <g data-from="api" data-to="postgres"><rect x="12" y="97" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="46" y="109.5" class="mid chip">postgres</text></g>
     <g data-from="api" data-to="minio"><rect x="86.8" y="97" width="49" height="17" rx="8.5" fill="#3f9a68"/><text x="111" y="109.5" class="mid chip">minio</text></g>
   </g>
@@ -153,8 +157,9 @@
     <use href="#db" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">postgres</text>
     <text class="tech" x="12" y="46">PostgreSQL, pgvector</text>
-    <text class="small" x="12" y="64">a database for tada,</text>
-    <text class="small" x="12" y="80">Temporal, Forgejo, Dex</text>
+    <text class="small strong" x="12" y="64">the shared backlog</text>
+    <text class="small" x="12" y="80">and runs of tada; also for</text>
+    <text class="small" x="12" y="96">Temporal, Forgejo, Dex</text>
   </g>
   <g class="box" data-service="minio" transform="translate(524 525)">
     <rect class="store" width="196" height="122" rx="10"/>
@@ -190,19 +195,21 @@
     <text class="small" x="12" y="80">rules of the git hosts</text>
     <text class="small" x="12" y="96">checked every 15 minutes</text>
   </g>
-  <g class="box" data-service="mcp-gateway" transform="translate(736 680)">
+  <rect class="plain" x="728" y="668" width="212" height="150" rx="12"/>
+  <rect x="778" y="659" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="851" y="673" style="font-size:11px;font-weight:600">not on the pilot yet</text>
+  <g class="box" data-service="mcp-gateway" transform="translate(736 684)">
     <rect class="service" width="196" height="54" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">mcp-gateway</text>
-    <text class="small" x="12" y="45">decides on tool calls</text>
-    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
+    <text class="small" x="12" y="45">decides on calls</text>
+    <g data-from="mcp-gateway" data-to="postgres"><rect x="118" y="32" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="152" y="44.5" class="mid chip">postgres</text></g>
   </g>
-  <g class="box" data-service="backlog-tools" transform="translate(736 748)">
+  <g class="box" data-service="backlog-tools" transform="translate(736 757)">
     <rect class="service" width="196" height="54" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">backlog-tools</text>
-    <text class="small" x="12" y="45">agents read it, and ask</text>
-    <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
+    <text class="small" x="12" y="45">read, ask, plan</text>
+    <g data-from="backlog-tools" data-to="postgres"><rect x="118" y="32" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="152" y="44.5" class="mid chip">postgres</text></g>
   </g>
 
   <!-- What sandboxes may reach -->
@@ -237,7 +244,8 @@
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">agentgateway</text>
     <text class="tech" x="12" y="46">MCP</text>
-    <text class="small" x="12" y="64">the only way to tools</text>
+    <text class="small" x="12" y="64">the only way to tools:</text>
+    <text class="small" x="12" y="80">today, the backlog</text>
     <rect x="42" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="115" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
 
@@ -290,6 +298,7 @@
   <path class="line s3" data-from="audit-copier" data-to="minio" d="M736 585H723" marker-end="url(#a-s3)"/>
   <path class="line http" data-from="agentgateway" data-to="mcp-gateway" d="M975 712H935" marker-end="url(#a-http)"/>
   <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M975 780H935" marker-end="url(#a-http)"/>
+  <path class="line http" data-from="mcp-gateway" data-to="backlog-tools" d="M800 738V754" marker-end="url(#a-http)"/>
   <path class="line http" d="M125 337V367" marker-end="url(#a-http)"/>
   <path class="line http" data-from="tada" data-to="api" d="M220 430H309" marker-end="url(#a-http)"/>
   <path class="line http" data-from="web" data-to="api" d="M220 585H234V455H309" marker-end="url(#a-http)"/>
@@ -342,8 +351,9 @@
     <use href="#robot" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">openhands</text>
     <text class="tech" x="12" y="46">OpenHands server</text>
-    <text class="small" x="12" y="64">the agent: shell,</text>
-    <text class="small" x="12" y="80">editor, tests</text>
+    <text class="small" x="12" y="64">the agent: writes code</text>
+    <text class="small" x="12" y="80">(implementer) or plans</text>
+    <text class="small" x="12" y="96">work (planner)</text>
   </g>
   <g class="box" transform="translate(1472 664)">
     <rect class="plain" width="158" height="132" rx="10"/>
@@ -374,7 +384,7 @@
   <path class="line http" data-from="forwarder" data-to="package-mirror" d="M1322 586H1173" marker-end="url(#a-http)"/>
   <text class="small halo mid" x="1242" y="578">:8082 HTTP</text>
   <path class="line http" data-from="forwarder" data-to="agentgateway" d="M1322 740H1173" marker-end="url(#a-http)"/>
-  <text class="small halo mid" x="1242" y="732">MCP</text>
+  <text class="small halo mid" x="1242" y="732">MCP: backlog</text>
 
   <!-- Outside -->
   <path class="line out" d="M730 980V1022" marker-end="url(#a-out)"/>

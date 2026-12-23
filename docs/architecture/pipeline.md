@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between an issue and a merged pull request, and where do people decide?** Built is the way from a work item that a person wrote to a change in staging: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline). Triage, review, approval and promotion are planned. The [reviewer](../../internal/review/README.md) itself exists, but only `tada eval` runs it. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage, the reviewer in the pipeline and the follow-up on a pull request are planned. The [reviewer](../../internal/review/README.md) itself exists, but only `tada eval` runs it. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 

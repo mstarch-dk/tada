@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1390" width="1700" height="1390" role="img" aria-labelledby="title desc">
   <title id="title">The security of tada: what stops an agent that does what an attacker wants</title>
-  <desc id="desc">An agent runs inside five barriers. It reaches three services, each with guards of its own. Its change passes seven gates and needs the approval of a person before it gets to the product. Credentials stay on the platform.</desc>
+  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes seven gates and needs the approval of a person before it gets to the product. Credentials stay on the platform.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -42,7 +42,7 @@
   <text class="title" x="30" y="52">tada: the security</text>
   <text class="ask" x="30" y="82">What stops an agent that does what an attacker wants?</text>
   <text class="end sub" x="1670" y="52">tada (Think, Architect, Develop, Assure)</text>
-  <text class="end sub" x="1670" y="74">As of 2026-12-21. T06 and so on: the threat model</text>
+  <text class="end sub" x="1670" y="74">As of 2026-12-23. T06 and so on: the threat model</text>
   <rect class="person" x="30" y="102" width="1640" height="48" rx="12"/>
   <use href="#shield" x="46" y="115" width="22" height="22"/>
   <text x="78" y="132" style="font-size:16px"><tspan class="strong">Assume that prompt injection succeeds.</tspan> No filter stops it reliably. So the controls are what an agent can reach, and what happens to its output.</text>
@@ -59,7 +59,7 @@
   <rect x="657" y="267" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="674" y="280">T10</text>
   <rect x="62" y="308" width="626" height="320" rx="14" fill="#fff3ec" stroke="#cf6a45" stroke-width="1.8"/>
   <text x="78" y="332"><tspan class="strong" style="font-size:14px">A network for each run</tspan></text>
-  <text class="small" x="78" y="349">no DNS, no other run; a forwarder with three fixed addresses</text>
+  <text class="small" x="78" y="349">no DNS, no other run; a forwarder with four fixed addresses, three on the pilot</text>
   <rect x="613" y="319" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="644" y="332">T10 T14</text>
   <rect x="78" y="360" width="594" height="254" rx="14" fill="#fde8e1" stroke="#cf6a45" stroke-width="1.8"/>
   <text x="94" y="384"><tspan class="strong" style="font-size:14px">gVisor</tspan></text>
@@ -72,7 +72,7 @@
   <rect class="plain" x="116" y="468" width="518" height="118" rx="10"/>
   <use href="#robot" x="130" y="480" width="30" height="30"/>
   <text class="strong" x="172" y="492">Agent and the code of the repository</text>
-  <text class="sub" x="172" y="510">untrusted, also when it works for us</text>
+  <text class="sub" x="172" y="510">untrusted, whether it writes code or plans work</text>
   <use href="#key" x="134" y="526" width="22" height="22"/>
   <text class="small" x="172" y="536">Its only credentials: tokens of this run, for models,</text>
   <text class="small" x="172" y="552">tools and one repository. They end with the run.</text>
@@ -152,17 +152,23 @@
     <text class="name" x="36" y="25">agentgateway</text>
     <rect x="376" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="449" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
-  <use href="#check" x="985" y="578" width="15" height="15"/>
-  <text class="small" x="1007" y="590">the only way to tools</text>
-  <use href="#check" x="985" y="599" width="15" height="15"/>
-  <text class="small" x="1007" y="611">mcp-gateway decides on each call and result</text>
+  <use href="#check" x="985" y="568" width="15" height="15"/>
+  <text class="small" x="1007" y="580">the only way to tools</text>
+  <use href="#check" x="985" y="589" width="15" height="15"/>
+  <text class="small" x="1007" y="601">mcp-gateway decides on each call and result</text>
+  <use href="#check" x="985" y="610" width="15" height="15"/>
+  <text class="small" x="1007" y="622">implementer: read, ask, leave a note, propose drafts</text>
+  <use href="#check" x="985" y="631" width="15" height="15"/>
+  <text class="small" x="1007" y="643">planner: read, and write the drafts of its own plan</text>
   <rect x="827" y="629" width="117" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="885" y="642">T04 T05 T30 T31</text>
   <g class="box" data-service="backlog-tools" transform="translate(1412 562)">
     <rect class="service" width="258" height="94" rx="10"/>
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">backlog-tools</text>
-    <text class="small" x="12" y="46">MCP server with its own key</text>
-    <text class="small" x="12" y="64">one backlog: read, ask, propose</text>
+    <text class="small" x="12" y="46">the shared backlog, but only of</text>
+    <text class="small" x="12" y="62">the repository of the run. No</text>
+    <text class="small" x="12" y="78">agent can release an item</text>
+    <rect x="104" y="-10" width="146" height="19" rx="9.5" fill="#fff" stroke="#8a94a3"/><text class="mid" x="177" y="4" style="font-size:11px;font-weight:600">not on the pilot yet</text>
   </g>
   <path class="line http" d="M720 609H797" marker-end="url(#a-http)"/>
   <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M1330 609H1409" marker-end="url(#a-http)"/>
@@ -171,7 +177,18 @@
   <text class="zone" x="30" y="706">3  The way of a change to the product</text>
   <text class="sub" x="440" y="706">evidence and approval belong to one exact state of the files; any change makes both invalid</text>
   <g class="box" transform="translate(30 722)">
-    <rect class="sandbox" width="248" height="134" rx="10"/>
+    <rect class="person" width="210" height="134" rx="10"/>
+    <use href="#person" x="10" y="9" width="22" height="22"/>
+    <text class="name" x="36" y="25">Release</text>
+    <text class="tech" x="12" y="46">by a person, role operator</text>
+    <text class="small" x="12" y="64">or the start of a run. No</text>
+    <text class="small" x="12" y="80">import, assistant or agent</text>
+    <text class="small" x="12" y="96">can. If one changes the</text>
+    <text class="small" x="12" y="112">text, the release ends</text>
+  </g>
+  <rect x="195" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="212" y="747">T22</text>
+  <g class="box" transform="translate(268 722)">
+    <rect class="sandbox" width="210" height="134" rx="10"/>
     <use href="#code" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Patch</text>
     <text class="tech" x="12" y="46">from the agent</text>
@@ -179,10 +196,9 @@
     <text class="small" x="12" y="80">an agent are claims,</text>
     <text class="small" x="12" y="96">not evidence</text>
   </g>
-  <rect x="233" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="250" y="747">T19</text>
-  <path class="line git" d="M278 789H306" marker-end="url(#a-git)"/>
-  <g class="box" transform="translate(308 722)">
-    <rect class="service" width="248" height="134" rx="10"/>
+  <rect x="433" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="450" y="747">T19</text>
+  <g class="box" transform="translate(507 722)">
+    <rect class="service" width="210" height="134" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Seven gates</text>
     <text class="tech" x="12" y="46">in new sandboxes</text>
@@ -191,10 +207,9 @@
     <text class="small" x="12" y="96">tests. tada decides, not</text>
     <text class="small" x="12" y="112">what the code prints</text>
   </g>
-  <rect x="511" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="528" y="747">T18</text>
-  <path class="line git" d="M556 789H584" marker-end="url(#a-git)"/>
-  <g class="box" transform="translate(587 722)">
-    <rect class="store" width="248" height="134" rx="10"/>
+  <rect x="672" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="689" y="747">T18</text>
+  <g class="box" transform="translate(745 722)">
+    <rect class="store" width="210" height="134" rx="10"/>
     <use href="#forgejo" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Staging</text>
     <text class="tech" x="12" y="46">forgejo</text>
@@ -202,10 +217,9 @@
     <text class="small" x="12" y="80">no push by force,</text>
     <text class="small" x="12" y="96">also not by an admin</text>
   </g>
-  <rect x="762" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="794" y="747">T17 T20</text>
-  <path class="line git" d="M835 789H863" marker-end="url(#a-git)"/>
-  <g class="box" transform="translate(865 722)">
-    <rect class="person" width="248" height="134" rx="10"/>
+  <rect x="882" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="914" y="747">T17 T20</text>
+  <g class="box" transform="translate(983 722)">
+    <rect class="person" width="210" height="134" rx="10"/>
     <use href="#person" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Approval</text>
     <text class="tech" x="12" y="46">by a person, role approver</text>
@@ -213,10 +227,9 @@
     <text class="small" x="12" y="80">login of the last hour;</text>
     <text class="small" x="12" y="96">no service or assistant can</text>
   </g>
-  <rect x="1040" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1072" y="747">T20 T26</text>
-  <path class="line git" d="M1113 789H1141" marker-end="url(#a-git)"/>
-  <g class="box" transform="translate(1144 722)">
-    <rect class="service" width="248" height="134" rx="10"/>
+  <rect x="1120" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1152" y="747">T20 T26</text>
+  <g class="box" transform="translate(1222 722)">
+    <rect class="service" width="210" height="134" rx="10"/>
     <use href="#link" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Pull request</text>
     <text class="tech" x="12" y="46">integrations</text>
@@ -224,10 +237,9 @@
     <text class="small" x="12" y="80">GitHub key; the rules on</text>
     <text class="small" x="12" y="96">main stop it from merging</text>
   </g>
-  <rect x="1319" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1350" y="747">T08 T20</text>
-  <path class="line git" d="M1392 789H1420" marker-end="url(#a-git)"/>
-  <g class="box" transform="translate(1422 722)">
-    <rect class="external" width="248" height="134" rx="10"/>
+  <rect x="1359" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1390" y="747">T08 T20</text>
+  <g class="box" transform="translate(1460 722)">
+    <rect class="external" width="210" height="134" rx="10"/>
     <use href="#github" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">main</text>
     <text class="tech" x="12" y="46">GitHub</text>
@@ -236,62 +248,76 @@
     <text class="small" x="12" y="96">protected paths</text>
   </g>
   <rect x="1597" y="734" width="63" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="1628" y="747">T11 T17</text>
+  <path class="line http" d="M240 789H266" marker-end="url(#a-http)"/>
+  <path class="line git" d="M478 789H505" marker-end="url(#a-git)"/>
+  <path class="line git" d="M717 789H743" marker-end="url(#a-git)"/>
+  <path class="line git" d="M955 789H981" marker-end="url(#a-git)"/>
+  <path class="line git" d="M1193 789H1220" marker-end="url(#a-git)"/>
+  <path class="line git" d="M1432 789H1458" marker-end="url(#a-git)"/>
 
   <!-- Credentials -->
   <text class="zone" x="30" y="906">4  Who holds which credential</text>
   <text class="sub" x="350" y="906">the most important ones. Each service has only its own; on the pilot they come from an encrypted SOPS file</text>
   <g class="box" data-service="model-gateway" transform="translate(30 922)">
-    <rect class="service" width="222" height="96" rx="10"/>
+    <rect class="service" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">model-gateway</text>
   </g>
   <use href="#key" x="41" y="958" width="14" height="14"/>
   <text class="small" x="62" y="970">keys of the providers</text>
-  <g class="box" data-service="integrations" transform="translate(266 922)">
-    <rect class="service" width="222" height="96" rx="10"/>
+  <g class="box" data-service="integrations" transform="translate(237 922)">
+    <rect class="service" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">integrations</text>
   </g>
-  <use href="#key" x="277" y="958" width="14" height="14"/>
-  <text class="small" x="298" y="970">GitHub App key</text>
-  <use href="#key" x="277" y="976" width="14" height="14"/>
-  <text class="small" x="298" y="988">token of tada-bot</text>
-  <g class="box" data-service="orchestrator-worker" transform="translate(503 922)">
-    <rect class="service" width="222" height="96" rx="10"/>
+  <use href="#key" x="248" y="958" width="14" height="14"/>
+  <text class="small" x="269" y="970">GitHub App key</text>
+  <use href="#key" x="248" y="976" width="14" height="14"/>
+  <text class="small" x="269" y="988">token of tada-bot</text>
+  <g class="box" data-service="orchestrator-worker" transform="translate(444 922)">
+    <rect class="service" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">orchestrator-worker</text>
   </g>
-  <use href="#key" x="514" y="958" width="14" height="14"/>
-  <text class="small" x="535" y="970">signing key of run tokens</text>
-  <use href="#key" x="514" y="976" width="14" height="14"/>
-  <text class="small" x="535" y="988">Forgejo: bot and admin</text>
-  <use href="#key" x="514" y="994" width="14" height="14"/>
-  <text class="small" x="535" y="1006">SSH key to docker-proxy</text>
-  <g class="box" data-service="dex" transform="translate(739 922)">
-    <rect class="service" width="222" height="96" rx="10"/>
+  <use href="#key" x="455" y="958" width="14" height="14"/>
+  <text class="small" x="476" y="970">signing key of run tokens</text>
+  <use href="#key" x="455" y="976" width="14" height="14"/>
+  <text class="small" x="476" y="988">Forgejo: bot and admin</text>
+  <use href="#key" x="455" y="994" width="14" height="14"/>
+  <text class="small" x="476" y="1006">SSH key to docker-proxy</text>
+  <g class="box" data-service="dex" transform="translate(651 922)">
+    <rect class="service" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">dex</text>
   </g>
-  <use href="#key" x="750" y="958" width="14" height="14"/>
-  <text class="small" x="771" y="970">GitHub client secret</text>
-  <use href="#key" x="750" y="976" width="14" height="14"/>
-  <text class="small" x="771" y="988">own signing key</text>
-  <g class="box" data-service="docker-proxy" transform="translate(975 922)">
-    <rect class="service" width="222" height="96" rx="10"/>
+  <use href="#key" x="662" y="958" width="14" height="14"/>
+  <text class="small" x="683" y="970">GitHub client secret</text>
+  <use href="#key" x="662" y="976" width="14" height="14"/>
+  <text class="small" x="683" y="988">own signing key</text>
+  <g class="box" data-service="docker-proxy" transform="translate(857 922)">
+    <rect class="service" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">docker-proxy</text>
   </g>
-  <use href="#key" x="986" y="958" width="14" height="14"/>
-  <text class="small" x="1007" y="970">the Docker socket;</text>
-  <text class="small" x="1007" y="988">refuses e.g. privileged</text>
-  <text class="small" x="1007" y="1006">containers</text>
-  <g class="box" transform="translate(1212 922)">
-    <rect class="plain" width="222" height="96" rx="10"/>
+  <use href="#key" x="868" y="958" width="14" height="14"/>
+  <text class="small" x="889" y="970">the Docker socket;</text>
+  <text class="small" x="889" y="988">refuses e.g. privileged</text>
+  <text class="small" x="889" y="1006">containers</text>
+  <g class="box" transform="translate(1064 922)">
+    <rect class="plain" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">package-mirror, forwarder</text>
   </g>
-  <text class="small" x="1244" y="970">none</text>
-  <g class="box" transform="translate(1448 922)">
-    <rect class="sandbox" width="222" height="96" rx="10"/>
+  <text class="small" x="1096" y="970">none</text>
+  <g class="box" transform="translate(1271 922)">
+    <rect class="sandbox" width="192" height="96" rx="10"/>
     <text class="name" x="12" y="25">Sandbox</text>
   </g>
-  <use href="#key" x="1459" y="958" width="14" height="14"/>
-  <text class="small" x="1480" y="970">only the tokens of</text>
-  <text class="small" x="1480" y="988">its own run</text>
+  <use href="#key" x="1282" y="958" width="14" height="14"/>
+  <text class="small" x="1303" y="970">only the tokens of</text>
+  <text class="small" x="1303" y="988">its own run</text>
+  <g class="box" transform="translate(1478 922)">
+    <rect class="external" width="192" height="96" rx="10"/>
+    <text class="name" x="12" y="25">Assistant of a person</text>
+  </g>
+  <use href="#key" x="1489" y="958" width="14" height="14"/>
+  <text class="small" x="1510" y="970">its own token: edits the</text>
+  <text class="small" x="1510" y="988">backlog, cannot release</text>
+  <text class="small" x="1510" y="1006">or approve (T32)</text>
 
   <!-- The whole platform -->
   <text class="zone" x="30" y="1066">5  Around everything</text>
