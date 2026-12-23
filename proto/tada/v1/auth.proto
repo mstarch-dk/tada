@@ -65,6 +65,8 @@ message GetCallerRequest {}
 
 message GetCallerResponse {
   Person person = 1;
+  // The name of the assistant that acts for the person. Empty: the person.
+  string assistant = 2;
 }
 
 message LogoutRequest {}

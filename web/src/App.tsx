@@ -1,4 +1,5 @@
 import { useLoad, isLoggedOut, type Api } from "./api";
+import { Assistants } from "./assistants";
 import { Runs, WorkItems } from "./lists";
 import { RunPage } from "./run";
 import { Text } from "./text";
@@ -47,6 +48,9 @@ export function App({ api }: { api: Api }) {
           <Link to="/work-items" current={url.pathname === "/work-items"}>
             Work items
           </Link>
+          <Link to="/assistants" current={url.pathname === "/assistants"}>
+            Assistants
+          </Link>
         </nav>
         <div className="who">
           <span>
@@ -62,6 +66,8 @@ export function App({ api }: { api: Api }) {
           <Runs key={url.search} api={api} undecided={url.searchParams.has("undecided")} item={url.searchParams.get("item") ?? ""} />
         ) : url.pathname === "/work-items" ? (
           <WorkItems api={api} />
+        ) : url.pathname === "/assistants" ? (
+          <Assistants api={api} />
         ) : (
           <p>There is no such page.</p>
         )}

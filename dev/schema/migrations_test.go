@@ -64,6 +64,7 @@ INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1
 INSERT INTO tool_definitions (id, server, tool, sha256, definition) VALUES (id(1), 's', 'a', repeat('a', 64), '{}'), (id(2), 's', 'b', repeat('b', 64), '{}');
 INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_at) VALUES ('s', 'a', id(1), id(1), id(1), now());
 INSERT INTO tool_calls (step_id, server, tool, definition_id, arguments, argument_bytes, status, trace_id) VALUES (id(1), 's', 'a', id(1), '{}', 2, 'pending', repeat('a', 32));
+INSERT INTO assistant_tokens (token_sha256, person_id, name, logged_in_at) VALUES (sha256('assistant'), id(1), 'claude', now());
 INSERT INTO definition_versions (version, sha256, commit_sha, files, signed) VALUES (1, repeat('a', 64), repeat('a', 40), '{}', 's');
 INSERT INTO eval_suites (id, name, sha256) VALUES (id(1), 's', repeat('a', 64)), (id(2), 's', repeat('b', 64));
 INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environment, snapshot_sha256, patch, guard_checks, verdict)

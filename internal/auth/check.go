@@ -16,7 +16,8 @@ import (
 const everybody Action = ""
 
 // rules has what a caller must be allowed to do for each RPC. An RPC that is
-// not here is refused, so a new one needs a line.
+// not here is refused, so a new one needs a line. An assistant can use only
+// those with an action in assistantMay.
 var rules = map[string]Action{
 	tadav1connect.LoginServiceStartLoginProcedure:  everybody,
 	tadav1connect.LoginServiceFinishLoginProcedure: everybody,
@@ -27,6 +28,10 @@ var rules = map[string]Action{
 	tadav1connect.PeopleServiceListPeopleProcedure: ChangePeople,
 	tadav1connect.PeopleServiceGrantRoleProcedure:  ChangePeople,
 	tadav1connect.PeopleServiceRevokeRoleProcedure: ChangePeople,
+
+	tadav1connect.AssistantServiceCreateAssistantTokenProcedure: ManageAssistants,
+	tadav1connect.AssistantServiceListAssistantTokensProcedure:  ManageAssistants,
+	tadav1connect.AssistantServiceEndAssistantTokenProcedure:    ManageAssistants,
 
 	tadav1connect.HelloServiceStartHelloProcedure: StartRun,
 

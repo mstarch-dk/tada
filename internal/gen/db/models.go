@@ -86,6 +86,17 @@ type Artifact struct {
 	Untrusted     bool
 }
 
+// The assistants of people. A token ends 12 hours after the login that made it or 1 hour after the last use
+type AssistantToken struct {
+	ID          pgtype.UUID
+	TokenSha256 []byte
+	PersonID    pgtype.UUID
+	Name        string
+	LoggedInAt  pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	LastUsedAt  pgtype.Timestamptz
+}
+
 // The settings of the backlog of a repository. Whoever changes numbers or relations holds its row
 type Backlog struct {
 	RepositoryID pgtype.UUID

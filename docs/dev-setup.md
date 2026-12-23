@@ -180,7 +180,7 @@ make build
 bin/tada login --dev admin  # then: bin/tada whoami, people, role, logout
 ```
 
-The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server.
+The session is in `~/.config/tada/sessions.json`. It ends after 12 hours, or after 1 hour without use. `TADA_API` is the address of another server. An assistant gets [a token of its own](assistants.md) instead.
 
 **In a browser,** the pages with runs, evidence and approval are at <http://localhost:8080>, with the same users. `make web-dev` shows them at <http://localhost:5173> with every edit in `web/`; see [its README](../web/README.md).
 
@@ -255,6 +255,7 @@ go run ./cmd/tada item list --ready
 
 | Command | What it does | Role |
 | --- | --- | --- |
+| `tada mcp` | The same for an assistant as an MCP server, with a token of its own: [Work with an assistant](assistants.md) | that of its person |
 | `tada agent-instructions` | How an assistant finds, creates, does and finishes work. Put a line into the `CLAUDE.md` or `AGENTS.md` of the product that says to start there | none |
 | `tada item list`, `search`, `flow`, `view`, `history` | Read: `--ready` is what can begin, `--blocked` what waits and for what, `flow` the steps by dependency. With `--json` for programs | viewer |
 | `tada item create`, `edit`, `take`, `ask`, `answer`, `comment` | Write; `edit` changes several items at once | operator |

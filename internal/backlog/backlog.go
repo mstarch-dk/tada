@@ -63,12 +63,19 @@ const (
 	tada      = "tada"
 )
 
-// Person is somebody with a session of their own.
-func Person(caller auth.Caller) Actor { return Actor{kind: person, caller: caller} }
+// Person is whoever has logged in: somebody with a session of their own, or the
+// assistant of one, if the caller came with the token of an assistant.
+func Person(caller auth.Caller) Actor {
+	if caller.Assistant != "" {
+		return Actor{kind: assistant, caller: caller, name: caller.Assistant}
+	}
+	return Actor{kind: person, caller: caller}
+}
 
 // AssistantOf acts for a person, with a token that has this name.
 func AssistantOf(caller auth.Caller, name string) Actor {
-	return Actor{kind: assistant, caller: caller, name: name}
+	caller.Assistant = name
+	return Person(caller)
 }
 
 // Run is the agent of a run.

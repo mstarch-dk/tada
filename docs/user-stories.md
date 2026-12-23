@@ -75,7 +75,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Missing | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 29.6 [Release and start]; 30.1 to 30.4 of TASK-30 [Unattended work] |
-| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line | 29.4 [MCP for assistants], 29.11 [Move of the backlog] |
+| 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Partly, not on the pilot | 29.8 [Notes and follow-ups], 21.17 [MCP gateway] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Missing | 29.8 [Notes and follow-ups] |
 | 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 29.9 [Pages with a map], 21.18 [Live steering], 21.21 [UI for intake] |
@@ -182,11 +182,11 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I take an item, and tada leaves it alone, and the other way round
 - [x] My pull request names the item, and the merge completes it
 - [ ] An item that I finish lets tada begin what waited for it
-- [ ] My assistant cannot release work to tada or approve a change
+- [x] My assistant cannot release work to tada or approve a change
 - [ ] It can do what Backlog.md does for tada today, except for [listed differences](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#backlogmd-function-by-function)
 - [ ] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
 
-**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It uses the session of the person, so nothing but these instructions keeps it from starting a run or approving; its own token comes with 29.4 [MCP for assistants]. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
+**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It can also use MCP. It has [a token of its own](assistants.md), with which releasing, starting a run and approving are refused (29.4 [MCP for assistants]). That holds only if the session of the person is not where the assistant works. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. The proof is tada's own backlog: when it can move over without loss, the model is complete.
 
 ### 8. Give agents the context
 
@@ -330,7 +330,7 @@ The 26 tasks of phase 2, by what they are for:
 1. **Finish the first real pull request, as planned:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], 12.18 [Pilot: ten tasks]. Plan the ten tasks as a small backlog, and write down each time that the operator had to act, and what the agent did not know.
 2. **Build the backlog and use it for manual work first,** on market-radar. This can start beside the pilot, because it needs no agent and no money for models.
    - 29.1 to 29.3: data, rules, API and command line, on par with Backlog.md, with a trial run of the import of tada's own backlog (stories 2, 3 and 7)
-   - 29.4: MCP for assistants, with a token of their own (story 7)
+   - 29.4: MCP for assistants, with a token of their own (story 7). Built
 3. **Then let tada work from it:**
    - 21.26 [Connect the interpreter], which everything here needs
    - 21.23 [General pipeline]: one pipeline for bugs, small features, refactorings and added tests ([ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)) (story 2). It needs 21.16 [Acceptance traceability] early

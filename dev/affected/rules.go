@@ -67,7 +67,7 @@ var checks = []check{
 	},
 	{
 		name: "auth-test", run: []string{"auth-test"},
-		paths: []string{"internal/auth/", "db/queries/auth.sql"},
+		paths: []string{"internal/auth/", "db/queries/auth.sql", "db/migrations/*_sessions.sql", "db/migrations/*_assistant_tokens.sql"},
 	},
 	{
 		name: "runcontrol-test", run: []string{"runcontrol-test"},
@@ -79,6 +79,8 @@ var checks = []check{
 		name: "backlog-test", run: []string{"backlog-test"},
 		paths: []string{
 			"internal/backlog/", "internal/backlogimport/", "cmd/tada/item*.go", "cmd/tada/agent-instructions.md",
+			// The tools of assistants, and that they are refused the rest.
+			"cmd/tada/mcp*.go", "cmd/tada/assistant.go", "cmd/tada/session.go", "internal/auth/assistants.go",
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
 			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
 		},
@@ -303,7 +305,7 @@ var protectedPaths = []string{
 var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
 	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
-	"internal/auth/approval.go", "internal/platformconfig/", "deploy/release-check.sh",
+	"internal/auth/approval.go", "internal/auth/assistants.go", "internal/platformconfig/", "deploy/release-check.sh",
 	"internal/mcpgateway/", "deploy/agentgateway/", "internal/backlogtools/", "internal/backlog/agent.go", "db/migrations/*_backlog_for_agents.sql",
 }, protectedPaths...)
 

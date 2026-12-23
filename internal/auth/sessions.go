@@ -39,9 +39,7 @@ type identity struct {
 // begin records a login and returns the token of a new session. A person
 // without a role gets none, but is recorded, so that somebody can give them one.
 func (s *Sessions) begin(ctx context.Context, who identity) (token string, err error) {
-	raw := make([]byte, 32)
-	_, _ = rand.Read(raw) // never fails
-	token = base64.RawURLEncoding.EncodeToString(raw)
+	token = newToken()
 
 	var refused error
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
@@ -70,7 +68,7 @@ func (s *Sessions) begin(ctx context.Context, who identity) (token string, err e
 				"%s has no role in tada; an administrator can give you one. You are person %s", printable(who.login), uuid.UUID(person.Bytes)))
 			return writeEvent(ctx, q, "person.login_refused", person, nil)
 		}
-		if err := q.DeleteEndedSessions(ctx); err != nil {
+		if err := errors.Join(q.DeleteEndedSessions(ctx), q.DeleteEndedAssistantTokens(ctx)); err != nil {
 			return err
 		}
 		if err := writeEvent(ctx, q, "person.logged_in", person, nil); err != nil {
@@ -87,11 +85,20 @@ func (s *Sessions) begin(ctx context.Context, who identity) (token string, err e
 	return token, nil
 }
 
-// caller returns who has the session of a request.
+func newToken() string {
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw) // never fails
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+// caller returns who has the session of a request, or whose assistant sent it.
 func (s *Sessions) caller(ctx context.Context, header http.Header) (Caller, error) {
 	token, found := s.token(header)
 	if !found {
 		return Caller{}, connect.NewError(connect.CodeUnauthenticated, errors.New("you are not logged in"))
+	}
+	if strings.HasPrefix(token, AssistantPrefix) {
+		return s.assistant(ctx, token)
 	}
 	row, err := db.New(s.Pool).UseSession(ctx, db.UseSessionParams{TokenSha256: hash(token), Issuer: s.Issuer})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -112,7 +119,12 @@ func (s *Sessions) end(ctx context.Context, header http.Header) error {
 	if !found {
 		return nil
 	}
-	if err := db.New(s.Pool).DeleteSession(ctx, hash(token)); err != nil {
+	q := db.New(s.Pool)
+	remove := q.DeleteSession
+	if strings.HasPrefix(token, AssistantPrefix) {
+		remove = q.DeleteAssistantToken
+	}
+	if err := remove(ctx, hash(token)); err != nil {
 		return internal("end the session", err)
 	}
 	return nil

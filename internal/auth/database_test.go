@@ -66,6 +66,7 @@ func newWorld(t *testing.T) *world {
 	mux.Handle(login.Handler(w.sessions, check))
 	mux.Handle(tadav1connect.NewSessionServiceHandler(SessionAPI{w.sessions}, check))
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(PeopleAPI{w.sessions}, check))
+	mux.Handle(tadav1connect.NewAssistantServiceHandler(AssistantAPI{w.sessions}, check))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	w.url = server.URL

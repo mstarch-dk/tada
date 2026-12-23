@@ -111,6 +111,12 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 4. **Every write names the version that it read.** If somebody was faster, it is refused. Two people, or a person and tada, cannot take the same item.
 5. **Every change is in the history,** with who, when, before and after.
 
+*Note 2026-12-23, TASK-29.4 [MCP for assistants]: the token is built, and [Work with an assistant](../assistants.md) says how to use it. What the text above left open:*
+
+- *A token ends 12 hours after the login that made it, not after its own making, so it does not make a login last longer. A new login or a logout does not end it: people log in again for an approval, and their assistants go on.*
+- *An assistant has a list of what it may do, and everything else is refused. So a new action is closed to it at first. Transcripts are refused too, although it could read them as the person.*
+- *The MCP server is a command, `tada mcp`, and not an address of `api`. It reads the token for each call, so a new one each day needs no change in the settings of the assistant, and it finds the repository from the checkout.*
+
 ### What tada's agents get
 
 1. **Always, at the start of a step:** the item, its criteria, the parent, and the results of the items that it was blocked by. An agent cannot forget to ask for these.
@@ -180,7 +186,7 @@ It is released, not for a person, not taken, every request that it waits for has
 **Not proven yet:**
 
 - **Answered 2026-12-23 (29.7):** how the identity of the run gets from agentgateway to the backlog tools. agentgateway sets the headers `X-Tada-Run` and `X-Tada-Repository` from the checked token and removes what an agent sent. The tools refuse everybody without their key, and take nothing from the arguments
-- Whether an assistant works better with the command line or with MCP. Backlog.md has given up its MCP server for its command line
+- Whether an assistant works better with the command line or with MCP. Both exist since 29.4. Backlog.md has given up its MCP server for its command line
 - Whether the export can give everything back to Backlog.md, such as the history
 - **Answered 2026-12-23 (29.7):** which service runs the tools for agents: `backlog-tools`, a small service of its own. `api` keeps refusing run tokens, and `mcp-gateway` does not judge its own answers. It sees no token at all, only what agentgateway says about it
 

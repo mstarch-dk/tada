@@ -24,7 +24,7 @@ import (
 // TestRoles has, for each role, everything that ADR-0019 and ADR-0015 allow it. What is not
 // listed must be refused.
 func TestRoles(t *testing.T) {
-	viewer := []Action{See}
+	viewer := []Action{See, ManageAssistants}
 	operator := append([]Action{ReadTranscript, StartRun, SteerRun, TakeOverRun, StopRun, ChangeBacklog, ReleaseItem, AnswerRequest}, viewer...)
 	approver := append([]Action{Approve, AnswerGate}, operator...)
 	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, WidenRights, DeleteItem, ApproveTool, BlockTool}, approver...)
