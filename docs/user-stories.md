@@ -56,14 +56,12 @@ flowchart TB
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
-  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class spec,person,assistant,release,decide person
   class plan,work,product,drafts service
   class backlog store
-  class spec,plan,person,assistant,backlog,release,drafts planned
 ```
 
-The numbers are those of the stories. Yellow is done by people, blue by tada. Dashed boxes do not exist yet, or only in a small part.
+The numbers are those of the stories. Yellow is done by people, blue by tada. All boxes exist, some only in part: the table below says how far each story is.
 
 ## The stories
 

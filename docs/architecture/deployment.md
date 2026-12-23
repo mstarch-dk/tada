@@ -9,19 +9,20 @@
 flowchart LR
   people["People"]
   subgraph sandboxes["Sandbox server: no platform credentials"]
-    sandbox["Sandbox<br/>gVisor"]
+    sandbox["Sandbox, gVisor<br/>implementer or planner"]
     forwarder["Forwarder"]
     proxy["docker-proxy"]
   end
   subgraph platform["Platform server: holds all credentials"]
     modelgw["model-gateway"]
     agentgw["agentgateway"]
+    tools["mcp-gateway,<br/>backlog-tools"]
     forgejo[("forgejo")]
     mirror["Package mirror"]
     services["tada's other services"]
     integrations["integrations"]
     protection["protection<br/>every 15 minutes"]
-    data[("postgres<br/>minio")]
+    data[("postgres, with<br/>the shared backlog<br/>minio")]
   end
   backup[("Backups<br/>Hetzner Object Storage")]
   outside["Model providers"]
@@ -30,7 +31,9 @@ flowchart LR
 
   sandbox --> forwarder
   forwarder --> modelgw
-  forwarder --> agentgw
+  forwarder -.->|"tools"| agentgw
+  agentgw -.-> tools
+  tools -.->|"backlog"| data
   forwarder --> forgejo
   forwarder --> mirror
   modelgw --> outside
@@ -53,16 +56,16 @@ flowchart LR
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   class people person
-  class modelgw,agentgw,mirror,services,integrations,forwarder,proxy,protection service
+  class modelgw,agentgw,tools,mirror,services,integrations,forwarder,proxy,protection service
   class forgejo,data store
   class outside,github,registries,backup external
   class sandbox sandbox
-  class agentgw planned
+  class agentgw,tools planned
 ```
 
 **Both servers run since 2026-12-21,** without a real repository so far. `integrations` is built and rehearsed, and [its deployment](../runbooks/update-pilot.md#integrations-for-the-first-time) is still open. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
-- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder`, `temporal` and later `mcp-gateway` with the MCP servers. Both gateways for tools run in compose and kind only, until the owner agrees to have them on the pilot (TASK-21.17). Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
+- "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder` and `temporal`. The dashed part is the way of agents to the backlog: `agentgateway`, `mcp-gateway` and `backlog-tools`. They run in compose and kind only, until the owner agrees to have them on the pilot (TASK-21.17). Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.
 - **`docker-proxy` starts no sandbox until the server has passed [the proof](../../internal/dockerproxy/README.md#the-proof-of-the-server) of ADR-0005** in its present state. A set-up, a deployment, another kernel or an open way to the internet ends that.
 - **People reach the platform server only through a VPN,** WireGuard. Its UDP port is the only one that is open to the internet.
