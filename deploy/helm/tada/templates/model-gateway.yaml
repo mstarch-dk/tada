@@ -15,7 +15,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      terminationGracePeriodSeconds: 310 # calls that are under way have to be paid for
+      terminationGracePeriodSeconds: 730 # calls that are under way have to be paid for
       containers:
         - name: model-gateway
           image: {{ include "tada.image" . }}

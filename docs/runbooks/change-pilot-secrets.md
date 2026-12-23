@@ -39,7 +39,7 @@ For a password that you choose freely, take `openssl rand -hex 24`. **Commit the
 | `run_token/*` | [change-run-token-key.md](change-run-token-key.md), with `run_token` in place of Secret and ConfigMap | The waiting times there hold here too, unless no run is active |
 | `temporal_certificates/*` | See below | |
 
-A restart takes some seconds. `model-gateway` waits up to 5 minutes for calls that are under way.
+A restart takes some seconds. `model-gateway` waits until the calls that are under way have ended, usually less than a minute and at most 12.
 
 ## Tokens of Forgejo
 

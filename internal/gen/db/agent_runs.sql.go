@@ -210,7 +210,7 @@ func (q *Queries) GetAgentRun(ctx context.Context, stepID pgtype.UUID) (GetAgent
 
 const getLastModelCall = `-- name: GetLastModelCall :one
 SELECT status, stop_reason FROM model_calls
-WHERE step_id = $1 AND status <> 'pending'
+WHERE step_id = $1 AND status <> 'pending' AND stop_reason IS DISTINCT FROM 'repeated'
 ORDER BY started_at DESC, id DESC
 LIMIT 1
 `
@@ -220,6 +220,8 @@ type GetLastModelCallRow struct {
 	StopReason pgtype.Text
 }
 
+// Without repeated requests: they got the answer of an earlier call, which says
+// how it ended.
 func (q *Queries) GetLastModelCall(ctx context.Context, stepID pgtype.UUID) (GetLastModelCallRow, error) {
 	row := q.db.QueryRow(ctx, getLastModelCall, stepID)
 	var i GetLastModelCallRow

@@ -9,10 +9,22 @@ Agents send `POST /v1/messages` in Anthropic's Messages format, whatever the mod
 1. **The run token is checked** ([internal/runtoken](../runtoken/runtoken.go), ADR-0019). Any other credential in the request is refused.
 2. **The request is read into known fields.** Everything else is refused with a message and never dropped: tools of the provider, images and documents, MCP servers, beta features, streaming.
 3. **The database decides,** with the run locked: are run and step active, is the model in the token, does the data level have a route, is there a key, and is there money for the most expensive outcome. That amount counts as spent until the call has ended.
-4. **The call is sent** to the fixed address of the route, without following redirects. Rate limits, time-outs and failures of the provider are tried again, three times in all.
+4. **The call is sent** to the fixed address of the route, without following redirects. Rate limits, time-outs and failures of the provider are tried again, three times in all. All attempts together have 10 minutes, and another one begins only while the longest measured answer still fits.
 5. **The result is recorded** in `model_calls`: tokens, cost, retries and the settings as they were sent. The agent gets an answer that is made from known fields.
 
 A refusal is recorded too, unless the token was not valid.
+
+## An agent that asks again
+
+OpenHands hangs up when it has waited too long or its connection breaks, and sends the same request again. The first call goes on, because the provider charges for it anyway. So that the run does not pay twice, the second request gets its answer ([repeat.go](repeat.go)):
+
+- **Only an answer that nobody waits for** is given to another request, and only once. If the agent still waits for the first call, two equal requests are meant, and both are sent.
+- **Only within one step,** and only if the request to the provider is the same, byte for byte. The run must still be active.
+- **An answer that comes between the two requests** is kept for two minutes. A failure is not kept.
+- **In `model_calls`** the second request has the status `refused`, the stop reason `repeated`, no cost, and the id of the first call in its error.
+- **This is in memory,** so it does not reach over a restart: an agent that hangs up and asks again after one pays again.
+
+[calltime.go](calltime/calltime.go) has all times that depend on each other, and `TestTimesFit` compares them. A restart waits until the running calls have ended, for at most 12 minutes; the local stack kills the gateway after 10 seconds.
 
 ## Modes
 
@@ -62,12 +74,12 @@ The gateway compares a hash of this form, and looks only in the named run, which
 
 ## Budget
 
-- **An answer is paid for, an attempt is not.** A failed attempt costs nothing here, also if the provider charges for it. The spending limit at the provider is the backstop.
+- **An answer is paid for, a failed attempt is not,** also if the provider charges for it. The exception is a call that reaches the limit of 10 minutes: it counts with its highest cost. The spending limit at the provider is the backstop.
 - **A step can have lower limits than its run,** from the budget of its agent (`steps.cost_limit_microeuro` and `call_limit`). The gateway takes the lower one of each. The stop `over_step_budget` means that this try has spent its share.
 - **The highest cost** is the longest answer that the request allows, and an estimate of the input: one token per 2.5 characters. If that is too low, the last call of a run can go a little over the limit.
 - **Near the end, a call can be refused although money is left,** because it could cost more. A lower `max_tokens` helps.
-- **If the cost is unknown, the highest cost stays:** after an answer without usage, or when the gateway stops during a call.
-- **An agent that hangs up still pays.** The call to the provider goes on.
+- **If the cost is unknown, the highest cost stays:** after an answer without usage, after 10 minutes without an answer, or when the gateway stops during a call.
+- **An agent that hangs up still pays.** The call to the provider goes on, and its answer waits [for the same request](#an-agent-that-asks-again).
 
 ## Add a provider
 
