@@ -122,7 +122,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] I can change direction at any time, without stopping what already works well
 - [x] I see who changed what, and when
 
-**Today:** all of this works on the pages and [on the command line](dev-setup.md#use-the-backlog). tada begins the released items in the same order, where an administrator has switched that on.
+**Today:** all of this works on the pages and [on the command line](guide/commands.md#items). tada begins the released items in the same order, where an administrator has switched that on.
 
 ### 4. Turn a specification into items
 
@@ -136,7 +136,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] Work that tada refuses, such as migrations, infrastructure and login, is there **as work for a person**, at the right place in the order
 - [x] When the specification changes, tada proposes what that means for the items that are left
 
-**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. With [`tada rework`](dev-setup.md#change-a-plan) they ask for a change, or give a new text of the specification, as often as needed. The page of the plan shows the faults and what each round changed, and there a person approves it. That releases nothing. There is no button on the pages that starts an agent.
+**Today:** an operator starts [`tada plan`](guide/backlog.md#let-an-agent-plan) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. With [`tada rework`](guide/backlog.md#let-an-agent-plan) they ask for a change, or give a new text of the specification, as often as needed. The page of the plan shows the faults and what each round changed, and there a person approves it. That releases nothing. There is no button on the pages that starts an agent.
 
 ### 5. Settle questions, then release
 
@@ -186,7 +186,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] It can do what Backlog.md does for tada today, except for [listed differences](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#backlogmd-function-by-function)
 - [x] I can move an existing backlog in from Backlog.md, with its numbers, dependencies and history, and export it again
 
-**Today:** an assistant can use the [command line](dev-setup.md#use-the-backlog), and `tada agent-instructions` tells it how. It can also use MCP. It has [a token of its own](assistants.md), with which releasing, starting a run and approving are refused (29.4 [MCP for assistants]). That holds only if the session of the person is not where the assistant works. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. A backlog of Backlog.md can be [imported and exported again](../internal/backlogimport/README.md). On a copy of tada's own backlog, that gave the same JSON for every task. The move itself waits for the owner (29.11 [Export and move]).
+**Today:** an assistant can use the [command line](guide/commands.md#items), and `tada agent-instructions` tells it how. It can also use MCP. It has [a token of its own](assistants.md), with which releasing, starting a run and approving are refused (29.4 [MCP for assistants]). That holds only if the session of the person is not where the assistant works. An item that a person took cannot be started by tada, and the other way round. A merged pull request with the line `Completes: MR-12` makes the item done, and frees what waited for it (29.5 [Pull requests of people]). **This story is useful even without any agent of tada,** so it can be tried early. A backlog of Backlog.md can be [imported and exported again](../internal/backlogimport/README.md). On a copy of tada's own backlog, that gave the same JSON for every task. The move itself waits for the owner (29.11 [Export and move]).
 
 ### 8. Give agents the context
 
