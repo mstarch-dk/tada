@@ -247,7 +247,7 @@ The command follows the run until the change is in staging or a person must look
 
 ### Set the models
 
-A start takes the model of each role from settings that an administrator makes once. `make dev-seed` sets those of the example repositories. On a new installation:
+A start takes the model of each role from settings that an administrator makes once. `make dev-app-up` sets some for the example repositories. On a new installation:
 
 ```bash
 go run ./cmd/tada models set implementer claude-sonnet-5-5
