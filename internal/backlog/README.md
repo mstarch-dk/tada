@@ -21,6 +21,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
 | `Get` with [`Work`](work.go) | The runs, pull requests and cost of an item, also of people |
+| `Export`, `Import` ([whole.go](whole.go)) | The whole backlog at once, only for a person: for [internal/backlogimport](../backlogimport/README.md) |
 | `CreateMilestone`, `EditMilestone`, `Milestones`, `Settings`, `ChangeSettings`, `Delete` | The rest |
 
 - **An actor comes from what the caller has proven,** such as a session or the token of a run, and never from the content of a request.

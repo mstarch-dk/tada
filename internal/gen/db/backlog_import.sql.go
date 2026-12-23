@@ -188,3 +188,28 @@ func (q *Queries) ImportQuestion(ctx context.Context, arg ImportQuestionParams) 
 	)
 	return err
 }
+
+const listUsedNumbers = `-- name: ListUsedNumbers :many
+SELECT number FROM item_numbers WHERE repository_id = $1
+`
+
+// Also those of deleted items.
+func (q *Queries) ListUsedNumbers(ctx context.Context, repositoryID pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUsedNumbers, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var number string
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -9,7 +9,7 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 | Read items, runs and changes | If you may |
 | Create, edit, link, take and decline items, add notes, raise requests | If you may |
 | Release an item to tada, start, steer or stop a run, approve or reject a change, answer a request | **Refused** |
-| Read transcripts; change people, tools or settings; delete items; make tokens | **Refused** |
+| Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
 
 Whatever is added to tada later is refused too, until somebody allows it for assistants. The history names both: "claude-laptop, the assistant of mona".
 
