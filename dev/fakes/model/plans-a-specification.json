@@ -1,0 +1,14 @@
+[
+  [{"type": "text", "text": "I look at the code first."}, {"type": "tool_use", "name": "terminal", "input": {"command": "ls && cat internal/page/page.go"}}],
+  [{"type": "tool_use", "name": "backlog_plan", "input": {
+    "title": "E2E plan: a page size for each report", "summary": "Two steps.",
+    "items": [{"title": "Use the page size", "description": "The report uses it.", "work": "small_feature", "lines": 90, "criteria": ["The report has pages of that size"], "waits_for": [], "covers": [1, 2]}],
+    "not_covered": []}}],
+  [{"type": "text", "text": "I forgot the rule about the database. A person has to do that first."}, {"type": "tool_use", "name": "backlog_plan", "input": {
+    "title": "E2E plan: a page size for each report", "summary": "First the column, which a person adds, and then the page size.",
+    "items": [
+      {"title": "E2E plan: a column for the page size", "description": "The page size is stored.", "work": "database_migration", "lines": 20, "criteria": ["The column is there"], "waits_for": [], "covers": [3]},
+      {"title": "E2E plan: use the page size", "description": "The report uses it.", "work": "small_feature", "lines": 90, "criteria": ["The report has pages of that size"], "waits_for": [1], "covers": [1, 2]}],
+    "not_covered": [{"part": 4, "reason": "The colours are not described."}]}}],
+  "The plan has two items. Look at the column first, because a person has to add it."
+]

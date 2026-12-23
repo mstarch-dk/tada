@@ -1,6 +1,6 @@
 // Package backlogtools is the MCP server with which the agents of a run search
-// and read the backlog of their repository, ask a person, propose other work and
-// leave a closing note (ADR-0038). Only agentgateway and mcp-gateway talk to it.
+// and read the backlog of their repository, ask a person, propose other work,
+// leave a closing note and store the plan of a specification (ADR-0038). Only agentgateway and mcp-gateway talk to it.
 // What an agent may see and write is decided in internal/backlog.
 package backlogtools
 
@@ -16,6 +16,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -41,6 +42,7 @@ type Backlog interface {
 	AskAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, question, reason string) (backlog.Decision, error)
 	ProposeAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, c backlog.Change) (backlog.Proposal, error)
 	NoteAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, note backlog.ClosingNote) error
+	PlanAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, plan backlog.Plan) (backlog.Planned, error)
 }
 
 // Server answers MCP over HTTP, without sessions.
@@ -81,12 +83,46 @@ var tools = []any{
 			{"decided", "What you decided and why, with what you did not choose. Say so if there was nothing to decide."},
 			{"not_checked", "What you did not check, or are not sure of. Say so if there is nothing."},
 		}, nil),
+	writes("plan", "Store the plan of a specification",
+		"Store the whole plan of a specification: an epic with its items, in the order of the work. Only a run that plans can use it, and only once. Everything becomes a draft, and a person decides about each: nothing starts. The plan is checked. If something is wrong, nothing is stored, and you get a list of every mistake: correct them and send the whole plan again.",
+		[][2]string{
+			{"title", "The epic in one line: what people can do when all of it is done."},
+			{"summary", "The epic for a person who decides about it: the goal, how you cut the work and why, what you assumed, and what is still open. At most 4000 characters."},
+		}, map[string]any{
+			"items": objects("The items, at most 20. An item can only wait for items before it.", map[string]any{
+				"title":       text("What is different afterwards, in one line."),
+				"description": text("Why it is needed and what it has to do, for somebody who sees only this item. Name the parts of the code that it is about."),
+				"work": map[string]any{"type": "string", "enum": backlog.Works(), "description": "The type of the work. tada does the first five, a person does the others. " +
+					"If an item needs work of two types, cut it into two."},
+				"lines":     map[string]any{"type": "integer", "description": "How many lines will change, without tests: at most 400. 0 only for work of a person that changes no file."},
+				"criteria":  numbered("string", "How somebody sees that it is done: 1 to 10, one thing each, and for the work of tada something that a test can show."),
+				"waits_for": numbered("integer", "The items that must be done first, by their place in this list. The first item is 1. Empty if there is none."),
+				"covers":    numbered("integer", "The numbers of the parts of the specification that this item does."),
+			}),
+			"not_covered": objects("Every part of the specification that no item covers, also if it needs no work. Empty if there is none.", map[string]any{
+				"part":   map[string]any{"type": "integer", "description": "The number of the part."},
+				"reason": text("Why no item covers it."),
+			}),
+		}, "items", "not_covered"),
+}
+
+func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }
+
+func numbered(kind, about string) map[string]any {
+	return map[string]any{"type": "array", "items": map[string]any{"type": kind}, "description": about}
+}
+
+// objects is a list of objects that have all of these properties.
+func objects(about string, properties map[string]any) map[string]any {
+	return map[string]any{"type": "array", "description": about, "items": map[string]any{
+		"type": "object", "additionalProperties": false, "required": slices.Sorted(maps.Keys(properties)), "properties": properties,
+	}}
 }
 
 // writes describes a tool that adds something. All texts are needed, and more is
-// what can be left out.
-func writes(name, title, description string, texts [][2]string, more map[string]any) map[string]any {
-	properties, required := map[string]any{}, []string{}
+// what can be left out, unless its name is in needed.
+func writes(name, title, description string, texts [][2]string, more map[string]any, needed ...string) map[string]any {
+	properties, required := map[string]any{}, slices.Clone(needed)
 	for _, t := range texts {
 		properties[t[0]] = map[string]any{"type": "string", "description": t[1]}
 		required = append(required, t[0])
@@ -263,6 +299,19 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 			return "", err
 		}
 		return "The note is kept. If you change something after it, write it again.", nil
+	case "plan":
+		var plan backlog.Plan
+		if err := json.Unmarshal(arguments, &plan); err != nil {
+			return "", fmt.Errorf("the plan does not have the form that the description of the tool gives%w", errMistake)
+		}
+		p, err := s.Backlog.PlanAsAgent(r.Context(), backlog.Run(run), repository, plan)
+		if err != nil {
+			return "", err
+		}
+		if p.Known {
+			return fmt.Sprintf("You have stored a plan already, %s. Nothing was changed. End your work.", p.Epic), nil
+		}
+		return fmt.Sprintf("The plan is stored as %s, with %d drafts, and a person decides about them. End your work.", p.Epic, p.Items), nil
 	}
 	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
 }

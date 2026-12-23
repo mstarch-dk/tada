@@ -262,6 +262,9 @@ type RunSettings struct {
 	FakeScript string `protobuf:"bytes,4,opt,name=fake_script,json=fakeScript,proto3" json:"fake_script,omitempty"`
 	// For the mode replay: the run whose recording answers.
 	RecordedRunId string `protobuf:"bytes,5,opt,name=recorded_run_id,json=recordedRunId,proto3" json:"recorded_run_id,omitempty"`
+	// What the run does. Empty: it fixes the bug that the item describes. planner:
+	// it turns the specification that the item has into drafts.
+	Pipeline      string `protobuf:"bytes,6,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,6 +330,13 @@ func (x *RunSettings) GetFakeScript() string {
 func (x *RunSettings) GetRecordedRunId() string {
 	if x != nil {
 		return x.RecordedRunId
+	}
+	return ""
+}
+
+func (x *RunSettings) GetPipeline() string {
+	if x != nil {
+		return x.Pipeline
 	}
 	return ""
 }
@@ -435,7 +445,8 @@ type GetRunResponse struct {
 	Repository    string                 `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
 	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	// queued, running, waiting, succeeded, failed or stopped. Succeeded means that
-	// the change is in staging, and not that a person has approved it.
+	// the change is in staging, and not that a person has approved it. A planner
+	// has no change: its drafts are stored, and end_reason says where.
 	Status        string  `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
 	EndReason     string  `protobuf:"bytes,6,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
 	Steps         []*Step `protobuf:"bytes,7,rep,name=steps,proto3" json:"steps,omitempty"`
@@ -1095,14 +1106,15 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
-	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\"\xab\x01\n" +
+	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\"\xc7\x01\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
 	"\fgateway_mode\x18\x03 \x01(\tR\vgatewayMode\x12\x1f\n" +
 	"\vfake_script\x18\x04 \x01(\tR\n" +
 	"fakeScript\x12&\n" +
-	"\x0frecorded_run_id\x18\x05 \x01(\tR\rrecordedRunId\"_\n" +
+	"\x0frecorded_run_id\x18\x05 \x01(\tR\rrecordedRunId\x12\x1a\n" +
+	"\bpipeline\x18\x06 \x01(\tR\bpipeline\"_\n" +
 	"\x10StartRunResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x124\n" +
 	"\vhidden_text\x18\x02 \x01(\v2\x13.tada.v1.HiddenTextR\n" +

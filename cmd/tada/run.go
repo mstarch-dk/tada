@@ -119,6 +119,45 @@ func startItem(ctx context.Context, args []string) error {
 	return begin(ctx, client, control, f.set.Arg(0), f)
 }
 
+// startPlan lets an agent turn a specification into drafts, and follows it. The
+// specification is an item, or a file that becomes one.
+func startPlan(ctx context.Context, args []string) error {
+	f := newRunFlags("plan", true)
+	repository := f.set.String("repo", os.Getenv("TADA_REPOSITORY"), "with the number of an item: its repository as `owner/name`. Otherwise TADA_REPOSITORY, or the remote origin of this checkout")
+	if err := f.set.Parse(args); err != nil {
+		return helped(err)
+	}
+	f.settings.Pipeline = "planner"
+	client, control, err := runs()
+	if err != nil {
+		return err
+	}
+	var item string
+	switch f.set.NArg() {
+	case 1:
+		if *repository == "" {
+			*repository = originRepository()
+		}
+		connected, address, option, err := connection()
+		if err != nil {
+			return err
+		}
+		answer, err := tadav1connect.NewBacklogServiceClient(connected, address, option).
+			GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: *repository, Number: f.set.Arg(0)}))
+		if err != nil {
+			return err
+		}
+		item = answer.Msg.Details.Item.Id
+	case 2:
+		if item, err = createItem(ctx, client, f.set.Arg(0), f.set.Arg(1), *f.source); err != nil {
+			return err
+		}
+	default:
+		return errors.New("want the number of an item, or a repository and a file with the specification (- for the standard input)")
+	}
+	return begin(ctx, client, control, item, f)
+}
+
 func createItem(ctx context.Context, client tadav1connect.RunServiceClient, repository, file, source string) (string, error) {
 	title, body, err := readItem(file)
 	if err != nil {

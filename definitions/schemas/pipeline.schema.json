@@ -12,11 +12,11 @@
     "name": {"$ref": "common.schema.json#/$defs/name"},
     "description": {"$ref": "common.schema.json#/$defs/description"},
     "task_types": {
-      "description": "Types of work items that this pipeline does. A type is supported only when ADR-0006 allows it.",
+      "description": "Types of work items that this pipeline does. A type is supported only when ADR-0006 allows it. specification is not one of them: its pipeline changes no code and only drafts items.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": {"enum": ["bug_fix"]}
+      "items": {"enum": ["bug_fix", "specification"]}
     },
     "budget": {
       "description": "Limits of the whole run. The limits of the installation (ADR-0026) hold too, and the lower one counts.",

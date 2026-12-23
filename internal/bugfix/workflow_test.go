@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/worker"
 
@@ -40,7 +41,9 @@ func newEnvironment(t *testing.T) *testsuite.TestWorkflowEnvironment {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(AgentStep)
-	env.RegisterActivity((&Activities{Definitions: shipped(t)}).Definition)
+	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (definition.Pipeline, error) { // without a database
+		return (&Activities{Definitions: shipped(t)}).definition(pipelineName)
+	}, activity.RegisterOptions{Name: "Definition"})
 	return env
 }
 

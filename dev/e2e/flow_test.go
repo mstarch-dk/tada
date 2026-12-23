@@ -359,13 +359,18 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 // there is none.
 func takeBack(t *testing.T, conn *pgx.Conn, source string) {
 	t.Helper()
-	// Earlier failures can have paused the repository.
-	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
-	require.NoError(t, err)
-	_, err = conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
+	unpause(t, conn)
+	_, err := conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
 		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, source)
 	require.NoError(t, err)
 	waitForNone(t, conn, source)
+}
+
+// unpause: earlier failures can have paused the repository.
+func unpause(t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
+	require.NoError(t, err)
 }
 
 // waitForNone waits until no change of the test with this source is in staging.

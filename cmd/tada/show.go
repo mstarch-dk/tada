@@ -31,7 +31,7 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 	line("%s", oneLine(run.Title))
 	line("run %s in %s: %s", id, oneLine(run.Repository), oneLine(run.Status))
 	switch {
-	case run.Status == "succeeded":
+	case run.Status == "succeeded" && run.StagingCommit != "":
 		line("Why it ended: the change is in staging. No person has approved it yet")
 	case ended:
 		line("Why it ended: %s", oneLine(run.EndReason))
@@ -110,6 +110,10 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 
 	switch run.Status {
 	case "succeeded":
+		if run.StagingCommit == "" {
+			line("\nA person decides about each draft: tada item view <number> shows it")
+			break
+		}
 		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))
 		line("An approver decides now: tada review %s", id)
 	case "failed", "stopped":

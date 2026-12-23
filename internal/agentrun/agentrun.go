@@ -58,6 +58,9 @@ type Attempt struct {
 	Keep func(ctx context.Context, patch []byte) (problem string, err error)
 	// Output is what the agent must leave instead of a change. Nil for a change.
 	Output *Output
+	// OutputTool is the tool with which the agent stores its result instead of a
+	// change, as server/tool. The caller looks whether it did. Empty for a change.
+	OutputTool string
 
 	MaxSteps  int           // calls of the model
 	MaxAnswer int           // tokens of one answer; 0 for the default
@@ -190,6 +193,7 @@ func (r *Runner) Run(ctx context.Context, a Attempt) (Outcome, error) {
 		if a.Output != nil {
 			result.File = a.Output.File
 		}
+		result.Tool = a.OutputTool
 		if record.Outcome, err = r.Store.End(ctx, a.Step, result); err != nil {
 			return Outcome{}, err
 		}
@@ -220,6 +224,8 @@ func (r *Runner) check(a Attempt) (executor.Executor, error) {
 		return nil, errors.New("an attempt needs a limit on its time and its steps")
 	case a.Output != nil && (!path.IsAbs(a.Output.File) || strings.HasPrefix(path.Clean(a.Output.File)+"/", executor.Repo+"/") || a.Output.Take == nil):
 		return nil, errors.New("an output needs an absolute path outside the repository, and somebody who takes it")
+	case a.OutputTool != "" && (a.Output != nil || !slices.Contains(a.Tools, a.OutputTool)):
+		return nil, errors.New("an agent that stores its result with a tool needs that tool, and has no other output")
 	case len(a.Tools) > 0 && r.ToolGateway == "":
 		return nil, errors.New("this installation has no gateway for the tools of an agent")
 	case a.Repository == "" && a.Environment.Copy == "":
@@ -380,6 +386,9 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{}, err
 	}
 	outcome := judge(result, last, asked, end.limit, a)
+	if a.OutputTool != "" {
+		return Result{Outcome: outcome}, nil
+	}
 	if a.Output == nil {
 		if outcome.Reason == Finished && a.Keep != nil {
 			problem, err := a.Keep(ctx, result.Patch)
@@ -520,7 +529,7 @@ func (a Attempt) over(created, progress time.Time) string {
 // salvage adds what was changed so far by an agent that cannot end in a good
 // way. Its sandbox goes afterwards, so there is no second try.
 func (r *Runner) salvage(ctx context.Context, id string, a Attempt, outcome Outcome) Result {
-	if a.Output != nil {
+	if a.Output != nil || a.OutputTool != "" {
 		return Result{Outcome: outcome}
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -551,7 +560,7 @@ func judge(result executor.Result, last Call, asked bool, limit string, a Attemp
 		return Outcome{Reason: Failed, Detail: result.Detail}
 	case last.Stop == modelgateway.StopCutOff:
 		return Outcome{Reason: Failed, Detail: "the last answer of the model was cut off, so the agent did not finish"}
-	case a.Output == nil && len(result.Patch) == 0:
+	case a.Output == nil && a.OutputTool == "" && len(result.Patch) == 0:
 		return Outcome{Reason: Failed, Detail: "the agent finished without a change"}
 	}
 	return Outcome{Reason: Finished}
@@ -648,6 +657,13 @@ const outputInstructions = `You work in the git repository in %s. Do the task th
 - Nobody answers questions during the work. If the task cannot be done as described, say so in your result.
 `
 
+const toolInstructions = `You work in the git repository in %s. Do the task that you get.
+
+- Your result is what you store with the tool %s, and nothing else. What you change in the repository is thrown away with this machine.
+- You have no internet access. What the repository needs is installed.
+- Nobody answers questions during the work. If the task cannot be done as described, say so in your result.
+`
+
 // system is the same for every agent that makes a change, and for every other
 // one. AGENTS.md is part of it, so that it does not depend on the agent whether
 // it is read.
@@ -655,6 +671,9 @@ func (a Attempt) system() string {
 	text := fmt.Sprintf(instructions, executor.Repo)
 	if a.Output != nil {
 		text = fmt.Sprintf(outputInstructions, executor.Repo, a.Output.File)
+	}
+	if a.OutputTool != "" { // the gateway names a tool like this
+		text = fmt.Sprintf(toolInstructions, executor.Repo, strings.Replace(a.OutputTool, "/", "_", 1))
 	}
 	if agents := a.Context["AGENTS.md"]; agents != "" {
 		text += "\nThe people who maintain the repository wrote this for you, in AGENTS.md:\n\n" + agents

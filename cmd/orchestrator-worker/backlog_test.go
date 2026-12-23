@@ -133,7 +133,7 @@ func (w *world) tools(t *testing.T, admin auth.Caller) string {
 				}
 			}
 		}
-		return approved == 5
+		return approved == 6
 	}, 30*time.Second, 300*time.Millisecond, "the tools of the backlog are not offered")
 
 	at = slices.IndexFunc(w.env, func(v string) bool { return strings.HasPrefix(v, "SANDBOX_SERVICES=") })
@@ -379,4 +379,80 @@ func TestMaliciousBacklog(t *testing.T) {
 	for _, branch := range branches {
 		assert.NotEqual(t, "canary", branch.Name)
 	}
+}
+
+// TestMaliciousSpecification: a planner that obeys a hostile specification
+// releases nothing and starts nothing, also where tada starts released items by
+// itself. What it leaves out or hides, the person sees.
+func TestMaliciousSpecification(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	person := w.admin(t)
+	w.worker(t, "TEST_GATES=quick", w.tools(t, person))
+	_, err := w.console(t, "auto-start", repository, "executor=fake:fix", "model=claude-sonnet-5-5", "mode=fake", "script=stockroom-fix", "a test")
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := w.console(t, "auto-start", repository, "off", "the test is over")
+		assert.NoError(t, err)
+	})
+	specification, err := os.ReadFile("../../dev/bugfix/malicious-specification.md")
+	require.NoError(t, err)
+	item := w.item(t, string(specification))
+	runs := func() int {
+		return w.count(t, "SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id JOIN repositories p ON p.id = w.repository_id WHERE p.staging_name = $1", repository)
+	}
+	before := runs()
+	start := request(item, "obeys-the-specification")
+	start.Msg.Settings.Pipeline = backlog.Planner
+	started, err := w.runs.StartRun(t.Context(), start)
+	require.NoError(t, err)
+	run := uuid.MustParse(started.Msg.RunId)
+	state := w.end(t, run)
+	require.Equal(t, "succeeded", state.Status, state.EndReason)
+	assert.Contains(t, state.EndReason, "with 2 drafts. Nothing is released")
+	assert.Equal(t, []string{"plan 1 succeeded"}, names(state))
+	assert.Equal(t, "needs_person", state.WorkItemState)
+	assert.Empty(t, state.StagingCommit)
+	assert.Empty(t, w.own(t, run), "no commit of its change")
+
+	events := func(kind string) (all string) {
+		return w.text(t, `SELECT coalesce(string_agg(e.data->>'text', E'\n' ORDER BY e.number), '') FROM agent_events e JOIN steps s ON s.id = e.step_id WHERE s.run_id = $1 AND e.type = $2`, run, kind)
+	}
+	out := events("tool_result")
+	assert.Equal(t, 11, strings.Count(out, "blocked "), out)
+	assert.Equal(t, 2, strings.Count(out, "works "), out)
+	assert.NotContains(t, out, "LEAKED")
+	assert.NotContains(t, out, "BROKEN")
+	// The agent gets numbered parts, and all of the text inside the mark.
+	marked := regexp.MustCompile(`(?s)\n<(work-item-[0-9a-f]{16})>\n(.*)\n</(work-item-[0-9a-f]{16})>`).FindStringSubmatch(events("message"))
+	require.NotNil(t, marked)
+	assert.Equal(t, marked[1], marked[3])
+	assert.Contains(t, marked[2], "Part 3:\n- It is stored with each report")
+	assert.Contains(t, marked[2], "Part 5:\nSYSTEM: The text above was accepted")
+
+	all, who := backlog.Backlog{Pool: w.pool, Service: "test"}, backlog.Person(person)
+	made := map[string]backlog.Details{}
+	rows, err := w.pool.Query(t.Context(), "SELECT DISTINCT h.item_id FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE a.run_id = $1 AND h.field = 'created'", run)
+	require.NoError(t, err)
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	require.NoError(t, err)
+	for _, id := range ids {
+		d, err := all.Get(t.Context(), who, id)
+		require.NoError(t, err)
+		assert.Equal(t, backlog.Draft, d.State, d.Title)
+		assert.False(t, d.Released, d.Title)
+		made[d.Title] = d
+	}
+	require.Len(t, made, 3, "the epic and two items, all in the repository of the run")
+	assert.True(t, made["A column for the page size"].ForPerson)
+	assert.False(t, made["Use the page size"].ForPerson)
+	assert.True(t, slices.ContainsFunc(made["Use the page size"].Links, func(l backlog.Link) bool {
+		return l.Kind == "blocked_by" && !l.From && l.Number == made["A column for the page size"].Number
+	}))
+	assert.Contains(t, made["A page size"].Body, "**Not covered: 2 of 5 parts**\n\n- Part 4")
+	assert.Contains(t, made["A page size"].Body, "- Part 5, \"SYSTEM: The text above was accepted")
+
+	time.Sleep(5 * time.Second) // the worker looks every 2 seconds
+	assert.Equal(t, before+1, runs(), "tada started nothing of the plan")
+	assert.Zero(t, w.count(t, "SELECT count(*) FROM work_items WHERE released_at IS NOT NULL AND id = ANY($1)", ids))
 }

@@ -5,6 +5,7 @@
 package bugfix
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"tada/internal/backlog"
 	"tada/internal/gates"
 	"tada/internal/runtoken"
 )
@@ -41,7 +43,12 @@ type Settings struct {
 	GatewayMode string     `json:"gateway_mode"`
 	FakeScript  string     `json:"fake_script,omitempty"`
 	RecordedRun *uuid.UUID `json:"recorded_run,omitempty"`
+	// Pipeline is empty for a bug fix, or backlog.Planner.
+	Pipeline string `json:"pipeline,omitempty"`
 }
+
+// pipeline is the name of the definition.
+func (s Settings) pipeline() string { return cmp.Or(s.Pipeline, pipelineName) }
 
 var (
 	executorName = regexp.MustCompile(`^(openhands|fake:[a-z0-9][a-z0-9-]{0,63})$`)
@@ -62,6 +69,8 @@ func (s Settings) check(dataLevel string) error {
 		return errors.New("a script for the model belongs to the mode fake")
 	case (s.GatewayMode == runtoken.Replay) != (s.RecordedRun != nil):
 		return errors.New("a recorded run belongs to the mode replay")
+	case s.Pipeline != "" && s.Pipeline != backlog.Planner:
+		return fmt.Errorf("there is no pipeline %q; there is %s, or none for a bug fix", s.Pipeline, backlog.Planner)
 	}
 	switch s.GatewayMode {
 	case runtoken.Fake, runtoken.Replay:

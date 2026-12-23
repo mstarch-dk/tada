@@ -95,6 +95,33 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 
 **A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
+## Planner
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  specification["Person starts<br/>tada plan"]
+  planner["planner<br/>cuts the work"]
+  check{"Check<br/>by code"}
+  drafts["Epic with drafts"]
+  decide["Person decides<br/>about each draft"]
+
+  specification -->|"numbered parts"| planner
+  planner -->|"whole plan"| check
+  check -->|"all mistakes"| planner
+  check -->|"complete"| drafts
+  drafts --> decide
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  class specification,decide person
+  class check,drafts service
+  class planner sandbox
+```
+
+A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check says that each part of the specification has an item or a reason why not, that items are small, and that refused work is for a person ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each draft goes the way of every other item, from the start.
+
 ## Gates of phase 1
 
 ```mermaid

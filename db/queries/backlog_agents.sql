@@ -103,3 +103,21 @@ WHERE both_titles >= 2 AND both_titles >= 0.6 * least(mine_count, other_count)
 ORDER BY both_titles::float8 / greatest(least(mine_count, other_count), 1) DESC,
          (mine_in_other + other_in_mine)::float8 / greatest(mine_count + other_count, 1) DESC, id DESC
 LIMIT 5;
+
+-- name: GetPlannerRun :one
+SELECT body, coalesce(settings->>'pipeline', '')::text AS pipeline FROM runs WHERE id = $1;
+
+-- name: FindOpenPlan :one
+-- The epic that an agent planned from a specification, as long as it or a draft
+-- in it is open. It is found without its run, which is deleted some day.
+SELECT e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
+WHERE l.kind = 'discovered_from' AND l.other_id = @specification AND @label::text = ANY (e.labels)
+  AND (e.state NOT IN ('done', 'declined') OR EXISTS (SELECT FROM work_items c WHERE c.parent_id = e.id AND c.state = 'draft'))
+  AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = e.id AND h.field = 'created' AND a.kind = 'run')
+ORDER BY e.created_at, e.id LIMIT 1;
+
+-- name: GetPlanOfRun :one
+SELECT e.number, (SELECT count(*) FROM work_items c WHERE c.parent_id = e.id) AS items
+FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items e ON e.id = h.item_id
+WHERE a.run_id = @run_id AND h.field = 'created' AND @label::text = ANY (e.labels)
+LIMIT 1;

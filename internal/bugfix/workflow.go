@@ -88,7 +88,7 @@ type Delivery struct {
 type Ending struct {
 	Run    uuid.UUID
 	Status string // succeeded, or failed for a person
-	Reason string
+	Reason string // or what a planner has made
 }
 
 // activities are tried this often, 15 times in about 20 minutes. Then a person
@@ -108,12 +108,13 @@ func activities(ctx workflow.Context, limit time.Duration, attempts int32) workf
 // it: new ones use Pipeline. Do not change it, or their histories, such as those
 // in testdata, no longer replay.
 func BugFix(ctx workflow.Context, run uuid.UUID) error {
-	return end(ctx, run, flow(ctx, run))
+	return end(ctx, run, "", flow(ctx, run))
 }
 
-// end ends the run. err is why a person has to take over, or nil.
-func end(ctx workflow.Context, run uuid.UUID, err error) error {
-	ending := Ending{Run: run, Status: "succeeded"}
+// end ends the run. made is what it says about its success, and err is why a
+// person has to take over, or nil.
+func end(ctx workflow.Context, run uuid.UUID, made string, err error) error {
+	ending := Ending{Run: run, Status: "succeeded", Reason: made}
 	if err != nil {
 		ending.Status, ending.Reason = "failed", reason(err)
 	}

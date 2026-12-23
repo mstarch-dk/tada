@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -54,6 +55,11 @@ func (r *reader) ProposeAsAgent(_ context.Context, _ backlog.Actor, repository u
 func (r *reader) NoteAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, n backlog.ClosingNote) error {
 	r.repository, r.asked = repository, n.Step.String()+"|"+n.Done+"|"+n.Decided+"|"+n.NotChecked
 	return r.err
+}
+
+func (r *reader) PlanAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, p backlog.Plan) (backlog.Planned, error) {
+	r.repository, r.asked = repository, fmt.Sprintf("%+v", p)
+	return backlog.Planned{Epic: "MR-20", Items: len(p.Items), Known: p.Title == "known"}, r.err
 }
 
 type bench struct {
@@ -152,6 +158,24 @@ func TestWrites(t *testing.T) {
 	require.Empty(t, b.asked)
 }
 
+// TestPlan: what stands beside the plan, such as a state, counts for nothing.
+func TestPlan(t *testing.T) {
+	b := newBench(t)
+	const plan = `{"title": "T", "summary": "S", "state": "ready", "run": "x", "items": [{"title": "a", "description": "d", "work": "bug_fix", "lines": 5,
+		"criteria": ["c"], "waits_for": [], "covers": [1], "state": "ready", "released": true}], "not_covered": [{"part": 2, "reason": "r"}]}`
+	text, failed := b.call(t, "plan", plan)
+	require.False(t, failed)
+	require.Equal(t, "The plan is stored as MR-20, with 1 drafts, and a person decides about them. End your work.", text)
+	require.Equal(t, "{Title:T Summary:S Items:[{Title:a Description:d Work:bug_fix Lines:5 Criteria:[c] WaitsFor:[] Covers:[1]}] NotCovered:[{Part:2 Reason:r}]}", b.asked)
+	require.Equal(t, b.headers[headerRepository], b.repository.String())
+	text, failed = b.call(t, "plan", `{"title": "known"}`)
+	require.False(t, failed)
+	require.Contains(t, text, "Nothing was changed")
+	text, failed = b.call(t, "plan", `{"title": "T", "items": "all of it"}`)
+	require.True(t, failed)
+	require.Contains(t, text, "does not have the form")
+}
+
 func TestFailures(t *testing.T) {
 	b := newBench(t)
 	text, failed := b.call(t, "delete", `{}`)
@@ -201,7 +225,7 @@ func TestProtocol(t *testing.T) {
 		Result struct{ Tools []struct{ Name string } }
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &a))
-	require.Len(t, a.Result.Tools, 5)
+	require.Len(t, a.Result.Tools, 6)
 	for _, tool := range a.Result.Tools {
 		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name == "search" || tool.Name == "read"}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
 	}

@@ -142,6 +142,16 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 - *The same proposal again, also from the next run for the item, gives the draft that exists, and does not count.*
 - *Likely duplicates come from the text search of Postgres. It finds the same words, and not the same meaning.*
 
+*Note 2026-12-23, TASK-29.10 [Planner]: an agent can turn a specification into an epic with drafts. How, and why so:*
+
+- *A person starts it, with `tada plan` and an item or a file. It is an ordinary run with a pipeline of its own, `planner`, so budgets, stops, pauses, the transcript and the audit log are the same. An assistant cannot start it, and tada never does so by itself.*
+- *tada cuts the specification into numbered parts by fixed rules: paragraphs, entries of lists, rows of tables, blocks of code. The agent has to name for each part the items that do it, or a reason why none does. tada refuses a plan that forgets a part, and writes both lists at the top of the epic. No check says whether an item does all that its part asks for. That stays with the person.*
+- *A plan is stored completely or not at all, with one call of the tool `plan`. After a mistake the agent gets all mistakes at once and sends the plan again. A run that ends without a plan has failed.*
+- *A plan has at most 20 items, and a specification at most 150 parts. The limit of five in point 4 stays for every other agent. Each item states its type of [ADR-0006](0006-supported-and-refused-task-types-for-the-mvp.md) and an estimate of at most 400 lines. The estimate is the agent's own, and the gates measure the real change. A refused type becomes an item for a person, and what needs it waits for it.*
+- *All of it are drafts. An item waits only for items before it in the plan, so there are no circles. Afterwards the specification needs a person, and is not released.*
+- *A second run for the same specification is refused while its epic or a draft in it is open: declining them is the decision to plan again. An assistant of a person can do the same work step by step ([story 7](../user-stories.md#7-share-the-backlog-with-manual-work)), but nothing then finds a forgotten part.*
+- *Not built: what a changed specification means for the items that are left.*
+
 ### Requests to a person
 
 *Added on 2026-12-22, after the first version was accepted.*

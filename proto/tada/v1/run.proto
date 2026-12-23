@@ -59,6 +59,9 @@ message RunSettings {
   string fake_script = 4;
   // For the mode replay: the run whose recording answers.
   string recorded_run_id = 5;
+  // What the run does. Empty: it fixes the bug that the item describes. planner:
+  // it turns the specification that the item has into drafts.
+  string pipeline = 6;
 }
 
 message StartRunResponse {
@@ -77,7 +80,8 @@ message GetRunResponse {
   string repository = 3;
   string title = 4;
   // queued, running, waiting, succeeded, failed or stopped. Succeeded means that
-  // the change is in staging, and not that a person has approved it.
+  // the change is in staging, and not that a person has approved it. A planner
+  // has no change: its drafts are stored, and end_reason says where.
   string status = 5;
   string end_reason = 6;
   repeated Step steps = 7;

@@ -23,6 +23,9 @@ const (
 	Diff             Artifact = "diff"
 	ReviewFindings   Artifact = "review-findings"
 	Questions        Artifact = "questions"
+	// Drafts are items of the backlog. They are there and not in the storage of
+	// artifacts, so no step can read them.
+	Drafts Artifact = "drafts"
 )
 
 // Need says whether an input must exist.

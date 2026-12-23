@@ -238,6 +238,7 @@ The command follows the run until the change is in staging or a person must look
 | --- | --- | --- |
 | `tada item <owner/name> <file>` | Stores the work item, and starts nothing | operator |
 | `tada start [flags] <work item id>` | Starts a run on it and follows it; the flags are those of `tada run` | operator |
+| `tada plan [flags] <number>`, or `<owner/name> <file>` | [Turns a specification into drafts](#plan-a-specification) | operator |
 | `tada follow <run id>` | Follows a run live until it ends. Ctrl-C ends only the following | viewer |
 | `tada show <run id>` | Why it ended, what it cost, and where its change, transcript and gate results are | viewer |
 | `tada message <run id> <text>` | The agent reads it before its next step. Counts as steering: then somebody else must approve, if there is somebody | operator |
@@ -269,6 +270,18 @@ go run ./cmd/tada item list --ready
 `-h` after a command shows its flags. In a checkout, the repository comes from the remote `origin`; otherwise use `--repo` or `TADA_REPOSITORY`. `tada item <owner/name> <file>` stores a bug as before, and `tada start` wants the id that `tada item view` shows.
 
 Every line that the client writes shows control characters as `<U+001B>`, so a text from an agent or a repository cannot control the terminal. A command without the needed role is refused, with the role that it needs and the roles that you have. With the profile `obs`, the trace of the run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).
+
+### Plan a specification
+
+A planner turns a description of something larger into an epic with drafts. The specification is an item, or a file whose first line is the title. An administrator has to [approve the tool](../internal/backlogtools/README.md#a-new-environment) `backlog/plan` once.
+
+```bash
+go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-specification acme/go-stockroom specification.md
+```
+
+- **Read the epic first.** It begins with the parts of the specification that no item covers. This script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model.
+- **Nothing starts.** Make each draft ready, change it or decline it. An item "for a person" is work that tada does not do, such as a database migration.
+- **To plan again,** decline the epic and its drafts with `tada item archive`, change the specification and start again.
 
 ### End-to-end test
 

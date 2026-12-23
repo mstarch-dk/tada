@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"tada/internal/artifact"
+	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
@@ -48,7 +50,11 @@ func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt,
 	if !ok {
 		return agent, definition.Prompt{}, person("there is no agent %s any more", name)
 	}
-	if err := supportedAgent(agent); err != nil {
+	check := supportedAgent
+	if slices.Contains(agent.Outputs, definition.Drafts) {
+		check = supportedPlanner
+	}
+	if err := check(agent); err != nil {
 		return agent, definition.Prompt{}, person("%v", err)
 	}
 	return agent, a.Definitions.Prompts[agent.Prompt], nil
@@ -59,7 +65,11 @@ func (a *Activities) agentOf(in StepInput) (definition.Agent, definition.Prompt,
 func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow, agent definition.Agent) (texts map[definition.Artifact]string, ended bool, err error) {
 	texts = map[definition.Artifact]string{}
 	if _, ok := agent.Inputs[definition.WorkItem]; ok || !in.Plan.Typed {
-		texts[definition.WorkItem] = workItemText(run.Title, run.Body, run.Backlog)
+		body := run.Body
+		if slices.Contains(agent.Outputs, definition.Drafts) {
+			body = backlog.Numbered(body)
+		}
+		texts[definition.WorkItem] = workItemText(run.Title, body, run.Backlog)
 	}
 	if !in.Plan.Typed {
 		feedback, err := a.feedback(ctx, in)
