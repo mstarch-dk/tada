@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// PlanService shows the plan that an agent made of a specification, with what
+// each rework changed, and lets a person approve it (ADR-0038). An assistant
+// cannot. The rules are in internal/backlog, and the errors are those of
+// BacklogService. A rework is a run: RunService starts it.
+service PlanService {
+  rpc GetPlan(GetPlanRequest) returns (GetPlanResponse) {}
+  // ApprovePlan makes the drafts of the plan ready and ends what agents may do in
+  // it. It releases nothing.
+  rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse) {}
+}
+
+message GetPlanRequest {
+  // The repository as owner/name, on staging or on GitHub.
+  string repository = 1;
+  // Of the epic or of the specification.
+  string number = 2;
+}
+
+message GetPlanResponse {
+  Plan plan = 1;
+}
+
+message Plan {
+  // The epic.
+  string number = 1;
+  int32 version = 2;
+  string title = 3;
+  string state = 4;
+  // The number of its item.
+  string specification = 5;
+  // The specification has a text that the plan does not know yet.
+  bool specification_changed = 6;
+  // What the agent says about the plan, and what people wrote into the epic.
+  string about = 7;
+  // What tada finds in the plan as it is now.
+  repeated string faults = 8;
+  // In the order of the work, without those that were removed.
+  repeated PlanItem items = 9;
+  repeated PlanPart not_covered = 10;
+  // The newest first.
+  repeated PlanRound rounds = 11;
+  string approved_by = 12;
+  // Missing: it is not approved.
+  google.protobuf.Timestamp approved_at = 13;
+}
+
+message PlanItem {
+  string number = 1;
+  int32 version = 2;
+  string title = 3;
+  string state = 4;
+  string description = 5;
+  // One of the types of ADR-0006.
+  string work = 6;
+  int32 lines = 7;
+  repeated int32 covers = 8;
+  repeated string criteria = 9;
+  repeated string waits_for = 10;
+  bool for_person = 11;
+  // A person added it, so nobody planned it.
+  bool added_by_person = 12;
+  bool edited_by_person = 13;
+}
+
+// PlanPart is a part of the specification that no item covers.
+message PlanPart {
+  int32 number = 1;
+  string text = 2;
+  // Of the agent. Empty: the plan forgets the part.
+  string reason = 3;
+}
+
+message PlanRound {
+  int32 number = 1;
+  string run_id = 2;
+  // Empty: only the specification was changed.
+  string request = 3;
+  // What was new in the specification, in words of tada.
+  string changed_parts = 4;
+  string started_by = 5;
+  google.protobuf.Timestamp started_at = 6;
+  int32 faults_before = 7;
+  int32 faults_after = 8;
+  // succeeded, failed or stopped. Empty: it goes on.
+  string outcome = 9;
+  string reason = 10;
+  google.protobuf.Timestamp ended_at = 11;
+  repeated PlanChange changes = 12;
+}
+
+// PlanChange is what a round did to one item, from its first to its last step.
+message PlanChange {
+  string number = 1;
+  string title = 2;
+  bool added = 3;
+  bool removed = 4;
+  // Why it was removed.
+  string reason = 5;
+  // To another place in the order.
+  bool moved = 6;
+  // A person had edited or added the item before the agent changed it.
+  bool edited_by_person = 7;
+  repeated PlanFieldChange fields = 8;
+}
+
+message PlanFieldChange {
+  string name = 1;
+  string before = 2;
+  string after = 3;
+}
+
+message ApprovePlanRequest {
+  string repository = 1;
+  // The epic and all drafts in it, as the person has seen them.
+  repeated PlanVersion seen = 2;
+}
+
+message PlanVersion {
+  string number = 1;
+  int32 version = 2;
+}
+
+message ApprovePlanResponse {
+  Plan plan = 1;
+}

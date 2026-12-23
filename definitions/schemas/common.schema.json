@@ -19,8 +19,8 @@
       "maxLength": 1000
     },
     "artifact": {
-      "description": "What steps hand to each other. work-item, answers and pr-feedback come from people, gate-results from a gate step, and the others from agents.",
-      "enum": ["work-item", "answers", "pr-feedback", "gate-results", "plan", "reproduction-test", "diff", "review-findings", "questions"]
+      "description": "What steps hand to each other. work-item, answers, pr-feedback and request come from people, gate-results from a gate step, and the others from agents.",
+      "enum": ["work-item", "answers", "pr-feedback", "gate-results", "plan", "reproduction-test", "diff", "review-findings", "questions", "request", "drafts"]
     },
     "inputs": {
       "description": "Everything that is read, by artifact. A required one must exist before; an optional one is used if it does. The newest of its kind counts.",

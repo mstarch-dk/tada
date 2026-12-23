@@ -228,7 +228,7 @@ func (b Backlog) create(ctx context.Context, a Actor, repository uuid.UUID, c Ch
 	}
 	var origin db.GetRunItemRow
 	if a.kind == run {
-		if origin, err = b.itemOfRun(ctx, a, repository); err != nil {
+		if origin, err = itemOfRun(ctx, db.New(b.Pool), a, repository); err != nil {
 			return uuid.Nil, false, err
 		}
 		if c, err = proposal(origin.Number, c); err != nil {
@@ -297,8 +297,8 @@ func proposal(origin string, c Change) (Change, error) {
 }
 
 // itemOfRun makes sure that a run works, and only in its own repository.
-func (b Backlog) itemOfRun(ctx context.Context, a Actor, repository uuid.UUID) (db.GetRunItemRow, error) {
-	own, err := db.New(b.Pool).GetRunItem(ctx, pgUUID(a.run))
+func itemOfRun(ctx context.Context, q *db.Queries, a Actor, repository uuid.UUID) (db.GetRunItemRow, error) {
+	own, err := q.GetRunItem(ctx, pgUUID(a.run))
 	if err != nil {
 		return own, missing(err, "run")
 	}
@@ -407,7 +407,10 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 			}
 		}
 	}
-	if (item.Title != before.Title || item.Body != before.Body) && a.decides(auth.ReleaseItem) != nil {
+	// No agent gets the text of a parent that is a draft. A plan is one until a
+	// person approves it, and tada writes its faults again and again.
+	unread := before.State == Draft && item.State == Draft && (a.kind == run || a.kind == tada)
+	if (item.Title != before.Title || item.Body != before.Body) && !unread && a.decides(auth.ReleaseItem) != nil {
 		if err := b.endReleaseOfChildren(ctx, q, a, item); err != nil {
 			return err
 		}

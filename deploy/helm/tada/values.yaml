@@ -71,6 +71,7 @@ mcpGateway:
       mcp: {host: "http://backlog-tools:8080/mcp"}
       policies: {backendAuth: {key: {value: {file: /run/keys/backlog.key}}}}
   lookInterval: "" # how often mcp-gateway reads the definitions of the tools; empty: 1m
+  maxArgumentBytes: "" # how long the arguments of one call may be, up to 8388608, as a text; empty: 262144
   # Key: config.yaml, from deploy/agentgateway. Required.
   configMap: agentgateway
   # Keys: hook.key, which agentgateway shows to mcp-gateway, and one for each

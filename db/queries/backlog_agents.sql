@@ -110,7 +110,7 @@ SELECT body, coalesce(settings->>'pipeline', '')::text AS pipeline FROM runs WHE
 -- name: FindOpenPlan :one
 -- The epic that an agent planned from a specification, as long as it or a draft
 -- in it is open. It is found without its run, which is deleted some day.
-SELECT e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
+SELECT e.id, e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
 WHERE l.kind = 'discovered_from' AND l.other_id = @specification AND @label::text = ANY (e.labels)
   AND (e.state NOT IN ('done', 'declined') OR EXISTS (SELECT FROM work_items c WHERE c.parent_id = e.id AND c.state = 'draft'))
   AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = e.id AND h.field = 'created' AND a.kind = 'run')

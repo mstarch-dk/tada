@@ -7,8 +7,10 @@ SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'ga
 FROM item_readiness r
 JOIN work_items w ON w.id = r.item_id
 JOIN repositories p ON p.id = w.repository_id
+LEFT JOIN work_items up ON up.id = w.parent_id
 WHERE r.startable AND p.start_settings IS NOT NULL AND p.paused_at IS NULL AND w.id <> ALL (@skip::uuid[])
-ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST, w.created_at, w.id
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST,
+    CASE WHEN w.planned IS NULL THEN w.created_at ELSE coalesce(up.created_at, w.created_at) END, (w.planned->>'place')::float8 NULLS FIRST, w.created_at, w.id
 LIMIT 100;
 
 -- name: IsItemStartable :one

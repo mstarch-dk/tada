@@ -807,7 +807,9 @@ WHERE w.repository_id = $1
        OR EXISTS (SELECT FROM item_criteria c WHERE c.item_id = w.id AND position(lower($15::text) IN lower(c.text)) > 0)
        OR EXISTS (SELECT FROM item_comments c WHERE c.item_id = w.id AND position(lower($15::text) IN lower(c.text)) > 0)
        OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND position(lower($15::text) IN lower(concat_ws(E'\n', q.text, q.answer))) > 0))
-ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST, w.created_at, w.id
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST,
+    -- The items of a plan stand together, in its order.
+    CASE WHEN w.planned IS NULL THEN w.created_at ELSE coalesce(up.created_at, w.created_at) END, (w.planned->>'place')::float8 NULLS FIRST, w.created_at, w.id
 `
 
 type ListItemsParams struct {
@@ -1190,7 +1192,7 @@ func (q *Queries) LockBacklog(ctx context.Context, repositoryID pgtype.UUID) (Ba
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode FROM work_items WHERE id = $1 FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned FROM work_items WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error) {
@@ -1230,6 +1232,7 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error
 		&i.ReleasedBy,
 		&i.ReleaseType,
 		&i.ReleaseMode,
+		&i.Planned,
 	)
 	return i, err
 }

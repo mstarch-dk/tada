@@ -199,9 +199,12 @@ func (x *HiddenText) GetCodePoints() []string {
 }
 
 type StartRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkItemId    string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
-	Settings      *RunSettings           `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Settings   *RunSettings           `protobuf:"bytes,2,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Only for the pipeline rework: what the agent should change in the plan. It
+	// can be empty if the specification has a new text.
+	Request       string `protobuf:"bytes,3,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -248,6 +251,13 @@ func (x *StartRunRequest) GetSettings() *RunSettings {
 		return x.Settings
 	}
 	return nil
+}
+
+func (x *StartRunRequest) GetRequest() string {
+	if x != nil {
+		return x.Request
+	}
+	return ""
 }
 
 type RunSettings struct {
@@ -1102,11 +1112,12 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"characters\x18\x01 \x01(\x05R\n" +
 	"characters\x12\x1f\n" +
 	"\vcode_points\x18\x02 \x03(\tR\n" +
-	"codePoints\"e\n" +
+	"codePoints\"\x7f\n" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
-	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\"\xc7\x01\n" +
+	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\x12\x18\n" +
+	"\arequest\x18\x03 \x01(\tR\arequest\"\xc7\x01\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +

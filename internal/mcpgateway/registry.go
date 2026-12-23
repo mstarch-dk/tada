@@ -21,7 +21,7 @@ import (
 	"tada/internal/gen/db"
 )
 
-const maxAnswer = 8 << 20 // bytes, of one answer of an MCP server
+const maxAnswer = 8 << 20 // bytes, of one answer of an MCP server, and of one message of agentgateway
 
 // Server is an MCP server behind agentgateway.
 type Server struct {

@@ -22,6 +22,7 @@ import (
 type reader struct {
 	repository uuid.UUID
 	asked      string
+	faults     []string
 	err        error
 }
 
@@ -60,6 +61,33 @@ func (r *reader) NoteAsAgent(_ context.Context, _ backlog.Actor, repository uuid
 func (r *reader) PlanAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, p backlog.Plan) (backlog.Planned, error) {
 	r.repository, r.asked = repository, fmt.Sprintf("%+v", p)
 	return backlog.Planned{Epic: "MR-20", Items: len(p.Items), Faults: map[string][]string{"faulty": {"item 1: it has no criteria"}}[p.Title]}, r.err
+}
+
+func (r *reader) did(what string, repository uuid.UUID, args ...any) (backlog.Changed, error) {
+	given, err := json.Marshal(args)
+	r.repository, r.asked = repository, what+string(given)
+	return backlog.Changed{Number: "MR-5", Said: []string{"MR-6 waited for it."}, Faults: r.faults}, errors.Join(r.err, err)
+}
+
+func (r *reader) ShowPlan(_ context.Context, _ backlog.Actor, repository uuid.UUID, number string) (string, error) {
+	_, err := r.did("show", repository, number)
+	return "the plan", err
+}
+
+func (r *reader) AddToPlan(_ context.Context, _ backlog.Actor, repository uuid.UUID, s backlog.Step) (backlog.Changed, error) {
+	return r.did("add", repository, s)
+}
+
+func (r *reader) ChangeInPlan(_ context.Context, _ backlog.Actor, repository uuid.UUID, number string, version int32, s backlog.Step) (backlog.Changed, error) {
+	return r.did("change", repository, number, version, s)
+}
+
+func (r *reader) RemoveFromPlan(_ context.Context, _ backlog.Actor, repository uuid.UUID, number string, version int32, reason string) (backlog.Changed, error) {
+	return r.did("remove", repository, number, version, reason)
+}
+
+func (r *reader) ChangePlan(_ context.Context, _ backlog.Actor, repository uuid.UUID, version int32, s backlog.About) (backlog.Changed, error) {
+	return r.did("about", repository, version, s)
 }
 
 type bench struct {
@@ -166,15 +194,44 @@ func TestPlan(t *testing.T) {
 	text, failed := b.call(t, "plan", plan)
 	require.False(t, failed)
 	require.Equal(t, "The plan is stored as MR-20, with 1 drafts, and a person decides about them. End your work.", text)
-	require.Equal(t, "{Title:T Summary:S Items:[{Title:a Description:d Work:bug_fix Lines:5 Criteria:[c] WaitsFor:[] Covers:[1]}] NotCovered:[{Part:2 Reason:r}]}", b.asked)
+	require.Equal(t, "{Title:T Summary:S Items:[{Title:a Description:d Work:bug_fix Lines:5 Criteria:[c] WaitsFor:[] Covers:[1] own:false}] NotCovered:[{Part:2 Reason:r}]}", b.asked)
 	require.Equal(t, b.headers[headerRepository], b.repository.String())
 	text, failed = b.call(t, "plan", `{"title": "faulty"}`)
 	require.False(t, failed, "it is stored")
 	require.Contains(t, text, "stored as MR-20")
-	require.Contains(t, text, "\n- item 1: it has no criteria\nCorrect what you can and send the whole plan again")
+	require.Contains(t, text, "\n- item 1: it has no criteria\nCorrect what you can. If you send the whole plan again")
 	text, failed = b.call(t, "plan", `{"title": "T", "items": "all of it"}`)
 	require.True(t, failed)
 	require.Contains(t, text, "does not have the form")
+}
+
+// TestSteps: what is left out stays, an empty list is one, and no argument names
+// the plan, the run or the repository.
+func TestSteps(t *testing.T) {
+	b := newBench(t)
+	elsewhere := `, "repository": "` + uuid.NewString() + `", "run": "` + uuid.NewString() + `", "epic": "MR-99", "plan": "MR-99"}`
+	for _, c := range [][3]string{
+		{"plan_show", `{"number": ""`, `show[""]`},
+		{"plan_add", `{"title": "t", "lines": 0, "covers": [2], "waits_for": ["MR-1"], "after": "first"`, `add[{"Title":"t","Description":null,"Work":null,"Lines":0,"Criteria":null,"WaitsFor":["MR-1"],"Covers":[2],"After":"first"}]`},
+		{"plan_change", `{"number": "MR-5", "version": 3, "waits_for": []`, `change["MR-5",3,{"Title":null,"Description":null,"Work":null,"Lines":null,"Criteria":null,"WaitsFor":[],"Covers":null,"After":null}]`},
+		{"plan_remove", `{"number": "MR-5", "version": 0, "reason": "r"`, `remove["MR-5",0,"r"]`},
+		{"plan_about", `{"version": 1, "not_covered": [{"part": 2, "reason": "r"}]`, `about[1,{"Title":null,"Summary":null,"NotCovered":[{"part":2,"reason":"r"}]}]`},
+	} {
+		text, failed := b.call(t, c[0], c[1]+elsewhere)
+		require.False(t, failed, text)
+		require.Equal(t, c[2], b.asked)
+		require.Equal(t, b.headers[headerRepository], b.repository.String())
+	}
+	b.faults = make([]string, 60)
+	text, _ := b.call(t, "plan_remove", `{"number": "MR-5", "version": 0, "reason": "r"}`)
+	require.True(t, strings.HasPrefix(text, "MR-5 is not in the plan any more.\nMR-6 waited for it.\ntada finds 60 faults in the plan now:\n"), text)
+	require.True(t, strings.HasSuffix(text, "- and 10 more"))
+	for _, wrong := range [][2]string{{"plan_change", `{"number": "MR-5"}`}, {"plan_change", `{"version": "x"}`}, {"plan_approve", `{"version": 1}`}} {
+		b.asked = ""
+		_, failed := b.call(t, wrong[0], wrong[1])
+		require.True(t, failed)
+		require.Empty(t, b.asked)
+	}
 }
 
 func TestFailures(t *testing.T) {
@@ -226,9 +283,9 @@ func TestProtocol(t *testing.T) {
 		Result struct{ Tools []struct{ Name string } }
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &a))
-	require.Len(t, a.Result.Tools, 6)
+	require.Len(t, a.Result.Tools, 11)
 	for _, tool := range a.Result.Tools {
-		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name == "search" || tool.Name == "read"}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
+		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name == "search" || tool.Name == "read" || strings.HasPrefix(tool.Name, "plan_")}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
 	}
 	for body, want := range map[string]int{
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`: http.StatusAccepted, `{"id":1,"method":"initialize"}`: http.StatusOK,

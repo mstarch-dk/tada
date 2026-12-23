@@ -23,7 +23,7 @@ type Decision struct {
 // answer and goes on. Otherwise tada raises one request, ends the run and makes
 // the item ready again. It keeps its release, so it begins anew after a yes.
 func (b Backlog) AskAsAgent(ctx context.Context, a Actor, repository uuid.UUID, question, reason string) (d Decision, err error) {
-	own, err := b.itemOfRun(ctx, a, repository)
+	own, err := itemOfRun(ctx, db.New(b.Pool), a, repository)
 	if err != nil {
 		return d, err
 	}

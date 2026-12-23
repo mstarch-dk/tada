@@ -80,6 +80,11 @@ func TestPartsLoseNothing(t *testing.T) {
 	}
 }
 
+// body is the whole text of the epic, as PlanAsAgent stores it.
+func (p Plan) body(specification string, parts, items []string, found faults) string {
+	return p.head(specification, parts, items, found, bodyText-5000) + aboutLine + p.Summary
+}
+
 func goodPlan() Plan {
 	item := func(title, work string, waits, covers []int) PlannedItem {
 		return PlannedItem{Title: title, Description: "Why.", Work: work, Lines: 100, Criteria: []string{"It works"}, WaitsFor: waits, Covers: covers}

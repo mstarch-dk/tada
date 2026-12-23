@@ -9,8 +9,8 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 ## What happens to a call
 
 1. **agentgateway checks the run token** (audience `mcp-gateway`), its rate limit of 120 requests a minute for each run, and that the MCP method is one that tada uses.
-2. **`mcp-gateway` decides,** with the run locked: are run and step active, is the tool in the token, is it offered exactly as a person approved it, has the run made fewer than 500 calls, are the arguments at most 64 KiB, and do they name no other repository or run.
-3. **The call is recorded** in `tool_calls` before it is passed on, also when it is refused. [Secrets are removed](../modelgateway/README.md#recording) from the arguments first.
+2. **`mcp-gateway` decides,** with the run locked: are run and step active, is the tool in the token, is it offered exactly as a person approved it, has the run made fewer than 500 calls, are the arguments [short enough](#how-long-the-arguments-may-be), and do they name no other repository or run.
+3. **The call is recorded** in `tool_calls` before it is passed on, also when it is refused. [Secrets are removed](../modelgateway/README.md#recording) from the arguments first. After the 500th call, every one is refused and only its size is recorded, not its arguments.
 4. **The server gets the call** with its own key, never the run token.
 5. **The result is checked** and the row completed. The agent gets text only. A result over 256 KiB is withheld. Text of strangers is labelled as such, and characters that a person cannot see are made visible.
 
@@ -26,6 +26,13 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 ## Which tools a run has
 
 The run token has a list of `server/tool`, and an empty one allows nothing. An agent without tools gets no token for them ([runcreds](../runcreds/runcreds.go)). An agent sees a tool as `server_tool`, such as `backlog_read`. The list comes from the definition of the agent (`tools`). A tool that nobody approved in this environment is missing, and the agent works without it.
+
+## How long the arguments may be
+
+At most 256 KiB for one call. Whoever runs tada can set another number of bytes with `MAX_ARGUMENT_BYTES` of `mcp-gateway`: `TADA_MAX_ARGUMENT_BYTES` for compose, `mcpGateway.maxArgumentBytes` in the chart. It is read at the start, and a value that is not a number from 1 to 8388608 (8 MiB, the most for one message) stops the start. An agent, a definition or a repository cannot change it.
+
+- **Above about 2 MiB it has no effect.** agentgateway reads at most 2 MiB of a request and answers 403 to a longer one, which is then not in `tool_calls`.
+- **Everything that passes is recorded as a whole.** With 500 calls, a run stores at most about 125 MB in Postgres. A higher limit raises that.
 
 ## Approving a tool
 

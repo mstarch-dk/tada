@@ -174,7 +174,9 @@ WHERE w.repository_id = @repository_id
        OR EXISTS (SELECT FROM item_criteria c WHERE c.item_id = w.id AND position(lower(@search::text) IN lower(c.text)) > 0)
        OR EXISTS (SELECT FROM item_comments c WHERE c.item_id = w.id AND position(lower(@search::text) IN lower(c.text)) > 0)
        OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND position(lower(@search::text) IN lower(concat_ws(E'\n', q.text, q.answer))) > 0))
-ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST, w.created_at, w.id;
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST,
+    -- The items of a plan stand together, in its order.
+    CASE WHEN w.planned IS NULL THEN w.created_at ELSE coalesce(up.created_at, w.created_at) END, (w.planned->>'place')::float8 NULLS FIRST, w.created_at, w.id;
 
 -- name: GetItemTexts :one
 SELECT body, plan, notes, final_summary, "references", documentation, decisions, changed_files, source_url FROM work_items WHERE id = $1;

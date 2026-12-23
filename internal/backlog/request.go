@@ -40,7 +40,7 @@ type NewRequest struct {
 // wait for that one, also when it has an answer already.
 func (b Backlog) Raise(ctx context.Context, a Actor, repository uuid.UUID, r NewRequest) (number int32, err error) {
 	if a.kind == run {
-		own, err := b.itemOfRun(ctx, a, repository)
+		own, err := itemOfRun(ctx, db.New(b.Pool), a, repository)
 		if err != nil {
 			return 0, err
 		}
