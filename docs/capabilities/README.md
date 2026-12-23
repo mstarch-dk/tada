@@ -12,7 +12,7 @@
 
 **Suggested order:**
 
-1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], 12.18 [Pilot: ten tasks]. This also lifts the ceiling of 6.
+1. **Get the first real pull request out:** 12.16 [Protected paths], 12.20 [Integrations on the pilot], 12.17 [Security review], 12.21 [First real bug fix]. The ten pilot tasks of 12.18 are cancelled. This also lifts the ceiling of 6.
 2. **Verification and measurement together:** 21.1 [Eval harness], then 21.10 [Independent reviewer]. One without the other cannot show that it works.
 3. **Then roles and pipelines,** because the reproducer, intake and clarification all need 21.5 [Interpreter].
 
@@ -83,7 +83,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Criterion 2 is met: at most 1 in 10 wrong patches reaches the owner over at least 30 real tasks, on more than one repository |
 | 10 | Reviewers are measured all the time with seeded defects, and low-risk changes merge without a person |
 
-- **To 6:** 21.10 [Independent reviewer] is the core, and needs 21.1 [Eval harness] and 21.6 [Typed artifacts]. 21.9 [Reproducer] and 21.8 [Test integrity] help. 21.2 [Simpler competitor] and 21.25 [Phase 2 decision] show whether it was worth it.
+- **To 6:** 21.10 [Independent reviewer] is the core, and needs 21.1 [Eval harness] and 21.6 [Typed artifacts]. 21.9 [Reproducer] and 21.8 [Test integrity] help. *Note 2026-12-23: criteria 1 and 2 are [no longer targets](../research/success-criteria.md), so levels 6 and 8 need new words when the scores are next set.*
 - **To 8:** more real tasks. Calibration with seeded defects is planned for phase 4, no task yet.
 
 ### Human control
@@ -135,7 +135,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | tada proposes better definitions itself, and people approve them |
 
 - **To 4:** 21.5 [Interpreter].
-- **To 6:** 21.4 [platform-config], 21.6 [Typed artifacts], 21.9 [Reproducer], 21.10 [Independent reviewer], 21.23 [Pipeline v2].
+- **To 6:** 21.4 [platform-config], 21.6 [Typed artifacts], 21.10 [Independent reviewer], 21.23 [General pipeline]. 21.9 [Reproducer] is optional.
 - **To 8:** a second pipeline, such as small features or dependency upgrades (no task yet).
 
 ### Models and executors
@@ -160,7 +160,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *How does work get in, and is it ready?* **Score 1.**
 
-**Today:** an operator writes the bug in a file and starts the run with the command line. The person alone decides whether it is clear and suitable. That is safe, and enough for the ten pilot tasks.
+**Today:** an operator writes the bug in a file and starts the run with the command line. The person alone decides whether it is clear and suitable. That is safe, and enough for a few items.
 
 | Level | Means |
 | --- | --- |
@@ -170,8 +170,8 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Schedules and events start work, each with its own budget |
 | 10 | tada finds and ranks useful work itself |
 
-- **To 4:** 21.14 [Intake], 21.15 [Clarification]. Both need 21.5 [Interpreter] and 21.6 [Typed artifacts].
-- **To 6:** 21.14 also brings the estimate and the duplicates. Import of GitHub issues is planned for phase 3, no task yet.
+- **To 4:** 21.14 [Check before the release], 21.15 [Clarification], 31.7 [Agent proposes criteria].
+- **To 6:** 21.14 also brings the estimate and shows the duplicates. Import of GitHub issues is planned for phase 3, no task yet.
 
 ### Repository and task coverage
 
@@ -186,8 +186,8 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Three or more real repositories in different languages, and dependency upgrades |
 | 10 | Most repositories can be added without help, also with user interfaces and changes across repositories |
 
-- **To 4:** 12.18 [Pilot: ten tasks].
-- **To 6:** 21.16 [Acceptance traceability] gives features their check. Pipelines for the three types: no task yet.
+- **To 4:** 12.21 [First real bug fix].
+- **To 6:** 21.16 [Acceptance traceability] gives features their check. 21.23 [General pipeline] does the three types.
 - **To 8:** a second real repository (no task yet). It would also show what in tada fits only market-radar.
 
 ### Delivery to the product
@@ -222,7 +222,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | Somebody new reviews well on the first day, and most decisions take a minute |
 
 - **To 4:** 21.20 [UI v1] is built. Its deployment on the pilot is missing.
-- **To 6:** 21.21 [UI for intake], 21.22 [Failure classification].
+- **To 6:** 21.18 [Live steering], 30.4 [Modes], 21.22 [Failure classification].
 - **To 8:** the operator workbench (phase 4, no task yet).
 
 ### Operations and cost control
@@ -238,7 +238,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Months of real load; more sandboxes by configuration; budgets for each type of task |
 | 10 | Survives the loss of a server without a break, and scales by itself |
 
-- **To 8:** 12.18 [Pilot: ten tasks] brings the first real load. More than one sandbox server and budgets for each type: no task yet, and not needed now.
+- **To 8:** real use, which brings the first load. More than one sandbox server and budgets for each type: no task yet, and not needed now.
 
 ### Measurement and learning
 
@@ -254,7 +254,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | tada learns from failures and proposes improvements that are proven before they are used |
 
 - **To 4:** 21.1 [Eval harness].
-- **To 6:** 12.18 [Pilot: ten tasks], 21.22 [Failure classification]. Time of the reviewer and edits by people: no task yet.
+- **To 6:** real runs, 21.22 [Failure classification]. 21.25 [Scoreboard of models] records edits by people. Time of the reviewer: no task yet.
 - **To 8:** paired evaluation (phase 5, no task yet).
 
 ## Keep it current

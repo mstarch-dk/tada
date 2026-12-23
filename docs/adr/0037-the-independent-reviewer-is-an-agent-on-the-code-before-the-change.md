@@ -48,3 +48,5 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 - The measurement on the replay set misses criterion 1.
 - The implementer changes to a model of the family `claude`.
 - Findings should appear in a pull request at GitHub.
+
+*Note 2026-12-23: the first trigger no longer applies, because criterion 1 is [no longer a target](../research/success-criteria.md). Instead: in the first real use (TASK-21.28 [Comparison]), a person disagrees with most findings that block, or the reviews cost more than the changes. TASK-21.2, the comparison with one question, is dropped.*
