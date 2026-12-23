@@ -41,7 +41,7 @@ It installs it: `go get`, `npm install` or `uv add`. The mirror fetches it, and 
 - The right belongs to a role of [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md). It starts with `admin`, which today is the owner. An `admin` can give it to other roles.
 - `orchestrator-worker` looks it up when it starts a run and sets up the forwarder of the run's network. Without the right, the forwarder does not lead to the mirror. The sandbox has nothing that it could change or steal, because there is no token.
 - A run without the right still has the locked dependencies of `main`, installed in its environment (TASK-12.8).
-- A run that no person started, such as one from a schedule, does not have the right. *Note 2026-12-22, decided and not built yet: an item that a person released counts as started by that person, also when tada begins it later ([ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). The right is looked up when the run begins.*
+- A run that no person started, such as one from a schedule, does not have the right. *Note 2026-12-22: an item that a person released counts as started by that person, also when tada begins it later ([ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). The right is looked up when the run begins. Built on 2026-12-23 in TASK-29.6 [Release and start by itself], for runs that a person starts too: the run stores it, and its sandboxes and gates follow it.*
 - The gates of a run have the same right as the run, or they could not install what it added.
 
 This part is designed here and built with the forwarder (TASK-12.5) and the roles.

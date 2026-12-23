@@ -1,0 +1,51 @@
+-- Starting released items (ADR-0038), and giving one back that needs an answer.
+
+-- name: ListStartableItems :many
+-- The most important first, in the order of ListItems. Whoever starts one looks
+-- again with IsItemStartable, once nobody can change it any more.
+SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid
+FROM item_readiness r
+JOIN work_items w ON w.id = r.item_id
+JOIN repositories p ON p.id = w.repository_id
+WHERE r.startable AND p.start_settings IS NOT NULL AND p.paused_at IS NULL AND w.id <> ALL (@skip::uuid[])
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST, w.created_at, w.id
+LIMIT 100;
+
+-- name: IsItemStartable :one
+SELECT startable::boolean FROM item_readiness WHERE item_id = $1;
+
+-- name: GetReleaser :one
+-- With the roles of now, and not those of the release.
+SELECT p.id, p.login, ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
+FROM work_items w JOIN people p ON p.id = w.released_by
+WHERE w.id = $1;
+
+-- name: ListOpenRequestsOfItem :many
+-- What the item waits for and nobody has answered with yes.
+SELECT q.number FROM item_waits i JOIN requests q ON q.id = i.request_id
+WHERE i.item_id = $1 AND q.answer IS DISTINCT FROM 'yes' ORDER BY q.number;
+
+-- name: ListAnswersForAgent :many
+-- The decisions of people about an item: those that it waited for, and those
+-- that are only about it.
+SELECT q.question, q.answer::text AS answer, q.answer_reason::text AS reason FROM requests q
+WHERE q.answer IN ('yes', 'no')
+  AND (q.item_id = @item_id::uuid OR EXISTS (SELECT FROM item_waits i WHERE i.item_id = @item_id::uuid AND i.request_id = q.id))
+ORDER BY q.number;
+
+-- name: ListReleasedChildren :many
+SELECT * FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE;
+
+-- name: GiveItemBack :execrows
+-- After a run that waits for an answer. The item keeps its release.
+UPDATE work_items w SET state = 'ready', updated_at = now()
+FROM runs r
+WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress'
+  AND EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind = 'tada');
+
+-- name: GetStartSettings :one
+SELECT p.start_settings, p.data_level, p.paused_at, p.paused_reason, c.paused_at AS all_paused_at, c.paused_reason AS all_paused_reason, p.product_name
+FROM repositories p, run_controls c WHERE p.id = $1;
+
+-- name: SetStartSettings :execrows
+UPDATE repositories SET start_settings = sqlc.narg(settings)::jsonb WHERE id = @id;

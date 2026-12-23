@@ -74,6 +74,11 @@ var rules = map[string]Action{
 	tadav1connect.BacklogServiceGetBacklogSettingsProcedure:    See,
 	tadav1connect.BacklogServiceChangeBacklogSettingsProcedure: ChangeRepositories,
 
+	// An assistant can end a release, but not make one: assistantMay.
+	tadav1connect.ReleaseServicePreviewReleaseProcedure: See,
+	tadav1connect.ReleaseServiceReleaseItemsProcedure:   ReleaseItem,
+	tadav1connect.ReleaseServiceEndReleaseProcedure:     ChangeBacklog,
+
 	tadav1connect.BacklogFilesServiceExportBacklogProcedure: ExportBacklog,
 	tadav1connect.BacklogFilesServiceImportBacklogProcedure: ImportBacklog,
 

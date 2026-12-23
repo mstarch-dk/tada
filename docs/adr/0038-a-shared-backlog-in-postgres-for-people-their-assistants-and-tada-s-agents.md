@@ -167,7 +167,16 @@ It is released, not for a person, not taken, every request that it waits for has
 
 *Note 2026-12-23, TASK-29.5 [Pull requests complete items]: the first two points are built. "The branch, the commit and the pull request" are those on the product; branches and commits in staging keep only the id of the run ([promotion.md](../architecture/promotion.md#the-number-of-the-item)).*
 
-*Note 2026-12-22, decided and not built yet: a release has a mode: `auto`, `plan` or `manual`. A change of the text by a person who may release no longer ends the release; one by an assistant or an agent still does ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+*Note 2026-12-22, the mode is not built yet: a release has a mode: `auto`, `plan` or `manual`. A change of the text by a person who may release no longer ends the release; one by an assistant or an agent still does ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+
+*Note 2026-12-23, TASK-29.6 [Release and start by itself]: the release, the start and the requests of a run are built. What the text above left open:*
+
+- *An administrator on the server switches the start on for each repository, with the agent and model to use. Until then nothing starts by itself.*
+- *A release covers the text of the parent too, because the agent gets it. The page shows it, and a change of it by an assistant or agent ends the release of the items below.*
+- *An epic is not released itself. The release of an epic is that of the open items in it at that moment; one that is added later needs its own.*
+- *tada foresees requests by fixed rules, without a model: the text names a protected file, or a registry that the mirror does not have. If nobody answers them on the page, the release raises them.*
+- *An agent asks with the tool `ask`. Its requests always count as widening, so an administrator answers. The item keeps its release, and the next run gets the answer.*
+- *If the person who released an item may not do that any more when it would begin, the release ends.*
 
 ## Consequences
 

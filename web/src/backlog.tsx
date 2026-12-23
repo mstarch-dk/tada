@@ -4,6 +4,7 @@ import { useLoad, type Api } from "./api";
 import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backlog_pb";
 import { BacklogMap } from "./map";
 import { groupOf, groups, holdsBack, isOpen, know, newRanks, openRequests, personReasons, samePriority, type Group, type Known } from "./plan";
+import { releaseAddress } from "./release";
 import { plain, Text } from "./text";
 import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
 
@@ -39,6 +40,11 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
           <Link to={`${backlogAddress(repository)}?view=list`} current={list}>
             List and order
           </Link>
+          {mayChange(roles) && (
+            <Link to={releaseAddress(repository)} button>
+              Release items
+            </Link>
+          )}
           {mayChange(roles) && (
             <Link to={backlogAddress(repository, "new")} button>
               New item

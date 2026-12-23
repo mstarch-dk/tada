@@ -12,17 +12,21 @@ import (
 )
 
 const admitRun = `-- name: AdmitRun :execrows
-UPDATE runs SET admitted_at = now(), deadline = now() + make_interval(secs => $1::integer)
-WHERE id = $2 AND admitted_at IS NULL AND ended_at IS NULL
+UPDATE runs SET admitted_at = now(), deadline = now() + make_interval(secs => $1::integer),
+    pull_packages = EXISTS (SELECT FROM role_bindings b WHERE b.person_id = runs.started_by AND b.role = ANY ($2::text[]))
+WHERE id = $3 AND admitted_at IS NULL AND ended_at IS NULL
 `
 
 type AdmitRunParams struct {
 	RunSeconds int32
+	Pullers    []string
 	ID         pgtype.UUID
 }
 
+// The right to pull packages is the one of now, of the person who started the
+// run or released its item (ADR-0021).
 func (q *Queries) AdmitRun(ctx context.Context, arg AdmitRunParams) (int64, error) {
-	result, err := q.db.Exec(ctx, admitRun, arg.RunSeconds, arg.ID)
+	result, err := q.db.Exec(ctx, admitRun, arg.RunSeconds, arg.Pullers, arg.ID)
 	if err != nil {
 		return 0, err
 	}

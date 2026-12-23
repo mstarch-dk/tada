@@ -319,8 +319,8 @@ auth-test: $(GOOSE) ## Test sessions, roles, the tokens of assistants and the ru
 runcontrol-test: $(GOOSE) ## Test the limits, stops and pauses of runs, with many workers at the same time, on a throwaway Postgres
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race ./internal/runcontrol'
 
-backlog-test: $(GOOSE) ## Test the rules, the API and the commands of the shared backlog, with callers at the same time, and the import from Backlog.md, on a throwaway Postgres
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada'
+backlog-test: $(GOOSE) ## Test the rules, the API and the commands of the shared backlog, with callers at the same time, the import from Backlog.md, and the start of released items, on a throwaway Postgres
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestReleased)" ./internal/bugfix'
 
 audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'

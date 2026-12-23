@@ -21,4 +21,4 @@ make bugfix-test RUN=TestHistory HISTORIES=$PWD/internal/bugfix/testdata HISTORY
 
 ## Texts of the implementer
 
-`implementer-first-try.txt` and `implementer-next-try.txt` are what the agent gets, made by the code of phase 1 before the prompt came from [its definition](../../../definitions/prompts/implementer.yaml). `TestTaskIsTheSame` compares them. Change them together with the prompt.
+`implementer-first-try.txt` and `implementer-next-try.txt` are what the agent gets, first made by the code of phase 1, before the prompt came from [its definition](../../../definitions/prompts/implementer.yaml). `TestTaskIsTheSame` compares them. Change them together with the prompt.

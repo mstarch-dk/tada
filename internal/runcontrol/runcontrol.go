@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"tada/internal/auth"
 	"tada/internal/gen/db"
 )
 
@@ -82,7 +83,7 @@ func Admit(ctx context.Context, pool *pgxpool.Pool) (admitted []uuid.UUID, err e
 			if why(c, use, run) != "" {
 				continue
 			}
-			count, err := q.AdmitRun(ctx, db.AdmitRunParams{ID: run.ID, RunSeconds: c.RunSeconds})
+			count, err := admit(ctx, q, c, run.ID)
 			if err != nil {
 				return err
 			}
@@ -100,6 +101,85 @@ func Admit(ctx context.Context, pool *pgxpool.Pool) (admitted []uuid.UUID, err e
 		return nil, err
 	}
 	return admitted, nil
+}
+
+func admit(ctx context.Context, q *db.Queries, c db.RunControl, run pgtype.UUID) (int64, error) {
+	return q.AdmitRun(ctx, db.AdmitRunParams{ID: run, RunSeconds: c.RunSeconds, Pullers: auth.RolesFor(auth.PullPackages)})
+}
+
+// Next lets the most important released item begin, if the limits and the pauses
+// allow it. begin makes its run, or returns none if the item cannot start any
+// more. That run is admitted in the same transaction, so it never waits: until
+// there is a free place, the items are the queue, and the one that is most
+// important then goes first. Next returns no item if there is none to look at.
+// Those in skip are left out.
+func Next(ctx context.Context, pool *pgxpool.Pool, skip []uuid.UUID, begin func(ctx context.Context, q *db.Queries, item db.ListStartableItemsRow) (run uuid.UUID, err error)) (item, run uuid.UUID, err error) {
+	left := make([]pgtype.UUID, len(skip))
+	for i, id := range skip {
+		left[i] = pgUUID(id)
+	}
+	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
+		rows, err := q.ListStartableItems(ctx, left)
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		use, err := q.GetUse(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if why(c, use, db.ListWaitingRunsRow{Paid: row.Paid, CostLimitMicroeuro: c.RunCostMicroeuro}) != "" {
+				continue
+			}
+			item = row.ID.Bytes
+			if run, err = begin(ctx, q, row); err != nil || run == uuid.Nil {
+				return err
+			}
+			count, err := admit(ctx, q, c, pgUUID(run))
+			if err == nil && count != 1 {
+				err = errors.New("the new run cannot begin")
+			}
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return item, uuid.Nil, err
+	}
+	return item, run, nil
+}
+
+// GiveBack ends an active run that needs an answer of a person, and makes its
+// item ready again. ask stores the question, and returns why the run ends, or
+// nothing if it can go on. The run counts as stopped, so it is no failure of the
+// repository, and a release of the item stays.
+func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask func(q *db.Queries) (reason string, err error)) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		active, err := q.IsRunActive(ctx, pgUUID(run))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoRun
+		}
+		if err != nil {
+			return err
+		}
+		if !active {
+			return ErrEnded
+		}
+		reason, err := ask(q)
+		if err != nil || reason == "" {
+			return err
+		}
+		if _, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "stopped", EndReason: pgtype.Text{String: reason, Valid: true}}); err != nil {
+			return err
+		}
+		if err := q.EndStepsOfRun(ctx, pgUUID(run)); err != nil {
+			return err
+		}
+		if _, err := q.GiveItemBack(ctx, pgUUID(run)); err != nil {
+			return err
+		}
+		return write(ctx, q, "run.stopped", by, pgtype.UUID{}, pgUUID(run), map[string]string{"reason": reason, "command": by.Command})
+	})
 }
 
 // why a run has to wait, or nothing if it may begin.
@@ -304,6 +384,25 @@ func Watch(ctx context.Context, pool *pgxpool.Pool) (done []string, err error) {
 		}
 	}
 	return done, err
+}
+
+// ChangeRepository changes a setting of a repository about how its runs begin,
+// with an entry in the audit log. change returns what the entry says.
+func ChangeRepository(ctx context.Context, pool *pgxpool.Pool, name, event string, by By, change func(*db.Queries, db.GetRepositoryByNameRow) (map[string]any, error)) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		row, err := q.GetRepositoryByName(ctx, name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoRepository
+		}
+		if err != nil {
+			return err
+		}
+		about, err := change(q, row)
+		if err != nil {
+			return err
+		}
+		return write(ctx, q, event, by, row.ID, pgtype.UUID{}, about)
+	})
 }
 
 func seconds(n int32) time.Duration { return time.Duration(n) * time.Second }

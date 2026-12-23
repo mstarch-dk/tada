@@ -125,8 +125,10 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))
-	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options...))
-	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options...))
+	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}
+	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
+	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))
+	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: items.Backlog}, options...))
 	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
 	if (webDir == "") != (webURL == "") {
 		return nil, errors.New("WEB_DIR and WEB_URL belong together: set both, or none for an api without pages")

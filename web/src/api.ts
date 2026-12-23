@@ -6,6 +6,7 @@ import { AssistantService } from "./gen/tada/v1/assistant_pb";
 import { BacklogService } from "./gen/tada/v1/backlog_pb";
 import { ChangeService } from "./gen/tada/v1/change_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
+import { ReleaseService } from "./gen/tada/v1/release_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
 
 /** The services that the pages use. */
@@ -16,6 +17,7 @@ export interface Api {
   runs: Client<typeof RunService>;
   changes: Client<typeof ChangeService>;
   backlog: Client<typeof BacklogService>;
+  release: Client<typeof ReleaseService>;
 }
 
 /** The API is on the same site, so the browser sends the cookie of the session. */
@@ -27,6 +29,7 @@ export function connect(transport: Transport = createConnectTransport({ baseUrl:
     runs: createClient(RunService, transport),
     changes: createClient(ChangeService, transport),
     backlog: createClient(BacklogService, transport),
+    release: createClient(ReleaseService, transport),
   };
 }
 

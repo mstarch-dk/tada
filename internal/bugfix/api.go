@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -126,7 +127,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var hidden *tadav1.HiddenText
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, err = start(ctx, db.New(tx), caller.ID, item, run, settings)
+		hidden, err = start(ctx, db.New(tx), beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings})
 		return err
 	})
 	end(err)
@@ -151,13 +152,31 @@ func settingsOf(m *tadav1.RunSettings) (Settings, error) {
 	return s, nil
 }
 
-// start copies the text to the run, with the criteria, the parent and the results
-// of the blockers. That is what the person accepts.
-func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, settings Settings) (*tadav1.HiddenText, error) {
-	row, err := q.LockWorkItem(ctx, pgUUID(item))
+// beginning is a run that is about to be made.
+type beginning struct {
+	Service string // that makes it, for the audit log
+	// Person started it, or released its item. The run has their rights.
+	Person, Item, Run uuid.UUID
+	Released          bool // tada starts it by itself
+	Settings          Settings
+}
+
+// start copies the text to the run, with the criteria, the parent, the results of
+// the blockers and the answers of people. That is what the person accepts.
+func start(ctx context.Context, q *db.Queries, b beginning) (*tadav1.HiddenText, error) {
+	person, item, run, settings := b.Person, b.Item, b.Run, b.Settings
+	repository, err := q.GetItemRepository(ctx, pgUUID(item))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such work item"))
 	}
+	if err != nil {
+		return nil, err
+	}
+	// In this order, as internal/backlog does. Nobody takes back a yes meanwhile.
+	if _, err := q.LockBacklog(ctx, repository); err != nil {
+		return nil, err
+	}
+	row, err := q.LockWorkItem(ctx, pgUUID(item))
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +188,13 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 	}
 	if row.ForPerson {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
+	}
+	open, err := q.ListOpenRequestsOfItem(ctx, pgUUID(item))
+	if err != nil {
+		return nil, err
+	}
+	if len(open) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the work item waits for a yes to request %d", open[0]))
 	}
 	if err := settings.check(row.DataLevel); err != nil {
 		return nil, invalid(err.Error())
@@ -191,12 +217,12 @@ func start(ctx context.Context, q *db.Queries, person, item, run uuid.UUID, sett
 		return nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body+"\n"+around)
-	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters})
+	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released})
 	if err != nil {
 		return nil, err
 	}
 	return hidden, q.WriteEvent(ctx, db.WriteEventParams{
-		Type: "run.started", Service: "api", PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
+		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
 	})
 }
@@ -212,11 +238,24 @@ func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 	return err
 }
 
-// StartQueued begins the runs that wait, as soon as the limits and the pauses
-// allow it, until the context ends.
+// StartQueued begins the runs that wait, and then released items, as soon as the
+// limits and the pauses allow it, until the context ends.
 func StartQueued(ctx context.Context, pool *pgxpool.Pool, temporal client.Client) {
+	said := ""
 	for round := 0; ; round++ {
 		runs, err := runcontrol.Admit(ctx, pool)
+		released, failed := startReleased(ctx, pool)
+		runs = append(runs, released...)
+		// A problem with an item stays until a person does something, so once is
+		// enough.
+		problem := ""
+		if failed != nil {
+			problem = failed.Error()
+		}
+		if problem != said && problem != "" && ctx.Err() == nil {
+			log.Printf("start released items: %s", problem)
+		}
+		said = problem
 		if round%5 == 0 { // those that were admitted, but whose workflow did not start
 			missed, failed := db.New(pool).ListRunsToBegin(ctx)
 			err = errors.Join(err, failed)

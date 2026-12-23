@@ -11,9 +11,9 @@ You need the role operator, and to resume the role admin.
 | `tada status` | Shows what is paused and why, which runs work, and why others wait |
 | `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
 | `tada stop run <run id> "why"` | Ends one run |
-| `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait |
+| `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait, and no released item begins |
 | `tada stop all "why"` | Ends every run, and pauses everything |
-| `tada resume repository <owner/name> "why"`, `tada resume all "why"` | Ends that pause. Runs that wait begin, the oldest first. A run that was stopped does not go on: start a new one on its work item |
+| `tada resume repository <owner/name> "why"`, `tada resume all "why"` | Ends that pause. Runs that wait begin, the oldest first, and then released items. A run that was stopped does not go on: start a new one on its work item |
 
 ## On the server, without `api` and without a login
 
@@ -31,7 +31,7 @@ In the local stack:
 docker compose --file dev/compose/compose.yaml --profile core --profile app exec orchestrator-worker /tmp/air/service stop all "your name, and why"
 ```
 
-The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits` and `patch <run id>`. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
+The other commands are `stop run <id>`, `stop repository <owner/name>`, `resume`, `status`, `limits`, `auto-start` and `patch <run id>`. The name in the older instructions, `stop-all-runs`, does the same as `stop all`.
 
 **If the container of `orchestrator-worker` does not run,** start the same command in a new container of the same image, with the same network, environment and volumes. In the local stack:
 
@@ -40,6 +40,24 @@ docker compose --file dev/compose/compose.yaml --profile core --profile app run 
 ```
 
 The command does everything itself and prints when each part was done. If it says that something did not work, the runs are stopped, but do the part that it names by hand, as below.
+
+## Let tada start released items
+
+People [release items](../../internal/backlog/README.md) on the pages. tada starts them by itself only in a repository where an administrator has switched it on, on the server, in the same way as above:
+
+```bash
+orchestrator-worker auto-start <owner/name in staging> model=<model> "your name, and why"
+```
+
+| Argument | |
+| --- | --- |
+| `model=` | The model of every run that begins this way |
+| `mode=` | `live` (the default) or `record`. The data level of the repository must allow it |
+| `off` instead of these | No released item begins any more. Runs that work go on, and items stay released |
+
+The audit log records it as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
+
+If a released item does not begin, its page says what blocks it, the release page says what holds up everything, and the log of `orchestrator-worker` has the problem if a start failed.
 
 ## What a stop does
 

@@ -44,6 +44,9 @@ const (
 	ChangeRepositories Action = "change repositories"
 	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
 	BlockTool          Action = "block a tool"
+	// For the runs of a person. Nobody asks for it: the worker looks when a run
+	// begins (ADR-0021).
+	PullPackages Action = "let runs pull packages"
 
 	// Those of ADR-0038, for the backlog.
 	ChangeBacklog Action = "change the backlog"
@@ -72,6 +75,7 @@ var needs = map[Action]Role{
 	ChangeRepositories: Admin,
 	ApproveTool:        Admin,
 	BlockTool:          Admin,
+	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
 	ReleaseItem:        Operator,
 	AnswerRequest:      Operator,
@@ -135,6 +139,18 @@ func join(roles []Role) string {
 		names[i] = string(r)
 	}
 	return strings.Join(names, ", ")
+}
+
+// RolesFor returns every role that may do this.
+func RolesFor(action Action) (names []string) {
+	least, known := needs[action]
+	if !known {
+		return nil
+	}
+	for _, role := range roles[slices.Index(roles, least):] {
+		names = append(names, string(role))
+	}
+	return names
 }
 
 type callerKey struct{}

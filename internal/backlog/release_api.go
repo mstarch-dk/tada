@@ -1,0 +1,66 @@
+package backlog
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+
+	tadav1 "tada/internal/gen/proto/tada/v1"
+)
+
+// ReleaseAPI implements tada.v1.ReleaseService. Like API, it only translates.
+type ReleaseAPI struct{ API API }
+
+// PreviewRelease implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tadav1.PreviewReleaseRequest]) (*connect.Response[tadav1.PreviewReleaseResponse], error) {
+	actor, repository, err := r.API.in(ctx, req.Msg.Repository)
+	if err != nil {
+		return answer[tadav1.PreviewReleaseResponse](nil, err)
+	}
+	p, err := r.API.Backlog.PreviewRelease(ctx, actor, repository, req.Msg.Numbers)
+	return answer(&tadav1.PreviewReleaseResponse{
+		Items: each(p.Items, func(i PreviewItem) *tadav1.ReleasePreview {
+			return &tadav1.ReleasePreview{Details: detailsMessage(i.Details), Refused: i.Refused}
+		}),
+		Types: ReleaseTypes, Requests: each(p.Requests, requestMessage),
+		Foreseen: each(p.Foreseen, func(n NewRequest) *tadav1.ForeseenRequest {
+			return &tadav1.ForeseenRequest{Question: n.Question, Reason: n.Reason, Item: n.Item}
+		}),
+		Obstacles: p.Obstacles, MayPullPackages: p.MayPull, Parents: each(p.Parents, detailsMessage),
+	}, err)
+}
+
+// ReleaseItems implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) ReleaseItems(ctx context.Context, req *connect.Request[tadav1.ReleaseItemsRequest]) (*connect.Response[tadav1.ReleaseItemsResponse], error) {
+	actor, repository, err := r.API.in(ctx, req.Msg.Repository)
+	if err != nil {
+		return answer[tadav1.ReleaseItemsResponse](nil, err)
+	}
+	ids, err := r.API.Backlog.ReleaseAll(ctx, actor, repository, each(req.Msg.Items, func(i *tadav1.ItemRelease) Choice {
+		return Choice{Number: i.Number, Version: i.Version, Type: i.Type, Parent: i.ParentVersion}
+	}))
+	if err != nil {
+		return answer[tadav1.ReleaseItemsResponse](nil, err)
+	}
+	message := &tadav1.ReleaseItemsResponse{}
+	for _, id := range ids {
+		item, err := r.API.after(ctx, actor, id)
+		if err != nil {
+			return answer[tadav1.ReleaseItemsResponse](nil, err)
+		}
+		message.Items = append(message.Items, item)
+	}
+	return answer(message, nil)
+}
+
+// EndRelease implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) EndRelease(ctx context.Context, req *connect.Request[tadav1.EndReleaseRequest]) (*connect.Response[tadav1.EndReleaseResponse], error) {
+	actor, id, _, err := r.API.item(ctx, req.Msg.Repository, req.Msg.Number)
+	var item *tadav1.BacklogItem
+	if err == nil {
+		if err = r.API.Backlog.EndRelease(ctx, actor, id, req.Msg.Version); err == nil {
+			item, err = r.API.after(ctx, actor, id)
+		}
+	}
+	return answer(&tadav1.EndReleaseResponse{Item: item}, err)
+}

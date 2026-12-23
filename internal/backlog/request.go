@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
@@ -51,56 +52,65 @@ func (b Backlog) Raise(ctx context.Context, a Actor, repository uuid.UUID, r New
 	} else if err := a.may(auth.ChangeBacklog); err != nil {
 		return 0, err
 	}
-	question := strings.Join(strings.Fields(r.Question), " ")
-	if err := errors.Join(text("question", question, 4000, true), text("reason", r.Reason, bodyText, true)); err != nil {
+	if err := r.check(); err != nil {
 		return 0, err
 	}
-	widens := !r.NotWidening || a.kind == run || a.kind == assistant
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
-		scope := maybeUUID(uuid.Nil)
-		if r.Item != "" {
-			if scope, err = byNumber(ctx, q, pgUUID(repository), r.Item); err != nil {
-				return err
-			}
-		}
-		request, err := q.FindSameRequest(ctx, db.FindSameRequestParams{RepositoryID: pgUUID(repository), Question: question, ItemID: scope})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			request, err = q.InsertRequest(ctx, db.InsertRequestParams{RepositoryID: pgUUID(repository), Question: question, Reason: r.Reason, ItemID: scope, Widens: widens})
-			if err != nil {
-				return err
-			}
-		case err != nil:
-			return err
-		case widens && !request.Widens:
-			// Otherwise the yes of an operator would count for more than they may
-			// decide.
-			if request.Answer.String == Yes {
-				return refuse(ErrRefused, "request %d has the same question, and its yes was given as one that widens no right: withdraw it, or ask more exactly", request.Number)
-			}
-			if err := q.SetRequestWidens(ctx, request.ID); err != nil {
-				return err
-			}
-		}
+		request, err := raise(ctx, q, pgUUID(repository), r, !r.NotWidening || a.kind == run || a.kind == assistant)
 		number = request.Number
-		for _, waiting := range r.Waiting {
-			item, err := byNumber(ctx, q, pgUUID(repository), waiting)
-			if err != nil {
-				return err
-			}
-			count, err := q.AddWait(ctx, db.AddWaitParams{RepositoryID: pgUUID(repository), ItemID: item, RequestID: request.ID})
-			if err != nil {
-				return err
-			}
-			if count > 0 {
-				if err := q.TouchItem(ctx, item); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
+		return err
 	})
 	return number, err
+}
+
+func (r *NewRequest) check() error {
+	r.Question = strings.Join(strings.Fields(r.Question), " ")
+	return errors.Join(text("question", r.Question, 4000, true), text("reason", r.Reason, bodyText, true))
+}
+
+// raise stores a request that was checked, or finds the same one.
+func raise(ctx context.Context, q *db.Queries, repository pgtype.UUID, r NewRequest, widens bool) (request db.Request, err error) {
+	scope := pgtype.UUID{}
+	if r.Item != "" {
+		if scope, err = byNumber(ctx, q, repository, r.Item); err != nil {
+			return request, err
+		}
+	}
+	request, err = q.FindSameRequest(ctx, db.FindSameRequestParams{RepositoryID: repository, Question: r.Question, ItemID: scope})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		request, err = q.InsertRequest(ctx, db.InsertRequestParams{RepositoryID: repository, Question: r.Question, Reason: r.Reason, ItemID: scope, Widens: widens})
+		if err != nil {
+			return request, err
+		}
+	case err != nil:
+		return request, err
+	case widens && !request.Widens:
+		// Otherwise the yes of an operator would count for more than they may
+		// decide.
+		if request.Answer.String == Yes {
+			return request, refuse(ErrRefused, "request %d has the same question, and its yes was given as one that widens no right: withdraw it, or ask more exactly", request.Number)
+		}
+		if err := q.SetRequestWidens(ctx, request.ID); err != nil {
+			return request, err
+		}
+	}
+	for _, waiting := range r.Waiting {
+		item, err := byNumber(ctx, q, repository, waiting)
+		if err != nil {
+			return request, err
+		}
+		count, err := q.AddWait(ctx, db.AddWaitParams{RepositoryID: repository, ItemID: item, RequestID: request.ID})
+		if err != nil {
+			return request, err
+		}
+		if count > 0 {
+			if err := q.TouchItem(ctx, item); err != nil {
+				return request, err
+			}
+		}
+	}
+	return request, nil
 }
 
 // waits changes which requests an item waits for.

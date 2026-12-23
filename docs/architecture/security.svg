@@ -162,7 +162,7 @@
     <use href="#plug" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">backlog-tools</text>
     <text class="small" x="12" y="46">MCP server with its own key</text>
-    <text class="small" x="12" y="64">reads the backlog of one repository</text>
+    <text class="small" x="12" y="64">reads one backlog, asks a person</text>
   </g>
   <path class="line http" d="M720 609H797" marker-end="url(#a-http)"/>
   <path class="line http" data-from="agentgateway" data-to="backlog-tools" d="M1330 609H1409" marker-end="url(#a-http)"/>

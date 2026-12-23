@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/agentrun"
+	"tada/internal/bugfix"
 	"tada/internal/gen/db"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -33,6 +34,8 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker resume repository <owner/name in staging> "who you are, and why"
   orchestrator-worker resume all "who you are, and why"
   orchestrator-worker limits [<name>=<number>... "who you are, and why"]
+  orchestrator-worker auto-start <owner/name in staging> model=<model> [mode=live|record] "who you are, and why"
+  orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
   orchestrator-worker patch <run id>`
 
 // stopTime is how long a stop may take in total (ADR-0026).
@@ -70,6 +73,16 @@ func (c console) run(args []string) error {
 			return errors.New(usage)
 		}
 		target.Run, rest = id, 3
+	case at(0) == "auto-start":
+		if target.Repository, rest = at(1), 2; strings.Count(target.Repository, "/") != 1 {
+			return errors.New(usage)
+		}
+		for at(rest) == "off" || strings.Contains(at(rest), "=") && !strings.Contains(at(rest), " ") {
+			rest++
+		}
+		if rest == 2 {
+			return errors.New(usage)
+		}
 	case at(0) == "patch" && len(args) == 2, at(0) == "status" && len(args) == 1, at(0) == "limits":
 	default:
 		return errors.New(usage)
@@ -79,7 +92,7 @@ func (c console) run(args []string) error {
 		}
 	}
 	var reason string
-	if at(0) == "stop" || at(0) == "resume" || at(0) == "limits" && len(args) > 1 {
+	if at(0) == "stop" || at(0) == "resume" || at(0) == "auto-start" || at(0) == "limits" && len(args) > 1 {
 		var err error
 		reason, err = runcontrol.Reason(strings.Join(args[min(rest, len(args)):], " "))
 		if err != nil || strings.HasPrefix(reason, "-") || at(0) == "limits" && rest == 1 {
@@ -116,6 +129,20 @@ func (c console) run(args []string) error {
 		lines, err := runcontrol.Limits(ctx, c.pool)
 		c.say("%s", strings.Join(lines, "\n"))
 		return err
+	case "auto-start":
+		settings, err := bugfix.ParseAutoStart(args[2:rest])
+		if err != nil {
+			return err
+		}
+		if err := bugfix.SetAutoStart(ctx, c.pool, target.Repository, settings, by, "on the server: "+reason); err != nil {
+			return err
+		}
+		if settings == nil {
+			c.say("tada starts nothing by itself in %s any more; runs that work go on", target)
+			return nil
+		}
+		c.say("tada starts released items of %s by itself, with the agent %s and the model %s (%s)", target, settings.Executor, settings.Model, settings.GatewayMode)
+		return nil
 	case "patch":
 		return c.patch(ctx, at(1))
 	}

@@ -19,7 +19,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 - **Gates, outcomes and evidence are shown as they come.** Do not make lists of known gates here.
 - **The decision is about the tree on the page.** Do not load a newer one without the person asking for it.
 - **An address in a text of the backlog is no link.** Only item numbers and runs are links, and tada makes their addresses itself. In a choice or a label, where only a string can be, use `plain`.
-- **Every write to the backlog names the version on the page.** When somebody was faster, the page says who changed what and keeps what the person wrote. It loads the newer version only when they ask for it.
+- **Every write to the backlog names the version on the page.** When somebody was faster, the page says who changed what and keeps what the person wrote. It loads the newer version only when they ask for it. The release page loads it at once, and takes the mark from an item whose text changed.
 - **What a person may do is decided by `api`.** The pages only hide what would be refused.
 - **A new npm package needs a reason.** See [supply-chain.md](../docs/supply-chain.md#npm-packages).
 
@@ -31,6 +31,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are ordered |
 | [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
 | [newitem.tsx](src/newitem.tsx) | A new item |
+| [release.tsx](src/release.tsx), [requests.tsx](src/requests.tsx) | Releasing items to tada, with the texts that the agents get; a request and its answer |
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |
 | [run.tsx](src/run.tsx) | One run: change, gates, findings, what was not checked, steps |
 | [evidence.tsx](src/evidence.tsx), [diff.tsx](src/diff.tsx) | What a gate stored; the difference |

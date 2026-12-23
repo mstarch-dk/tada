@@ -223,7 +223,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -248,6 +248,7 @@ type GetRunRow struct {
 	TrySeconds    int32
 	QuietSeconds  int32
 	Deadline      pgtype.Timestamptz
+	PullPackages  bool
 	WorkItemID    pgtype.UUID
 	WorkItemState string
 	SourceUrl     pgtype.Text
@@ -276,6 +277,7 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.TrySeconds,
 		&i.QuietSeconds,
 		&i.Deadline,
+		&i.PullPackages,
 		&i.WorkItemID,
 		&i.WorkItemState,
 		&i.SourceUrl,

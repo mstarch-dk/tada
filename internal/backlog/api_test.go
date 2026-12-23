@@ -125,10 +125,11 @@ func TestTableOfRights(t *testing.T) {
 			return err
 		}, true},
 
-		// The last row. No RPC releases an item yet: 29.6 [Release and start by itself].
+		// The last row.
 		{"Release an item to tada", func(a Actor) error {
-			id, items := fresh()
-			return w.Release(ctx, a, id, items[0].Version, "bug_fix", "")
+			_, items := fresh()
+			_, err := w.releases(a).ReleaseItems(ctx, connect.NewRequest(&tadav1.ReleaseItemsRequest{Repository: in, Items: []*tadav1.ItemRelease{{Number: items[0].Number, Version: items[0].Version, Type: "bug_fix"}}}))
+			return err
 		}, []string{operator, admin}, func() error { id, items := fresh(); return w.Release(ctx, agent, id, items[0].Version, "bug_fix", "") }, false},
 		{"Answer a request", answers(false), []string{operator, admin},
 			func() error {

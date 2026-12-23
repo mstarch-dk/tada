@@ -1,7 +1,6 @@
 package backlog
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -375,6 +374,9 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 		// A person who may release accepts the text by writing it (ADR-0040).
 		case texts && a.decides(auth.ReleaseItem) != nil:
 			why = "its text was changed by " + a.what()
+		// The agent gets the text of the parent too.
+		case item.ParentID != before.ParentID && a.decides(auth.ReleaseItem) != nil:
+			why = "its parent was changed by " + a.what()
 		case strings.TrimSpace(item.Body) == "":
 			why = "it has no text any more"
 		}
@@ -382,6 +384,11 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 			if err := b.endRelease(ctx, q, a, &item, why); err != nil {
 				return err
 			}
+		}
+	}
+	if (item.Title != before.Title || item.Body != before.Body) && a.decides(auth.ReleaseItem) != nil {
+		if err := b.endReleaseOfChildren(ctx, q, a, item); err != nil {
+			return err
 		}
 	}
 	if err := q.UpdateItem(ctx, db.UpdateItemParams{
@@ -764,72 +771,6 @@ func (b Backlog) Take(ctx context.Context, a Actor, id uuid.UUID, version int32,
 			}
 		}
 		return q.TakeItem(ctx, item.ID)
-	})
-}
-
-// Release lets tada do an item, as it is in this version. Only a person can.
-// workType is one of ReleaseTypes. The mode is Manual when it is empty.
-func (b Backlog) Release(ctx context.Context, a Actor, id uuid.UUID, version int32, workType, mode string) error {
-	if err := a.decides(auth.ReleaseItem); err != nil {
-		return err
-	}
-	if !slices.Contains(ReleaseTypes, workType) {
-		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
-	}
-	if mode = cmp.Or(mode, Manual); mode != Manual {
-		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
-	}
-	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error {
-		switch {
-		case item.ForPerson:
-			return refuse(ErrRefused, "%s is for a person, so it cannot be released", item.Number)
-		case item.State == InProgress || item.State == Done || item.State == Declined:
-			return refuse(ErrRefused, "%s is %s", item.Number, item.State)
-		case strings.TrimSpace(item.Body) == "":
-			return refuse(ErrRefused, "%s has no description, and an agent gets nothing else", item.Number)
-		}
-		rows, err := q.ListRelations(ctx, item.ID)
-		if err != nil {
-			return err
-		}
-		if slices.ContainsFunc(rows, func(r db.ListRelationsRow) bool { return r.Kind == "parent" && !r.Outgoing }) {
-			return refuse(ErrRefused, "%s has children: release them instead", item.Number)
-		}
-		item.State = Ready
-		item.ReleasedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
-		item.ReleasedBy = pgUUID(a.caller.ID)
-		item.ReleaseType, item.ReleaseMode = pgText(workType), pgText(mode)
-		if err := updateRelease(ctx, q, item); err != nil {
-			return err
-		}
-		return b.audit(ctx, q, a, "work_item.released", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "version": version, "type": workType, "mode": mode})
-	})
-}
-
-// EndRelease takes a release back. A run that has begun goes on.
-func (b Backlog) EndRelease(ctx context.Context, a Actor, id uuid.UUID, version int32) error {
-	if err := a.may(auth.ChangeBacklog); err != nil {
-		return err
-	}
-	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error {
-		if !item.ReleasedAt.Valid {
-			return refuse(ErrRefused, "%s is not released", item.Number)
-		}
-		if err := b.endRelease(ctx, q, a, &item, "taken back"); err != nil {
-			return err
-		}
-		return updateRelease(ctx, q, item)
-	})
-}
-
-func (b Backlog) endRelease(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, why string) error {
-	item.ReleasedAt, item.ReleasedBy, item.ReleaseType, item.ReleaseMode = pgtype.Timestamptz{}, pgtype.UUID{}, pgtype.Text{}, pgtype.Text{}
-	return b.audit(ctx, q, a, "work_item.release_ended", item.RepositoryID, item.ID, map[string]any{"number": item.Number, "reason": why})
-}
-
-func updateRelease(ctx context.Context, q *db.Queries, item db.WorkItem) error {
-	return q.SetRelease(ctx, db.SetReleaseParams{
-		ID: item.ID, State: item.State, ReleasedAt: item.ReleasedAt, ReleasedBy: item.ReleasedBy, ReleaseType: item.ReleaseType, ReleaseMode: item.ReleaseMode,
 	})
 }
 

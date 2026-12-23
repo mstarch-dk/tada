@@ -436,6 +436,8 @@ type Repository struct {
 	PausedAt          pgtype.Timestamptz
 	PausedReason      pgtype.Text
 	FailuresCountFrom pgtype.Timestamptz
+	// The settings of a run that tada starts by itself, as in runs.settings. NULL: it starts none here
+	StartSettings []byte
 }
 
 // A question to a person that a yes or a no answers, for one item or the repository, with the answer
@@ -489,6 +491,8 @@ type Run struct {
 	QuietSeconds        int32
 	TranscriptDeletedAt pgtype.Timestamptz
 	Backlog             string
+	// Whether the person who started or released it had the right to pull packages when it began (ADR-0021)
+	PullPackages bool
 }
 
 // One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it
