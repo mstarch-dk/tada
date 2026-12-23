@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:43Z'
-updated_date: '2026-12-23T15:21:21Z'
+updated_date: '2026-12-23T15:42:46Z'
 field_updated_at:
   status: '2026-12-23T14:44:24.999Z'
   assignee: '2026-12-23T13:56:09.335Z'
-  content: '2026-12-23T15:21:21.801Z'
+  content: '2026-12-23T15:42:46.477Z'
 labels:
   - backlog
   - intake
@@ -84,7 +84,7 @@ Decided:
 - Not done: a button on the pages. Runs are started with the command line today.
 
 An agent that finishes had to leave a change or a file. Migration 00033 also allows a tool, so that a planner without a change does not count as failed. Found on compose.
-make check passed on 6ce7526, with dev-e2e and kind-e2e. After the change of the owner only the suites whose code changed ran again: backlog-test, TestMaliciousSpecification and TestPlan on compose. Evidence: TestParts, TestJudge, TestPlanIsStored and TestPlanWithFaults (criteria 1 to 4), TestMaliciousSpecification in a sandbox (4), TestPlan with OpenHands and the fake model on compose (5).
+make check passed on 6ce7526, with dev-e2e and kind-e2e. After the change of the owner, 698de37 passed the quick checks and the suites whose code changed: mcp-test, backlog-test, dev-e2e and bugfix-test. The others were not repeated. Evidence: TestParts, TestJudge, TestPlanIsStored and TestPlanWithFaults (criteria 1 to 4), TestMaliciousSpecification in a sandbox (4), TestPlan with OpenHands and the fake model on compose (5).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
