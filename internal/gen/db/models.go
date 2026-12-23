@@ -26,6 +26,24 @@ type AgentEvent struct {
 	Data       []byte
 }
 
+// The items as agents may see them. Only those that are readable can be searched and read
+type AgentItem struct {
+	ID           pgtype.UUID
+	RepositoryID pgtype.UUID
+	Number       string
+	Type         pgtype.Text
+	State        string
+	Title        string
+	Body         string
+	Labels       []string
+	ParentID     pgtype.UUID
+	UpdatedAt    pgtype.Timestamptz
+	Notes        string
+	FinalSummary string
+	Decided      bool
+	Readable     bool
+}
+
 // How far the agent of a step was followed, and why it stopped
 type AgentRun struct {
 	StepID               pgtype.UUID
@@ -439,6 +457,7 @@ type Run struct {
 	TrySeconds          int32
 	QuietSeconds        int32
 	TranscriptDeletedAt pgtype.Timestamptz
+	Backlog             string
 }
 
 // One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it

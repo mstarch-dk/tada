@@ -1,0 +1,260 @@
+// Package backlogtools is the MCP server with which the agents of a run search
+// and read the backlog of their repository (ADR-0038). Only agentgateway and
+// mcp-gateway talk to it. What an agent may see is decided in internal/backlog.
+package backlogtools
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"tada/internal/backlog"
+)
+
+// The headers of internal/mcpgateway, whose tests use this server and so cannot
+// be imported here.
+const (
+	headerRun        = "X-Tada-Run"
+	headerRepository = "X-Tada-Repository"
+)
+
+// maxRequest is more than mcp-gateway lets through: 64 KiB of arguments.
+const maxRequest = 128 << 10
+
+// Reader is what the tools need of the backlog.
+type Reader interface {
+	SearchAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, query string) ([]backlog.Found, int, error)
+	ReadAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string) (backlog.ForAgent, error)
+}
+
+// Server answers MCP over HTTP, without sessions.
+type Server struct {
+	Backlog Reader
+	// KeyFile has the key that agentgateway and mcp-gateway show. It is read for
+	// each request, so that it can be changed without a restart.
+	KeyFile string
+}
+
+// The definitions of the tools. A person approves exactly this text, so every
+// change of it needs a new approval in each installation (internal/mcpgateway).
+var tools = []any{
+	describe("search", "Search the backlog",
+		"Search the backlog of this repository: work that was released to tada or is finished. Returns the number, state and title of at most 20 items that contain every word of the query. Use it to find out whether something was decided or done before.",
+		"query", "Words to look for. Leave it empty for the items that changed last."),
+	describe("read", "Read an item of the backlog",
+		"Read one item of the backlog of this repository: its description, acceptance criteria, links and result.",
+		"number", "The number of the item, such as MR-12."),
+}
+
+func describe(name, title, description, argument, about string) map[string]any {
+	schema := map[string]any{
+		"type": "object", "additionalProperties": false,
+		"properties": map[string]any{argument: map[string]any{"type": "string", "description": about}},
+	}
+	if argument != "query" {
+		schema["required"] = []string{argument}
+	}
+	return map[string]any{
+		"name": name, "title": title, "description": description, "inputSchema": schema,
+		"annotations": map[string]any{"readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
+	}
+}
+
+type message struct {
+	ID     json.RawMessage `json:"id"`
+	Method string          `json:"method"`
+	Params struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	} `json:"params"`
+}
+
+// ServeHTTP implements http.Handler for the address /mcp.
+func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !s.authorized(r) {
+		http.Error(w, "this server is only for agentgateway", http.StatusUnauthorized)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed) // there is no stream of messages to listen to
+		return
+	}
+	var m message
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequest))
+	if err == nil {
+		err = json.Unmarshal(data, &m)
+	}
+	if err != nil {
+		http.Error(w, "this is not a message of MCP", http.StatusBadRequest)
+		return
+	}
+	if len(m.ID) == 0 {
+		w.WriteHeader(http.StatusAccepted) // a notification
+		return
+	}
+	answer := map[string]any{"jsonrpc": "2.0", "id": m.ID}
+	switch m.Method {
+	case "initialize":
+		answer["result"] = map[string]any{
+			"protocolVersion": "2025-06-18", "capabilities": map[string]any{"tools": map[string]any{}},
+			"serverInfo": map[string]string{"name": "backlog", "version": "1"},
+		}
+	case "ping":
+		answer["result"] = map[string]any{}
+	case "tools/list": // mcp-gateway asks this too, for no run
+		answer["result"] = map[string]any{"tools": tools}
+	case "tools/call":
+		text, err := s.call(r, m.Params.Name, m.Params.Arguments)
+		result := map[string]any{}
+		if err != nil {
+			text, result["isError"] = explain(err), true
+		}
+		result["content"] = []any{map[string]string{"type": "text", "text": text}}
+		answer["result"] = result
+	default:
+		answer["error"] = map[string]any{"code": -32601, "message": "there is no such method"}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	e := json.NewEncoder(w)
+	e.SetEscapeHTML(false) // it would count against the limit of mcp-gateway
+	if err := e.Encode(answer); err != nil {
+		log.Printf("answer %s: %v", m.Method, err)
+	}
+}
+
+func (s Server) authorized(r *http.Request) bool {
+	data, err := os.ReadFile(s.KeyFile)
+	key := strings.TrimSpace(string(data))
+	if err != nil || key == "" {
+		log.Printf("the key of this server cannot be read: %v", err)
+		return false
+	}
+	want, got := sha256.Sum256([]byte("Bearer "+key)), sha256.Sum256([]byte(r.Header.Get("Authorization")))
+	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
+}
+
+// errMistake is one that the agent can read and correct.
+var errMistake = errors.New("")
+
+// explain says what went wrong. Problems of the server stay in its log.
+func explain(err error) string {
+	for _, known := range []error{errMistake, backlog.ErrNotFound, backlog.ErrInvalid, backlog.ErrForbidden} {
+		if errors.Is(err, known) {
+			return err.Error()
+		}
+	}
+	log.Printf("a tool failed: %v", err)
+	return "The backlog cannot be read at the moment."
+}
+
+func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (string, error) {
+	// agentgateway sets both from the checked token and removes what an agent
+	// sent. Nothing in the arguments can choose them.
+	run, err := uuid.Parse(r.Header.Get(headerRun))
+	if err != nil {
+		return "", fmt.Errorf("the header of the run: %w", err)
+	}
+	repository, err := uuid.Parse(r.Header.Get(headerRepository))
+	if err != nil {
+		return "", fmt.Errorf("the header of the repository: %w", err)
+	}
+	var given struct{ Query, Number string }
+	if len(arguments) > 0 {
+		if err := json.Unmarshal(arguments, &given); err != nil {
+			return "", fmt.Errorf("the arguments must be texts%w", errMistake)
+		}
+	}
+	switch tool {
+	case "search":
+		found, total, err := s.Backlog.SearchAsAgent(r.Context(), backlog.Run(run), repository, given.Query)
+		if err != nil {
+			return "", err
+		}
+		return list(found, total), nil
+	case "read":
+		item, err := s.Backlog.ReadAsAgent(r.Context(), backlog.Run(run), repository, given.Number)
+		if err != nil {
+			return "", err
+		}
+		return show(item), nil
+	}
+	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
+}
+
+func list(found []backlog.Found, total int) string {
+	if total == 0 {
+		return "No released or finished item has all these words."
+	}
+	var b strings.Builder
+	for _, i := range found {
+		fmt.Fprintf(&b, "%s [%s] %s\n", i.Number, i.State, oneLine(i.Title))
+	}
+	if total > len(found) {
+		fmt.Fprintf(&b, "\nThese are %d of %d items. Add a word to find fewer.\n", len(found), total)
+	}
+	return b.String()
+}
+
+// words for a link, as the item sees it, and from the other side.
+var words = map[string][2]string{
+	"parent": {"part of", "has the part"}, "blocked_by": {"waits for", "is waited for by"},
+	"related": {"related to", "related to"}, "discovered_from": {"found during", "led to"},
+}
+
+func show(i backlog.ForAgent) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s\nState: %s\n", i.Number, oneLine(i.Title), i.State)
+	if i.Type != "" {
+		fmt.Fprintf(&b, "Type: %s\n", i.Type)
+	}
+	if len(i.Labels) > 0 {
+		fmt.Fprintf(&b, "Labels: %s\n", oneLine(strings.Join(i.Labels, ", ")))
+	}
+	for _, l := range i.Links {
+		side := 0
+		if l.From {
+			side = 1
+		}
+		fmt.Fprintf(&b, "Link: %s %s [%s] %s\n", words[l.Kind][side], l.Number, l.State, oneLine(l.Title))
+	}
+	part := func(title, text string) {
+		if text = strings.TrimSpace(text); text != "" {
+			fmt.Fprintf(&b, "\n%s:\n\n%s\n", title, text)
+		}
+	}
+	part("Description", i.Body)
+	var criteria strings.Builder
+	for _, c := range i.Criteria {
+		met := " "
+		if c.Met {
+			met = "x"
+		}
+		fmt.Fprintf(&criteria, "%d. [%s] %s\n", c.Number, met, c.Text)
+	}
+	part("Acceptance criteria", criteria.String())
+	part("Result", first(i.FinalSummary))
+	part("Notes", first(i.Notes))
+	return b.String()
+}
+
+// first keeps an answer below the 256 KiB of mcp-gateway, which would withhold
+// all of it otherwise. A description has at most 64 Ki characters.
+func first(text string) string {
+	const most = 20000
+	if runes := []rune(text); len(runes) > most {
+		return string(runes[:most]) + "\n\n[tada: the rest is not here, because it is too long]"
+	}
+	return text
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

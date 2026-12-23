@@ -32,8 +32,8 @@ func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text
 }
 
 const createRun = `-- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT $1, $2, $3, $4, $5, $6, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT $1, $2, $3, $4, $5, $6, $7, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c
 `
 
@@ -42,6 +42,7 @@ type CreateRunParams struct {
 	WorkItemID pgtype.UUID
 	Title      string
 	Body       string
+	Backlog    string
 	StartedBy  pgtype.UUID
 	Settings   []byte
 }
@@ -53,6 +54,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 		arg.WorkItemID,
 		arg.Title,
 		arg.Body,
+		arg.Backlog,
 		arg.StartedBy,
 		arg.Settings,
 	)
@@ -220,7 +222,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 }
 
 const getRun = `-- name: GetRun :one
-SELECT r.status, r.title, r.body, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
+SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
        r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
@@ -234,6 +236,7 @@ type GetRunRow struct {
 	Status        string
 	Title         string
 	Body          string
+	Backlog       string
 	BaseCommit    pgtype.Text
 	Settings      []byte
 	EndReason     pgtype.Text
@@ -261,6 +264,7 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.Status,
 		&i.Title,
 		&i.Body,
+		&i.Backlog,
 		&i.BaseCommit,
 		&i.Settings,
 		&i.EndReason,
