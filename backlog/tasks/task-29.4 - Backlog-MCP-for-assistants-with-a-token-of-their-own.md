@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:39Z'
-updated_date: '2026-12-23T11:03:05Z'
+updated_date: '2026-12-23T11:10:17Z'
 field_updated_at:
   status: '2026-12-23T10:50:07.615Z'
   assignee: '2026-12-23T10:25:52.557Z'
-  content: '2026-12-23T11:03:05.093Z'
+  content: '2026-12-23T11:10:17.245Z'
 labels:
   - backlog
   - mcp
@@ -80,5 +80,5 @@ Token, refusal rule, tada mcp, page Assistants and docs/assistants.md are built.
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-An assistant has a token of its own (table assistant_tokens, page Assistants, tada assistant). It may see and change the backlog as far as its person may; every other action is refused by default, so a later release call is closed to it too. tada mcp offers ten tools as a client of BacklogService, without rules of its own. The history names the assistant and its person. docs/assistants.md says how to keep the session of the person away; T30 and T32 are extended. Shown by TestAssistantMay, TestAssistantToken, TestAssistantTokenEnds, TestAssistantCannotApprove, TestAssistantWorks, TestAssistantIsRefused and TestTableOfRights; make check passed on d214e0b. Not checked: the page in a real browser, a real assistant such as Claude Code with the tools, and the built command against the running local stack (that stack ran the code of another branch, without the call that makes a token).
+An assistant has a token of its own (table assistant_tokens, page Assistants, tada assistant). It may see and change the backlog as far as its person may; every other action is refused by default, so a later release call is closed to it too. tada mcp offers ten tools as a client of BacklogService, without rules of its own. The history names the assistant and its person. docs/assistants.md says how to keep the session of the person away; T30 and T32 are extended. Shown by TestAssistantMay, TestAssistantToken, TestAssistantTokenEnds, TestAssistantCannotApprove, TestAssistantWorks, TestAssistantIsRefused and TestTableOfRights; make check passed on d214e0b (#102). #102 was merged with 12 hours and 1 hour; a second pull request made it 30 days, or 7 days without use, with make check passed on c308a04, which has the same files as its branch. The built command made, listed, used and ended a token on the local stack. Not checked: the page in a real browser, and a real assistant such as Claude Code with the tools.
 <!-- SECTION:FINAL_SUMMARY:END -->
