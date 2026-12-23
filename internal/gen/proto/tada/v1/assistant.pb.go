@@ -29,9 +29,10 @@ type AssistantToken struct {
 	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
-	// At the latest: 12 hours after the login with which it was made. It ends
-	// before that after 1 hour without use.
-	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// At the latest, however much it is used.
+	EndsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// Before that, if it is not used until then. Never after ends_at.
+	EndsUnusedAt  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=ends_unused_at,json=endsUnusedAt,proto3" json:"ends_unused_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -97,6 +98,13 @@ func (x *AssistantToken) GetLastUsedAt() *timestamppb.Timestamp {
 func (x *AssistantToken) GetEndsAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *AssistantToken) GetEndsUnusedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsUnusedAt
 	}
 	return nil
 }
@@ -362,7 +370,7 @@ var File_tada_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_tada_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x17tada/v1/assistant.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe2\x01\n" +
+	"\x17tada/v1/assistant.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa4\x02\n" +
 	"\x0eAssistantToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -370,7 +378,8 @@ const file_tada_v1_assistant_proto_rawDesc = "" +
 	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
 	"\flast_used_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x123\n" +
-	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"1\n" +
+	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12@\n" +
+	"\x0eends_unused_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fendsUnusedAt\"1\n" +
 	"\x1bCreateAssistantTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"k\n" +
 	"\x1cCreateAssistantTokenResponse\x12\x14\n" +
@@ -417,19 +426,20 @@ var file_tada_v1_assistant_proto_depIdxs = []int32{
 	7, // 0: tada.v1.AssistantToken.created_at:type_name -> google.protobuf.Timestamp
 	7, // 1: tada.v1.AssistantToken.last_used_at:type_name -> google.protobuf.Timestamp
 	7, // 2: tada.v1.AssistantToken.ends_at:type_name -> google.protobuf.Timestamp
-	0, // 3: tada.v1.CreateAssistantTokenResponse.assistant:type_name -> tada.v1.AssistantToken
-	0, // 4: tada.v1.ListAssistantTokensResponse.assistants:type_name -> tada.v1.AssistantToken
-	1, // 5: tada.v1.AssistantService.CreateAssistantToken:input_type -> tada.v1.CreateAssistantTokenRequest
-	3, // 6: tada.v1.AssistantService.ListAssistantTokens:input_type -> tada.v1.ListAssistantTokensRequest
-	5, // 7: tada.v1.AssistantService.EndAssistantToken:input_type -> tada.v1.EndAssistantTokenRequest
-	2, // 8: tada.v1.AssistantService.CreateAssistantToken:output_type -> tada.v1.CreateAssistantTokenResponse
-	4, // 9: tada.v1.AssistantService.ListAssistantTokens:output_type -> tada.v1.ListAssistantTokensResponse
-	6, // 10: tada.v1.AssistantService.EndAssistantToken:output_type -> tada.v1.EndAssistantTokenResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	7, // 3: tada.v1.AssistantToken.ends_unused_at:type_name -> google.protobuf.Timestamp
+	0, // 4: tada.v1.CreateAssistantTokenResponse.assistant:type_name -> tada.v1.AssistantToken
+	0, // 5: tada.v1.ListAssistantTokensResponse.assistants:type_name -> tada.v1.AssistantToken
+	1, // 6: tada.v1.AssistantService.CreateAssistantToken:input_type -> tada.v1.CreateAssistantTokenRequest
+	3, // 7: tada.v1.AssistantService.ListAssistantTokens:input_type -> tada.v1.ListAssistantTokensRequest
+	5, // 8: tada.v1.AssistantService.EndAssistantToken:input_type -> tada.v1.EndAssistantTokenRequest
+	2, // 9: tada.v1.AssistantService.CreateAssistantToken:output_type -> tada.v1.CreateAssistantTokenResponse
+	4, // 10: tada.v1.AssistantService.ListAssistantTokens:output_type -> tada.v1.ListAssistantTokensResponse
+	6, // 11: tada.v1.AssistantService.EndAssistantToken:output_type -> tada.v1.EndAssistantTokenResponse
+	9, // [9:12] is the sub-list for method output_type
+	6, // [6:9] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_assistant_proto_init() }

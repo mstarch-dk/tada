@@ -86,13 +86,12 @@ type Artifact struct {
 	Untrusted     bool
 }
 
-// The assistants of people. A token ends 12 hours after the login that made it or 1 hour after the last use
+// The assistants of people. internal/auth/assistants.go says how long a token lives
 type AssistantToken struct {
 	ID          pgtype.UUID
 	TokenSha256 []byte
 	PersonID    pgtype.UUID
 	Name        string
-	LoggedInAt  pgtype.Timestamptz
 	CreatedAt   pgtype.Timestamptz
 	LastUsedAt  pgtype.Timestamptz
 }

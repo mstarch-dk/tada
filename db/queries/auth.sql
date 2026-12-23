@@ -71,22 +71,22 @@ RETURNING id;
 -- name: CreateAssistantToken :one
 -- Only with the session of a person: the token of an assistant is not in this
 -- table, so it cannot make another one.
-INSERT INTO assistant_tokens (token_sha256, person_id, name, logged_in_at)
-SELECT @token_sha256, s.person_id, @name, s.logged_in_at FROM sessions s WHERE s.token_sha256 = @session_sha256
+INSERT INTO assistant_tokens (token_sha256, person_id, name)
+SELECT @token_sha256, s.person_id, @name FROM sessions s WHERE s.token_sha256 = @session_sha256
 RETURNING *;
 
 -- name: UseAssistantToken :one
--- As UseSession, with the same limits. The roles are those of the person.
+-- As UseSession, with limits of its own. The roles are those of the person.
 UPDATE assistant_tokens t SET last_used_at = now()
 FROM people p
 WHERE t.token_sha256 = @token_sha256 AND p.id = t.person_id AND p.issuer = @issuer
-  AND t.logged_in_at > now() - interval '12 hours' AND t.last_used_at > now() - interval '1 hour'
+  AND t.created_at > now() - @life::interval AND t.last_used_at > now() - @unused::interval
 RETURNING p.id AS person_id, p.login, t.name,
           ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles;
 
 -- name: ListAssistantTokens :many
 SELECT * FROM assistant_tokens
-WHERE person_id = $1 AND logged_in_at > now() - interval '12 hours' AND last_used_at > now() - interval '1 hour'
+WHERE person_id = @person_id AND created_at > now() - @life::interval AND last_used_at > now() - @unused::interval
 ORDER BY name;
 
 -- name: EndAssistantToken :one
@@ -98,4 +98,4 @@ DELETE FROM assistant_tokens WHERE token_sha256 = $1;
 
 -- name: DeleteEndedAssistantTokens :exec
 DELETE FROM assistant_tokens
-WHERE logged_in_at <= now() - interval '12 hours' OR last_used_at <= now() - interval '1 hour';
+WHERE created_at <= now() - @life::interval OR last_used_at <= now() - @unused::interval;

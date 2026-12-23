@@ -66,7 +66,7 @@ export function Assistants({ api }: { api: Api }) {
         {made?.assistant && (
           <div className="confirm">
             <p>
-              The token of <strong><Text>{made.assistant.name}</Text></strong>, shown only now. Run <code>tada login --assistant</code> where the assistant works, and paste it there:
+              The token of <strong><Text>{made.assistant.name}</Text></strong>, shown only now. It ends on <Time at={made.assistant.endsAt} />, or on <Time at={made.assistant.endsUnusedAt} /> if it is not used before. Run <code>tada login --assistant</code> where the assistant works, and paste it there:
             </p>
             <Block>{made.token}</Block>
             <button onClick={() => setMade(undefined)}>Hide the token</button>
@@ -82,7 +82,8 @@ export function Assistants({ api }: { api: Api }) {
             <tr>
               <th>Assistant</th>
               <th>Last used</th>
-              <th>Ends, or 1 hour after the last use</th>
+              <th>Ends</th>
+              <th>Ends before that, if not used until</th>
               <th />
             </tr>
           </thead>
@@ -97,6 +98,9 @@ export function Assistants({ api }: { api: Api }) {
                 </td>
                 <td>
                   <Time at={a.endsAt} />
+                </td>
+                <td>
+                  <Time at={a.endsUnusedAt} />
                 </td>
                 <td>
                   <button disabled={busy} onClick={() => void end(a.id)}>

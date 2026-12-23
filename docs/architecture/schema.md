@@ -183,7 +183,7 @@ erDiagram
 | `tool_calls` | Each tool call of a run and what mcp-gateway decided about it, written before the call is passed on | **id**, step_id → steps, server, tool, definition_id → tool_definitions, arguments, argument_bytes, status, reason, result_bytes, flags, trace_id, started_at, ended_at |
 | `item_pulls` | The items that merged pull requests of people name or complete, and what tada did about it; no text of them | **repository_id** → repositories, **pull_request_number**, **item_number**, **completes**, author, merged_at, result, recorded_at |
 | `item_pull_watch` | Up to which time integrations has read the pull requests of a product for lines about items | **repository_id** → repositories, since, pulls_until, watched_at |
-| `assistant_tokens` | The assistants of people. A token ends 12 hours after the login that made it or 1 hour after the last use | **id**, token_sha256, person_id → people, name, logged_in_at, created_at, last_used_at |
+| `assistant_tokens` | The assistants of people. internal/auth/assistants.go says how long a token lives | **id**, token_sha256, person_id → people, name, created_at, last_used_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 
