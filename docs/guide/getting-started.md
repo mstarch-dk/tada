@@ -4,7 +4,7 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
 
 **You can do almost everything in two ways:** on the pages in a browser, or with the command line `tada`. Only on the pages: releasing items, answering requests, approving a plan. Only on the command line: starting an agent, steering a run, stopping it, and reading a transcript.
 
-*On the pilot there are no pages yet. Until they come, items cannot be released there: start each one with `tada start`.*
+*On the pilot there are no pages yet. [What that means](README.md).*
 
 ## 1. Get access
 
@@ -53,7 +53,7 @@ It answers with a number, such as `GS-1`. On the pages: *Backlog*, your reposito
 ## 4. Let tada do it
 
 - **On the pages:** open the item, choose *Release to tada*, read what the agent will get, and release it. It begins by itself if an administrator has [switched that on](../runbooks/stop-runs.md#let-tada-start-released-items) for the repository.
-- **On the command line:** `tada item view GS-1` shows the id of the item. Start it with the model that your administrator names:
+- **On the command line:** a start needs the long id of the item, not its number. `tada item view GS-1` shows it as `Id`. Your administrator names the model:
 
   ```bash
   tada start --model <model> <id of the item>

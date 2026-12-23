@@ -26,6 +26,8 @@ The page of the run has everything in this order. `tada review` shows the same f
 | **Not checked** | What tada says that it cannot know. This is your part |
 | **The pull request** | This is what others will see on GitHub |
 
+A **tree** is the exact state of all files, with a long number of its own. You approve that state and nothing else.
+
 Enough for most changes: one example from the item, followed by hand through the difference.
 
 ## Approve or reject

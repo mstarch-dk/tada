@@ -6,8 +6,8 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 
 | With the token of an assistant | |
 | --- | --- |
-| Read items, runs and changes | If you may |
-| Create, edit, link, take and decline items, add notes, raise requests | If you may |
+| Read items, runs and changes | As far as your role allows |
+| Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
 | Release an item to tada, start, steer or stop a run, approve or reject a change, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
 

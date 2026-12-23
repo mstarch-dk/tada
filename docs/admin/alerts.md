@@ -3,7 +3,7 @@
 What each alert of the pilot of tada (Think, Architect, Develop, Assure) means, and what to do first. The rules are in [alerts.yaml](../../deploy/pilot/platform/config/alerts.yaml).
 
 - **A mail comes** when an alert begins, every 12 hours while it lasts, and when it is over.
-- **All commands here only read,** except where it says so. They need the VPN, and once in your terminal:
+- **All commands here only read,** except where it says so. They need the VPN, a checkout of this repository, and once in your terminal:
 
   ```bash
   export PILOT_DIR=~/tada-pilot
@@ -124,10 +124,10 @@ deploy/pilot/pilot ssh platform journalctl --unit tada-backup --lines 50 --no-pa
 | It says | Then |
 | --- | --- |
 | `cannot use the storage for backups` | The bucket is gone, the keys are wrong, or Hetzner's storage is down. Keys: [`backup/s3_*`](../runbooks/change-pilot-secrets.md#what-each-one-needs) |
-| Something about a lock of restic | A backup was interrupted. Look whether one still runs before you do anything about the lock |
+| Something about a lock of restic | A backup was interrupted. `systemctl is-active tada-backup.service` on the server says `activating` while one still runs. Do nothing about the lock then |
 | Nothing from last night | The timer did not run: `systemctl list-timers tada-backup.timer` on the server |
 
-Then make one now. **This stops five services for about a minute:**
+When the reason is gone and none runs, make one now. **This stops five services for about a minute:**
 
 ```bash
 deploy/pilot/pilot ssh platform systemctl start tada-backup.service

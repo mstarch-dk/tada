@@ -55,7 +55,13 @@ Make an empty repository on Forgejo, and protect it before anything can write to
 
 ## 5. Tell tada about it
 
-**There is no command for this yet.** The local stack gets its repositories from [a script](../../dev/seed/repositories.sql). Elsewhere, a server administrator adds a row to the database. *Tried in the local stack only:*
+**There is no command for this yet.** The local stack gets its repositories from [a script](../../dev/seed/repositories.sql). Elsewhere, a server administrator adds a row to the database. In the local stack, [this opens it](../runbooks/recorded-data.md#change-a-period-or-the-role). On the pilot, the same role in the container `tada-postgres-1`, which nobody has tried for this:
+
+```bash
+deploy/pilot/pilot ssh platform -t docker exec -it tada-postgres-1 psql -U tada_migrator -d tada
+```
+
+*This statement was tried in the local stack only:*
 
 ```sql
 INSERT INTO repositories (staging_name, product_name) VALUES ('<owner>/<name on Forgejo>', '<owner>/<name on GitHub>');
