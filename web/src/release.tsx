@@ -152,7 +152,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
         {data.items.map((i) => {
           const item = i.details!.item!;
           return (
-            <article key={item.number} className="release-item">
+            <article key={item.number}>
               <div className="section-title">
                 <h3>
                   <label className="check">

@@ -141,6 +141,9 @@ func (w *world) admin(t *testing.T) auth.Caller {
 	person := auth.Caller{ID: uuid.New(), Login: "backlog-" + uuid.NewString()[:8], Roles: []auth.Role{auth.Admin}, Fresh: true}
 	_, err := w.pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'test', $1::uuid::text, $2)", person.ID, person.Login)
 	require.NoError(t, err)
+	// tada looks its roles up again when it starts what it released.
+	_, err = w.pool.Exec(t.Context(), "INSERT INTO role_bindings (person_id, role) VALUES ($1, 'admin')", person.ID)
+	require.NoError(t, err)
 	return person
 }
 
