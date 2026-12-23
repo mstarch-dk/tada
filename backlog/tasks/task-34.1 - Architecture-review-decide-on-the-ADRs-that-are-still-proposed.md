@@ -1,0 +1,61 @@
+---
+id: TASK-34.1
+title: 'Architecture review: decide on the ADRs that are still proposed'
+status: To Do
+assignee: []
+created_date: '2026-12-23T19:49:50Z'
+labels:
+  - architecture
+  - adr
+dependencies: []
+references:
+  - docs/adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md
+  - >-
+    docs/adr/0031-eval-cases-live-in-a-private-repository-that-tada-cannot-read.md
+  - docs/adr/0022-environment-snapshots-are-images-with-one-unopened-archive.md
+  - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
+  - docs/adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md
+  - >-
+    docs/adr/0028-a-job-in-the-cluster-publishes-snapshots-and-alone-may-write-them.md
+  - docs/adr/0030-a-small-definition-language-of-four-kinds-and-seven-steps.md
+  - >-
+    docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md
+  - docs/adr/0033-a-step-gets-its-inputs-when-it-begins.md
+  - docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md
+  - docs/adr/0035-api-serves-the-pages-and-keeps-the-session-in-a-cookie.md
+  - >-
+    docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md
+  - >-
+    docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md
+parent_task_id: TASK-34
+priority: medium
+type: task
+ordinal: 108000
+workflow_history:
+  - at: '2026-12-23T19:49:51Z'
+    status: To Do
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Thirteen ADRs still have the status Proposed, although work that follows them is merged. The owner decides on each one: accept, change or reject. The assistant prepares a short summary for each: what it decides, what the owner accepts with it, the evidence, and what is still open. Only the owner decides; nobody sets a status to Accepted without that decision.
+
+**First, because the owner asked about them on 2026-12-23 and then moved the decision here:**
+
+- **ADR-0029, delete the branches of deleted runs (TASK-18 [Delete run branches]).** The assistant recommends accepting it. The owner asked why Forgejo has protections when tada takes them away. Findings from the code: the rule for all branches is lifted only when the branch of a deleted run waits for deletion, and only while no user whom the rule restrains can write. It protects against agents, not against orchestrator-worker, which has an administrator token anyway. To weigh: the few seconds without the rule, against the alternatives in the ADR, above all one staging repository per run. A repository with active runs all day never gets its branches deleted, which matters for TASK-30 [Unattended work].
+- **ADR-0031, eval cases in a private repository (TASK-21.1 [Eval harness]).** The assistant recommends accepting it. The ADR names merging it as the owner's decision, and it was merged with pull request 76, so the status may only be a leftover. Not checked: that the GitHub App of tada has no access to tada-evals. That needs the owner's login.
+
+**Also still Proposed, and not yet reviewed for this task:** 0022 [Snapshots as images], 0023 [Seven gates, three tries], 0026 [Limits of runs], 0028 [Job that publishes snapshots], 0030 [Definition language], 0032 [Pipeline workflow], 0033 [Inputs of a step], 0034 [Gates in code and CEL], 0035 [Pages and session cookie], 0037 [Independent reviewer] and 0041 [Typed artifacts and budgets].
+
+Decide on 0026 after TASK-33.1 [No model call paid twice], which may change its values.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The owner has a short summary of each of the thirteen ADRs, with a recommendation and what is still open
+- [ ] #2 The owner has decided on each one, and its status and the index of the ADRs say so
+- [ ] #3 For ADR-0029, the decision says whether the short window without the rule is accepted or an alternative is wanted
+- [ ] #4 It is checked that the GitHub App of tada has no access to tada-evals
+- [ ] #5 Changes that follow from a decision are tasks of their own
+<!-- AC:END -->
