@@ -141,6 +141,10 @@ func (u unmapper) task() Task {
 	}
 	u.history(&t, numbersOf)
 
+	for _, n := range i.ClosingNotes {
+		about := fmt.Sprintf("Done: %s\n\nDecided, and why: %s\n\nNot checked: %s\n\nApproved by %s", n.Done, n.Decided, n.NotChecked, n.ApprovedBy)
+		u.miss("closing note of run "+n.Run.String(), about, "Backlog.md has one summary, and this is the text of an agent")
+	}
 	if i.TakenBy != "" {
 		u.miss("taken by", i.TakenBy, "Backlog.md has only assignees")
 	}

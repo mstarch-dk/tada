@@ -238,6 +238,18 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	section("Decisions", strings.Join(d.Decisions, "\n"))
 	section("Changed files", strings.Join(d.ChangedFiles, "\n"))
 	section("Final summary", d.FinalSummary)
+	for _, n := range d.ClosingNotes {
+		line("\n== Closing note of the agent of run %s, approved by %s, %s", oneLine(n.RunId), oneLine(n.ApprovedBy), day(n.ApprovedAt.AsTime()))
+		for _, part := range [][2]string{{"Done", n.Done}, {"Decided, and why", n.Decided}, {"Not checked", n.NotChecked}} {
+			line("  %s:\n%s", part[0], indent(indent(revealed(part[1]))))
+		}
+	}
+	if len(d.Similar) > 0 {
+		line("\n== Perhaps the same as")
+		for _, s := range d.Similar {
+			line("  %s %s (%s)", oneLine(s.Number), oneLine(s.Title), stateName(s.State))
+		}
+	}
 }
 
 func day(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }

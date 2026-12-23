@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"tada/internal/auth"
+	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
@@ -83,6 +84,9 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			return nil, internal(err)
 		}
 		answer.Explanation, answer.Diff = evidence.Explanation, evidence.Diff
+		if n := evidence.Note; n != nil {
+			answer.ClosingNote = &tadav1.ClosingNote{Done: n.Done, Decided: n.Decided, NotChecked: n.NotChecked}
+		}
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{
 				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of a diff below 1 MB
@@ -179,7 +183,18 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool)
 		} else if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason}); err != nil {
 			return err
 		}
-		if !approved {
+		if approved {
+			// What the approver saw, and not what is in the database now.
+			evidence, err := a.Objects.Evidence(ctx, c)
+			if err != nil {
+				return err
+			}
+			if evidence.Note != nil {
+				if err := backlog.ApproveNote(ctx, q, backlog.Person(caller), run, *evidence.Note); err != nil {
+					return err
+				}
+			}
+		} else {
 			if !decided {
 				event = "change.rejected"
 			}

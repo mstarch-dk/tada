@@ -19,6 +19,8 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Preview`, `Release`, `ReleaseAll`, `EndRelease` | Let tada do items ([release.go](release.go)) |
 | `Starter` | For the worker: may this item begin now, and as whom |
 | `AskAsAgent` | A run needs a decision ([ask.go](ask.go)) |
+| `NoteAsAgent`, `NoteOf`, `ApproveNote` | The closing note of an agent ([note.go](note.go)) |
+| `ProposeAsAgent` | A run proposes other work, as a draft ([propose.go](propose.go)) |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
@@ -33,12 +35,33 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 
 [agent.go](agent.go) has it all, and `Find`, `Get` and `List` refuse a run. `SearchAsAgent` and `ReadAsAgent` are for [the tools](../backlogtools/README.md), and only for an active run in its own repository. `ForStart` makes the text that a run gets [at its start](../bugfix/README.md).
 
-The view `agent_items` in [00028](../../db/migrations/00028_backlog_for_agents.sql) decides which items exist for an agent, so that no query can forget it:
+The view `agent_items`, last changed in [00032](../../db/migrations/00032_closing_notes.sql), decides which items exist for an agent, so that no query can forget it:
 
 - **An item** is released or done, and a person decided about it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
-- **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest. 29.8 brings the approval.
+- **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest.
+- **The closing note** of a run is part of the summary once a person has approved it with its change. See [below](#what-agents-may-write).
 - **Plans, comments and questions** are never shown. Of the requests, a run gets the answers to those of its own item at the start.
 - What is hidden looks as if it did not exist.
+
+## What agents may write
+
+Three things, and each only for their own run: a request to a person, a closing note, and drafts. A run changes no item that exists, whatever it sends: `TestHostileAgent` tries.
+
+**The closing note** says what was done, what was decided and why, and what was not checked.
+
+- **Every step of an agent has one note,** and another call replaces it. It must be complete. After the end of the step nobody can change it. The one that counts is that of the agent whose change the person sees, not those of earlier tries.
+- **Only the approval of its change shows it to other agents.** The database keeps the hash of the text that the approver saw and compares it at each reading, so a note that changes later is hidden again. A rejection, an approval that is taken back and a closed pull request hide it too.
+- **An agent that leaves none does not fail.** Its change may be good, and a run costs money. The approver sees that there is none, and later agents get nothing. An unusable one is refused while the agent can still repair it, so it cannot reach the approver.
+- **It stands beside the summary of the item,** which belongs to people. The page of the item, `tada item view` and the export show approved notes only.
+- **It is deleted with its run** if nobody has approved it. An approved one stays with the item.
+
+**A draft** has the relation `discovered from` to the item of the run.
+
+- **At most five for a run,** also when it calls at the same moment or a step is tried again.
+- **The same title again gives the item that exists,** also one from an earlier run for the same item, and one that a person declined.
+- **Likely duplicates** are on the page of a draft, in `tada item view` and in MCP, for whoever decides: at most five, by the words of title and text with the search of Postgres. Declined items count, because the answer was no before. It finds the same words, and not the same meaning.
+
+Both are redacted before they are stored.
 
 ## API and command line
 
@@ -86,7 +109,7 @@ ADR-0038 left these open:
 ## For the tasks that build on it
 
 - **Import:** [internal/backlogimport](../backlogimport/README.md) does it. `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
-- **Writing by agents** is 29.8 [Agents propose]. The functions for it are here: a run can propose five drafts, but no tool calls that yet.
+- **The planner,** 29.10, can use `ProposeAsAgent`: a proposal takes criteria too, which the tool does not offer. The limit of five is the constant `mostDrafts`.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
 `make backlog-test` runs the tests of the package, the API, the commands and the start of released items on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.

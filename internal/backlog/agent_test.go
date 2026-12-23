@@ -155,7 +155,7 @@ func TestAgentReadsNoUnapprovedText(t *testing.T) {
 
 	// A draft of a run, which an assistant finished without a person.
 	propose := func() uuid.UUID {
-		id, err := w.Create(t.Context(), Run(run), w.repository, Change{Title: ptr("evildraft"), Body: ptr("evilbody")})
+		id, err := w.Create(t.Context(), Run(run), w.repository, Change{Title: ptr("evildraft " + uuid.NewString()), Body: ptr("evilbody")})
 		require.NoError(t, err)
 		return id
 	}

@@ -18,6 +18,7 @@ func TestPrintChange(t *testing.T) {
 		Gates: []*tadav1.GateResult{{Gate: "tests", Outcome: "passed", Summary: "12 tests", NotChecked: []string{"slow tests"}},
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
+		ClosingNote: &tadav1.ClosingNote{Done: "Rounds up", Decided: "Not in the caller\u202E", NotChecked: "Large reports"},
 	}
 	show := func() string {
 		var b strings.Builder
@@ -27,15 +28,16 @@ func TestPrintChange(t *testing.T) {
 	text := show()
 	for _, want := range []string{
 		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png: the difference does NOT show",
-		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "1.2300 EUR", "opens a pull request on acme/product", "tada approve run-1 abc", "tada reject run-1 abc",
+		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve run-1 abc", "tada reject run-1 abc",
 	} {
 		assert.Contains(t, text, want)
 	}
 	assert.NotContains(t, text, "\x1b")
 
-	c.Explanation, c.Problems = "", []string{"The gate tests has not passed for this tree."}
+	c.ClosingNote, c.Explanation, c.Problems = nil, "", []string{"The gate tests has not passed for this tree."}
 	text = show()
 	assert.Contains(t, text, "gave no explanation")
+	assert.Contains(t, text, "THERE IS NONE")
 	assert.Contains(t, text, "has not passed")
 	assert.NotContains(t, text, "tada approve run-1")
 }

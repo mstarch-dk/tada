@@ -26,7 +26,6 @@ type AgentEvent struct {
 	Data       []byte
 }
 
-// The items as agents may see them. Only those that are readable can be searched and read
 type AgentItem struct {
 	ID           pgtype.UUID
 	RepositoryID pgtype.UUID
@@ -547,6 +546,20 @@ type RunMessage struct {
 	Text        string
 	CreatedAt   pgtype.Timestamptz
 	DeliveredAt pgtype.Timestamptz
+}
+
+// What an agent wrote at the end of its step: done, decided and why, not checked. Other agents read it only after a person approved exactly this text
+type RunNote struct {
+	StepID         pgtype.UUID
+	RunID          pgtype.UUID
+	ItemID         pgtype.UUID
+	Done           string
+	Decided        string
+	NotChecked     string
+	WrittenAt      pgtype.Timestamptz
+	ApprovedSha256 []byte
+	ApprovedBy     pgtype.UUID
+	ApprovedAt     pgtype.Timestamptz
 }
 
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use

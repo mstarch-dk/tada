@@ -99,6 +99,8 @@ test("the page of an item shows its fields, history, runs, pull requests and cos
       finalSummary: "It works", acceptanceCriteria: [{ number: 2, text: "It adds up", met: true }], definitionOfDone: [{ number: 1, text: "Documented" }], links: [{ kind: "blocked_by", number: "MR-2", title: "Before", state: "done" }],
       requests: [{ number: 4, question: "May we?", askedBy: "mona", answer: "no", answeredBy: "ada", answerReason: "too risky" }], questions: [{ number: 1, text: "Which one?", askedBy: "mona", answer: "The first", answeredBy: "ada" }],
       comments: [{ number: 1, text: "Looks good", author: "ada" }], references: ["docs/a.md"], documentation: ["docs/b.md"], decisions: ["ADR-0038"], changedFiles: ["a.go"], sourceUrl: "https://example.org/1",
+      closingNotes: [{ runId: run, done: "Rounds once", decided: "Late, for the cents", notChecked: "Other <b>currencies</b>", approvedBy: "ada" }],
+      similar: [{ number: "MR-7", title: "Adds up twice", state: "declined" }],
       work: {
         runs: [{ id: run, status: "failed", endReason: "the tests failed", startedBy: "mona", costMicroeuro: 1_500_000n }], costMicroeuro: 1_500_000n,
         pullRequests: [{ number: 7, status: "merged", author: "octo-dev", completes: true }, { number: 8, status: "open", runId: run }],

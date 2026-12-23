@@ -38,3 +38,68 @@ SELECT p.number, p.title, p.state, p.body FROM work_items w JOIN agent_items p O
 SELECT b.number, b.title, b.notes, b.final_summary
 FROM item_relations r JOIN agent_items b ON b.id = r.other_id AND b.readable AND b.state = 'done'
 WHERE r.item_id = $1 AND r.kind = 'blocked_by' ORDER BY b.updated_at DESC, b.id;
+
+-- name: WriteNote :execrows
+-- Only while the step works. The lock makes the end of the step wait, so whoever
+-- reads the note afterwards has the last one.
+INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked)
+SELECT s.id, r.id, r.work_item_id, @done::text, @decided::text, @not_checked::text
+FROM steps s JOIN runs r ON r.id = s.run_id
+WHERE s.id = @step_id AND r.id = @run_id AND s.status = 'running' AND r.ended_at IS NULL
+FOR SHARE OF s
+ON CONFLICT (step_id) DO UPDATE SET done = excluded.done, decided = excluded.decided, not_checked = excluded.not_checked, written_at = now();
+
+-- name: GetNote :one
+SELECT done, decided, not_checked FROM run_notes WHERE step_id = $1;
+
+-- name: ApproveNote :exec
+-- The hash is that of the text that the approver saw, and not of the stored one.
+UPDATE run_notes SET approved_sha256 = note_sha256(@done::text, @decided::text, @not_checked::text), approved_by = @person_id::uuid, approved_at = now()
+WHERE step_id = @step_id AND run_id = @run_id;
+
+-- name: ListApprovedNotes :many
+-- As the view agent_items has them: not one that changed after its approval.
+SELECT n.step_id, n.run_id, n.done, n.decided, n.not_checked, p.login, n.approved_at
+FROM run_notes n JOIN people p ON p.id = n.approved_by
+WHERE n.item_id = $1 AND n.approved_sha256 = note_sha256(n.done, n.decided, n.not_checked)
+ORDER BY n.written_at, n.step_id;
+
+-- name: FindProposal :one
+-- The same proposal of a run for the same item, such as from the try before.
+SELECT w.id FROM work_items w
+JOIN item_relations r ON r.item_id = w.id AND r.kind = 'discovered_from' AND r.other_id = @origin
+WHERE lower(w.title) = lower(@title::text)
+  AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = w.id AND h.field = 'created' AND a.kind = 'run')
+ORDER BY w.created_at, w.id LIMIT 1;
+
+-- name: GetItemNumber :one
+SELECT number FROM work_items WHERE id = $1;
+
+-- name: ListSimilarItems :many
+-- By the stems of the words, without those like "the". Alike are two titles that
+-- share most words of the shorter one, or a title whose words are nearly all in
+-- the text of the other item. What is linked already is not here.
+WITH words AS (
+    SELECT w.id, w.repository_id, w.number, w.title, w.state,
+           tsvector_to_array(to_tsvector('english', w.title)) AS title_words,
+           tsvector_to_array(to_tsvector('english', w.title || ' ' || w.body)) AS all_words
+    FROM work_items w
+    WHERE w.repository_id = (SELECT i.repository_id FROM work_items i WHERE i.id = @item_id)
+), compared AS (
+    SELECT o.id, o.number, o.title, o.state, cardinality(mine.title_words) AS mine_count, cardinality(o.title_words) AS other_count,
+           (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.title_words)) AS both_titles,
+           (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.all_words)) AS mine_in_other,
+           (SELECT count(*) FROM unnest(o.title_words) word WHERE word = ANY (mine.all_words)) AS other_in_mine
+    FROM words mine JOIN words o ON o.id <> mine.id
+    WHERE mine.id = @item_id
+      AND NOT EXISTS (SELECT FROM item_relations r WHERE (r.item_id, r.other_id) IN ((mine.id, o.id), (o.id, mine.id)))
+      AND NOT EXISTS (SELECT FROM work_items p WHERE (p.id, p.parent_id) IN ((mine.id, o.id), (o.id, mine.id)))
+)
+SELECT number, title, state FROM compared
+WHERE both_titles >= 2 AND both_titles >= 0.6 * least(mine_count, other_count)
+   OR both_titles = 1 AND mine_count = 1 AND other_count = 1
+   OR mine_count >= 3 AND mine_in_other >= 0.75 * mine_count
+   OR other_count >= 3 AND other_in_mine >= 0.75 * other_count
+ORDER BY both_titles::float8 / greatest(least(mine_count, other_count), 1) DESC,
+         (mine_in_other + other_in_mine)::float8 / greatest(mine_count + other_count, 1) DESC, id DESC
+LIMIT 5;

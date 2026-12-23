@@ -58,6 +58,15 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		line("%s", indent(revealed(c.Explanation)))
 	}
 
+	section("Closing note of the agent. Nobody has checked it. Later agents can read it after an approval")
+	if n := c.ClosingNote; n == nil {
+		line("  THERE IS NONE. The agent did not write down what it decided and what it did not check, and later agents get nothing from this change.")
+	} else {
+		for _, part := range [][2]string{{"Done", n.Done}, {"Decided, and why", n.Decided}, {"Not checked", n.NotChecked}} {
+			line("  %s:\n%s", part[0], indent(indent(revealed(part[1]))))
+		}
+	}
+
 	section("Difference")
 	line("%s", indent(revealed(c.Diff)))
 

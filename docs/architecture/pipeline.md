@@ -91,6 +91,8 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 
 **If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
 
+**The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
+
 **A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
 ## Gates of phase 1

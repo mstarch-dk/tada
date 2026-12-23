@@ -61,7 +61,7 @@ flowchart TB
 
 ## What a sandbox can reach
 
-The four services below the sandbox are its only ways out. `agentgateway` asks `mcp-gateway` about every request and every result ([internal/mcpgateway](../../internal/mcpgateway/README.md)). The only tools are those of `backlog-tools`, with which an agent reads the backlog of its repository and asks a person for a decision ([internal/backlogtools](../../internal/backlogtools/README.md)). The pilot does not have these three yet, so agents there work without tools. A run reaches `package-mirror` only if the role of the person who started it, or released its item, allows that when it begins.
+The four services below the sandbox are its only ways out. `agentgateway` asks `mcp-gateway` about every request and every result ([internal/mcpgateway](../../internal/mcpgateway/README.md)). The only tools are those of `backlog-tools`, with which an agent reads the backlog of its repository, asks a person for a decision, proposes other work and leaves a closing note ([internal/backlogtools](../../internal/backlogtools/README.md)). The pilot does not have these three yet, so agents there work without tools. A run reaches `package-mirror` only if the role of the person who started it, or released its item, allows that when it begins.
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -89,7 +89,7 @@ flowchart TB
   mirror --> registries
   agentgw -->|"allowed?"| mcpgw
   mcpgw -->|"reads the tools"| backlogtools
-  agentgw -->|"search, read"| backlogtools
+  agentgw -->|"tools of the backlog"| backlogtools
   backlogtools -->|"backlog"| postgres
 
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -180,7 +180,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `audit-copier` | built | 1 | Copies the audit log to write-once object storage, and can [compare the two](../runbooks/check-audit-log.md) | Database, with a role that only reads the audit log; object storage (`audit-log` only, without deleting) | Threat T28 |
 | `agentgateway` | built | 2 | The only tool endpoint for sandboxes: speaks MCP and checks the token of the run. In compose and kind; the pilot does not have it yet. Adopted | Keys of the MCP servers, and the one that it shows to `mcp-gateway` | ADR-0015 |
 | `mcp-gateway` | built | 2 | Decides on every tool list, call and result, and records each call. Reads the definitions of the tools once a minute; a changed one is blocked until an administrator approves it. The pilot does not have it yet | Database, the key that `agentgateway` shows it, and the keys of the MCP servers | ADR-0015 |
-| `backlog-tools` | built | 3 | The MCP server with which agents search and read the released and finished items of their repository, and ask a person for a decision, which ends their run. It takes run and repository only from headers of `agentgateway`. In compose and kind; the pilot does not have it yet | Database, its own key as an MCP server | ADR-0038 |
+| `backlog-tools` | built | 3 | The MCP server with which agents search and read the released and finished items of their repository, ask a person for a decision, which ends their run, propose other work as drafts, and leave a closing note. It takes run, step and repository only from headers of `agentgateway`. In compose and kind; the pilot does not have it yet | Database, its own key as an MCP server | ADR-0038 |
 | `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |
 | `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
 | `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |

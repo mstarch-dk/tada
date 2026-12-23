@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 )
@@ -50,6 +51,8 @@ type Evidence struct {
 	Cut   bool   `json:"cut,omitempty"`
 	// Explanation has the words of the agent. Nobody has checked them.
 	Explanation string `json:"explanation"`
+	// Note is what other agents read after the approval. Nil: the agent left none.
+	Note *backlog.ClosingNote `json:"note,omitempty"`
 }
 
 // File that differs.

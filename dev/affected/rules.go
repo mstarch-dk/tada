@@ -60,8 +60,9 @@ var checks = []check{
 		name: "mcp-test", run: []string{"mcp-test"}, image: "agentgateway/agentgateway:",
 		paths: []string{
 			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
-			// TestBacklog: the tools with which agents read.
-			"internal/backlogtools/", "internal/backlog/agent.go", "db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
+			// TestBacklog: the tools with which agents read and write.
+			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go",
+			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql",
 			"internal/runtoken/", "internal/modelgateway/redact.go", "internal/untrusted/",
 		},
 	},
@@ -82,7 +83,7 @@ var checks = []check{
 			// The tools of assistants, and that they are refused the rest.
 			"cmd/tada/mcp*.go", "cmd/tada/assistant.go", "cmd/tada/session.go", "internal/auth/assistants.go",
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
-			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
+			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql",
 			// The release, and the start of what is released.
 			"db/queries/release.sql", "db/migrations/*_release_backlog.sql", "internal/bugfix/released*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 		},
@@ -185,8 +186,8 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/backlog/pull.go", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql",
-			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql",
+			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{
@@ -248,7 +249,7 @@ var checks = []check{
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		// TestMaliciousBacklog: an agent that obeys the backlog. TestReleased: one that asks.
-		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go"}),
+		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go"}),
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},

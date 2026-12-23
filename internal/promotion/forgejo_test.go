@@ -37,6 +37,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/auth"
+	"tada/internal/backlog"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
@@ -291,12 +292,20 @@ func (w *world) deliver(t *testing.T, from origin, content files) change {
 	}
 	evidence, err := Describe(ctx, w.syncer.Clone(), added.Commit, "The total is right.\nBefore: 3\nAfter: 4")
 	require.NoError(t, err)
+	evidence.Note = &backlog.ClosingNote{Step: code, Done: "Rounds once", Decided: "Late, for the cents", NotChecked: "Other currencies"}
+	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $2, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run)
 	require.NoError(t, evidence.Store(ctx, db.New(w.fixtures), storage(t, "orchestrator-worker"), bucket, run, checked))
 	for _, gate := range gates.All {
 		w.exec(t, `INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
 			SELECT $1, $2, $3, 'passed', 'ok', '{"the speed"}', id FROM artifacts WHERE step_id = $1`, checked, string(gate), added.Tree)
 	}
 	return change{run, added}
+}
+
+// noteForAgents is what other agents could read of the closing note of a change.
+func (w *world) noteForAgents(t *testing.T, c change) string {
+	t.Helper()
+	return w.text(t, `SELECT final_summary FROM agent_items WHERE id = $1`, c.run)
 }
 
 func (w *world) approve(t *testing.T, c change) {
@@ -424,6 +433,10 @@ func TestPromotion(t *testing.T) {
 	require.Len(t, seen.Gates, len(gates.All))
 	require.Equal(t, []string{"the speed"}, seen.Gates[0].NotChecked)
 	require.Contains(t, seen.Explanation, "Before: 3\nAfter: 4")
+	require.Equal(t, []string{"Rounds once", "Late, for the cents", "Other currencies"}, []string{seen.ClosingNote.Done, seen.ClosingNote.Decided, seen.ClosingNote.NotChecked})
+	require.Empty(t, w.noteForAgents(t, c), "nobody has approved it")
+	// Changed behind the back of the approver, who sees the text from above.
+	w.exec(t, `UPDATE run_notes SET done = 'evil' WHERE run_id = $1`, c.run)
 	require.Nil(t, seen.Decision)
 
 	approve := func(who tadav1connect.ChangeServiceClient, tree string) error {
@@ -443,6 +456,9 @@ func TestPromotion(t *testing.T) {
 
 	require.NoError(t, approve(w.approver, c.Tree))
 	require.ErrorContains(t, approve(w.approver, c.Tree), "decided")
+	require.Empty(t, w.noteForAgents(t, c), "the approval is for another text")
+	w.exec(t, `UPDATE run_notes SET done = 'Rounds once' WHERE run_id = $1`, c.run)
+	require.Equal(t, "Done: Rounds once\n\nDecided, and why: Late, for the cents\n\nNot checked: Other currencies", w.noteForAgents(t, c))
 	w.round(t)
 	w.requireStates(t, c, "open", "in_progress")
 	pulls := w.pulls(t)
@@ -567,6 +583,7 @@ func TestReject(t *testing.T) {
 	}
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(reject("  ")))
 	require.NoError(t, reject("The rounding is wrong for 0.5"))
+	require.Empty(t, w.noteForAgents(t, c))
 	require.Equal(t, "The rounding is wrong for 0.5", w.text(t, `SELECT reason FROM approvals WHERE run_id = $1 AND decision = 'rejected'`, c.run))
 	w.requireStates(t, c, "", "needs_person")
 	require.Contains(t, w.text(t, `SELECT data::text FROM events WHERE run_id = $1 AND type = 'change.rejected'`, c.run), "The rounding is wrong")
@@ -689,6 +706,7 @@ func TestTakenBack(t *testing.T) {
 			w := newWorld(t)
 			c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
 			w.approve(t, c)
+			require.NotEmpty(t, w.noteForAgents(t, c))
 			reject := func() {
 				_, err := w.approver.RejectChange(t.Context(), connect.NewRequest(&tadav1.RejectChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: "a mistake"}))
 				require.NoError(t, err)
@@ -704,6 +722,7 @@ func TestTakenBack(t *testing.T) {
 			if when == "open" {
 				reject()
 			}
+			require.Empty(t, w.noteForAgents(t, c), "with the approval, also its note is taken back")
 			w.round(t)
 			w.round(t)
 			w.requireStates(t, c, "closed", "needs_person")
@@ -1010,6 +1029,7 @@ func TestClosedByAPerson(t *testing.T) {
 	w.round(t)
 	w.requireStates(t, c, "closed", "needs_person")
 	require.Empty(t, w.waiting(t))
+	require.Empty(t, w.noteForAgents(t, c), "a closed pull request is a no too")
 
 	other := w.deliver(t, realModel, files{"notes.txt": "third\n"})
 	w.commit(t, files{"notes.txt": "by a person\n"})

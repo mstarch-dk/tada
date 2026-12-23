@@ -46,6 +46,16 @@ func (r *reader) AskAsAgent(_ context.Context, _ backlog.Actor, repository uuid.
 	return backlog.Decision{Request: 4}, r.err
 }
 
+func (r *reader) ProposeAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, c backlog.Change) (backlog.Proposal, error) {
+	r.repository, r.asked = repository, *c.Title+"|"+*c.Body+"|"+*c.Type
+	return backlog.Proposal{Number: "MR-9", Known: *c.Title == "known", Left: 3}, r.err
+}
+
+func (r *reader) NoteAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, n backlog.ClosingNote) error {
+	r.repository, r.asked = repository, n.Step.String()+"|"+n.Done+"|"+n.Decided+"|"+n.NotChecked
+	return r.err
+}
+
 type bench struct {
 	*reader
 	Server
@@ -58,7 +68,7 @@ func newBench(t *testing.T) *bench {
 	require.NoError(t, os.WriteFile(key, []byte("secret\n"), 0o600))
 	r := &reader{}
 	return &bench{r, Server{Backlog: r, KeyFile: key}, map[string]string{
-		"Authorization": "Bearer secret", headerRun: uuid.NewString(), headerRepository: uuid.NewString(),
+		"Authorization": "Bearer secret", headerRun: uuid.NewString(), headerStep: uuid.NewString(), headerRepository: uuid.NewString(),
 	}}
 }
 
@@ -115,6 +125,33 @@ func TestAsk(t *testing.T) {
 	require.Equal(t, "A person has decided about this already, in request 3. The answer is no: Too slow", text)
 }
 
+// TestWrites: what an agent sends beside the texts, such as an item, a run or a
+// step, counts for nothing.
+func TestWrites(t *testing.T) {
+	b := newBench(t)
+	more := `, "number": "MR-1", "state": "ready", "run": "` + uuid.NewString() + `", "step": "` + uuid.NewString() + `", "repository": "` + uuid.NewString() + `"}`
+	text, failed := b.call(t, "propose", `{"title": "T", "description": "D", "type": "bug"`+more)
+	require.False(t, failed)
+	require.Equal(t, "MR-9 is a draft now, and a person decides about it. You can propose 3 more.", text)
+	require.Equal(t, []string{b.headers[headerRepository], "T|D|bug"}, []string{b.repository.String(), b.asked})
+	text, _ = b.call(t, "propose", `{"title": "known"}`)
+	require.Equal(t, "This was proposed already, as MR-9. Nothing was changed.", text)
+
+	text, failed = b.call(t, "note", `{"done": "a", "decided": "b", "not_checked": "c"`+more)
+	require.False(t, failed)
+	require.Contains(t, text, "The note is kept")
+	require.Equal(t, []string{b.headers[headerRepository], b.headers[headerStep] + "|a|b|c"}, []string{b.repository.String(), b.asked})
+	b.err = backlog.Refuse(backlog.ErrRefused, "a run may propose at most 5 items")
+	text, failed = b.call(t, "propose", `{"title": "T"}`)
+	require.True(t, failed)
+	require.Equal(t, "a run may propose at most 5 items", text)
+	b.asked = ""
+	delete(b.headers, headerStep)
+	_, failed = b.call(t, "note", `{"done": "a", "decided": "b", "not_checked": "c"}`)
+	require.True(t, failed)
+	require.Empty(t, b.asked)
+}
+
 func TestFailures(t *testing.T) {
 	b := newBench(t)
 	text, failed := b.call(t, "delete", `{}`)
@@ -164,9 +201,9 @@ func TestProtocol(t *testing.T) {
 		Result struct{ Tools []struct{ Name string } }
 	}
 	require.NoError(t, json.Unmarshal([]byte(body), &a))
-	require.Len(t, a.Result.Tools, 3)
+	require.Len(t, a.Result.Tools, 5)
 	for _, tool := range a.Result.Tools {
-		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name != "ask"}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
+		require.Equal(t, definition.Tool{PrivateData: true, UntrustedContent: tool.Name == "search" || tool.Name == "read"}, definition.Known.Tools["backlog/"+tool.Name], tool.Name)
 	}
 	for body, want := range map[string]int{
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`: http.StatusAccepted, `{"id":1,"method":"initialize"}`: http.StatusOK,

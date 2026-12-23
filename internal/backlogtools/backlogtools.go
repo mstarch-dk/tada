@@ -1,6 +1,7 @@
 // Package backlogtools is the MCP server with which the agents of a run search
-// and read the backlog of their repository, and ask a person (ADR-0038). Only agentgateway and
-// mcp-gateway talk to it. What an agent may see is decided in internal/backlog.
+// and read the backlog of their repository, ask a person, propose other work and
+// leave a closing note (ADR-0038). Only agentgateway and mcp-gateway talk to it.
+// What an agent may see and write is decided in internal/backlog.
 package backlogtools
 
 import (
@@ -12,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"strings"
@@ -25,22 +27,25 @@ import (
 // be imported here.
 const (
 	headerRun        = "X-Tada-Run"
+	headerStep       = "X-Tada-Step"
 	headerRepository = "X-Tada-Repository"
 )
 
 // maxRequest is more than mcp-gateway lets through: 64 KiB of arguments.
 const maxRequest = 128 << 10
 
-// Reader is what the tools need of the backlog.
-type Reader interface {
+// Backlog is what the tools need of it.
+type Backlog interface {
 	SearchAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, query string) ([]backlog.Found, int, error)
 	ReadAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string) (backlog.ForAgent, error)
 	AskAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, question, reason string) (backlog.Decision, error)
+	ProposeAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, c backlog.Change) (backlog.Proposal, error)
+	NoteAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, note backlog.ClosingNote) error
 }
 
 // Server answers MCP over HTTP, without sessions.
 type Server struct {
-	Backlog Reader
+	Backlog Backlog
 	// KeyFile has the key that agentgateway and mcp-gateway show. It is read for
 	// each request, so that it can be changed without a restart.
 	KeyFile string
@@ -55,18 +60,43 @@ var tools = []any{
 	describe("read", "Read an item of the backlog",
 		"Read one item of the backlog of this repository: its description, acceptance criteria, links and result.",
 		"number", "The number of the item, such as MR-12."),
-	map[string]any{
-		"name": "ask", "title": "Ask a person",
-		"description": "Ask a person of tada for a decision or a permission without which the work cannot be finished. If somebody has answered the same question before, you get the answer. Otherwise your work ends at once and nothing of it is kept: tada begins the item again after a yes, and then tells you the answer. So ask as soon as you know it, and never for what you can decide yourself.",
-		"inputSchema": map[string]any{
-			"type": "object", "additionalProperties": false, "required": []string{"question", "reason"},
-			"properties": map[string]any{
-				"question": map[string]any{"type": "string", "description": "One question that a yes or a no answers. It must be clear to somebody who sees only this sentence and the item."},
-				"reason":   map[string]any{"type": "string", "description": "Why the work cannot go on without the answer, in plain words."},
-			},
-		},
+	writes("ask", "Ask a person",
+		"Ask a person of tada for a decision or a permission without which the work cannot be finished. If somebody has answered the same question before, you get the answer. Otherwise your work ends at once and nothing of it is kept: tada begins the item again after a yes, and then tells you the answer. So ask as soon as you know it, and never for what you can decide yourself.",
+		[][2]string{
+			{"question", "One question that a yes or a no answers. It must be clear to somebody who sees only this sentence and the item."},
+			{"reason", "Why the work cannot go on without the answer, in plain words."},
+		}, nil),
+	writes("propose", "Propose other work",
+		"Propose an item for the backlog of this repository, for work that you noticed and that does not belong to yours. It becomes a draft with a link to your item, and a person decides about it: nothing starts by itself. At most five for all of your work on this item. The same title again changes nothing.",
+		[][2]string{
+			{"title", "What should be different afterwards, in one line."},
+			{"description", "What you saw and where, why it matters and for whom, in plain words. Somebody who does not know your work must understand it."},
+		}, map[string]any{"type": map[string]any{
+			"type": "string", "enum": []string{"feature", "bug", "enhancement", "task", "chore", "docs", "spike"}, "description": "The kind of work. Leave it out if you are not sure.",
+		}}),
+	writes("note", "Leave a closing note",
+		"Leave the closing note of your work, as the last thing that you do. The person who decides about your change sees it, and after a yes, agents who work on this repository later read it. Another call replaces the note. Each part has at most 4000 characters. Write what is true, also if it is not good.",
+		[][2]string{
+			{"done", "What you did, and how it works now."},
+			{"decided", "What you decided and why, with what you did not choose. Say so if there was nothing to decide."},
+			{"not_checked", "What you did not check, or are not sure of. Say so if there is nothing."},
+		}, nil),
+}
+
+// writes describes a tool that adds something. All texts are needed, and more is
+// what can be left out.
+func writes(name, title, description string, texts [][2]string, more map[string]any) map[string]any {
+	properties, required := map[string]any{}, []string{}
+	for _, t := range texts {
+		properties[t[0]] = map[string]any{"type": "string", "description": t[1]}
+		required = append(required, t[0])
+	}
+	maps.Copy(properties, more)
+	return map[string]any{
+		"name": name, "title": title, "description": description,
+		"inputSchema": map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties},
 		"annotations": map[string]any{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false},
-	},
+	}
 }
 
 func describe(name, title, description, argument, about string) map[string]any {
@@ -161,7 +191,7 @@ var errMistake = errors.New("")
 
 // explain says what went wrong. Problems of the server stay in its log.
 func explain(err error) string {
-	for _, known := range []error{errMistake, backlog.ErrNotFound, backlog.ErrInvalid, backlog.ErrForbidden} {
+	for _, known := range []error{errMistake, backlog.ErrNotFound, backlog.ErrInvalid, backlog.ErrForbidden, backlog.ErrRefused} {
 		if errors.Is(err, known) {
 			return err.Error()
 		}
@@ -181,7 +211,12 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 	if err != nil {
 		return "", fmt.Errorf("the header of the repository: %w", err)
 	}
-	var given struct{ Query, Number, Question, Reason string }
+	var given struct {
+		Query, Number, Question, Reason string
+		Title, Description, Type        string
+		Done, Decided                   string
+		NotChecked                      string `json:"not_checked"`
+	}
 	if len(arguments) > 0 {
 		if err := json.Unmarshal(arguments, &given); err != nil {
 			return "", fmt.Errorf("the arguments must be texts%w", errMistake)
@@ -209,6 +244,25 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 			return fmt.Sprintf("A person has decided about this already, in request %d. The answer is %s: %s", d.Request, d.Answer, d.Reason), nil
 		}
 		return fmt.Sprintf("A person has to answer request %d. tada ends your work now. Do nothing else.", d.Request), nil
+	case "propose":
+		p, err := s.Backlog.ProposeAsAgent(r.Context(), backlog.Run(run), repository, backlog.Change{Title: &given.Title, Body: &given.Description, Type: &given.Type})
+		if err != nil {
+			return "", err
+		}
+		if p.Known {
+			return fmt.Sprintf("This was proposed already, as %s. Nothing was changed.", p.Number), nil
+		}
+		return fmt.Sprintf("%s is a draft now, and a person decides about it. You can propose %d more.", p.Number, p.Left), nil
+	case "note":
+		// The step too comes only from agentgateway.
+		step, err := uuid.Parse(r.Header.Get(headerStep))
+		if err != nil {
+			return "", fmt.Errorf("the header of the step: %w", err)
+		}
+		if err := s.Backlog.NoteAsAgent(r.Context(), backlog.Run(run), repository, backlog.ClosingNote{Step: step, Done: given.Done, Decided: given.Decided, NotChecked: given.NotChecked}); err != nil {
+			return "", err
+		}
+		return "The note is kept. If you change something after it, write it again.", nil
 	}
 	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
 }

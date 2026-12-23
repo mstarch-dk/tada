@@ -6,7 +6,7 @@ import { Diff } from "./diff";
 import { Evidence } from "./evidence";
 import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
-import { Block, Source, Text } from "./text";
+import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
 
 export function RunPage({ api, id, roles }: { api: Api; id: string; roles: string[] }) {
@@ -95,6 +95,13 @@ function Change({ change }: { change: GetChangeResponse }) {
     <>
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
         {change.explanation ? <Block>{change.explanation}</Block> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
+      </Section>
+      <Section title="Closing note of the agent" note="Nobody has checked it. After an approval, agents that work on this repository later can read exactly this text.">
+        {change.closingNote ? (
+          <Note note={change.closingNote} />
+        ) : (
+          <p className="warning">There is no closing note. The agent did not write down what it decided and what it did not check, and later agents get nothing from this change.</p>
+        )}
       </Section>
       <Section title="Difference">
         {change.files.length > 0 && (

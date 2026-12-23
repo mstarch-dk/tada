@@ -76,7 +76,7 @@ Other projects can have these differences too. `testdata/project` has each of th
 
 Once people work with a backlog in tada, it has more than Backlog.md knows. The export writes this into `not-in-backlog-md.md`, next to `backlog/`, and the command says how many lines it has:
 
-- **No field:** requests and their answers, related items, where an item was discovered, the reason why it was declined, who has taken it, its release, and the source of its text.
+- **No field:** requests and their answers, the closing notes of agents, related items, where an item was discovered, the reason why it was declined, who has taken it, its release, and the source of its text.
 - **Another form:** criteria are counted anew, without gaps. Items whose number has another prefix than most are in the files, but Backlog.md does not show them.
 - **Text that Backlog.md would misread** gets a backslash, which Markdown does not show: its section markers, and in a comment a heading or a line `---`. A criterion with several lines becomes one line.
 

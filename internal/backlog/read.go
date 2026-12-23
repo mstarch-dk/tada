@@ -202,7 +202,9 @@ type Details struct {
 	Requests                                           []Request // that it waits for, or waited for
 	Questions                                          []Question
 	Comments                                           []Comment
+	ClosingNotes                                       []ApprovedNote // of agents, the oldest first
 	Work                                               Work
+	Similar                                            []Similar // likely duplicates of a draft
 }
 
 // Repository is one that tada knows.
@@ -248,6 +250,9 @@ func (b Backlog) Get(ctx context.Context, a Actor, id uuid.UUID) (d Details, err
 		q := db.New(tx)
 		if d, err = details(ctx, q, pgUUID(id)); err == nil {
 			d.Work, err = workOf(ctx, q, pgUUID(id))
+		}
+		if err == nil && d.State == Draft {
+			d.Similar, err = similar(ctx, q, pgUUID(id))
 		}
 		return err
 	})
@@ -303,7 +308,8 @@ func details(ctx context.Context, q *db.Queries, id pgtype.UUID) (Details, error
 	for _, r := range comments {
 		d.Comments = append(d.Comments, Comment{Number: r.Number, Text: r.Text, Author: who(r.Kind, r.Login, r.Name, r.RunID), At: r.CreatedAt.Time})
 	}
-	return d, nil
+	d.ClosingNotes, err = approvedNotes(ctx, q, id)
+	return d, err
 }
 
 // Entry is one change of one field.

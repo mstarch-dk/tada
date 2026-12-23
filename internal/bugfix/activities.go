@@ -27,6 +27,7 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/agentrunner"
+	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/executor"
@@ -723,7 +724,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 // Deliver puts the change in staging, if staging then has the tree that passed.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
-		explanation, err := a.explanation(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
+		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
 		if err != nil {
 			return err
 		}
@@ -740,6 +741,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 				return Delivery{}, err
 			}
 			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
+			evidence.Note = note
 			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
 		})
 		if err != nil {
@@ -762,26 +764,29 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 	return delivery, err
 }
 
-// explanation is the last message of the agent of a step, or nothing. The prompt asks for
-// what the change does, with an example of before and after.
-func (a *Activities) explanation(ctx context.Context, run uuid.UUID, agent string) (string, error) {
+// words are those of the agent that made the change: its last message and its
+// closing note, or nothing. The prompt asks for what the change does, with an
+// example of before and after. Notes of earlier tries do not count, because they
+// are about another change.
+func (a *Activities) words(ctx context.Context, run uuid.UUID, agent string) (explanation string, note *backlog.ClosingNote, err error) {
 	q := db.New(a.Pool)
 	steps, err := q.ListSteps(ctx, pgUUID(run))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	for _, step := range slices.Backward(steps) {
 		if step.Name != agent || step.Status != "succeeded" {
 			continue
 		}
 		text, err := q.GetLastAnswer(ctx, step.ID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", nil, err
 		}
+		note, err := backlog.NoteOf(ctx, q, step.ID.Bytes)
 		// For another person than the one who gave the task, so no secrets.
-		return modelgateway.Redact(text, nil), err
+		return modelgateway.Redact(text, nil), note, err
 	}
-	return "", nil
+	return "", nil, nil
 }
 
 // End ends a run in every way that it can end, also one that somebody has
