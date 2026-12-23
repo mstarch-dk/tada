@@ -106,7 +106,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] So is a small feature, a refactoring or a missing test
 - [x] An item gets a short number that I can use in conversation, such as `MR-12`
 - [x] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
-- [ ] I can do it on a page, on the command line, or by asking my assistant
+- [x] I can do it on a page, on the command line, or by asking my assistant
 - [x] Work that only a person can do has its place there too, and tada never begins it
 - [x] Files of a refused type, such as a database migration, stop the change
 - [ ] tada recognises refused work before an agent spends money on it
