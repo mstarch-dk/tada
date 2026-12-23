@@ -9,31 +9,31 @@ groups:
       - alert: ServerDown
         expr: up{job="servers"} == 0
         for: 3m
-        annotations: {summary: "{{ $labels.server }} server does not answer"}
+        annotations: {summary: "{{ $labels.server }} server does not answer. docs/admin/alerts.md#serverdown"}
       - alert: ServiceDown
         expr: tada_service_up == 0
         for: 2m
-        annotations: {summary: "{{ $labels.service }} on the {{ $labels.server }} server does not run"}
+        annotations: {summary: "{{ $labels.service }} on the {{ $labels.server }} server does not run. docs/admin/alerts.md#servicedown"}
       - alert: UnitFailed
         expr: node_systemd_unit_state{state="failed"} == 1
         for: 1m
-        annotations: {summary: "{{ $labels.name }} on the {{ $labels.server }} server has failed"}
+        annotations: {summary: "{{ $labels.name }} on the {{ $labels.server }} server has failed. docs/admin/alerts.md#unitfailed"}
       - alert: MetricsOld
         expr: time() - node_textfile_mtime_seconds{file=~".*/tada.prom"} > 600 or absent(tada_service_up{server="platform"}) or absent(tada_service_up{server="sandbox"})
         for: 5m
-        annotations: {summary: "{{ $labels.server }} server: nobody knows which services run"}
+        annotations: {summary: "{{ $labels.server }} server: nobody knows which services run. docs/admin/alerts.md#metricsold"}
       - alert: DiskFillsUp
         expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|ramfs"} / node_filesystem_size_bytes < 0.2
         for: 5m
-        annotations: {summary: "{{ $labels.mountpoint }} on the {{ $labels.server }} server has {{ $value | humanizePercentage }} left"}
+        annotations: {summary: "{{ $labels.mountpoint }} on the {{ $labels.server }} server has {{ $value | humanizePercentage }} left. docs/admin/alerts.md#diskfillsup"}
       - alert: MemoryLow
         expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
         for: 5m
-        annotations: {summary: "The {{ $labels.server }} server has {{ $value | humanizePercentage }} of its memory left"}
+        annotations: {summary: "The {{ $labels.server }} server has {{ $value | humanizePercentage }} of its memory left. docs/admin/alerts.md#memorylow"}
       - alert: BackupOld
         expr: time() - tada_backup_success_seconds > 26 * 3600 or absent(tada_backup_success_seconds)
         for: 15m
-        annotations: {summary: "There is no new backup"}
+        annotations: {summary: "There is no new backup. docs/admin/alerts.md#backupold"}
       - alert: AuditLogNotCopied
         # Entries are copied every 10 seconds. A backup stops that for a while.
         expr: tada_audit_waiting_seconds > 600
@@ -46,12 +46,12 @@ groups:
       - alert: SandboxServerOpen
         expr: tada_internet_open{server="sandbox"} == 1
         for: 2h
-        annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over?"}
+        annotations: {summary: "The sandbox server still reaches the internet. Is the maintenance over? docs/admin/alerts.md#sandboxserveropen"}
       - alert: ClockWrong
         # The sandbox server cannot ask for the time, except during maintenance.
         expr: abs(node_time_seconds - timestamp(node_time_seconds)) > 30
         for: 10m
-        annotations: {summary: "The clock of the {{ $labels.server }} server is wrong by {{ $value }} seconds"}
+        annotations: {summary: "The clock of the {{ $labels.server }} server is wrong by {{ $value }} seconds. docs/admin/alerts.md#clockwrong"}
       - alert: CertificateEnds
         expr: tada_certificate_end_seconds - time() < 21 * 86400
         annotations: {summary: "The certificates for Temporal end soon: docs/runbooks/change-temporal-certificates.md"}

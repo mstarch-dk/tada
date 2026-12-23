@@ -1,5 +1,7 @@
 # Change the key for run tokens
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how a person changes the key with which `orchestrator-worker` signs run tokens ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#runs)), while runs are active. Nothing has to be restarted and no run notices it.
 
 `make credentials-test` runs the commands below, exactly as they are written here, while a run uses model-gateway.

@@ -1,5 +1,7 @@
 # Stop a run, a repository or everything
 
+[Contents for administrators](../admin/README.md)
+
 For tada (Think, Architect, Develop, Assure): how to stop what runs, let it go on again, and see why something waits. The limits behind it are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and [all limits](../limits/README.md) says which one counts when a run waits or ends.
 
 ## With the client
