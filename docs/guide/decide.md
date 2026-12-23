@@ -1,0 +1,73 @@
+# Decide about a change
+
+For approvers: how to look at a change of tada (Think, Architect, Develop, Assure), approve or reject it, and what happens then. You need the role `approver` and a login of the last hour.
+
+**Passed gates do not mean that a change is right.** In a trial, 3 of 12 patches of an agent gave wrong results although all tests passed. You decide whether this is what was wanted.
+
+## Find it
+
+On the pages: *Runs*, and there those that wait for a decision. An item whose change waits is also under *Waits for a person* on its backlog. On the command line:
+
+```bash
+tada review <run id>
+```
+
+## Look at it
+
+The page of the run has everything in this order. `tada review` shows the same facts.
+
+| Part | Ask yourself |
+| --- | --- |
+| **Cannot be approved** | If this is there, stop. It says why |
+| **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
+| **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
+| **Difference** | Is there anything that the item does not need? Look first at changed tests and at new packages |
+| **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? |
+| **Not checked** | What tada says that it cannot know. This is your part |
+| **The pull request** | This is what others will see on GitHub |
+
+Enough for most changes: one example from the item, followed by hand through the difference.
+
+## Approve or reject
+
+On the page: *Approve this tree* or *Reject this tree*. On the command line, name the tree that you looked at, as `tada review` shows it:
+
+```bash
+tada approve <run id> <tree>
+```
+
+```bash
+tada reject <run id> <tree> "The discount is still ignored for returns"
+```
+
+- **An approval counts for exactly this tree.** If anything changes later, it counts no more.
+- **It merges nothing.** It lets tada open a pull request on GitHub.
+- **Give a reason when you reject,** from which a person can go on. The change leaves staging, and the item goes to a person. No agent tries again by itself.
+- **You can take an approval back** until the merge, also with *reject*. tada then closes its pull request.
+- **If you steered the run,** somebody else has to approve, if there is somebody with that role. If you started it or are alone, you may, and the approval is marked as an exception.
+
+*This guide was followed on a local stack up to here, on the pages and on the command line, and a change was rejected. An approval was not tried: tada refuses it for a run without a real model. That part comes from the code and its tests.*
+
+## When you cannot approve
+
+| Reason | What to do |
+| --- | --- |
+| Your login is older than 1 hour | Log in again |
+| The difference is larger than 1 MB, or has a file that is not text | Nobody can see such a change, so nobody can approve it. Reject it, and split the item or do it by hand |
+| The tree is another one by now | Load the page again and look at the new one |
+| The answers came from a script and not from a model | It was a test. Such a run can never be approved |
+
+## After the approval
+
+1. **tada opens the pull request,** within a minute or two. One change of a repository is on its way at a time, and a pause holds it back.
+2. **The CI of the product runs** on GitHub. tada does not react to a failed check or to a review comment.
+3. **A person merges it on GitHub.** tada never can.
+4. **tada notices the merge,** and makes the item done.
+
+If the product changes before the merge, the change can get another tree. Then tada closes its pull request and gives the item to a person, who can start a new run.
+
+*The service that opens pull requests is not on the pilot yet, so no change of tada has reached a real product so far. This part is tested with a stand-in for GitHub and with a test repository.*
+
+## Was it a good change?
+
+tada looks for reverts after the merge. Write `Caused-by: #<number of the pull request>` in the pull request that repairs a bad change, so that it counts. `tada outcomes` shows the share of changes that were reverted within 30 days.

@@ -1,0 +1,139 @@
+# The backlog
+
+How to describe work for tada (Think, Architect, Develop, Assure), bring it into an order, and release it. The backlog is the one list for a product. People, their assistants and tada work from it. Why it is built this way: [ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md).
+
+## A good item
+
+An agent gets the title, the description and the acceptance criteria of its item, the title and description of the epic, and the results of what the item depended on. **It does not see comments, questions or the plan.** So everything that matters belongs in the description or the criteria.
+
+| Part | Write |
+| --- | --- |
+| **Title** | The problem or the result, in one line |
+| **Description** | Why it matters, what happens now, and what is not obvious. Not how to do it |
+| **Acceptance criteria** | How somebody sees that it is done. Each one can be checked: "The export has one line for each invoice", not "The export works well" |
+| **Size** | One result that can be reviewed alone, at most about 400 changed lines without tests |
+
+**tada does bugs only today.** It treats every item as a bug, and wants a test that fails before the change and passes after it. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
+
+## Create and change items
+
+On the pages: *Backlog*, your repository, *New item*. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
+
+On the command line:
+
+```bash
+tada item create "Rounding differs in the export" --type bug --ac "Both show the same total" --blocked-by GS-1
+```
+
+```bash
+tada item edit GS-2 --add-label export --priority medium
+```
+
+```bash
+tada item view GS-2
+```
+
+`tada item create -h` shows all flags. A text of several lines comes from the standard input with `-`, such as `--description -`.
+
+## States
+
+| State | Means | What you do |
+| --- | --- | --- |
+| `draft` | Nobody has agreed to it yet | Make it ready, change it, or decline it |
+| `needs_info` | Information is missing | Add it |
+| `ready` | It can be planned with and released | Release it, or take it yourself |
+| `in_progress` | tada or a person works on it | Wait, or [follow the run](runs.md) |
+| `needs_person` | A run failed or was stopped, or a change was rejected | [Look why](runs.md#when-a-run-has-ended), then start again, change or decline it |
+| `done` | It is merged, or a person completed it | |
+| `declined` | It is not wanted. The reason stays readable | |
+
+"Blocked" is not a state. It follows from the items and requests that an item waits for.
+
+## Order and goals
+
+- **An epic** is an item that holds others. Create the items with `--parent`, or on the page of the epic with *New item inside this one*.
+- **`--blocked-by`** names what must be done first. tada keeps to it.
+- **Priority** decides among those that can begin, and the rank among those with the same priority.
+- **A milestone** groups items for a date or a release.
+
+The map on the page of the backlog shows all of this, and above it:
+
+- **Waits for a person:** every item and request where somebody has to act, with the reason. Look here first.
+- **What frees the most:** the items that hold back the most others.
+
+On the command line, `tada item list --ready`, `tada item list --blocked` and `tada item flow` show the same.
+
+## Work on an item yourself
+
+Take it, so that neither tada nor somebody else begins it:
+
+```bash
+tada item take GS-3
+```
+
+Write `Completes: GS-3` in a line of your pull request on GitHub. After the merge, tada makes the item done and frees what waited for it. `Item: GS-3` only links the two. *This needs the service `integrations`, which is not on the pilot yet.*
+
+## Let an agent plan
+
+For something larger, hand over a specification, and an agent proposes an epic with drafts. The specification is an item, or a file whose first line is the title:
+
+```bash
+tada plan --model <model> --repo acme/go-stockroom GS-10
+```
+
+```bash
+tada plan --model <model> acme/go-stockroom specification.md
+```
+
+1. **Read the epic first.** It begins with the faults that tada found in the plan, and the parts of the specification that no item covers. A plan with faults is stored too. tada does not judge whether an item does all that its part asks for.
+2. **Ask for changes** as often as you want. A longer request goes in a file, or in `-` for the standard input:
+
+   ```bash
+   tada rework --model <model> --request "Do the colours too, and first." GS-12
+   ```
+
+   If the specification itself changed, give the new text with `--specification <file>`. The number is that of the epic or of the specification.
+3. **Look at the page of the plan,** with a link on the epic. It shows the faults, what each round changed, and which of the changed items a person had edited.
+4. **Approve the plan there.** The epic and its drafts become ready, and no agent can change them any more. You can also make single drafts ready with `tada item promote`.
+
+**Nothing of this starts work.** To plan again from nothing, decline the epic and its drafts, change the specification and start again. When a round ends in the middle, what it had changed stays, and the page says so.
+
+*Plans were only made with a scripted model so far. Nobody knows yet how good those of a real one are.*
+
+## Release items to tada
+
+**With a release you say: tada may do this, with this text.** Only a person can release, and only on the pages: on the backlog choose *Release items*, or *Release to tada* on an item.
+
+1. **Choose** one item, several, or an epic, which stands for the open items inside it.
+2. **Answer the questions** at the top. An item begins only when each request that it waits for has a yes. A need that shows only during the work ends the run, and tada asks then.
+3. **Read what the agents get,** and leave out what is not clear. Nobody else judges that.
+4. **Release.**
+
+| Then | |
+| --- | --- |
+| **When it begins** | By itself, the highest priority first, if an administrator has switched that on for the repository. The page says what holds everything up |
+| **If a text changes** | When an assistant or an agent changes the title, text or criteria, or the text of the epic, the release ends. Read it and release again |
+| **If you change your mind** | End the release on the page of the item. A run that works already has to be [stopped](runs.md#stop) |
+| **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set |
+| **New packages** | Runs may pull packages only if the person who released is an administrator |
+
+## Answer requests
+
+A request is a question that a person answers with yes or no. It comes from tada, an agent, or `tada request raise`. It waits on the page of the backlog under *Waits for a person*, with what it holds back.
+
+- **A yes** lets the items begin, and the agent is told. It opens nothing by itself.
+- **A no** keeps them blocked: change or decline them.
+- Some requests can be answered only by an administrator. The page says so.
+
+`tada request list` shows them. The answer is given on the pages only.
+
+## Follow-ups from agents
+
+An agent that notices other work proposes it as a draft, at most five in one run, with a link to its own item. The page of a draft shows items with similar words. It misses duplicates that use other words. Make it ready, change it, or decline it.
+
+## Decline, delete, export
+
+- **Decline** what is not wanted, with the reason: `tada item archive GS-4 "The export goes away"`. `tada item restore` brings it back.
+- **Delete** only what should never have been there, because its history goes too. It needs the role `admin`.
+- **Export** the backlog as files, as a copy for when the server is down: `tada backlog export <new directory>`.
+- **Bring in** a project from Backlog.md: [how, and what gets lost](../../internal/backlogimport/README.md).

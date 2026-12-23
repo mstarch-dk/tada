@@ -14,7 +14,7 @@ A word that you do not know is in the [glossary](glossary.md).
 
 **Something does not work?**
 
-- A run waits, failed or stopped: [from a symptom to the limit](limits/README.md#from-a-symptom-to-the-limit), and [stop and resume](runbooks/stop-runs.md)
+- A run waits, failed or stopped: [from a symptom to the limit](limits/README.md#from-a-symptom-to-the-limit), and [when something waits](guide/runs.md#when-something-waits)
 - A server, an alert or a key: [when something is wrong](admin/README.md#when-something-is-wrong)
 - The local stack: [troubleshooting](dev-setup.md#troubleshooting)
 
