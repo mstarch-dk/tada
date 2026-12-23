@@ -39,7 +39,7 @@ func (q *Queries) ApproveNote(ctx context.Context, arg ApproveNoteParams) error 
 }
 
 const findOpenPlan = `-- name: FindOpenPlan :one
-SELECT e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
+SELECT e.id, e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
 WHERE l.kind = 'discovered_from' AND l.other_id = $1 AND $2::text = ANY (e.labels)
   AND (e.state NOT IN ('done', 'declined') OR EXISTS (SELECT FROM work_items c WHERE c.parent_id = e.id AND c.state = 'draft'))
   AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = e.id AND h.field = 'created' AND a.kind = 'run')
@@ -51,13 +51,18 @@ type FindOpenPlanParams struct {
 	Label         string
 }
 
+type FindOpenPlanRow struct {
+	ID     pgtype.UUID
+	Number string
+}
+
 // The epic that an agent planned from a specification, as long as it or a draft
 // in it is open. It is found without its run, which is deleted some day.
-func (q *Queries) FindOpenPlan(ctx context.Context, arg FindOpenPlanParams) (string, error) {
+func (q *Queries) FindOpenPlan(ctx context.Context, arg FindOpenPlanParams) (FindOpenPlanRow, error) {
 	row := q.db.QueryRow(ctx, findOpenPlan, arg.Specification, arg.Label)
-	var number string
-	err := row.Scan(&number)
-	return number, err
+	var i FindOpenPlanRow
+	err := row.Scan(&i.ID, &i.Number)
+	return i, err
 }
 
 const findProposal = `-- name: FindProposal :one

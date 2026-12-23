@@ -1,0 +1,7 @@
+[
+  [{"type": "text", "text": "I read the plan as it is now."}, {"type": "tool_use", "name": "backlog_plan_show", "input": {}}],
+  [{"type": "tool_use", "name": "backlog_plan_add", "input": {
+    "title": "E2E plan: colours", "description": "The report has the colours of the person.", "work": "small_feature", "lines": 60, "criteria": ["The report has colours"], "waits_for": [], "covers": [4], "after": "first"}}],
+  [{"type": "tool_use", "name": "backlog_plan_about", "input": {"version": 0, "summary": "First the colours, then the column and the page size.", "not_covered": []}}],
+  "I added an item for the colours. Look at it first."
+]

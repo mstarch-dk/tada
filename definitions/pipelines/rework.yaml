@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../schemas/pipeline.schema.json
+#
+# A person starts it with tada rework, as often as they want, until they approve
+# the plan. Like the planner, it changes no code and releases nothing.
+language: 1
+kind: pipeline
+name: rework
+description: One agent changes the drafts of a plan after the request of a person. Code checks the plan after each step, and a person approves it.
+task_types: [plan]
+budget: {cost_eur: 2, minutes: 60}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+steps:
+  - id: rework
+    kind: agent
+    agent: reworker

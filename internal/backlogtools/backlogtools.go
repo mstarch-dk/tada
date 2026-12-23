@@ -1,6 +1,7 @@
 // Package backlogtools is the MCP server with which the agents of a run search
 // and read the backlog of their repository, ask a person, propose other work,
-// leave a closing note and store the plan of a specification (ADR-0038). Only agentgateway and mcp-gateway talk to it.
+// leave a closing note, and store and change the plan of a specification
+// (ADR-0038). Only agentgateway and mcp-gateway talk to it.
 // What an agent may see and write is decided in internal/backlog.
 package backlogtools
 
@@ -32,8 +33,9 @@ const (
 	headerRepository = "X-Tada-Repository"
 )
 
-// maxRequest is more than mcp-gateway lets through: 64 KiB of arguments.
-const maxRequest = 128 << 10
+// maxRequest is more than mcp-gateway can be set to let through: 8 MiB for a
+// message. How long the arguments may be is decided there.
+const maxRequest = 9 << 20
 
 // Backlog is what the tools need of it.
 type Backlog interface {
@@ -43,6 +45,11 @@ type Backlog interface {
 	ProposeAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, c backlog.Change) (backlog.Proposal, error)
 	NoteAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, note backlog.ClosingNote) error
 	PlanAsAgent(ctx context.Context, a backlog.Actor, repository uuid.UUID, plan backlog.Plan) (backlog.Planned, error)
+	ShowPlan(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string) (string, error)
+	AddToPlan(ctx context.Context, a backlog.Actor, repository uuid.UUID, s backlog.Step) (backlog.Changed, error)
+	ChangeInPlan(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string, version int32, s backlog.Step) (backlog.Changed, error)
+	RemoveFromPlan(ctx context.Context, a backlog.Actor, repository uuid.UUID, number string, version int32, reason string) (backlog.Changed, error)
+	ChangePlan(ctx context.Context, a backlog.Actor, repository uuid.UUID, version int32, s backlog.About) (backlog.Changed, error)
 }
 
 // Server answers MCP over HTTP, without sessions.
@@ -89,21 +96,56 @@ var tools = []any{
 			{"title", "The epic in one line: what people can do when all of it is done."},
 			{"summary", "The epic for a person who decides about it: the goal, how you cut the work and why, what you assumed, and what is still open. At most 4000 characters."},
 		}, map[string]any{
-			"items": objects("All items that the solution needs. More than 20 are hard to review together, but do not leave out work to stay below that. At most 100 can be stored.", map[string]any{
-				"title":       text("What is different afterwards, in one line."),
-				"description": text("Why it is needed and what it has to do, for somebody who sees only this item. Name the parts of the code that it is about."),
-				"work": map[string]any{"type": "string", "enum": backlog.Works(), "description": "The type of the work. tada does the first five, a person does the others. " +
-					"If an item needs work of two types, cut it into two."},
-				"lines":     map[string]any{"type": "integer", "description": "How many lines will change, without tests: at most 400. 0 only for work of a person that changes no file."},
-				"criteria":  numbered("string", "How somebody sees that it is done: 1 to 10, one thing each, and for the work of tada something that a test can show."),
-				"waits_for": numbered("integer", "The items that must be done first, by their place in this list. The first item is 1. Empty if there is none."),
-				"covers":    numbered("integer", "The numbers of the parts of the specification that this item does."),
-			}),
-			"not_covered": objects("Every part of the specification that no item covers, also if it needs no work. Empty if there is none.", map[string]any{
-				"part":   map[string]any{"type": "integer", "description": "The number of the part."},
-				"reason": text("Why no item covers it."),
-			}),
+			"items": objects("All items that the solution needs. More than 20 are hard to review together, but do not leave out work to stay below that. At most 100 can be stored.",
+				with(ofItem, map[string]any{"waits_for": numbered("integer", "The items that must be done first, by their place in this list. The first item is 1. Empty if there is none.")})),
+			"not_covered": notCovered,
 		}, "items", "not_covered"),
+	describe("plan_show", "Show the plan",
+		"Show the plan that you work on, as it is now: its faults, its items in their order with their versions, and what it does not cover. Or show one item of it with its texts.",
+		"number", "The number of an item of the plan, such as MR-12. Leave it empty for the whole plan."),
+	writes("plan_add", "Add an item to the plan",
+		"Add one item to the plan that you work on. It becomes a draft, and nothing starts. You get its number and the faults that the plan has now. A plan can have 100 items, with those that were removed. A long plan does not fit into one call of the tool plan: store its first items with that one, and add the others with this one.",
+		nil, with(ofItem, map[string]any{"waits_for": waitsFor, "after": after}), "title", "description", "work", "lines", "criteria", "waits_for", "covers"),
+	writes("plan_change", "Change an item of the plan",
+		"Change one item of the plan that you work on, or move it to another place in the order. Send only what is different: what you leave out stays, and a list replaces the whole list. Only drafts of this plan can be changed.",
+		[][2]string{numberOf}, with(ofItem, map[string]any{"waits_for": waitsFor, "after": after, "version": version}), "version"),
+	writes("plan_remove", "Remove an item from the plan",
+		"Take one item out of the plan that you work on. It is declined with your reason and stays in the history. Items that waited for it wait for what it waited for, and the answer names them.",
+		[][2]string{numberOf, {"reason", "Why the plan does not need it, for the person who reads the plan. At most 2000 characters."}}, map[string]any{"version": version}, "version"),
+	writes("plan_about", "Change the plan as a whole",
+		"Change the title or the summary of the plan that you work on, or the list of what it does not cover. What you leave out stays.",
+		nil, map[string]any{
+			"version": version, "title": text("The epic in one line: what people can do when all of it is done."),
+			"summary":     text("The whole new summary for a person who decides about the plan: the goal, how the work is cut and why, what was assumed, and what is still open. At most 4000 characters."),
+			"not_covered": notCovered,
+		}, "version"),
+}
+
+// What the tools for plans have in common.
+var (
+	ofItem = map[string]any{
+		"title":       text("What is different afterwards, in one line."),
+		"description": text("Why it is needed and what it has to do, for somebody who sees only this item. Name the parts of the code that it is about."),
+		"work": map[string]any{"type": "string", "enum": backlog.Works(), "description": "The type of the work. tada does the first five, a person does the others. " +
+			"If an item needs work of two types, cut it into two."},
+		"lines":    map[string]any{"type": "integer", "description": "How many lines will change, without tests: at most 400. 0 only for work of a person that changes no file."},
+		"criteria": numbered("string", "How somebody sees that it is done: 1 to 10, one thing each, and for the work of tada something that a test can show."),
+		"covers":   numbered("integer", "The numbers of the parts of the specification that this item does."),
+	}
+	notCovered = objects("Every part of the specification that no item covers, also if it needs no work. Empty if there is none.", map[string]any{
+		"part":   map[string]any{"type": "integer", "description": "The number of the part."},
+		"reason": text("Why no item covers it."),
+	})
+	waitsFor = numbered("string", "The numbers of the items of this plan that must be done first, such as MR-12. Empty if there is none. Waits must not go in a circle.")
+	after    = text("Its place in the order: the number of the item that comes right before it, or first. Without it, a new item is the last one and another one stays where it is.")
+	numberOf = [2]string{"number", "The number of the item, such as MR-12."}
+	version  = map[string]any{"type": "integer", "description": "The version that you have read, from plan_show or the text of your task. It changes only when a person changes something. If it is an old one, nothing is changed and you get the newest."}
+)
+
+func with(one, more map[string]any) map[string]any {
+	all := maps.Clone(one)
+	maps.Copy(all, more)
+	return all
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }
@@ -140,7 +182,7 @@ func describe(name, title, description, argument, about string) map[string]any {
 		"type": "object", "additionalProperties": false,
 		"properties": map[string]any{argument: map[string]any{"type": "string", "description": about}},
 	}
-	if argument != "query" {
+	if argument != "query" && name != "plan_show" {
 		schema["required"] = []string{argument}
 	}
 	return map[string]any{
@@ -313,9 +355,77 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 			return stored + " End your work.", nil
 		}
 		return stored + " tada found these faults, and the person sees them:\n- " + strings.Join(p.Faults, "\n- ") +
-			"\nCorrect what you can and send the whole plan again: it replaces this version. What only a person can decide can stay as it is.", nil
+			"\nCorrect what you can. If you send the whole plan again, it replaces this version. What only a person can decide can stay as it is.", nil
+	}
+	if strings.HasPrefix(tool, "plan_") {
+		return s.step(r.Context(), backlog.Run(run), repository, tool, arguments)
 	}
 	return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
+}
+
+// step is a call that reads or changes the plan of the run in a small step.
+func (s Server) step(ctx context.Context, run backlog.Actor, repository uuid.UUID, tool string, arguments json.RawMessage) (string, error) {
+	var given struct {
+		Number, Reason string
+		Version        *int32
+		Title, Summary *string
+		Description    *string
+		Work, After    *string
+		Lines          *int
+		Criteria       *[]string
+		WaitsFor       *[]string `json:"waits_for"`
+		Covers         *[]int
+		NotCovered     *[]backlog.NotCovered `json:"not_covered"`
+	}
+	if len(arguments) > 0 {
+		if err := json.Unmarshal(arguments, &given); err != nil {
+			return "", fmt.Errorf("the arguments do not have the form that the description of the tool gives%w", errMistake)
+		}
+	}
+	if given.Version == nil && tool != "plan_show" && tool != "plan_add" {
+		return "", fmt.Errorf("which version have you read? plan_show says it%w", errMistake)
+	}
+	one := backlog.Step{
+		Title: given.Title, Description: given.Description, Work: given.Work, Lines: given.Lines,
+		Criteria: given.Criteria, WaitsFor: given.WaitsFor, Covers: given.Covers, After: given.After,
+	}
+	var c backlog.Changed
+	var err error
+	did := ""
+	switch tool {
+	case "plan_show":
+		return s.Backlog.ShowPlan(ctx, run, repository, given.Number)
+	case "plan_add":
+		c, err = s.Backlog.AddToPlan(ctx, run, repository, one)
+		did = "is in the plan now, with the version 0"
+	case "plan_change":
+		c, err = s.Backlog.ChangeInPlan(ctx, run, repository, given.Number, *given.Version, one)
+		did = "is changed"
+	case "plan_remove":
+		c, err = s.Backlog.RemoveFromPlan(ctx, run, repository, given.Number, *given.Version, given.Reason)
+		did = "is not in the plan any more"
+	case "plan_about":
+		c, err = s.Backlog.ChangePlan(ctx, run, repository, *given.Version, backlog.About{Title: given.Title, Summary: given.Summary, NotCovered: given.NotCovered})
+		did = "is changed"
+	default:
+		return "", fmt.Errorf("there is no tool %.100q%w", tool, errMistake)
+	}
+	if err != nil {
+		return "", err
+	}
+	said := append([]string{c.Number + " " + did + "."}, c.Said...)
+	if len(c.Faults) == 0 {
+		return strings.Join(append(said, "tada finds no faults in the plan."), "\n"), nil
+	}
+	const most = 50
+	said = append(said, fmt.Sprintf("tada finds %d faults in the plan now:", len(c.Faults)))
+	for _, fault := range c.Faults[:min(most, len(c.Faults))] {
+		said = append(said, "- "+fault)
+	}
+	if more := len(c.Faults) - most; more > 0 {
+		said = append(said, fmt.Sprintf("- and %d more", more))
+	}
+	return strings.Join(said, "\n"), nil
 }
 
 func list(found []backlog.Found, total int) string {

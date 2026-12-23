@@ -481,14 +481,16 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		tools := agent.Tools
 		if runner.ToolGateway == "" { // the worker says so when it starts
 			tools = nil
-			if settings.Pipeline == backlog.Planner {
-				return person("this installation has no gateway for the tools of agents, and without one a planner cannot store its plan")
+			if plans(settings.Pipeline) {
+				return person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
 			}
 		}
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		var keep func(context.Context, []byte) (string, error)
 		outputTool := ""
-		if settings.Pipeline == backlog.Planner {
+		if settings.Pipeline == backlog.Rework {
+			outputTool = stepTools[0]
+		} else if settings.Pipeline == backlog.Planner {
 			outputTool = planTool
 		} else if in.Plan.Typed {
 			keep = func(ctx context.Context, patch []byte) (string, error) {

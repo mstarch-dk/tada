@@ -89,6 +89,9 @@ spec:
             {{- with .Values.mcpGateway.lookInterval }}
             - {name: LOOK_INTERVAL, value: {{ . | quote }}}
             {{- end }}
+            {{- with .Values.mcpGateway.maxArgumentBytes }}
+            - {name: MAX_ARGUMENT_BYTES, value: {{ . | quote }}}
+            {{- end }}
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:

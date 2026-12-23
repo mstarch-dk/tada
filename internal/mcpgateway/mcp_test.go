@@ -554,9 +554,9 @@ func TestHostile(t *testing.T) {
 		huge := b.call(t, token, "big", map[string]int{"bytes": 20 << 20})
 		require.Less(t, len(huge.Result), 1000)
 		require.Equal(t, "hello", b.call(t, token, "echo", map[string]string{"text": "hello"}).text(t))
-		b.call(t, token, "echo", map[string]string{"text": strings.Repeat("x", 70<<10)}).refused(t, "are allowed")
+		b.call(t, token, "echo", map[string]string{"text": strings.Repeat("x", 270<<10)}).refused(t, "are allowed")
 		require.Nil(t, last(t).Arguments)
-		require.Greater(t, last(t).ArgumentBytes, int64(70<<10))
+		require.Greater(t, last(t).ArgumentBytes, int64(270<<10))
 	})
 	t.Run("secrets are not stored", func(t *testing.T) {
 		secret := "ghp_" + strings.Repeat("a1B2", 9)
@@ -590,7 +590,9 @@ func TestHostile(t *testing.T) {
 		_, err := b.pool.Exec(t.Context(), `INSERT INTO tool_calls (step_id, server, tool, argument_bytes, status, reason, trace_id, ended_at)
 			SELECT $1, 'x', 'y', 0, 'refused', 'test', repeat('0', 32), now() FROM generate_series(1, $2::int)`, c.StepID, maxCalls)
 		require.NoError(t, err)
-		b.call(t, b.token(t, c), "echo", nil).refused(t, "limit")
+		b.call(t, b.token(t, c), "echo", map[string]string{"text": "flood"}).refused(t, "limit")
+		rows := b.rows(t, c)
+		require.Nil(t, rows[len(rows)-1].Arguments, "an agent that goes on fills nothing")
 	})
 }
 
@@ -626,4 +628,50 @@ func TestParallel(t *testing.T) {
 			require.Equal(t, int64(len(`{"content":[{"type":"text","text":""}]}`)+len(arguments.Text)), *r.ResultBytes, arguments.Text)
 		}
 	}
+}
+
+// TestSizeOfArguments: a call up to the limit gets through agentgateway to the
+// server and is recorded as a whole, one byte more is refused, and whoever runs
+// tada can set another limit.
+func TestSizeOfArguments(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	c := b.newRun(t, "count")
+	b.approve(t, c.RunID, "count")
+	token := b.token(t, c)
+	try := func(size int) (a answer, stored *string) {
+		t.Helper()
+		// Exactly so many bytes, whoever writes it again on the way.
+		a = b.call(t, token, "count", map[string]string{"text": strings.Repeat("x", size-len(`{"text":""}`))})
+		rows := b.rows(t, c)
+		return a, rows[len(rows)-1].Arguments
+	}
+	passes := func(size int) {
+		t.Helper()
+		a, stored := try(size)
+		require.Contains(t, string(a.Result), fmt.Sprintf(`"letters":%d`, size-11))
+		require.NotNil(t, stored)
+		var arguments struct{ Text string }
+		require.NoError(t, json.Unmarshal([]byte(*stored), &arguments))
+		require.Len(t, arguments.Text, size-11)
+	}
+	refused := func(size, limit int) {
+		t.Helper()
+		a, stored := try(size)
+		a.refused(t, fmt.Sprintf("the arguments have %d bytes, and %d are allowed", size, limit))
+		require.Nil(t, stored)
+	}
+	passes(256 << 10)
+	refused(256<<10+1, 256<<10)
+	b.MaxArguments = 1000
+	passes(1000)
+	refused(1001, 1000)
+	b.MaxArguments = maxAnswer
+	passes(2<<20 - 4096)
+	// agentgateway reads at most 2 MiB of a request, whatever the setting is.
+	before := len(b.rows(t, c))
+	large, err := b.post(t.Context(), token, "1", "tools/call", map[string]any{"name": b.server + "_count", "arguments": map[string]string{"text": strings.Repeat("x", 2<<20)}})
+	require.NoError(t, err)
+	require.Equal(t, http.StatusForbidden, large.Status)
+	require.Len(t, b.rows(t, c), before)
 }

@@ -134,11 +134,11 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] Each item is small enough for one reviewable change, today at most 400 lines, or says that it is too large
 - [x] Each part of the specification leads to an item, or is listed as not covered
 - [x] I also get a plan that is incomplete or too large, with its faults first
-- [ ] I can have an agent change the plan with a request, as often as I need, until I approve it
+- [x] I can have an agent change the plan with a request, as often as I need, until I approve it
 - [x] Work that tada refuses, such as migrations, infrastructure and login, is there **as work for a person**, at the right place in the order
-- [ ] When the specification changes, tada proposes what that means for the items that are left
+- [x] When the specification changes, tada proposes what that means for the items that are left
 
-**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. There is no button on the pages. Changing a plan with a request, also after the specification changed, is TASK-29.12 [Rework a plan].
+**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. With [`tada rework`](dev-setup.md#change-a-plan) they ask for a change, or give a new text of the specification, as often as needed. The page of the plan shows the faults and what each round changed, and there a person approves it. That releases nothing. There is no button on the pages that starts an agent.
 
 ### 5. Settle questions, then release
 
@@ -341,7 +341,7 @@ The 26 tasks of phase 2, by what they are for:
    - 21.14 [Intake] and 21.15 [Clarification], raised to priority high (story 5)
    - 21.17 [MCP gateway], **moved forward,** with the backlog as its first tool (story 8)
    - 29.7 and 29.8: context, closing notes and follow-ups (stories 8 and 9): done
-   - 29.9 and 29.10: the map, then the planner (stories 10 and 4): done
+   - 29.9, 29.10 and 29.12: the map, then the planner and the rework of its plans (stories 10 and 4): done
    - 29.11: tada's own backlog moves from Backlog.md, which completes the epic (story 7)
 4. **Put only the checks next to it that unattended work needs:** 21.10 [Independent reviewer] in the pipeline, and 21.8 [Test integrity]. 21.9 [Reproducer] becomes optional with the general pipeline.
 5. **Move back:** 21.11 [Coverage] and 21.12 [Dependencies]. Until then the approver has to look at new packages. The experiments of phase 5 stay where they are.

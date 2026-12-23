@@ -47,6 +47,12 @@ var Known = Catalog{
 		"backlog/note":    {PrivateData: true},
 		"backlog/propose": {PrivateData: true},
 		"backlog/plan":    {PrivateData: true},
+		// Their answers have texts of the plan, which come from an agent and people.
+		"backlog/plan_show":   {PrivateData: true, UntrustedContent: true},
+		"backlog/plan_add":    {PrivateData: true, UntrustedContent: true},
+		"backlog/plan_change": {PrivateData: true, UntrustedContent: true},
+		"backlog/plan_remove": {PrivateData: true, UntrustedContent: true},
+		"backlog/plan_about":  {PrivateData: true, UntrustedContent: true},
 	},
 }
 

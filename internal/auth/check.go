@@ -79,6 +79,9 @@ var rules = map[string]Action{
 	tadav1connect.ReleaseServiceReleaseItemsProcedure:   ReleaseItem,
 	tadav1connect.ReleaseServiceEndReleaseProcedure:     ChangeBacklog,
 
+	tadav1connect.PlanServiceGetPlanProcedure:     See,
+	tadav1connect.PlanServiceApprovePlanProcedure: ApprovePlan,
+
 	tadav1connect.BacklogFilesServiceExportBacklogProcedure: ExportBacklog,
 	tadav1connect.BacklogFilesServiceImportBacklogProcedure: ImportBacklog,
 

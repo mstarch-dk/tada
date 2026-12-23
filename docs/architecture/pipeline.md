@@ -104,23 +104,30 @@ flowchart LR
   planner["planner<br/>cuts the work"]
   check{"Check<br/>by code"}
   drafts["Epic with drafts"]
-  decide["Person decides<br/>about each draft"]
+  decide{"Person reads<br/>the plan"}
+  reworker["reworker<br/>changes the drafts"]
+  ready["Items are ready,<br/>nothing is released"]
 
   specification -->|"numbered parts"| planner
   planner -->|"whole plan"| check
   check -->|"each version,<br/>faults first"| drafts
   check -->|"faults,<br/>to correct"| planner
   drafts --> decide
+  decide -->|"request,<br/>tada rework"| reworker
+  reworker -->|"small steps"| check
+  decide -->|"approves"| ready
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
   classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
   class specification,decide person
-  class check,drafts service
-  class planner sandbox
+  class check,drafts,ready service
+  class planner,reworker sandbox
 ```
 
-A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each draft goes the way of every other item, from the start.
+A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each item goes the way of every other one, from the start.
+
+Until a person approves the plan, they can send a second agent to change it, any number of times. Each round is a run of the pipeline `rework`. It can change only the drafts of that one plan, and the approval ends that at once.
 
 ## Gates of phase 1
 

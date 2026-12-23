@@ -111,7 +111,7 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 	switch run.Status {
 	case "succeeded":
 		if run.StagingCommit == "" {
-			line("\nA person decides about each draft: tada item view <number> shows it")
+			line("\nA person decides about each draft: tada item view <number> shows it. tada rework lets an agent change the plan, and its page in the browser has the faults, the changes and the approval")
 			break
 		}
 		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))

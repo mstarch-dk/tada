@@ -23,8 +23,10 @@ const (
 	Diff             Artifact = "diff"
 	ReviewFindings   Artifact = "review-findings"
 	Questions        Artifact = "questions"
+	// Request is what a person wants to have changed in a plan.
+	Request Artifact = "request"
 	// Drafts are items of the backlog. They are there and not in the storage of
-	// artifacts, so no step can read them.
+	// artifacts. An agent of a rework reads those of its plan.
 	Drafts Artifact = "drafts"
 )
 

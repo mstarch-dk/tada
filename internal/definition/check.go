@@ -66,7 +66,7 @@ func placeholders(section Section) []Artifact {
 	return names
 }
 
-var artifacts = []Artifact{WorkItem, Answers, PRFeedback, GateResults, Plan, ReproductionTest, Diff, ReviewFindings, Questions}
+var artifacts = []Artifact{WorkItem, Answers, PRFeedback, GateResults, Plan, ReproductionTest, Diff, ReviewFindings, Questions, Request, Drafts}
 
 func (c *checker) agent(f *file, a Agent) {
 	c.agentPrompt(f, a)
@@ -136,6 +136,9 @@ func (c *checker) agentPrompt(f *file, a Agent) {
 // holds after a step holds for everything after it.
 func (c *checker) pipeline(f *file, p Pipeline) {
 	w := walk{checker: c, f: f, ids: map[string]bool{}, have: map[Artifact]bool{WorkItem: true}}
+	if slices.Contains(p.TaskTypes, "plan") { // a person asks for a change of one that exists
+		w.have[Request], w.have[Drafts] = true, true
+	}
 	w.steps(p.Steps, "steps")
 	c.families(f, w.agents)
 	if !w.unknown {

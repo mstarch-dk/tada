@@ -11,7 +11,7 @@ inputs:
   work-item: required
 outputs: [drafts]
 repository: read # tada takes no change from it
-tools: [backlog/search, backlog/read, backlog/plan]
+tools: [backlog/search, backlog/read, backlog/plan, backlog/plan_show, backlog/plan_add, backlog/plan_change, backlog/plan_remove, backlog/plan_about]
 sandbox:
   profile: repository
   egress: {packages: false, addresses: []}
