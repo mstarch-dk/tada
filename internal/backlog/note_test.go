@@ -239,7 +239,7 @@ func TestHostileAgent(t *testing.T) {
 		var all string
 		require.NoError(t, w.Pool.QueryRow(t.Context(), `SELECT (SELECT jsonb_agg(to_jsonb(w) ORDER BY w.id) FROM work_items w WHERE w.id IN ($1, $2))::text
 			|| (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.item_id, c.list, c.number) FROM item_criteria c WHERE c.item_id IN ($1, $2))::text
-			|| (SELECT count(*) FROM backlog_history h WHERE h.item_id IN ($1, $2)) || (SELECT count(*) FROM requests) || (SELECT count(*) FROM item_waits)`, host, victim).Scan(&all))
+			|| (SELECT count(*) FROM backlog_history h WHERE h.item_id IN ($1, $2)) || ' ' || (SELECT count(*) FROM requests WHERE repository_id = $3) || ' ' || (SELECT count(*) FROM item_waits WHERE item_id IN ($1, $2))`, host, victim, w.repository).Scan(&all))
 		return all
 	}
 	before := state()
