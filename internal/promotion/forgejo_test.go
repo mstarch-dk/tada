@@ -965,7 +965,7 @@ func TestOneAtATime(t *testing.T) {
 	conn.Release()
 	approval := uuid.MustParse(w.text(t, `SELECT id::text FROM approvals WHERE run_id = $1`, second.run))
 	err = pgx.BeginFunc(t.Context(), w.fixtures, func(tx pgx.Tx) error {
-		return db.New(tx).CreatePromotion(t.Context(), db.CreatePromotionParams{StagingCommit: second.Commit, ApprovalID: pgUUID(approval)})
+		return db.New(tx).CreatePromotion(t.Context(), db.CreatePromotionParams{StagingCommit: second.Commit, Branch: w.branch(t, second), ApprovalID: pgUUID(approval)})
 	})
 	require.ErrorContains(t, err, "one_promotion_at_a_time")
 

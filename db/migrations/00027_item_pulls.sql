@@ -26,7 +26,7 @@ CREATE INDEX ON item_pulls (repository_id) WHERE result = 'waits';
 COMMENT ON TABLE item_pulls IS 'The items that merged pull requests of people name or complete, and what tada did about it; no text of them';
 
 CREATE TABLE item_pull_watch (
-    repository_id uuid PRIMARY KEY REFERENCES repositories,
+    repository_id uuid PRIMARY KEY REFERENCES repositories ON DELETE CASCADE, -- only a place to go on from
     since         timestamptz NOT NULL, -- pull requests merged before this do not count
     pulls_until   timestamptz NOT NULL, -- those changed before this were read
     watched_at    timestamptz NOT NULL DEFAULT now()
