@@ -164,30 +164,3 @@ func TestPicture(t *testing.T) {
 	l.Limits[0].Brief = "Answer: 4 KiB"
 	require.NoError(t, errors.Join(l.check(repository(t))...))
 }
-
-// TestFind starts only from what a person sees.
-func TestFind(t *testing.T) {
-	l, err := load(filepath.Join(root, listFile))
-	require.NoError(t, err)
-	for text, want := range map[string][]string{
-		"the cost limit of the run":                                             {"run-cost"},
-		"the agent did not finish (over_limit): no progress for 20m0s":          {"quiet-time"},
-		"the request is too large or incomplete":                                {"model-request", "model-request-time"},
-		"<response clipped><NOTE>Due to the max output limit, only part of the": {"openhands-tool-answer"},
-		"tada: the arguments have 300000 bytes, and 262144 are allowed":         {"tool-arguments"},
-		"YOUR SESSION HAS ENDED":                                                {"session"},
-		"cannot see all of the change":                                          {"approval-diff"},
-		"does not move on":                                                      {"one-promotion", "github-rate", "staging-attempts"},
-		"forwarder connections":                                                 {"forwarder-connections"},
-	} {
-		var ids []string
-		for _, x := range l.find(text) {
-			ids = append(ids, x.ID)
-		}
-		require.Equal(t, want, ids, text)
-	}
-	require.Contains(t, l.answer("the cost limit of the run"), "counts   this one.")
-	require.Contains(t, l.answer("the arguments have 3 bytes, and 2 are allowed"), "before   ")
-	require.Contains(t, l.answer("zebra"), "No limit has this text")
-	require.Contains(t, l.answer(" "), "Say what you see")
-}

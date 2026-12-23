@@ -1,8 +1,7 @@
 // Command limits checks the list of limits in docs/limits/limits.yaml against
 // the code, and writes the page docs/limits/README.md from it.
 //
-// Usage: limits write | check | find <text>   (normally run as: make limits,
-// make limits-check, make limits-find TEXT="...")
+// Usage: limits write | check   (normally run as: make limits, make limits-check)
 package main
 
 import (
@@ -11,7 +10,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 const (
@@ -21,15 +19,15 @@ const (
 
 func main() {
 	log.SetFlags(0)
-	if len(os.Args) < 2 {
-		log.Fatal("usage: limits write | check | find <text>")
+	if len(os.Args) != 2 {
+		log.Fatal("usage: limits write | check")
 	}
-	if err := run(".", os.Args[1], strings.Join(os.Args[2:], " ")); err != nil {
+	if err := run(".", os.Args[1]); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(root, command, text string) error {
+func run(root, command string) error {
 	l, err := load(filepath.Join(root, listFile))
 	if err != nil {
 		return err
@@ -42,9 +40,6 @@ func run(root, command, text string) error {
 		return errors.Join(l.check(root)...)
 	case "check":
 		return remark(root, l)
-	case "find":
-		fmt.Print(l.answer(text))
-		return nil
 	}
 	return fmt.Errorf("unknown command %q", command)
 }
