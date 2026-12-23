@@ -386,7 +386,7 @@ func itemMessage(i Item) *tadav1.BacklogItem {
 	return &tadav1.BacklogItem{
 		Id: i.ID.String(), Number: i.Number, Version: i.Version, Title: i.Title, State: i.State, Type: i.Type, Priority: i.Priority, Rank: i.Rank,
 		DueDate: i.Due, ForPerson: i.ForPerson, Labels: i.Labels, Assignees: i.Assignees, Milestone: i.Milestone, Parent: i.Parent, Children: i.Children,
-		Blocked: i.Blocked, Ready: i.Ready, OpenBlockers: i.Blockers, OpenRequests: i.WaitsFor,
+		Blocked: i.Blocked, Ready: i.Ready, OpenBlockers: i.Blockers, FinishedBlockers: i.Finished, OpenRequests: i.WaitsFor,
 		AcceptanceCriteriaCount: i.Criteria, AcceptanceCriteriaMet: i.CriteriaMet, OpenQuestionCount: i.OpenQuestions,
 		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, Startable: i.Startable,
 		DeclineReason: i.DeclineReason, CreatedAt: at(i.CreatedAt), UpdatedAt: at(i.UpdatedAt),
@@ -416,7 +416,7 @@ func detailsMessage(d Details) *tadav1.BacklogItemDetails {
 		Comments: each(d.Comments, func(c Comment) *tadav1.ItemComment {
 			return &tadav1.ItemComment{Number: c.Number, Text: c.Text, Author: c.Author, CreatedAt: at(c.At)}
 		}),
-		References: d.References, Documentation: d.Documentation, Decisions: d.Decisions, ChangedFiles: d.ChangedFiles, SourceUrl: d.Source,
+		References: d.References, Documentation: d.Documentation, Decisions: d.Decisions, ChangedFiles: d.ChangedFiles, SourceUrl: d.Source, Work: workMessage(d.Work),
 	}
 }
 

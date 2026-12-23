@@ -25,6 +25,18 @@ message ListWorkItemsResponse {
   repeated WorkItemSummary work_items = 1;
   // There are older ones.
   bool more = 2;
+  // All that have a backlog, by name. Only on the first page.
+  repeated RepositorySummary repositories = 3;
+}
+
+message RepositorySummary {
+  // As owner/name on staging.
+  string name = 1;
+  // As owner/name on GitHub.
+  string product = 2;
+  // Neither done nor declined.
+  int32 open_items = 3;
+  int32 done_items = 4;
 }
 
 message WorkItemSummary {
@@ -39,6 +51,8 @@ message WorkItemSummary {
   // The newest run, or empty.
   string last_run_id = 8;
   string last_run_status = 9;
+  // In its repository, such as MR-12.
+  string number = 10;
 }
 
 message ListRunsRequest {

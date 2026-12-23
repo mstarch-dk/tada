@@ -143,6 +143,8 @@ SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.p
        (SELECT count(*) FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL)::integer AS open_questions,
        ARRAY(SELECT b.number FROM item_relations l JOIN work_items b ON b.id = l.other_id
              WHERE l.item_id = w.id AND l.kind = 'blocked_by' AND b.state <> 'done' ORDER BY b.created_at, b.id)::text[] AS blockers,
+       ARRAY(SELECT b.number FROM item_relations l JOIN work_items b ON b.id = l.other_id
+             WHERE l.item_id = w.id AND l.kind = 'blocked_by' AND b.state = 'done' ORDER BY b.created_at, b.id)::text[] AS finished_blockers,
        ARRAY(SELECT q.number FROM item_waits i JOIN requests q ON q.id = i.request_id
              WHERE i.item_id = w.id AND q.answer IS DISTINCT FROM 'yes' ORDER BY 1)::integer[] AS waits_for,
        r.children, r.blocked::boolean AS blocked, r.ready::boolean AS ready, r.startable::boolean AS startable

@@ -79,7 +79,7 @@ var checks = []check{
 		name: "backlog-test", run: []string{"backlog-test"},
 		paths: []string{
 			"internal/backlog/", "internal/backlogimport/", "cmd/tada/item*.go", "cmd/tada/agent-instructions.md",
-			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
+			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",
 			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql",
 		},
 	},

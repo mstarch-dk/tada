@@ -22,18 +22,40 @@ export function go(to: string) {
   window.scrollTo?.(0, 0);
 }
 
-export function Link({ to, children, current }: { to: string; children: ReactNode; current?: boolean }) {
+export function Link({ to, children, current, button }: { to: string; children: ReactNode; current?: boolean; button?: boolean }) {
   const follow = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     go(to);
   };
   return (
-    <a href={to} onClick={follow} aria-current={current ? "page" : undefined}>
+    <a href={to} onClick={follow} aria-current={current ? "page" : undefined} className={button ? "button" : undefined}>
       {children}
     </a>
   );
 }
+
+/** The address of the backlog of a repository, or of something in it. The name can be any text. */
+export const backlogAddress = (repository: string, rest = "") => `/backlog/${repository.split("/").map(encodeURIComponent).join("/")}${rest && `/${rest}`}`;
+
+/** An item with its number, and a link to its page if the number is one. */
+export function ItemLink({ repository, number, title }: { repository: string; number: string; title?: string }) {
+  const name = (
+    <>
+      <Text>{number}</Text>
+      {title !== undefined && (
+        <>
+          {" "}
+          <Text>{title}</Text>
+        </>
+      )}
+    </>
+  );
+  return /^[A-Z][A-Z0-9]*-[0-9.]+$/.test(number) ? <Link to={backlogAddress(repository, number)}>{name}</Link> : name;
+}
+
+/** Whether to show what changes the backlog. api decides it again for each write. */
+export const mayChange = (roles: string[]) => roles.some((role) => ["operator", "approver", "admin"].includes(role));
 
 // Good and bad are known. Everything else, such as an outcome that a new gate
 // brings, asks for a look.

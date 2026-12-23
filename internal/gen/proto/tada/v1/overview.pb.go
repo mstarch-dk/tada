@@ -71,7 +71,9 @@ type ListWorkItemsResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	WorkItems []*WorkItemSummary     `protobuf:"bytes,1,rep,name=work_items,json=workItems,proto3" json:"work_items,omitempty"`
 	// There are older ones.
-	More          bool `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	More bool `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	// All that have a backlog, by name. Only on the first page.
+	Repositories  []*RepositorySummary `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -120,6 +122,84 @@ func (x *ListWorkItemsResponse) GetMore() bool {
 	return false
 }
 
+func (x *ListWorkItemsResponse) GetRepositories() []*RepositorySummary {
+	if x != nil {
+		return x.Repositories
+	}
+	return nil
+}
+
+type RepositorySummary struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As owner/name on staging.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// As owner/name on GitHub.
+	Product string `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
+	// Neither done nor declined.
+	OpenItems     int32 `protobuf:"varint,3,opt,name=open_items,json=openItems,proto3" json:"open_items,omitempty"`
+	DoneItems     int32 `protobuf:"varint,4,opt,name=done_items,json=doneItems,proto3" json:"done_items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepositorySummary) Reset() {
+	*x = RepositorySummary{}
+	mi := &file_tada_v1_overview_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepositorySummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepositorySummary) ProtoMessage() {}
+
+func (x *RepositorySummary) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepositorySummary.ProtoReflect.Descriptor instead.
+func (*RepositorySummary) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RepositorySummary) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RepositorySummary) GetProduct() string {
+	if x != nil {
+		return x.Product
+	}
+	return ""
+}
+
+func (x *RepositorySummary) GetOpenItems() int32 {
+	if x != nil {
+		return x.OpenItems
+	}
+	return 0
+}
+
+func (x *RepositorySummary) GetDoneItems() int32 {
+	if x != nil {
+		return x.DoneItems
+	}
+	return 0
+}
+
 type WorkItemSummary struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -133,13 +213,15 @@ type WorkItemSummary struct {
 	// The newest run, or empty.
 	LastRunId     string `protobuf:"bytes,8,opt,name=last_run_id,json=lastRunId,proto3" json:"last_run_id,omitempty"`
 	LastRunStatus string `protobuf:"bytes,9,opt,name=last_run_status,json=lastRunStatus,proto3" json:"last_run_status,omitempty"`
+	// In its repository, such as MR-12.
+	Number        string `protobuf:"bytes,10,opt,name=number,proto3" json:"number,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorkItemSummary) Reset() {
 	*x = WorkItemSummary{}
-	mi := &file_tada_v1_overview_proto_msgTypes[2]
+	mi := &file_tada_v1_overview_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -151,7 +233,7 @@ func (x *WorkItemSummary) String() string {
 func (*WorkItemSummary) ProtoMessage() {}
 
 func (x *WorkItemSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[2]
+	mi := &file_tada_v1_overview_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -164,7 +246,7 @@ func (x *WorkItemSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkItemSummary.ProtoReflect.Descriptor instead.
 func (*WorkItemSummary) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WorkItemSummary) GetId() string {
@@ -230,6 +312,13 @@ func (x *WorkItemSummary) GetLastRunStatus() string {
 	return ""
 }
 
+func (x *WorkItemSummary) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
 type ListRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The last id of the page before. Empty: the first page.
@@ -244,7 +333,7 @@ type ListRunsRequest struct {
 
 func (x *ListRunsRequest) Reset() {
 	*x = ListRunsRequest{}
-	mi := &file_tada_v1_overview_proto_msgTypes[3]
+	mi := &file_tada_v1_overview_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -256,7 +345,7 @@ func (x *ListRunsRequest) String() string {
 func (*ListRunsRequest) ProtoMessage() {}
 
 func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[3]
+	mi := &file_tada_v1_overview_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -269,7 +358,7 @@ func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListRunsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListRunsRequest) GetBefore() string {
@@ -304,7 +393,7 @@ type ListRunsResponse struct {
 
 func (x *ListRunsResponse) Reset() {
 	*x = ListRunsResponse{}
-	mi := &file_tada_v1_overview_proto_msgTypes[4]
+	mi := &file_tada_v1_overview_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +405,7 @@ func (x *ListRunsResponse) String() string {
 func (*ListRunsResponse) ProtoMessage() {}
 
 func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[4]
+	mi := &file_tada_v1_overview_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +418,7 @@ func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListRunsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListRunsResponse) GetRuns() []*RunSummary {
@@ -371,7 +460,7 @@ type RunSummary struct {
 
 func (x *RunSummary) Reset() {
 	*x = RunSummary{}
-	mi := &file_tada_v1_overview_proto_msgTypes[5]
+	mi := &file_tada_v1_overview_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -383,7 +472,7 @@ func (x *RunSummary) String() string {
 func (*RunSummary) ProtoMessage() {}
 
 func (x *RunSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[5]
+	mi := &file_tada_v1_overview_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -396,7 +485,7 @@ func (x *RunSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSummary.ProtoReflect.Descriptor instead.
 func (*RunSummary) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RunSummary) GetId() string {
@@ -486,7 +575,7 @@ type GetGateEvidenceRequest struct {
 
 func (x *GetGateEvidenceRequest) Reset() {
 	*x = GetGateEvidenceRequest{}
-	mi := &file_tada_v1_overview_proto_msgTypes[6]
+	mi := &file_tada_v1_overview_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +587,7 @@ func (x *GetGateEvidenceRequest) String() string {
 func (*GetGateEvidenceRequest) ProtoMessage() {}
 
 func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[6]
+	mi := &file_tada_v1_overview_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +600,7 @@ func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetGateEvidenceRequest) GetStepId() string {
@@ -542,7 +631,7 @@ type GetGateEvidenceResponse struct {
 
 func (x *GetGateEvidenceResponse) Reset() {
 	*x = GetGateEvidenceResponse{}
-	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	mi := &file_tada_v1_overview_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +643,7 @@ func (x *GetGateEvidenceResponse) String() string {
 func (*GetGateEvidenceResponse) ProtoMessage() {}
 
 func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	mi := &file_tada_v1_overview_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +656,7 @@ func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetGateEvidenceResponse) GetResultJson() string {
@@ -590,11 +679,19 @@ const file_tada_v1_overview_proto_rawDesc = "" +
 	"\n" +
 	"\x16tada/v1/overview.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\".\n" +
 	"\x14ListWorkItemsRequest\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\tR\x06before\"d\n" +
+	"\x06before\x18\x01 \x01(\tR\x06before\"\xa4\x01\n" +
 	"\x15ListWorkItemsResponse\x127\n" +
 	"\n" +
 	"work_items\x18\x01 \x03(\v2\x18.tada.v1.WorkItemSummaryR\tworkItems\x12\x12\n" +
-	"\x04more\x18\x02 \x01(\bR\x04more\"\xa3\x02\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more\x12>\n" +
+	"\frepositories\x18\x03 \x03(\v2\x1a.tada.v1.RepositorySummaryR\frepositories\"\x7f\n" +
+	"\x11RepositorySummary\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aproduct\x18\x02 \x01(\tR\aproduct\x12\x1d\n" +
+	"\n" +
+	"open_items\x18\x03 \x01(\x05R\topenItems\x12\x1d\n" +
+	"\n" +
+	"done_items\x18\x04 \x01(\x05R\tdoneItems\"\xbb\x02\n" +
 	"\x0fWorkItemSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\n" +
@@ -608,7 +705,9 @@ const file_tada_v1_overview_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x12\n" +
 	"\x04runs\x18\a \x01(\x05R\x04runs\x12\x1e\n" +
 	"\vlast_run_id\x18\b \x01(\tR\tlastRunId\x12&\n" +
-	"\x0flast_run_status\x18\t \x01(\tR\rlastRunStatus\"i\n" +
+	"\x0flast_run_status\x18\t \x01(\tR\rlastRunStatus\x12\x16\n" +
+	"\x06number\x18\n" +
+	" \x01(\tR\x06number\"i\n" +
 	"\x0fListRunsRequest\x12\x16\n" +
 	"\x06before\x18\x01 \x01(\tR\x06before\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -661,35 +760,37 @@ func file_tada_v1_overview_proto_rawDescGZIP() []byte {
 	return file_tada_v1_overview_proto_rawDescData
 }
 
-var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_tada_v1_overview_proto_goTypes = []any{
 	(*ListWorkItemsRequest)(nil),    // 0: tada.v1.ListWorkItemsRequest
 	(*ListWorkItemsResponse)(nil),   // 1: tada.v1.ListWorkItemsResponse
-	(*WorkItemSummary)(nil),         // 2: tada.v1.WorkItemSummary
-	(*ListRunsRequest)(nil),         // 3: tada.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),        // 4: tada.v1.ListRunsResponse
-	(*RunSummary)(nil),              // 5: tada.v1.RunSummary
-	(*GetGateEvidenceRequest)(nil),  // 6: tada.v1.GetGateEvidenceRequest
-	(*GetGateEvidenceResponse)(nil), // 7: tada.v1.GetGateEvidenceResponse
-	(*timestamppb.Timestamp)(nil),   // 8: google.protobuf.Timestamp
+	(*RepositorySummary)(nil),       // 2: tada.v1.RepositorySummary
+	(*WorkItemSummary)(nil),         // 3: tada.v1.WorkItemSummary
+	(*ListRunsRequest)(nil),         // 4: tada.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),        // 5: tada.v1.ListRunsResponse
+	(*RunSummary)(nil),              // 6: tada.v1.RunSummary
+	(*GetGateEvidenceRequest)(nil),  // 7: tada.v1.GetGateEvidenceRequest
+	(*GetGateEvidenceResponse)(nil), // 8: tada.v1.GetGateEvidenceResponse
+	(*timestamppb.Timestamp)(nil),   // 9: google.protobuf.Timestamp
 }
 var file_tada_v1_overview_proto_depIdxs = []int32{
-	2, // 0: tada.v1.ListWorkItemsResponse.work_items:type_name -> tada.v1.WorkItemSummary
-	8, // 1: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
-	5, // 2: tada.v1.ListRunsResponse.runs:type_name -> tada.v1.RunSummary
-	8, // 3: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
-	8, // 4: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
-	0, // 5: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
-	3, // 6: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
-	6, // 7: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
-	1, // 8: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
-	4, // 9: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
-	7, // 10: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 0: tada.v1.ListWorkItemsResponse.work_items:type_name -> tada.v1.WorkItemSummary
+	2, // 1: tada.v1.ListWorkItemsResponse.repositories:type_name -> tada.v1.RepositorySummary
+	9, // 2: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
+	6, // 3: tada.v1.ListRunsResponse.runs:type_name -> tada.v1.RunSummary
+	9, // 4: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
+	9, // 5: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
+	0, // 6: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
+	4, // 7: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
+	7, // 8: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
+	1, // 9: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
+	5, // 10: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
+	8, // 11: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
+	9, // [9:12] is the sub-list for method output_type
+	6, // [6:9] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_overview_proto_init() }
@@ -703,7 +804,7 @@ func file_tada_v1_overview_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_overview_proto_rawDesc), len(file_tada_v1_overview_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -27,15 +27,16 @@ func TestHandler(t *testing.T) {
 		code        int
 		body, cache string
 	}{
-		"/":                   {200, "first page", "no-cache"},
-		"/index.html":         {404, "", ""},
-		"/runs/abc":           {200, "first page", "no-cache"},
-		"/assets/app-1.js":    {200, "script", "public, max-age=31536000, immutable"},
-		"/assets/app-0.js":    {404, "", ""},
-		"/assets":             {200, "first page", "no-cache"}, // no list of the files
-		"/link.txt":           {404, "", ""},
-		"/../../etc/passwd":   {200, "first page", "no-cache"},
-		"/..%2f..%2fsome.txt": {404, "", ""},
+		"/":                        {200, "first page", "no-cache"},
+		"/index.html":              {404, "", ""},
+		"/runs/abc":                {200, "first page", "no-cache"},
+		"/backlog/acme/a.b/MR-1.2": {200, "first page", "no-cache"},
+		"/assets/app-1.js":         {200, "script", "public, max-age=31536000, immutable"},
+		"/assets/app-0.js":         {404, "", ""},
+		"/assets":                  {200, "first page", "no-cache"}, // no list of the files
+		"/link.txt":                {404, "", ""},
+		"/../../etc/passwd":        {200, "first page", "no-cache"},
+		"/..%2f..%2fsome.txt":      {404, "", ""},
 	} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

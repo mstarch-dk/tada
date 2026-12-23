@@ -1,5 +1,8 @@
 import { useLoad, isLoggedOut, type Api } from "./api";
-import { Runs, WorkItems } from "./lists";
+import { BacklogPage } from "./backlog";
+import { ItemPage } from "./item";
+import { Backlogs, Runs } from "./lists";
+import { NewItem } from "./newitem";
 import { RunPage } from "./run";
 import { Text } from "./text";
 import { Link, loginAddress, Problem, useAddress } from "./ui";
@@ -32,6 +35,7 @@ export function App({ api }: { api: Api }) {
 
   const url = new URL(address, window.location.origin);
   const run = /^\/runs\/([0-9a-f-]{36})$/.exec(url.pathname)?.[1];
+  const backlog = /^\/backlog\/([\w.-]+\/[\w.-]+)(?:\/(new|[A-Z][A-Z0-9]*-[0-9.]+))?$/.exec(url.pathname);
   const logout = async () => {
     await api.session.logout({});
     window.location.assign("/");
@@ -44,8 +48,8 @@ export function App({ api }: { api: Api }) {
           <Link to="/" current={url.pathname === "/"}>
             Runs
           </Link>
-          <Link to="/work-items" current={url.pathname === "/work-items"}>
-            Work items
+          <Link to="/backlog" current={url.pathname === "/backlog"}>
+            Backlog
           </Link>
         </nav>
         <div className="who">
@@ -60,8 +64,14 @@ export function App({ api }: { api: Api }) {
           <RunPage key={run} api={api} id={run} roles={person.roles} />
         ) : url.pathname === "/" ? (
           <Runs key={url.search} api={api} undecided={url.searchParams.has("undecided")} item={url.searchParams.get("item") ?? ""} />
-        ) : url.pathname === "/work-items" ? (
-          <WorkItems api={api} />
+        ) : url.pathname === "/backlog" ? (
+          <Backlogs api={api} />
+        ) : backlog?.[2] === "new" ? (
+          <NewItem key={address} api={api} repository={backlog[1]!} parent={url.searchParams.get("parent") ?? ""} roles={person.roles} />
+        ) : backlog?.[2] ? (
+          <ItemPage key={url.pathname} api={api} repository={backlog[1]!} number={backlog[2]} person={person} />
+        ) : backlog ? (
+          <BacklogPage key={url.pathname} api={api} repository={backlog[1]!} query={url.searchParams} roles={person.roles} />
         ) : (
           <p>There is no such page.</p>
         )}

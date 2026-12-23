@@ -147,6 +147,10 @@ func TestLists(t *testing.T) {
 	newest := items.Msg.WorkItems[0]
 	require.Equal(t, []any{"second", int32(1), last.String(), "failed"}, []any{newest.Title, newest.Runs, newest.LastRunId, newest.LastRunStatus})
 	require.Equal(t, int32(7), items.Msg.WorkItems[1].Runs)
+	require.Regexp(t, `^[A-Z][A-Z0-9]*-2$`, newest.Number)
+	require.Len(t, items.Msg.Repositories, 1)
+	require.Equal(t, []any{w.repository, w.repository, int32(2), int32(0)},
+		[]any{items.Msg.Repositories[0].Name, items.Msg.Repositories[0].Product, items.Msg.Repositories[0].OpenItems, items.Msg.Repositories[0].DoneItems})
 
 	// The runs of an evaluation are nobody's work.
 	w.exec("UPDATE repositories SET staging_name = 'evals', product_name = 'evals'")
@@ -154,6 +158,7 @@ func TestLists(t *testing.T) {
 	items, err = w.api.ListWorkItems(t.Context(), connect.NewRequest(&tadav1.ListWorkItemsRequest{}))
 	require.NoError(t, err)
 	require.Empty(t, items.Msg.WorkItems)
+	require.Empty(t, items.Msg.Repositories)
 
 	for _, bad := range []*tadav1.ListRunsRequest{{Before: "x"}, {WorkItemId: "x"}} {
 		_, err := w.api.ListRuns(t.Context(), connect.NewRequest(bad))
@@ -188,6 +193,7 @@ func TestPagesOfAList(t *testing.T) {
 	rest, err := w.api.ListWorkItems(t.Context(), connect.NewRequest(&tadav1.ListWorkItemsRequest{Before: items.Msg.WorkItems[pageSize-1].Id}))
 	require.NoError(t, err)
 	require.Len(t, rest.Msg.WorkItems, 3)
+	require.Empty(t, rest.Msg.Repositories, "the first page has them")
 	require.False(t, rest.Msg.More)
 }
 

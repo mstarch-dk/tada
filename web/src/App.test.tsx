@@ -94,7 +94,7 @@ test("the lists show runs and work items", async () => {
   expect((await screen.findByText("Items missing")).getAttribute("href")).toBe(`/runs/${id}`);
   for (const text of ["waits for a decision", "0.0050 EUR", "test, without a model"]) expect(container.textContent).toContain(text);
   screen.getByText("Show older ones");
-  fireEvent.click(screen.getByText("Work items"));
+  fireEvent.click(screen.getByText("Backlog"));
   await screen.findByText("Another item");
   screen.getByText("needs person");
 });
@@ -207,7 +207,7 @@ test("text of an agent is only text", async () => {
   await screen.findByText("commands");
   // The page has no element that the text describes, and no address from it.
   expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(work-items)?$/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog)?$/);
   for (const element of container.querySelectorAll("*")) {
     for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
   }
@@ -225,7 +225,9 @@ test("the lists show text only as text", async () => {
   await waitFor(() => expect(container.querySelector("table")).not.toBeNull());
   expect(container.querySelectorAll("img, script, iframe, svg, style")).toHaveLength(0);
   cleanup();
-  const items = open("/work-items", { items: { workItems: [{ id, title: attack, repository: attack, state: attack, sourceUrl: "data:text/html,<script>1</script>" }] } });
+  const items = open("/backlog", { items: { repositories: [{ name: attack, product: attack }], workItems: [{ id, number: attack, title: attack, repository: attack, state: attack, sourceUrl: "data:text/html,<script>1</script>" }] } });
   await waitFor(() => expect(items.container.querySelector("table")).not.toBeNull());
-  expect(items.container.querySelectorAll("img, script, iframe, svg, style, td a")).toHaveLength(0);
+  expect(items.container.querySelectorAll("img, script, iframe, svg, style")).toHaveLength(0);
+  // Only to the backlog of the repository, whatever its name is.
+  expect([...items.container.querySelectorAll("td a")].map((a) => new URL(a.getAttribute("href")!, "http://tada.example/").origin)).toEqual(["http://tada.example"]);
 });

@@ -1,6 +1,6 @@
 # web/
 
-The pages of tada (Think, Architect, Develop, Assure) for people: work items and runs, the evidence of a run, and the decision about its change. React and TypeScript, built with Vite. The client is generated from `proto/`.
+The pages of tada (Think, Architect, Develop, Assure) for people: the backlog with its map, runs and their evidence, and the decision about a change. React and TypeScript, built with Vite. The client is generated from `proto/`.
 
 ```bash
 make dev-app-up  # the pages are at http://localhost:8080, with the development login
@@ -18,6 +18,8 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 - **No inline scripts or styles, and nothing from another host.** The content security policy blocks them.
 - **Gates, outcomes and evidence are shown as they come.** Do not make lists of known gates here.
 - **The decision is about the tree on the page.** Do not load a newer one without the person asking for it.
+- **An address in a text of the backlog is no link.** Only item numbers and runs are links, and tada makes their addresses itself. In a choice or a label, where only a string can be, use `plain`.
+- **Every write to the backlog names the version on the page.** When somebody was faster, the page says who changed what and keeps what the person wrote. It loads the newer version only when they ask for it.
 - **What a person may do is decided by `api`.** The pages only hide what would be refused.
 - **A new npm package needs a reason.** See [supply-chain.md](../docs/supply-chain.md#npm-packages).
 
@@ -25,7 +27,11 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 
 | File | Shows |
 | --- | --- |
-| [lists.tsx](src/lists.tsx) | Runs and work items |
+| [lists.tsx](src/lists.tsx) | Runs; the repositories with a backlog and the newest items of all |
+| [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are ordered |
+| [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
+| [newitem.tsx](src/newitem.tsx) | A new item |
+| [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |
 | [run.tsx](src/run.tsx) | One run: change, gates, findings, what was not checked, steps |
 | [evidence.tsx](src/evidence.tsx), [diff.tsx](src/diff.tsx) | What a gate stored; the difference |
 | [decision.tsx](src/decision.tsx) | Approval and rejection |
