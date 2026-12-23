@@ -110,6 +110,11 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if why := unfit(item.Number, item.State, item.Body, item.ForPerson, epic); why != "" {
 		return refuse(ErrRefused, "%s", why)
 	}
+	if why, err := unfinished(ctx, q, item.ID, item.Number); err != nil {
+		return err
+	} else if why != "" {
+		return refuse(ErrRefused, "%s", why)
+	}
 	version := item.Version
 	item.State = Ready
 	item.ReleasedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
@@ -296,7 +301,11 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		if item.Details, err = b.Get(ctx, a, item.ID); err != nil {
 			return p, err
 		}
-		item.Refused = unfit(item.Number, item.State, item.Body, item.ForPerson, false)
+		if item.Refused = unfit(item.Number, item.State, item.Body, item.ForPerson, false); item.Refused == "" {
+			if item.Refused, err = unfinished(ctx, db.New(b.Pool), pgUUID(item.ID), item.Number); err != nil {
+				return p, err
+			}
+		}
 		if item.Refused != "" {
 			continue
 		}

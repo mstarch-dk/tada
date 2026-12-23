@@ -20,6 +20,10 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
 
+## The planner
+
+`tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or staging, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. If the agent fails after it stored one, the run has failed too, but the plan stays and the reason names it. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
+
 ## What to know
 
 - **Only an operator starts a run, or releases an item,** which the worker then starts by itself ([released.go](released.go)) with the settings from `auto-start` ([runbook](../../docs/runbooks/stop-runs.md#let-tada-start-released-items)). `runcontrol.Next` chooses under a lock, makes the run and admits it in one transaction, so an item starts once.
@@ -62,4 +66,5 @@ go test ./internal/bugfix                  # the order with fake activities, and
 make bugfix-test                           # about 7 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
+make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database
 ```

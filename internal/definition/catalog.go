@@ -46,6 +46,7 @@ var Known = Catalog{
 		// The same, and the answer is a text of tada.
 		"backlog/note":    {PrivateData: true},
 		"backlog/propose": {PrivateData: true},
+		"backlog/plan":    {PrivateData: true},
 	},
 }
 

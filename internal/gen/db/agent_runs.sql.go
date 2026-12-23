@@ -128,7 +128,7 @@ func (q *Queries) CreateRunManifest(ctx context.Context, arg CreateRunManifestPa
 }
 
 const endAgentRun = `-- name: EndAgentRun :exec
-UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, ended_at = now()
+UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, output_tool = $6, ended_at = now()
 WHERE step_id = $1 AND reason IS NULL
 `
 
@@ -138,6 +138,7 @@ type EndAgentRunParams struct {
 	Detail          pgtype.Text
 	PatchArtifactID pgtype.UUID
 	OutputFile      pgtype.Text
+	OutputTool      pgtype.Text
 }
 
 func (q *Queries) EndAgentRun(ctx context.Context, arg EndAgentRunParams) error {
@@ -147,6 +148,7 @@ func (q *Queries) EndAgentRun(ctx context.Context, arg EndAgentRunParams) error 
 		arg.Detail,
 		arg.PatchArtifactID,
 		arg.OutputFile,
+		arg.OutputTool,
 	)
 	return err
 }

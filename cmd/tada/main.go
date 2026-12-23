@@ -39,6 +39,7 @@ var commands = append([]command{
 	{"item", "[--source <address>] <owner/name> <file>", "store the bug that a file describes as a work item; its first line is the title. Nothing starts", 2, newItem},
 	{"start", "[flags] <work item id>", "start a run on a work item, and follow it. tada start -h shows the flags", 1, startItem},
 	{"run", "[flags] <owner/name> <file>", "item and start in one: fix the bug that a file describes, and follow the run. tada run -h shows the flags", 1, startRun},
+	{"plan", "[flags] <number> | [flags] <owner/name> <file>", "let an agent turn a specification into an epic with drafts, and follow the run. The specification is an item or a file. Nothing is released. tada plan -h shows the flags", 1, startPlan},
 	{"follow", "<run id>", "show what happens in a run until it ends, and then what became of it; Ctrl-C ends only the following", 1, followRun},
 	{"show", "<run id>", "show why a run ended, what it cost, and where its change, transcript and gate results are", 1, showRun},
 	{"message", "<run id> <text>|-", "tell the agent of a run something; it reads it before its next step. Counts as steering the run", 2, sendMessage},

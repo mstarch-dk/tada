@@ -134,6 +134,7 @@ type memory struct {
 	call     Call
 	patch    string
 	file     string
+	tool     string
 	failing  error // of Append
 	waiting  []Message
 }
@@ -203,7 +204,7 @@ func (m *memory) Delivered(_ context.Context, id uuid.UUID) error {
 
 func (m *memory) End(_ context.Context, _ uuid.UUID, r Result) (Outcome, error) {
 	if !m.record.Ended {
-		m.record.Ended, m.record.Outcome, m.patch, m.file = true, r.Outcome, string(r.Patch), r.File
+		m.record.Ended, m.record.Outcome, m.patch, m.file, m.tool = true, r.Outcome, string(r.Patch), r.File, r.Tool
 	}
 	return m.record.Outcome, nil
 }
@@ -543,6 +544,30 @@ func TestOutput(t *testing.T) {
 			assert.NotContains(t, w.agent.job.System, "commit")
 		})
 	}
+}
+
+// TestOutputTool: an agent that stores its result with a tool needs no change,
+// and one that it makes is not kept.
+func TestOutputTool(t *testing.T) {
+	for name, reason := range map[string]executor.Reason{"finished": executor.Finished, "stopped": executor.OverLimit} {
+		w := newWorld()
+		w.ToolGateway = "http://tools/mcp"
+		w.agent.result = executor.Result{Reason: reason, Patch: []byte("diff")}
+		a := attempt()
+		a.Tools, a.OutputTool = []string{"backlog/plan"}, "backlog/plan"
+		outcome, err := w.Run(t.Context(), a)
+		require.NoError(t, err, name)
+		assert.Equal(t, reason == executor.Finished, outcome.Reason == Finished, name)
+		assert.Empty(t, w.store.patch, name)
+		assert.Equal(t, "backlog/plan", w.store.tool, "the database refuses an end without a patch, a file or a tool")
+		assert.Contains(t, w.agent.job.System, "with the tool backlog_plan")
+		assert.NotContains(t, w.agent.job.System, "commit")
+	}
+	assert.Equal(t, Finished, judge(executor.Result{Reason: executor.Finished}, Call{"end_turn"}, false, "", Attempt{OutputTool: "backlog/plan"}).Reason)
+	a := attempt()
+	a.OutputTool = "backlog/plan"
+	_, err := newWorld().Run(t.Context(), a)
+	require.ErrorContains(t, err, "needs that tool")
 }
 
 // TestKeep: the caller gets the patch while the step still runs, and only of an

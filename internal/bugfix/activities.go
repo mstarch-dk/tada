@@ -248,7 +248,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
-		used, err := a.used(ctx)
+		used, err := a.used(ctx, settings.pipeline())
 		if err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if base.String != plan.Base.Commit {
 			return errors.New("another worker has started this run")
 		}
-		pipeline, err := a.Definition(ctx)
+		pipeline, err := a.definition(settings.pipeline())
 		if err != nil {
 			return err
 		}
@@ -300,11 +300,11 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 
 // used returns the definitions for the manifest. A version that somebody changed
 // in Postgres goes to a person at once, because trying again cannot help.
-func (a *Activities) used(ctx context.Context) ([]agentrun.Definition, error) {
+func (a *Activities) used(ctx context.Context, pipeline string) ([]agentrun.Definition, error) {
 	if a.Used == nil {
 		return nil, nil
 	}
-	used, err := a.Used(ctx, pipelineName)
+	used, err := a.Used(ctx, pipeline)
 	if errors.Is(err, platformconfig.ErrChanged) {
 		return nil, person("%v. See docs/runbooks/platform-config.md", err)
 	}
@@ -469,7 +469,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		used, err := a.used(ctx)
+		used, err := a.used(ctx, settings.pipeline())
 		if err != nil {
 			return err
 		}
@@ -481,10 +481,16 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		tools := agent.Tools
 		if runner.ToolGateway == "" { // the worker says so when it starts
 			tools = nil
+			if settings.Pipeline == backlog.Planner {
+				return person("this installation has no gateway for the tools of agents, and without one a planner cannot store its plan")
+			}
 		}
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		var keep func(context.Context, []byte) (string, error)
-		if in.Plan.Typed {
+		outputTool := ""
+		if settings.Pipeline == backlog.Planner {
+			outputTool = planTool
+		} else if in.Plan.Typed {
 			keep = func(ctx context.Context, patch []byte) (string, error) {
 				return a.keepDiff(ctx, in, step, run.StagingName, patch)
 			}
@@ -498,7 +504,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
-			Context: instructions, Task: text, Tools: tools, Keep: keep,
+			Context: instructions, Task: text, Tools: tools, Keep: keep, OutputTool: outputTool,
 			MaxSteps: limits.calls, MaxTime: limits.time, MaxQuiet: limits.quiet, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)

@@ -58,6 +58,8 @@ type AgentRun struct {
 	ProgressAt           pgtype.Timestamptz
 	// The file that the agent had to write instead of a change. Its content is an artifact of the step
 	OutputFile pgtype.Text
+	// The tool with which the agent had to store its result instead of a change. What it stored is in the backlog
+	OutputTool pgtype.Text
 }
 
 // A person's decision about one tree of a run

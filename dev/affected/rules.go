@@ -61,7 +61,7 @@ var checks = []check{
 		paths: []string{
 			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
 			// TestBacklog: the tools with which agents read and write.
-			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go",
+			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go",
 			"db/queries/backlog_agents.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql",
 			"internal/runtoken/", "internal/modelgateway/redact.go", "internal/untrusted/",
 		},
@@ -135,7 +135,10 @@ var checks = []check{
 		paths: []string{
 			"dev/e2e/", "dev/compose/", "dev/live/", "dev/seed/", "dev/fakes/model/", "dev/fakes/agent/listens.json", "dev/fakes/mcp/", "deploy/agentgateway/",
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
-			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "internal/review/", "dev/evals/", "evals/", "definitions/agents/reviewer.yaml", "definitions/prompts/reviewer.yaml", "dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
+			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "internal/review/", "dev/evals/", "evals/", "definitions/agents/reviewer.yaml", "definitions/prompts/reviewer.yaml",
+			// TestPlan: the only run of the planner with OpenHands.
+			"internal/backlog/plan.go", "definitions/agents/planner.yaml", "definitions/prompts/planner.yaml", "definitions/pipelines/planner.yaml",
+			"dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},
 		broad: []string{
 			"Makefile", "go.mod", "go.sum", "db/migrations/",
@@ -248,8 +251,9 @@ var checks = []check{
 	},
 	{
 		name: "bugfix-test", run: []string{"bugfix-test"},
-		// TestMaliciousBacklog: an agent that obeys the backlog. TestReleased: one that asks.
-		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go"}),
+		// TestMaliciousBacklog and TestMaliciousSpecification: an agent that obeys the
+		// backlog, or plans a hostile text. TestReleased: one that asks.
+		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go"}),
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},

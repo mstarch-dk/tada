@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../schemas/agent.schema.json
+language: 1
+kind: agent
+name: planner
+description: Reads a specification, the code and the backlog, and cuts the work into items that are small enough for one change.
+role: planner
+executor: openhands
+model: {chosen_at_start: true}
+prompt: planner
+inputs:
+  work-item: required
+outputs: [drafts]
+repository: read # tada takes no change from it
+tools: [backlog/search, backlog/read, backlog/plan]
+sandbox:
+  profile: repository
+  egress: {packages: false, addresses: []}
+budget: {cost_eur: 2, model_calls: 100, minutes: 45, quiet_minutes: 20}
+independence: {other_model_family_than: []}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}

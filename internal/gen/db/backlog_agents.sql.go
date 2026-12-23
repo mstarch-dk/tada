@@ -38,6 +38,28 @@ func (q *Queries) ApproveNote(ctx context.Context, arg ApproveNoteParams) error 
 	return err
 }
 
+const findOpenPlan = `-- name: FindOpenPlan :one
+SELECT e.number FROM item_relations l JOIN work_items e ON e.id = l.item_id
+WHERE l.kind = 'discovered_from' AND l.other_id = $1 AND $2::text = ANY (e.labels)
+  AND (e.state NOT IN ('done', 'declined') OR EXISTS (SELECT FROM work_items c WHERE c.parent_id = e.id AND c.state = 'draft'))
+  AND EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = e.id AND h.field = 'created' AND a.kind = 'run')
+ORDER BY e.created_at, e.id LIMIT 1
+`
+
+type FindOpenPlanParams struct {
+	Specification pgtype.UUID
+	Label         string
+}
+
+// The epic that an agent planned from a specification, as long as it or a draft
+// in it is open. It is found without its run, which is deleted some day.
+func (q *Queries) FindOpenPlan(ctx context.Context, arg FindOpenPlanParams) (string, error) {
+	row := q.db.QueryRow(ctx, findOpenPlan, arg.Specification, arg.Label)
+	var number string
+	err := row.Scan(&number)
+	return number, err
+}
+
 const findProposal = `-- name: FindProposal :one
 SELECT w.id FROM work_items w
 JOIN item_relations r ON r.item_id = w.id AND r.kind = 'discovered_from' AND r.other_id = $1
@@ -147,6 +169,84 @@ func (q *Queries) GetParentForAgent(ctx context.Context, id pgtype.UUID) (GetPar
 		&i.Body,
 	)
 	return i, err
+}
+
+const getPlanOfRun = `-- name: GetPlanOfRun :one
+SELECT e.id, e.number, e.body, (SELECT count(*) FROM work_items c WHERE c.parent_id = e.id AND c.state <> 'declined') AS items
+FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items e ON e.id = h.item_id
+WHERE a.run_id = $1 AND h.field = 'created'
+  AND EXISTS (SELECT FROM backlog_history l WHERE l.item_id = e.id AND l.field = 'discovered_from' AND l.actor_id = h.actor_id)
+LIMIT 1
+`
+
+type GetPlanOfRunRow struct {
+	ID     pgtype.UUID
+	Number string
+	Body   string
+	Items  int64
+}
+
+// The epic is what the run made and linked to its specification.
+func (q *Queries) GetPlanOfRun(ctx context.Context, runID pgtype.UUID) (GetPlanOfRunRow, error) {
+	row := q.db.QueryRow(ctx, getPlanOfRun, runID)
+	var i GetPlanOfRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Body,
+		&i.Items,
+	)
+	return i, err
+}
+
+const getPlannerRun = `-- name: GetPlannerRun :one
+SELECT body, coalesce(settings->>'pipeline', '')::text AS pipeline FROM runs WHERE id = $1
+`
+
+type GetPlannerRunRow struct {
+	Body     string
+	Pipeline string
+}
+
+func (q *Queries) GetPlannerRun(ctx context.Context, id pgtype.UUID) (GetPlannerRunRow, error) {
+	row := q.db.QueryRow(ctx, getPlannerRun, id)
+	var i GetPlannerRunRow
+	err := row.Scan(&i.Body, &i.Pipeline)
+	return i, err
+}
+
+const isPlanTouched = `-- name: IsPlanTouched :one
+SELECT EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items w ON w.id = h.item_id
+WHERE (w.parent_id = $1 OR w.id IN (SELECT c.item_id FROM backlog_history c JOIN actors r ON r.id = c.actor_id WHERE r.run_id = $2::uuid AND c.field = 'created'))
+  AND a.run_id IS DISTINCT FROM $2::uuid)
+`
+
+type IsPlanTouchedParams struct {
+	Epic  pgtype.UUID
+	RunID pgtype.UUID
+}
+
+// Whether anybody else than the run has changed what is in the epic, or what the
+// run made, also when it is in the epic no longer.
+func (q *Queries) IsPlanTouched(ctx context.Context, arg IsPlanTouchedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isPlanTouched, arg.Epic, arg.RunID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const isPlannedWithoutCriteria = `-- name: IsPlannedWithoutCriteria :one
+SELECT (EXISTS (SELECT FROM backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = $1 AND h.field = 'parent' AND a.kind = 'run')
+   AND NOT EXISTS (SELECT FROM item_criteria c WHERE c.item_id = $1 AND c.list = 'acceptance'))::boolean AS unfinished
+`
+
+// Only a planner puts an item of an agent into an epic. A person who moves it
+// elsewhere does not make it finished.
+func (q *Queries) IsPlannedWithoutCriteria(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isPlannedWithoutCriteria, id)
+	var unfinished bool
+	err := row.Scan(&unfinished)
+	return unfinished, err
 }
 
 const listApprovedNotes = `-- name: ListApprovedNotes :many
@@ -275,6 +375,31 @@ func (q *Queries) ListLinksForAgent(ctx context.Context, itemID pgtype.UUID) ([]
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlannedItems = `-- name: ListPlannedItems :many
+SELECT id FROM work_items WHERE parent_id = $1 ORDER BY length(number), number
+`
+
+// In the order in which they were made, which is that of the plan.
+func (q *Queries) ListPlannedItems(ctx context.Context, epic pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listPlannedItems, epic)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

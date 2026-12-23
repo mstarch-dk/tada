@@ -21,6 +21,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `AskAsAgent` | A run needs a decision ([ask.go](ask.go)) |
 | `NoteAsAgent`, `NoteOf`, `ApproveNote` | The closing note of an agent ([note.go](note.go)) |
 | `ProposeAsAgent` | A run proposes other work, as a draft ([propose.go](propose.go)) |
+| `MayPlan`, `PlanAsAgent`, `PlanOf` | A run turns a specification into an epic with drafts ([plan.go](plan.go)) |
 | `Raise`, `Answer`, `Withdraw`, `Requests` | Requests to a person |
 | `Repository`, `Find`, `Get`, `List`, `Flow`, `History` | Read. `List` has the filters and the search, `Flow` the steps by dependency |
 | `RecordPull`, `CompleteWaiting` | What a merged pull request says about an item, for `integrations` ([pull.go](pull.go)) |
@@ -45,7 +46,7 @@ The view `agent_items`, last changed in [00032](../../db/migrations/00032_closin
 
 ## What agents may write
 
-Three things, and each only for their own run: a request to a person, a closing note, and drafts. A run changes no item that exists, whatever it sends: `TestHostileAgent` tries.
+Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, except the plan that it stored itself, whatever it sends: `TestHostileAgent` tries.
 
 **The closing note** says what was done, what was decided and why, and what was not checked.
 
@@ -61,7 +62,16 @@ Three things, and each only for their own run: a request to a person, a closing 
 - **The same title again gives the item that exists,** also one from an earlier run for the same item, and one that a person declined.
 - **Likely duplicates** are on the page of a draft, in `tada item view` and in MCP, for whoever decides: at most five, by the words of title and text with the search of Postgres. Declined items count, because the answer was no before. It finds the same words, and not the same meaning.
 
-Both are redacted before they are stored.
+**A plan** is an epic with the label `plan` and its drafts, from the specification that the item of the run has.
+
+- **Only a run of the pipeline `planner`,** which a person starts with `tada plan`, may store one. The same run can replace it: the items keep their places, and what is left over is declined with a reason. After anybody else has changed the epic or one of its items, this is refused.
+- **`Parts` cuts the specification,** always in the same way. Each part is covered by an item or stands in the list of what is not covered. The epic says both first, before the words of the agent.
+- **`Plan.judge` finds every fault, and the plan is stored all the same:** a part that is forgotten or named twice, more than 20 items, an item with more than 400 lines, without criteria or without a part, a type that [ADR-0006](../../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md) does not have, or a wait that cannot be. They stand first on the epic and at the item. What cannot be stored, such as a circle, is left out and named. Only more than 100 items are refused, and a call of more than 64 KiB, which `mcp-gateway` does not pass on.
+- **A refused or unknown type is work for a person,** decided by code from the type that the agent names.
+- **An item of a plan without criteria cannot be released** or started. `unfinished` looks into the history and the criteria, so a changed text or another epic does not help, and a new criterion does.
+- **The specification can be planned again** when a person has declined the epic and its drafts. A released one is refused, because tada would build it.
+
+All of this is redacted before it is stored.
 
 ## API and command line
 
@@ -109,7 +119,7 @@ ADR-0038 left these open:
 ## For the tasks that build on it
 
 - **Import:** [internal/backlogimport](../backlogimport/README.md) does it. `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
-- **The planner,** 29.10, can use `ProposeAsAgent`: a proposal takes criteria too, which the tool does not offer. The limit of five is the constant `mostDrafts`.
+- **An agent for criteria,** 31.7 [An agent proposes acceptance criteria], can use `ProposeAsAgent`: a proposal takes criteria too, which the tool does not offer. The limit of five is the constant `mostDrafts`. It can also be a pipeline of its own, as the planner is.
 - **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
 
 `make backlog-test` runs the tests of the package, the API, the commands and the start of released items on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.

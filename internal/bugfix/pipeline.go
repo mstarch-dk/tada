@@ -12,14 +12,19 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"tada/internal/agentrun"
+	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/gates"
+	"tada/internal/gen/db"
 	"tada/internal/interpreter"
 )
 
 // pipelineName is the pipeline for bug fixes, the only type of work so far
-// (ADR-0006).
+// (ADR-0006). The other pipeline, backlog.Planner, changes no code.
 const pipelineName = "bugfix"
+
+// planTool stores what a planner makes.
+const planTool = "backlog/plan"
 
 // roundsAtOnce is how many rounds of loops one execution of Pipeline does,
 // before it continues as new.
@@ -44,6 +49,8 @@ type Progress struct {
 	Count map[string]int
 	// Lost sandboxes.
 	Lost int
+	// Made is what a planner has made, for the end of the run.
+	Made string `json:",omitempty"`
 }
 
 // Pipeline leads a run through the steps of its definition, to staging or to a
@@ -54,7 +61,11 @@ func Pipeline(ctx workflow.Context, in PipelineInput) error {
 	if more {
 		return workflow.NewContinueAsNewError(ctx, Pipeline, PipelineInput{Run: in.Run, Progress: progress})
 	}
-	return end(ctx, in.Run, err)
+	made := ""
+	if progress != nil {
+		made = progress.Made
+	}
+	return end(ctx, in.Run, made, err)
 }
 
 // interpret returns true if the workflow must continue as new.
@@ -101,15 +112,21 @@ type pipelineRun struct {
 func (r *pipelineRun) begin() error {
 	var a *Activities
 	// Once for the whole run, so that a newer worker cannot change its steps.
-	if err := workflow.ExecuteActivity(r.short, a.Definition).Get(r.short, &r.Pipeline); err != nil {
+	if err := workflow.ExecuteActivity(r.short, a.Definition, r.Next.Run).Get(r.short, &r.Pipeline); err != nil {
 		return err
 	}
 	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run).Get(r.short, &r.Next.Plan); err != nil {
 		return err
 	}
 	r.Next.Head = r.Next.Plan.Base
+	if r.plans() { // no change, so nothing to compare
+		return nil
+	}
 	return r.do(r.judging, stepBaseline, a.Baseline, nil)
 }
+
+// plans says that the agent leaves drafts, and no change.
+func (r *pipelineRun) plans() bool { return r.Pipeline.Name == backlog.Planner }
 
 func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any) error {
 	r.Count[name]++
@@ -138,7 +155,7 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 }
 
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
-	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost}
+	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: r.plans()}
 	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
 	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
@@ -146,6 +163,10 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	var done AgentResult
 	if err := workflow.ExecuteChildWorkflow(ctx, AgentStep, in).Get(ctx, &done); err != nil {
 		return interpreter.Result{}, err
+	}
+	if in.Drafts {
+		r.Count[step.ID], r.Lost, r.Made = done.Attempt, done.Lost, done.Made
+		return interpreter.Result{}, nil
 	}
 	r.Count[step.ID], r.Count[stepCommit], r.Lost = done.Attempt, in.Commit, done.Lost
 	if done.Committed.Refused != "" {
@@ -238,6 +259,8 @@ type AgentInput struct {
 	Commit int
 	// Lost sandboxes of the run before this step.
 	Lost int
+	// Drafts: the agent leaves items of the backlog, and no change to commit.
+	Drafts bool `json:",omitempty"`
 }
 
 // AgentResult is what a step of an agent leaves.
@@ -245,10 +268,11 @@ type AgentResult struct {
 	Attempt   int // the last one
 	Lost      int // of the run, with those of this step
 	Committed Committed
+	Made      string `json:",omitempty"` // with Drafts, for a person
 }
 
 // AgentStep lets an agent work, in a new sandbox if one is lost, and commits
-// its change. It is a workflow of its own for each step of an agent.
+// its change, or looks for its drafts. It is a workflow of its own for each step of an agent.
 func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 	var a *Activities
 	short, long := activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, 15)
@@ -262,28 +286,67 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 			break
 		}
 		if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
-			return AgentResult{}, person("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			ended := fmt.Sprintf("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			if in.Drafts { // what it had stored stays, and a person should know where
+				var made string
+				if err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &made); err == nil {
+					ended += ". Before that it stored a plan: " + made
+				}
+			}
+			return AgentResult{}, person("%s", ended)
 		}
 	}
 	result := AgentResult{Attempt: step.Attempt, Lost: lost}
+	if in.Drafts {
+		err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &result.Made)
+		return result, err
+	}
 	step.From, step.Source = step.Name, step.Attempt
 	step.Name, step.Attempt = stepCommit, in.Commit
 	err := workflow.ExecuteActivity(short, a.Commit, step).Get(ctx, &result.Committed)
 	return result, err
 }
 
+// Drafted says which plan the agent of a run has stored. A run without one has
+// failed, whatever its agent says.
+func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error) {
+	plan, err := backlog.PlanOf(ctx, db.New(a.Pool), run)
+	if err != nil {
+		return "", err
+	}
+	if plan == "" {
+		return "", person("the agent ended without a plan, so there are no drafts. Its transcript says why. If it could not use backlog/plan, an administrator has to approve that tool: tada tools show backlog/plan")
+	}
+	return plan, nil
+}
+
 // Definition returns the pipeline for a new run. Its steps are data of tada, and
 // small, so they can be in the history (ADR-0032).
-func (a *Activities) Definition(context.Context) (definition.Pipeline, error) {
+func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (definition.Pipeline, error) {
+	if run == uuid.Nil { // from a workflow of an older worker, which had only this one
+		return a.definition(pipelineName)
+	}
+	row, err := db.New(a.Pool).GetRun(ctx, pgUUID(run))
+	if err != nil {
+		return definition.Pipeline{}, err
+	}
+	settings, err := parseSettings(row.Settings)
+	if err != nil {
+		return definition.Pipeline{}, err
+	}
+	return a.definition(settings.pipeline())
+}
+
+func (a *Activities) definition(name string) (definition.Pipeline, error) {
 	if a.Definitions == nil {
 		return definition.Pipeline{}, errors.New("this worker has no definitions")
 	}
-	pipeline, ok := a.Definitions.Pipelines[pipelineName]
+	pipeline, ok := a.Definitions.Pipelines[name]
 	if !ok {
-		return definition.Pipeline{}, person("there is no pipeline %s", pipelineName)
+		return definition.Pipeline{}, person("there is no pipeline %s", name)
 	}
 	if err := supported(a.Definitions, pipeline); err != nil {
-		return definition.Pipeline{}, person("the pipeline %s cannot run: %v", pipelineName, err)
+		return definition.Pipeline{}, person("the pipeline %s cannot run: %v", name, err)
 	}
 	return pipeline, nil
 }
@@ -291,6 +354,12 @@ func (a *Activities) Definition(context.Context) (definition.Pipeline, error) {
 // supported refuses what the language allows and this version cannot do, so that
 // no part of a definition is ignored without a word.
 func supported(set *definition.Set, pipeline definition.Pipeline) error {
+	if pipeline.Name == backlog.Planner {
+		if len(pipeline.Steps) != 1 || pipeline.Steps[0].Kind != definition.AgentStep {
+			return errors.New("it must have one step, with an agent")
+		}
+		return supportedPlanner(set.Agents[pipeline.Steps[0].Agent])
+	}
 	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
 		return errors.New("its last step must be promote, or its change stays where nobody sees it")
 	}
@@ -334,8 +403,7 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 // readable are the inputs that text has words for.
 var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff}
 
-// supportedAgent: the settings of the run choose the executor and the model, and
-// the only result that a run can take from an agent is a patch.
+// supportedAgent: the only result that a run can take from an agent is a patch.
 func supportedAgent(agent definition.Agent) error {
 	unknown := func(name definition.Artifact) bool { return !slices.Contains(readable, name) }
 	switch {
@@ -345,6 +413,29 @@ func supportedAgent(agent definition.Agent) error {
 		return fmt.Errorf("the agent %s can only read %v", agent.Name, readable)
 	case agent.Repository != definition.Write: // nothing holds an agent to the tests yet
 		return fmt.Errorf("the agent %s must have the right write on the repository", agent.Name)
+	}
+	return supportedStart(agent)
+}
+
+// supportedPlanner: the agent reads one text and leaves drafts, with the tool for
+// them. tada takes no change of the repository from it.
+func supportedPlanner(agent definition.Agent) error {
+	switch _, reads := agent.Inputs[definition.WorkItem]; {
+	case !slices.Equal(agent.Outputs, []definition.Artifact{definition.Drafts}):
+		return fmt.Errorf("the agent %s must have drafts as its only output", agent.Name)
+	case !reads || len(agent.Inputs) != 1:
+		return fmt.Errorf("the agent %s must read the work-item, and nothing else", agent.Name)
+	case agent.Repository != definition.Read:
+		return fmt.Errorf("the agent %s must have the right read on the repository", agent.Name)
+	case !slices.Contains(agent.Tools, planTool):
+		return fmt.Errorf("the agent %s needs the tool %s", agent.Name, planTool)
+	}
+	return supportedStart(agent)
+}
+
+// supportedStart: the settings of the run choose the executor and the model.
+func supportedStart(agent definition.Agent) error {
+	switch {
 	case !agent.Model.ChosenAtStart:
 		return fmt.Errorf("the model of the agent %s must be chosen at the start", agent.Name)
 	case len(agent.Sandbox.Egress.Addresses) > 0:

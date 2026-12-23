@@ -44,11 +44,11 @@
     },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"},
     "outputs": {
-      "description": "What a step of this agent leaves. With questions, it may end with these instead of the others.",
+      "description": "What a step of this agent leaves. With questions, it may end with these instead of the others. drafts are items of the backlog, stored with the tool backlog/plan.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": {"enum": ["plan", "reproduction-test", "diff", "review-findings", "questions"]}
+      "items": {"enum": ["plan", "reproduction-test", "diff", "review-findings", "questions", "drafts"]}
     },
     "repository": {
       "description": "Rights on the repository of the run, and never on another one. The agent does not push: tada commits its patch.",

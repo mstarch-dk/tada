@@ -72,7 +72,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Da
 | 1 | [Connect a repository](#1-connect-a-repository) | Works, by hand | – |
 | 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
 | 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works | – |
-| 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | Missing | 29.10 [Planner] |
+| 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | On the command line, not on the pilot | – |
 | 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Intake], 21.15 [Clarification] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog] |
@@ -130,13 +130,15 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 *As a product owner, I want to hand over a description of a larger solution, so that tada proposes the epic and its items, and I can check them before anything is built.*
 
-- [ ] tada reads the specification, the code and the backlog, and proposes drafts with acceptance criteria and dependencies
-- [ ] Each item is small enough for one reviewable change, today at most 400 lines
-- [ ] Each part of the specification leads to an item, or is listed as not covered
-- [ ] Work that tada refuses, such as migrations, infrastructure and login, is there **as work for a person**, at the right place in the order
+- [x] tada reads the specification, the code and the backlog, and proposes drafts with acceptance criteria and dependencies
+- [x] Each item is small enough for one reviewable change, today at most 400 lines, or says that it is too large
+- [x] Each part of the specification leads to an item, or is listed as not covered
+- [x] I also get a plan that is incomplete or too large, with its faults first
+- [ ] I can have an agent change the plan with a request, as often as I need, until I approve it
+- [x] Work that tada refuses, such as migrations, infrastructure and login, is there **as work for a person**, at the right place in the order
 - [ ] When the specification changes, tada proposes what that means for the items that are left
 
-**Today:** nothing. The plan names a `planner`, but only as a word in the list of roles. With a backlog, the planner is simpler to add, because it only writes drafts. Until then, an assistant can do the same through [story 7](#7-share-the-backlog-with-manual-work).
+**Today:** an operator starts [`tada plan`](dev-setup.md#plan-a-specification) with an item or a file. The result is an epic with drafts, and says first what is wrong with the plan and which parts of the specification nothing covers. An item without criteria cannot be released. tada finds a part that is forgotten, and not whether an item does all of its part. The number of lines is an estimate of the agent. It was only tried with a scripted model, so nobody knows yet how good the plans of a real one are. There is no button on the pages. Changing a plan with a request, also after the specification changed, is TASK-29.12 [Rework a plan].
 
 ### 5. Settle questions, then release
 
@@ -339,7 +341,7 @@ The 26 tasks of phase 2, by what they are for:
    - 21.14 [Intake] and 21.15 [Clarification], raised to priority high (story 5)
    - 21.17 [MCP gateway], **moved forward,** with the backlog as its first tool (story 8)
    - 29.7 and 29.8: context, closing notes and follow-ups (stories 8 and 9): done
-   - 29.9 and 29.10: the map, then the planner (stories 10 and 4)
+   - 29.9 and 29.10: the map, then the planner (stories 10 and 4): done
    - 29.11: tada's own backlog moves from Backlog.md, which completes the epic (story 7)
 4. **Put only the checks next to it that unattended work needs:** 21.10 [Independent reviewer] in the pipeline, and 21.8 [Test integrity]. 21.9 [Reproducer] becomes optional with the general pipeline.
 5. **Move back:** 21.11 [Coverage] and 21.12 [Dependencies]. Until then the approver has to look at new packages. The experiments of phase 5 stay where they are.

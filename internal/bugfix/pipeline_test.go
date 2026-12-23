@@ -34,7 +34,7 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 		executions++
 		env := newEnvironment(t)
 		var a *Activities
-		env.OnActivity(a.Definition, mock.Anything).Return(pipeline, nil)
+		env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(pipeline, nil)
 		env.OnActivity(a.Start, mock.Anything, run).Return(Plan{Base: Point{"base", "tree"}}, nil)
 		env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 		env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
@@ -114,7 +114,7 @@ func TestUnsupported(t *testing.T) {
 			pipeline := set.Pipelines[pipelineName]
 			change(set, &pipeline)
 			set.Pipelines[pipelineName] = pipeline
-			_, err := (&Activities{Definitions: set}).Definition(t.Context())
+			_, err := (&Activities{Definitions: set}).definition(pipelineName)
 			require.ErrorContains(t, err, want)
 			require.True(t, isPerson(err))
 		})
@@ -160,7 +160,7 @@ func TestOtherPipeline(t *testing.T) {
 		}
 		steps = append(steps, text)
 	}
-	env.OnActivity(a.Definition, mock.Anything).Return(pipeline, nil)
+	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(pipeline, nil)
 	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Typed: true}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {

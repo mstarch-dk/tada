@@ -132,17 +132,19 @@ func TestFilledDatabase(t *testing.T) {
 	}
 }
 
-// TestFileInsteadOfPatch: a reviewer that finished does not stop 00019 from
-// going down and up again.
-func TestFileInsteadOfPatch(t *testing.T) {
-	conn := reset(t)
-	goose(t, "up")
-	exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, output_file = '/workspace/out.json'")
-	goose(t, "down-to", "18")
-	goose(t, "up")
-	var reason string
-	if err := conn.QueryRow(t.Context(), "SELECT reason FROM agent_runs").Scan(&reason); err != nil || reason != "failed" {
-		t.Errorf("the reason is %q, %v; want failed", reason, err)
+// TestNoPatch: a reviewer or a planner that finished does not stop 00019 and
+// 00033 from going down and up again.
+func TestNoPatch(t *testing.T) {
+	for result, version := range map[string]string{"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32"} {
+		conn := reset(t)
+		goose(t, "up")
+		exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, "+result)
+		goose(t, "down-to", version)
+		goose(t, "up")
+		var reason string
+		if err := conn.QueryRow(t.Context(), "SELECT reason FROM agent_runs").Scan(&reason); err != nil || reason != "failed" {
+			t.Errorf("%s: the reason is %q, %v; want failed", result, reason, err)
+		}
 	}
 }
 

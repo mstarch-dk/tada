@@ -82,6 +82,12 @@ func TestPrintRun(t *testing.T) {
 	}
 	assert.NotContains(t, text, "orchestrator-worker patch")
 
+	// A plan has no change.
+	planned := show(&tadav1.GetRunResponse{Status: "succeeded", EndReason: "the plan is MR-20, with 3 drafts"})
+	assert.Contains(t, planned, "Why it ended: the plan is MR-20, with 3 drafts")
+	assert.Contains(t, planned, "A person decides about each draft")
+	assert.NotContains(t, planned, "in staging: commit")
+
 	run.TranscriptDeleted = true
 	assert.Contains(t, show(run), "Transcript: deleted")
 	assert.Contains(t, show(&tadav1.GetRunResponse{Status: "running"}), "It has not ended. tada follow run-1")
