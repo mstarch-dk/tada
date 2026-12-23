@@ -1,9 +1,9 @@
 ---
-id: TASK-31
+id: TASK-31.1
 title: 'Backlog pages: suggestions while typing'
 status: To Do
 assignee: []
-created_date: '2026-12-23T11:37:46Z'
+created_date: '2026-12-23T11:38:04Z'
 labels:
   - backlog
   - ui
@@ -12,11 +12,12 @@ dependencies:
 references:
   - docs/user-stories.md
   - web/README.md
+parent_task_id: TASK-31
 priority: low
 type: enhancement
-ordinal: 93000
+ordinal: 94000
 workflow_history:
-  - at: '2026-12-23T11:37:46Z'
+  - at: '2026-12-23T11:38:04Z'
     status: To Do
 ---
 
