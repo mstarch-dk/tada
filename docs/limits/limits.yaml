@@ -2232,6 +2232,51 @@ limits:
     message: the … stack is still in use after 30 minutes
     seen: The console
     why: No reason is written down
+  - id: failure-question
+    area: runs
+    what: Question to a model about a failed run
+    value: €0.20, 4,000 tokens, 5 min
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/failures/keeper.go: costLimit = 200_000'
+      - 'internal/failures/question.go: maxTokens = 4000'
+      - 'internal/failures/keeper.go: answerTime = 5 * time.Minute'
+    per: run
+    protects: money
+    effect: stops
+    seen: '`tada failures check`'
+    note: Once for each run, also after an error, and at most one a minute. It counts in the cost of 24 hours. Only if a model is set for the role `classifier`.
+    why: A short answer about a few texts. Not measured
+  - id: failure-texts
+    area: runs
+    what: Texts about a failed run that a model reads
+    value: 16,000 characters, 2,000 of each
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/failures/question.go: maxTexts = 16000'
+      - 'internal/failures/question.go: maxPart = 2000'
+    per: question
+    protects: money
+    effect: cuts
+    silent: true
+    why: The newest results come first and say most. Not measured
+  - id: failure-sample
+    area: runs
+    what: Classes of failed runs that a person confirms
+    value: 1 in 10 of the rules, 1 in 3 of a model
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/failures/keeper.go: ruleSample = 10'
+      - 'internal/failures/keeper.go: modelSample = 3'
+    per: run
+    protects: quality
+    effect: remarks
+    seen: '`tada failures check`'
+    note: Also every run without a class, and every proposal that takes the blame off a model.
+    why: Not measured. `tada failures` shows how often a person agreed
   - id: eval-patch
     area: development
     what: Case of an evaluation
@@ -2931,7 +2976,12 @@ left_out:
   - {in: internal/environment/environment.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/evals/agent.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/evals/check.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
-  - {in: internal/evals/model.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/askmodel/askmodel.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
+  - {in: internal/failures/api.go, reason: 'The period and the reason in a request of a person, who sees the refusal'}
+  - {in: internal/failures/keeper.go, text: 'interval ', reason: 'How often it looks; the next round goes on'}
+  - {in: db/migrations/00036_failure_classes.sql, reason: 'The code shortens each text to these lengths before'}
+  - {in: db/queries/failures.sql, reason: 'The size of a round, which goes on with the rest, and of a list that says how many more there are'}
+  - {in: internal/failures/keeper.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/sandbox/docker/docker.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/sandbox/kubernetes/kubernetes.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/evals/run.go, text: 'context.WithTimeout(context.WithoutCancel(', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
@@ -2981,13 +3031,13 @@ left_out:
   - {in: internal/modelgateway/gateway.go, text: 'finishTime', reason: 'Time to record a call that has ended. It is part of model-stop-time'}
   - {in: internal/modelgateway/gateway.go, text: 'maxWait', reason: 'In the note of model-attempts'}
   - {in: cmd/tada/run.go, text: '1<<20', reason: 'Behind another limit in this list, which comes first'}
-  - {in: internal/evals/model.go, text: 'maxReply', reason: 'Behind another limit in this list, which comes first'}
+  - {in: internal/askmodel/askmodel.go, text: 'maxReply', reason: 'Behind another limit in this list, which comes first'}
   - {in: internal/platformconfig/sync.go, text: 'maxTag', reason: 'Behind another limit in this list, which comes first'}
   - {in: internal/promotion/items.go, text: '> 60', reason: 'A number that long is no item'}
   - {in: internal/gates/repository.go, text: '4<<10', reason: 'The target of a link; git allows no more'}
   - {in: internal/review/review.go, reason: 'The limits of the schema for a review, which the agent is told'}
   - {in: internal/evals/model.go, text: 'maxReason', reason: 'Shortens the reason of a review in an evaluation'}
-  - {in: internal/evals/model.go, text: '16 << 20', reason: 'A small directory for an evaluation'}
+  - {in: internal/askmodel/askmodel.go, text: '16 << 20', reason: 'A small directory for an evaluation'}
   - {in: internal/environment/secrets.go, reason: 'Calls of GitHub for the names of secrets, when an environment is built'}
   - {in: internal/environment/image.go, reason: 'A commit that is too short, so no limit'}
   - {in: internal/mcpgateway/hook.go, reason: 'The least length of a key'}

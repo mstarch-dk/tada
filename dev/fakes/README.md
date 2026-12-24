@@ -14,6 +14,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `plans-a-specification` | A planner: its first plan forgets two parts of the specification, and the second one is complete |
 | `reworks-a-plan` | A reworker: it adds an item at the first place, and changes the summary |
 | `review-stop`, `review-pass` | The answer of a reviewer that stops a patch, or lets it pass, for [evaluations](../../evals/README.md) |
+| `failure-class` | The class that a model proposes for a [failed run](../../internal/failures/README.md) with a made-up model |
 | `review-unclear` | The same without a verdict that can be used |
 | `review-agent-stop`, `review-agent-pass`, `review-agent-unclear` | The same for the [reviewer that is an agent](../../internal/review/README.md): it works in the sandbox and writes its findings into a file |
 

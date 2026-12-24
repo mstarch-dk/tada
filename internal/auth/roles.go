@@ -45,6 +45,7 @@ const (
 	ChangeModels       Action = "change the model of a role"
 	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
 	BlockTool          Action = "block a tool"
+	ClassifyFailure    Action = "say why a run failed"
 	// For the runs of a person. Nobody asks for it: the worker looks when a run
 	// begins (ADR-0021).
 	PullPackages Action = "let runs pull packages"
@@ -78,6 +79,7 @@ var needs = map[Action]Role{
 	ChangeModels:       Admin,
 	ApproveTool:        Admin,
 	BlockTool:          Admin,
+	ClassifyFailure:    Operator,
 	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
 	ReleaseItem:        Operator,

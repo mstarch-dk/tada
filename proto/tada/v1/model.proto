@@ -32,6 +32,8 @@ message RoleModel {
   // Empty if tada took it over from older settings.
   string set_by = 5;
   google.protobuf.Timestamp set_at = 6;
+  // Nothing needs it: without a model, nobody is asked in this role.
+  bool optional = 7;
 }
 
 message SetModelRequest {

@@ -15,7 +15,7 @@ import (
 )
 
 // appendOnly are the tables that a service can only add to.
-var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions", "actors", "item_numbers", "item_comments", "backlog_history", "tool_definitions"}
+var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions", "actors", "item_numbers", "item_comments", "backlog_history", "tool_definitions", "run_classifications"}
 
 // answers are the tables with what is known about eval cases, which no service
 // may read (ADR-0031).
@@ -70,6 +70,7 @@ func TestServiceRole(t *testing.T) {
 		"SELECT setval('events_id_seq', 1)",
 		"INSERT INTO run_controls DEFAULT VALUES", "DELETE FROM run_controls",
 		"INSERT INTO data_rules DEFAULT VALUES", "UPDATE data_rules SET run_days = 45", "DELETE FROM data_rules",
+		"INSERT INTO failure_classes VALUES ('mine', 'tada', 'x')", "UPDATE failure_classes SET cause = 'tada'", "DELETE FROM failure_classes",
 		"DELETE FROM work_items", "DELETE FROM requests", "DELETE FROM milestones", "DELETE FROM backlogs",
 		"INSERT INTO backlog_history (repository_id, field, actor_id, recorded_at) VALUES (id(1), 'x', id(1), '2020-01-01')",
 		"SET ROLE tada_migrator", "SET ROLE tada", "SET session_replication_role = replica",
@@ -88,7 +89,7 @@ func TestServiceRole(t *testing.T) {
 }
 
 // anyColumn is a column of each table, to try an UPDATE.
-var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed", "actors": "name", "item_numbers": "number", "item_comments": "text", "backlog_history": "field", "tool_definitions": "definition"}
+var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed", "actors": "name", "item_numbers": "number", "item_comments": "text", "backlog_history": "field", "tool_definitions": "definition", "run_classifications": "class"}
 
 // TestOtherDatabases tries every database of the server, with the Temporal and
 // Forgejo databases of compose among them.

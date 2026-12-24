@@ -1,12 +1,15 @@
 ---
 id: TASK-21.22
 title: Failure classification v1
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:41Z'
-updated_date: '2026-12-23T20:45:05Z'
+updated_date: '2026-12-24T08:45:06Z'
 field_updated_at:
-  content: '2026-12-23T20:45:05.899Z'
+  content: '2026-12-24T08:45:06.702Z'
+  status: '2026-12-24T08:45:06.702Z'
+  assignee: '2026-12-24T08:45:06.702Z'
 labels:
   - phase-2
   - eval
@@ -23,6 +26,9 @@ ordinal: 67220
 workflow_history:
   - at: '2026-12-22T07:39:42Z'
     status: To Do
+  - at: '2026-12-24T08:45:06Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -39,6 +45,19 @@ Failed runs are only useful if somebody sees why they fail. Plan v3 section 9.1 
 - [ ] #4 tada failures shows counts by class, model and definition version
 - [ ] #5 The first real runs are classified
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Migration: failure_classes (starter taxonomy plus tada_error, each with one cause), run_classifications (append-only: by a rule, a model or a person), failure_checks (what tada looked at and asked), runs.end_kind for ends that are no failure, and views for the result and the class of a run.
+2. internal/failures: rules over tada's own records (agent_runs, model_calls, fixed words of tada), a loop in orchestrator-worker that classifies every failed run, also old ones. Nothing in the pipeline changes.
+3. The rest: one question to a model from a sandbox that reaches only model-gateway, once for each run, only if the owner set a model for the role classifier. All text of the run is marked as untrusted. The answer is one of the known classes.
+4. A person confirms: a sample, every run without a class, and every proposal that takes the blame off a model.
+5. API and tada failures, tada failures check, tada failures classify.
+6. runcontrol.FinishAs and GiveBack record question, split, not_needed and draft; the database refuses them for a failed run. 21.29 and 30.x use it.
+7. Docs, diagram, tests on a throwaway Postgres, one end-to-end test with the fake model.
+8. Criterion 5 stays open: it needs the pilot.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
