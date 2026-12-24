@@ -85,6 +85,17 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		line("  %-8s %s (%s): the difference does NOT show it. To look at it: tada file %s %d <new file>", f.Kind, name(f.Path), changed(f), run, i+1)
 	}
 
+	section("New or changed packages")
+	if d := c.Dependencies; d == nil {
+		line("  No gate looked at them. Look for them in the difference.")
+	} else if len(d.Packages) == 0 {
+		line("  None.")
+	} else {
+		for _, p := range d.Packages {
+			line("  %s", revealed(dependency(p)))
+		}
+	}
+
 	section("Gates")
 	for _, g := range c.Gates {
 		line("  %-15s %s: %s", g.Gate, g.Outcome, strings.TrimSpace(indent(revealed(g.Summary))))
@@ -134,6 +145,26 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		line("  tada approve --unseen %d %s %s\n    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen, run, c.Tree, unseen)
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
+}
+
+func dependency(p *tadav1.Dependency) string {
+	text := fmt.Sprintf("%s %s %s: ", p.System, p.Name, p.Version)
+	if len(p.Before) == 0 {
+		text += "NEW"
+	} else {
+		text += "before " + strings.Join(p.Before, " and ")
+	}
+	if !p.Direct {
+		text += ", needed by another package"
+	}
+	text += ", licence " + p.Licence
+	if p.Published != "" {
+		text += ", published " + p.Published
+	}
+	if len(p.Vulnerabilities) > 0 {
+		text += ", KNOWN VULNERABILITIES, as before: " + strings.Join(p.Vulnerabilities, ", ")
+	}
+	return text
 }
 
 // changed says how much of a file changed, and what is unusual about it.

@@ -13,7 +13,7 @@ devSecrets: {}
 network:
   connections:
     api: {temporal: 7233, postgres: 5432, minio: 9000}
-    orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000}
+    orchestrator-worker: {temporal: 7233, postgres: 5432, minio: 9000, forgejo: 3000, package-mirror: 8080}
     model-gateway: {postgres: 5432, minio: 9000}
     # Both also reach the MCP servers; values-kind.yaml has the one for tests.
     agentgateway: {mcp-gateway: 8080, backlog-tools: 8080}

@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// FailureService says why runs failed and whose cause it was, so that a failure of
+// tada or of a provider does not count against a model. Fixed rules know some
+// failures, a model proposes a class for others, and a person has the last word
+// (internal/failures/README.md).
+service FailureService {
+  // GetFailures counts what came of the runs that ended.
+  rpc GetFailures(GetFailuresRequest) returns (GetFailuresResponse) {}
+  // ListFailuresToCheck has the failures that no rule and no model could name,
+  // and a sample of the others.
+  rpc ListFailuresToCheck(ListFailuresToCheckRequest) returns (ListFailuresToCheckResponse) {}
+  // ClassifyRun stores the class that a person gives a run. The last one counts.
+  rpc ClassifyRun(ClassifyRunRequest) returns (ClassifyRunResponse) {}
+}
+
+message FailureClass {
+  string name = 1;
+  // Whose cause it is: model, item, tada, provider or environment.
+  string cause = 2;
+  string about = 3;
+}
+
+message GetFailuresRequest {
+  // owner/name in staging or on the product. Empty: every repository.
+  string repository = 1;
+  // Runs that ended in this time. 0: 30 days.
+  int32 days = 2;
+  // Also runs with a made-up or a recorded model, which are for tests.
+  bool made_up = 3;
+}
+
+message GetFailuresResponse {
+  repeated ResultCount results = 1;
+  // How often a person said the same as tada.
+  repeated CheckedCount checked = 2;
+  repeated FailureClass classes = 3;
+  int32 days = 4;
+}
+
+// ResultCount is a number of runs that are the same in everything else here.
+message ResultCount {
+  // change, plan, question, split, not_needed, draft, stopped or failed.
+  string result = 1;
+  // Empty: the run has no class. A run that did not fail can have one from a person.
+  string class = 2;
+  string cause = 3;
+  // rule, model or person.
+  string source = 4;
+  // False for a proposal of a model that frees a model of the blame, until a
+  // person has said the same.
+  bool settled = 5;
+  // The model of the agent that the run counts for. Empty: no agent worked.
+  string model = 6;
+  // The pipeline, and its version in platform-config. 0: the one that is part of
+  // tada_version.
+  string pipeline = 7;
+  int32 version = 8;
+  string tada_version = 9;
+  int32 runs = 10;
+}
+
+message CheckedCount {
+  // rule or model.
+  string source = 1;
+  int32 checked = 2;
+  int32 agreed = 3;
+}
+
+message ListFailuresToCheckRequest {
+  string repository = 1;
+  bool made_up = 2;
+}
+
+message ListFailuresToCheckResponse {
+  // Those without a class first, and then the newest first.
+  repeated FailureToCheck failures = 1;
+  // How many there are, also those that are not in the list.
+  int32 total = 2;
+  repeated FailureClass classes = 3;
+}
+
+message FailureToCheck {
+  string run_id = 1;
+  string repository = 2;
+  string title = 3;
+  google.protobuf.Timestamp ended_at = 4;
+  string end_reason = 5;
+  // Empty: neither a rule nor a model has named one.
+  string class = 6;
+  string cause = 7;
+  string source = 8;
+  // The rule or the model.
+  string said_by = 9;
+  // Why, in the words of the rule or the model.
+  string reason = 10;
+  // Why a model that was asked proposed nothing.
+  string problem = 11;
+}
+
+message ClassifyRunRequest {
+  string run_id = 1;
+  string class = 2;
+  string reason = 3;
+}
+
+message ClassifyRunResponse {}

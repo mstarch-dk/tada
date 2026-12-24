@@ -22,6 +22,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/environment"
+	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
 	"tada/internal/modelgateway"
 	"tada/internal/sandbox"
@@ -34,6 +35,7 @@ type Gate string
 const (
 	ChangedFiles  Gate = "changed_files"  // no protected path and no refused type
 	Secrets       Gate = "secrets"        // no new secret
+	Dependencies  Gate = "dependencies"   // no new package with a known vulnerability or a licence that is not allowed
 	Build         Gate = "build"          // it builds
 	Lint          Gate = "lint"           // the linters find nothing
 	Tests         Gate = "tests"          // every test of main still reports, and none is worse
@@ -43,7 +45,10 @@ const (
 
 // All gates of phase 1. A change without a plan is good only if each of them let
 // it go on for its tree.
-var All = []Gate{ChangedFiles, Secrets, Build, Lint, Tests, Reproduction, ExistingTests}
+var All = []Gate{ChangedFiles, Secrets, Dependencies, Build, Lint, Tests, Reproduction, ExistingTests}
+
+// gatesOfSchema1 are the gates of a report of schema 1.
+var gatesOfSchema1 = []Gate{ChangedFiles, Secrets, Build, Lint, Tests, Reproduction, ExistingTests}
 
 // MaxTries is how often an agent may work on one work item in a run, the first
 // time included.
@@ -128,7 +133,7 @@ type Report struct {
 	Baseline    string    `json:"baseline"`    // key of the object
 	Started     time.Time `json:"started"`
 	Ended       time.Time `json:"ended"`
-	// Gates are all that had to run. Reports of schema 1 have none: it was All.
+	// Gates are all that had to run. Reports of schema 1 have none.
 	Gates   []Gate   `json:"gates"`
 	Results []Result `json:"results"`
 	// NotRun are the gates after the first one that failed.
@@ -139,7 +144,7 @@ type Report struct {
 func (r Report) Passed() bool {
 	gates := r.Gates
 	if len(gates) == 0 {
-		gates = All
+		gates = gatesOfSchema1
 	}
 	for _, gate := range gates {
 		if !slices.ContainsFunc(r.Results, func(result Result) bool { return result.Gate == gate && result.Outcome.Good() }) {
@@ -255,6 +260,9 @@ type Runner struct {
 	Store     Store
 	// Quarantine has the lists. Nil: QuarantineLists.
 	Quarantine fs.FS
+	// Packages knows licences and vulnerabilities. Without it, a change with a
+	// new package is an error.
+	Packages packages.Registry
 }
 
 var (
@@ -293,6 +301,7 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 	if j.quarantine, err = quarantineOf(lists, j.spec.Name); err != nil {
 		return Report{}, err
 	}
+	j.packages = r.Packages
 	if j.after, err = change.Repository.tree(ctx, change.Commit); err != nil {
 		return Report{}, err
 	}
@@ -364,6 +373,7 @@ type job struct {
 	plan       *Plan
 	baseline   Baseline
 	quarantine quarantine
+	packages   packages.Registry
 	results    []Result // of the gates so far
 }
 

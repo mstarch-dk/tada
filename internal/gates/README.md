@@ -1,13 +1,13 @@
 # internal/gates
 
-Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
+Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) and, for new packages, [ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
 
 The [bug-fix flow](../bugfix/README.md) uses it.
 
 ## Use it
 
 ```go
-runner := &gates.Runner{Version: version, Sandboxes: provider, Store: gates.Postgres{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}}
+runner := &gates.Runner{Version: version, Sandboxes: provider, Store: gates.Postgres{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, Packages: packages.Mirror{Address: "package-mirror:8080"}}
 
 // Before the agent starts, in a step of its own:
 _, err := runner.Baseline(ctx, gates.Change{Step: baselineStep, Repository: clone, Base: base, Snapshot: snapshot})
@@ -21,7 +21,7 @@ case gates.ToPerson: // needs_person
 }
 ```
 
-- **Without a `Plan`, the seven gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
+- **Without a `Plan`, the eight gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
 - **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
@@ -46,6 +46,8 @@ case gates.ToPerson: // needs_person
 | Commit `node_modules` or `.venv` in any directory, with changed tools or libraries | `changed_files` |
 | Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
 | Hide a file with `.gitattributes` | It is protected, and the files are read without it |
+| Add a package with a known vulnerability, a refused licence, a made-up name or another source | `dependencies` |
+| Write a lock file that tada reads in another way than the package manager, such as with a name twice | `dependencies`: it does not pass what it cannot read |
 | Allow a secret with a comment or a list of exceptions | `secrets` reads neither |
 
 Not caught, but in the diff that a person reads:
@@ -53,9 +55,37 @@ Not caught, but in the diff that a person reads:
 - Code of the product that notices a test run and lies.
 - Settings in files with other contents, such as `pyproject.toml`, `package.json` or a `Makefile`. The approver gets their names.
 - A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
+- A malicious package that nobody has reported. The approver gets every new package with its date and licence.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
+
+## Packages
+
+`dependencies` compares the files that name packages on `main` and in the commit, in every directory. It runs without a sandbox ([packages](packages/packages.go)).
+
+| Language | Read |
+| --- | --- |
+| Go | `go.mod`, `go.work` |
+| npm | `package.json`, `package-lock.json` and `npm-shrinkwrap.json` from npm 7, `pnpm-lock.yaml` from version 6 |
+| Python | `pyproject.toml`, `uv.lock`, `poetry.lock`, `requirements*.txt` |
+
+- **A changed file of another tool fails the gate,** such as `yarn.lock`, `Cargo.lock` or `pom.xml`. To support one, add a reader and, if needed, its registry.
+- **An advisory or a licence that `main` has already for a package does not count.** So an update that repairs one of two vulnerabilities passes.
+- **An outage of the mirror or of deps.dev is an error,** and costs no try.
+
+### Licences
+
+[definitions/licences/common.yaml](../../definitions/licences/common.yaml) lists the allowed ones by their [SPDX](https://spdx.org/licenses/) name. A file named after an environment adds to it, for one repository. Only a person changes them.
+
+When a package has no licence that deps.dev knows, read it at its source and record it:
+
+```yaml
+packages:
+  pypi/pandas: BSD-3-Clause
+```
+
+This never replaces a licence that the registry has.
 
 ## What is stored
 

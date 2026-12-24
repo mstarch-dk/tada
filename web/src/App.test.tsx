@@ -28,6 +28,12 @@ const change: MessageInitShape<typeof GetChangeResponseSchema> = {
   gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }],
   pullRequestTitle: "tada: Items missing", pullRequestBody: "An agent did this",
   closingNote: { done: "Rounds up", decided: "Not in the caller, because three use it", notChecked: "Very large reports" },
+  dependencies: {
+    packages: [
+      { system: "npm", name: "left-pad", version: "1.3.0", direct: true, licence: "WTFPL", published: "2018-04-09" },
+      { system: "npm", name: "lodash", version: "4.17.21", before: ["4.17.20"], licence: "MIT", vulnerabilities: ["GHSA-1"] },
+    ],
+  },
 };
 
 let approved: ApproveChangeRequest[];
@@ -106,6 +112,7 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   for (const text of [
     "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
     "+new", "No reviewer has looked at it", "tada: Items missing", tree,
+    "npm left-pad", "1.3.0New", "WTFPL", "2018-04-09", "Before: 4.17.20", "Needed by another package", "Known vulnerabilities, as before: GHSA-1",
   ]) {
     expect(container.textContent).toContain(text);
   }
@@ -115,6 +122,14 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   fireEvent(evidence, new Event("toggle"));
   await screen.findByText("go test ./...");
   screen.getByText("a new field");
+});
+
+test("the page tells no new packages from packages that nobody looked at", async () => {
+  open(`/runs/${id}`, { change: { ...change, dependencies: {} } });
+  await screen.findByText("None.");
+  cleanup();
+  open(`/runs/${id}`, { change: { ...change, dependencies: undefined } });
+  await screen.findByText(/No gate looked at them/);
 });
 
 test("an outcome and a gate that the page does not know are shown", async () => {
@@ -223,6 +238,7 @@ test("text of an agent is only text", async () => {
     },
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
+      dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },
     },

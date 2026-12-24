@@ -121,8 +121,10 @@ type RoleModel struct {
 	// Nobody has set one, and this is the model of the definition.
 	FromDefinition bool `protobuf:"varint,4,opt,name=from_definition,json=fromDefinition,proto3" json:"from_definition,omitempty"`
 	// Empty if tada took it over from older settings.
-	SetBy         string                 `protobuf:"bytes,5,opt,name=set_by,json=setBy,proto3" json:"set_by,omitempty"`
-	SetAt         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=set_at,json=setAt,proto3" json:"set_at,omitempty"`
+	SetBy string                 `protobuf:"bytes,5,opt,name=set_by,json=setBy,proto3" json:"set_by,omitempty"`
+	SetAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=set_at,json=setAt,proto3" json:"set_at,omitempty"`
+	// Nothing needs it: without a model, nobody is asked in this role.
+	Optional      bool `protobuf:"varint,7,opt,name=optional,proto3" json:"optional,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -197,6 +199,13 @@ func (x *RoleModel) GetSetAt() *timestamppb.Timestamp {
 		return x.SetAt
 	}
 	return nil
+}
+
+func (x *RoleModel) GetOptional() bool {
+	if x != nil {
+		return x.Optional
+	}
+	return false
 }
 
 type SetModelRequest struct {
@@ -305,7 +314,7 @@ const file_tada_v1_model_proto_rawDesc = "" +
 	"\x11ListModelsRequest\"V\n" +
 	"\x12ListModelsResponse\x12*\n" +
 	"\x06models\x18\x01 \x03(\v2\x12.tada.v1.RoleModelR\x06models\x12\x14\n" +
-	"\x05known\x18\x02 \x03(\tR\x05known\"\xc8\x01\n" +
+	"\x05known\x18\x02 \x03(\tR\x05known\"\xe4\x01\n" +
 	"\tRoleModel\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x1e\n" +
 	"\n" +
@@ -314,7 +323,8 @@ const file_tada_v1_model_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12'\n" +
 	"\x0ffrom_definition\x18\x04 \x01(\bR\x0efromDefinition\x12\x15\n" +
 	"\x06set_by\x18\x05 \x01(\tR\x05setBy\x121\n" +
-	"\x06set_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x05setAt\"[\n" +
+	"\x06set_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x05setAt\x12\x1a\n" +
+	"\boptional\x18\a \x01(\bR\boptional\"[\n" +
 	"\x0fSetModelRequest\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x1e\n" +
 	"\n" +

@@ -74,7 +74,7 @@ flowchart TB
   agentgw["agentgateway"]
   forgejo[("forgejo")]
   mirror["package-mirror"]
-  registries["Package registries<br/>Go, npm, PyPI"]
+  registries["Package registries<br/>Go, npm, PyPI,<br/>and deps.dev"]
   llm["Model providers"]
   mcpgw["mcp-gateway"]
   backlogtools["backlog-tools"]
@@ -122,10 +122,11 @@ In a cluster, these are the only connections between the services. Network polic
 | `orchestrator-worker` | `postgres:5432` | tada's data |
 | `orchestrator-worker` | `minio:9000` | artifacts, the events of agents, and the deletion of both |
 | `orchestrator-worker` | `forgejo:3000` | branches, the users of runs, and the signed versions of the definitions |
+| `orchestrator-worker` | `package-mirror:8080` | licences and known vulnerabilities of new packages |
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |
-| `package-mirror` | `outside:443` | package registries |
+| `package-mirror` | `outside:443` | package registries, and deps.dev |
 | `agentgateway` | `mcp-gateway:8080` | the public keys for run tokens, and a decision about each request and result |
 | `agentgateway` | `backlog-tools:8080` | calls of the tools of the backlog |
 | `mcp-gateway` | `postgres:5432` | runs, approved tools and calls |
@@ -169,7 +170,7 @@ In a cluster, these are the only connections between the services. Network polic
 | Service | State | Phase | Job | Credentials it holds | Source |
 | --- | --- | --- | --- | --- | --- |
 | `api` | built | 0 | The API for UI and CLI. Today the login with sessions and roles, the tokens of assistants, the shared backlog, also as files for Backlog.md, work items and runs, messages to agents and interrupts, which the worker passes on, the decision about a change, the transcript of a run, and the hello path | Certificate for Temporal, database, object storage (reads only what an approver sees), its client secret for Dex | Plan 1, ADR-0019 |
-| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines and gates. Today it leads a bug fix from a work item to staging, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, deletes [recorded data](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) whose time is over and the [branches of deleted runs](../adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md), copies the [signed versions of the definitions](../adr/0036-the-owner-signs-each-version-of-the-definitions.md) into Postgres, and has the command that stops all runs | Certificate for Temporal, database, object storage (writes, deletes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users, branch rules and the branches and pull requests of deleted runs. In a cluster also a login that may only read snapshots. Later the key to the sandbox server | Plan 1, ADR-0005, 0019, 0027, 0029, 0036 |
+| `orchestrator-worker` | built | 0 | Runs the workflows: pipelines and gates. Today it leads a bug fix from a work item to staging, runs the hello path, cleans up the sandboxes and the Forgejo users of runs, deletes [recorded data](../adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) whose time is over and the [branches of deleted runs](../adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md), copies the [signed versions of the definitions](../adr/0036-the-owner-signs-each-version-of-the-definitions.md) into Postgres, says [why runs failed](pipeline.md#why-a-run-failed), and has the command that stops all runs | Certificate for Temporal, database, object storage (writes, deletes, and reads only artifacts), the signing key for run tokens, and two tokens for Forgejo: of `tada-bot`, and of an administrator for users, branch rules and the branches and pull requests of deleted runs. In a cluster also a login that may only read snapshots. Later the key to the sandbox server | Plan 1, ADR-0005, 0019, 0027, 0029, 0036 |
 | `tada` | built | 0 | Command-line client, and before the UI the only way to use the pilot. Today login and roles; the shared backlog, with JSON, and for [assistants](../assistants.md) with instructions and as an MCP server; import and export of a backlog as files of Backlog.md; work items and runs, followed live; messages to agents, interrupt and stop; why a run ended, its cost, and where its change, transcript and gate results are; and the decision about its change. For developers also `tada eval`, which measures reviewers on a development machine without `api` (ADR-0031). Nothing that it prints can control the terminal | The session of its user, or the token of an assistant | Plan 1 |
 | `dex` | built | 1 | Login of people with GitHub; in the local stack with fixed users. Adopted | Client secret for GitHub, its own signing key, database | ADR-0019 |
 | `web` | built | 2 | The pages for people, which run in their browser: the shared backlog with a map, where people also write; runs, the evidence of a run, the decision about its change, and the tokens of the person's assistants. `api` serves them where `WEB_URL` is set, so there is no container of its own. The pilot does not have them yet | The session of its user, in a cookie that no script can read | ADR-0007, ADR-0035 |
@@ -183,7 +184,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `backlog-tools` | built | 3 | The MCP server with which agents search and read the released and finished items of their repository, ask a person for a decision, which ends their run, propose other work as drafts, leave a closing note, and store or change the plan of a specification as drafts. It takes run, step and repository only from headers of `agentgateway`. In compose and kind; the pilot does not have it yet | Database, its own key as an MCP server | ADR-0038 |
 | `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |
 | `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
-| `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
+| `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries, and facts about new packages for the gates. Adopted: nginx | None | ADR-0021, ADR-0044 |
 | `forwarder` | built | 1 | Passes connections from a sandbox to fixed addresses; one for each run. No run uses it yet | None | ADR-0005 |
 | `sandbox-launcher` | built | 1 | The first process of a sandbox in Kubernetes: checks the isolation and sets the limits that a pod spec cannot express. The pilot does not use it | None | Threat T06 |
 | `docker-proxy` | built | 1 | Gives `orchestrator-worker` what it needs of a Docker daemon, and refuses everything else | The Docker socket, which is as good as root on the machine | Threat T06 |

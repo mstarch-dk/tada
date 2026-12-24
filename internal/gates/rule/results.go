@@ -9,6 +9,7 @@ package rule
 var Results = map[string]any{
 	"changed_files":  Files{},
 	"secrets":        Secrets{},
+	"dependencies":   Dependencies{},
 	"build":          Commands{},
 	"lint":           Commands{},
 	"tests":          Tests{},
@@ -44,6 +45,44 @@ type Secret struct {
 	Rule string `json:"rule"`
 	File string `json:"file"`
 	Line int    `json:"line"`
+}
+
+// Dependencies are the packages that a change adds or changes.
+type Dependencies struct {
+	Changed []Dependency `json:"changed"`
+	// Unreadable are changed files that name packages in a form that tada does
+	// not read.
+	Unreadable []string `json:"unreadable"`
+	// Unclear is what asks for a package without a fixed version, or without the
+	// lock file having it.
+	Unclear []string `json:"unclear"`
+}
+
+// Dependency is one version of a package that main does not have. Its name and
+// version come from an agent, and the rest from the registry data.
+type Dependency struct {
+	System  string `json:"system"` // go, npm or pypi
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Before are the versions on main. Empty: the package is new.
+	Before []string `json:"before"`
+	// Direct: the repository asks for it, and not only another package.
+	Direct bool     `json:"direct"`
+	Files  []string `json:"files"`
+	// Source is where it comes from, if not from the public registry.
+	Source string `json:"source"`
+	// Known is false when the registry data does not have this version.
+	Known     bool   `json:"known"`
+	Published string `json:"published"` // a date, or empty
+	Licence   string `json:"licence"`
+	// LicenceAllowed says whether it is on the list of the owner, and
+	// LicenceOnMain whether a version on main has the same one.
+	LicenceAllowed bool `json:"licence_allowed"`
+	LicenceOnMain  bool `json:"licence_on_main"`
+	// Vulnerabilities are all known ones, and NewVulnerabilities those that no
+	// version on main has.
+	Vulnerabilities    []string `json:"vulnerabilities"`
+	NewVulnerabilities []string `json:"new_vulnerabilities"`
 }
 
 // Commands ran one after the other.

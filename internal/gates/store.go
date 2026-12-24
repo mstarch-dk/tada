@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/artifact"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	"tada/internal/modelgateway"
 )
@@ -31,6 +32,9 @@ type Store interface {
 	// End stores the report and ends the step. The first one counts, and is
 	// returned.
 	End(ctx context.Context, step uuid.UUID, report Report) (Report, error)
+	// Dependencies returns what the last gates of a run found about the packages
+	// of a tree, or nothing if the gate for them did not run.
+	Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error)
 	// Baseline returns what was recorded for a tree in an environment, and its
 	// key, or nothing.
 	Baseline(ctx context.Context, environment, tree string) (*Baseline, string, error)
@@ -137,6 +141,28 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 		return Report{}, err
 	}
 	return *stored, nil
+}
+
+// Dependencies implements Store.
+func (p Postgres) Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error) {
+	stored, err := db.New(p.Pool).GetGateReportForTree(ctx, db.GetGateReportForTreeParams{RunID: pgUUID(run), TreeHash: tree})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil //nolint:nilnil // none is not an error
+	}
+	if err != nil {
+		return nil, err
+	}
+	var report Report
+	if err := p.get(ctx, stored.ObjectKey, stored.Sha256, &report); err != nil {
+		return nil, err
+	}
+	for _, result := range report.Results {
+		if result.Check == Dependencies {
+			var found rule.Dependencies
+			return &found, json.Unmarshal(result.Judged, &found)
+		}
+	}
+	return nil, nil //nolint:nilnil // as above
 }
 
 // baselineKey says what the baseline belongs to, so that it is found again.

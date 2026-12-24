@@ -28,6 +28,7 @@ What the words mean in tada. A word can mean something else in another product.
 | **Pipeline** | The steps of a run and their order ([picture](architecture/pipeline.md)) |
 | **Transcript** | All that an agent said and did. Each reading is recorded, and it is deleted after 30 days |
 | **Steering** | Sending a message to a working agent, or interrupting it. It counts when the change is approved |
+| **Failure class** | Why a run failed, such as `spec_ambiguity`. Each class has one cause: model, item, tada, provider or environment ([how](guide/runs.md#why-runs-fail)) |
 | **Pause** | A stop of a repository or of everything: new runs wait until an administrator resumes ([how](runbooks/stop-runs.md)) |
 
 ## The decision

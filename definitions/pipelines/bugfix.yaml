@@ -6,7 +6,7 @@
 language: 1
 kind: pipeline
 name: bugfix
-description: One agent reproduces and fixes a bug. Seven gates judge the change, and a person decides.
+description: One agent reproduces and fixes a bug. Eight gates judge the change, and a person decides.
 task_types: [bug_fix]
 budget: {cost_eur: 2, minutes: 240} # ADR-0026
 trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
@@ -22,7 +22,7 @@ steps:
         kind: gate
         stages:
           - [changed_files]
-          - [secrets]
+          - [secrets, dependencies]
           - [build, lint, tests]
           - [reproduction, existing_tests]
   - id: approve

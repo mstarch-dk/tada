@@ -23,4 +23,16 @@ tada models set implementer claude-sonnet-5-5
 - the [data level](repositories.md#6-decide-who-may-see-its-code) of the repository does not allow a provider
 - two agents that must be independent, such as a reviewer and the implementer, have models of one family
 
+## Let a model say why runs failed
+
+Fixed rules know why some runs [failed](../guide/runs.md#why-runs-fail). For the others tada can ask a model, which is off until you set one:
+
+```bash
+tada models set classifier mistral-5-flash
+```
+
+- **It costs money:** at most €0.20 for each failed run that no rule knows, once, and within the limit for 24 hours. It also asks about older runs, one each minute at most.
+- **The model reads** the item, the reason, and what the gates and the agent said about the run. The data level of the repository decides which model may.
+- **`tada models unset classifier`** stops it. Then a person classifies these runs.
+
 Why it works this way is in [ADR-0043](../adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md).

@@ -84,7 +84,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Triage | The maintainer who starts the run picks the type by hand | `requirements-analyst` proposes, fixed rules decide |
 | Clarification, acceptance criteria | By hand | In the pipeline |
 | Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
-| Gates | [Seven](#gates-of-phase-1), including the check of changed files | The full set |
+| Gates | [Eight](#gates-of-phase-1), including the checks of changed files and new packages | The full set |
 | Independent reviewer | – | Yes. The step is built, and joins the pipeline with TASK-21.23 |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
@@ -138,6 +138,7 @@ flowchart LR
   commit["Commit of<br/>the agent"]
   files{"changed_files"}
   secrets{"secrets"}
+  packages{"dependencies<br/>new packages"}
   whole{"build, lint,<br/>tests"}
   before{"reproduction<br/>old code, new tests"}
   existing{"existing_tests<br/>new code, old tests"}
@@ -148,7 +149,9 @@ flowchart LR
 
   commit --> files
   files -->|"passed"| secrets
+  files -->|"passed"| packages
   secrets -->|"passed"| whole
+  packages -->|"passed"| whole
   main -->|"known failures"| whole
   list -->|"unstable tests"| whole
   list -->|"unstable tests"| existing
@@ -158,6 +161,7 @@ flowchart LR
   existing -->|"passed"| approve
   files -->|"refused"| person
   secrets -->|"failed"| again
+  packages -->|"failed"| again
   whole -->|"failed"| again
   before -->|"failed"| again
   existing -->|"failed"| again
@@ -169,12 +173,12 @@ flowchart LR
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class approve,person,list person
-  class files,again service
+  class files,packages,again service
   class main,secrets,whole,before,existing sandbox
   class commit external
 ```
 
-Each red box is a new sandbox that the agent never saw; tada judges the results outside. Every gate stores its result with the tree hash, the evidence and what it did not check.
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). Every gate stores its result with the tree hash, the evidence and what it did not check.
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason.
 
@@ -288,5 +292,46 @@ flowchart LR
 **Requests come early.** The page of the release shows those that hold the items back, and those that tada foresees by fixed rules. A need that shows only during the work ends the run and raises one request; after a yes, tada begins again.
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
+
+## Why a run failed
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  ended["Run has ended"]
+  failed{"Failed?"}
+  other["Change, plan, question,<br/>split, nothing to do,<br/>draft, stopped"]
+  rules{"Fixed rules"}
+  model["Model proposes,<br/>if one is set"]
+  person["Person confirms<br/>or corrects"]
+  named["Class of the run<br/>and its cause"]
+  counts["tada failures"]
+
+  ended --> failed
+  failed -->|"no"| other
+  failed -->|"yes"| rules
+  rules -->|"certain"| named
+  rules -->|"unknown"| model
+  model -->|"proposal"| named
+  model -->|"unsure"| person
+  named -->|"sample"| person
+  person -->|"last word"| named
+  named --> counts
+  other --> counts
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class person person
+  class ended,failed,rules,counts service
+  class named,other store
+  class model sandbox
+```
+
+This happens after the run and changes nothing in it. `orchestrator-worker` looks at every failed run, also older ones. Each class has one cause: the model, the item, tada, the provider or the environment, and only the first counts against a model. The rules read only what tada and `model-gateway` noted, and no text of an agent or a repository. The model answers from a sandbox, once for each run at most. A proposal that takes the blame off a model counts only after a person has confirmed it ([internal/failures](../../internal/failures/README.md)).
+
+Of the ends that are no failure, a proposal to split, nothing to do and a draft have a place in the database, and no run ends like this yet.
 
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

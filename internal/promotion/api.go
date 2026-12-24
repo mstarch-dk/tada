@@ -89,6 +89,15 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 		if n := evidence.Note; n != nil {
 			answer.ClosingNote = &tadav1.ClosingNote{Done: n.Done, Decided: n.Decided, NotChecked: n.NotChecked}
 		}
+		if d := evidence.Dependencies; d != nil {
+			answer.Dependencies = &tadav1.Dependencies{}
+			for _, p := range d.Changed {
+				answer.Dependencies.Packages = append(answer.Dependencies.Packages, &tadav1.Dependency{
+					System: p.System, Name: p.Name, Version: p.Version, Before: p.Before, Direct: p.Direct,
+					Licence: p.Licence, Published: p.Published, Vulnerabilities: p.Vulnerabilities,
+				})
+			}
+		}
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{
 				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of files of at most 10 MB

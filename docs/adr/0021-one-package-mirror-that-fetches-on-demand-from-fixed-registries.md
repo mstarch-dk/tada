@@ -22,6 +22,8 @@ The threat model wanted the mirror to serve only versions that a lockfile on `ma
 | npm | `npm`, `pnpm` | `registry.npmjs.org` | Package data and package files only |
 | Python | `uv` 0.14 | `pypi.org`, `files.pythonhosted.org` | As npm |
 
+*Note 2026-12-24: a sixth fixed address, `api.deps.dev`, answers tada's question about the licence and the known vulnerabilities of a version, at `/deps/` ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). Nothing from there is kept.*
+
 Everything else is refused: other ecosystems, private registries, dependencies from a git address, and toolchains. Those belong in the image of the environment.
 
 Rules:
@@ -49,7 +51,7 @@ This part is designed here and built with the forwarder (TASK-12.5) and the role
 ## Consequences
 
 - **The agent is not stopped by a missing package,** which is the purpose.
-- **Accepted risk: an agent can install a malicious package.** Its code runs in a sandbox without secrets and without another way out. The danger is the pull request: until the dependency gate exists, only the person who approves it looks at new packages.
+- **Accepted risk: an agent can install a malicious package.** Its code runs in a sandbox without secrets and without another way out. The danger is the pull request: only the person who approved it looked at new packages at first. *Note 2026-12-24: a gate now checks each new package for known vulnerabilities and its licence, and shows the list to that person ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)).*
 - **Accepted risk: small leaks remain.** The registries see every name that is asked for. The owner of a public package sees how often it is downloaded, which could carry a few bits. GitHub and the other known hosts see requests for repositories that do not exist.
 - **A Go module on an unlisted host fails** with a message that names the list. This can still stop a run, but the common hosts are listed.
 - **`uv` support uses a preview feature** (`proxy-index`). An update of `uv` can change it; `make mirror-test` would show it.
@@ -77,7 +79,7 @@ It is not built now, because tools reach a sandbox through `mcp-gateway` in phas
 ## Revisit trigger
 
 - `mcp-gateway` exists: decide on `pull_package`.
-- A second person starts runs, or the dependency gate is built.
+- A second person starts runs.
 - An agent installs a malicious package, or one that does not exist under the intended name.
 - Runs fail often because a Go host is missing from the list.
 - A repository needs a private registry or another ecosystem.
