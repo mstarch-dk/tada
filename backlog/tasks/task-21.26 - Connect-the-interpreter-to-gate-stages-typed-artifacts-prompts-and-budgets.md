@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T15:40:55Z'
-updated_date: '2026-12-22T22:55:08Z'
+updated_date: '2026-12-24T13:26:25Z'
 field_updated_at:
   status: '2026-12-22T22:55:08.662Z'
   assignee: '2026-12-22T21:44:55.972Z'
-  content: '2026-12-22T22:55:08.662Z'
+  content: '2026-12-24T13:26:25.656Z'
 labels:
   - phase-2
   - definitions
@@ -118,6 +118,8 @@ workflow_history:
   - at: '2026-12-22T22:55:08Z'
     from: In Progress
     status: Done
+  - at: '2026-12-24T13:25:55Z'
+    checked: {ac: [7]}
 ---
 
 ## Description
@@ -134,7 +136,7 @@ TASK-21.5 [PipelineInterpreter], 21.6 [Typed artifacts] and 21.7 [Gates as defin
 - [x] #4 Workflows still carry only references, and runs that began before the change can finish: the recorded histories replay
 - [x] #5 The prompt of an agent comes from its prompt definition, and that of the implementer is the same text as before
 - [x] #6 The budgets of a pipeline and an agent take effect, and no definition can raise the limits in run_controls or go around a stop switch
-- [ ] #7 With the bug-fix definition the results are as before: make bugfix-test, gates-test, artifacts-test and the e2e on compose pass with all of this together
+- [x] #7 With the bug-fix definition the results are as before: make bugfix-test, gates-test, artifacts-test and the e2e on compose pass with all of this together
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -164,10 +166,12 @@ Details settled in this task (ADR-0041):
 Evidence: #1 TestUnsupported, TestOtherPipeline in internal/bugfix, and TestOtherPipeline in bugfix-test with the real gates. #2 and #3 TestStart, TestFeedback and TestOtherPipeline in bugfix-test, TestGates in gates-test. #4 TestReplay with v1, v2 and v3, and TestStart looks for texts in the histories. #5 TestTaskIsTheSame, with files made by the old code. #6 TestBudgets in runcontrol-test, TestPostgresFlow in gateway-test, TestOtherPipeline in bugfix-test for the time.
 
 Criterion 7 is open: the user decided on 2026-12-22 to drop the end-to-end suites, to stop the remaining checks and to close the task without it. artifacts-test passed. gates-test and bugfix-test were stopped before their end, without a failure: TestNode and TestMemory of gates-test, and TestGates, TestStop, TestLimitsOnTime, TestTwoRunsAtOnce and TestMaliciousIssue of bugfix-test have no result. dev-e2e was stopped with 13 tests passed and TestFlow, TestEval and TestStopWorkingAgent unfinished. kind-e2e never ran.
+
+2026-12-24, criterion 7: on main at 66db1da, bugfix-test, gates-test, artifacts-test and make e2e-full (dev-e2e and kind-e2e) passed, with all of this together.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-A run takes its gates, prompts, inputs and budgets from its definitions, and its steps hand over typed artifacts (diff, gate-results) with the mark for untrusted content. Budgets only lower limits. Runs from before finish in the old way; eleven histories replay. Decisions: ADR-0041. Migration 00024. Criteria 1 to 6 are proven; criterion 7 is open by decision of the user, because the e2e suites and parts of bugfix-test and gates-test have no result. Follow-ups: other outputs of agents (21.9), gates that promotion asks for (21.23).
+A run takes its gates, prompts, inputs and budgets from its definitions, and its steps hand over typed artifacts (diff, gate-results) with the mark for untrusted content. Budgets only lower limits. Runs from before finish in the old way; eleven histories replay. Decisions: ADR-0041. Migration 00024. All criteria are proven; criterion 7 was left open at first by decision of the user, and shown by the consolidated test on main at 66db1da on 2026-12-24. Follow-ups: other outputs of agents (21.9), gates that promotion asks for (21.23).
 <!-- SECTION:FINAL_SUMMARY:END -->
