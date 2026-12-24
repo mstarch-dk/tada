@@ -61,6 +61,7 @@ INSERT INTO outcome_signals (repository_id, kind, commit_sha, commits, target_co
 INSERT INTO outcome_watch (repository_id, main_commit, pulls_until) VALUES (id(1), repeat('d', 40), now());
 INSERT INTO run_messages (step_id, person_id, text, delivered_at) VALUES (id(1), id(1), 'Look at the last page.', now());
 INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1));
+INSERT INTO plan_versions (step_id, number, sha256, content) VALUES (id(1), 1, repeat('a', 64), '{"assumptions": ["a"]}');
 INSERT INTO tool_definitions (id, server, tool, sha256, definition) VALUES (id(1), 's', 'a', repeat('a', 64), '{}'), (id(2), 's', 'b', repeat('b', 64), '{}');
 INSERT INTO tools (server, tool, offered_id, approved_id, approved_by, approved_at) VALUES ('s', 'a', id(1), id(1), id(1), now());
 INSERT INTO tool_calls (step_id, server, tool, definition_id, arguments, argument_bytes, status, trace_id) VALUES (id(1), 's', 'a', id(1), '{}', 2, 'pending', repeat('a', 32));
@@ -135,10 +136,10 @@ func TestFilledDatabase(t *testing.T) {
 	}
 }
 
-// TestNoPatch: a reviewer or a planner that finished does not stop 00019 and
-// 00033 from going down and up again.
+// TestNoPatch: a reviewer, a planner or a question that finished does not stop
+// 00019, 00033 and 00036 from going down and up again.
 func TestNoPatch(t *testing.T) {
-	for result, version := range map[string]string{"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32"} {
+	for result, version := range map[string]string{"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32", "ended_with = 'question'": "35"} {
 		conn := reset(t)
 		goose(t, "up")
 		exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, "+result)

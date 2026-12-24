@@ -137,7 +137,7 @@ func (p Postgres) get(ctx context.Context, step uuid.UUID) (db.GetAgentRunRow, R
 	return row, Record{
 		Executor: row.Executor, Position: row.Position, Created: row.SandboxCreatedAt.Time, Progress: row.ProgressAt.Time,
 		Interrupt: row.InterruptRequestedAt.Valid, Ended: row.Reason.Valid,
-		Outcome: Outcome{Reason: Reason(row.Reason.String), Detail: row.Detail.String, Patch: row.PatchKey.String},
+		Outcome: Outcome{Reason: Reason(row.Reason.String), Detail: row.Detail.String, Patch: row.PatchKey.String, Ended: row.EndedWith.String},
 	}, err
 }
 
@@ -273,6 +273,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, result Result) (Outco
 		if err := q.EndAgentRun(ctx, db.EndAgentRunParams{
 			StepID: pgUUID(step), Reason: pgtype.Text{String: string(result.Outcome.Reason), Valid: true}, Detail: detail, PatchArtifactID: patch,
 			OutputFile: pgtype.Text{String: result.File, Valid: result.File != ""}, OutputTool: pgtype.Text{String: result.Tool, Valid: result.Tool != ""},
+			EndedWith: pgtype.Text{String: result.Outcome.Ended, Valid: result.Outcome.Ended != ""},
 		}); err != nil {
 			return err
 		}

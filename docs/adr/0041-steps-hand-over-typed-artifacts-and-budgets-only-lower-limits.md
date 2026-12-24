@@ -25,7 +25,7 @@ The interpreter of [ADR-0032](0032-a-new-workflow-runs-pipelines-and-its-history
 
 | In a definition | Why |
 | --- | --- |
-| An output other than `diff` | Nobody takes a plan or findings out of the sandbox in a run yet |
+| An output other than `diff` | Nobody takes a plan or findings out of the sandbox in a run yet. *Note 2026-12-24: since TASK-21.29 [Plan with the change], `plan` is allowed next to `diff`, and as an input. The agent writes it, and tada checks and stores it.* |
 | An input other than `work-item`, `gate-results` and `diff` | Follows from the line before |
 | The right `write_tests`, `read` or `none` on the repository | Nothing would hold the agent to it, and without a change there is no `diff` |
 | A `fallback` for a model | Nothing changes to it yet. *Note 2026-12-23: until TASK-21.30 [Model for each role], a model with a name was refused too ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).* |

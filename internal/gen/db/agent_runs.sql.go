@@ -128,7 +128,7 @@ func (q *Queries) CreateRunManifest(ctx context.Context, arg CreateRunManifestPa
 }
 
 const endAgentRun = `-- name: EndAgentRun :exec
-UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, output_tool = $6, ended_at = now()
+UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, output_tool = $6, ended_with = $7, ended_at = now()
 WHERE step_id = $1 AND reason IS NULL
 `
 
@@ -139,6 +139,7 @@ type EndAgentRunParams struct {
 	PatchArtifactID pgtype.UUID
 	OutputFile      pgtype.Text
 	OutputTool      pgtype.Text
+	EndedWith       pgtype.Text
 }
 
 func (q *Queries) EndAgentRun(ctx context.Context, arg EndAgentRunParams) error {
@@ -149,6 +150,7 @@ func (q *Queries) EndAgentRun(ctx context.Context, arg EndAgentRunParams) error 
 		arg.PatchArtifactID,
 		arg.OutputFile,
 		arg.OutputTool,
+		arg.EndedWith,
 	)
 	return err
 }
@@ -169,7 +171,7 @@ func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) error {
 }
 
 const getAgentRun = `-- name: GetAgentRun :one
-SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail,
+SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail, a.ended_with,
        s.run_id, s.status AS step_status, p.object_key AS patch_key
 FROM agent_runs a
 JOIN steps s ON s.id = a.step_id
@@ -185,6 +187,7 @@ type GetAgentRunRow struct {
 	InterruptRequestedAt pgtype.Timestamptz
 	Reason               pgtype.Text
 	Detail               pgtype.Text
+	EndedWith            pgtype.Text
 	RunID                pgtype.UUID
 	StepStatus           string
 	PatchKey             pgtype.Text
@@ -201,6 +204,7 @@ func (q *Queries) GetAgentRun(ctx context.Context, stepID pgtype.UUID) (GetAgent
 		&i.InterruptRequestedAt,
 		&i.Reason,
 		&i.Detail,
+		&i.EndedWith,
 		&i.RunID,
 		&i.StepStatus,
 		&i.PatchKey,

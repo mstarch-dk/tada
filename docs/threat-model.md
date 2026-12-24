@@ -391,7 +391,9 @@ The platform reads what a sandbox made: an archive with `../` paths or symbolic 
 - **Mitigation:** Platform services never run git in a directory that comes from a sandbox. They fetch commits from Forgejo into their own clone, with hooks, submodules and LFS off, checked objects and size limits. Artifacts are validated against their schema, and are not unpacked in the control plane. Names are passed as arguments after `--`, never through a shell.
 - **Built (TASK-12.10 [Fixed bug-fix flow]):** the clones of the flow, in [internal/gitclone](../internal/gitclone/gitclone.go).
 - **Built (TASK-21.6 [Typed artifacts]):** schemas for what steps hand to each other, in [internal/artifact](../internal/artifact/README.md). The steps of a run hand over their work this way (TASK-21.26 [Connect the interpreter]).
-- **Test:** Exists for git data, in `internal/gitclone`. Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. `FuzzCheck` in `internal/artifact` fuzzes the parser of artifacts.
+- **Built (TASK-21.29 [Plan with the change]):** the plan of an agent is a claim. A missing, wrong or lying one takes no gate away, and only tada can write that a plan cannot be used. An agent can name only drafts that agents proposed for its own item, and it can say that nothing has to be done only if its run made no change.
+- **Remaining:** a misled agent can end its run with "nothing to do", and its item is then declined, with the reason. Nothing is merged, and a person can open the item again, but nobody gets a message about it.
+- **Test:** Exists for git data, in `internal/gitclone`. Fixtures with path traversal, a symbolic link to `/etc/passwd`, a hook, a submodule with an `ext::` address and a branch named `--upload-pack=x`. `FuzzCheck` in `internal/artifact` fuzzes the parser of artifacts. `TestHostilePlan` has wrong plans, and `TestGates` compares the gates of a change with and without a hostile plan.
 
 #### T20 Unreviewed change gets promoted
 

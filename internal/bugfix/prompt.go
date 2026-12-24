@@ -96,6 +96,8 @@ func inputText(kind definition.Artifact, content []byte) (string, error) {
 			return "", err
 		}
 		return diffText(diff)
+	case definition.Plan:
+		return planText(content)
 	}
 	return "", fmt.Errorf("there are no words for the artifact %s", kind)
 }

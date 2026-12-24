@@ -13,6 +13,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"tada/internal/agentrun"
+	"tada/internal/artifact"
 	"tada/internal/definition"
 )
 
@@ -108,9 +109,9 @@ func TestUnsupported(t *testing.T) {
 		"needs changed_files in an": func(_ *definition.Set, p *definition.Pipeline) {
 			p.Steps[0].Steps[1].Stages = [][]string{{"reproduction", "existing_tests"}}
 		},
-		"a diff as its only output": agent(func(a *definition.Agent) { a.Outputs = append(a.Outputs, definition.Plan) }),
-		"can only read":             agent(func(a *definition.Agent) { a.Inputs[definition.Plan] = definition.Required }),
-		"have the right write":      agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
+		"a diff as its output": agent(func(a *definition.Agent) { a.Outputs = []definition.Artifact{definition.Plan} }),
+		"can only read":        agent(func(a *definition.Agent) { a.Inputs[definition.Questions] = definition.Optional }),
+		"have the right write": agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
 		"has a fallback": agent(func(a *definition.Agent) {
 			a.Model = definition.Model{Primary: "mistral-5-flash", Fallback: "zai-org/GLM-5.3"}
 		}),
@@ -125,6 +126,44 @@ func TestUnsupported(t *testing.T) {
 			require.ErrorContains(t, err, want)
 			require.True(t, isPerson(err))
 		})
+	}
+}
+
+// TestEndsWithoutAChange: the plan of an agent can end the run, in any round.
+// Then nothing is committed, judged or delivered.
+func TestEndsWithoutAChange(t *testing.T) {
+	for try, want := range map[int][]string{
+		1: {stepImplement},
+		2: {stepImplement, stepCommit, stepGates, stepImplement},
+	} {
+		env := newEnvironment(t)
+		var a *Activities
+		var steps []string
+		var ending Ending
+		env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{}, nil)
+		env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(nil)
+		env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
+			steps = append(steps, stepImplement)
+			outcome := agentrun.Outcome{Reason: agentrun.Finished}
+			if in.Attempt == try {
+				outcome.Ended = artifact.EndQuestion
+			}
+			return outcome, nil
+		})
+		env.OnActivity(a.Commit, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) (Committed, error) {
+			steps = append(steps, stepCommit)
+			return first, nil
+		}).Maybe()
+		env.OnActivity(a.Judge, mock.Anything, mock.Anything).Return(func(context.Context, StepInput) (Verdict, error) {
+			steps = append(steps, stepGates)
+			return bad, nil
+		}).Maybe()
+		env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil }).Once()
+		run := uuid.New()
+		env.ExecuteWorkflow(Pipeline, PipelineInput{Run: run})
+		require.NoError(t, env.GetWorkflowError())
+		require.Equal(t, want, steps)
+		require.Equal(t, Ending{Run: run, Status: "stopped", With: artifact.EndQuestion}, ending)
 	}
 }
 

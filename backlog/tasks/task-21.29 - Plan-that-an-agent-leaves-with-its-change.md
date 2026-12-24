@@ -1,9 +1,15 @@
 ---
 id: TASK-21.29
 title: Plan that an agent leaves with its change
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T20:38:46Z'
+updated_date: '2026-12-24T08:46:12Z'
+field_updated_at:
+  status: '2026-12-24T08:46:12.881Z'
+  assignee: '2026-12-24T08:46:12.881Z'
+  content: '2026-12-24T08:46:12.881Z'
 labels:
   - phase-2
   - definitions
@@ -23,6 +29,9 @@ ordinal: 109000
 workflow_history:
   - at: '2026-12-23T20:38:47Z'
     status: To Do
+  - at: '2026-12-24T08:46:12Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -42,3 +51,16 @@ This is the plan of one change. The plan of 29.10 [Planner], which cuts a specif
 - [ ] #5 Each version of the plan and each assumption is kept with its time, so that TASK-30.5 can show them later
 - [ ] #6 It runs with the fake model on compose
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Artifact plan version 2 (internal/artifact): end, types, criteria with their test or why not shown, assumptions, changed tests with criterion, not done; steps and risks stay as options. The names of the types are those of the backlog.
+2. The agent writes one file outside the repository, /workspace/plan.json (ADR-0039: a short file). agentrun reads it while the agent works and at its end, so tada sets the times. Table plan_versions has each version that was seen.
+3. A step always leaves an artifact plan. If the agent left none or a wrong one, tada writes an empty one with the reason, so that no later check reads the plan of an earlier try.
+4. The plan also says how the work ended: change, question, split or nothing_to_do. Implement returns only that word, the workflow ends the run, and End changes the item in the transaction that ends the run: question -> needs_info with the question on the item, nothing to do -> declined with the reason, split -> needs_person with the drafts named.
+5. tada checks each such end: drafts must exist and come from this item; nothing_to_do only without any change in the run. Otherwise a person gets the item.
+6. runs.ended_with says which end it was, for 21.22. The run counts as stopped, like one that asked with backlog/ask, so it is no failure of the repository.
+7. The implementer leaves a plan and reads its earlier one in the next try. No gate reads the plan yet: 21.8, 21.16 and 21.27.
+8. Tests: schema, hostile plans, workflow, database, and bugfix-test with fake agents. Docs, diagrams, threat model, notes on ADR-0039 and 0041.
+<!-- SECTION:PLAN:END -->

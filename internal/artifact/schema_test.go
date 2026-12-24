@@ -29,7 +29,11 @@ func diff(patch string) Diff {
 // examples have every field of every kind.
 func examples() []Content {
 	return []Content{
-		Plan{Summary: "s", Steps: []PlanStep{{Description: "d", Files: []string{"a..b/c.go"}}}, Risks: []string{"r"}},
+		Plan{Summary: "s", End: EndChange, Reason: "r", Types: []string{"bug_fix"}, Assumptions: []string{"a"}, NotDone: []string{"n"},
+			Criteria:     []PlanCriterion{{Criterion: 1, Tests: []TestRef{{File: "a_test.go", Name: "TestA"}, {File: "b.sh"}}}, {Criterion: 2, NotShown: "why"}},
+			ChangedTests: []ChangedTest{{TestRef: TestRef{File: "a_test.go", Name: "TestB"}, Criterion: 1, Reason: "r"}},
+			Questions:    []Question{{ID: "q1", Text: "t", Reason: "r"}}, Drafts: []string{"T-1"},
+			Steps: []PlanStep{{Description: "d", Files: []string{"a..b/c.go"}}}, Risks: []string{"r"}, Problem: "p"},
 		ReproductionTest{Base: commitA, Commit: commitB, Files: []string{"a_test.go"}, Tests: []string{"TestA"}, Failure: "f", Explanation: "e"},
 		diff("--- a\n+++ b\n"),
 		ReviewFindings{Tree: treeA, Summary: "s", NotChecked: []string{"speed"}, Findings: []Finding{
@@ -150,9 +154,9 @@ func TestRefused(t *testing.T) {
 
 // TestOneForm: what is stored has one value for each key, and is what was checked.
 func TestOneForm(t *testing.T) {
-	stored, err := check(definition.Plan, []byte(` {"steps":[{"description":"d"}], "summary":"<first>", "schema":1, "summary":"<second>"} `))
+	stored, err := check(definition.ReviewFindings, []byte(` {"tree":"`+treeA+`", "findings":[], "summary":"<first>", "schema":1, "not_checked":[], "summary":"<second>"} `))
 	require.NoError(t, err)
-	require.Equal(t, `{"schema":1,"steps":[{"description":"d"}],"summary":"<second>"}`, string(stored))
+	require.Equal(t, `{"findings":[],"not_checked":[],"schema":1,"summary":"<second>","tree":"`+treeA+`"}`, string(stored))
 }
 
 // TestPatch: a file does not have to be UTF-8.

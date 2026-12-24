@@ -17,7 +17,10 @@ diff.SetPatch(patch)
 made, err := store.Write(ctx, step, diff)
 
 // Content that an agent wrote itself, as JSON with "schema": 1.
-made, err = store.WriteJSON(ctx, step, definition.Plan, text)
+made, err = store.WriteJSON(ctx, step, definition.ReviewFindings, text)
+
+// The plan of an agent, which can leave out the version.
+plan, err := artifact.ReadPlan(text, clean)
 ```
 
 - **A `Ref` is for workflows.** It has the id, kind, hash, size and mark, but no content.

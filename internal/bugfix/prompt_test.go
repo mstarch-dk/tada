@@ -91,7 +91,7 @@ func TestInputText(t *testing.T) {
 	require.Equal(t, "Files: [\"a\\nb\"]\n\n-x\n+\uFFFD\n", read(diff, definition.Diff))
 	diff.SetPatch([]byte(strings.Repeat("x", 200<<10)))
 	require.Contains(t, read(diff, definition.Diff), "Only the first 102400 of 204800 bytes")
-	_, err := inputText(definition.Plan, nil)
+	_, err := inputText(definition.Questions, nil)
 	require.Error(t, err)
 }
 

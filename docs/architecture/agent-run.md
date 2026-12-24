@@ -26,6 +26,8 @@ sequenceDiagram
     W->>R: read new events
     R-->>W: events
     W->>S: events and position
+    W->>R: read the plan now and then
+    W->>S: each new version of the plan
   end
   opt a person steers with tada message or tada interrupt
     A->>S: message, or a request to stop
@@ -34,8 +36,8 @@ sequenceDiagram
     W->>S: message delivered
   end
   W->>R: ask for the result
-  R-->>W: reason, patch
-  W->>S: artifact diff, patch, outcome
+  R-->>W: reason, patch, plan
+  W->>S: artifacts diff and plan, patch, outcome
   W->>R: remove
   W->>F: take access from the run's user, block it
   W->>F: push the patch to the run's branch
@@ -84,12 +86,12 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md)).
 - **The worker reaches the agent through `SandboxProvider`,** which runs `agent-runner` in the sandbox, and that sends the request to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port. Requests go through standard input, because others can see the arguments of a command.
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
-- **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
+- **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing and its plan does not say why, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
 - **A planner or a reworker leaves no change.** Its result is the drafts that it stored with the tools for plans, and what it changed in the sandbox is thrown away.
 - **A reviewer gets less than an implementer.** Its sandbox has the version before the change as the only commit, the change as a file, and `model-gateway` as the only service. It gets no Forgejo token. Its result is a file with findings, which the worker checks and stores as the artifact `review-findings`; what it changes in the checkout is thrown away ([internal/review](../../internal/review/README.md), [ADR-0037](../adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)). Only `tada eval` runs it so far.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.
 - **The sandbox holds only credentials of its run:** a signed token per service (models, artifacts and tools) and a Forgejo token for one repository, which can push only to the branch `run/<run id>`. `orchestrator-worker` issues them all ([`internal/runcreds`](../../internal/runcreds/runcreds.go)). Today, the tokens for models and for tools reach the sandbox: no service serves artifacts yet. An agent without tools gets no token for them.
-- **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). A run hands over the change (`diff`) and the results of its gates (`gate-results`) this way, and the prompt has the text of the inputs ([ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
+- **A step reads only its inputs.** When it begins, tada fixes which artifacts it gets: the newest of each kind that its definition names. A step that reads something untrusted marks what it writes as untrusted too. [`internal/artifact`](../../internal/artifact/README.md) does this ([ADR-0033](../adr/0033-a-step-gets-its-inputs-when-it-begins.md)); see [below](#what-steps-hand-to-each-other). A run hands over the change (`diff`), the plan of its agent (`plan`) and the results of its gates (`gate-results`) this way, and the prompt has the text of the inputs ([ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)).
 - **They end with the run.** Services refuse the tokens of a run that is not active. The run's Forgejo user loses the repository, which also ends a push that is under way, and is blocked. A check every 15 seconds does this for users that a crash left behind, and deletes the users of deleted runs ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md)).
 - **The branches go with the run,** 180 days after its last use: see [below](#when-the-run-is-deleted).
 - **After a wait for a person, a run gets new ones:** another Forgejo user, with the same branch.

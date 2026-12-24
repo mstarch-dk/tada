@@ -14,11 +14,31 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `Definition` | Returns the pipeline once for the whole run, or says what this version cannot do in it |
 | `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
-| `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifact `diff` |
+| `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
 | `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
-| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person` |
+| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
+
+## The plan of the agent
+
+An agent with the output `plan` writes `/workspace/plan.json` ([plan.go](plan.go), [schema](../artifact/schemas/plan.v2.schema.json)): the types of its work, how each criterion is shown, its assumptions, each existing test that it changed with the criterion that asks for it, and what it did not do. The next try gets it and writes it again.
+
+- **It is a claim and takes no check away.** No gate reads it yet. Whoever does may only add checks because of it, with the one exception of [ADR-0039](../../docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md). tada checks the form only: whether a criterion or a test exists is a question for the reader.
+- **A step always writes the artifact.** If the file is missing or wrong, tada writes an empty plan with the field `problem`, and the change goes on to all gates. So nobody reads the plan of an earlier try by mistake.
+- **tada sets the times.** It looks at the file while the agent works, at most every 10 seconds, and at the end. `plan_versions` has each version that it saw, at most 100 and always the last one. What the agent writes and takes back in between is not seen. `plan_assumptions` says when each assumption was first there.
+- **Secrets and characters that nobody sees are removed** before anything is stored.
+
+The field `end` says how the work ended. Without a change, nothing is committed or judged, the run is `stopped`, and `runs.ended_with` has the word:
+
+| `end` | The item | Only if |
+| --- | --- | --- |
+| `change` | Goes on to the gates | There is a change |
+| `question` | `needs_info`, with the questions on it | – |
+| `split` | `needs_person`, and the reason names the drafts | Each one is a draft that an agent proposed for this item |
+| `nothing_to_do` | `declined`, with the reason | No try of the run has made a change |
+
+If the condition does not hold, the run fails and a person gets the item. Such an end is no failure of the repository, so it does not count for the pause. A change that an agent leaves next to its question is kept like that of a run that failed.
 
 ## The planner
 

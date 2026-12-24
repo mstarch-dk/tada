@@ -59,6 +59,7 @@ erDiagram
   plans
   plan_rounds
   role_models
+  plan_versions
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -115,6 +116,7 @@ erDiagram
   steps ||--o| agent_runs : "step_id"
   steps ||--o{ step_inputs : "step_id"
   steps ||--o{ tool_calls : "step_id"
+  steps ||--o{ plan_versions : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
@@ -153,7 +155,7 @@ erDiagram
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from, start_settings |
 | `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned |
-| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages |
+| `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, ended_with |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
 | `model_calls` | Tokens, cost and settings of each model call, from model-gateway and not from the agent | **id**, step_id → steps, provider, endpoint, model, status, error, retries, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_microeuro, settings, started_at, ended_at, stop_reason |
@@ -165,7 +167,7 @@ erDiagram
 | `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
-| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool |
+| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 | `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
@@ -200,6 +202,7 @@ erDiagram
 | `plans` | The plan that an agent made of a specification: an epic, what is wrong with it, and the approval of a person | **epic_id** → work_items, specification_id → work_items, specification, not_covered, noted, faults, head, approved_at, approved_by → people |
 | `plan_rounds` | Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history | **run_id**, epic_id → plans, number, request, changed_parts, started_by → people, started_at, faults_before, faults_after, outcome, outcome_reason, ended_at |
 | `role_models` | The model of each role of agents, for one repository or for all. A run copies them when it is made | **id**, repository_id → repositories, role, model, set_by → people, set_at |
+| `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

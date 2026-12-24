@@ -654,6 +654,72 @@ func TestOutputStopped(t *testing.T) {
 	assert.Empty(t, w.store.patch)
 }
 
+// TestPlan: the plan of an agent is stored without secrets, whatever ended the
+// agent, and only one that finished can end the run without a change.
+func TestPlan(t *testing.T) {
+	for name, test := range map[string]struct {
+		file, patch    string
+		ended, failure string // of Take
+		err            error
+		stopped        bool
+		want           Outcome
+		problem        string
+		kept           bool
+	}{
+		"with a change":        {file: "plan", patch: "diff", want: Outcome{Reason: Finished}, kept: true},
+		"none, with a change":  {patch: "diff", want: Outcome{Reason: Finished}, problem: "without writing /workspace/plan.json", kept: true},
+		"too large":            {file: strings.Repeat("x", maxPlan+1), patch: "diff", want: Outcome{Reason: Finished}, problem: "is too large", kept: true},
+		"neither":              {want: Outcome{Reason: Failed, Detail: noChange}, problem: "without writing"},
+		"a question":           {file: "plan", ended: "question", want: Outcome{Reason: Finished, Ended: "question"}},
+		"a question, a change": {file: "plan", patch: "diff", ended: "question", want: Outcome{Reason: Finished, Ended: "question"}},
+		"refused":              {file: "plan", patch: "diff", failure: "wrong", want: Outcome{Reason: Failed, Detail: "wrong"}},
+		"no store":             {file: "plan", patch: "diff", err: errors.New("no store")},
+		"stopped":              {file: "plan", patch: "diff", stopped: true, want: Outcome{Reason: OverLimit}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld()
+			w.machine.patch, w.machine.output = test.patch, test.file
+			w.agent.result.Patch = []byte(test.patch)
+			if test.stopped {
+				w.agent.result.Reason = executor.OverLimit
+			}
+			var seen, taken, kept int
+			a := attempt()
+			a.Keep = func(context.Context, []byte) (string, error) { kept++; return "", nil }
+			a.Plan = &Plan{
+				File: "/workspace/plan.json", Format: "How to write a plan.\n",
+				Seen: func(_ context.Context, content []byte, problem string) error {
+					seen++
+					assert.Contains(t, problem, test.problem)
+					assert.Equal(t, test.problem != "", content == nil)
+					assert.False(t, w.store.record.Ended)
+					return nil
+				},
+				Take: func(_ context.Context, content []byte, problem string, patch []byte) (string, string, error) {
+					taken++
+					assert.Equal(t, test.patch, string(patch))
+					assert.Contains(t, problem, test.problem)
+					return test.ended, test.failure, test.err
+				},
+			}
+			assert.Contains(t, a.system(), "How to write a plan.")
+			outcome, err := w.Run(t.Context(), a)
+			require.ErrorIs(t, err, test.err)
+			if test.err == nil {
+				assert.Equal(t, test.want.Reason, outcome.Reason)
+				assert.Equal(t, test.want.Ended, outcome.Ended)
+				assert.Contains(t, outcome.Detail, test.want.Detail)
+				assert.Equal(t, test.patch, string(w.store.patch), "the work stays")
+			}
+			assert.GreaterOrEqual(t, seen, 1)
+			assert.Equal(t, !test.stopped, taken == 1)
+			assert.Equal(t, test.kept, kept == 1)
+		})
+	}
+	assert.Equal(t, `{"a":"[secret removed]"}`, string(withoutSecrets([]byte(`{"a": "tok\u0065n"}`), []string{"token"})))
+	assert.Equal(t, `{"a": [secret removed]`, string(withoutSecrets([]byte(`{"a": token`), []string{"token"})))
+}
+
 func output(file string) *Output {
 	return &Output{File: file, Take: func(context.Context, []byte) (string, error) { return "", nil }}
 }
@@ -668,6 +734,7 @@ func TestRefused(t *testing.T) {
 		"absolute path":        func(a *Attempt) { a.Output = output("out.json") },
 		"outside the repo":     func(a *Attempt) { a.Output = output("/workspace/x/../repo/out.json") },
 		"somebody who takes":   func(a *Attempt) { a.Output = &Output{File: "/workspace/out.json"} },
+		"a plan belongs":       func(a *Attempt) { a.Plan = &Plan{File: "/workspace/repo/plan.json"} },
 	} {
 		w := newWorld()
 		a := attempt()

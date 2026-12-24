@@ -75,7 +75,10 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | --- | --- | --- |
 | `in_progress`, with a change in staging | It went well | [Decide](decide.md) |
 | `ready`, with an open request | The agent needs a decision | Answer it. After a yes, tada begins again |
-| `needs_person` | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
+| `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Add the answer to the description, make the item ready, and release it or start a run. Agents do not read the answers to questions yet |
+| `declined`, with a reason | The agent found that nothing has to be done | Read the reason. If it is wrong, make the item ready again and say what is missing |
+| `needs_person`, and the reason names drafts | The agent proposes to split the item into them | Make the good drafts ready, and decline the others. Decline the item too if the drafts have all of its work |
+| `needs_person`, otherwise | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
 
 For an item that needs a person:
 

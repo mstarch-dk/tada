@@ -197,9 +197,12 @@ sequenceDiagram
   loop loop_until, a round for each try
     P->>A: step agent (references)
     A->>W: Implement, again if the sandbox is lost
-    Note over W: reads its inputs,<br/>writes the artifact diff
-    A->>W: Commit
-    A-->>P: commit, or a refused file
+    Note over W: reads its inputs, writes the<br/>artifacts diff and plan
+    opt the plan has a change
+      A->>W: Commit
+    end
+    A-->>P: commit, a refused file,<br/>or an end without a change
+    Note over P: without a change,<br/>End follows at once
     P->>W: step gate: Judge, with the gates of the step
     Note over W: reads diff,<br/>writes gate-results
     W-->>P: verdict
@@ -215,6 +218,8 @@ sequenceDiagram
 
 The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
+**The agent leaves a plan next to its change:** the types of its work, which test shows each criterion or why none does, its assumptions, the existing tests that it changed, and what it did not do. tada reads it while the agent works and keeps each version with the time. A plan is a claim. No gate reads it yet, and one that is missing or wrong is replaced by an empty one, so it takes no check away. An agent can also end the run without a change, with a question, a proposal to split the item, or the reason why nothing has to be done ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md), [internal/bugfix](../../internal/bugfix/README.md#the-plan-of-the-agent)).
+
 ## Work item states
 
 ```mermaid
@@ -228,8 +233,10 @@ stateDiagram-v2
   draft --> declined: refused
   draft --> ready: criteria confirmed
   ready --> in_progress: run is started
-  in_progress --> ready: agent asks a person
-  in_progress --> needs_person: no tries left, limit, stop, rejected
+  in_progress --> ready: agent asks for a yes
+  in_progress --> needs_info: agent has a question
+  in_progress --> declined: agent finds nothing to do
+  in_progress --> needs_person: no tries left, limit, stop, rejected, split proposed
   in_progress --> done: merged
   needs_person --> ready: new run
   needs_person --> declined: given up
@@ -237,7 +244,7 @@ stateDiagram-v2
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that needs a decision asks for it: its run ends, and its item is `ready` again and waits for the answer. A large item is split into new ones, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped by a person makes it `needs_person`.
+The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that needs a yes or a no asks for it: its run ends, and its item is `ready` again and waits for the answer. With any other question the item goes to `needs_info`. If the agent finds that nothing has to be done, the item is `declined` with the reason, and a person can open it again. A large item is split into new ones: the agent proposes drafts, and a person decides about them, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped by a person makes it `needs_person`.
 
 **The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. **Only a release by a person lets tada start an item by itself,** as shown [below](#when-a-run-begins). A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
 

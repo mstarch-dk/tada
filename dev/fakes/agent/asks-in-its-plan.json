@@ -1,0 +1,4 @@
+[
+  {"say": "The item does not say what I need."},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"question\",\n \"summary\": \"The item leaves the size of a page open.\",\n \"questions\": [\n  {\n   \"id\": \"page-size\",\n   \"text\": \"How many items does a page have?\",\n   \"reason\": \"The number of pages depends on it.\",\n   \"options\": [\n    \"Ten\",\n    \"As many as fit\"\n   ]\n  }\n ]\n}\nEND"}
+]

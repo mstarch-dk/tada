@@ -15,7 +15,7 @@ import (
 )
 
 // appendOnly are the tables that a service can only add to.
-var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions", "actors", "item_numbers", "item_comments", "backlog_history", "tool_definitions"}
+var appendOnly = []string{"events", "approvals", "gate_results", "run_manifests", "artifacts", "step_inputs", "definition_versions", "actors", "item_numbers", "item_comments", "backlog_history", "tool_definitions", "plan_versions"}
 
 // answers are the tables with what is known about eval cases, which no service
 // may read (ADR-0031).
@@ -41,6 +41,7 @@ func TestServiceRole(t *testing.T) {
 	service := connect(t, "DATABASE_URL")
 	exec1(t, service, fill)
 	exec1(t, service, "INSERT INTO step_inputs (step_id, type, artifact_id) VALUES (id(1), 'plan', id(1))")
+	exec1(t, service, "INSERT INTO plan_versions (step_id, number, sha256, content) VALUES (id(1), 1, repeat('a', 64), '{}')")
 
 	for _, table := range appendOnly {
 		for _, sql := range []string{
@@ -88,7 +89,7 @@ func TestServiceRole(t *testing.T) {
 }
 
 // anyColumn is a column of each table, to try an UPDATE.
-var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed", "actors": "name", "item_numbers": "number", "item_comments": "text", "backlog_history": "field", "tool_definitions": "definition"}
+var anyColumn = map[string]string{"events": "data", "approvals": "reason", "gate_results": "outcome", "run_manifests": "model", "artifacts": "type", "step_inputs": "type", "definition_versions": "signed", "actors": "name", "item_numbers": "number", "item_comments": "text", "backlog_history": "field", "tool_definitions": "definition", "plan_versions": "problem"}
 
 // TestOtherDatabases tries every database of the server, with the Temporal and
 // Forgejo databases of compose among them.
