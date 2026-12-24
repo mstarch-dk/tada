@@ -1,5 +1,6 @@
 [
   [{"type": "tool_use", "name": "terminal", "input": {"command": "until [ -e /tmp/go ]; do sleep 0.2; done"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "sleep 3"}}],
   [{"type": "tool_use", "name": "terminal", "input": {"command": "sleep 600"}}],
   "Nobody stopped me."
 ]

@@ -446,6 +446,8 @@ func (c *contract) testWork(t *testing.T, start starter) {
 }
 
 // testSteer: a person sends a message and stops the agent.
+// OpenHands takes a message only between two commands. The script has a short one
+// before the long one, so that the message does not come too late.
 func (c *contract) testSteer(t *testing.T, start starter) {
 	j := start(t, "steered")
 	j.waitForEvent(t, "tool_call", "until [ -e /tmp/go ]")
