@@ -19,7 +19,7 @@ tada is a product for any type of project, so the check may not depend on the to
 3. **The facts come from [deps.dev](https://deps.dev),** a public service of Google: licences, advisories of OSV and the date of a version, for all three ecosystems, without a login. tada asks for each version that a change adds.
 4. **The question goes through `package-mirror`,** at `/deps/`. So the worker, which holds credentials, gets no new way to the internet, and the rule of ADR-0021 holds: only a name and a version go on, and a Go module only if its host is on the list. deps.dev is the sixth fixed address. Its answers are not kept.
 5. **A change must not make things worse than `main`.** A vulnerability that the old version has too does not count, or no update could pass that repairs only one of two. A licence that `main` has already for the same package is accepted.
-6. **The licences that are allowed are a list in [definitions/licences](../../definitions/licences/common.yaml),** with a file for each repository that needs more. Only a person changes it. It can also record the licence of a package that a person has read, where the registry has none.
+6. **The licences that are allowed are a list in [definitions/licences](../../definitions/licences/common.yaml),** with a file for each repository that needs more. The owner chose it on 2026-12-24: permissive licences, and MPL-2.0. LGPL, GPL and AGPL are not on it. Only a person changes it. It can also record the licence of a package that a person has read, where the registry has none.
 7. **An outage is an error and not a failed change.** The step is repeated, and then a person takes over. It costs no try.
 
 ## Consequences
@@ -38,6 +38,7 @@ tada is a product for any type of project, so the check may not depend on the to
 - **OSV for vulnerabilities and each registry for licences.** Four sources and formats in place of one. PyPI often has the licence only as free text.
 - **Ask from the worker directly.** One hop less, but the service with the most credentials would reach the internet.
 - **Ask for approval of every new package during the run.** The owner decided against it in ADR-0021: work would stop all the time.
+- **Only permissive licences.** Would refuse certifi and lightningcss, which many projects need. **LGPL too** brings duties when a product is given to others.
 - **Refuse only licences on a list of bad ones.** A licence that nobody thought of would pass.
 
 ## Revisit trigger
