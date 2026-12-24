@@ -38,11 +38,14 @@ const StagingBranch = "staging/main"
 
 // Settings are what a person chose for a run. They are in runs.settings.
 type Settings struct {
-	Executor    string     `json:"executor"`
-	Model       string     `json:"model"`
-	GatewayMode string     `json:"gateway_mode"`
-	FakeScript  string     `json:"fake_script,omitempty"`
-	RecordedRun *uuid.UUID `json:"recorded_run,omitempty"`
+	Executor string `json:"executor"`
+	// Model is that of the role that does the work, and Models has it for each
+	// role. In a run both are full, except in one from before Models.
+	Model       string            `json:"model,omitempty"`
+	Models      map[string]string `json:"models,omitempty"`
+	GatewayMode string            `json:"gateway_mode"`
+	FakeScript  string            `json:"fake_script,omitempty"`
+	RecordedRun *uuid.UUID        `json:"recorded_run,omitempty"`
 	// Pipeline is empty for a bug fix, or one that plans.
 	Pipeline string `json:"pipeline,omitempty"`
 }
@@ -55,19 +58,16 @@ func (s Settings) pipeline() string { return cmp.Or(s.Pipeline, pipelineName) }
 
 var (
 	executorName = regexp.MustCompile(`^(openhands|fake:[a-z0-9][a-z0-9-]{0,63})$`)
-	modelName    = regexp.MustCompile(`^[a-z0-9][a-zA-Z0-9._/-]{0,99}$`)
 	scriptName   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 )
 
 // check refuses settings that cannot work, or that would send the code of a
 // repository to a model although nobody has allowed it (ADR-0004). model-gateway
-// refuses that too.
+// refuses that too. choose checks the models.
 func (s Settings) check(dataLevel string) error {
 	switch {
 	case !executorName.MatchString(s.Executor):
 		return fmt.Errorf("the executor must be openhands or fake:<script>, and not %q", s.Executor)
-	case !modelName.MatchString(s.Model):
-		return errors.New("which model?")
 	case (s.GatewayMode == runtoken.Fake) != (s.FakeScript != "") || s.FakeScript != "" && !scriptName.MatchString(s.FakeScript):
 		return errors.New("a script for the model belongs to the mode fake")
 	case (s.GatewayMode == runtoken.Replay) != (s.RecordedRun != nil):

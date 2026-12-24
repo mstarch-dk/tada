@@ -78,18 +78,18 @@ Write `Completes: GS-3` in a line of your pull request on GitHub. After the merg
 For something larger, hand over a specification, and an agent proposes an epic with drafts. The specification is an item, or a file whose first line is the title:
 
 ```bash
-tada plan --model <model> --repo acme/go-stockroom GS-10
+tada plan --repo acme/go-stockroom GS-10
 ```
 
 ```bash
-tada plan --model <model> acme/go-stockroom specification.md
+tada plan acme/go-stockroom specification.md
 ```
 
 1. **Read the epic first.** It begins with the faults that tada found in the plan, and the parts of the specification that no item covers. A plan with faults is stored too. tada does not judge whether an item does all that its part asks for.
 2. **Ask for changes** as often as you want. A longer request goes in a file, or in `-` for the standard input:
 
    ```bash
-   tada rework --model <model> --request "Do the colours too, and first." GS-12
+   tada rework --request "Do the colours too, and first." GS-12
    ```
 
    If the specification itself changed, give the new text with `--specification <file>`. The number is that of the epic or of the specification.

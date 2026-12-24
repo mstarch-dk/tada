@@ -53,10 +53,10 @@ It answers with a number, such as `GS-1`. On the pages: *Backlog*, your reposito
 ## 4. Let tada do it
 
 - **On the pages:** open the item, choose *Release to tada*, read what the agent will get, and release it. It begins by itself if an administrator has [switched that on](../runbooks/stop-runs.md#let-tada-start-released-items) for the repository.
-- **On the command line:** a start needs the long id of the item, not its number. `tada item view GS-1` shows it as `Id`. Your administrator names the model:
+- **On the command line:** a start needs the long id of the item, not its number. `tada item view GS-1` shows it as `Id`:
 
   ```bash
-  tada start --model <model> <id of the item>
+  tada start <id of the item>
   ```
 
 The command follows the run until it ends. Ctrl-C ends only the following, not the run. [Runs](runs.md) says what you see and what you can do meanwhile.

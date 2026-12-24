@@ -23,7 +23,7 @@ agents/implementer.yaml:12: trifecta-2: the role implementer may have no tool fo
 | `pass` | A rule in CEL that is true or false and reads only what the result of its check has: [results.go](../gates/rule/results.go) |
 | `role` | At most the right on the repository that the [threat model](../../docs/threat-model.md#lethal-trifecta-per-agent-role) gives the role |
 | `flow` | Inputs that an earlier step makes, a loop with a gate, questions that somebody answers, and an approval after the gates |
-| `independence` | Models of different families where a role needs them, also as fallback |
+| `independence` | Models of different families where a role needs them, also as fallback. A model that is chosen at the start is checked there, by `Catalog.Independent` ([ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)) |
 | `trifecta-1` to `trifecta-5` | The five rules of the threat model |
 
 When a file has an error in its form, what refers to it is not judged. So a second error can appear after the first is repaired.

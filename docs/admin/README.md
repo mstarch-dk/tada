@@ -2,7 +2,7 @@
 
 For everybody who runs tada (Think, Architect, Develop, Assure) for others. There are two kinds of rights, and one person can have both:
 
-- **The role `admin` in tada** gives people roles, resumes after a pause, and approves tools.
+- **The role `admin` in tada** gives people roles, resumes after a pause, approves tools, and sets the models.
 - **A server administrator** has access to the machines, the secrets and the database.
 
 ## Understand
@@ -32,6 +32,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 3. [Protected paths](../../internal/protection/README.md): the rules on Forgejo and GitHub
 4. [The tools for agents](../../internal/backlogtools/README.md#a-new-environment)
 5. [Who may see its code](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md): the data level
+6. [The models](models.md): one for each role, and another for a repository if needed
 
 ## Do regularly
 

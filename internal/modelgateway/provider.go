@@ -136,3 +136,11 @@ func (t target) route(level string) (Route, bool) {
 	}
 	return Route{}, false
 }
+
+// Allows says whether the code of a repository with this data level may go to a
+// model. The gateway asks the same for each call; whoever starts something can ask
+// before it costs money.
+func Allows(model, level string) bool {
+	_, ok := targets[model].route(level)
+	return ok
+}

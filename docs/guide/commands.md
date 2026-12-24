@@ -62,10 +62,10 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada start --model <model> <id>` | Starts a run on an item, and follows it | operator |
-| `tada run --model <model> <owner/name> <file>` | Stores a bug from a file and starts it | operator |
-| `tada plan --model <model> <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
-| `tada rework --model <model> <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |
+| `tada start <id>` | Starts a run on an item, and follows it | operator |
+| `tada run <owner/name> <file>` | Stores a bug from a file and starts it | operator |
+| `tada plan <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
+| `tada rework <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |
 
 ## Follow, steer and stop
 
@@ -110,6 +110,9 @@ Commands that read have `--json` for programs.
 | `tada people` | Everybody who tried to log in, with their id | admin |
 | `tada role grant <person id> <role>` | Gives a role | admin |
 | `tada role revoke <person id> <role>` | Takes a role away, from the next request on | admin |
+| `tada models` | The model of each role, and the models that tada knows | viewer |
+| `tada models set <role> <model> [<owner/name>]` | [Sets the model of a role](../admin/models.md), for all repositories or for one | admin |
+| `tada models unset <role> [<owner/name>]` | Removes that setting | admin |
 | `tada tools` | Tools of the MCP servers, and which of them runs can use | viewer |
 | `tada tools show <server>/<tool>` | Everything that an agent sees of a tool | viewer |
 | `tada tools approve <server>/<tool> <sha256>` | Lets agents use a tool exactly as it was shown | admin |

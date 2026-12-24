@@ -49,6 +49,7 @@ import (
 	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/bugfix"
+	"tada/internal/definition"
 	"tada/internal/dockerproxy"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
@@ -161,9 +162,11 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, err)
 	sessions := &auth.Sessions{Pool: w.pool, Issuer: method.Issuer()}
 	options := connect.WithInterceptors(sessions.Check())
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
 	mux := http.NewServeMux()
 	mux.Handle(method.Handler(sessions, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: w.pool, Definitions: set}, options))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: w.pool}, options))
 	w.server = httptest.NewServer(mux)
 	t.Cleanup(w.server.Close)
@@ -262,7 +265,7 @@ func (w *world) item(t *testing.T, body string) string {
 
 func request(item, agent string) *connect.Request[tadav1.StartRunRequest] {
 	return connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: &tadav1.RunSettings{
-		Executor: "fake:" + agent, Model: "claude-sonnet-5-5", GatewayMode: "fake", FakeScript: "stockroom-fix",
+		Executor: "fake:" + agent, GatewayMode: "fake", FakeScript: "stockroom-fix",
 	}})
 }
 
@@ -607,6 +610,8 @@ func TestOtherPipeline(t *testing.T) {
 	assert.Contains(t, task, "+Notes\n")
 	assert.Contains(t, task, `The check "secrets": passed.`)
 	assert.NotContains(t, task, issue, "it is not an input of this agent")
+
+	assert.Equal(t, "claude-sonnet-5-5 claude-sonnet-5-5", w.text(t, "SELECT string_agg(m.model, ' ') FROM run_manifests m JOIN steps s ON s.id = m.step_id WHERE s.run_id = $1", run), "the model that is set for the role")
 
 	// The budgets count where they are lower than the limits.
 	assert.Equal(t, "1500000 01:00:00", w.text(t, "SELECT cost_limit_microeuro || ' ' || (deadline - admitted_at) FROM runs WHERE id = $1", run))

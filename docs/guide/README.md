@@ -37,6 +37,6 @@ For everybody who wants software built with tada (Think, Architect, Develop, Ass
 | Read items, runs, results and evidence; have tokens for your assistants | `viewer` |
 | Write items, release them, answer questions; start, steer and stop runs; read transcripts | `operator`, and for transcripts a higher one if the repository requires it |
 | Approve or reject a change | `approver` |
-| Resume after a pause, delete items, approve tools, give people roles | `admin` |
+| Resume after a pause, delete items, approve tools, [set the models](../admin/models.md), give people roles | `admin` |
 
 Each role includes the ones before it. `tada whoami` shows yours, and an administrator gives you another.

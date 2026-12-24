@@ -142,7 +142,6 @@ func TestSettings(t *testing.T) {
 		"script with a path":                      {"none", func(s *Settings) { s.FakeScript = "../x" }},
 		"replay of nothing":                       {"none", func(s *Settings) { s.GatewayMode, s.FakeScript = "replay", "" }},
 		"unknown executor":                        {"none", func(s *Settings) { s.Executor = "bash" }},
-		"no model":                                {"none", func(s *Settings) { s.Model = "" }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			settings := fake

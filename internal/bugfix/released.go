@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/backlog"
+	"tada/internal/definition"
 	"tada/internal/gen/db"
 	"tada/internal/runcontrol"
 	"tada/internal/tracing"
@@ -22,11 +23,11 @@ const workerService = "orchestrator-worker"
 // limits and the pauses allow it. Several workers can do this at the same time:
 // runcontrol.Next lets only one look at a time, and what it starts is in progress
 // before the next one looks. A problem with one item does not hold up the others.
-func startReleased(ctx context.Context, pool *pgxpool.Pool) (runs []uuid.UUID, err error) {
+func startReleased(ctx context.Context, pool *pgxpool.Pool, set *definition.Set) (runs []uuid.UUID, err error) {
 	var seen []uuid.UUID
 	for {
 		item, run, failed := runcontrol.Next(ctx, pool, seen, func(ctx context.Context, q *db.Queries, item db.ListStartableItemsRow) (uuid.UUID, error) {
-			return startOne(ctx, pool, q, item)
+			return startOne(ctx, pool, q, set, item)
 		})
 		if run != uuid.Nil {
 			runs = append(runs, run)
@@ -43,12 +44,12 @@ func startReleased(ctx context.Context, pool *pgxpool.Pool) (runs []uuid.UUID, e
 
 // startOne makes the run of a released item, as the person who released it. It
 // returns no run if the item cannot start any more.
-func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, item db.ListStartableItemsRow) (uuid.UUID, error) {
+func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, set *definition.Set, item db.ListStartableItemsRow) (uuid.UUID, error) {
 	releaser, err := backlog.Backlog{Pool: pool, Service: workerService}.Starter(ctx, q, item.RepositoryID, item.ID)
 	if err != nil || releaser == nil {
 		return uuid.Nil, err
 	}
-	settings, err := parseSettings(item.StartSettings)
+	settings, err := startSettings(item.StartSettings)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -57,7 +58,7 @@ func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, item db.Li
 		return uuid.Nil, err
 	}
 	ctx, end := tracing.Run(ctx, run, "worker: start a released item")
-	_, err = start(ctx, q, beginning{Service: workerService, Person: *releaser, Item: item.ID.Bytes, Run: run, Released: true, Settings: settings})
+	_, _, err = start(ctx, q, set, beginning{Service: workerService, Person: *releaser, Item: item.ID.Bytes, Run: run, Released: true, Settings: settings})
 	end(err)
 	if err != nil {
 		return uuid.Nil, err
@@ -65,9 +66,18 @@ func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, item db.Li
 	return run, nil
 }
 
+// startSettings reads repositories.start_settings. The model in it is from before
+// TASK-21.30, whose migration made it the one of the implementer.
+func startSettings(data []byte) (Settings, error) {
+	s, err := parseSettings(data)
+	s.Model = ""
+	return s, err
+}
+
 // SetAutoStart says with which settings tada starts released items of a
-// repository by itself. nil: it starts none there. Runs that work go on.
-func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, repository string, settings *Settings, by runcontrol.By, reason string) error {
+// repository by itself. nil: it starts none there. Runs that work go on. The models
+// are those that are set for the roles, also when they change later.
+func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) error {
 	var stored []byte
 	return runcontrol.ChangeRepository(ctx, pool, repository, "repository.auto_start", by, func(q *db.Queries, row db.GetRepositoryByNameRow) (map[string]any, error) {
 		if settings != nil {
@@ -76,6 +86,9 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, repository string, se
 				return nil, errors.New("tada cannot start items with a recorded run")
 			}
 			if err := settings.check(row.DataLevel); err != nil {
+				return nil, err
+			}
+			if _, err := settings.choose(ctx, q, set, row.ID, row.DataLevel); err != nil {
 				return nil, err
 			}
 			var err error
@@ -88,7 +101,7 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, repository string, se
 	})
 }
 
-// ParseAutoStart reads the arguments of the command: executor=, model=, mode= and
+// ParseAutoStart reads the arguments of the command: on, mode=, executor= and
 // script=, or off.
 func ParseAutoStart(args []string) (*Settings, error) {
 	if len(args) == 1 && args[0] == "off" {
@@ -96,10 +109,16 @@ func ParseAutoStart(args []string) (*Settings, error) {
 	}
 	s := Settings{Executor: "openhands", GatewayMode: "live"}
 	for _, arg := range args {
+		if arg == "on" {
+			continue
+		}
 		name, value, _ := strings.Cut(arg, "=")
-		to, ok := map[string]*string{"executor": &s.Executor, "model": &s.Model, "mode": &s.GatewayMode, "script": &s.FakeScript}[name]
+		to, ok := map[string]*string{"executor": &s.Executor, "mode": &s.GatewayMode, "script": &s.FakeScript}[name]
+		if name == "model" {
+			return nil, errors.New("the model is not set here any more, but for each role: tada models set <role> <model> [<owner/name>]")
+		}
 		if !ok {
-			return nil, fmt.Errorf("%q is not known: use model=, mode=, executor= and script=, or off", arg)
+			return nil, fmt.Errorf("%q is not known: use on, mode=, executor= and script=, or off", arg)
 		}
 		*to = value
 	}

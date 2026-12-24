@@ -496,6 +496,16 @@ type RoleBinding struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+// The model of each role of agents, for one repository or for all. A run copies them when it is made
+type RoleModel struct {
+	ID           pgtype.UUID
+	RepositoryID pgtype.UUID
+	Role         string
+	Model        string
+	SetBy        pgtype.UUID
+	SetAt        pgtype.Timestamptz
+}
+
 // One way from a work item to a promotion, with its text and cost limit
 type Run struct {
 	ID                  pgtype.UUID

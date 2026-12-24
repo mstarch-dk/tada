@@ -7,10 +7,10 @@ What tada (Think, Architect, Develop, Assure) does with an item, how to follow i
 A released item begins by itself where that is switched on. Otherwise start it with its id, which `tada item view` shows:
 
 ```bash
-tada start --model <model> <id of the item>
+tada start <id of the item>
 ```
 
-Your administrator says which models there are. `--detach` only starts the run and does not follow it. `tada run --model <model> <owner/name> <file>` stores a bug from a file and starts it in one step.
+An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores a bug from a file and starts it in one step.
 
 ## Follow
 

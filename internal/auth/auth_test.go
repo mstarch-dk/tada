@@ -27,7 +27,7 @@ func TestRoles(t *testing.T) {
 	viewer := []Action{See, ManageAssistants}
 	operator := append([]Action{ReadTranscript, StartRun, SteerRun, TakeOverRun, StopRun, ChangeBacklog, ReleaseItem, ApprovePlan, AnswerRequest, ExportBacklog}, viewer...)
 	approver := append([]Action{Approve, AnswerGate}, operator...)
-	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, WidenRights, DeleteItem, ImportBacklog, ApproveTool, BlockTool, PullPackages}, approver...)
+	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, ChangeModels, WidenRights, DeleteItem, ImportBacklog, ApproveTool, BlockTool, PullPackages}, approver...)
 	require.Len(t, needs, len(admin), "an action is missing here")
 
 	for name, test := range map[string]struct {

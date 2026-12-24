@@ -16,14 +16,18 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/sdk/client"
 
+	"tada/definitions"
 	"tada/internal/agentrun"
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
+	"tada/internal/definition"
+	"tada/internal/gen/db"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
 	"tada/internal/mcpgateway"
@@ -109,6 +113,10 @@ func run() error {
 // address at which browsers find it, it also serves the pages and their login.
 // Every RPC handler must get the options.
 func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, objects *s3.Client, webDir, webURL string) (http.Handler, error) {
+	set, err := definition.Load(definitions.Files, definition.Known)
+	if err != nil {
+		return nil, fmt.Errorf("definitions: %w", err)
+	}
 	sessions := &auth.Sessions{Pool: pool, Issuer: login.Issuer()}
 	// The first refuses whoever may not use an RPC.
 	options := []connect.HandlerOption{connect.WithInterceptors(sessions.Check()), connect.WithReadMaxBytes(1 << 20)}
@@ -118,14 +126,17 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewPeopleServiceHandler(auth.PeopleAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options...))
 	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options...))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options...))
+	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}}, options...))
 	mux.Handle(tadav1connect.NewOutcomeServiceHandler(promotion.OutcomeAPI{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))
-	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}
+	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api", Obstacle: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, level string) string {
+		return bugfix.Obstacle(ctx, q, set, repository, settings, level)
+	}}}
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: items}, options...))

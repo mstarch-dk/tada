@@ -386,6 +386,17 @@ func Watch(ctx context.Context, pool *pgxpool.Pool) (done []string, err error) {
 	return done, err
 }
 
+// ChangeEverything is ChangeRepository for a setting of all repositories.
+func ChangeEverything(ctx context.Context, pool *pgxpool.Pool, event string, by By, change func(*db.Queries) (map[string]any, error)) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		about, err := change(q)
+		if err != nil {
+			return err
+		}
+		return write(ctx, q, event, by, pgtype.UUID{}, pgtype.UUID{}, about)
+	})
+}
+
 // ChangeRepository changes a setting of a repository about how its runs begin,
 // with an entry in the audit log. change returns what the entry says.
 func ChangeRepository(ctx context.Context, pool *pgxpool.Pool, name, event string, by By, change func(*db.Queries, db.GetRepositoryByNameRow) (map[string]any, error)) error {
