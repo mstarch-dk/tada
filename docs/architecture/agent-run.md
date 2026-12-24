@@ -110,6 +110,8 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | A person stops the run, its repository or everything | The database says so first, so `model-gateway` refuses the next call. The worker, or the command on the server without it, removes the sandbox and blocks the Forgejo user within 30 seconds ([runbook](../runbooks/stop-runs.md)) |
 | Nothing of a run shows a sign of life for 90 minutes | The worker ends the run, and a person gets the work item |
 | The sandbox reaches its limit on processes or memory | gVisor ends the sandbox. `SandboxProvider` says which limit it was, and the run reports that instead of a failure of the agent |
+| A new sandbox does not fit into the memory of the server beside the others | It waits until one of them is removed, for at most an hour. One that can never fit goes to a person at once |
+| The server has no memory left | The kernel ends the sandbox. The attempt ends as `sandbox_lost` and says that it was the server, and a new attempt follows |
 | The worker stops and never comes back to a run | A check every 15 seconds removes sandboxes of runs that are not active or past their lifetime. In the local stacks, this check and the one for users run every 2 seconds (`CLEAN_UP_INTERVAL`), so that tests do not wait |
 | The provider is busy or does not answer | `model-gateway` tries up to three times, within 10 minutes for the whole call. A failure costs nothing; a call that reaches the 10 minutes counts with its highest cost, because the provider may charge for it |
 | OpenHands gives up on a model call and asks again | It waits 12 minutes, longer than a call may take, so this needs a lost connection. The first call goes on, because it is paid for, and the second request gets its answer |

@@ -78,7 +78,7 @@ What else differs from runc:
 
 ## What a caller must know
 
-- **Files count as memory.** Writable directories are kept in memory, because that is the only limit on disk space that works on every file system of the host. The limit on memory is raised by their sizes, so one run can use `Memory` plus all `Writable`. Plan the server for that sum.
+- **Files count as memory.** Writable directories are kept in memory, because that is the only limit on disk space that works on every file system of the host. The limit on memory is raised by their sizes, so one run can use `Memory` plus all `Writable`. The provider counts that sum, see [below](#room-on-the-server).
 - **Writable directories start empty** and hide what the image has there.
 - **The agent needs room in `/tmp`:** OpenHands 1.73.1 unpacks 320 MB there when it starts. With that, it runs with a read-only root file system, under runc and gVisor.
 - **With Docker, at the limit on processes or memory, gVisor ends the whole sandbox.** `State` then says why, and the files are lost. With runc, and with gVisor in a pod, only the process that asks for more fails.
@@ -87,6 +87,18 @@ What else differs from runc:
 - **Two environments on one daemon or cluster need different namespaces,** or one removes the sandboxes of the other.
 - **What comes out of `Exec` is untrusted** and can be endless. Give it a writer with a limit.
 - **The `docker` command must be installed** where the worker runs, and `ssh` for another machine. The image of tada's services has neither yet.
+
+## Room on the server
+
+With Docker, `Create` adds up what all sandboxes of its namespace may use: memory, files, sidecars and forwarder. It makes a new one only when that fits into the memory of the server, less 1 GiB for its system. Each network has the sum of its sandbox in a label. In a cluster, Kubernetes does this itself.
+
+| | |
+| --- | --- |
+| **It does not fit now** | `Create` waits, for at most an hour, and then returns `ErrNoRoom`. The worker logs "a sandbox waits for memory" |
+| **It can never fit** | `ErrTooLarge` at once. The run goes to a person, with the numbers |
+| **What it does not see** | Sandboxes of another namespace, such as those of `env-builder`, and other programs. Two workers that start sandboxes at the same moment |
+
+When a sandbox ran out of memory, `State` says whether at its own limit (`OwnMemory`) or because the server had none left (`ServerMemory`). It needs a server that [records it](../dockerproxy/README.md#whose-memory-was-used-up); elsewhere it says only `OutOfMemory`.
 
 ## Sidecars
 

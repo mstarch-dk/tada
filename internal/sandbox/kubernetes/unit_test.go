@@ -115,6 +115,7 @@ func TestStates(t *testing.T) {
 		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"terminated":{"exitCode":7,"reason":"Error"}}}]}}`, sandbox.State{ExitCode: 7, Reason: sandbox.Exited}},
 		{`{"status":{"containerStatuses":[{"name":"sandbox","state":{"terminated":{"exitCode":137,"reason":"OOMKilled"}}}]}}`, sandbox.State{ExitCode: 137, Reason: sandbox.OutOfMemory}},
 		{`{"status":{"phase":"Failed","reason":"Evicted"}}`, sandbox.State{ExitCode: 137, Reason: sandbox.Exited}},
+		{`{"status":{"phase":"Failed","reason":"Evicted","message":"The node was low on resource: memory. Threshold quantity: 100Mi"}}`, sandbox.State{ExitCode: 137, Reason: sandbox.ServerMemory}},
 		{`{"status":{"phase":"Failed","containerStatuses":[{"name":"sandbox","state":{"running":{}}}]}}`, sandbox.State{ExitCode: 137, Reason: sandbox.Exited}},
 	} {
 		require.Equal(t, test.want, parse(t, test.pod).state(), test.pod)

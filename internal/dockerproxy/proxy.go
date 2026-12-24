@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -32,6 +33,9 @@ import (
 type Proxy struct {
 	// Proof must fit before a sandbox is made. Nil on a machine that needs none.
 	Proof *Proof
+	// MemoryLog is the file in which the server records whose memory a container
+	// used up (deploy/pilot/sandbox/memory-log.sh). Empty if it does not.
+	MemoryLog string
 
 	config  docker.Config
 	targets []string // of the services
@@ -150,6 +154,9 @@ func (p *Proxy) check(ctx context.Context, method, kind, name, action string, qu
 		if err == nil && strings.Contains(filters.Get("filters"), docker.AskProof) {
 			err = p.proven()
 		}
+		if err == nil {
+			err = p.usedUp(filters)
+		}
 		return onward{path: "/networks", query: filters}, err
 	case what == "POST containers" && name == "create":
 		out := with("/containers/create", "name")
@@ -262,6 +269,35 @@ func (p *Proxy) own(ctx context.Context, kind, name string) (string, error) {
 		return "", refusal{http.StatusNotFound, "No such object: " + path}
 	}
 	return object.ID, nil
+}
+
+// usedUp answers the question whose memory a container used up, if the list is
+// that question and the server knows. Otherwise the daemon gives an empty list.
+func (p *Proxy) usedUp(query url.Values) error {
+	var filters map[string]map[string]bool
+	if err := json.Unmarshal([]byte(query.Get("filters")), &filters); err != nil {
+		return err
+	}
+	for name := range filters["name"] {
+		id, asked := strings.CutPrefix(name, docker.AskMemory)
+		if !asked || p.MemoryLog == "" {
+			continue
+		}
+		log, err := os.ReadFile(p.MemoryLog)
+		if err != nil {
+			slog.Error("whose memory a container used up", "error", err)
+			return nil // the worker then says that nobody knows
+		}
+		for line := range strings.Lines(string(log)) {
+			switch strings.TrimSpace(line) {
+			case "own " + id:
+				return refuse("%s", docker.OwnLimit)
+			case "server " + id:
+				return refuse("%s", docker.ServerFull)
+			}
+		}
+	}
+	return nil
 }
 
 var imageID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)

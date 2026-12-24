@@ -366,6 +366,10 @@ func (s *podStatus) state() sandbox.State {
 			state.Reason = sandbox.OutOfMemory
 		}
 	}
+	// The kubelet ends pods before the node runs out.
+	if s.Status.Reason == "Evicted" && strings.Contains(s.Status.Message, "low on resource: memory") {
+		state.Reason = sandbox.ServerMemory
+	}
 	return state
 }
 

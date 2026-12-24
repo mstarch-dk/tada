@@ -17,7 +17,7 @@ Hetzner's public prices on **2026-12-20**, in euros per month, without VAT. The 
 | Object storage for backups, up to 1 TB | 6.49 | 6.49 | 6.49 |
 | **Total** | **96.47** | **112.47** | **31.97** |
 
-- **The sandbox server is larger than ADR-0005 assumed.** It had 8 GB in mind, for about €36. But the files of a run are in memory: one run of market-radar may use 4 GB for processes, 4 GB for files and 1 GB for temporary files. 8 GB cannot hold that.
+- **The sandbox server is larger than ADR-0005 assumed.** It had 8 GB in mind, for about €36. But the files of a run are in memory: an agent on market-radar may use 7 GB, and two work at the same time ([ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md)). On a smaller server, the second one waits.
 - **Look for CX first.** Hetzner's page calls these types limited, and "currently not available" on that day. The page showed a similar line at other types too, so only the Console tells. It can change within a day: on 2026-12-21 CX33 was sold out in the morning, and in stock in Helsinki in the afternoon. Since then the servers are a CX33 and a CX43. CX33 and CX43 have the same size, and older processors. The type can be changed later.
 - Hetzner bills by the hour, so deleting the servers ends the costs. Servers that are switched off still cost money.
 - Not included: what the models cost, and a mail account for alerts if you have none.

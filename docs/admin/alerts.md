@@ -94,7 +94,7 @@ Less than 8 % is free for 5 minutes. The system soon ends a process.
 deploy/pilot/pilot ssh <server> "free -h; docker stats --no-stream"
 ```
 
-- **On the sandbox server,** files of a run are in memory too. [The limits of a sandbox](../limits/README.md#memory-processes-and-disk-of-a-sandbox) say what a run may use. If it goes on, let [fewer runs](../runbooks/stop-runs.md#change-a-limit) work at once.
+- **On the sandbox server,** files of a run are in memory too. [The limits of a sandbox](../limits/README.md#memory-processes-and-disk-of-a-sandbox) say what a run may use. tada starts a sandbox only when all of them fit, but it does not count what a person starts there, such as `env-builder`. If it goes on, let [fewer runs](../runbooks/stop-runs.md#change-a-limit) work at once. `/etc/tada/memory-log` names each container that the kernel ended: `own` at its own limit, `server` because nothing was left. In Prometheus, `tada_sandbox_memory_peak_bytes` has the most that each sandbox used.
 - **On the platform server,** find the service that grew, and read its log before you restart it.
 
 ### ClockWrong

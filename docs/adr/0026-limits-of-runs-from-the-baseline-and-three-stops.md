@@ -27,7 +27,7 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 | Cost of a run, all tries together | €2 | Three tries at the highest cost of Mistral are €1.20. `model-gateway` also holds back the highest possible cost of a call before it sends it, up to about €0.50 with Sonnet |
 | Unusual cost, which pauses the repository | €1 | 20 times the median of Mistral, 2.5 times its highest, and the goal for a whole pull request |
 | Cost of all runs in 24 hours | €10 | Five runs at their limit, or about 200 usual tries. What active runs may still spend counts as spent |
-| Runs at the same time | 2 | Each sandbox may use 4 processors and 8 GB |
+| Runs at the same time | 2 | Each sandbox of market-radar may use 4 processors and 7.1 GB, and the server has 8 and 16 GB. See the note of 2026-12-24 |
 | Steps in a try | 150 | 1.5 times the highest. The agent counts; after a quarter more `model-gateway` refuses |
 | Time of a try | 45 min | Twice the longest of Mistral |
 | Time without an event of the agent | 20 min | 2.5 times the longest silence, which was a test run |
@@ -50,6 +50,12 @@ The limits are for Mistral, with which the pilot begins. A merged pull request s
 *Note 2026-12-22, decided and not built yet: items that were only too hard no longer pause a repository, and the unusual cost ends the run instead of pausing everything ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
 *Note 2026-12-23, built with TASK-33.1 [No model call paid twice]: a model call has one time limit of 10 minutes for all attempts together, and an agent waits 12. Before, the gateway could work for 30 minutes and OpenHands gave up after 11, so a run could pay for two equal calls at once. An equal request of the same step now gets the answer of the first call if nobody waits for that one any more. The gateway knows this from the closed connection, because two equal requests can also be meant. A call that reaches the 10 minutes counts with its highest cost. The times are in [calltime.go](../../internal/modelgateway/calltime/calltime.go), with their reasons.*
+
+*Note 2026-12-24, built with TASK-33.3 [Sandboxes fit into the server]: the 8 GB for a sandbox were wrong. An agent on market-radar could use 10.9 GB, because its files are in memory too, and two of them more than the server has.*
+
+- *Measured, without a new run of the tests: at most 0.6 GB for the tests of market-radar ([gvisor.md](../research/gvisor.md#the-checks-of-market-radar)), 0.5 GB for the agent ([openhands.md](../research/openhands.md)), 0.7 GB for the unpacked dependencies under gVisor, and 0.3 GB that OpenHands unpacks in /tmp. Together 2.1 GB. No complete run of an agent was measured as a whole. From now on the pilot records the peak of each sandbox (`tada_sandbox_memory_peak_bytes`).*
+- *The limits of market-radar are now 2.5 GiB for processes and 2 GiB for the workspace, with 1 GiB each for /tmp and the home directory. With its forwarder a sandbox may use 7.1 GB, more than three times what was measured. Two fit on the server of 16 GB, so no larger one is needed.*
+- *For any other project the numbers differ, so tada adds them up itself: a sandbox starts only when all of them together fit into the memory of the server, less 1 GiB for its system. Otherwise it waits, for at most an hour.*
 
 ## Consequences
 
