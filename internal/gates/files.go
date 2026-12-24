@@ -181,10 +181,9 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 	result.NotChecked = []string{
 		"Risks in files that no list names, such as security-sensitive code or stored data in an unusual place.",
 		"How large the change is, and whether all of it belongs to the task.",
-		"Known vulnerabilities and licences of dependencies.",
 	}
 	if len(steers) > 0 {
-		result.NotChecked = append(result.NotChecked, "These changed files can change what the gates run, or add a dependency. Read them: "+list(steers)+".")
+		result.NotChecked = append(result.NotChecked, "These changed files can change what the gates run. Read them: "+list(steers)+".")
 	}
 	if len(large) > 0 {
 		result.NotChecked = append(result.NotChecked, "The content of files that are too large to be source code: "+list(large)+".")

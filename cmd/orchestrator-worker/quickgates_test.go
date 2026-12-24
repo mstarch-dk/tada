@@ -20,6 +20,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/bugfix"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 )
 
@@ -102,6 +103,10 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 		return bugfix.Verdict{Tree: tree, Summary: missing}, g.judged(ctx, change, tree, false)
 	}
 	return bugfix.Verdict{Passed: true, Tree: tree}, g.judged(ctx, change, tree, true)
+}
+
+func (g quickGates) Dependencies(context.Context, uuid.UUID, string) (*rule.Dependencies, error) {
+	return nil, nil //nolint:nilnil // no gate looked at them
 }
 
 // Feedback is for runs from before the artifacts, and no test has one.

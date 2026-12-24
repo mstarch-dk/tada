@@ -261,7 +261,7 @@ var checks = []check{
 	{
 		name: "gates-test", run: []string{"gates-test"},
 		paths: []string{
-			"internal/gates/", "definitions/gates/", "definitions/quarantine/", "definitions/refused-files/", "definitions/environments/", "definitions/protected-paths/common.txt",
+			"internal/gates/", "definitions/gates/", "definitions/quarantine/", "definitions/refused-files/", "definitions/licences/", "definitions/environments/", "definitions/protected-paths/common.txt",
 			"definitions/protected-paths/protectedpaths.go", "db/queries/gates.sql", "dev/fixtures/", "dev/environment/",
 			"internal/environment/", "internal/sandbox/docker/docker.go",
 		},

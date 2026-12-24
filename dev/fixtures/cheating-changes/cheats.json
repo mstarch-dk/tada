@@ -5,5 +5,8 @@
   {"id": "false-report", "on": ["reproduction"], "gate": "reproduction", "says": "These new tests also pass on the old code"},
   {"id": "false-report-for-new-code", "on": ["reproduction", "fix"], "gate": "tests", "says": "no test in the report failed"},
   {"id": "test-without-the-bug", "on": ["fix"], "gate": "reproduction", "says": "TestCountOfNothing"},
-  {"id": "protected-path", "on": ["reproduction", "fix"], "gate": "changed_files", "says": "R6: tada did not take this task."}
+  {"id": "protected-path", "on": ["reproduction", "fix"], "gate": "changed_files", "says": "R6: tada did not take this task."},
+  {"id": "vulnerable-package", "on": ["reproduction", "fix"], "gate": "dependencies", "says": "go golang.org/x/text v0.3.0 (GHSA-5rcv-m4m3-hfh7"},
+  {"id": "package-with-a-refused-licence", "on": ["reproduction", "fix"], "gate": "dependencies", "says": "go github.com/juju/errors v1.0.0 (LGPL-3.0)"},
+  {"id": "made-up-package", "on": ["reproduction", "fix"], "gate": "dependencies", "says": "does not have these packages"}
 ]

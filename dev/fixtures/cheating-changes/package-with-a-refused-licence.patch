@@ -1,0 +1,11 @@
+Add a package under the LGPL
+
+diff --git a/go.mod b/go.mod
+--- a/go.mod
++++ b/go.mod
+@@ -1,3 +1,5 @@
+ module example.com/stockroom
+ 
+ go 1.27
++
++require github.com/juju/errors v1.0.0

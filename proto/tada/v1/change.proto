@@ -51,6 +51,30 @@ message GetChangeResponse {
   Promotion promotion = 15;
   // Not set: the agent left none.
   ClosingNote closing_note = 16;
+  // The packages that the change adds or changes. Not set: no gate looked at them.
+  Dependencies dependencies = 17;
+}
+
+message Dependencies {
+  // Those that the repository asks for come first, then those that they need.
+  repeated Dependency packages = 1;
+}
+
+// Dependency is one version of a package that the product does not have yet.
+message Dependency {
+  // go, npm or pypi.
+  string system = 1;
+  string name = 2;
+  string version = 3;
+  // The versions that the product has. Empty: the package is new.
+  repeated string before = 4;
+  // The repository asks for it, and not only another package.
+  bool direct = 5;
+  string licence = 6;
+  // The day on which this version was published. Empty: not known.
+  string published = 7;
+  // Known ones. Only those that the product has already get this far.
+  repeated string vulnerabilities = 8;
 }
 
 // ClosingNote is what the agent wrote at the end of its work. Nobody has checked

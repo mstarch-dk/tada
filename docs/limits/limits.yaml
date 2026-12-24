@@ -1302,6 +1302,18 @@ limits:
     effect: stops
     seen: Status 504 in the output of the package manager, and the log of `package-mirror`
     why: Default
+  - id: package-lookup-time
+    area: gates
+    what: One question about a new package
+    value: 90 s, and 3 repeats
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/packages/registry.go: 90 * time.Second']
+    per: request
+    protects: stability
+    effect: stops
+    seen: The step of the gates is repeated, and then a person takes over. It costs no try
+    why: More than the 60 s that `package-mirror` waits
   - id: mirror-cache
     area: sandbox
     what: Cache of the package mirror
@@ -2953,6 +2965,9 @@ revise:
 left_out:
   - {in: db/migrations/00036_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
   - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
+  - {in: internal/gates/dependencies.go, text: 'const most = 3', reason: 'How many vulnerabilities a message names. The others are counted, and the report has all'}
+  - {in: internal/gates/packages/registry.go, text: 'len(p.Name) > 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
+  - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes. This only protects the memory'}
   - {in: internal/sandbox/sandboxtest/, reason: 'Only for tests'}
   - {in: internal/hello/, reason: 'The sample workflow'}
   - {in: internal/agentrunner/fake.go, reason: 'The fake agent of tests'}

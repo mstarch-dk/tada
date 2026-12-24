@@ -18,7 +18,7 @@ flowchart LR
   github["GitHub<br/>product code, CI"]
   models["Model providers<br/>Anthropic, Hetzner, Mistral"]
   tools["MCP servers"]
-  packages["Package registries"]
+  packages["Package registries,<br/>deps.dev"]
 
   requester -->|"items, releases"| tada
   team -->|"approvals, steering"| tada

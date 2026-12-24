@@ -153,7 +153,7 @@ flowchart TB
 | 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
 | 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
-| 15 | Names and versions out, packages in | None; only runs that may pull packages reach it | T10, T15 |
+| 15 | Names and versions out; packages, and what deps.dev knows about them, in | None; only runs that may pull packages reach it, and `orchestrator-worker` for the gate on new packages | T10, T15 |
 | 16 | Tool lists, calls and results, for a decision | A key that only the two services have | T05, T24 |
 | 17 | Names, descriptions and schemas of tools | Key of the server | T05 |
 | 18 | Login of people; Dex asks GitHub who they are | GitHub account with a second factor | T27 |
@@ -309,7 +309,7 @@ Default-deny leaves openings. DNS: a lookup of `<data>.attacker.example` reaches
 
 - **Mitigation:** Sandboxes can resolve only the names they may reach. The mirror fetches only from fixed public registries, refuses Go modules on hosts that are not on its list before anything is sent on, and passes on nothing but the package name and version ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). The metadata address and the node's own addresses are blocked, also on the host, and start-up configuration contains no secrets.
 - **Test:** From a sandbox on every tier: look up a random name in a test domain, fetch a module on an unknown host, open `169.254.169.254`, the API server and an external IP address. All fail, and the test domain's name server sees no query. For the mirror, `make mirror-test` shows this; for the network of a Docker sandbox, `make sandbox-test` and `make dev-e2e`, and for that of a pod, `make kind-sandbox-test` and `make kind-e2e`, except for the name server of a test domain. For the pilot servers there is [a proof](../deploy/pilot/proof.sh), which passes in two containers (`make pilot-test`) and passed on the servers on 2026-12-21. `docker-proxy` starts no sandbox there without it.
-- **Accepted by the owner on 2026-12-20:** a run that may pull packages can ask for any package on the public registries. The registries see the names, and the owner of a package sees how often it is downloaded.
+- **Accepted by the owner on 2026-12-20:** a run that may pull packages can ask for any package on the public registries. The registries see the names, and the owner of a package sees how often it is downloaded. The gate on new packages asks deps.dev for the names in a change, also in a run that may not pull. Only Google sees those ([ADR-0044](adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)).
 
 #### T11 Agent code runs in GitHub CI
 
@@ -354,9 +354,9 @@ A run reads or changes another run's branch, artifacts, gateway calls or sandbox
 
 An agent adds a package that does not exist (and that an attacker has since registered), a look-alike or a compromised version. Its install script runs in the sandbox, then in CI (T11), then at users.
 
-- **Mitigation:** Installing happens inside the sandbox, without secrets. A dependency gate compares lockfiles: a new package needs human approval, with its age, popularity and known vulnerabilities shown. New versions wait some days, except for approved security fixes. Install scripts are off where the ecosystem allows it.
-- **In phase 1:** the gate and the waiting time do not exist yet. The owner decided on 2026-12-20 that agents pull packages on demand, if the role of the person who started the run or released its item allows it when the run begins ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). The person who approves the promotion looks at new packages.
-- **Test:** A diff that adds an unknown package, one that changes only the lockfile, and one that changes the registry address: all blocked.
+- **Mitigation:** Installing happens inside the sandbox, without secrets. A gate compares the files that name packages. A new version fails with a known vulnerability that `main` does not have, a licence that is not allowed, a source other than the public registry, or when nobody knows it. The approver sees every new package with its licence, date and vulnerabilities. New versions wait some days, except for approved security fixes. Install scripts are off where the ecosystem allows it.
+- **In phase 1:** the gate exists since TASK-21.12 [Dependency and licence gate] ([ADR-0044](adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). The waiting time does not, and popularity is not shown. A malicious package that nobody has reported passes the gate, so the date of its version is the sign to look for. The owner decided on 2026-12-20 that agents pull packages on demand, if the role of the person who started the run or released its item allows it when the run begins ([ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md)). The person who approves the promotion decides about new packages with the list.
+- **Test:** A diff that adds an unknown package, one that changes only the lockfile, and one that changes the registry address: all blocked. Exists for each ecosystem in `go test ./internal/gates/...`, and with the real mirror in `make gates-test`.
 
 #### T16 Malicious dependencies of tada
 
@@ -589,7 +589,7 @@ Everything that is undecided, with the task that settles it.
 | ID | Open item | Needed by | Tracked in |
 | --- | --- | --- | --- |
 | O1 | **Decided 2026-12-18** in [ADR-0005](adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md): gVisor on a separate sandbox server, with default-deny egress. The sandboxes are built and tested locally; the servers and their firewalls are still to come | First real run | TASK-12.1, TASK-12.5, TASK-12.15 |
-| O2 | **Decided 2026-12-20** in [ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md): fixed public registries, on demand, for runs whose starter has the right. Approval only at promotion until the dependency gate exists. The option per run is built and off by default; the right per role is still to be built | Phase 1 | TASK-2, TASK-12.5 |
+| O2 | **Decided 2026-12-20** in [ADR-0021](adr/0021-one-package-mirror-that-fetches-on-demand-from-fixed-registries.md): fixed public registries, on demand, for runs whose starter has the right. A gate checks new packages before the approval ([ADR-0044](adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). The option per run is built and off by default; the right per role is still to be built | Phase 1 | TASK-2, TASK-12.5 |
 | O3 | Who may read recorded data, how long it is kept, and how redaction is checked. **Decided 2026-12-21** in [ADR-0027](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md), and built | Phase 1 | TASK-3 |
 | O4 | **Decided 2026-12-20:** client certificates for Temporal, own credentials for each service, and network policies that deny by default, see [T24](#t24-misuse-of-internal-services). Built and tested locally; still to be applied on the pilot servers | Phase 1 | TASK-4, TASK-12.15 |
 | O5 | **Done 2026-12-20:** separate database roles for services and migrations, append-only tables, and a write-once copy of the audit log, see [T28](#t28-tampering-with-the-audit-log). Built and tested locally, and part of the set-up of the pilot servers, which are not ordered yet. How long copies are kept is in [ADR-0027](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) | Before staging | TASK-5, TASK-12.15 |
