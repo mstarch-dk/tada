@@ -225,5 +225,5 @@ func TestModelsAreRecorded(t *testing.T) {
 		require.Equal(t, m.Role == "reviewer", m.FromDefinition)
 		require.Equal(t, m.SetBy != "", m.SetAt.IsValid() && m.SetAt.AsTime().Year() > 2000)
 	}
-	require.Equal(t, []string{"implementer   ", "implementer " + w.name + " " + glm + " " + w.admin.Login, "planner   ", "reviewer  " + claude + " "}, lines)
+	require.Equal(t, []string{"classifier   ", "implementer   ", "implementer " + w.name + " " + glm + " " + w.admin.Login, "planner   ", "reviewer  " + claude + " "}, lines)
 }
