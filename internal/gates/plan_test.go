@@ -70,10 +70,11 @@ func TestPlan(t *testing.T) {
 	require.Contains(t, result.NotChecked[0], "One failed.", "but the approver reads them")
 }
 
-// TestRules has what the seven rules decide, from the typed results alone.
+// TestRules has what the rules decide, from the typed results alone.
 func TestRules(t *testing.T) {
 	plan, err := Phase1()
 	require.NoError(t, err)
+	packages := func(d ...rule.Dependency) rule.Dependencies { return rule.Dependencies{Changed: d} }
 	tests := func(c ...rule.Comparison) rule.Tests { return rule.Tests{Comparisons: c} }
 	for _, test := range []struct {
 		check Gate
@@ -89,6 +90,15 @@ func TestRules(t *testing.T) {
 		{Secrets, rule.Secrets{Complete: true}, Passed},
 		{Secrets, rule.Secrets{}, Failed},
 		{Secrets, rule.Secrets{Complete: true, Found: []rule.Secret{{File: "x"}}}, Failed},
+		{Dependencies, rule.Dependencies{}, Passed},
+		{Dependencies, packages(rule.Dependency{Known: true, LicenceAllowed: true, Vulnerabilities: []string{"x"}}), Passed},
+		{Dependencies, packages(rule.Dependency{Known: true, LicenceOnMain: true}), Passed},
+		{Dependencies, packages(rule.Dependency{Known: true}), Failed},
+		{Dependencies, packages(rule.Dependency{LicenceAllowed: true}), Failed},
+		{Dependencies, packages(rule.Dependency{Known: true, LicenceAllowed: true}, rule.Dependency{Known: true, LicenceAllowed: true, NewVulnerabilities: []string{"x"}}), Failed},
+		{Dependencies, packages(rule.Dependency{Known: true, LicenceAllowed: true, Source: "x"}), Failed},
+		{Dependencies, rule.Dependencies{Unreadable: []string{"x"}}, Failed},
+		{Dependencies, rule.Dependencies{Unclear: []string{"x"}}, Failed},
 		{Build, rule.Commands{Commands: []rule.Command{{}, {}}}, Passed},
 		{Build, rule.Commands{Commands: []rule.Command{{}, {ExitCode: 1}}}, Failed},
 		{Lint, rule.Commands{Commands: []rule.Command{{}}}, Passed},

@@ -19,3 +19,10 @@ ON CONFLICT (object_key) DO NOTHING;
 -- name: CreateGateResult :exec
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: GetGateReportForTree :one
+-- The report of the last gates that ran for this tree in this run.
+SELECT a.object_key, a.sha256
+FROM gate_results g JOIN steps s ON s.id = g.step_id JOIN artifacts a ON a.id = g.evidence_artifact_id
+WHERE s.run_id = @run_id AND g.tree_hash = @tree_hash
+ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1;

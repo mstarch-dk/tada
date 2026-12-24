@@ -74,7 +74,7 @@ flowchart TB
   agentgw["agentgateway"]
   forgejo[("forgejo")]
   mirror["package-mirror"]
-  registries["Package registries<br/>Go, npm, PyPI"]
+  registries["Package registries<br/>Go, npm, PyPI,<br/>and deps.dev"]
   llm["Model providers"]
   mcpgw["mcp-gateway"]
   backlogtools["backlog-tools"]
@@ -122,10 +122,11 @@ In a cluster, these are the only connections between the services. Network polic
 | `orchestrator-worker` | `postgres:5432` | tada's data |
 | `orchestrator-worker` | `minio:9000` | artifacts, the events of agents, and the deletion of both |
 | `orchestrator-worker` | `forgejo:3000` | branches, the users of runs, and the signed versions of the definitions |
+| `orchestrator-worker` | `package-mirror:8080` | licences and known vulnerabilities of new packages |
 | `model-gateway` | `postgres:5432` | runs, budgets and calls |
 | `model-gateway` | `minio:9000` | recordings |
 | `model-gateway` | `outside:443` | model providers |
-| `package-mirror` | `outside:443` | package registries |
+| `package-mirror` | `outside:443` | package registries, and deps.dev |
 | `agentgateway` | `mcp-gateway:8080` | the public keys for run tokens, and a decision about each request and result |
 | `agentgateway` | `backlog-tools:8080` | calls of the tools of the backlog |
 | `mcp-gateway` | `postgres:5432` | runs, approved tools and calls |
@@ -183,7 +184,7 @@ In a cluster, these are the only connections between the services. Network polic
 | `backlog-tools` | built | 3 | The MCP server with which agents search and read the released and finished items of their repository, ask a person for a decision, which ends their run, propose other work as drafts, leave a closing note, and store or change the plan of a specification as drafts. It takes run, step and repository only from headers of `agentgateway`. In compose and kind; the pilot does not have it yet | Database, its own key as an MCP server | ADR-0038 |
 | `agent-runner` | built | 1 | The main process of a sandbox. Prepares the workspace, passes requests to the agent and makes the patch | Run tokens | ADR-0003 |
 | `openhands` | built | 1 | The agent itself: the server from the published image, unchanged. Adopted | Run tokens | ADR-0003 |
-| `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries. Adopted: nginx | None | ADR-0021 |
+| `package-mirror` | built | 1 | Packages for sandboxes, fetched on demand from fixed registries, and facts about new packages for the gates. Adopted: nginx | None | ADR-0021, ADR-0044 |
 | `forwarder` | built | 1 | Passes connections from a sandbox to fixed addresses; one for each run. No run uses it yet | None | ADR-0005 |
 | `sandbox-launcher` | built | 1 | The first process of a sandbox in Kubernetes: checks the isolation and sets the limits that a pod spec cannot express. The pilot does not use it | None | Threat T06 |
 | `docker-proxy` | built | 1 | Gives `orchestrator-worker` what it needs of a Docker daemon, and refuses everything else | The Docker socket, which is as good as root on the machine | Threat T06 |

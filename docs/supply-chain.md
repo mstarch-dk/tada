@@ -1,6 +1,6 @@
 # Supply chain of tada (Think, Architect, Develop, Assure)
 
-How tada looks after what it is built from and runs on: container images, Go modules, tools and GitHub Actions. This is the answer to [threat T16](threat-model.md#t16-malicious-dependencies-of-tada). Dependencies of the repositories that agents work on are another matter (T15).
+How tada looks after what it is built from and runs on: container images, Go modules, tools and GitHub Actions. This is the answer to [threat T16](threat-model.md#t16-malicious-dependencies-of-tada). Dependencies of the repositories that agents work on are another matter (T15): a [gate](../internal/gates/README.md#packages) checks the new ones in each change.
 
 ## In short
 

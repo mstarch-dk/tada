@@ -33,6 +33,8 @@ Two facts narrow the choice. In the [baseline](../research/baseline.md#defects-f
 
 *Note 2026-12-22, decided and not built yet: the seven gates stay for bug fixes. Other types have other checks, and a plan can name an existing test that has to change ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). After the third try, the work can become a draft pull request ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
+*Note 2026-12-24: an eighth gate, `dependencies`, checks new and changed packages. It runs next to `secrets` ([ADR-0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)).*
+
 ## Consequences
 
 - **What was not checked is shown to the approver,** always and first of all that nobody reviewed whether the fix is right. Also: unstable tests, skipped tests and known failures by name, and changed files that can steer the gates, such as `package.json` or a `Makefile`.

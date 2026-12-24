@@ -22,6 +22,7 @@ import (
 
 	"tada/internal/backlog"
 	"tada/internal/changelimits"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 )
@@ -60,6 +61,9 @@ type Evidence struct {
 	Explanation string `json:"explanation"`
 	// Note is what other agents read after the approval. Nil: the agent left none.
 	Note *backlog.ClosingNote `json:"note,omitempty"`
+	// Dependencies are the packages that the change adds or changes. Nil: no gate
+	// looked at them.
+	Dependencies *rule.Dependencies `json:"dependencies,omitempty"`
 }
 
 // File that differs.

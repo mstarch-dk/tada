@@ -26,6 +26,7 @@ import (
 	"tada/internal/executor"
 	"tada/internal/executor/openhands"
 	"tada/internal/gates"
+	"tada/internal/gates/packages"
 	"tada/internal/review"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox/docker"
@@ -250,6 +251,8 @@ func evalObjects() *s3.Client {
 func gatesRunner(provider *docker.Provider, pool *pgxpool.Pool) *gates.Runner {
 	return &gates.Runner{
 		Version: version, Sandboxes: provider, Store: gates.Postgres{Pool: pool, Objects: evalObjects(), Bucket: agentrun.Bucket},
+		// Only for a patch that adds a package.
+		Packages: packages.Mirror{Address: cmp.Or(os.Getenv("PACKAGE_MIRROR"), "package-mirror:8080")},
 	}
 }
 
