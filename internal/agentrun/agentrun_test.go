@@ -331,6 +331,8 @@ func TestLost(t *testing.T) {
 		{nil, SandboxLost},
 		{&sandbox.State{Reason: sandbox.Exited, ExitCode: 1}, SandboxLost},
 		{&sandbox.State{Reason: sandbox.OutOfMemory}, SandboxLimit},
+		{&sandbox.State{Reason: sandbox.OwnMemory}, SandboxLimit},
+		{&sandbox.State{Reason: sandbox.ServerMemory}, SandboxLost},
 		{&sandbox.State{Reason: sandbox.TooManyProcesses}, SandboxLimit},
 	} {
 		w := newWorld()
@@ -343,6 +345,10 @@ func TestLost(t *testing.T) {
 		outcome, err := w.Run(t.Context(), attempt())
 		require.NoError(t, err)
 		assert.Equal(t, test.want, outcome.Reason)
+		if test.state != nil && test.state.Reason != sandbox.Exited {
+			assert.Contains(t, outcome.Detail, "the sandbox ended: "+string(test.state.Reason))
+			assert.Equal(t, test.state.Reason == sandbox.OwnMemory || test.state.Reason == sandbox.OutOfMemory, strings.Contains(outcome.Detail, "its own limit is"))
+		}
 		_, err = w.Run(t.Context(), attempt())
 		require.NoError(t, err)
 		assert.Equal(t, 1, w.machine.created, "never made again")

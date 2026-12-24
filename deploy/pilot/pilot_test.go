@@ -190,7 +190,7 @@ func TestBothSidesOfDockerProxyAgree(t *testing.T) {
 	worker := load(t, "platform/compose.yaml").Services["orchestrator-worker"].Environment
 	proxy := load(t, "sandbox/compose.yaml").Services["docker-proxy"].Environment
 	for name, value := range proxy {
-		if name != "DOCKER_PROXY_PROOF" { // only the proxy can read it
+		if name != "DOCKER_PROXY_PROOF" && name != "DOCKER_PROXY_MEMORY_LOG" { // only the proxy can read them
 			require.Equal(t, value, worker[name], name)
 		}
 	}

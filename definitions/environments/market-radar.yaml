@@ -19,7 +19,9 @@ tests:
     results: junit
   - run: pnpm -C web exec vitest run --reporter=junit --outputFile="$RESULTS"
     results: junit
-limits: {cpu: 4, memory_mb: 4096, processes: 2048, disk_mb: 4096}
+# Measured (ADR-0026): 0.6 GB for the tests, 0.5 GB for the agent, and 0.7 GB of
+# files. Two agents at once must fit on the sandbox server.
+limits: {cpu: 4, memory_mb: 2560, processes: 2048, disk_mb: 2048}
 # The tests are heavy: up to 15 minutes for one round. So a report runs them once,
 # and does not say which tests are flaky.
 rounds: 1

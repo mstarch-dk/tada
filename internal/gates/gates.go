@@ -476,7 +476,7 @@ func (p place) command(ctx context.Context, line string, result environment.Resu
 		return Command{}, errors.Join(err, stateErr)
 	case state.Running:
 		return command, err
-	case state.Reason != sandbox.OutOfMemory && state.Reason != sandbox.TooManyProcesses:
+	case !state.Reason.AtLimit():
 		return Command{}, errors.Join(err, fmt.Errorf("the sandbox ended: %s", state.Reason))
 	}
 	command.ExitCode, command.Outcomes = noExit, nil

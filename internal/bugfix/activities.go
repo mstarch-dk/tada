@@ -97,9 +97,13 @@ func isPerson(err error) bool {
 	return errors.As(err, &known) && known.Type() == needsPerson
 }
 
-// unproven gives the run to a person at once if the sandbox server must pass the
-// proof first, because trying again cannot help. It can also change during a run.
-func unproven(err error) error {
+// hopeless gives the run to a person at once if the sandbox server cannot take
+// its sandbox, because trying again cannot help: the server must pass the proof
+// first, which can also change during a run, or it is too small.
+func hopeless(err error) error {
+	if errors.Is(err, sandbox.ErrTooLarge) {
+		return person("no sandbox can start: %v. Lower the limits in definitions/environments, or use a larger server", err)
+	}
 	if errors.Is(err, sandbox.ErrUnproven) {
 		return person("%v, so no sandbox starts there. Run `pilot proof` (docs/runbooks/set-up-pilot.md), then start the run again", sandbox.ErrUnproven)
 	}
@@ -173,7 +177,7 @@ func (a *Activities) step(ctx context.Context, name string, in StepInput, work f
 			return err
 		}
 		ctx, end := tracing.Step(ctx, in.Run, step.ID.Bytes, "worker: "+name, attribute.Int("attempt", int(activity.GetInfo(ctx).Attempt)))
-		err = unproven(work(ctx, step.ID.Bytes, run))
+		err = hopeless(work(ctx, step.ID.Bytes, run))
 		end(err)
 		if isPerson(err) {
 			return errors.Join(err, a.endStep(ctx, step.ID.Bytes, "failed", err.Error()))
@@ -253,7 +257,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err := settings.fits(a.Definitions.AgentsOf(pipeline)); err != nil {
 			return err
 		}
-		if err := unproven(a.Runner.Sandboxes.Ready(ctx)); err != nil {
+		if err := hopeless(a.Runner.Sandboxes.Ready(ctx)); err != nil {
 			return err
 		}
 		used, err := a.used(ctx, settings.pipeline())

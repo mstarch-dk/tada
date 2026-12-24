@@ -38,15 +38,19 @@ With `DOCKER_PROXY_PROOF`, which only the pilot sets, it makes no sandbox until 
 
 It does not see changes by hand on the platform server or in Hetzner's Cloud Firewall, rules that somebody loads without changing `firewall.nft`, or what a person starts with Docker itself, such as `env-builder`.
 
+## Whose memory was used up
+
+Docker says only that a container ran out of memory, and not whether at its own limit or because the server had none left. The kernel says it in its log. On the pilot, [memory-log.sh](../../deploy/pilot/sandbox/memory-log.sh) writes one line for each container from it, and `DOCKER_PROXY_MEMORY_LOG` is the path of that file. The worker asks with a list of networks named `tada.memory.<id of the container>`. Without the file, as in the local stack, the list is empty, and the run says that it does not know.
+
 ## What it does not do
 
 - **It does not judge what runs in a sandbox.** Whoever controls the worker can start any local image as a sandbox, read what runs in the sandboxes of its namespace, and stop them.
-- **It does not limit how many sandboxes there are,** or how large they are.
+- **It does not limit how many sandboxes there are,** or how large they are. The [provider](../sandbox/README.md#room-on-the-server) of the worker does.
 - **It pulls no images.** They must be on the machine already.
 
 ## Configuration
 
-`docker-proxy` and the worker read the same variables; see `FromEnv` in [`sandbox/docker`](../sandbox/docker/env.go) and `x-sandbox-env` in [compose](../../dev/compose/compose.yaml). The proxy also reads `DOCKER_SOCKET`, `DOCKER_PROXY_SOCKET` and `DOCKER_PROXY_PROOF`, the path of the record. gVisor is required unless `SANDBOX_ALLOW_WITHOUT_GVISOR` is `true`, as it is locally.
+`docker-proxy` and the worker read the same variables; see `FromEnv` in [`sandbox/docker`](../sandbox/docker/env.go) and `x-sandbox-env` in [compose](../../dev/compose/compose.yaml). The proxy also reads `DOCKER_SOCKET`, `DOCKER_PROXY_SOCKET`, `DOCKER_PROXY_PROOF`, the path of the record, and `DOCKER_PROXY_MEMORY_LOG`. gVisor is required unless `SANDBOX_ALLOW_WITHOUT_GVISOR` is `true`, as it is locally.
 
 ## Tests
 

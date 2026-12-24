@@ -697,8 +697,14 @@ func (r *Runner) lost(ctx context.Context, id string, a Attempt, cause error) (R
 		return outcome(SandboxLost, "the sandbox is gone")
 	case err != nil:
 		return Result{}, errors.Join(cause, err)
-	case state.Reason == sandbox.OutOfMemory || state.Reason == sandbox.TooManyProcesses:
-		return outcome(SandboxLimit, "the sandbox ended: "+string(state.Reason))
+	case state.Reason.AtLimit():
+		detail := "the sandbox ended: " + string(state.Reason)
+		if agent, err := r.executor(a.Executor); err == nil && state.Reason != sandbox.TooManyProcesses {
+			detail += fmt.Sprintf(" (its own limit is %.1f GB, with its files)", float64(r.spec(agent, a).AllMemory())/1e9)
+		}
+		return outcome(SandboxLimit, detail)
+	case state.Reason == sandbox.ServerMemory:
+		return outcome(SandboxLost, "the sandbox ended: "+string(state.Reason))
 	case !state.Running:
 		return outcome(SandboxLost, fmt.Sprintf("the sandbox ended with exit code %d", state.ExitCode))
 	case time.Now().After(a.end(record.Created).Add(cmp.Or(r.Grace, Grace))):

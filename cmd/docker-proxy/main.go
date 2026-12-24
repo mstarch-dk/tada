@@ -38,6 +38,7 @@ func run() error {
 		proxy.Proof = dockerproxy.NewProof(record)
 		log.Printf("sandboxes only with the proof in %s", record)
 	}
+	proxy.MemoryLog = os.Getenv("DOCKER_PROXY_MEMORY_LOG")
 	path := cmp.Or(os.Getenv("DOCKER_PROXY_SOCKET"), "/run/docker-proxy/docker.sock")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

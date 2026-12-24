@@ -13,12 +13,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"tada/internal/sandbox"
@@ -29,6 +31,7 @@ const (
 	LabelNamespace = "tada.sandbox.namespace"
 	LabelID        = "tada.sandbox.id"
 	labelExpires   = "tada.sandbox.expires" // seconds since 1970
+	labelMemory    = "tada.sandbox.memory"  // of a network: bytes that the whole sandbox may use
 )
 
 // How docker-proxy tells that the server has not passed the proof of ADR-0005.
@@ -39,6 +42,22 @@ const (
 	// AskProof is a name in a list of networks. No network has it, so a daemon
 	// answers with nothing, and docker-proxy with Unproven if that is so.
 	AskProof = "tada.proof"
+	// AskMemory and the id of a container that ran out of memory are such a name
+	// too. docker-proxy answers with OwnLimit or ServerFull if the server has
+	// recorded it.
+	AskMemory  = "tada.memory."
+	OwnLimit   = "the container reached its own limit on memory"
+	ServerFull = "the server had no memory left"
+)
+
+const (
+	// kept is the memory of the server that sandboxes never get: for its
+	// system, Docker and docker-proxy.
+	kept = 1 << 30
+	// waitForRoom is longer than a try of an agent (45 minutes), and with the
+	// gates after it (25 minutes) shorter than the time after which a run
+	// without a sign of life ends (90 minutes).
+	waitForRoom = time.Hour
 )
 
 // Config is decided by tada and not by a run.
@@ -72,8 +91,13 @@ type Service struct {
 
 // Provider implements sandbox.Provider.
 type Provider struct {
-	config Config
-	env    []string // of the docker command
+	config   Config
+	env      []string      // of the docker command
+	capacity int64         // bytes of memory for all sandboxes together
+	wait     time.Duration // for room
+	poll     time.Duration
+
+	making sync.Mutex // from the look for room to the network that takes it
 }
 
 var _ sandbox.Provider = (*Provider)(nil)
@@ -85,7 +109,7 @@ func New(ctx context.Context, config Config) (*Provider, error) {
 	if err := config.Check(); err != nil {
 		return nil, fmt.Errorf("sandboxes with Docker: %w", err)
 	}
-	p := &Provider{config: config}
+	p := &Provider{config: config, wait: waitForRoom, poll: 5 * time.Second}
 	// Not the whole environment: the credentials of the worker are none of
 	// docker's business.
 	for _, name := range []string{"PATH", "HOME", "SSH_AUTH_SOCK", "DOCKER_CONFIG", "DOCKER_HOST"} {
@@ -104,6 +128,7 @@ func New(ctx context.Context, config Config) (*Provider, error) {
 	var info struct {
 		Runtimes                                       map[string]any
 		MemoryLimit, SwapLimit, CPUCfsQuota, PidsLimit bool
+		MemTotal                                       int64
 	}
 	if err := json.Unmarshal([]byte(out), &info); err != nil {
 		return nil, fmt.Errorf("docker info: %w", err)
@@ -114,6 +139,9 @@ func New(ctx context.Context, config Config) (*Provider, error) {
 	// Docker only warns about a limit that the kernel does not support.
 	if !info.MemoryLimit || !info.SwapLimit || !info.CPUCfsQuota || !info.PidsLimit {
 		return nil, errors.New("docker cannot limit memory, swap, CPU and processes on this machine")
+	}
+	if p.capacity = info.MemTotal - kept; p.capacity <= 0 {
+		return nil, fmt.Errorf("the machine has %s of memory, and sandboxes leave %s to its system", gigabytes(info.MemTotal), gigabytes(kept))
 	}
 	if config.RequireGVisor {
 		// The name of a runtime proves nothing, so ask its kernel.
@@ -181,8 +209,12 @@ func (p *Provider) Create(ctx context.Context, id string, spec sandbox.Spec) (er
 	}
 
 	// The network comes first, because Docker makes only one with a name: of
-	// two calls for the same id, one ends here and touches nothing.
-	if _, err := p.docker(ctx, nil, slices.Concat([]string{"network", "create"}, labels, networkArgs, []string{p.name(id, "net")})...); err != nil {
+	// two calls for the same id, one ends here and touches nothing. It also takes
+	// the memory.
+	if err := p.reserve(ctx, id, memoryOf(spec, len(services) > 0), labels); err != nil {
+		if errors.Is(err, sandbox.ErrNoRoom) || errors.Is(err, sandbox.ErrTooLarge) {
+			return err
+		}
 		if all, listErr := p.List(ctx); listErr == nil && slices.ContainsFunc(all, func(i sandbox.Info) bool { return i.ID == id }) {
 			return fmt.Errorf("%s: %w", id, sandbox.ErrExists)
 		}
@@ -225,6 +257,77 @@ func (p *Provider) Create(ctx context.Context, id string, spec sandbox.Spec) (er
 	return p.start(ctx, id, p.name(id, "sandbox"), labels, spec.Container, hosts)
 }
 
+// memoryOf is the most that all containers of a sandbox can use together.
+func memoryOf(spec sandbox.Spec, forwarder bool) int64 {
+	memory := spec.AllMemory()
+	for _, sidecar := range spec.Sidecars {
+		memory += sidecar.AllMemory()
+	}
+	if forwarder {
+		memory += smallMemory
+	}
+	return memory
+}
+
+// reserve makes the network of a sandbox as soon as its memory fits on the
+// server beside that of the others. What a sandbox may use counts, and not what
+// it uses, because it can take the rest at any time. One that has ended counts
+// until it is removed.
+//
+// It sees only the sandboxes of its own namespace, and of other workers only
+// those that were there before.
+func (p *Provider) reserve(ctx context.Context, id string, memory int64, labels []string) error {
+	if memory > p.capacity {
+		return fmt.Errorf("%w: %s, and all sandboxes together get %s", sandbox.ErrTooLarge, gigabytes(memory), gigabytes(p.capacity))
+	}
+	started := time.Now()
+	for {
+		used, err := p.tryReserve(ctx, id, memory, labels)
+		if !errors.Is(err, sandbox.ErrNoRoom) {
+			if waited := time.Since(started); err == nil && waited > p.poll {
+				slog.Info("a sandbox has room now", "sandbox", id, "waited", waited.Round(time.Second).String())
+			}
+			return err
+		}
+		if time.Since(started) >= p.wait {
+			return fmt.Errorf("%w: it may use %s, the others %s, and all together get %s. It waited %s",
+				err, gigabytes(memory), gigabytes(used), gigabytes(p.capacity), p.wait)
+		}
+		if time.Since(started) < p.poll {
+			slog.Info("a sandbox waits for memory", "sandbox", id, "needs", gigabytes(memory), "others", gigabytes(used), "all", gigabytes(p.capacity))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(p.poll):
+		}
+	}
+}
+
+func (p *Provider) tryReserve(ctx context.Context, id string, memory int64, labels []string) (used int64, err error) {
+	p.making.Lock()
+	defer p.making.Unlock()
+	out, err := p.docker(ctx, nil, slices.Concat([]string{"network", "ls"}, p.filter(""), []string{"--format", `{{.Label "` + LabelID + `"}} {{.Label "` + labelMemory + `"}}`})...)
+	if err != nil {
+		return 0, err
+	}
+	exists := false // then Docker says so below
+	for line := range strings.Lines(out) {
+		other, bytes, _ := strings.Cut(strings.TrimSpace(line), " ")
+		exists = exists || other == id
+		size, _ := strconv.ParseInt(bytes, 10, 64) // none if an older version made it
+		used += size
+	}
+	if used+memory > p.capacity && !exists {
+		return used, sandbox.ErrNoRoom
+	}
+	_, err = p.docker(ctx, nil, slices.Concat([]string{"network", "create"}, labels, []string{"--label", labelMemory + "=" + strconv.FormatInt(memory, 10)},
+		networkArgs, []string{p.name(id, "net")})...)
+	return used, err
+}
+
+func gigabytes(bytes int64) string { return fmt.Sprintf("%.1f GB", float64(bytes)/1e9) }
+
 // networkArgs: "internal" alone has no route out, but the host still has an
 // address in the network. With "isolated" it has none (ADR-0005).
 var networkArgs = []string{
@@ -241,7 +344,11 @@ var hardening = []string{
 }
 
 // small is for the containers with tada's own command.
-var small = []string{"--user", "65532:65532", "--cpus", "1", "--memory", "128m", "--memory-swap", "128m", "--pids-limit", "256"}
+var small = []string{
+	"--user", "65532:65532", "--cpus", "1", "--memory", strconv.Itoa(smallMemory), "--memory-swap", strconv.Itoa(smallMemory), "--pids-limit", "256",
+}
+
+const smallMemory = 128 << 20
 
 // forwarderArgs: the forwarder is tada's own code, so it uses the normal
 // runtime of Docker. Under gVisor it could not use Docker's names.
@@ -264,13 +371,11 @@ func (p *Provider) containerArgs(id string, c sandbox.Container, hosts []string)
 	// A tmpfs is the only kind of directory with a limit that works on every
 	// file system of the host. Its files count as memory, so the limit on
 	// memory grows with them.
-	memory := c.Limits.Memory
 	var writable []string
 	for _, dir := range c.Writable {
-		memory += dir.Size
 		writable = append(writable, "--tmpfs", fmt.Sprintf("%s:rw,exec,nosuid,nodev,size=%d,mode=0700,uid=%s,gid=%s", dir.Path, dir.Size, user, user))
 	}
-	limit := strconv.FormatInt(memory, 10)
+	limit := strconv.FormatInt(c.AllMemory(), 10)
 	args := slices.Concat(hardening, writable, []string{
 		"--runtime", p.config.Runtime, "--user", user + ":" + user,
 		"--cpus", strconv.FormatFloat(c.Limits.CPU, 'f', 2, 64), "--memory", limit, "--memory-swap", limit, "--pids-limit", strconv.Itoa(c.Limits.Processes),
@@ -370,7 +475,8 @@ func (p *Provider) State(ctx context.Context, id string) (sandbox.State, error) 
 	if out == "" {
 		return sandbox.State{}, fmt.Errorf("%s: %w", id, sandbox.ErrNotFound)
 	}
-	out, err = p.docker(ctx, nil, "inspect", "--format", "{{json .State}}", out)
+	container := out
+	out, err = p.docker(ctx, nil, "inspect", "--format", "{{json .State}}", container)
 	if err != nil {
 		return sandbox.State{}, err
 	}
@@ -388,11 +494,33 @@ func (p *Provider) State(ctx context.Context, id string) (sandbox.State, error) 
 	reason := sandbox.Exited
 	switch {
 	case state.OOMKilled && state.ExitCode == 137:
-		reason = sandbox.OutOfMemory
+		reason = p.memoryReason(ctx, container)
 	case p.config.RequireGVisor && state.ExitCode == 2:
 		reason = sandbox.TooManyProcesses
 	}
 	return sandbox.State{ExitCode: state.ExitCode, Reason: reason}, nil
+}
+
+// memoryReason says whose memory a container used up. Docker does not know it,
+// but docker-proxy does on a server that records it. That can come a moment
+// later than the end.
+func (p *Provider) memoryReason(ctx context.Context, container string) sandbox.Reason {
+	for attempt := 0; ; attempt++ {
+		_, err := p.docker(ctx, nil, append([]string{"network", "ls", "--quiet", "--filter", "name=" + AskMemory + container}, p.filter("")...)...)
+		switch {
+		case err != nil && strings.Contains(err.Error(), OwnLimit):
+			return sandbox.OwnMemory
+		case err != nil && strings.Contains(err.Error(), ServerFull):
+			return sandbox.ServerMemory
+		case attempt == 2:
+			return sandbox.OutOfMemory
+		}
+		select {
+		case <-ctx.Done():
+			return sandbox.OutOfMemory
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
 }
 
 // Remove implements sandbox.Provider.
