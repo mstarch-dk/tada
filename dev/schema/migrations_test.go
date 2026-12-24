@@ -90,6 +90,7 @@ INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VAL
 INSERT INTO plans (epic_id, specification_id, specification) VALUES (id(2), id(1), 's');
 INSERT INTO plan_rounds (run_id, epic_id, number, request, started_by, faults_before) VALUES (id(1), id(2), 1, 'r', id(1), 0);
 INSERT INTO item_pulls (repository_id, pull_request_number, item_number, completes, author, merged_at, result) VALUES (id(1), 1, 'A-1', true, 'x', now(), 'waits');
+INSERT INTO run_waits (run_id, number, step_id, kind) VALUES (id(1), 1, id(1), 'plan');
 INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), now(), now());
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
 INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));`

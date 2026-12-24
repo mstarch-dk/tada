@@ -28,12 +28,14 @@ func TestShipped(t *testing.T) {
 	fix := bugfix.Steps[0]
 	require.Equal(t, definition.LoopUntil, fix.Kind)
 	require.Equal(t, gates.MaxTries, fix.MaxRounds)
+	require.Equal(t, definition.AwaitInput, fix.Steps[1].Kind)
+	judge := fix.Steps[2]
 	var all []gates.Gate
-	for _, name := range slices.Concat(fix.Steps[1].Stages...) {
+	for _, name := range slices.Concat(judge.Stages...) {
 		all = append(all, gates.Gate(set.Gates[name].Check))
 	}
 	require.Equal(t, gates.All, all)
-	plan, err := gates.NewPlan(fix.Steps[1].Stages, set.Gates)
+	plan, err := gates.NewPlan(judge.Stages, set.Gates)
 	require.NoError(t, err)
 	phase1, err := gates.Phase1()
 	require.NoError(t, err)

@@ -86,6 +86,15 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 		}
 		return texts, false, err
 	}
+	if _, ok := agent.Inputs[definition.Answers]; ok {
+		answers, err := a.answersText(ctx, in.Run)
+		if err != nil {
+			return nil, false, err
+		}
+		if answers != "" {
+			texts[definition.Answers] = answers
+		}
+	}
 	refs, ended, err := a.begin(ctx, step, agent.Inputs, agent.Trifecta.UntrustedContent)
 	if err != nil || ended {
 		return nil, ended, err

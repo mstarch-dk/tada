@@ -20,7 +20,7 @@ Six tasks of phase 2 build on the language directly, so a mistake in it is costl
 | `loop_until` | Repeats its steps until every gate in it has passed, at most `max_rounds` times |
 | `gate` | Runs gates for one tree, in stages. The next stage begins only if the one before passed |
 | `human_approval` | Puts the judged tree in staging, and waits for a person to approve exactly this tree |
-| `await_input` | Shows the questions of the agent before it, and lets that agent go on with the answers |
+| `await_input` | Shows the questions of the agent before it, and lets that agent go on with the answers. *Note 2026-12-24, 21.15 [Clarification loop]: also its plan. The field `timeout_hours` is gone, because a wait has no time limit ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md))* |
 | `promote` | Opens the pull request with the approved tree |
 | `pr_followup` | Repeats its steps when a check fails or a maintainer comments on the pull request |
 

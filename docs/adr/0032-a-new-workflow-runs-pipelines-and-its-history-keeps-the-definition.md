@@ -18,14 +18,14 @@ Temporal repeats a workflow from its history. So neither a new version of the wo
 2. **The definition is the only content in the history.** The first activity returns the steps of the pipeline, under 1 KB that tada wrote itself. Everything else is a reference or a short message for a person, as before.
 3. **Each step of an agent is a child workflow, `AgentStep`:** the agent works, again in a new sandbox if one is lost, and tada commits. Its id is that of the run with the step and the attempt.
 4. **A workflow continues as new only at the start of a round,** after 5 rounds, or earlier if Temporal suggests it. No child and no activity is open then. The definition, the position and the counts go along.
-5. **What this version cannot do is refused before the run begins,** with the reason for a person. An example is a pipeline with `await_input`, or an agent with tools.
+5. **What this version cannot do is refused before the run begins,** with the reason for a person. An example is a pipeline with `await_input`, or an agent with tools. *Note 2026-12-24: both are built.*
 6. **`human_approval` waits for nobody in the workflow.** It puts the tree in staging, and `promote` ends the run. [internal/promotion](../../internal/promotion/README.md) waits for the decision and opens the pull request, as in phase 1. So `promote` must follow directly, or a later step would run without an approval.
 
 ### Where the next kinds plug in
 
 | Kind | What its handler does | The interpreter then |
 | --- | --- | --- |
-| `await_input` (TASK-21.15 [Clarification loop]) | Waits for the answers, if there are questions | Lets the same agent work again, at most `max_rounds` times |
+| `await_input` (TASK-21.15 [Clarification loop]) | Waits for the answers, if there are questions | Lets the same agent work again, at most `max_rounds` times. *Note 2026-12-24: built. The state of the wait is in Postgres, and the workflow only sleeps until a signal* |
 | `pr_followup` (TASK-21.19 [PR follow-up]) | Waits for feedback, or for the end of the pull request | Does its steps, and asks again |
 | `promote` | Today, ends the run. With a follow-up, it has to wait for the approval and the pull request | Goes on, or ends |
 

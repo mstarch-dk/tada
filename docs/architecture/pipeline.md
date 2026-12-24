@@ -220,9 +220,42 @@ sequenceDiagram
   Note over I: waits for the approval,<br/>then opens the pull request
 ```
 
-The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `await_input` and `pr_followup` have a place in the [interpreter](../../internal/interpreter/README.md), and nothing does them yet: a pipeline with one of them is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 **The agent leaves a plan next to its change:** the types of its work, which test shows each criterion or why none does, its assumptions, the existing tests that it changed, and what it did not do. tada reads it while the agent works and keeps each version with the time. A plan is a claim. No gate reads it yet, and one that is missing or wrong is replaced by an empty one, so it takes no check away. An agent can also end the run without a change, with a question, a proposal to split the item, or the reason why nothing has to be done ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md), [internal/bugfix](../../internal/bugfix/README.md#the-plan-of-the-agent)).
+
+## When a run waits for a person
+
+A run may wait after its plan and at a question, if it was started so (`tada start --wait`). The default is that it never waits, and ends with its question.
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+sequenceDiagram
+  autonumber
+  participant P as Person
+  participant A as api
+  participant S as Postgres
+  participant W as orchestrator-worker
+  participant F as forgejo
+
+  Note over W: the agent has ended with a plan<br/>or a question, its sandbox is gone
+  W->>S: run waiting, item needs_info,<br/>place and deadline given up
+  W->>F: block the run's user, close the branch
+  Note over W: the workflow sleeps, without a time limit
+  P->>A: tada show
+  A-->>P: plan, questions, version of the item
+  P->>A: tada answer, with that version
+  A->>S: answer stored, run queued again
+  W->>S: a place is free: run running, item in_progress
+  W->>F: has main moved?
+  opt main moved
+    W->>F: bring the branch forward
+    W->>W: baseline again
+  end
+  W->>W: a new agent, with new credentials,<br/>the plan and the answers
+```
+
+**While it waits, a run has no sandbox, no credentials and no place among the runs,** and no limit on time counts. All that is left are rows in Postgres, its branch and a workflow that sleeps, so it can wait for days, also over an update of the worker. An answer is text of a person, and the agent still gets it inside marks that say it is data ([T32](../threat-model.md#t32-misled-assistant-of-a-person)). The rules are in [internal/bugfix](../../internal/bugfix/README.md#a-run-that-waits-for-a-person).
 
 ## Work item states
 
@@ -238,7 +271,9 @@ stateDiagram-v2
   draft --> ready: criteria confirmed
   ready --> in_progress: run is started
   in_progress --> ready: agent asks for a yes
-  in_progress --> needs_info: agent has a question
+  in_progress --> needs_info: agent has a question, or its plan waits for a yes
+  needs_info --> in_progress: a person answers the run that waits
+  needs_info --> needs_person: the run that waits is stopped
   in_progress --> declined: agent finds nothing to do
   in_progress --> needs_person: no tries left, limit, stop, rejected, split proposed
   in_progress --> done: merged
@@ -248,7 +283,7 @@ stateDiagram-v2
   declined --> [*]
 ```
 
-The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that needs a yes or a no asks for it: its run ends, and its item is `ready` again and waits for the answer. With any other question the item goes to `needs_info`. If the agent finds that nothing has to be done, the item is `declined` with the reason, and a person can open it again. A large item is split into new ones: the agent proposes drafts, and a person decides about them, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped by a person makes it `needs_person`.
+The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that needs a yes or a no asks for it: its run ends, and its item is `ready` again and waits for the answer. With any other question the item goes to `needs_info`: the run ends, or [waits there](#when-a-run-waits-for-a-person) if it may. If the agent finds that nothing has to be done, the item is `declined` with the reason, and a person can open it again. A large item is split into new ones: the agent proposes drafts, and a person decides about them, and unsuitable work goes to a person. The states are those of `work_items` in the [database schema](schema.md); today, `tada item` makes a `draft`, which a person can start at once, the start of a run makes it `in_progress`, and a run that fails or is stopped by a person makes it `needs_person`.
 
 **The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. **Only a release by a person lets tada start an item by itself,** as shown [below](#when-a-run-begins). A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
 

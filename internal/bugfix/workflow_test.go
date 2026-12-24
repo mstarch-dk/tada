@@ -66,8 +66,8 @@ func comparison(steps []string, inputs []StepInput) []StepInput {
 	inputs = slices.Clone(inputs)
 	for i := range inputs {
 		inputs[i].Run, inputs[i].Name, inputs[i].Agent = uuid.Nil, "", ""
-		inputs[i].Definition, inputs[i].Stages = "", nil         // the same agent and gates as without them
-		if steps[i] != stepImplement && steps[i] != stepCommit { // only these read it
+		inputs[i].Definition, inputs[i].Stages, inputs[i].Awaits = "", nil, false // the same agent and gates as without them
+		if steps[i] != stepImplement && steps[i] != stepCommit {                  // only these read it
 			inputs[i].From, inputs[i].Source = "", 0
 		}
 	}

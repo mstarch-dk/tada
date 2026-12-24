@@ -4,7 +4,7 @@ How to describe work for tada (Think, Architect, Develop, Assure), bring it into
 
 ## A good item
 
-An agent gets the title, the description and the acceptance criteria of its item, the title and description of the epic, and the results of what the item depended on. **It does not see comments, questions or the plan.** So everything that matters belongs in the description or the criteria.
+An agent gets the title, the description and the acceptance criteria of its item, the title and description of the epic, the results of what the item depended on, and the questions of the item that have an answer. **It does not see comments, open questions or the plan.** So everything that matters belongs in the description or the criteria.
 
 | Part | Write |
 | --- | --- |
@@ -40,7 +40,7 @@ tada item view GS-2
 | State | Means | What you do |
 | --- | --- | --- |
 | `draft` | Nobody has agreed to it yet | Make it ready, change it, or decline it |
-| `needs_info` | Information is missing, or an agent has a question about the item | Add it to the description, because agents do not read the answers to questions yet. Then make the item ready and release it again |
+| `needs_info` | Information is missing, or an agent has a question about the item | If a run waits for the answer, [answer the run](runs.md#answer-a-run). Otherwise answer the question on the item or add to the description, make the item ready and release it again |
 | `ready` | It can be planned with and released | Release it, or take it yourself |
 | `in_progress` | tada or a person works on it | Wait, or [follow the run](runs.md) |
 | `needs_person` | A run failed or was stopped, an agent proposes to split the item, or a change was rejected | [Look why](runs.md#when-a-run-has-ended), then start again, change or decline it |

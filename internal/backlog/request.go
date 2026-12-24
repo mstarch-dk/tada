@@ -225,7 +225,7 @@ func requests(ctx context.Context, q *db.Queries, filter db.ListRequestsParams) 
 	for i, r := range rows {
 		found[i] = Request{
 			ID: r.Request.ID.Bytes, Number: r.Request.Number, Version: r.Request.Version, Question: r.Request.Question, Reason: r.Request.Reason,
-			Item: r.Scope, Widens: r.Request.Widens, AskedBy: who(r.AskedKind, r.AskedLogin, r.AskedName, r.AskedRun), AskedAt: r.Request.AskedAt.Time,
+			Item: r.Scope, Widens: r.Request.Widens, AskedBy: Who(r.AskedKind, r.AskedLogin, r.AskedName, r.AskedRun), AskedAt: r.Request.AskedAt.Time,
 			Answer: r.Request.Answer.String, AnsweredBy: r.AnsweredLogin, AnsweredAt: r.Request.AnsweredAt.Time, AnswerReason: r.Request.AnswerReason.String,
 			Waiting: r.Waiting,
 		}

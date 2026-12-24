@@ -44,6 +44,8 @@ const (
 	RunServiceSendMessageProcedure = "/tada.v1.RunService/SendMessage"
 	// RunServiceInterruptRunProcedure is the fully-qualified name of the RunService's InterruptRun RPC.
 	RunServiceInterruptRunProcedure = "/tada.v1.RunService/InterruptRun"
+	// RunServiceAnswerRunProcedure is the fully-qualified name of the RunService's AnswerRun RPC.
+	RunServiceAnswerRunProcedure = "/tada.v1.RunService/AnswerRun"
 )
 
 // RunServiceClient is a client for the tada.v1.RunService service.
@@ -62,6 +64,11 @@ type RunServiceClient interface {
 	// changed is kept, and a person gets the work item. StopRequest ends the run
 	// at once instead.
 	InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error)
+	// AnswerRun lets a run go on that waits for a person: after a yes to its plan,
+	// or with answers to the questions of its agent. The run then waits for its
+	// place like a new one. An assistant cannot do this. Whoever gives an answer or
+	// a comment has steered the run, and a plain yes to a plan has not.
+	AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error)
 }
 
 // NewRunServiceClient constructs a client for the tada.v1.RunService service. By default, it uses
@@ -105,6 +112,12 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(runServiceMethods.ByName("InterruptRun")),
 			connect.WithClientOptions(opts...),
 		),
+		answerRun: connect.NewClient[v1.AnswerRunRequest, v1.AnswerRunResponse](
+			httpClient,
+			baseURL+RunServiceAnswerRunProcedure,
+			connect.WithSchema(runServiceMethods.ByName("AnswerRun")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -115,6 +128,7 @@ type runServiceClient struct {
 	getRun         *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
 	sendMessage    *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	interruptRun   *connect.Client[v1.InterruptRunRequest, v1.InterruptRunResponse]
+	answerRun      *connect.Client[v1.AnswerRunRequest, v1.AnswerRunResponse]
 }
 
 // CreateWorkItem calls tada.v1.RunService.CreateWorkItem.
@@ -142,6 +156,11 @@ func (c *runServiceClient) InterruptRun(ctx context.Context, req *connect.Reques
 	return c.interruptRun.CallUnary(ctx, req)
 }
 
+// AnswerRun calls tada.v1.RunService.AnswerRun.
+func (c *runServiceClient) AnswerRun(ctx context.Context, req *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error) {
+	return c.answerRun.CallUnary(ctx, req)
+}
+
 // RunServiceHandler is an implementation of the tada.v1.RunService service.
 type RunServiceHandler interface {
 	// CreateWorkItem stores what somebody asked for. Nothing starts.
@@ -158,6 +177,11 @@ type RunServiceHandler interface {
 	// changed is kept, and a person gets the work item. StopRequest ends the run
 	// at once instead.
 	InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error)
+	// AnswerRun lets a run go on that waits for a person: after a yes to its plan,
+	// or with answers to the questions of its agent. The run then waits for its
+	// place like a new one. An assistant cannot do this. Whoever gives an answer or
+	// a comment has steered the run, and a plain yes to a plan has not.
+	AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error)
 }
 
 // NewRunServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -197,6 +221,12 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(runServiceMethods.ByName("InterruptRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runServiceAnswerRunHandler := connect.NewUnaryHandler(
+		RunServiceAnswerRunProcedure,
+		svc.AnswerRun,
+		connect.WithSchema(runServiceMethods.ByName("AnswerRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.RunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunServiceCreateWorkItemProcedure:
@@ -209,6 +239,8 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 			runServiceSendMessageHandler.ServeHTTP(w, r)
 		case RunServiceInterruptRunProcedure:
 			runServiceInterruptRunHandler.ServeHTTP(w, r)
+		case RunServiceAnswerRunProcedure:
+			runServiceAnswerRunHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -236,4 +268,8 @@ func (UnimplementedRunServiceHandler) SendMessage(context.Context, *connect.Requ
 
 func (UnimplementedRunServiceHandler) InterruptRun(context.Context, *connect.Request[v1.InterruptRunRequest]) (*connect.Response[v1.InterruptRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.InterruptRun is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) AnswerRun(context.Context, *connect.Request[v1.AnswerRunRequest]) (*connect.Response[v1.AnswerRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.RunService.AnswerRun is not implemented"))
 }

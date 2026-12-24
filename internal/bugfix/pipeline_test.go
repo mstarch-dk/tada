@@ -96,8 +96,8 @@ func TestUnsupported(t *testing.T) {
 		}
 	}
 	for want, change := range map[string]func(*definition.Set, *definition.Pipeline){
-		"kind await_input": func(_ *definition.Set, p *definition.Pipeline) {
-			p.Steps[0].Steps = append(p.Steps[0].Steps, definition.Step{ID: "ask", Kind: definition.AwaitInput})
+		"kind pr_followup": func(_ *definition.Set, p *definition.Pipeline) {
+			p.Steps[0].Steps = append(p.Steps[0].Steps, definition.Step{ID: "follow-up", Kind: definition.PRFollowup})
 		},
 		"last step must be promote": func(_ *definition.Set, p *definition.Pipeline) { p.Steps = p.Steps[:2] },
 		"the next one must be promote": func(_ *definition.Set, p *definition.Pipeline) {
@@ -105,9 +105,9 @@ func TestUnsupported(t *testing.T) {
 		},
 		"nothing can follow":        func(_ *definition.Set, p *definition.Pipeline) { p.Steps = append(p.Steps, p.Steps[2]) },
 		"belongs to a step of tada": func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[0].ID = stepCommit },
-		"there is no gate other":    func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[1].Stages = [][]string{{"other"}} },
+		"there is no gate other":    func(_ *definition.Set, p *definition.Pipeline) { p.Steps[0].Steps[2].Stages = [][]string{{"other"}} },
 		"needs changed_files in an": func(_ *definition.Set, p *definition.Pipeline) {
-			p.Steps[0].Steps[1].Stages = [][]string{{"reproduction", "existing_tests"}}
+			p.Steps[0].Steps[2].Stages = [][]string{{"reproduction", "existing_tests"}}
 		},
 		"a diff as its output": agent(func(a *definition.Agent) { a.Outputs = []definition.Artifact{definition.Plan} }),
 		"can only read":        agent(func(a *definition.Agent) { a.Inputs[definition.Questions] = definition.Optional }),
@@ -158,6 +158,7 @@ func TestEndsWithoutAChange(t *testing.T) {
 			steps = append(steps, stepGates)
 			return bad, nil
 		}).Maybe()
+		env.OnActivity(a.Wait, mock.Anything, mock.Anything).Return(leave, nil).Once()
 		env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil }).Once()
 		run := uuid.New()
 		env.ExecuteWorkflow(Pipeline, PipelineInput{Run: run})

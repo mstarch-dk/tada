@@ -1,12 +1,15 @@
 ---
 id: TASK-21.15
 title: 'Clarification loop: await_input'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:37Z'
-updated_date: '2026-12-23T20:38:51Z'
+updated_date: '2026-12-24T21:46:09Z'
 field_updated_at:
-  content: '2026-12-23T20:38:51.320Z'
+  content: '2026-12-24T21:46:09.238Z'
+  status: '2026-12-24T21:46:09.238Z'
+  assignee: '2026-12-24T21:46:09.238Z'
 labels:
   - phase-2
   - intake
@@ -27,6 +30,9 @@ ordinal: 67150
 workflow_history:
   - at: '2026-12-22T07:39:37Z'
     status: To Do
+  - at: '2026-12-24T21:46:09Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -45,6 +51,20 @@ It is not the tool backlog/ask (29.6): that raises a request that a yes or a no 
 - [ ] #4 An answer resumes the run with new credentials, also after days; there is no time limit, and a plan is checked again if main moved
 - [ ] #5 The threat model covers the answer as untrusted text
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. The step await_input goes into bugfix.yaml after the agent; internal/interpreter has its order already. Where it is stays the same for every run. The column runs.waits (never, plan, questions; never by default) says whether the run really waits there. It is read at each waiting point, so 30.4 [Modes] only has to set it. StartRun and tada run take it as an option.
+2. Waiting: one transaction sets the run to waiting, takes its place among the runs back (admitted_at), stores a row in run_waits, and moves the item to needs_info with the questions on it. The credentials end. The workflow sleeps on a signal, so nothing works and no time limit runs.
+3. A run that has to plan first gets that instruction, and ends its step with the plan instead of a change.
+4. RunService.AnswerRun: only a person, with the version of the item that they read. The answers are fixed for the agent, the run joins the queue, and the normal admission (pauses, limits, rights of now) lets it go on. The worker wakes the workflow, also after a stop.
+5. Going on: a new time limit, the newest staging and snapshot, the branch brought up to date, a new baseline if something moved, and the agent is told to check its plan.
+6. Answers on an item are also in the text of the next run, for the mode auto.
+7. tada show, follow, status and a new command tada answer.
+8. Tests: workflow with fakes and a recorded history, rules in Postgres, real worker with a restart in the wait and a moved main.
+9. Docs, diagram, threat model, notes in ADR-0030, 0032, 0040.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

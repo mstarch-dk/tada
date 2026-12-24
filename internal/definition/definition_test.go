@@ -140,10 +140,10 @@ func TestBroken(t *testing.T) {
 			"pipelines/bugfix.yaml:16: schema: steps.1.kind: value must be one of 'agent', 'loop_until', 'gate', 'human_approval', 'await_input', 'promote', 'pr_followup'",
 		}},
 		{name: "a field of another kind of step", file: pipeline, old: "    kind: promote\n  - id: follow-up", new: "    kind: promote\n    agent: reviewer\n  - id: follow-up", want: []string{
-			`pipelines/bugfix.yaml:43: schema: steps.5: "agent" is not allowed here`,
+			`pipelines/bugfix.yaml:42: schema: steps.5: "agent" is not allowed here`,
 		}},
 		{name: "an approval in a loop", file: pipeline, old: "      - id: verdict\n        kind: gate\n        stages: [[review]]", new: "      - id: verdict\n        kind: human_approval\n        shows: [diff]", want: []string{
-			"pipelines/bugfix.yaml:36: schema: steps.3.steps.3.kind: value must be one of 'agent', 'gate', 'await_input'",
+			"pipelines/bugfix.yaml:35: schema: steps.3.steps.3.kind: value must be one of 'agent', 'gate', 'await_input'",
 		}},
 		{name: "a newer language", file: "gates/tests.yaml", old: "language: 1", new: "language: 2", want: []string{
 			"gates/tests.yaml:1: schema: language: value must be 1",
@@ -156,13 +156,13 @@ func TestBroken(t *testing.T) {
 			"gates/tests.yaml:3: name: the name test is not that of the file",
 		}},
 		{name: "two steps with one id", file: pipeline, old: "id: gates-again", new: "id: gates", want: []string{
-			"pipelines/bugfix.yaml:50: name: the pipeline has two steps with the id gates",
+			"pipelines/bugfix.yaml:49: name: the pipeline has two steps with the id gates",
 		}},
 		{name: "an agent that does not exist", file: pipeline, old: "agent: planner", new: "agent: architect", want: []string{
-			"pipelines/bugfix.yaml:21: reference: there is no file agents/architect.yaml",
+			"pipelines/bugfix.yaml:20: reference: there is no file agents/architect.yaml",
 		}},
 		{name: "a gate that does not exist", file: pipeline, old: "[[secrets], [tests]]", new: "[[secrets], [test]]", want: []string{
-			"pipelines/bugfix.yaml:31: reference: there is no file gates/test.yaml",
+			"pipelines/bugfix.yaml:30: reference: there is no file gates/test.yaml",
 		}},
 		{name: "a check that does not exist", file: "gates/tests.yaml", old: "check: tests", new: "check: magic", want: []string{
 			`gates/tests.yaml:5: reference: tada has no check "magic"; there are: review, secrets, tests`,
@@ -206,24 +206,24 @@ func TestBroken(t *testing.T) {
 		}},
 
 		{name: "an input that comes too late", file: planner, old: "{reproduction-test: required}", new: "{reproduction-test: required, diff: required}", want: []string{
-			"pipelines/bugfix.yaml:21: flow: the agent planner needs diff, which no step before makes",
+			"pipelines/bugfix.yaml:20: flow: the agent planner needs diff, which no step before makes",
 		}},
-		{name: "questions that nobody answers", file: pipeline, old: "  - id: ask\n    kind: await_input\n    timeout_hours: 72\n    max_rounds: 2\n", want: []string{
+		{name: "questions that nobody answers", file: pipeline, old: "  - id: ask\n    kind: await_input\n    max_rounds: 2\n", want: []string{
 			"pipelines/bugfix.yaml:14: flow: the agent reproducer may ask, so the next step must be await_input",
 		}},
 		{name: "a loop without a gate", file: pipeline, old: "      - id: gates\n        kind: gate\n        stages: [[secrets], [tests]]\n      - id: review\n        kind: agent\n        agent: reviewer\n      - id: verdict\n        kind: gate\n        stages: [[review]]\n  - id: approve\n    kind: human_approval\n    shows: [diff, gate-results, review-findings]", new: "  - id: approve\n    kind: human_approval\n    shows: [diff]", want: []string{
-			"pipelines/bugfix.yaml:25: flow: a loop without a gate never repeats",
-			"pipelines/bugfix.yaml:30: flow: no gate has judged the newest change",
+			"pipelines/bugfix.yaml:24: flow: a loop without a gate never repeats",
+			"pipelines/bugfix.yaml:29: flow: no gate has judged the newest change",
 		}},
 		{name: "a follow-up that ends before the pull request", file: pipeline, old: "      - id: promote-again\n        kind: promote\n", want: []string{
-			"pipelines/bugfix.yaml:46: flow: the last step must be promote, or the new change never reaches the pull request",
+			"pipelines/bugfix.yaml:45: flow: the last step must be promote, or the new change never reaches the pull request",
 		}},
 
 		{name: "a reviewer of the family of the implementer", file: reviewer, old: "claude-sonnet-5-5", new: "mistral-5-flash", want: []string{
-			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
+			"pipelines/bugfix.yaml:33: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
 		}},
 		{name: "a fallback of the family of the implementer", file: reviewer, old: "zai-org/GLM-5.3", new: "mistral-5-flash", want: []string{
-			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
+			"pipelines/bugfix.yaml:33: independence: reviewer must use another model family than implementer, but mistral-5-flash and mistral-5-flash are both of the family mistral",
 		}},
 		{name: "a reviewer that does not ask for independence", file: reviewer, old: "[implementer]", new: "[]", want: []string{
 			"agents/reviewer.yaml:20: independence: the role reviewer must use another model family than the role implementer",
@@ -260,13 +260,13 @@ func TestBroken(t *testing.T) {
 			"pipelines/bugfix.yaml:10: trifecta-1: outbound_channel must be true: step review, because its sandbox reaches example.org:443",
 		}},
 		{name: "rule 3: a pull request without an approval", file: pipeline, old: "  - id: approve\n    kind: human_approval\n    shows: [diff, gate-results, review-findings]\n", want: []string{
-			"pipelines/bugfix.yaml:39: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+			"pipelines/bugfix.yaml:38: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
 		}},
 		{name: "rule 3: a change after the approval", file: pipeline, old: "  - id: promote\n", new: "  - id: polish\n    kind: agent\n    agent: implementer\n  - id: promote\n", want: []string{
-			"pipelines/bugfix.yaml:45: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+			"pipelines/bugfix.yaml:44: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
 		}},
 		{name: "rule 3: an approval without the diff", file: pipeline, old: "[pr-feedback, diff]", new: "[pr-feedback]", want: []string{
-			"pipelines/bugfix.yaml:57: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
+			"pipelines/bugfix.yaml:56: trifecta-3: a pull request can be read by outsiders, so a human_approval that shows the diff must come after the last change",
 		}},
 		{name: "rule 4: the output of an agent is not trusted", file: planner, old: "untrusted_content: true", new: "untrusted_content: false", want: []string{
 			"agents/planner.yaml:23: trifecta-4: untrusted_content must be true: it reads reproduction-test of another agent, which can repeat what an outsider wrote",

@@ -30,6 +30,32 @@ One run usually goes like this:
 2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. A file that no agent may change ends the run at once.
 3. **The change goes to staging,** and waits for the [decision](decide.md).
 
+## Answer a run
+
+Usually a run never waits for you: it takes the most sensible reading of the item, or ends with its question. You can let one run wait instead. Name it at the start:
+
+```bash
+tada start --wait plan <id of the item>
+```
+
+| `--wait` | The run waits |
+| --- | --- |
+| `never` | Not at all. This is the default |
+| `plan` | After its plan, before any code changes, and at a question that it has before that |
+| `questions` | After its plan, and at each question, also during the work |
+
+While it waits, its item is in `needs_info`. It costs nothing, takes no place from another run, and has no time limit. `tada status` lists it, and `tada show` prints its plan, its questions, and the command that answers them, which has the version of the item that you read:
+
+```bash
+tada answer <run id> <version> 1="Ten items on a page" 2="No"
+```
+
+- **Without a question, the command says yes to the plan:** `tada answer <run id> <version>`. With `--comment "Leave the export alone"` the agent also reads what you want different.
+- **Each question needs an answer.** One that somebody has written on the item, also your assistant, counts when you send the command. If the item has changed since you read it, tada refuses: look again with `tada show`.
+- **An answer or a comment counts as steering,** like a message. A plain yes to a plan does not.
+- **A new agent then goes on,** with your answers and the change so far. If `main` of staging moved meanwhile, it starts from the new one, gets the names of the files that changed, and has to check its plan again. In `plan` and `questions` it can ask once more if the plan does not fit any longer.
+- After the tenth answer a run ends with its next question. If you do not want its work any more, stop it.
+
 ## Steer
 
 ```bash
@@ -64,6 +90,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | The money for the day is spent | Wait, or ask an administrator to [change the limit](../runbooks/stop-runs.md#change-a-limit) |
 | The repository or everything is paused | Read the reason. tada pauses a repository by itself after several failures in a row, or a run of unusual cost. **Nobody gets a message about it** |
 | The item waits for another one, or for an answer | The page of the item names it |
+| It asks something | `tada show` has the question, and [the command that answers it](#answer-a-run) |
 | It works, but nothing new appears | `tada follow` shows the last step. A run without a sign of life ends [by itself](../limits/README.md#from-a-symptom-to-the-limit). Do not wait for it if it costs too much: stop it |
 | The item is released, and nothing happens | The page of the release says what holds everything up. Perhaps nothing starts by itself in this repository |
 
@@ -75,7 +102,7 @@ After a pause, only an administrator can let it go on, with `tada resume`. [What
 | --- | --- | --- |
 | `in_progress`, with a change in staging | It went well | [Decide](decide.md) |
 | `ready`, with an open request | The agent needs a decision | Answer it. After a yes, tada begins again |
-| `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Add the answer to the description, make the item ready, and release it or start a run. Agents do not read the answers to questions yet |
+| `needs_info`, with a question | The agent cannot do the work without an answer that is more than a yes or a no | Answer it on the item (`tada item edit --help`), make the item ready, and release it or start a run. The next agent reads the question and the answer |
 | `declined`, with a reason | The agent found that nothing has to be done | Read the reason. If it is wrong, make the item ready again and say what is missing |
 | `needs_person`, and the reason names drafts | The agent proposes to split the item into them | Make the good drafts ready, and decline the others. Decline the item too if the drafts have all of its work |
 | `needs_person`, otherwise | Three tries failed, a limit was reached, a person stopped it, or the change was rejected | See below |
