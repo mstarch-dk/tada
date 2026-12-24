@@ -21,6 +21,7 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
+	"tada/internal/definition"
 	"tada/internal/gen/db"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -34,7 +35,7 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker resume repository <owner/name in staging> "who you are, and why"
   orchestrator-worker resume all "who you are, and why"
   orchestrator-worker limits [<name>=<number>... "who you are, and why"]
-  orchestrator-worker auto-start <owner/name in staging> model=<model> [mode=live|record] "who you are, and why"
+  orchestrator-worker auto-start <owner/name in staging> on [mode=live|record] "who you are, and why"
   orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
   orchestrator-worker patch <run id>`
 
@@ -77,7 +78,7 @@ func (c console) run(args []string) error {
 		if target.Repository, rest = at(1), 2; strings.Count(target.Repository, "/") != 1 {
 			return errors.New(usage)
 		}
-		for at(rest) == "off" || strings.Contains(at(rest), "=") && !strings.Contains(at(rest), " ") {
+		for at(rest) == "off" || at(rest) == "on" || strings.Contains(at(rest), "=") && !strings.Contains(at(rest), " ") {
 			rest++
 		}
 		if rest == 2 {
@@ -134,14 +135,18 @@ func (c console) run(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := bugfix.SetAutoStart(ctx, c.pool, target.Repository, settings, by, "on the server: "+reason); err != nil {
+		set, err := definition.Load(definitionFiles, definition.Known)
+		if err != nil {
+			return fmt.Errorf("definitions: %w", err)
+		}
+		if err := bugfix.SetAutoStart(ctx, c.pool, set, target.Repository, settings, by, "on the server: "+reason); err != nil {
 			return err
 		}
 		if settings == nil {
 			c.say("tada starts nothing by itself in %s any more; runs that work go on", target)
 			return nil
 		}
-		c.say("tada starts released items of %s by itself, with the agent %s and the model %s (%s)", target, settings.Executor, settings.Model, settings.GatewayMode)
+		c.say("tada starts released items of %s by itself, with the agent %s (%s) and the models of tada models", target, settings.Executor, settings.GatewayMode)
 		return nil
 	case "patch":
 		return c.patch(ctx, at(1))

@@ -54,16 +54,16 @@ The command does everything itself and prints when each part was done. If it say
 People [release items](../../internal/backlog/README.md) on the pages. tada starts them by itself only in a repository where an administrator has switched it on, on the server, in the same way as above:
 
 ```bash
-orchestrator-worker auto-start <owner/name in staging> model=<model> "your name, and why"
+orchestrator-worker auto-start <owner/name in staging> on "your name, and why"
 ```
 
 | Argument | |
 | --- | --- |
-| `model=` | The model of every run that begins this way |
+| `on` | Released items begin by themselves |
 | `mode=` | `live` (the default) or `record`. The data level of the repository must allow it |
-| `off` instead of these | No released item begins any more. Runs that work go on, and items stay released |
+| `off` instead of `on` | No released item begins any more. Runs that work go on, and items stay released |
 
-The audit log records it as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
+The models are those that are [set for each role](../admin/models.md). The audit log records the switch as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
 
 If a released item does not begin, its page says what blocks it, the release page says what holds up everything, and the log of `orchestrator-worker` has the problem if a start failed.
 

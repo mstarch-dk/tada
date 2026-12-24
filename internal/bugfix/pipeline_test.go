@@ -82,6 +82,11 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 // TestUnsupported: what this version cannot do ends the run before it begins.
 func TestUnsupported(t *testing.T) {
 	require.NoError(t, supported(shipped(t), shipped(t).Pipelines[pipelineName]))
+	fixed := shipped(t)
+	implementer := fixed.Agents["implementer"]
+	implementer.Model = definition.Model{Primary: "mistral-5-flash"}
+	fixed.Agents["implementer"] = implementer
+	require.NoError(t, supported(fixed, fixed.Pipelines[pipelineName]), "a model in the definition")
 	agent := func(change func(*definition.Agent)) func(*definition.Set, *definition.Pipeline) {
 		return func(set *definition.Set, _ *definition.Pipeline) {
 			a := set.Agents["implementer"]
@@ -103,11 +108,13 @@ func TestUnsupported(t *testing.T) {
 		"needs changed_files in an": func(_ *definition.Set, p *definition.Pipeline) {
 			p.Steps[0].Steps[1].Stages = [][]string{{"reproduction", "existing_tests"}}
 		},
-		"a diff as its only output":   agent(func(a *definition.Agent) { a.Outputs = append(a.Outputs, definition.Plan) }),
-		"can only read":               agent(func(a *definition.Agent) { a.Inputs[definition.Plan] = definition.Required }),
-		"have the right write":        agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
-		"must be chosen at the start": agent(func(a *definition.Agent) { a.Model = definition.Model{Primary: "mistral-5-flash"} }),
-		"no extra addresses":          agent(func(a *definition.Agent) { a.Sandbox.Egress.Addresses = []string{"example.org"} }),
+		"a diff as its only output": agent(func(a *definition.Agent) { a.Outputs = append(a.Outputs, definition.Plan) }),
+		"can only read":             agent(func(a *definition.Agent) { a.Inputs[definition.Plan] = definition.Required }),
+		"have the right write":      agent(func(a *definition.Agent) { a.Repository = definition.WriteTests }),
+		"has a fallback": agent(func(a *definition.Agent) {
+			a.Model = definition.Model{Primary: "mistral-5-flash", Fallback: "zai-org/GLM-5.3"}
+		}),
+		"no extra addresses": agent(func(a *definition.Agent) { a.Sandbox.Egress.Addresses = []string{"example.org"} }),
 	} {
 		t.Run(want, func(t *testing.T) {
 			set := shipped(t)

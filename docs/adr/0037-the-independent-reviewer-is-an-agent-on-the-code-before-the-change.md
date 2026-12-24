@@ -19,7 +19,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 3. **The only service that the sandbox reaches is `model-gateway`.** The reviewer gets no token for git, so it cannot push, approve or read anything else.
 4. **Text of others stands between marks that it cannot end,** with invisible characters written out. The program looks at the form of the findings and nothing else. An answer without a usable form is no review, and never a pass.
 5. **Findings are untrusted text.** They are stored as the artifact `review-findings` with that mark. `tada` shows them with control characters and invisible ones written out. Nothing that writes to GitHub can read them: a test fails if that code imports them.
-6. **The proposed model is `claude-sonnet-5-5`,** because Mistral wrote nearly all patches so far. The validator refuses it in a pipeline whose implementer uses the family `claude`, or can choose it at the start.
+6. **The proposed model is `claude-sonnet-5-5`,** because Mistral wrote nearly all patches so far. The validator refuses it in a pipeline whose implementer uses the family `claude`, or can choose it at the start. *Note 2026-12-23, TASK-21.30 [Model for each role]: a model that is chosen at the start is allowed now, and the start refuses the run if it is of the same family ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).*
 7. **A recording of the public suite is in the repository.** `make test` puts it through the same code, without a sandbox, a gateway or costs. A recording of a private suite cannot be made.
 
 [internal/review](../../internal/review/README.md) has the code.
@@ -29,7 +29,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 ## Consequences
 
 - **`agentrun` can now end with a file instead of a change.** What such an agent changes in the checkout is thrown away.
-- **No pipeline uses the reviewer yet.** That is TASK-21.23. The pipeline that is shipped lets a person choose the implementer's model, and the validator refuses the reviewer there until that model is fixed.
+- **No pipeline uses the reviewer yet.** That is TASK-21.23. The pipeline that is shipped lets a person choose the implementer's model, and the validator refuses the reviewer there until that model is fixed. *Note 2026-12-23: the validator accepts it now, and the start checks the models.*
 - **How good it is, is not known.** The recording comes from scripts, and shows only that the code works. The measurement on the private replay set costs money and needs the owner's yes.
 - **A review costs more than one question,** and takes minutes. The definition limits it to €0.80, 60 calls and 40 minutes.
 - **Private code goes to a second provider.** [ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) has the rules for each provider, and the data level of a repository must allow it.

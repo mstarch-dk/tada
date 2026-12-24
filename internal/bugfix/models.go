@@ -1,0 +1,244 @@
+package bugfix
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"maps"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"tada/internal/auth"
+	"tada/internal/definition"
+	"tada/internal/gen/db"
+	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/modelgateway"
+	"tada/internal/runcontrol"
+	"tada/internal/runtoken"
+)
+
+// Which model the agents of a run use (ADR-0043). It is decided once, when the
+// run is made, and is then in its settings.
+
+// mainRole is the role that does the work of a pipeline, for a model that somebody
+// chose without a role.
+func mainRole(agents []definition.Agent) string {
+	if slices.ContainsFunc(agents, func(a definition.Agent) bool { return a.Role == "implementer" }) {
+		return "implementer"
+	}
+	return agents[0].Role
+}
+
+// choose fills in the model of each role: the one that somebody chose for this
+// run, or else the one of the repository, of all repositories, or of the
+// definition. It refuses models that may not work together or not on this code,
+// so that nothing is paid before.
+func (s Settings) choose(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, dataLevel string) (Settings, error) {
+	pipeline, ok := set.Pipelines[s.pipeline()]
+	agents := set.AgentsOf(pipeline)
+	if !ok || len(agents) == 0 {
+		return s, unusablef("there is no pipeline %s with an agent", s.pipeline())
+	}
+	chosen := maps.Clone(s.Models)
+	if chosen == nil {
+		chosen = map[string]string{}
+	}
+	main := mainRole(agents)
+	if s.Model != "" {
+		if other := chosen[main]; other != "" && other != s.Model {
+			return s, unusablef("there are two models for the role %s: %s and %s", main, s.Model, other)
+		}
+		chosen[main] = s.Model
+	}
+	for _, role := range slices.Sorted(maps.Keys(chosen)) {
+		if !slices.ContainsFunc(agents, func(a definition.Agent) bool { return a.Role == role }) {
+			return s, unusablef("the pipeline %s has no agent with the role %q", s.pipeline(), role)
+		}
+	}
+	rows, err := q.ListRoleModels(ctx, repository)
+	if err != nil {
+		return s, err
+	}
+	for _, row := range rows { // that of the repository comes first
+		chosen[row.Role] = cmp.Or(chosen[row.Role], row.Model)
+	}
+	models := map[string]string{}
+	for _, a := range agents {
+		model := cmp.Or(chosen[a.Role], a.Model.Primary)
+		switch before, twice := models[a.Role]; {
+		case model == "":
+			return s, unusablef("no model is set for the role %s. An administrator sets one with tada models set %s <model>, or name one for this run with --model", a.Role, a.Role)
+		case twice && before != model:
+			return s, unusablef("the definitions name two models for the role %s: %s and %s. Set one: tada models set %s <model>", a.Role, before, model, a.Role)
+		case definition.Known.Models[model] == "":
+			return s, unusablef("model-gateway has no model %q; there are %s", model, strings.Join(known(), ", "))
+		case (s.GatewayMode == runtoken.Live || s.GatewayMode == runtoken.Record) && !modelgateway.Allows(model, dataLevel):
+			return s, unusablef("the data level %s of the repository does not allow the model %s of the role %s (docs/adr/0004)", dataLevel, model, a.Role)
+		}
+		models[a.Role] = model
+	}
+	s.Model, s.Models = models[main], models
+	if err := definition.Known.Independent(agents, models); err != nil {
+		return s, unusablef("%w", err)
+	}
+	return s, nil
+}
+
+// unusable: these models cannot do this run. The text is for a person.
+type unusable struct{ error }
+
+func unusablef(format string, args ...any) error { return unusable{fmt.Errorf(format, args...)} }
+
+func known() []string { return slices.Sorted(maps.Keys(definition.Known.Models)) }
+
+// model of a role. A run from before TASK-21.30 has one for all its agents.
+func (s Settings) model(role string) (string, error) {
+	if s.Models == nil {
+		return s.Model, nil
+	}
+	if model := s.Models[role]; model != "" {
+		return model, nil
+	}
+	return "", person("the run has no model for the role %s, because the definitions changed after it was made. Start it again", role)
+}
+
+// fits checks the models of a run against the definitions of this worker, which
+// can be others than those with which the run was made.
+func (s Settings) fits(agents []definition.Agent) error {
+	models := map[string]string{}
+	for _, a := range agents {
+		model, err := s.model(a.Role)
+		if err != nil {
+			return err
+		}
+		models[a.Role] = model
+	}
+	if err := definition.Known.Independent(agents, models); err != nil {
+		return person("%v", err)
+	}
+	return nil
+}
+
+// Obstacle says why no run could begin by itself in a repository with the models
+// that are set, or nothing. The settings are those of the repository.
+func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID, settings []byte, dataLevel string) string {
+	s, err := startSettings(settings)
+	if err == nil {
+		_, err = s.choose(ctx, q, set, repository, dataLevel)
+	}
+	switch {
+	case err == nil:
+		return ""
+	case errors.As(err, new(unusable)):
+		return "No run can begin by itself: " + err.Error() + "."
+	}
+	log.Printf("models for a start: %v", err)
+	return "The settings for runs that tada starts by itself cannot be read."
+}
+
+// ModelAPI implements tada.v1.ModelService in api. internal/auth checks the role
+// of the caller before it is called.
+type ModelAPI struct {
+	Pool        *pgxpool.Pool
+	Definitions *definition.Set
+}
+
+// roles that an agent has.
+func (a ModelAPI) roles() []string {
+	var roles []string
+	for _, agent := range a.Definitions.Agents {
+		roles = append(roles, agent.Role)
+	}
+	slices.Sort(roles)
+	return slices.Compact(roles)
+}
+
+// ListModels implements tadav1connect.ModelServiceHandler.
+func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.ListModelsRequest]) (*connect.Response[tadav1.ListModelsResponse], error) {
+	rows, err := db.New(a.Pool).ListAllRoleModels(ctx)
+	if err != nil {
+		return nil, internal(err)
+	}
+	answer := &tadav1.ListModelsResponse{Known: known()}
+	set := map[string]bool{} // for all repositories
+	for _, r := range rows {
+		answer.Models = append(answer.Models, &tadav1.RoleModel{Role: r.Role, Repository: r.Repository, Model: r.Model, SetBy: r.SetBy, SetAt: timestamppb.New(r.SetAt.Time)})
+		set[r.Role] = set[r.Role] || r.Repository == ""
+	}
+	for _, role := range a.roles() {
+		if set[role] {
+			continue
+		}
+		var primary []string
+		for _, agent := range a.Definitions.Agents {
+			if agent.Role == role {
+				primary = append(primary, agent.Model.Primary)
+			}
+		}
+		slices.Sort(primary)
+		for _, model := range slices.Compact(primary) {
+			answer.Models = append(answer.Models, &tadav1.RoleModel{Role: role, Model: model, FromDefinition: model != ""})
+		}
+	}
+	slices.SortStableFunc(answer.Models, func(a, b *tadav1.RoleModel) int {
+		return cmp.Or(cmp.Compare(a.Role, b.Role), cmp.Compare(a.Repository, b.Repository))
+	})
+	return connect.NewResponse(answer), nil
+}
+
+// SetModel implements tadav1connect.ModelServiceHandler. Runs that exist keep
+// their models.
+func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetModelRequest]) (*connect.Response[tadav1.SetModelResponse], error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
+	}
+	m := req.Msg
+	switch {
+	// One that is set for a role that is gone can still be taken back.
+	case m.Model != "" && !slices.Contains(a.roles(), m.Role):
+		return nil, invalid(fmt.Sprintf("no agent has the role %q; there are %s", m.Role, strings.Join(a.roles(), ", ")))
+	case m.Model != "" && definition.Known.Models[m.Model] == "":
+		return nil, invalid(fmt.Sprintf("model-gateway has no model %q; there are %s", m.Model, strings.Join(known(), ", ")))
+	}
+	by := runcontrol.By{Service: "api", Person: caller.ID}
+	change := func(q *db.Queries, repository pgtype.UUID) (map[string]any, error) {
+		before, err := q.GetRoleModel(ctx, db.GetRoleModelParams{RepositoryID: repository, Role: m.Role})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if m.Model == "" {
+			if before == "" {
+				return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no model is set there for the role %q", m.Role))
+			}
+			err = q.DeleteRoleModel(ctx, db.DeleteRoleModelParams{RepositoryID: repository, Role: m.Role})
+		} else {
+			err = q.SetRoleModel(ctx, db.SetRoleModelParams{RepositoryID: repository, Role: m.Role, Model: m.Model, SetBy: pgUUID(caller.ID)})
+		}
+		return map[string]any{"role": m.Role, "model": m.Model, "before": before}, err
+	}
+	const event = "model.changed"
+	var err error
+	if m.Repository == "" {
+		err = runcontrol.ChangeEverything(ctx, a.Pool, event, by, func(q *db.Queries) (map[string]any, error) { return change(q, pgtype.UUID{}) })
+	} else {
+		err = runcontrol.ChangeRepository(ctx, a.Pool, m.Repository, event, by, func(q *db.Queries, row db.GetRepositoryByNameRow) (map[string]any, error) {
+			return change(q, row.ID)
+		})
+	}
+	if errors.Is(err, runcontrol.ErrNoRepository) {
+		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&tadav1.SetModelResponse{}), nil
+}

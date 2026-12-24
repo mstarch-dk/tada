@@ -42,6 +42,7 @@ const (
 	ChangePeople       Action = "change people and their roles"
 	ChangeBudgets      Action = "change budgets"
 	ChangeRepositories Action = "change repositories"
+	ChangeModels       Action = "change the model of a role"
 	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
 	BlockTool          Action = "block a tool"
 	// For the runs of a person. Nobody asks for it: the worker looks when a run
@@ -74,6 +75,7 @@ var needs = map[Action]Role{
 	ChangePeople:       Admin,
 	ChangeBudgets:      Admin,
 	ChangeRepositories: Admin,
+	ChangeModels:       Admin,
 	ApproveTool:        Admin,
 	BlockTool:          Admin,
 	PullPackages:       Admin,

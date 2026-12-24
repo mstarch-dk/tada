@@ -6,7 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,7 +40,20 @@ func newRunFlags(name string, item bool) runFlags {
 	f.set.SetOutput(stderr)
 	if name != "item" {
 		f.set.StringVar(&f.settings.Executor, "executor", "openhands", "the agent; fake:<script> in a development environment")
-		f.set.StringVar(&f.settings.Model, "model", "", "the model, required")
+		f.set.Func("model", "another `model` than the one that is set, for this run only; <role>=<model> for a role other than the one that does the work, as often as needed. tada models shows what is set", func(value string) error {
+			if role, model, ok := strings.Cut(value, "="); ok {
+				if role == "" || model == "" {
+					return errors.New("want <model> or <role>=<model>")
+				}
+				if f.settings.Models == nil {
+					f.settings.Models = map[string]string{}
+				}
+				f.settings.Models[role] = model
+				return nil
+			}
+			f.settings.Model = value
+			return nil
+		})
 		f.set.StringVar(&f.settings.GatewayMode, "mode", "live", "live, record, fake or replay")
 		f.set.StringVar(&f.settings.FakeScript, "script", "", "the script that answers instead of a model, for the mode fake")
 		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
@@ -104,7 +119,7 @@ func newItem(ctx context.Context, args []string) error {
 		return err
 	}
 	say("work item %s", item)
-	say("to start a run on it: tada start --model <model> %s", item)
+	say("to start a run on it: tada start %s", item)
 	return nil
 }
 
@@ -268,6 +283,9 @@ func begin(ctx context.Context, client tadav1connect.RunServiceClient, control t
 		warnHidden(started.Msg.HiddenText, "request, the specification or the plan")
 	}
 	say("run %s", started.Msg.RunId)
+	for _, role := range slices.Sorted(maps.Keys(started.Msg.Models)) {
+		say("model of the %s: %s", oneLine(role), oneLine(started.Msg.Models[role]))
+	}
 	if *f.detach {
 		say("to follow it: tada follow %s", started.Msg.RunId)
 		return nil

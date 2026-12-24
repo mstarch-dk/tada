@@ -19,11 +19,11 @@ import (
 // it. It uses the whole database, as TestReleased does.
 func TestPlannerRun(t *testing.T) {
 	w := newReleased(t)
-	api := API{Pool: w.Pool}
+	api := API{Pool: w.Pool, Definitions: shipped(t)}
 	begin := func(who auth.Caller, item uuid.UUID, pipeline string) (uuid.UUID, error) {
 		t.Helper()
 		answer, err := api.StartRun(auth.WithCaller(t.Context(), who), connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Settings: &tadav1.RunSettings{
-			Executor: "fake:plans", Model: "claude-sonnet-5-5", GatewayMode: "fake", FakeScript: "s", Pipeline: pipeline,
+			Executor: "fake:plans", GatewayMode: "fake", FakeScript: "s", Pipeline: pipeline,
 		}}))
 		if err != nil {
 			return uuid.Nil, err
@@ -74,11 +74,11 @@ func TestPlannerRun(t *testing.T) {
 // TestReworkRun: how a person starts a round of a plan, and what is left of it.
 func TestReworkRun(t *testing.T) {
 	w := newReleased(t)
-	api := API{Pool: w.Pool}
+	api := API{Pool: w.Pool, Definitions: shipped(t)}
 	begin := func(who auth.Caller, item uuid.UUID, pipeline, request string) (uuid.UUID, error) {
 		t.Helper()
 		answer, err := api.StartRun(auth.WithCaller(t.Context(), who), connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item.String(), Request: request, Settings: &tadav1.RunSettings{
-			Executor: "fake:plans", Model: "claude-sonnet-5-5", GatewayMode: "fake", FakeScript: "s", Pipeline: pipeline,
+			Executor: "fake:plans", GatewayMode: "fake", FakeScript: "s", Pipeline: pipeline,
 		}}))
 		if err != nil {
 			return uuid.Nil, err

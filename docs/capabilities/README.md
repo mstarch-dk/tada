@@ -151,7 +151,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Two or more executors in real use, and models compared on tada's own evals |
 | 10 | The best model for each task is chosen by measured quality and cost |
 
-- **To 6:** 21.5 [Interpreter] applies the model policy of a role. Fallback between providers is planned for phase 3, no task yet.
+- **To 6:** each role has [a model of its own](../admin/models.md) now, also per repository. Fallback between providers is planned for phase 3, no task yet.
 - **To 8:** adapters for Codex and Gemini CLI (phase 3, no task yet).
 
 ## Reach

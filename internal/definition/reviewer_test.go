@@ -41,11 +41,35 @@ func withReviewer(t *testing.T, implementer, reviewer string) error {
 }
 
 // TestShippedReviewer: the reviewer that is shipped is refused in a pipeline
-// whose implementer uses a model of its family, or could.
+// whose implementer uses a model of its family.
 func TestShippedReviewer(t *testing.T) {
 	require.NoError(t, withReviewer(t, "mistral-5-flash", ""))
 	require.NoError(t, withReviewer(t, "zai-org/GLM-5.3", ""))
 	require.ErrorContains(t, withReviewer(t, "claude-sonnet-5-5", ""), "claude-sonnet-5-5 and claude-sonnet-5-5 are both of the family claude")
 	require.ErrorContains(t, withReviewer(t, "mistral-5-flash", "mistral-5-flash"), "both of the family mistral")
-	require.ErrorContains(t, withReviewer(t, "", ""), "neither model can be chosen at the start")
+	require.NoError(t, withReviewer(t, "", ""), "the model of the implementer is not known yet, so Independent decides at the start")
+}
+
+func TestIndependent(t *testing.T) {
+	implementer := Agent{Role: "implementer"}
+	reviewer := Agent{Role: "reviewer", Independence: Independence{OtherModelFamilyThan: []string{"implementer"}}}
+	for name, c := range map[string]struct {
+		agents    []Agent
+		one, want string
+	}{
+		"another family":            {[]Agent{implementer, reviewer}, "mistral-5-flash", ""},
+		"the same model":            {[]Agent{implementer, reviewer}, "claude-sonnet-5-5", "both of the family claude"},
+		"the reviewer comes first":  {[]Agent{reviewer, implementer}, "claude-sonnet-5-5", "the role reviewer must use another model family than the role implementer"},
+		"an unknown model":          {[]Agent{implementer, reviewer}, "new", "is not known"},
+		"nobody has to be another":  {[]Agent{implementer, implementer}, "claude-sonnet-5-5", ""},
+		"no implementer to compare": {[]Agent{reviewer, reviewer}, "", ""},
+	} {
+		err := Known.Independent(c.agents, map[string]string{"implementer": c.one, "reviewer": "claude-sonnet-5-5"})
+		if c.want == "" {
+			require.NoError(t, err, name)
+		} else {
+			require.ErrorContains(t, err, c.want, name)
+		}
+	}
+	require.Error(t, Known.Independent([]Agent{implementer, reviewer}, map[string]string{"implementer": "mistral-5-flash"}), "a reviewer without a model")
 }

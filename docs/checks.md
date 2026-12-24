@@ -24,6 +24,10 @@ make check-times            # how long the checks took, by Backlog task, check a
 
 The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chain-due` and `secrets`, and `diagrams-check` when a document with a diagram changed. The rules for the slow ones are in [dev/affected/rules.go](../dev/affected/rules.go). A change of the code that a slow check tests makes it required. A change of a shared file, such as `go.mod`, `deploy/Dockerfile`, `images/` or a variable of the `Makefile`, only recommends it, and you decide from the meaning and risk of the change. In the `Makefile`, a changed target counts only for the checks whose target uses it. Network policies, sandbox isolation, credentials, protected paths, approvals and the release check are always required. A check that passed is not repeated until something that it tests changes. After a merge of `main`, that is only when both your branch and the merge touch it.
 
+**One passed run for each pull request is enough.** After it, a merge of `main` alone needs no second run, also when `make check` would repeat a check: push, and name the commit that passed in the pull request. If the merge breaks something, or you resolve a conflict in code, run the tests for that.
+
+**An epic gets one consolidated test at its end.** Its pull requests run what is required, and list the recommended checks that they skipped. When the last one is merged, run `make e2e-full` and the skipped checks once on `main`, each by its own target.
+
 | Check | Fails when |
 | --- | --- |
 | `make generate-check` | `internal/gen/` or the diagram of the database does not match `proto/` and `db/` |

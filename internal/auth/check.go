@@ -86,6 +86,9 @@ var rules = map[string]Action{
 	tadav1connect.BacklogFilesServiceExportBacklogProcedure: ExportBacklog,
 	tadav1connect.BacklogFilesServiceImportBacklogProcedure: ImportBacklog,
 
+	tadav1connect.ModelServiceListModelsProcedure: See,
+	tadav1connect.ModelServiceSetModelProcedure:   ChangeModels,
+
 	tadav1connect.ToolServiceListToolsProcedure:   See,
 	tadav1connect.ToolServiceApproveToolProcedure: ApproveTool,
 	tadav1connect.ToolServiceBlockToolProcedure:   BlockTool,

@@ -1,6 +1,7 @@
 package definition
 
 import (
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -317,15 +318,13 @@ func (w *walk) followup(step Step, here []any) {
 	delete(w.have, PRFeedback) // perhaps nobody wrote any
 }
 
-// families checks the independence of the agents of one pipeline.
+// families checks the independence of the agents of one pipeline, as far as their
+// definitions name models. For the others, and for every model that somebody chose
+// instead, Independent looks again when a run is made.
 func (c *checker) families(f *file, agents []used) {
 	for _, a := range agents {
 		for _, b := range agents {
 			if !slices.Contains(a.Independence.OtherModelFamilyThan, b.Role) || a.step == b.step {
-				continue
-			}
-			if a.Model.ChosenAtStart || b.Model.ChosenAtStart {
-				c.report(f.name, f.line(a.at...), RuleIndependence, "%s must use another model family than %s, so neither model can be chosen at the start", a.Name, b.Name)
 				continue
 			}
 			for _, one := range c.models(a.Agent) {
@@ -338,6 +337,27 @@ func (c *checker) families(f *file, agents []used) {
 			}
 		}
 	}
+}
+
+// Independent says why these agents may not work in one pipeline with these models,
+// which are those of their roles. An agent that has two steps is there twice.
+func (c Catalog) Independent(agents []Agent, models map[string]string) error {
+	for i, a := range agents {
+		for j, b := range agents {
+			if i == j || !slices.Contains(a.Independence.OtherModelFamilyThan, b.Role) {
+				continue
+			}
+			one, other := models[a.Role], models[b.Role]
+			family, others := c.Models[one], c.Models[other]
+			switch {
+			case family == "" || others == "":
+				return fmt.Errorf("the role %s must use another model family than the role %s, but the family of %q or of %q is not known", a.Role, b.Role, one, other)
+			case family == others:
+				return fmt.Errorf("the role %s must use another model family than the role %s, but %s and %s are both of the family %s", a.Role, b.Role, one, other, family)
+			}
+		}
+	}
+	return nil
 }
 
 type model struct{ name, family string }

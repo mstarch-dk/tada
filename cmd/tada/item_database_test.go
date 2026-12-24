@@ -23,10 +23,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"tada/definitions"
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
+	"tada/internal/definition"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/promotion"
 	"tada/internal/runcontrol"
@@ -65,6 +67,8 @@ func newCLI(t *testing.T) *cli {
 
 	sessions := &auth.Sessions{Pool: pool, Issuer: "cli-test"}
 	options := connect.WithInterceptors(sessions.Check())
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
 	mux := http.NewServeMux()
 	mux.Handle(tadav1connect.NewSessionServiceHandler(auth.SessionAPI{Sessions: sessions}, options))
 	mux.Handle(tadav1connect.NewAssistantServiceHandler(auth.AssistantAPI{Sessions: sessions}, options))
@@ -72,7 +76,8 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
-	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool}, options))
+	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options))
+	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -305,7 +310,7 @@ func TestOldCommands(t *testing.T) {
 	id := regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f-]{27}`)
 
 	out := c.do("item", "--source", "https://example.com/1", c.repository, file)
-	require.Regexp(t, `^work item [0-9a-f-]{36}\nto start a run on it: tada start --model <model> [0-9a-f-]{36}\n$`, out)
+	require.Regexp(t, `^work item [0-9a-f-]{36}\nto start a run on it: tada start [0-9a-f-]{36}\n$`, out)
 	item := id.FindString(out)
 	var number, state, kind, title, body, source string
 	require.NoError(t, c.pool.QueryRow(t.Context(), "SELECT number, state, type, title, body, source_url FROM work_items WHERE id = $1", item).Scan(&number, &state, &kind, &title, &body, &source))

@@ -227,22 +227,23 @@ The [guide for users](guide/README.md) counts here too, with these differences:
 - **The client** is `bin/tada` after `make build`, or `go run ./cmd/tada`.
 - **The login** needs no password: `go run ./cmd/tada login --dev operator`, and `--dev approver` for a decision. The pages are at <http://localhost:8080>.
 - **A script answers in place of a model,** so nothing needs a key or costs money. That takes `--mode fake` and a script from [dev/fakes/](../dev/fakes/README.md).
+- **The [models](admin/models.md)** of the roles are set by `make dev-app-up`.
 - **A change made with a script can never be approved,** and tada says so. Everything before that works, also the page of the decision and rejecting.
 
 With `make dev-app-up` and the snapshot of `make dev-snapshot`, a run from a file with a bug until its change is in staging:
 
 ```bash
-go run ./cmd/tada run --model claude-sonnet-5-5 --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
+go run ./cmd/tada run --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md
 ```
 
 A plan from a specification, and a change of it. An administrator has to [approve the tools](../internal/backlogtools/README.md#a-new-environment) for plans once. The first script was written for the four parts of [the test](../dev/e2e/plan_test.go), so another specification needs a real model:
 
 ```bash
-go run ./cmd/tada plan --model claude-sonnet-5-5 --mode fake --script plans-a-specification acme/go-stockroom specification.md
+go run ./cmd/tada plan --mode fake --script plans-a-specification acme/go-stockroom specification.md
 ```
 
 ```bash
-go run ./cmd/tada rework --model claude-sonnet-5-5 --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
+go run ./cmd/tada rework --mode fake --script reworks-a-plan --request "Do the colours too, and first." GS-12
 ```
 
 With the profile `obs`, the trace of a run is in Grafana under the id of the run without hyphens. How the flow works, and its tests on a stack of their own, are in [internal/bugfix/](../internal/bugfix/README.md).

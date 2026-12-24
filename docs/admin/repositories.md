@@ -92,6 +92,7 @@ The definitions are part of tada, so [update the servers](../runbooks/update-pil
 
 - [ ] **Agents can read the backlog:** [approve the tools](../../internal/backlogtools/README.md#a-new-environment). This counts for all repositories, so it is needed only once.
 - [ ] **How long data is kept, and who may read transcripts:** [change the period or the role](../runbooks/recorded-data.md#change-a-period-or-the-role), if the default of 30 days does not fit.
+- [ ] **Which models work on it:** [the models of the roles](models.md), if those for all repositories do not fit its data level.
 - [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
 - [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well.
 - [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.

@@ -93,7 +93,7 @@ export function PlanPage({ api, repository, number, roles }: { api: Api; reposit
             <p className="note">You need the role operator to approve a plan.</p>
           )}
           <p className="note">For another round, write what should change:</p>
-          <Block>{`tada rework --repo ${repository} --model <model> --request "<what to change>" ${plan.number}`}</Block>
+          <Block>{`tada rework --repo ${repository} --request "<what to change>" ${plan.number}`}</Block>
         </Section>
       )}
       <Rounds repository={repository} rounds={plan.rounds} />

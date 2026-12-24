@@ -35,7 +35,7 @@ type released struct {
 	operator, admin auth.Caller
 }
 
-var made = Settings{Executor: "fake:fix", Model: "claude-sonnet-5-5", GatewayMode: "fake", FakeScript: "s"}
+var made = Settings{Executor: "fake:fix", GatewayMode: "fake", FakeScript: "s"}
 
 var by = runcontrol.By{Service: "test", Command: "test"}
 
@@ -50,9 +50,11 @@ func newReleased(t *testing.T) released {
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
+	_, err = pool.Exec(t.Context(), "INSERT INTO role_models (role, model) VALUES ('implementer', 'claude-sonnet-5-5'), ('planner', 'claude-sonnet-5-5')")
+	require.NoError(t, err)
 	w := released{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, name: "acme/market-radar"}
 	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ($1, $1) RETURNING id", w.name).Scan(&w.repository))
-	require.NoError(t, SetAutoStart(t.Context(), pool, w.name, &made, by, "test"))
+	require.NoError(t, SetAutoStart(t.Context(), pool, shipped(t), w.name, &made, by, "test"))
 	w.operator, w.admin = w.person(auth.Operator), w.person(auth.Admin)
 	return w
 }
@@ -118,7 +120,7 @@ func (w released) release(who auth.Caller, ids ...uuid.UUID) {
 // items that began.
 func (w released) start() (titles []string) {
 	w.Helper()
-	runs, err := startReleased(w.Context(), w.Pool)
+	runs, err := startReleased(w.Context(), w.Pool, shipped(w.T))
 	require.NoError(w, err)
 	for _, run := range runs {
 		titles = append(titles, w.run(run).Title)
@@ -193,8 +195,8 @@ func TestReleasedStarts(t *testing.T) {
 	paid := made
 	paid.GatewayMode, paid.FakeScript, paid.Executor = "live", "", "openhands"
 	w.finish(after, "succeeded")
-	w.exec("UPDATE repositories SET data_level = $2, data_level_set_by = $3, data_level_set_at = now(), data_level_reason = 'test' WHERE id = $1", w.repository, "eu", w.admin.ID)
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, w.name, &paid, by, "test"))
+	w.exec("UPDATE repositories SET data_level = $2, data_level_set_by = $3, data_level_set_at = now(), data_level_reason = 'test' WHERE id = $1", w.repository, "standard", w.admin.ID)
+	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, &paid, by, "test"))
 	w.limits("runs-at-once=5", "day-cost=3")
 	w.release(w.operator, w.item("paid", backlog.Change{}), w.item("paid too", backlog.Change{}))
 	require.Equal(t, []string{"paid"}, w.start(), "twice €2 do not fit into €3")
@@ -212,12 +214,13 @@ func TestReleasedOnce(t *testing.T) {
 		items = append(items, w.item(fmt.Sprint(i), backlog.Change{}))
 	}
 	w.release(w.operator, items...)
+	set := shipped(t)
 	round := func() (all []uuid.UUID) {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		for range 12 {
 			wg.Go(func() {
-				runs, err := startReleased(context.Background(), w.Pool)
+				runs, err := startReleased(context.Background(), w.Pool, set)
 				mu.Lock()
 				defer mu.Unlock()
 				if all = append(all, runs...); err != nil {
@@ -228,8 +231,8 @@ func TestReleasedOnce(t *testing.T) {
 		// A person starts some by hand meanwhile.
 		for _, item := range items[:5] {
 			wg.Go(func() {
-				_, _ = API{Pool: w.Pool}.StartRun(auth.WithCaller(context.Background(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
-					WorkItemId: item.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, Model: made.Model, GatewayMode: "fake", FakeScript: "s"},
+				_, _ = API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(context.Background(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+					WorkItemId: item.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, GatewayMode: "fake", FakeScript: "s"},
 				}))
 			})
 		}
@@ -321,9 +324,9 @@ func TestReleasedIsTheOnlyWay(t *testing.T) {
 	// Without settings for the repository, nothing starts by itself.
 	last := w.item("last", backlog.Change{})
 	w.release(w.operator, last)
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, w.name, nil, by, "test"))
+	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, nil, by, "test"))
 	require.Empty(t, w.start())
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, w.name, &made, by, "test"))
+	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, &made, by, "test"))
 	require.Equal(t, []string{"last"}, w.start())
 }
 
@@ -337,8 +340,8 @@ func TestReleasedWaitsForAnswers(t *testing.T) {
 	w.release(w.operator, id)
 	require.Empty(t, w.start())
 	byHand := func() error {
-		_, err := API{Pool: w.Pool}.StartRun(auth.WithCaller(t.Context(), w.admin), connect.NewRequest(&tadav1.StartRunRequest{
-			WorkItemId: id.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, Model: made.Model, GatewayMode: "fake", FakeScript: "s"},
+		_, err := API{Pool: w.Pool, Definitions: shipped(t)}.StartRun(auth.WithCaller(t.Context(), w.admin), connect.NewRequest(&tadav1.StartRunRequest{
+			WorkItemId: id.String(), Settings: &tadav1.RunSettings{Executor: made.Executor, GatewayMode: "fake", FakeScript: "s"},
 		}))
 		return err
 	}
@@ -427,17 +430,17 @@ func TestReleasedPulls(t *testing.T) {
 
 func TestReleasedSettings(t *testing.T) {
 	w := newReleased(t)
-	for args, want := range map[string]string{"nonsense": "is not known", "mode=live": "which model", "model=claude-sonnet-5-5": "data level is none"} {
+	for args, want := range map[string]string{"nonsense": "is not known", "model=claude-sonnet-5-5": "tada models set <role>", "mode=live": "data level is none"} {
 		settings, err := ParseAutoStart([]string{args})
 		if err == nil {
-			err = SetAutoStart(t.Context(), w.Pool, w.name, settings, by, "test")
+			err = SetAutoStart(t.Context(), w.Pool, shipped(t), w.name, settings, by, "test")
 		}
 		require.ErrorContains(t, err, want, args)
 	}
 	off, err := ParseAutoStart([]string{"off"})
 	require.NoError(t, err)
 	require.Nil(t, off)
-	require.ErrorIs(t, SetAutoStart(t.Context(), w.Pool, "acme/none", nil, by, "test"), runcontrol.ErrNoRepository)
+	require.ErrorIs(t, SetAutoStart(t.Context(), w.Pool, shipped(t), "acme/none", nil, by, "test"), runcontrol.ErrNoRepository)
 	var stored []byte
 	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT start_settings FROM repositories").Scan(&stored))
 	want, err := json.Marshal(made)
@@ -447,13 +450,13 @@ func TestReleasedSettings(t *testing.T) {
 	// A problem with the settings of one repository does not hold up another.
 	w.exec("UPDATE repositories SET start_settings = '{\"model\": 1}'")
 	w.exec("INSERT INTO repositories (staging_name, product_name) VALUES ('acme/other', 'acme/other')")
-	require.NoError(t, SetAutoStart(t.Context(), w.Pool, "acme/other", &made, by, "test"))
+	require.NoError(t, SetAutoStart(t.Context(), w.Pool, shipped(t), "acme/other", &made, by, "test"))
 	broken := w.item("broken", backlog.Change{Priority: text("high")})
 	w.release(w.operator, broken)
 	other := w
 	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT id FROM repositories WHERE staging_name = 'acme/other'").Scan(&other.repository))
 	other.release(w.operator, other.item("fine", backlog.Change{}))
-	runs, err := startReleased(t.Context(), w.Pool)
+	runs, err := startReleased(t.Context(), w.Pool, shipped(t))
 	require.ErrorContains(t, err, broken.String())
 	require.Len(t, runs, 1)
 	require.True(t, w.get(broken).Released)

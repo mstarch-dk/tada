@@ -3,7 +3,7 @@
 The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work item to a change in staging, or to a person. The picture is in [pipeline.md](../../docs/architecture/pipeline.md).
 
 ```bash
-go run ./cmd/tada run --model claude-sonnet-5-5 acme/go-stockroom issue.md
+go run ./cmd/tada run acme/go-stockroom issue.md
 ```
 
 The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bugfix.yaml), and no model decides about it. The workflow `Pipeline` in [pipeline.go](pipeline.go) runs it with [internal/interpreter](../interpreter/README.md), and each step of an agent is a workflow of its own, `AgentStep` ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps `implement` and `gates` have their names from the definition; the others belong to tada:
@@ -29,6 +29,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 ## What to know
 
 - **Only an operator starts a run, or releases an item,** which the worker then starts by itself ([released.go](released.go)) with the settings from `auto-start` ([runbook](../../docs/runbooks/stop-runs.md#let-tada-start-released-items)). `runcontrol.Next` chooses under a lock, makes the run and admits it in one transaction, so an item starts once.
+- **The model of each role is chosen when the run is created** ([models.go](models.go), [ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)), from the operator, the settings of `tada models` or the definition, and stored in the run. Family, data level and price are checked before the run exists, and `Start` checks them again with the definitions of the worker.
 - **The right to pull packages** is looked up when a run begins, from the roles that its person has then. It is stored in the run, and sandboxes and gates follow it.
 - **The agent gets** the text of the item, its criteria, its parent, the results of what blocked it and the answers to its requests, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items, propose drafts and leave a closing note. `Deliver` puts the note of the agent that made the change into the evidence.
 - **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
@@ -68,5 +69,6 @@ go test ./internal/bugfix                  # the order with fake activities, and
 make bugfix-test                           # about 7 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
+make backlog-test RUN=TestModels           # which models a run gets, and what is refused
 make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database; TestReworkRun for a round
 ```

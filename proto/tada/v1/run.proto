@@ -54,6 +54,8 @@ message StartRunRequest {
 message RunSettings {
   // openhands, or fake:<script> in a development environment.
   string executor = 1;
+  // For the agent that does the work: the implementer, or the planner in a
+  // pipeline that plans. Empty: the one that is set for its role (ModelService).
   string model = 2;
   // live, record, fake or replay. A repository at the data level none can only
   // have the last two.
@@ -65,12 +67,16 @@ message RunSettings {
   // What the run does. Empty: it fixes the bug that the item describes. planner:
   // it turns the specification that the item has into drafts.
   string pipeline = 6;
+  // The same for other roles, by their name.
+  map<string, string> models = 7;
 }
 
 message StartRunResponse {
   // Also the id of the trace, without the hyphens.
   string run_id = 1;
   HiddenText hidden_text = 2;
+  // The model of each role, which the run keeps.
+  map<string, string> models = 3;
 }
 
 message GetRunRequest {

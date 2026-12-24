@@ -459,11 +459,12 @@ func supportedPlanner(agent definition.Agent) error {
 	return supportedStart(agent)
 }
 
-// supportedStart: the settings of the run choose the executor and the model.
+// supportedStart: the settings of the run choose the executor, and have the model
+// of each role.
 func supportedStart(agent definition.Agent) error {
 	switch {
-	case !agent.Model.ChosenAtStart:
-		return fmt.Errorf("the model of the agent %s must be chosen at the start", agent.Name)
+	case agent.Model.Fallback != "":
+		return fmt.Errorf("the agent %s has a fallback for its model, which tada cannot use yet", agent.Name)
 	case len(agent.Sandbox.Egress.Addresses) > 0:
 		return fmt.Errorf("the agent %s can have no extra addresses", agent.Name)
 	}

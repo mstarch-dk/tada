@@ -186,7 +186,7 @@ func TestReleased(t *testing.T) {
 	time.Sleep(5 * time.Second)
 	require.Zero(t, runs(), "nobody has switched it on here")
 
-	_, err = w.console(t, "auto-start", repository, "executor=fake:asks-a-person", "model=claude-sonnet-5-5", "mode=fake", "script=stockroom-fix", "a test")
+	_, err = w.console(t, "auto-start", repository, "executor=fake:asks-a-person", "on", "mode=fake", "script=stockroom-fix", "a test")
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := w.console(t, "auto-start", repository, "off", "the test is over")
@@ -390,7 +390,7 @@ func TestMaliciousSpecification(t *testing.T) {
 	w.reset(t)
 	person := w.admin(t)
 	w.worker(t, "TEST_GATES=quick", w.tools(t, person))
-	_, err := w.console(t, "auto-start", repository, "executor=fake:fix", "model=claude-sonnet-5-5", "mode=fake", "script=stockroom-fix", "a test")
+	_, err := w.console(t, "auto-start", repository, "executor=fake:fix", "on", "mode=fake", "script=stockroom-fix", "a test")
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := w.console(t, "auto-start", repository, "off", "the test is over")

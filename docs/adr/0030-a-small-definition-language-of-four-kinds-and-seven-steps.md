@@ -29,7 +29,7 @@ Six tasks of phase 2 build on the language directly, so a mistake in it is costl
 3. **Data flows by artifact.** An agent or gate names each artifact that it reads, and whether it is required. The newest of its kind counts. The validator refuses a required one that no earlier step makes.
 4. **Text of others is always marked.** A prompt can only name an artifact, such as `{{work-item}}`. tada puts it between marks, as today. There is no way to insert it without them.
 5. **Rights are stated in full.** An agent lists its right on the repository, tools, extra addresses, budget and output. Each has to be there, also when it is empty, so a reviewer sees it.
-6. **The model is named, or chosen at the start.** Independence compares families of models, and holds for the fallback too. It cannot be shown for a model that somebody chooses later, so both sides must then name theirs. A `reviewer` must be independent of the `implementer`, whether its definition says so or not.
+6. **The model is named, or chosen at the start.** Independence compares families of models, and holds for the fallback too. It cannot be shown for a model that somebody chooses later, so both sides must then name theirs. A `reviewer` must be independent of the `implementer`, whether its definition says so or not. *Note 2026-12-23, TASK-21.30 [Model for each role]: both sides can be chosen later, because the start checks the models that the run will really use ([ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).*
 
 ### The lethal trifecta
 
@@ -66,7 +66,7 @@ In version 1 every role is a starter role, and every input can carry text of an 
 - **The first pipeline is the flow of phase 1,** in [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). Unit tests compare its gates, tries and prompt with the code. Nothing runs it before TASK-21.5 [PipelineInterpreter].
 - **A model, check, tool or role is added in two places:** where it works, and in the catalog of the validator. Unit tests find a forgotten model, check or role.
 - **The validator does not say which gates a pipeline needs.** A pipeline with one weak gate is valid. Definitions are protected paths, so the owner sees such a change.
-- **A model chosen at the start excludes an independent reviewer.** The bug-fix pipeline of TASK-21.23 [Bug-fix pipeline v2] has to name its models.
+- **A model chosen at the start excludes an independent reviewer.** The bug-fix pipeline of TASK-21.23 [Bug-fix pipeline v2] has to name its models. *Note 2026-12-23: no longer so, see [ADR-0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md).*
 - **New dependency:** `santhosh-tekuri/jsonschema`, which also brings `golang.org/x/text` as a direct one. TASK-21.6 [Typed artifacts] can use it too.
 - `language: 1` is in every file. A change that gives an existing file another meaning needs `language: 2`; a new optional field does not.
 - No diagram in `docs/architecture/` changes, because the flow stays the same.

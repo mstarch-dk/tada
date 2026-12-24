@@ -228,10 +228,6 @@ func TestBroken(t *testing.T) {
 		{name: "a reviewer that does not ask for independence", file: reviewer, old: "[implementer]", new: "[]", want: []string{
 			"agents/reviewer.yaml:20: independence: the role reviewer must use another model family than the role implementer",
 		}},
-		{name: "a model that is known too late", file: implementer, old: "{primary: mistral-5-flash}", new: "{chosen_at_start: true}", want: []string{
-			"pipelines/bugfix.yaml:14: independence: reproducer must use another model family than implementer, so neither model can be chosen at the start",
-			"pipelines/bugfix.yaml:34: independence: reviewer must use another model family than implementer, so neither model can be chosen at the start",
-		}},
 
 		{name: "rule 1: private data is not declared", file: implementer, old: "private_data: true", new: "private_data: false", want: []string{
 			"agents/implementer.yaml:22: trifecta-1: private_data must be true: it reads the repository",

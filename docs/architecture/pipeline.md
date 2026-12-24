@@ -195,6 +195,7 @@ sequenceDiagram
   participant W as Activities
   participant I as integrations
 
+  Note over P: the models of all roles<br/>were fixed and checked<br/>when the run was created
   P->>W: Definition, once for the run
   P->>W: Start, Baseline
   loop loop_until, a round for each try
@@ -285,6 +286,8 @@ flowchart LR
 ```
 
 **A released item starts by itself** ([internal/bugfix/released.go](../../internal/bugfix/released.go)). `orchestrator-worker` looks every few seconds, and one worker at a time chooses, so an item starts once. Runs that a person started and that wait go first. The run counts as started by the person who released the item, with the rights that they have at that moment, also the right to pull packages. If they may not release any more, the release ends. An item that fails goes to a person and holds up only what depends on it. In a repository where no administrator has switched this on, nothing starts by itself ([runbook](../runbooks/stop-runs.md#let-tada-start-released-items)).
+
+**The models are fixed before the run exists.** The first of these counts for each role: the choice of the operator, the setting for the repository, the setting for all, the definition. tada then checks that they are known, that the data level allows them, and that agents which must be independent have models of different families. A combination that is not allowed starts nothing and costs nothing. A later change of a setting counts only for new runs ([ADR-0043](../adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).
 
 **Requests come early.** The page of the release shows those that hold the items back, and those that tada foresees by fixed rules. A need that shows only during the work ends the run and raises one request; after a yes, tada begins again.
 

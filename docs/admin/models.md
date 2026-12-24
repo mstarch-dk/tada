@@ -1,0 +1,26 @@
+# Set the models
+
+tada (Think, Architect, Develop, Assure) takes the model of each role from settings that an administrator makes once, so nobody has to name one at a start. A role is the kind of agent, such as `implementer` or `planner`.
+
+```bash
+tada models set implementer claude-sonnet-5-5
+```
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada models` | The model of each role, who set it and when, and the models that tada knows | viewer |
+| `tada models set <role> <model> [<owner/name>]` | Sets it for all repositories, or for one, which comes first | admin |
+| `tada models unset <role> [<owner/name>]` | Removes a setting | admin |
+
+- **A change counts from the next run on.** Runs that exist keep their models, also those that wait.
+- **An operator can choose another model for one run:** `--model <model>` for the role that does the main work, or `--model <role>=<model>`. The flag can stand more than once.
+- **Items that begin by themselves use the same settings.** The page of the release says so if no run could begin with them.
+- **The audit log records each change** as `model.changed`, with the person, the time and the model before.
+
+**A start is refused before it costs anything** if:
+
+- a role has no model
+- the [data level](repositories.md#6-decide-who-may-see-its-code) of the repository does not allow a provider
+- two agents that must be independent, such as a reviewer and the implementer, have models of one family
+
+Why it works this way is in [ADR-0043](../adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md).
