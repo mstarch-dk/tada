@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-22T07:31:41Z'
+updated_date: '2026-12-24T13:43:12Z'
 field_updated_at:
-  content: '2026-12-22T07:31:41.918Z'
+  content: '2026-12-24T13:43:12.600Z'
 labels:
   - phase-1
   - security
@@ -78,4 +78,6 @@ Hand-over, 2026-12-21: criterion 3 is shown too, in the commit 'TASK-12.16: GitH
 2026-12-21, criterion 3: the owner installed the app on market-radar; it has contents and pull requests (write) and metadata (read), nothing else, and is not on tada. make github-product-test passed there. GitHub refused the merge of pull request 80 without an approval (status 405: approval, 5 checks, Cannot update this protected ref), moving main (422), a push to main, and a push that adds a workflow (no workflows permission). main did not move, no CI ran, both pull requests of the app (79, 80) are closed and its branches are gone. The first run stopped after the refused merge, because the test expected another wording.
 
 2026-12-22, criterion 4 built, not yet on the servers: the timer tada-protection on the platform server runs `protection check -forgejo-all -metrics -` every 15 minutes, in a compose job with a network to forgejo and one to GitHub. Alerts ProtectionDiffers (one per difference), RulesetChanged (a ruleset changed in the last 24 hours) and ProtectionUnknown (no check for an hour). Two tokens that can only read, in secrets.sops.yaml under protection/: forgejo_token of tada-run-admin (read:admin, read:repository; `pilot forgejo-tokens` makes it) and github_token, a fine-grained token of the owner with Administration and Contents read-only, because only an administrator sees the exceptions. A token that cannot see them is a difference. Runbooks: protected-paths.md, change-pilot-secrets.md#the-tokens-of-the-check. Every repository on Forgejo counts, also one made by hand. make pilot-test covers it with a stand-in for GitHub in outside.py. The pilot command for dev/seed/protected-paths-elsewhere.sh is left out: not needed for a criterion.
+
+2026-12-24: the timer tada-protection runs on the platform server, with both tokens. ProtectionUnknown, which fired since 2026-12-22, is gone. On GitHub it finds no difference. On Forgejo it finds three, all in tada-bot/restore-test, which was made by hand for the restore tests: no rule for branches, none for tags, and tada-bot owns it. ProtectionDiffers fires for them. Criterion 4 stays open: a rule still has to be changed on purpose, and the owner has to confirm the mail.
 <!-- SECTION:NOTES:END -->

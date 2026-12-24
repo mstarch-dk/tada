@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T20:42:43Z'
-updated_date: '2026-12-24T12:23:55Z'
+updated_date: '2026-12-24T13:43:12Z'
 field_updated_at:
   status: '2026-12-23T11:49:19.096Z'
   assignee: '2026-12-23T11:49:19.096Z'
-  content: '2026-12-24T12:23:55.405Z'
+  content: '2026-12-24T13:43:12.972Z'
 labels:
   - backlog
   - cli
@@ -117,6 +117,8 @@ Criteria 1 to 3 are done on 7fad195. **Waiting for the yes of the owner:** crite
 **The test copy** is in the local stack, repository mstarch-dk/tada, from commit 0916093: 151 items and 3 milestones, nothing released, no settings for an automatic start, no runs. The three descriptions of the milestones were copied by hand. It does not follow Backlog.md, and work is not recorded there. A second import changed nothing. The export, read by Backlog.md, gave the same JSON of task view for all 151 tasks. TestRoundTrip, TestImport, TestSecondImport and TestReleasedIsTheOnlyWay passed on the same commit.
 
 **For the real move:** the yes of the owner, a decision on backups, and an installation with the backlog; the pilot was last updated before it was built (4575d6a). Import again from Backlog.md then, into a repository without the test copy, because a second import stops when anything differs.
+
+2026-12-24: the pilot now runs d4688b1, so its database has the tables of the backlog. The tools of the backlog and the pages are not there; that is TASK-21.31 [Phase 2 on the pilot].
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

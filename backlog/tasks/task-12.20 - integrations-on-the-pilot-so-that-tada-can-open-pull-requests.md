@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-21T20:21:00Z'
-updated_date: '2026-12-22T15:15:06Z'
+updated_date: '2026-12-24T13:43:12Z'
 field_updated_at:
   status: '2026-12-22T13:23:42.902Z'
   assignee: '2026-12-22T13:23:42.902Z'
-  content: '2026-12-22T15:15:06.180Z'
+  content: '2026-12-24T13:43:12.144Z'
 labels:
   - phase-1
   - infrastructure
@@ -43,6 +43,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-22T14:48:48Z'
     checked: {ac: [2, 4, 6]}
+  - at: '2026-12-24T13:43:12Z'
+    checked: {ac: [1, 5]}
 ---
 
 ## Description
@@ -53,11 +55,11 @@ The pilot servers run without the service integrations, because it needed a GitH
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 integrations runs on the platform server, reaches only Postgres, Forgejo and GitHub, and nothing connects to it
+- [x] #1 integrations runs on the platform server, reaches only Postgres, Forgejo and GitHub, and nothing connects to it
 - [x] #2 The key of the app is kept with SOPS, only integrations can read it, and changing it is described and was tried
 - [ ] #3 On the pilot, a change that a person approved becomes a pull request on the test repository at GitHub, and its merge is recorded in tada
 - [x] #4 A stopped integrations, and one that cannot reach GitHub or use its key, raise an alert
-- [ ] #5 The rehearsal of the pilot covers the service, and the proof passed on the servers after its deployment
+- [x] #5 The rehearsal of the pilot covers the service, and the proof passed on the servers after its deployment
 - [x] #6 The diagrams, the README of deploy/pilot and the runbooks for the app, the secrets and the update describe it
 <!-- AC:END -->
 
@@ -79,6 +81,11 @@ Left for the owner: criterion 3 and the proof on the servers of criterion 5
 2026-12-22: built and rehearsed, not deployed. make pilot-test passed in 1791 s: networks, the real GitHub reached over git and no other address, no listening port, key only in the container of integrations, key change without a restart with the old key withdrawn, refused key and GitHub that does not answer noticed, alert for a stopped service, restore.
 The step of the protected paths in pilot-test could not pass on main since #73 (program name missing, tada-bot not a collaborator of the test repository); repaired here, together with the session of TASK-21.20 [UI v1].
 Open for the owner: criteria 1, 3 and 5 on the real servers, with docs/runbooks/update-pilot.md "integrations for the first time". The same setup installs the timer of TASK-12.16 [Protected paths]. Recommended: an app key only for the pilot.
+
+2026-12-24: on the pilot, updated by docs/runbooks/update-pilot.md with the owner's yes, d4688b1 (the code of 66db1da). The app has a key of its own for the pilot, made by the owner.
+- Criterion 1: seen on the server, integrations is only in the networks integrations-postgres, integrations-forgejo and out-github. It reached api.github.com, but not 1.1.1.1, example.com, minio, temporal, model-gateway or api. No port is published and only the DNS of Docker listens. 'integrations check' says that GitHub answers and takes the credential.
+- Criterion 5: make pilot-test passed on 66db1da before, and pilot proof passed after the deployment (36 checks).
+- Open: criterion 3. It needs a repository on the pilot, an approval in tada and a merge on GitHub by the owner.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
