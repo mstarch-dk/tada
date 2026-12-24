@@ -5,6 +5,7 @@ go 1.27
 require (
 	cel.dev/cel-go v0.33.4
 	connectrpc.com/connect v1.21.1
+	github.com/BurntSushi/toml v1.6.0
 	github.com/aws/aws-sdk-go-v2 v1.51.1
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.2
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.2
@@ -24,6 +25,7 @@ require (
 	go.temporal.io/api v1.64.4
 	go.temporal.io/sdk v1.53.0
 	golang.org/x/crypto v0.61.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	google.golang.org/protobuf v1.36.12

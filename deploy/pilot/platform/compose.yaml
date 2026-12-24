@@ -215,7 +215,7 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-    networks: [out-mirror]
+    networks: [worker-mirror, out-mirror]
 
   # No healthcheck: the image has no shell or HTTP client.
   dex:
@@ -302,7 +302,7 @@ services:
       - /run/tada/secrets/temporal-certificates/orchestrator-worker:/run/temporal-certificate:ro
       - /run/tada/secrets/run-token-private:/run/run-token-signing-key:ro
       - /run/tada/secrets/worker-ssh:/run/ssh:ro
-    networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, out-worker]
+    networks: [worker-postgres, worker-temporal, worker-minio, worker-forgejo, worker-mirror, out-worker]
 
   # The only service that can write to GitHub (ADR-0025). Nothing connects to it,
   # and firewall.nft lets it reach GitHub only. The timer tada-github looks
@@ -437,6 +437,7 @@ networks:
   worker-temporal: *internal
   worker-minio: *internal
   worker-forgejo: *internal
+  worker-mirror: *internal
   integrations-postgres: *internal
   integrations-forgejo: *internal
   protection-forgejo: *internal

@@ -27,7 +27,7 @@ flowchart LR
   backup[("Backups<br/>Hetzner Object Storage")]
   outside["Model providers"]
   github["GitHub"]
-  registries["Package registries"]
+  registries["Package registries,<br/>deps.dev"]
 
   sandbox --> forwarder
   forwarder --> modelgw
@@ -37,6 +37,7 @@ flowchart LR
   forwarder --> forgejo
   forwarder --> mirror
   modelgw --> outside
+  services -->|"new packages"| mirror
   mirror --> registries
   services --> data
   integrations -->|"pull requests"| github

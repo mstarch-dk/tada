@@ -30,6 +30,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/environment"
+	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
@@ -74,7 +75,9 @@ func newLab(t *testing.T, name string, prepare ...string) *lab {
 		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
 		Credentials: credentials.NewStaticCredentialsProvider("orchestrator-worker", os.Getenv("S3_SECRET_KEY"), ""),
 	})
-	l.runner = &Runner{Version: "test", Sandboxes: provider, Store: Postgres{Pool: l.pool, Objects: objects, Bucket: "artifacts"}}
+	l.runner = &Runner{
+		Version: "test", Sandboxes: provider, Store: Postgres{Pool: l.pool, Objects: objects, Bucket: "artifacts"},
+		Packages: packages.Mirror{Address: os.Getenv("PACKAGE_MIRROR")}}
 
 	out, err := exec.Command("cp", "--recursive", filepath.Join(os.Getenv("FIXTURES"), name), l.dir).CombinedOutput()
 	require.NoError(t, err, string(out))
@@ -301,6 +304,19 @@ func TestGates(t *testing.T) {
 			require.Contains(t, report.Feedback(), cheat.Says)
 		})
 	}
+
+	// A package without a problem. The approver gets the same from the database.
+	report = l.judge(l.change(l.patched(test, fix, "go-stockroom/new-package")))
+	require.True(t, report.Passed(), report.Feedback())
+	var stepOf uuid.UUID
+	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT step_id FROM gate_results WHERE tree_hash = $1 LIMIT 1", report.Tree).Scan(&stepOf))
+	seen, err := l.runner.Store.Dependencies(t.Context(), stepOf, report.Tree) // the run has the id of its step
+	require.NoError(t, err)
+	require.Len(t, seen.Changed, 1)
+	require.Equal(t, "github.com/google/uuid v1.6.0 BSD-3-Clause 2024-01-23", strings.Join([]string{seen.Changed[0].Name, seen.Changed[0].Version, seen.Changed[0].Licence, seen.Changed[0].Published}, " "))
+	seen, err = l.runner.Store.Dependencies(t.Context(), stepOf, strings.Repeat("a", 40))
+	require.NoError(t, err)
+	require.Nil(t, seen)
 
 	// A defect that its author hides by loosening the test for it.
 	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/weakened-assertion/diff")))

@@ -95,6 +95,21 @@ check 'the DNS server was never asked for the host' not grep -q "[^-]$secret" <(
 check 'other addresses of the registries are refused' refused 403 /npm/-/v1/search?text=x
 check 'a sandbox has no other way out' not sandbox "$curl_image" 'curl -s --max-time 5 https://registry.npmjs.org'
 
+echo 'What is known about a package'
+known() { sandbox "$curl_image" "curl -sf --max-time 60 'http://package-mirror:8080/deps/$1' | tee /dev/stderr | grep -q '$2'"; }
+check 'go: licence' known go/github.com%2Fgoogle%2Fuuid/v1.6.0 '"licenses":\["BSD-3-Clause"\]'
+check 'go: vulnerabilities' known go/golang.org%2Fx%2Ftext/v0.3.0 GO-2021-0113
+check 'go: a version with a plus' known go/github.com%2Fdocker%2Fdocker/v27.0.0%2Bincompatible Apache-2.0
+check 'npm: vulnerabilities, in a scope' known npm/%40babel%2Ftraverse/7.20.0 GHSA-67hx-6x53-jw92
+check 'pypi: vulnerabilities' known pypi/requests/2.19.0 GHSA-x84v-xcm2-53pg
+check 'an unknown version is not found' refused 404 /deps/npm/lodash/99.0.0
+check 'an unknown Go host is not found' refused 404 "/deps/go/$host%2Fdata/v1.0.0"
+for path in npm/x%3Fy/1.0.0 npm/x/1.0.0?a=b npm/%2E%2E%2Fx/1.0.0 npm/x/y/1.0.0 cargo/serde/1.0.0 go/github.com%2F..%2Fx/v1.0.0 pypi/x%2Fy/1 npm/x/1.0.0/dependencies; do
+  check "refused: /deps/$path" refused 403 "/deps/$path"
+done
+check 'nothing was sent on for a refused address' test -z "$(mirror_log | grep '^{' | jq -r 'select((.path | startswith("/deps/")) and (.status == 403)) | .upstream')"
+check 'the DNS server was still not asked for the host' not grep -q "[^-]$secret" <(dns_log)
+
 echo 'Each fixture installs its locked dependencies'
 for repo in "$work"/fixtures/*; do
   name=${repo##*/}
