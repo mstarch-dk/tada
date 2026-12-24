@@ -38,7 +38,7 @@ func TestDependencies(t *testing.T) {
 		"go example.com/holes v1.3.0":      known("MIT"),
 		"go example.com/copyleft v1.0.0":   known("AGPL-3.0-only"),
 		"go example.com/copyleft v1.1.0":   known("AGPL-3.0-only"),
-		"go example.com/copyleft v2.0.0":   known("BUSL-1.1"),
+		"go example.com/copyleft v1.2.0":   known("BUSL-1.1"),
 		"npm holes 1.0.0":                  known("MIT", "GHSA-1"),
 		"npm copyleft 1.0.0":               known("GPL-3.0-only"),
 		"npm good 1.0.0":                   known("GPL-3.0-only OR MIT"),
@@ -63,12 +63,12 @@ func TestDependencies(t *testing.T) {
 	}{
 		"no package":             {change: map[string]string{"main.go": "package main // x\n"}, says: "No new or changed packages."},
 		"go":                     {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n"), says: "go github.com/google/uuid v1.6.0 (new, BSD-3-Clause)"},
-		"go vulnerability":       {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n\texample.com/holes/v2 v2.0.0\n"), says: "does not have these packages", fails: true},
+		"go made-up name":        {change: mod("(\n", "(\n\tgithub.com/google/uuid v1.6.0\n\texample.com/holes/v2 v2.0.0\n"), says: "does not have these packages", fails: true},
 		"update without holes":   {change: mod("holes v1.0.0", "holes v1.3.0"), says: "(before v1.0.0, MIT)"},
 		"update with old holes":  {change: mod("holes v1.0.0", "holes v1.1.0"), says: "(before v1.0.0, MIT)"},
 		"update with a new hole": {change: mod("holes v1.0.0", "holes v1.2.0"), says: "go example.com/holes v1.2.0 (GO-2)", fails: true},
 		"same licence as main":   {change: mod("copyleft v1.0.0", "copyleft v1.1.0"), says: "AGPL-3.0-only"},
-		"another licence":        {change: mod("copyleft v1.0.0", "copyleft v2.0.0"), says: "go example.com/copyleft v2.0.0 (BUSL-1.1)", fails: true},
+		"another licence":        {change: mod("copyleft v1.0.0", "copyleft v1.2.0"), says: "go example.com/copyleft v1.2.0 (BUSL-1.1)", fails: true},
 		"npm":                    {change: npm(`"good": "1.0.0"`), says: "npm good 1.0.0 (new, GPL-3.0-only OR MIT)"},
 		"npm vulnerability":      {change: npm(`"holes": "1.0.0"`), says: "known vulnerabilities that main does not have. Take a version without them, or do without the package: npm holes 1.0.0 (GHSA-1)", fails: true},
 		"npm licence":            {change: npm(`"copyleft": "1.0.0"`), says: "npm copyleft 1.0.0 (GPL-3.0-only)", fails: true},
@@ -112,6 +112,6 @@ func TestDependencies(t *testing.T) {
 	require.Len(t, judged.Changed, 1)
 	require.Equal(t, rule.Dependency{
 		System: "go", Name: "example.com/holes", Version: "v1.1.0", Before: []string{"v1.0.0"}, Direct: true, Files: []string{"go.mod"},
-		Known: true, Published: "2026-01-02", Licence: "MIT", LicenceAllowed: true, Vulnerabilities: []string{"GO-1"}, NewVulnerabilities: []string{},
+		Known: true, Published: "2026-01-02", Licence: "MIT", LicenceAllowed: true, LicenceOnMain: true, Vulnerabilities: []string{"GO-1"}, NewVulnerabilities: []string{},
 	}, judged.Changed[0])
 }
