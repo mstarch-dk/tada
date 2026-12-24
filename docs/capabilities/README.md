@@ -194,7 +194,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Does an approved change reach `main` safely?* **Score 4.**
 
-**Today:** [promotion](../../internal/promotion/README.md) compares the approved tree at the last moment, keeps staging and product in step, and records merges and reverts. It was tested against a stand-in and never against GitHub itself, and the service `integrations` is built for the pilot and not deployed there yet.
+**Today:** [promotion](../../internal/promotion/README.md) compares the approved tree at the last moment, keeps staging and product in step, and records merges and reverts. It was tested against a stand-in and never against GitHub itself, and the service `integrations` runs on the pilot without a repository so far.
 
 | Level | Means |
 | --- | --- |

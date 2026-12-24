@@ -71,7 +71,7 @@ Take it, so that neither tada nor somebody else begins it:
 tada item take GS-3
 ```
 
-Write `Completes: GS-3` in a line of your pull request on GitHub. After the merge, tada makes the item done and frees what waited for it. `Item: GS-3` only links the two. *This needs the service `integrations`, which is not on the pilot yet.*
+Write `Completes: GS-3` in a line of your pull request on GitHub. After the merge, tada makes the item done and frees what waited for it. `Item: GS-3` only links the two. *The service `integrations` does this. It runs on the pilot, but no repository is connected there yet.*
 
 ## Let an agent plan
 

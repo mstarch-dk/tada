@@ -183,6 +183,8 @@ deploy/pilot/pilot ssh platform docker exec tada-integrations-1 integrations che
 deploy/pilot/pilot ssh platform 'systemctl start tada-github tada-protection; journalctl --unit tada-github --unit tada-protection --since -5min --no-pager; cat /var/lib/prometheus/node-exporter/tada-github.prom'
 ```
 
+**Done on the real servers on 2026-12-24:** the internet access of the sandbox server was open for 4 minutes, `deploy` took 62 s, `setup` 44 s, and the proof passed.
+
 **The way back.** `images.env.old` does not help here, because the old images have no `integrations`, and `compose.yaml` wants it. Check out the commit that ran before, and run `pilot deploy`; it removes the container of `integrations`. The key can stay in the file. To stop only the way to GitHub, suspend the app: [github-app.md](github-app.md#if-the-key-was-stolen).
 
 ## When something is wrong
