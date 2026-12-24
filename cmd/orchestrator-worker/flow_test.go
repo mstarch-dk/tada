@@ -34,6 +34,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,6 +51,7 @@ import (
 
 	"tada/definitions"
 	"tada/internal/agentrun"
+	"tada/internal/artifact"
 	"tada/internal/auth"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
@@ -502,10 +506,19 @@ func (w *world) handed(t *testing.T, run uuid.UUID) (lines []string) {
 	return lines
 }
 
-// judgedWith is what the gate on the tests got to know about the work.
+// judgedWith is what the quick gates of a run got to know about the work.
 func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
 	t.Helper()
-	return w.text(t, "SELECT g.summary FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.gate = 'test_integrity' ORDER BY s.attempt LIMIT 1", run)
+	key := w.text(t, "SELECT a.object_key FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1 AND a.type = 'gate-results' ORDER BY s.attempt LIMIT 1", run)
+	storage := s3.New(s3.Options{BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true, Credentials: credentials.NewStaticCredentialsProvider("api", "api-minio", "")})
+	object, err := storage.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(agentrun.Bucket), Key: &key})
+	require.NoError(t, err)
+	defer func() { _ = object.Body.Close() }()
+	var results artifact.GateResults
+	require.NoError(t, json.NewDecoder(object.Body).Decode(&results))
+	at := slices.IndexFunc(results.Results, func(r artifact.GateResult) bool { return r.Gate == "test_integrity" })
+	require.GreaterOrEqual(t, at, 0)
+	return results.Results[at].Summary
 }
 
 // onlyReferences: the workflows of a run have none of these texts.
