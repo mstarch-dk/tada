@@ -15,7 +15,7 @@ When you refer to a Backlog task in a message to the user, in a pull request or 
 
 ## Before you open a pull request
 
-CI runs only the secret scan and the unit tests. Merge `main`, commit, and run this before you open a pull request and before you push more commits to one:
+CI runs only the secret scan and the unit tests. Merge `main`, commit, and run this before you open a pull request, and again before you push more changes of your own to one:
 
 ```bash
 make check
@@ -25,6 +25,8 @@ make check
 - Decide on each recommended suite from the meaning and risk of the change: does it change what the suite tests, or only touch a shared file next to it? Run the ones you need with `make check WITH=dev-e2e,pilot-test`, or `WITH=all`. A required suite is never skipped, and the security boundaries in `pinned` of the rules are always required.
 - All the suites that ran must pass. Fix a failure first; if you cannot, ask the user before you open the pull request.
 - Do not run other slow suites to be safe, and do not repeat one that `make check` skips as passed. If you think that a rule is missing, say so and change [dev/affected/rules.go](dev/affected/rules.go) in the same pull request. While you work, run the single test that you need.
+- **Do not repeat checks after a merge of `main`.** When `make check` passed on the branch and the only news is a merge of `main`, push without another run, and name the commit on which it passed in the pull request. If the merge breaks something, or you resolve a conflict in code, run only the tests for that.
+- **In a sub-task of an epic, leave the broad testing to the end of the epic.** One passed `make check` for each pull request is enough: the required suites, and a recommended one only if the change is likely to break what it tests. List the recommended suites that you skipped in the pull request. When the last sub-task is merged, remind the user of one consolidated test on `main`: `make e2e-full`, and each suite that the pull requests skipped, by its own target. The user decides when it runs.
 - When only `docs/`, `backlog/`, `plans/` or Markdown files changed, `make check` has no slow checks and takes seconds.
 - When you add a file, a service or a slow test, the unit tests of `dev/affected` fail until it has a rule.
 - When a dependency changed (an image, a Go module or a tool), [docs/supply-chain.md](docs/supply-chain.md) says what else to test. Write images as `name:tag@sha256:digest`.
