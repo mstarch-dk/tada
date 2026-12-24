@@ -25,7 +25,7 @@ The [overview of internal/](../internal/README.md) has every package. These have
 
 - **Do the work:** [bug-fix flow](../internal/bugfix/README.md), [interpreter](../internal/interpreter/README.md), [agent step](../internal/agentrun/README.md), [artifacts](../internal/artifact/README.md), [definitions](../internal/definition/README.md), [platform-config](../internal/platformconfig/README.md)
 - **Keep it safe:** [sandbox](../internal/sandbox/README.md), [Docker proxy](../internal/dockerproxy/README.md), [model gateway](../internal/modelgateway/README.md), [MCP gateway](../internal/mcpgateway/README.md), [protected paths](../internal/protection/README.md)
-- **Check and deliver:** [environments](../internal/environment/README.md), [gates](../internal/gates/README.md), [reviewer](../internal/review/README.md), [promotion](../internal/promotion/README.md)
+- **Check and deliver:** [environments](../internal/environment/README.md), [gates](../internal/gates/README.md), [reviewer](../internal/review/README.md), [promotion](../internal/promotion/README.md), [why runs failed](../internal/failures/README.md)
 - **Backlog:** [rules](../internal/backlog/README.md), [import and export](../internal/backlogimport/README.md), [tools for agents](../internal/backlogtools/README.md)
 - **Pages:** [web/](../web/README.md), and [what they ask api](../internal/overview/README.md)
 

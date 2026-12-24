@@ -293,4 +293,45 @@ flowchart LR
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).
 
+## Why a run failed
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  ended["Run has ended"]
+  failed{"Failed?"}
+  other["Change, plan, question,<br/>split, nothing to do,<br/>draft, stopped"]
+  rules{"Fixed rules"}
+  model["Model proposes,<br/>if one is set"]
+  person["Person confirms<br/>or corrects"]
+  named["Class of the run<br/>and its cause"]
+  counts["tada failures"]
+
+  ended --> failed
+  failed -->|"no"| other
+  failed -->|"yes"| rules
+  rules -->|"certain"| named
+  rules -->|"unknown"| model
+  model -->|"proposal"| named
+  model -->|"unsure"| person
+  named -->|"sample"| person
+  person -->|"last word"| named
+  named --> counts
+  other --> counts
+
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef sandbox fill:#fde8e1,stroke:#cf6a45,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class person person
+  class ended,failed,rules,counts service
+  class named,other store
+  class model sandbox
+```
+
+This happens after the run and changes nothing in it. `orchestrator-worker` looks at every failed run, also older ones. Each class has one cause: the model, the item, tada, the provider or the environment, and only the first counts against a model. The rules read only what tada and `model-gateway` noted, and no text of an agent or a repository. The model answers from a sandbox, once for each run at most. A proposal that takes the blame off a model counts only after a person has confirmed it ([internal/failures](../../internal/failures/README.md)).
+
+Of the ends that are no failure, a proposal to split, nothing to do and a draft have a place in the database, and no run ends like this yet.
+
 Sources: plan sections [3](../../plans/01-platform-plan-v3.md#3-intake-triggers-and-scope), 4, [6](../../plans/01-platform-plan-v3.md#6-verification-and-gates) and 16, [ADR-0006](../adr/0006-supported-and-refused-task-types-for-the-mvp.md), [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md), [ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md). How code moves between the repositories is in [promotion.md](promotion.md).

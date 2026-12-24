@@ -63,7 +63,7 @@ SELECT id, status, end_reason FROM steps WHERE run_id = $1 AND name = $2 AND att
 UPDATE runs SET staging_commit = $2, staging_tree = $3 WHERE id = $1 AND ended_at IS NULL;
 
 -- name: EndRun :execrows
-UPDATE runs SET status = $2, end_reason = $3, ended_at = now() WHERE id = $1 AND ended_at IS NULL;
+UPDATE runs SET status = $2, end_reason = $3, end_kind = $4, ended_at = now() WHERE id = $1 AND ended_at IS NULL;
 
 -- name: EndStepsOfRun :exec
 UPDATE steps SET status = 'stopped', end_reason = 'the run has ended', ended_at = now() WHERE run_id = $1 AND status = 'running';

@@ -1,17 +1,15 @@
 package evals
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
+	"tada/internal/askmodel"
 	"tada/internal/definition"
-	"tada/internal/environment"
 	"tada/internal/gitclone"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
@@ -58,8 +56,7 @@ End your answer with one JSON object, and write nothing after it:
 const (
 	reviewTime = 20 * time.Minute // for one answer; more than calltime.Agent
 	maxFiles   = 400 << 10        // bytes of the files as they were before
-	maxReply   = 4 << 20
-	maxReason  = 20000 // characters, as in eval_repeats
+	maxReason  = 20000            // characters, as in eval_repeats
 )
 
 // Name implements Reviewer.
@@ -78,7 +75,7 @@ func (m *ModelReview) Family() string { return definition.Known.Models[m.Model] 
 
 // Review implements Reviewer. The request leaves from a sandbox, which reaches
 // nothing but model-gateway.
-func (m *ModelReview) Review(ctx context.Context, q Question, w Work) (_ Answer, _ string, err error) {
+func (m *ModelReview) Review(ctx context.Context, q Question, w Work) (Answer, string, error) {
 	request, err := m.request(ctx, q)
 	if err != nil {
 		return "", "", err
@@ -91,77 +88,23 @@ func (m *ModelReview) Review(ctx context.Context, q Question, w Work) (_ Answer,
 	if err != nil {
 		return "", "", err
 	}
-	id := w.Claims.StepID.String()
-	if err := m.Sandboxes.Create(ctx, id, m.spec(q.Snapshot)); err != nil {
-		return "", "", err
-	}
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		defer cancel()
-		err = errors.Join(err, m.Sandboxes.Remove(ctx, id))
-	}()
-	// The token comes in the first line of the input, and the request after it.
-	const send = `IFS= read -r token && exec curl -q -sS --fail-with-body --max-time "$1" --header "Content-Type: application/json" --header "X-Api-Key: $token" --data-binary @- "$0"`
-	var out, problem bytes.Buffer
-	code, err := m.Sandboxes.Exec(ctx, id, sandbox.Command{
-		Args:   []string{"bash", "-c", send, m.Gateway + "/v1/messages", fmt.Sprint(int(reviewTime.Seconds()))},
-		Stdin:  io.MultiReader(strings.NewReader(token+"\n"), bytes.NewReader(request)),
-		Stdout: &limited{to: &out, left: maxReply}, Stderr: &limited{to: &problem, left: 4 << 10},
-	})
+	reply, err := askmodel.Ask(ctx, askmodel.From{
+		Sandboxes: m.Sandboxes, Snapshot: q.Snapshot, Gateway: m.Gateway, ID: w.Claims.StepID.String(), Token: token, Limit: reviewTime,
+	}, request)
 	if err != nil {
 		return "", "", err
 	}
-	if code != 0 {
-		return "", "", fmt.Errorf("model-gateway: %.1000s %.1000s", strings.TrimSpace(out.String()), strings.TrimSpace(problem.String()))
+	if reply.Stop != askmodel.EndTurn {
+		return None, shorten(fmt.Sprintf("the answer is not complete: %s\n%s", reply.Stop, reply.Text)), nil
 	}
-	var reply struct {
-		Content []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
-		StopReason string `json:"stop_reason"`
-	}
-	if err := json.Unmarshal(out.Bytes(), &reply); err != nil {
-		return "", "", fmt.Errorf("the answer of model-gateway cannot be read: %w", err)
-	}
-	var text strings.Builder
-	for _, block := range reply.Content {
-		if block.Type == "text" {
-			text.WriteString(block.Text + "\n")
-		}
-	}
-	if reply.StopReason != "end_turn" {
-		return None, shorten(fmt.Sprintf("the answer is not complete: %s\n%s", reply.StopReason, text.String())), nil
-	}
-	return ReadAnswer(text.String()), shorten(text.String()), nil
+	return ReadAnswer(reply.Text), shorten(reply.Text), nil
 }
-
-func (m *ModelReview) spec(snapshot environment.Snapshot) sandbox.Spec {
-	spec := snapshot.Sandbox(reviewTime+10*time.Minute, false)
-	spec.Services, spec.Sidecars = []string{"model-gateway"}, nil
-	spec.Env = nil
-	spec.Limits, spec.Writable = small, []sandbox.Dir{{Path: "/tmp", Size: 16 << 20}}
-	return spec
-}
-
-type (
-	message struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
-	}
-	request struct {
-		Model     string    `json:"model"`
-		MaxTokens int64     `json:"max_tokens"`
-		System    string    `json:"system"`
-		Messages  []message `json:"messages"`
-	}
-)
 
 // request is the same for the same case, or a recording would not be found.
-func (m *ModelReview) request(ctx context.Context, q Question) ([]byte, error) {
+func (m *ModelReview) request(ctx context.Context, q Question) (askmodel.Request, error) {
 	files, err := q.Clone.Changed(ctx, q.Base, q.Commit)
 	if err != nil {
-		return nil, err
+		return askmodel.Request{}, err
 	}
 	var before strings.Builder
 	left := int64(maxFiles)
@@ -176,16 +119,16 @@ func (m *ModelReview) request(ctx context.Context, q Question) ([]byte, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return askmodel.Request{}, err
 		}
 		left -= int64(len(content))
 		_, _ = fmt.Fprintf(&before, "== %s\n%s\n\n", file.Path, strings.ToValidUTF8(content, "\uFFFD"))
 	}
 	text := fmt.Sprintf("# The task\n\n%s\n\n%s\n\n# The change\n\n%s\n\n# The changed files before the change\n\n%s", q.Title, q.Body, q.Patch, before.String())
-	return json.Marshal(request{
+	return askmodel.Request{
 		Model: m.Model, MaxTokens: m.MaxTokens, System: strings.TrimSpace(m.Prompt) + format,
-		Messages: []message{{Role: "user", Content: text}},
-	})
+		Messages: []askmodel.Message{{Role: "user", Content: text}},
+	}, nil
 }
 
 // ReadAnswer finds the verdict in what a model wrote: the last JSON object that
@@ -223,21 +166,4 @@ func shorten(text string) string {
 		return "…" + string(runes[len(runes)-maxReason+1:]) // the verdict is at the end
 	}
 	return text
-}
-
-// limited passes on only so many bytes and drops the rest, because the output of
-// a sandbox can be endless.
-type limited struct {
-	to   io.Writer
-	left int
-}
-
-func (l *limited) Write(data []byte) (int, error) {
-	if part := data[:min(len(data), l.left)]; len(part) > 0 {
-		l.left -= len(part)
-		if _, err := l.to.Write(part); err != nil {
-			return 0, err
-		}
-	}
-	return len(data), nil
 }

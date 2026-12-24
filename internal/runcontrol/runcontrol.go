@@ -169,7 +169,7 @@ func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask
 		if err != nil || reason == "" {
 			return err
 		}
-		if _, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "stopped", EndReason: pgtype.Text{String: reason, Valid: true}}); err != nil {
+		if _, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "stopped", EndReason: pgtype.Text{String: reason, Valid: true}, EndKind: pgtype.Text{String: string(Question), Valid: true}}); err != nil {
 			return err
 		}
 		if err := q.EndStepsOfRun(ctx, pgUUID(run)); err != nil {
@@ -196,6 +196,22 @@ func why(c db.RunControl, use db.GetUseRow, run db.ListWaitingRunsRow) string {
 			Euro(c.DayCostMicroeuro), Euro(use.SpentMicroeuro), Euro(use.ReservedMicroeuro), Euro(run.CostLimitMicroeuro))
 	}
 	return ""
+}
+
+// Room says why a small paid question that is no run of a repository has to wait,
+// or nothing. It takes no place from the runs, but the pause of everything and
+// the limit for 24 hours hold for it too.
+func Room(ctx context.Context, q *db.Queries, costMicroeuro int64) (string, error) {
+	c, err := q.GetControls(ctx)
+	if err != nil {
+		return "", err
+	}
+	use, err := q.GetUse(ctx)
+	if err != nil {
+		return "", err
+	}
+	use.Active = 0
+	return why(c, use, db.ListWaitingRunsRow{Paid: costMicroeuro > 0, CostLimitMicroeuro: costMicroeuro}), nil
 }
 
 // Euro shows an amount in millionths of a euro.
@@ -301,13 +317,33 @@ func Resume(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reaso
 	})
 }
 
+// End is why a run ended without a change although nothing failed. The database
+// refuses it for a run that failed (runs.end_kind).
+type End string
+
+const (
+	Question  End = "question"   // it needs an answer of a person
+	Split     End = "split"      // the item should become several
+	NotNeeded End = "not_needed" // there is nothing to do
+	Draft     End = "draft"      // a change that a person should look at before it goes on
+)
+
 // Finish ends a run that was not stopped, with its steps, and gives its work
 // item to a person if it failed. It can be repeated. If the repository should
 // not go on like this, Finish pauses it and returns why.
 func Finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status, reason string) (paused string, err error) {
+	return FinishAs(ctx, pool, run, status, "", reason)
+}
+
+// FinishAs is Finish for a run with an end that is no failure. The status is
+// succeeded or stopped. An empty end is Finish.
+func FinishAs(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status string, end End, reason string) (paused string, err error) {
+	if end != "" && status != "succeeded" && status != "stopped" {
+		return "", fmt.Errorf("a run with the end %q cannot be %q", end, status)
+	}
 	by := By{Service: "orchestrator-worker"}
 	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
-		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: status, EndReason: pgtype.Text{String: reason, Valid: reason != ""}})
+		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: status, EndReason: pgtype.Text{String: reason, Valid: reason != ""}, EndKind: pgtype.Text{String: string(end), Valid: end != ""}})
 		if err != nil {
 			return err
 		}

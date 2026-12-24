@@ -27,6 +27,7 @@ import (
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
+	"tada/internal/failures"
 	"tada/internal/gen/db"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/hello"
@@ -130,6 +131,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}}, options...))
+	mux.Handle(tadav1connect.NewFailureServiceHandler(failures.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOutcomeServiceHandler(promotion.OutcomeAPI{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))

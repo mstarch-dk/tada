@@ -21,7 +21,6 @@ import (
 
 	"tada/internal/definition"
 	"tada/internal/environment"
-	"tada/internal/sandbox"
 )
 
 // Verdict is what is known about a patch.
@@ -237,6 +236,3 @@ func hash(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
-
-// limits of a sandbox that only sends a request.
-var small = sandbox.Limits{CPU: 1, Memory: 256 << 20, Processes: 128}

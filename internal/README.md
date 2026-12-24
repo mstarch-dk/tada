@@ -52,6 +52,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `gates` decides, by the rules in `definitions/gates`, whether the commit of an agent is good enough for a person to look at; see [its README](gates/README.md).
 
+`failures` says why a run failed and whose cause it was: by rules, by the proposal of a model, and by the word of a person; see [its README](failures/README.md). `orchestrator-worker` runs it, and `make failures-test` tests it on a real Postgres. `askmodel` sends one question to one model from a sandbox, for `failures` and `evals`.
+
 `evals` measures how many patches with known faults a reviewer or the gates stop; see [its README](evals/README.md).
 
 `gen/` holds generated code, written by `make generate` and committed: `gen/proto` from `proto/` (buf) and `gen/db` from `db/` (sqlc). Never edit it by hand.

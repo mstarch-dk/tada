@@ -75,6 +75,10 @@ var checks = []check{
 		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql"},
 	},
 	{
+		name: "failures-test", run: []string{"failures-test"},
+		paths: []string{"internal/failures/", "db/queries/failures.sql", "db/migrations/*_failure_classes.sql", "cmd/tada/failure*.go", "internal/runcontrol/runcontrol.go"},
+	},
+	{
 		// Its triggers and view are in the migration. It also runs the commands and
 		// every line of the instructions.
 		name: "backlog-test", run: []string{"backlog-test"},
