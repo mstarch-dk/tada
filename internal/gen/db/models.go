@@ -205,6 +205,23 @@ type Event struct {
 	Data         []byte
 }
 
+// Failed runs for which no rule had a class, and whether a model was asked
+type FailureCheck struct {
+	RunID         pgtype.UUID
+	RulesSha256   string
+	CheckedAt     pgtype.Timestamptz
+	AskedAt       pgtype.Timestamptz
+	QuestionRunID pgtype.UUID
+	Problem       pgtype.Text
+}
+
+// The kinds of failure of a run, and whose cause each one is
+type FailureClass struct {
+	Name  string
+	Cause string
+	About string
+}
+
 // The result of one gate for one tree, with its evidence and what it did not check
 type GateResult struct {
 	ID                 pgtype.UUID
@@ -554,8 +571,37 @@ type Run struct {
 	Backlog             string
 	// Whether the person who started or released it had the right to pull packages when it began (ADR-0021)
 	PullPackages bool
-	// The agent ended the run without a change: with a question, a proposal to split the item, or nothing to do. NULL for every other run
-	EndedWith pgtype.Text
+	EndKind      pgtype.Text
+}
+
+type RunClass struct {
+	RunID     pgtype.UUID
+	Class     string
+	Cause     string
+	Source    string
+	StepID    pgtype.UUID
+	Rule      pgtype.Text
+	Model     pgtype.Text
+	PersonID  pgtype.UUID
+	Reason    string
+	ToCheck   bool
+	CreatedAt pgtype.Timestamptz
+	Settled   pgtype.Bool
+}
+
+// The class of a failed run: from a rule, proposed by a model, or said by a person
+type RunClassification struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	Class     string
+	Source    string
+	StepID    pgtype.UUID
+	Rule      pgtype.Text
+	Model     pgtype.Text
+	PersonID  pgtype.UUID
+	Reason    string
+	ToCheck   bool
+	CreatedAt pgtype.Timestamptz
 }
 
 // One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it
@@ -624,6 +670,13 @@ type RunNote struct {
 	ApprovedSha256 []byte
 	ApprovedBy     pgtype.UUID
 	ApprovedAt     pgtype.Timestamptz
+}
+
+type RunResult struct {
+	RunID        pgtype.UUID
+	RepositoryID pgtype.UUID
+	EndedAt      pgtype.Timestamptz
+	Result       string
 }
 
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use

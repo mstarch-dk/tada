@@ -796,7 +796,7 @@ func TestPlan(t *testing.T) {
 	assert.Equal(t, []any{"A size of zero does not happen.", int32(2), versions[1].SeenAt.Time}, []any{assumptions[1].Text, assumptions[1].FirstVersion, assumptions[1].SeenAt.Time})
 	assert.Equal(t, 2, w.count(t, "SELECT count(*) FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.id = $1 AND a.type IN ('diff', 'plan') AND a.created_at <= s.ended_at", step))
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM artifacts WHERE step_id = $1 AND type = 'plan' AND schema_version = 2", step))
-	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM runs WHERE id = $1 AND ended_with IS NOT NULL", run))
+	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM runs WHERE id = $1 AND end_kind IS NOT NULL", run))
 	w.onlyReferences(t, run, "A size of zero does not happen", "Count rounds up")
 }
 
@@ -810,7 +810,7 @@ func TestEnds(t *testing.T) {
 	runs := map[string]uuid.UUID{}
 	tests := map[string]struct{ status, with, item, reason string }{
 		"asks-in-its-plan":        {stopped, "question", "needs_info", "How many items does a page have?"},
-		"finds-nothing-to-do":     {stopped, "nothing_to_do", "declined", "the agent found nothing to do: Count rounds up already"},
+		"finds-nothing-to-do":     {stopped, "not_needed", "declined", "the agent found nothing to do: Count rounds up already"},
 		"proposes-to-split":       {stopped, "split", "needs_person", "Counting and showing are two changes."},
 		"splits-into-others":      {failed, "", "needs_person", "no draft that an agent proposed"},
 		"declines-its-own-change": {failed, "", "needs_person", "it has made a change"},
@@ -823,7 +823,7 @@ func TestEnds(t *testing.T) {
 		state := w.end(t, run)
 		assert.Equal(t, []string{want.status, want.item}, []string{state.Status, state.WorkItemState}, "%s: %s", agent, state.EndReason)
 		assert.Contains(t, state.EndReason, want.reason, agent)
-		assert.Equal(t, want.with, w.text(t, "SELECT coalesce(ended_with, '') FROM runs WHERE id = $1", run), agent)
+		assert.Equal(t, want.with, w.text(t, "SELECT coalesce(end_kind, '') FROM runs WHERE id = $1", run), agent)
 		assert.Equal(t, 1, len(state.Steps)-1, "%s: only the baseline and the agent: %v", agent, names(state))
 		assert.Empty(t, w.own(t, run), agent)
 		assert.Empty(t, state.StagingCommit, agent)
@@ -837,7 +837,7 @@ func TestEnds(t *testing.T) {
 	for _, number := range drafts {
 		assert.Contains(t, w.get(t, runs["proposes-to-split"]).EndReason, number)
 	}
-	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM events WHERE run_id = $1 AND type = 'run.stopped' AND data->>'ended_with' = 'question'", runs["asks-in-its-plan"]))
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM events WHERE run_id = $1 AND type = 'run.stopped' AND data->>'end_kind' = 'question'", runs["asks-in-its-plan"]))
 	// The change of an agent that says that there is none is kept for a person.
 	assert.Contains(t, w.get(t, runs["declines-its-own-change"]).EndReason, "orchestrator-worker patch")
 	w.onlyReferences(t, runs["asks-in-its-plan"], "How many items does a page have")

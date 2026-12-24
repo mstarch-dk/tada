@@ -25,12 +25,14 @@ import (
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
+	"tada/internal/failures"
 	"tada/internal/gates"
 	"tada/internal/gates/packages"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
 	"tada/internal/recordeddata"
 	"tada/internal/runcreds"
+	"tada/internal/runtoken"
 	"tada/internal/sandbox"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
@@ -118,7 +120,23 @@ func run() error {
 		go config.sync.Run(ctx)
 	}
 	go watch(ctx, pool, interval, log.Printf)
+	go classes(pool, flow, keeper, interval).Run(ctx)
 	return w.Run(worker.InterruptCh())
+}
+
+// classes gives failed runs a class. Without sandboxes it asks no model.
+func classes(pool *pgxpool.Pool, flow *bugfix.Activities, keeper *runcreds.Keeper, interval time.Duration) *failures.Keeper {
+	k := &failures.Keeper{Pool: pool, Interval: interval}
+	if flow.Runner != nil {
+		k.Asker = &failures.Asker{
+			Sandboxes: flow.Runner.Sandboxes, Gateway: flow.Runner.Gateway, Snapshot: flow.Snapshot,
+			Sign: func(ctx context.Context, claims runtoken.Claims, lifetime time.Duration) (string, error) {
+				credentials, err := keeper.Renew(ctx, claims, lifetime)
+				return credentials.ModelToken, err
+			},
+		}
+	}
+	return k
 }
 
 func newObjects(getenv func(string) string) *s3.Client {

@@ -88,6 +88,29 @@ For an item that needs a person:
 
 If an answer was cut, an agent forgot something, or a run was dearer than expected, look in [from a symptom to the limit](../limits/README.md#from-a-symptom-to-the-limit).
 
+## Why runs fail
+
+`tada failures` counts the failed runs by class, by model and by version of the definitions. Each class has one cause, so that a model is not blamed for what it could not help:
+
+| Cause | For example |
+| --- | --- |
+| model | It misunderstood the item, made mistakes, or reached its limit |
+| item | It was unclear or contradicted itself |
+| tada | A defect, a gate that is too strict, or something that nobody told the agent |
+| provider | The model did not answer |
+| environment | A tool, the sandbox or an unstable test |
+
+A run that asked a question or that a person stopped is not a failure.
+
+**tada names the certain cases by itself.** For others a model can propose a class, if an administrator has [set one](../admin/models.md#let-a-model-say-why-runs-failed). You have the last word:
+
+```bash
+tada failures check
+tada failures classify <run id> spec_ambiguity "The item did not say which discount"
+```
+
+The list has the runs without a class, a sample of the others, and every proposal that takes the blame off a model. Such a proposal counts only after you have confirmed it. `tada failures classes` explains the classes. You can also classify a run that made a change, for example if a bad change passed the gates.
+
 ## Read what an agent did
 
 ```bash

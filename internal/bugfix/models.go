@@ -18,6 +18,8 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/definition"
+	"tada/internal/environment"
+	"tada/internal/failures"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/modelgateway"
@@ -161,6 +163,15 @@ func (a ModelAPI) roles() []string {
 	return slices.Compact(roles)
 }
 
+// optional are the roles in which tada asks a model by itself, without an agent. No
+// run needs them, so nothing has to be set.
+var optional = []string{failures.Role}
+
+// settable are the roles that can have a model.
+func (a ModelAPI) settable() []string {
+	return slices.Sorted(slices.Values(slices.Concat(a.roles(), optional)))
+}
+
 // ListModels implements tadav1connect.ModelServiceHandler.
 func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.ListModelsRequest]) (*connect.Response[tadav1.ListModelsResponse], error) {
 	rows, err := db.New(a.Pool).ListAllRoleModels(ctx)
@@ -188,6 +199,11 @@ func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.List
 			answer.Models = append(answer.Models, &tadav1.RoleModel{Role: role, Model: model, FromDefinition: model != ""})
 		}
 	}
+	for _, role := range optional {
+		if !set[role] {
+			answer.Models = append(answer.Models, &tadav1.RoleModel{Role: role, Optional: true})
+		}
+	}
 	slices.SortStableFunc(answer.Models, func(a, b *tadav1.RoleModel) int {
 		return cmp.Or(cmp.Compare(a.Role, b.Role), cmp.Compare(a.Repository, b.Repository))
 	})
@@ -204,8 +220,8 @@ func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetM
 	m := req.Msg
 	switch {
 	// One that is set for a role that is gone can still be taken back.
-	case m.Model != "" && !slices.Contains(a.roles(), m.Role):
-		return nil, invalid(fmt.Sprintf("no agent has the role %q; there are %s", m.Role, strings.Join(a.roles(), ", ")))
+	case m.Model != "" && !slices.Contains(a.settable(), m.Role):
+		return nil, invalid(fmt.Sprintf("no agent has the role %q; there are %s", m.Role, strings.Join(a.settable(), ", ")))
 	case m.Model != "" && definition.Known.Models[m.Model] == "":
 		return nil, invalid(fmt.Sprintf("model-gateway has no model %q; there are %s", m.Model, strings.Join(known(), ", ")))
 	}
@@ -241,4 +257,14 @@ func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetM
 		return nil, internal(err)
 	}
 	return connect.NewResponse(&tadav1.SetModelResponse{}), nil
+}
+
+// Snapshot finds the environment of a repository, by its name on the product, for
+// a question to a model without a run of this package.
+func (a *Activities) Snapshot(ctx context.Context, product string) (environment.Snapshot, error) {
+	name, err := environmentOf(product)
+	if err != nil {
+		return environment.Snapshot{}, errors.Join(environment.ErrNoSnapshot, err)
+	}
+	return a.Images.Latest(ctx, name)
 }

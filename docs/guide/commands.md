@@ -93,6 +93,15 @@ Commands that read have `--json` for programs.
 | `tada reject <run id> <tree> <reason>` | Takes the change out of staging, or an approval back | approver |
 | `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days | viewer |
 
+## Learn from failures
+
+| Command | What it does | Role |
+| --- | --- | --- |
+| `tada failures [--days <number>] [owner/name]` | [Why runs failed](runs.md#why-runs-fail), by class, model and version of the definitions, and what came of the others. `--made-up` adds runs without a real model | viewer |
+| `tada failures check [owner/name]` | Failed runs without a class, and a sample to confirm | viewer |
+| `tada failures classify <run id> <class> [reason]` | Your word on why a run failed. The last one counts | operator |
+| `tada failures classes` | The classes, and whose cause each one is | viewer |
+
 ## Assistants
 
 | Command | What it does | Role |

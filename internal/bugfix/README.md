@@ -29,7 +29,7 @@ An agent with the output `plan` writes `/workspace/plan.json` ([plan.go](plan.go
 - **tada sets the times.** It looks at the file while the agent works, at most every 10 seconds, and at the end. `plan_versions` has each version that it saw, at most 100 and always the last one. What the agent writes and takes back in between is not seen. `plan_assumptions` says when each assumption was first there.
 - **Secrets and characters that nobody sees are removed** before anything is stored.
 
-The field `end` says how the work ended. Without a change, nothing is committed or judged, the run is `stopped`, and `runs.ended_with` has the word:
+The field `end` says how the work ended. Without a change, nothing is committed or judged, the run is `stopped`, and `runs.end_kind` says which end it was (`not_needed` for `nothing_to_do`):
 
 | `end` | The item | Only if |
 | --- | --- | --- |

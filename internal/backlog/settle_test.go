@@ -15,8 +15,9 @@ import (
 
 // settle ends a run like the worker does.
 func (w world) settle(run uuid.UUID, plan artifact.Plan) {
+	end := map[string]runcontrol.End{artifact.EndQuestion: runcontrol.Question, artifact.EndSplit: runcontrol.Split, artifact.EndNothingToDo: runcontrol.NotNeeded}[plan.End]
 	w.Helper()
-	paused, err := runcontrol.FinishWith(w.Context(), w.Pool, run, plan.End, func(q *db.Queries) (string, error) {
+	paused, err := runcontrol.FinishWith(w.Context(), w.Pool, run, end, func(q *db.Queries) (string, error) {
 		return Settle(w.Context(), q, run, plan)
 	})
 	require.NoError(w, err)
@@ -25,7 +26,7 @@ func (w world) settle(run uuid.UUID, plan artifact.Plan) {
 
 func (w world) ended(run uuid.UUID) (status, with, reason string) {
 	w.Helper()
-	require.NoError(w, w.Pool.QueryRow(w.Context(), "SELECT status, coalesce(ended_with, ''), end_reason FROM runs WHERE id = $1", run).Scan(&status, &with, &reason))
+	require.NoError(w, w.Pool.QueryRow(w.Context(), "SELECT status, coalesce(end_kind, ''), end_reason FROM runs WHERE id = $1", run).Scan(&status, &with, &reason))
 	return status, with, reason
 }
 

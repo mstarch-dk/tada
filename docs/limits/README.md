@@ -449,6 +449,7 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Error of an attempt in Temporal: 4 KiB](#temporal-error) | Cuts. A long error looks complete in the Temporal UI and is not. |
 | [History of a workflow that has ended: 72 h](#temporal-retention) | Deletes. Look at the attempts of a failed run before that. |
 | [Logs and metrics of the pilot: logs 30 days, metrics 60 days or 5 GB, journal 2 GB](#logs-pilot) | Deletes. Older lines are gone when somebody looks for a cause. |
+| [Texts about a failed run that a model reads: 16,000 characters, 2,000 of each](#failure-texts) | Cuts. |
 | [Requests that tada foresees for an item: 5](#foreseen) | Cuts. The others are not shown at the release. |
 | [Text of an item with its faults: 65,536 characters](#plan-faults) | Cuts. The new faults are not written, and the older ones stay in the text. The page of the plan has the new ones. |
 
@@ -530,6 +531,9 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="reason-length"></a>Reason to stop, pause or resume | **1800 characters**, action | `api`, constant: [api.go](../../internal/runcontrol/api.go) | refuses: `` the reason is too long `` | Answer to the person | stability. Room in the 2000 characters of the column |  |
 | <a id="steer-text"></a>Message of a person to an agent | **64 KiB**, message | `api`, constant: [steer.go](../../cmd/tada/steer.go) | refuses: `` a message needs a text of at most 64 KB ``<br/>Counted in bytes. The database counts characters. | Answer to the person | stability. No reason is written down |  |
 | <a id="work-item-size"></a>Work item from a source, such as an issue | **500 characters for the title, 65,536 for the text, 2000 bytes for the address**, item | `api`, constant: [api.go](../../internal/bugfix/api.go) | refuses: `` the work item is too long: at most 500 characters for the title and 65536 for the text `` | Answer to the person. An address that is too long gives the same text | stability. GitHub allows as much text |  |
+| <a id="failure-question"></a>Question to a model about a failed run | **€0.20, 4,000 tokens, 5 min**, run | `orchestrator-worker`, constant: [keeper.go](../../internal/failures/keeper.go), [question.go](../../internal/failures/question.go) | stops<br/>Once for each run, also after an error, and at most one a minute. It counts in the cost of 24 hours. Only if a model is set for the role `classifier`. | `tada failures check` | money. A short answer about a few texts. Not measured |  |
+| <a id="failure-texts"></a>Texts about a failed run that a model reads | **16,000 characters, 2,000 of each**, question | `orchestrator-worker`, constant: [question.go](../../internal/failures/question.go) | cuts | **tada shows nothing** | money. The newest results come first and say most. Not measured |  |
+| <a id="failure-sample"></a>Classes of failed runs that a person confirms | **1 in 10 of the rules, 1 in 3 of a model**, run | `orchestrator-worker`, constant: [keeper.go](../../internal/failures/keeper.go) | remarks<br/>Also every run without a class, and every proposal that takes the blame off a model. | `tada failures check` | quality. Not measured. `tada failures` shows how often a person agreed |  |
 
 ### The agent in its sandbox
 

@@ -56,6 +56,11 @@ var rules = map[string]Action{
 	tadav1connect.ControlServiceStopProcedure:          StopRun,
 	tadav1connect.ControlServiceResumeProcedure:        ChangeRepositories,
 
+	// The word of a person decides whose fault it was, so no assistant says it.
+	tadav1connect.FailureServiceGetFailuresProcedure:         See,
+	tadav1connect.FailureServiceListFailuresToCheckProcedure: See,
+	tadav1connect.FailureServiceClassifyRunProcedure:         ClassifyFailure,
+
 	// internal/backlog checks again, and decides what only a person may do.
 	tadav1connect.BacklogServiceListItemsProcedure:             See,
 	tadav1connect.BacklogServiceGetItemProcedure:               See,

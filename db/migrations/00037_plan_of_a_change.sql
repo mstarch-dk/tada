@@ -28,12 +28,7 @@ ALTER TABLE agent_runs ADD CONSTRAINT finished_has_result
 ALTER TABLE agent_runs ADD CONSTRAINT only_finished_ends_with CHECK (ended_with IS NULL OR reason = 'finished');
 COMMENT ON COLUMN agent_runs.ended_with IS 'How the plan of the agent ends the run without a change. NULL for a change';
 
-ALTER TABLE runs ADD COLUMN ended_with text CHECK (ended_with IN ('question', 'split', 'nothing_to_do'));
-ALTER TABLE runs ADD CONSTRAINT only_stopped_ends_with CHECK (ended_with IS NULL OR status = 'stopped');
-COMMENT ON COLUMN runs.ended_with IS 'The agent ended the run without a change: with a question, a proposal to split the item, or nothing to do. NULL for every other run';
-
 -- +goose Down
-ALTER TABLE runs DROP COLUMN ended_with;
 ALTER TABLE agent_runs DROP CONSTRAINT finished_has_result;
 UPDATE agent_runs SET reason = 'failed', detail = 'ended without a change, which this version of the database does not know', ended_with = NULL
 WHERE reason = 'finished' AND patch_artifact_id IS NULL AND output_file IS NULL AND output_tool IS NULL;

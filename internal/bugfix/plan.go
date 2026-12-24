@@ -171,6 +171,11 @@ func howEnded(plan artifact.Plan, now, earlier bool, drafts string) (ended, fail
 	return "", "the agent finished without a change, but its plan has one: " + plan.Summary
 }
 
+// endOfRun is what a run says about the end of a plan.
+var endOfRun = map[string]runcontrol.End{
+	artifact.EndQuestion: runcontrol.Question, artifact.EndSplit: runcontrol.Split, artifact.EndNothingToDo: runcontrol.NotNeeded,
+}
+
 // endWith ends a run whose agent ended it without a change, and moves its item.
 func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err error) {
 	content, err := db.New(a.Pool).GetEndingPlan(ctx, db.GetEndingPlanParams{RunID: pgUUID(e.Run), EndedWith: e.With})
@@ -181,7 +186,7 @@ func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err 
 	if err != nil || json.Unmarshal(content, &plan) != nil || plan.End != e.With { // trying again cannot help
 		return runcontrol.Finish(ctx, a.Pool, e.Run, "failed", "tada does not find the plan with which the agent ended the run: "+e.With)
 	}
-	return runcontrol.FinishWith(ctx, a.Pool, e.Run, e.With, func(q *db.Queries) (string, error) {
+	return runcontrol.FinishWith(ctx, a.Pool, e.Run, endOfRun[plan.End], func(q *db.Queries) (string, error) {
 		return backlog.Settle(ctx, q, e.Run, plan)
 	})
 }

@@ -44,6 +44,8 @@ func printModels(to io.Writer, answer *tadav1.ListModelsResponse) {
 	for _, m := range answer.Models {
 		var why string
 		switch {
+		case m.Optional:
+			why = "not set, so tada does not ask a model in this role"
 		case m.Model == "":
 			why = "not set, so each start needs --model"
 		case m.FromDefinition:

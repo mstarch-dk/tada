@@ -15,6 +15,7 @@ What a server administrator of tada (Think, Architect, Develop, Assure) does reg
 - [ ] **[The weekly round](../supply-chain.md#the-weekly-round):** `make supply-chain` scans for vulnerabilities and proposes updates. `make check` fails when nobody did it for 14 days. Look also at the advisories of [silo](../supply-chain.md#flaws-that-no-scanner-knows) and [agentgateway](../supply-chain.md#agentgateway).
 - [ ] **[Update both servers](../runbooks/update-pilot.md),** after the round and when no run is active. It takes 10 to 30 minutes, ends with the proof, and also sets the clock of the sandbox server.
 - [ ] **Grafana:** all services are green, and disk and memory have room.
+- [ ] **`tada failures`:** why runs failed, and `tada failures check` for those that a person should look at ([how](../guide/runs.md#why-runs-fail)).
 - [ ] **What was spent** at the model providers fits what tada shows.
 
 ## Each month

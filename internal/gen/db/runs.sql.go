@@ -122,22 +122,22 @@ func (q *Queries) CreateWorkItem(ctx context.Context, arg CreateWorkItemParams) 
 }
 
 const endRun = `-- name: EndRun :execrows
-UPDATE runs SET status = $1, end_reason = $2, ended_with = $3, ended_at = now() WHERE id = $4 AND ended_at IS NULL
+UPDATE runs SET status = $2, end_reason = $3, end_kind = $4, ended_at = now() WHERE id = $1 AND ended_at IS NULL
 `
 
 type EndRunParams struct {
+	ID        pgtype.UUID
 	Status    string
 	EndReason pgtype.Text
-	EndedWith pgtype.Text
-	ID        pgtype.UUID
+	EndKind   pgtype.Text
 }
 
 func (q *Queries) EndRun(ctx context.Context, arg EndRunParams) (int64, error) {
 	result, err := q.db.Exec(ctx, endRun,
+		arg.ID,
 		arg.Status,
 		arg.EndReason,
-		arg.EndedWith,
-		arg.ID,
+		arg.EndKind,
 	)
 	if err != nil {
 		return 0, err

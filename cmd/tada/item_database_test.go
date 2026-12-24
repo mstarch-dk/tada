@@ -29,6 +29,7 @@ import (
 	"tada/internal/backlogimport"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
+	classes "tada/internal/failures"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/promotion"
 	"tada/internal/runcontrol"
@@ -78,6 +79,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options))
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options))
+	mux.Handle(tadav1connect.NewFailureServiceHandler(classes.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
