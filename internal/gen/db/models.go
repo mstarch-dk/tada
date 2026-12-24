@@ -60,6 +60,8 @@ type AgentRun struct {
 	OutputFile pgtype.Text
 	// The tool with which the agent had to store its result instead of a change. What it stored is in the backlog
 	OutputTool pgtype.Text
+	// How the plan of the agent ends the run without a change. NULL for a change
+	EndedWith pgtype.Text
 }
 
 // A person's decision about one tree of a run
@@ -424,6 +426,15 @@ type Plan struct {
 	ApprovedBy      pgtype.UUID
 }
 
+// Each assumption of an agent, with the first and the last version of its plan that has it, and when tada saw it first
+type PlanAssumption struct {
+	StepID       pgtype.UUID
+	Text         interface{}
+	FirstVersion int32
+	LastVersion  int32
+	SeenAt       pgtype.Timestamptz
+}
+
 // Each time that a person sent an agent to change a plan: the request, and how the run ended. What it changed is in the history
 type PlanRound struct {
 	RunID         pgtype.UUID
@@ -438,6 +449,16 @@ type PlanRound struct {
 	Outcome       pgtype.Text
 	OutcomeReason pgtype.Text
 	EndedAt       pgtype.Timestamptz
+}
+
+// Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted
+type PlanVersion struct {
+	StepID  pgtype.UUID
+	Number  int32
+	SeenAt  pgtype.Timestamptz
+	Sha256  string
+	Content []byte
+	Problem pgtype.Text
 }
 
 // The pull request on the product for an approved tree, and the commits of its merge

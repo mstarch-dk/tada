@@ -12,11 +12,53 @@ type Content interface {
 	kind() definition.Artifact
 }
 
-// Plan is how a change will be made.
+// Plan is what an agent says about its change and about the end of its work.
+// Each field is a claim, so whoever uses one may only add a check because of it.
 type Plan struct {
-	Summary string     `json:"summary"`
-	Steps   []PlanStep `json:"steps"`
-	Risks   []string   `json:"risks,omitempty"`
+	Summary      string          `json:"summary"`
+	End          string          `json:"end"`
+	Reason       string          `json:"reason,omitempty"`
+	Types        []string        `json:"types"`
+	Criteria     []PlanCriterion `json:"criteria"`
+	Assumptions  []string        `json:"assumptions"`
+	ChangedTests []ChangedTest   `json:"changed_tests"`
+	NotDone      []string        `json:"not_done"`
+	Questions    []Question      `json:"questions,omitempty"`
+	Drafts       []string        `json:"drafts,omitempty"`
+	Steps        []PlanStep      `json:"steps,omitempty"`
+	Risks        []string        `json:"risks,omitempty"`
+	// Problem is set by tada if the agent left no plan that can be used. Then the
+	// other fields say nothing.
+	Problem string `json:"problem,omitempty"`
+}
+
+// How the work of an agent ended: Plan.End.
+const (
+	EndChange      = "change"
+	EndQuestion    = "question"
+	EndSplit       = "split"
+	EndNothingToDo = "nothing_to_do"
+)
+
+// PlanCriterion says which tests show a criterion of the work item, or why none
+// does. Criterion 0 is the whole item, if it has no criteria.
+type PlanCriterion struct {
+	Criterion int       `json:"criterion"`
+	Tests     []TestRef `json:"tests,omitempty"`
+	NotShown  string    `json:"not_shown,omitempty"`
+}
+
+// TestRef names a test. Name is empty if the file is one test.
+type TestRef struct {
+	File string `json:"file"`
+	Name string `json:"name,omitempty"`
+}
+
+// ChangedTest is a test from before the change that the change touches.
+type ChangedTest struct {
+	TestRef
+	Criterion int    `json:"criterion"`
+	Reason    string `json:"reason"`
 }
 
 // PlanStep is a part of a Plan.

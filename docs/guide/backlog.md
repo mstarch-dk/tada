@@ -40,12 +40,12 @@ tada item view GS-2
 | State | Means | What you do |
 | --- | --- | --- |
 | `draft` | Nobody has agreed to it yet | Make it ready, change it, or decline it |
-| `needs_info` | Information is missing | Add it |
+| `needs_info` | Information is missing, or an agent has a question about the item | Add it to the description, because agents do not read the answers to questions yet. Then make the item ready and release it again |
 | `ready` | It can be planned with and released | Release it, or take it yourself |
 | `in_progress` | tada or a person works on it | Wait, or [follow the run](runs.md) |
-| `needs_person` | A run failed or was stopped, or a change was rejected | [Look why](runs.md#when-a-run-has-ended), then start again, change or decline it |
+| `needs_person` | A run failed or was stopped, an agent proposes to split the item, or a change was rejected | [Look why](runs.md#when-a-run-has-ended), then start again, change or decline it |
 | `done` | It is merged, or a person completed it | |
-| `declined` | It is not wanted. The reason stays readable | |
+| `declined` | It is not wanted, or an agent found nothing to do. The reason stays readable | If the reason is wrong, make it ready again |
 
 "Blocked" is not a state. It follows from the items and requests that an item waits for.
 

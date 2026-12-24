@@ -18,6 +18,7 @@ Does one step of a run with an agent in tada (Think, Architect, Develop, Assure)
 - **An environment is a value:** an image by digest, limits, and the hash of what it was built from. TASK-12.8 makes them.
 - **With `Output`, the result is a file and not a change,** such as the findings of a review. `Take` checks and stores it before the step ends. There is no patch then, and without the file the outcome is `failed`.
 - **With `OutputTool`, the result is what the agent stored with that tool,** such as the drafts of a planner. There is no patch either. Whether it stored something is for the caller to look up.
+- **With `Plan`, the agent also leaves a file about its change.** `Seen` gets each version while the agent works and the last one at its end, without secrets. `Take` decides about the last one of an agent that finished: it can end the run without a change, and then `Outcome.Ended` has the word. Without a file the change still counts.
 - **`Keep` gets the change before the step ends,** so that the caller can write it as an artifact. A problem that it returns makes the outcome `failed`, and the patch stays.
 - **`Sweep` must run every 15 seconds** in the worker, which it does. A stop takes effect within 30 seconds because of it.
 - **Limits:** `MaxSteps`, `MaxTime`, `MaxQuiet` (no event of the agent) and `Until` (the end of the whole run). An agent that does not stop within `Grace` loses its sandbox, but its patch is read before.
@@ -26,7 +27,7 @@ Does one step of a run with an agent in tada (Think, Architect, Develop, Assure)
 
 | Reason | Meaning | Status of the step |
 | --- | --- | --- |
-| `finished` | The agent says so, there is a patch, the file of `Output` or an `OutputTool`, and the last answer of the model was complete | `succeeded` |
+| `finished` | The agent says so, there is a patch, the file of `Output`, an `OutputTool` or a `Plan` that says why there is no change, and the last answer of the model was complete | `succeeded` |
 | `interrupted` | A person stopped it | `stopped` |
 | `over_limit` | Steps, time or money | `failed` |
 | `failed` | The agent gave up, changed nothing, was cut off or changed its history | `failed` |

@@ -18,7 +18,7 @@ Says why a run of tada (Think, Architect, Develop, Assure) failed, and whose cau
 | `run_classes` | The class that counts for each run. `settled` is false for a proposal that frees a model, until a person has said the same. A comparison of models should wait for that |
 | `run_results` | What came of each run that ended: `change`, `plan`, `question`, `split`, `not_needed`, `draft`, `stopped` or `failed` |
 
-**Ends that are no failure** are in `runs.end_kind`: a question, a proposal to split the item, nothing to do, and a draft. The database refuses them for a run with the status `failed`. Whoever builds such an end calls `runcontrol.FinishAs`; today only the question exists. A run whose last agent a person interrupted counts as `stopped`.
+**Ends that are no failure** are in `runs.end_kind`: a question, a proposal to split the item, nothing to do, and a draft. The database refuses them for a run with the status `failed`. Whoever builds such an end calls `runcontrol.FinishAs`, or `FinishWith` if the work item changes too. The first three come from the [plan of the agent](../bugfix/README.md); the draft does not exist yet. A run whose last agent a person interrupted counts as `stopped`.
 
 ## Add a rule
 

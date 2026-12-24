@@ -869,6 +869,33 @@ limits:
     message: … is too large
     seen: End reason of the run
     why: Far more than a person can read
+  - id: plan-file
+    area: agent
+    what: Plan that an agent leaves with its change
+    value: 64 KiB
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/agentrun/agentrun.go: const maxPlan = 64 << 10']
+    per: try
+    protects: stability
+    effect: refuses
+    note: The change goes on to all gates, with an empty plan.
+    message: … is too large
+    seen: The next try of the agent reads it, and `plan_versions` has it
+    why: A person reads it
+  - id: plan-versions
+    area: agent
+    what: Versions of one plan that tada keeps
+    value: '100'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/plan.go: const mostVersions = 100']
+    per: try
+    protects: stability
+    effect: cuts
+    note: Later versions are left out, except the last one.
+    silent: true
+    why: An agent could change the file without an end
   - id: event-text
     area: agent
     what: Text of an event in the transcript
@@ -3010,6 +3037,8 @@ revise:
   - {kind: unclear, limits: [postgres-pool, postgres-time, service-memory], what: 'Limits that are missing: nothing stops a query that is stuck, or a service that takes the memory of the others'}
 
 left_out:
+  - {in: db/migrations/00037_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
+  - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
   - {in: internal/gates/dependencies.go, text: 'const most = 3', reason: 'How many vulnerabilities a message names. The others are counted, and the report has all'}
   - {in: internal/gates/packages/registry.go, text: 'len(p.Name) > 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
   - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes. This only protects the memory'}

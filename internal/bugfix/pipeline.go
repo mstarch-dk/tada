@@ -56,6 +56,8 @@ type Progress struct {
 	Lost int
 	// Made is what a planner has made, for the end of the run.
 	Made string `json:",omitempty"`
+	// Ended is how an agent ended the run without a change.
+	Ended string `json:",omitempty"`
 }
 
 // Pipeline leads a run through the steps of its definition, to staging or to a
@@ -66,11 +68,11 @@ func Pipeline(ctx workflow.Context, in PipelineInput) error {
 	if more {
 		return workflow.NewContinueAsNewError(ctx, Pipeline, PipelineInput{Run: in.Run, Progress: progress})
 	}
-	made := ""
+	ending := Ending{Run: in.Run}
 	if progress != nil {
-		made = progress.Made
+		ending.Reason, ending.With = progress.Made, progress.Ended
 	}
-	return end(ctx, in.Run, made, err)
+	return end(ctx, ending, err)
 }
 
 // interpret returns true if the workflow must continue as new.
@@ -169,6 +171,10 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	if in.Drafts {
 		r.Count[step.ID], r.Lost, r.Made = done.Attempt, done.Lost, done.Made
 		return interpreter.Result{}, nil
+	}
+	if done.Ended != "" { // nothing was committed, and no gate has anything to judge
+		r.Count[step.ID], r.Lost, r.Ended = done.Attempt, done.Lost, done.Ended
+		return interpreter.Result{Next: interpreter.End}, nil
 	}
 	r.Count[step.ID], r.Count[stepCommit], r.Lost = done.Attempt, in.Commit, done.Lost
 	if done.Committed.Refused != "" {
@@ -271,6 +277,7 @@ type AgentResult struct {
 	Lost      int // of the run, with those of this step
 	Committed Committed
 	Made      string `json:",omitempty"` // with Drafts, for a person
+	Ended     string `json:",omitempty"` // how the agent ended the run without a change
 }
 
 // AgentStep lets an agent work, in a new sandbox if one is lost, and commits
@@ -279,26 +286,31 @@ func AgentStep(ctx workflow.Context, in AgentInput) (AgentResult, error) {
 	var a *Activities
 	short, long := activities(ctx, 15*time.Minute, 15), activities(ctx, 6*time.Hour, 15)
 	step, lost := in.Step, in.Lost
+	ended := ""
 	for ; ; step.Attempt++ {
 		var outcome agentrun.Outcome
 		if err := workflow.ExecuteActivity(long, a.Implement, step).Get(ctx, &outcome); err != nil {
 			return AgentResult{}, err
 		}
 		if outcome.Reason == agentrun.Finished {
+			ended = outcome.Ended
 			break
 		}
 		if lost++; outcome.Reason != agentrun.SandboxLost || lost > maxLost {
-			ended := fmt.Sprintf("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
+			problem := fmt.Sprintf("the agent did not finish (%s): %s", outcome.Reason, outcome.Detail)
 			if in.Drafts { // what it had stored stays, and a person should know where
 				var made string
 				if err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &made); err == nil {
-					ended += ". What it had stored until then stays: " + made
+					problem += ". What it had stored until then stays: " + made
 				}
 			}
-			return AgentResult{}, person("%s", ended)
+			return AgentResult{}, person("%s", problem)
 		}
 	}
-	result := AgentResult{Attempt: step.Attempt, Lost: lost}
+	result := AgentResult{Attempt: step.Attempt, Lost: lost, Ended: ended}
+	if ended != "" {
+		return result, nil
+	}
 	if in.Drafts {
 		err := workflow.ExecuteActivity(short, a.Drafted, step.Run).Get(ctx, &result.Made)
 		return result, err
@@ -415,14 +427,15 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 }
 
 // readable are the inputs that text has words for.
-var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff}
+var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan}
 
-// supportedAgent: the only result that a run can take from an agent is a patch.
+// supportedAgent: a run takes a patch from an agent, and what the agent says
+// about it in a plan.
 func supportedAgent(agent definition.Agent) error {
 	unknown := func(name definition.Artifact) bool { return !slices.Contains(readable, name) }
 	switch {
-	case !slices.Equal(agent.Outputs, []definition.Artifact{definition.Diff}):
-		return fmt.Errorf("the agent %s must have a diff as its only output", agent.Name)
+	case !slices.Equal(slices.Sorted(slices.Values(agent.Outputs)), []definition.Artifact{definition.Diff, definition.Plan}) && !slices.Equal(agent.Outputs, []definition.Artifact{definition.Diff}):
+		return fmt.Errorf("the agent %s must have a diff as its output, and can have a plan next to it", agent.Name)
 	case slices.ContainsFunc(slices.Sorted(maps.Keys(agent.Inputs)), unknown):
 		return fmt.Errorf("the agent %s can only read %v", agent.Name, readable)
 	case agent.Repository != definition.Write: // nothing holds an agent to the tests yet

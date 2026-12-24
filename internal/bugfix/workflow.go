@@ -87,8 +87,11 @@ type Delivery struct {
 // Ending of a run.
 type Ending struct {
 	Run    uuid.UUID
-	Status string // succeeded, or failed for a person
+	Status string // succeeded, failed for a person, or stopped with With
 	Reason string // or what a planner has made
+	// With is how the agent ended the run without a change, as in
+	// agentrun.Outcome.Ended. Empty for every other end. The plan has the rest.
+	With string `json:",omitempty"`
 }
 
 // activities are tried this often, 15 times in about 20 minutes. Then a person
@@ -108,15 +111,18 @@ func activities(ctx workflow.Context, limit time.Duration, attempts int32) workf
 // it: new ones use Pipeline. Do not change it, or their histories, such as those
 // in testdata, no longer replay.
 func BugFix(ctx workflow.Context, run uuid.UUID) error {
-	return end(ctx, run, "", flow(ctx, run))
+	return end(ctx, Ending{Run: run}, flow(ctx, run))
 }
 
-// end ends the run. made is what it says about its success, and err is why a
-// person has to take over, or nil.
-func end(ctx workflow.Context, run uuid.UUID, made string, err error) error {
-	ending := Ending{Run: run, Status: "succeeded", Reason: made}
+// end ends the run. ending has what is known about it without a problem, and err
+// is why a person has to take over, or nil.
+func end(ctx workflow.Context, ending Ending, err error) error {
+	ending.Status = "succeeded"
+	if ending.With != "" {
+		ending.Status = "stopped"
+	}
 	if err != nil {
-		ending.Status, ending.Reason = "failed", reason(err)
+		ending = Ending{Run: ending.Run, Status: "failed", Reason: reason(err)}
 	}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 5 * time.Minute,

@@ -102,6 +102,12 @@ func TestFlow(t *testing.T) {
 	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing_tests", "A script or a recording did a part of this work"} {
 		assert.Contains(t, text, part)
 	}
+	// The agent has left a plan next to its change, and tada keeps no secret of it.
+	var assumptions, plans string
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT (SELECT coalesce(string_agg(p.text, '; ' ORDER BY p.text), '') FROM plan_assumptions p JOIN steps s ON s.id = p.step_id WHERE s.run_id = $1),
+		(SELECT coalesce(string_agg(a.type, ' ' ORDER BY a.type), '') FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1 AND a.type IN ('diff', 'plan'))`, id).Scan(&assumptions, &plans))
+	assert.Equal(t, "postgres://tada:[secret removed]@db:5432/tada is the database.; The last page may be shorter than the others.", assumptions)
+	assert.Equal(t, "diff plan", plans)
 	var tree string
 	require.NoError(t, conn.QueryRow(t.Context(), "SELECT staging_tree FROM runs WHERE id = $1", id).Scan(&tree))
 	text, err = tada("approve", id, tree)

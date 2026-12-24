@@ -501,6 +501,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		}
 		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		var keep func(context.Context, []byte) (string, error)
+		var plan *agentrun.Plan
 		outputTool := ""
 		if settings.Pipeline == backlog.Rework {
 			outputTool = stepTools[0]
@@ -509,6 +510,10 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		} else if in.Plan.Typed {
 			keep = func(ctx context.Context, patch []byte) (string, error) {
 				return a.keepDiff(ctx, in, step, run.StagingName, patch)
+			}
+			// The workflow BugFix, which names no agent, only knows a change.
+			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
+				plan = a.planOf(in, step)
 			}
 		}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
@@ -520,7 +525,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",
-			Context: instructions, Task: text, Tools: tools, Keep: keep, OutputTool: outputTool,
+			Context: instructions, Task: text, Tools: tools, Keep: keep, Plan: plan, OutputTool: outputTool,
 			MaxSteps: limits.calls, MaxTime: limits.time, MaxQuiet: limits.quiet, Until: run.Deadline.Time,
 		})
 		outcome.Detail = shorten(outcome.Detail, 1500)
@@ -830,7 +835,13 @@ func (a *Activities) words(ctx context.Context, run uuid.UUID, agent string) (ex
 // credentials, and no work item that waits for it.
 func (a *Activities) End(ctx context.Context, e Ending) error {
 	activity.RecordHeartbeat(ctx)
-	paused, err := runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(modelgateway.Redact(e.Reason, nil), 2000))
+	var paused string
+	var err error
+	if e.With == "" {
+		paused, err = runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(modelgateway.Redact(e.Reason, nil), 2000))
+	} else {
+		paused, err = a.endWith(ctx, e)
+	}
 	if err != nil {
 		return err
 	}

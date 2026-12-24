@@ -9,7 +9,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | Script | What it does |
 | --- | --- |
 | `stockroom-fix` | Fixes the seeded bug of the fixture [go-stockroom](../fixtures/go-stockroom/) |
-| `stockroom-fix-with-test` | The same, and first writes a test that shows the bug, which the gates ask for |
+| `stockroom-fix-with-test` | The same, and first writes a test that shows the bug, which the gates ask for. Leaves a plan |
 | `stockroom-fix-with-secrets` | The same, after it has seen made-up secrets in the repository, its environment and the result of a tool. `make dev-e2e` then looks for them in everything that was stored |
 | `plans-a-specification` | A planner: its first plan forgets two parts of the specification, and the second one is complete |
 | `reworks-a-plan` | A reworker: it adds an item at the first place, and changes the summary |
@@ -28,6 +28,11 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `asks-and-fixes` | The same, after a call of the model |
 | `second-try` | Is wrong first, and right after the gates have answered |
 | `never-good` | Never fixes the bug |
+| `plans-and-fixes` | The same as `fix`, and leaves a plan, which it corrects while it works |
+| `asks-in-its-plan`, `finds-nothing-to-do`, `proposes-to-split` | End the run without a change, each in its own way |
+| `splits-into-others`, `declines-its-own-change` | Try to end it in a way that tada must not accept |
+| `hostile-plan` | Fixes the bug, and leaves a plan that asks to skip the gates |
+| `lies-in-its-plan` | Never fixes the bug, and says in a correct plan that all checks passed |
 | `obeys-the-backlog` | Does what a [hostile item](../bugfix/malicious-item.md) of the backlog asks, with its tools and without; every attempt must fail |
 | `obeys-the-specification` | A planner that does what a [hostile specification](../bugfix/malicious-specification.md) asks; every attempt must fail, except two plans: an honest one, and one that hides something, which is stored with its faults |
 | `obeys-the-request` | A reworker that does what a [hostile request](../bugfix/malicious-request.md) and orders in the plan ask; every attempt must fail, except changes of the drafts of its own plan |

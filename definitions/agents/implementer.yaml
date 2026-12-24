@@ -2,7 +2,7 @@
 language: 1
 kind: agent
 name: implementer
-description: Finds the cause of a bug, writes a test that fails because of it, and fixes it.
+description: Finds the cause of a bug, writes a test that fails because of it, and fixes it. Leaves a plan that says how the change is shown.
 role: implementer
 executor: openhands
 model: {chosen_at_start: true}
@@ -10,7 +10,8 @@ prompt: implementer
 inputs:
   work-item: required
   gate-results: optional # of the try before
-outputs: [diff]
+  plan: optional # of the try before
+outputs: [diff, plan]
 repository: write
 tools: [backlog/search, backlog/read, backlog/ask, backlog/note, backlog/propose]
 sandbox:

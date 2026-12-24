@@ -6,7 +6,7 @@ SELECT EXISTS (SELECT FROM steps WHERE id = $1 AND status = 'running');
 INSERT INTO agent_runs (step_id, executor) VALUES ($1, $2) ON CONFLICT (step_id) DO NOTHING;
 
 -- name: GetAgentRun :one
-SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail,
+SELECT a.executor, a.position, a.sandbox_created_at, a.progress_at, a.interrupt_requested_at, a.reason, a.detail, a.ended_with,
        s.run_id, s.status AS step_status, p.object_key AS patch_key
 FROM agent_runs a
 JOIN steps s ON s.id = a.step_id
@@ -33,7 +33,7 @@ INSERT INTO agent_events (step_id, number, type, occurred_at, data) VALUES ($1, 
 SELECT reason FROM agent_runs WHERE step_id = $1 FOR UPDATE;
 
 -- name: EndAgentRun :exec
-UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, output_tool = $6, ended_at = now()
+UPDATE agent_runs SET reason = $2, detail = $3, patch_artifact_id = $4, output_file = $5, output_tool = $6, ended_with = $7, ended_at = now()
 WHERE step_id = $1 AND reason IS NULL;
 
 -- name: EndStep :exec

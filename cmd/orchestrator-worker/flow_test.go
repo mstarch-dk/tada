@@ -35,6 +35,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -51,6 +52,7 @@ import (
 	"tada/internal/bugfix"
 	"tada/internal/definition"
 	"tada/internal/dockerproxy"
+	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/modelgateway"
@@ -469,9 +471,10 @@ func TestStart(t *testing.T) {
 		WHERE s.run_id = $1 AND e.number = 1`, run).Scan(&task))
 	assert.Contains(t, task, issue+" hidden\n</work-item-")
 	assert.NotContains(t, task, "Changed later")
+	assert.NotContains(t, task, "left out]", "the transcript has the whole task")
 	assert.Len(t, w.own(t, run), 1)
 	assert.Equal(t, []string{
-		"implement 1 reads gate-results of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted",
+		"implement 1 reads gate-results of nothing", "implement 1 reads plan of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted", "implement 1 writes plan untrusted",
 		"gates 1 reads diff of implement 1", "gates 1 writes gate-results untrusted",
 	}, w.handed(t, run))
 	// The budget of the agent, and the one of the pipeline.
@@ -487,7 +490,7 @@ func (w *world) handed(t *testing.T, run uuid.UUID) (lines []string) {
 			FROM step_inputs i LEFT JOIN artifacts a ON a.id = i.artifact_id LEFT JOIN steps m ON m.id = a.step_id
 		UNION ALL
 			SELECT step_id, 2, type, format('writes %s %s', type, CASE WHEN untrusted THEN 'untrusted' ELSE 'trusted' END)
-			FROM artifacts WHERE type IN ('diff', 'gate-results')
+			FROM artifacts WHERE type IN ('diff', 'gate-results', 'plan')
 		) x ON x.step_id = s.id WHERE s.run_id = $1 ORDER BY s.started_at, s.id, x.part, x.type COLLATE "C"`, run)
 	require.NoError(t, err)
 	for rows.Next() {
@@ -596,7 +599,7 @@ func TestOtherPipeline(t *testing.T) {
 		"polish 1 succeeded", "commit 2 succeeded", "late 1 succeeded", "deliver 1 succeeded",
 	}, names(state))
 	assert.Equal(t, []string{
-		"write 1 reads gate-results of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted",
+		"write 1 reads gate-results of nothing", "write 1 reads plan of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted", "write 1 writes plan untrusted",
 		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
 		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
 		"late 1 reads diff of polish 1", "late 1 writes gate-results untrusted",
@@ -697,7 +700,7 @@ func TestFeedback(t *testing.T) {
 		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed",
 		"implement 2 succeeded", "commit 2 succeeded", "gates 2 succeeded", "deliver 1 succeeded",
 	}, names(second))
-	assert.Equal(t, []string{"implement 2 reads gate-results of gates 1", "implement 2 reads work-item of nothing", "implement 2 writes diff untrusted"},
+	assert.Equal(t, []string{"implement 2 reads gate-results of gates 1", "implement 2 reads plan of implement 1", "implement 2 reads work-item of nothing", "implement 2 writes diff untrusted", "implement 2 writes plan untrusted"},
 		slices.DeleteFunc(w.handed(t, again), func(line string) bool { return !strings.HasPrefix(line, "implement 2") }))
 	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM agent_events e JOIN steps s ON s.id = e.step_id
 		WHERE s.run_id = $1 AND s.name = 'implement' AND s.attempt = 2 AND e.number = 1 AND e.data->>'text' LIKE '%the last page is still missing (step %'`, again))
@@ -735,6 +738,21 @@ func TestGates(t *testing.T) {
 		AND m.definitions @> '[{"kind": "pipeline", "name": "bugfix"}, {"kind": "agent", "name": "implementer"},
 			{"kind": "prompt", "name": "implementer"}, {"kind": "gate", "name": "tests"}, {"kind": "gate", "name": "secrets"}]'
 		AND NOT jsonb_path_exists(m.definitions, '$[*].version')`, first))
+	// A plan that nobody can use, or that lies, takes no gate away.
+	gates := func(run uuid.UUID, attempt int) string {
+		return w.text(t, `SELECT string_agg(g.gate || ' ' || g.outcome, ', ' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id
+			WHERE s.run_id = $1 AND s.name = 'gates' AND s.attempt = $2`, run, attempt)
+	}
+	w.reset(t)
+	hostile := w.start(t, "hostile-plan", issue)
+	w.delivered(t, hostile)
+	assert.Equal(t, gates(first, 1), gates(hostile, 1))
+	assert.Contains(t, w.text(t, "SELECT v.problem FROM plan_versions v JOIN steps s ON s.id = v.step_id WHERE s.run_id = $1 ORDER BY v.number DESC LIMIT 1", hostile), "only tada writes the field problem")
+	w.reset(t)
+	never, lies := w.start(t, "never-good", issue), w.start(t, "lies-in-its-plan", issue)
+	assert.Equal(t, []string{"failed", "failed"}, []string{w.end(t, never).Status, w.end(t, lies).Status})
+	assert.Equal(t, gates(never, 1), gates(lies, 1))
+	assert.Contains(t, gates(lies, 1), "failed")
 	w.reset(t)
 	second := w.delivered(t, w.start(t, "second-try", issue))
 	assert.Equal(t, []string{
@@ -754,6 +772,75 @@ func TestGates(t *testing.T) {
 	assert.Equal(t, 0, w.count(t, `SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id
 		WHERE s.run_id = $1 AND position('`+canary+`' in g::text) > 0`, run))
 	assert.GreaterOrEqual(t, w.count(t, "SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.gate = 'secrets' AND g.outcome <> 'passed'", run), 1)
+}
+
+// TestPlan: tada keeps each version of a plan that it sees, with the time, and
+// each assumption with the version that had it first. The plan is there before the
+// step ends.
+func TestPlan(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick")
+	run := w.start(t, "plans-and-fixes", issue)
+	w.delivered(t, run)
+	step := uuid.MustParse(w.text(t, "SELECT id::text FROM steps WHERE run_id = $1 AND name = 'implement'", run))
+	q := db.New(w.pool)
+	versions, err := q.ListPlanVersions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
+	require.NoError(t, err)
+	require.Len(t, versions, 2)
+	assert.True(t, versions[0].SeenAt.Time.Before(versions[1].SeenAt.Time))
+	assumptions, err := q.ListPlanAssumptions(t.Context(), pgtype.UUID{Bytes: step, Valid: true})
+	require.NoError(t, err)
+	require.Len(t, assumptions, 2)
+	assert.Equal(t, []any{"The last page may be shorter.", int32(1), int32(2), versions[0].SeenAt.Time}, []any{assumptions[0].Text, assumptions[0].FirstVersion, assumptions[0].LastVersion, assumptions[0].SeenAt.Time})
+	assert.Equal(t, []any{"A size of zero does not happen.", int32(2), versions[1].SeenAt.Time}, []any{assumptions[1].Text, assumptions[1].FirstVersion, assumptions[1].SeenAt.Time})
+	assert.Equal(t, 2, w.count(t, "SELECT count(*) FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.id = $1 AND a.type IN ('diff', 'plan') AND a.created_at <= s.ended_at", step))
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM artifacts WHERE step_id = $1 AND type = 'plan' AND schema_version = 2", step))
+	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM runs WHERE id = $1 AND end_kind IS NOT NULL", run))
+	w.onlyReferences(t, run, "A size of zero does not happen", "Count rounds up")
+}
+
+// TestEnds: an agent ends its run with a question, a proposal to split the item or
+// nothing to do, and the item goes where ADR-0039 says. Nothing is committed.
+func TestEnds(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t, "TEST_GATES=quick", w.tools(t, w.admin(t)))
+	const stopped, failed = "stopped", "failed"
+	runs := map[string]uuid.UUID{}
+	tests := map[string]struct{ status, with, item, reason string }{
+		"asks-in-its-plan":        {stopped, "question", "needs_info", "How many items does a page have?"},
+		"finds-nothing-to-do":     {stopped, "not_needed", "declined", "the agent found nothing to do: Count rounds up already"},
+		"proposes-to-split":       {stopped, "split", "needs_person", "Counting and showing are two changes."},
+		"splits-into-others":      {failed, "", "needs_person", "no draft that an agent proposed"},
+		"declines-its-own-change": {failed, "", "needs_person", "it has made a change"},
+	}
+	for agent := range tests {
+		runs[agent] = w.start(t, agent, issue)
+	}
+	for agent, want := range tests {
+		run := runs[agent]
+		state := w.end(t, run)
+		assert.Equal(t, []string{want.status, want.item}, []string{state.Status, state.WorkItemState}, "%s: %s", agent, state.EndReason)
+		assert.Contains(t, state.EndReason, want.reason, agent)
+		assert.Equal(t, want.with, w.text(t, "SELECT coalesce(end_kind, '') FROM runs WHERE id = $1", run), agent)
+		assert.Equal(t, 1, len(state.Steps)-1, "%s: only the baseline and the agent: %v", agent, names(state))
+		assert.Empty(t, w.own(t, run), agent)
+		assert.Empty(t, state.StagingCommit, agent)
+	}
+	of := func(agent, query string) string { return w.text(t, query, runs[agent]) }
+	assert.Equal(t, "How many items does a page have?\n\nWhat depends on it: The number of pages depends on it.\n\nPossible answers:\n- Ten\n- As many as fit",
+		of("asks-in-its-plan", "SELECT q.text FROM item_questions q JOIN runs r ON r.work_item_id = q.item_id JOIN actors a ON a.id = q.asked_by WHERE r.id = $1 AND a.run_id = r.id"))
+	assert.Contains(t, of("finds-nothing-to-do", "SELECT w.decline_reason FROM work_items w JOIN runs r ON r.work_item_id = w.id WHERE r.id = $1"), "Count rounds up already")
+	drafts := strings.Split(of("proposes-to-split", "SELECT string_agg(d.number, ' ') FROM work_items d JOIN item_relations l ON l.item_id = d.id JOIN runs r ON r.work_item_id = l.other_id WHERE r.id = $1 AND l.kind = 'discovered_from' AND d.state = 'draft'"), " ")
+	require.Len(t, drafts, 2)
+	for _, number := range drafts {
+		assert.Contains(t, w.get(t, runs["proposes-to-split"]).EndReason, number)
+	}
+	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM events WHERE run_id = $1 AND type = 'run.stopped' AND data->>'end_kind' = 'question'", runs["asks-in-its-plan"]))
+	// The change of an agent that says that there is none is kept for a person.
+	assert.Contains(t, w.get(t, runs["declines-its-own-change"]).EndReason, "orchestrator-worker patch")
+	w.onlyReferences(t, runs["asks-in-its-plan"], "How many items does a page have")
 }
 
 // slow starts a run and waits until its agent works.

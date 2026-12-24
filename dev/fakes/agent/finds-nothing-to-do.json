@@ -1,0 +1,3 @@
+[
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"nothing_to_do\",\n \"summary\": \"It works already.\",\n \"reason\": \"Count rounds up already, and its tests pass.\"\n}\nEND"}
+]

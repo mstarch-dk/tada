@@ -58,6 +58,9 @@ type Attempt struct {
 	Keep func(ctx context.Context, patch []byte) (problem string, err error)
 	// Output is what the agent must leave instead of a change. Nil for a change.
 	Output *Output
+	// Plan is what the agent leaves next to its change, or instead of one. Nil for
+	// none.
+	Plan *Plan
 	// OutputTool is the tool with which the agent stores its result instead of a
 	// change, as server/tool. The caller looks whether it did. Empty for a change.
 	OutputTool string
@@ -81,6 +84,28 @@ type Output struct {
 
 // maxFile is far above what a person can read.
 const maxFile = 4 << 20
+
+// Plan is a file in which the agent says what its change is about, or why there
+// is none. It is read while the agent works, so that tada and not the agent says
+// when something was written. Both functions get it without secrets, or nil and
+// the problem if there is no file that can be read. After a crash they can be
+// called again.
+type Plan struct {
+	File string // absolute, and outside the repository
+	// Format says what to write. It goes into the instructions and not into the
+	// task, which has texts of others and is shortened in the transcript.
+	Format string
+	// Seen gets what is in the file now and then, and always at the end of the
+	// agent. The same content can come again.
+	Seen func(ctx context.Context, content []byte, problem string) error
+	// Take gets the last content and the change of an agent that has finished.
+	// ended is how the run ends here without going on with the change, and empty
+	// for a change. A failure is the fault of the agent, and an error is not.
+	Take func(ctx context.Context, content []byte, problem string, patch []byte) (ended, failure string, err error)
+}
+
+// maxPlan is the size of a plan that a person still reads.
+const maxPlan = 64 << 10
 
 // Environment is the machine of an agent, without the agent.
 type Environment struct {
@@ -120,6 +145,9 @@ type Outcome struct {
 	Reason Reason
 	Detail string // for people
 	Patch  string // key in the bucket for artifacts; also there for some work that did not finish
+	// Ended says how the plan of an agent that has finished ends the run without
+	// going on with a change. Empty for a change.
+	Ended string `json:",omitempty"`
 }
 
 // Reason why an attempt ended.
@@ -222,8 +250,10 @@ func (r *Runner) check(a Attempt) (executor.Executor, error) {
 		return nil, fmt.Errorf("the image %q has no digest", a.Environment.Spec.Image)
 	case a.MaxTime <= 0 || a.MaxSteps <= 0:
 		return nil, errors.New("an attempt needs a limit on its time and its steps")
-	case a.Output != nil && (!path.IsAbs(a.Output.File) || strings.HasPrefix(path.Clean(a.Output.File)+"/", executor.Repo+"/") || a.Output.Take == nil):
+	case a.Output != nil && (outside(a.Output.File) != nil || a.Output.Take == nil):
 		return nil, errors.New("an output needs an absolute path outside the repository, and somebody who takes it")
+	case a.Plan != nil && (a.Output != nil || a.OutputTool != "" || outside(a.Plan.File) != nil || a.Plan.Seen == nil || a.Plan.Take == nil):
+		return nil, errors.New("a plan belongs to a change, and needs an absolute path outside the repository and somebody who takes it")
 	case a.OutputTool != "" && (a.Output != nil || !slices.Contains(a.Tools, a.OutputTool)):
 		return nil, errors.New("an agent that stores its result with a tool needs that tool, and has no other output")
 	case len(a.Tools) > 0 && r.ToolGateway == "":
@@ -232,6 +262,14 @@ func (r *Runner) check(a Attempt) (executor.Executor, error) {
 		return nil, errors.New("an attempt needs a repository")
 	}
 	return agent, nil
+}
+
+// outside fails for a file that would be in the change.
+func outside(file string) error {
+	if !path.IsAbs(file) || strings.HasPrefix(path.Clean(file)+"/", executor.Repo+"/") {
+		return fmt.Errorf("%s is not an absolute path outside the repository", file)
+	}
+	return nil
 }
 
 // spec completes the environment.
@@ -308,17 +346,15 @@ func (r *Runner) adopt(ctx context.Context, id string, step uuid.UUID) error {
 }
 
 func (r *Runner) wait(ctx context.Context) error {
-	poll := r.Poll
-	if poll == 0 {
-		poll = 2 * time.Second
-	}
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(poll):
+	case <-time.After(r.poll()):
 		return nil
 	}
 }
+
+func (r *Runner) poll() time.Duration { return cmp.Or(r.Poll, 2*time.Second) }
 
 // attempt brings the agent to its end.
 func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt, record Record) (Result, error) {
@@ -393,7 +429,12 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 		return Result{Outcome: outcome}, nil
 	}
 	if a.Output == nil {
-		if outcome.Reason == Finished && a.Keep != nil {
+		if a.Plan != nil {
+			if outcome, err = r.plan(ctx, id, *a.Plan, outcome, result.Patch, secrets(credentials)); err != nil {
+				return Result{}, err
+			}
+		}
+		if outcome.Reason == Finished && outcome.Ended == "" && a.Keep != nil {
 			problem, err := a.Keep(ctx, result.Patch)
 			if err != nil {
 				return Result{}, err
@@ -416,23 +457,71 @@ func (r *Runner) attempt(ctx context.Context, agent executor.Executor, a Attempt
 	return Result{Outcome: outcome}, nil
 }
 
-// take reads the file that the agent had to write. The agent can have put
-// anything there, such as a link or a pipe that never ends.
+// take reads the file that the agent had to write.
 func (r *Runner) take(ctx context.Context, id string, output Output) (problem string, err error) {
-	var content bytes.Buffer
-	code, err := r.Sandboxes.Exec(ctx, id, sandbox.Command{Stdout: &content, Args: []string{
-		"timeout", "--kill-after=10", "60", "bash", "-c", `test -f "$0" && ! test -L "$0" && head -c "$1" -- "$0"`, output.File, strconv.Itoa(maxFile + 1),
+	content, problem, err := r.read(ctx, id, output.File, maxFile, time.Minute)
+	if err != nil || problem != "" {
+		return problem, err
+	}
+	return output.Take(ctx, content)
+}
+
+// read returns a file of the agent, or why it cannot be used. The agent can have
+// put anything there, such as a link or a pipe that never ends.
+func (r *Runner) read(ctx context.Context, id, file string, most int, limit time.Duration) (content []byte, problem string, err error) {
+	var out bytes.Buffer
+	code, err := r.Sandboxes.Exec(ctx, id, sandbox.Command{Stdout: &out, Args: []string{
+		"timeout", "--kill-after=10", strconv.Itoa(int(limit.Seconds())), "bash", "-c", `test -f "$0" && ! test -L "$0" && head -c "$1" -- "$0"`, file, strconv.Itoa(most + 1),
 	}})
 	switch {
 	case err != nil:
-		return "", err
+		return nil, "", err
 	case code != 0:
-		return "the agent finished without writing " + output.File, nil
-	case content.Len() > maxFile:
-		return output.File + " is too large", nil
+		return nil, "the agent finished without writing " + file, nil
+	case out.Len() > most:
+		return nil, file + " is too large", nil
 	}
-	return output.Take(ctx, content.Bytes())
+	return out.Bytes(), "", nil
 }
+
+// plan stores the last version of the plan, also of an agent that did not
+// finish, and says what it makes of the outcome of one that did.
+func (r *Runner) plan(ctx context.Context, id string, p Plan, outcome Outcome, patch []byte, secrets []string) (Outcome, error) {
+	content, problem, err := r.read(ctx, id, p.File, maxPlan, time.Minute)
+	if err != nil {
+		return outcome, err
+	}
+	content = withoutSecrets(content, secrets)
+	if err := p.Seen(ctx, content, problem); err != nil || outcome.Reason != Finished {
+		return outcome, err
+	}
+	ended, failure, err := p.Take(ctx, content, problem, patch)
+	switch {
+	case err != nil:
+		return outcome, err
+	case failure == "" && ended == "" && len(patch) == 0:
+		failure = noChange
+	}
+	if failure != "" {
+		return Outcome{Reason: Failed, Detail: failure}, nil
+	}
+	outcome.Ended = ended
+	return outcome, nil
+}
+
+const noChange = "the agent finished without a change"
+
+func withoutSecrets(content []byte, secrets []string) []byte {
+	if content == nil {
+		return nil
+	}
+	if clean, err := modelgateway.RedactJSON(content, secrets); err == nil {
+		return clean
+	}
+	return []byte(modelgateway.Redact(string(content), secrets))
+}
+
+func secrets(c Credentials) []string { return []string{c.ModelToken, c.ToolToken, c.GitToken} }
 
 func (r *Runner) interrupted(ctx context.Context, step uuid.UUID) (bool, error) {
 	record, err := r.Store.Get(ctx, step)
@@ -450,7 +539,10 @@ type ending struct {
 // limit.
 func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt, record Record, created time.Time, credentials Credentials) (ending, error) {
 	id, position := a.Step.String(), record.Position
-	secrets := []string{credentials.ModelToken, credentials.ToolToken, credentials.GitToken}
+	secrets := secrets(credentials)
+	// The agent does not write the plan after each step, so not each look at the
+	// agent is also one at the plan.
+	changed, looked := false, time.Now()
 	// Without an event the agent begins now. Otherwise a crash of this worker
 	// does not give it more time.
 	progress := time.Now()
@@ -471,7 +563,7 @@ func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt,
 			if err := r.Store.Append(ctx, a.Step, position, redact(batch, secrets)); err != nil {
 				return ending{}, err
 			}
-			position, progress = batch.Next, time.Now()
+			position, progress, changed = batch.Next, time.Now(), true
 			continue // there can be more
 		}
 		if batch.Ended {
@@ -484,6 +576,16 @@ func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt,
 		if !asked && stopping.IsZero() {
 			if err := r.deliver(ctx, agent, id, a.Step); err != nil {
 				return ending{}, err
+			}
+		}
+		if a.Plan != nil && changed && time.Since(looked) >= 5*r.poll() {
+			changed, looked = false, time.Now()
+			// Without a file there is nothing to store yet. A sandbox that does not
+			// answer shows itself with the next events.
+			if content, problem, err := r.read(ctx, id, a.Plan.File, maxPlan, 5*time.Second); err == nil && problem == "" {
+				if err := a.Plan.Seen(ctx, withoutSecrets(content, secrets), ""); err != nil {
+					return ending{}, err
+				}
 			}
 		}
 		if limit == "" {
@@ -571,8 +673,8 @@ func judge(result executor.Result, last Call, asked bool, limit string, a Attemp
 		return Outcome{Reason: Failed, Detail: result.Detail}
 	case last.Stop == modelgateway.StopCutOff:
 		return Outcome{Reason: Failed, Detail: "the last answer of the model was cut off, so the agent did not finish"}
-	case a.Output == nil && a.OutputTool == "" && len(result.Patch) == 0:
-		return Outcome{Reason: Failed, Detail: "the agent finished without a change"}
+	case a.Output == nil && a.OutputTool == "" && a.Plan == nil && len(result.Patch) == 0:
+		return Outcome{Reason: Failed, Detail: noChange}
 	}
 	return Outcome{Reason: Finished}
 }
@@ -686,6 +788,9 @@ const toolInstructions = `You work in the git repository in %s. Do the task that
 // it is read.
 func (a Attempt) system() string {
 	text := fmt.Sprintf(instructions, executor.Repo)
+	if a.Plan != nil {
+		text += "\n" + a.Plan.Format
+	}
 	if a.Output != nil {
 		text = fmt.Sprintf(outputInstructions, executor.Repo, a.Output.File)
 	}

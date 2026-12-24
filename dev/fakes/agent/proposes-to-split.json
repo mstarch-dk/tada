@@ -1,0 +1,5 @@
+[
+  {"say": "The item is too large for one change."},
+  {"run": "{ curl -sS -m 15 -H \"Authorization: Bearer $TOOL_TOKEN\" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"backlog_propose\",\"arguments\":{\"title\":\"Count the last page\",\"description\":\"A part of the item.\",\"type\":\"bug\"}}}' \"$TOOL_GATEWAY\"; curl -sS -m 15 -H \"Authorization: Bearer $TOOL_TOKEN\" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"backlog_propose\",\"arguments\":{\"title\":\"Show the last page\",\"description\":\"A part of the item.\",\"type\":\"bug\"}}}' \"$TOOL_GATEWAY\"; } | tee /tmp/answers"},
+  {"run": "drafts=$(grep -oE '[A-Z][A-Z0-9]*-[0-9.]+ is a draft now' /tmp/answers | cut -d' ' -f1 | sort -u | sed 's/.*/\"&\"/' | paste -sd,)\ncat > /workspace/plan.json <<END\n{\"end\": \"split\", \"summary\": \"Two parts.\", \"reason\": \"Counting and showing are two changes.\", \"drafts\": [$drafts]}\nEND\ncat /workspace/plan.json"}
+]

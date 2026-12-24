@@ -1,0 +1,11 @@
+[
+  {"say": "I write my plan."},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"Count rounds up.\",\n \"types\": [\n  \"bug_fix\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"not_shown\": \"I have not written the test yet.\"\n  }\n ],\n \"assumptions\": [\n  \"The last page may be shorter.\"\n ],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"},
+  {"run": "sleep 13"},
+  {"run": "cat >> internal/page/page_test.go <<'END'\n\nfunc TestLastPageMayBeShorter(t *testing.T) {\n\tif got := Count(5, 2); got != 3 {\n\t\tt.Errorf(\"Count(5, 2) = %d, want 3\", got)\n\t}\n}\nEND"},
+  {"run": "! go test ./internal/page"},
+  {"run": "sed -i 's|return total / size|return (total + size - 1) / size|' internal/page/page.go"},
+  {"run": "go test ./... && git diff"},
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"Count rounds up.\",\n \"types\": [\n  \"bug_fix\",\n  \"test_addition\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"tests\": [\n    {\n     \"file\": \"internal/page/page_test.go\",\n     \"name\": \"TestLastPageMayBeShorter\"\n    }\n   ]\n  }\n ],\n \"assumptions\": [\n  \"The last page may be shorter.\",\n  \"A size of zero does not happen.\"\n ],\n \"changed_tests\": [],\n \"not_done\": [\n  \"A size of zero.\"\n ]\n}\nEND"},
+  {"say": "The last page is in the report now."}
+]

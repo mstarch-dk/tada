@@ -338,11 +338,30 @@ func Finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status, reas
 // FinishAs is Finish for a run with an end that is no failure. The status is
 // succeeded or stopped. An empty end is Finish.
 func FinishAs(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status string, end End, reason string) (paused string, err error) {
+	return finish(ctx, pool, run, status, end, func(*db.Queries) (string, error) { return reason, nil })
+}
+
+// FinishWith is FinishAs for a run that its agent ends without a change. settle
+// changes the work item and returns the reason. It is not called if the run has
+// ended before. The run counts as stopped.
+func FinishWith(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, end End, settle func(q *db.Queries) (reason string, err error)) (paused string, err error) {
+	return finish(ctx, pool, run, "stopped", end, settle)
+}
+
+func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status string, end End, settle func(q *db.Queries) (reason string, err error)) (paused string, err error) {
 	if end != "" && status != "succeeded" && status != "stopped" {
 		return "", fmt.Errorf("a run with the end %q cannot be %q", end, status)
 	}
 	by := By{Service: "orchestrator-worker"}
 	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
+		reason := ""
+		if active, err := q.IsRunActive(ctx, pgUUID(run)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		} else if active {
+			if reason, err = settle(q); err != nil {
+				return err
+			}
+		}
 		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: status, EndReason: pgtype.Text{String: reason, Valid: reason != ""}, EndKind: pgtype.Text{String: string(end), Valid: end != ""}})
 		if err != nil {
 			return err
@@ -353,28 +372,36 @@ func FinishAs(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status str
 		if count == 0 { // it has ended before, perhaps because somebody stopped it
 			return nil
 		}
-		if err := write(ctx, q, "run."+status, by, pgtype.UUID{}, pgUUID(run), map[string]string{"reason": cut(reason, 1000)}); err != nil {
+		if err := write(ctx, q, "run."+status, by, pgtype.UUID{}, pgUUID(run), about(reason, end)); err != nil {
 			return err
 		}
-		about, err := q.GetRunCost(ctx, pgUUID(run))
+		cost, err := q.GetRunCost(ctx, pgUUID(run))
 		if err != nil {
 			return err
 		}
-		problem, err := unusual(ctx, q, c, run, about, reason)
+		problem, err := unusual(ctx, q, c, run, cost, reason)
 		if err != nil || problem == "" {
 			return err
 		}
-		changed, err := q.PauseRepository(ctx, db.PauseRepositoryParams{ID: about.RepositoryID, Reason: problem})
+		changed, err := q.PauseRepository(ctx, db.PauseRepositoryParams{ID: cost.RepositoryID, Reason: problem})
 		if err != nil || changed == 0 {
 			return err
 		}
-		paused = about.StagingName + ": " + problem
-		return write(ctx, q, "repository.paused", by, about.RepositoryID, pgUUID(run), map[string]string{"reason": problem})
+		paused = cost.StagingName + ": " + problem
+		return write(ctx, q, "repository.paused", by, cost.RepositoryID, pgUUID(run), map[string]string{"reason": problem})
 	})
 	if err != nil {
 		return "", err
 	}
 	return paused, nil
+}
+
+func about(reason string, end End) map[string]string {
+	data := map[string]string{"reason": cut(reason, 1000)}
+	if end != "" {
+		data["end_kind"] = string(end)
+	}
+	return data
 }
 
 // unusual says why the repository of a run that has just ended needs a look.

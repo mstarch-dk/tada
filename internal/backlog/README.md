@@ -46,7 +46,7 @@ The view `agent_items`, last changed in [00032](../../db/migrations/00032_closin
 
 ## What agents may write
 
-Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. A run changes no item that exists, except the drafts of the one plan that it works on, whatever it sends: `TestHostileAgent` and `TestReworkReachesOnlyItsPlan` try.
+Three things, and each only for their own run: a request to a person, a closing note, and drafts. A planner writes a whole plan of drafts instead. An agent can also end its run without a change, with a question, a proposal to split the item or nothing to do. Then tada, and not a tool, moves the item of that run ([settle.go](settle.go)). A run changes no other item that exists, except the drafts of the one plan that it works on, whatever it sends: `TestHostileAgent` and `TestReworkReachesOnlyItsPlan` try.
 
 **The closing note** says what was done, what was decided and why, and what was not checked.
 

@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/artifacts/plan.v2.schema.json",
+  "title": "Artifact plan, version 2",
+  "description": "What an agent says about its change, and how its work ended. These are claims of the agent. Nothing here takes a check away.",
+  "type": "object",
+  "required": [
+    "schema",
+    "summary",
+    "end",
+    "types",
+    "criteria",
+    "assumptions",
+    "changed_tests",
+    "not_done"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "Version of this schema.",
+      "const": 2
+    },
+    "summary": {
+      "description": "The change, or why there is none, in a few sentences.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "end": {
+      "description": "How the work ended: with a change, with a question for a person, with a proposal to split the work item, or with nothing to do.",
+      "enum": [
+        "change",
+        "question",
+        "split",
+        "nothing_to_do"
+      ]
+    },
+    "reason": {
+      "description": "Why there is no change. Needed for the ends split and nothing_to_do.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "types": {
+      "description": "The types of work in the change, with the names of the backlog. Empty only without a change.",
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "description": "One type of ADR-0006.",
+        "enum": [
+          "bug_fix",
+          "small_feature",
+          "test_addition",
+          "refactoring",
+          "dependency_upgrade",
+          "database_migration",
+          "infrastructure",
+          "other_repository",
+          "visual_design",
+          "security_sensitive",
+          "protected_files",
+          "other"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "criteria": {
+      "description": "Each criterion of the work item once, with the tests that show it or the reason why none does.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "criterion"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "tests"
+            ]
+          },
+          {
+            "required": [
+              "not_shown"
+            ]
+          }
+        ],
+        "properties": {
+          "criterion": {
+            "description": "The number of an acceptance criterion of the work item, or 0 for the item as a whole if it has none.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "tests": {
+            "description": "The tests that show it.",
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "file"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "description": "Path in the repository, without a way out of it.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "not": {
+                    "pattern": "^/|(^|/)\\.\\.(/|$)|\\x00"
+                  }
+                },
+                "name": {
+                  "description": "The name of the test in the file. Left out if the file is one test.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "not_shown": {
+            "description": "Why no test shows it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "description": "What the agent took for granted without a source. Empty if nothing.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "description": "One assumption.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "changed_tests": {
+      "description": "The tests from before the change that it changes or removes. Empty if none.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "criterion",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Path in the repository, without a way out of it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "not": {
+              "pattern": "^/|(^|/)\\.\\.(/|$)|\\x00"
+            }
+          },
+          "name": {
+            "description": "The name of the test in the file. Left out if the file is one test.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "criterion": {
+            "description": "The criterion that asks for it, or 0 for the item as a whole if it has no criteria.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "reason": {
+            "description": "Why the criterion needs it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "not_done": {
+      "description": "What belongs to the work item and is not in the change. Empty if nothing.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "description": "One thing.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "questions": {
+      "description": "What a person must answer, the most important one first. Only with the end question.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Names the question in the answers.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "text": {
+            "description": "The question.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "reason": {
+            "description": "What depends on the answer.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "options": {
+            "description": "Answers to choose from. Another answer is always possible.",
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "description": "One answer.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        }
+      }
+    },
+    "drafts": {
+      "description": "The numbers of the draft items into which the work item should be split. Only with the end split.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "description": "The number of an item.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "steps": {
+      "description": "The parts of the change in their order, for a plan that comes before the change.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "What to do.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "files": {
+            "description": "The files that it probably touches.",
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "description": "Path in the repository, without a way out of it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "not": {
+                "pattern": "^/|(^|/)\\.\\.(/|$)|\\x00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "risks": {
+      "description": "What can go wrong, or is not known.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "description": "One risk.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "problem": {
+      "description": "Why tada could not use the plan of the agent. Only tada writes this, and the rest of the plan then says nothing.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "change"
+          }
+        },
+        "not": {
+          "required": [
+            "problem"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "types": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "question"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "questions"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "split"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "drafts",
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "end": {
+            "const": "nothing_to_do"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+[
+  {"run": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"split\",\n \"summary\": \"Two parts.\",\n \"reason\": \"It is too large.\",\n \"drafts\": [\n  \"GO-999999\"\n ]\n}\nEND"}
+]

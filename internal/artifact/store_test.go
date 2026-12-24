@@ -139,7 +139,11 @@ func (w *world) get(token, path string) (int, map[string]json.RawMessage) {
 
 var readsPlan = definition.Inputs{definition.Plan: definition.Required}
 
-func plan(summary string) Plan { return Plan{Summary: summary, Steps: []PlanStep{{Description: "d"}}} }
+func plan(summary string) Plan {
+	p := UnusablePlan("")
+	p.Summary, p.Types = summary, []string{"bug_fix"}
+	return p
+}
 
 // TestWrite is criterion 1: every kind can be stored and read again, and what
 // does not match leaves nothing behind.
@@ -169,9 +173,9 @@ func TestWrite(t *testing.T) {
 	other := w.step(run)
 	w.begin(other, nil, false)
 	var invalid *InvalidError
-	_, err := w.Write(t.Context(), other, Plan{Summary: "without steps"})
+	_, err := w.Write(t.Context(), other, Plan{Summary: "without an end"})
 	require.ErrorAs(t, err, &invalid)
-	_, err = w.WriteJSON(t.Context(), other, definition.Plan, []byte(`{"schema": 2, "summary": "s", "steps": [{"description": "d"}]}`))
+	_, err = w.WriteJSON(t.Context(), other, definition.Plan, []byte(`{"schema": 1, "summary": "s", "steps": [{"description": "d"}]}`))
 	require.ErrorAs(t, err, &invalid)
 	var count int
 	require.NoError(t, w.service.QueryRow(t.Context(), "SELECT count(*) FROM artifacts WHERE step_id = $1", other).Scan(&count))
@@ -320,7 +324,9 @@ func TestOneRunCannotReadAnother(t *testing.T) {
 	require.Equal(t, []Ref{ofA}, refs)
 	status, body = w.get(tokenA, at(ofA))
 	require.Equal(t, 200, status)
-	require.JSONEq(t, `{"schema": 1, "summary": "A", "steps": [{"description": "d"}]}`, string(body["content"]))
+	stored, err := Marshal(plan("A"))
+	require.NoError(t, err)
+	require.JSONEq(t, string(stored), string(body["content"]))
 	status, _ = w.get(tokenB, at(ofB))
 	require.Equal(t, 200, status)
 

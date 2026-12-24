@@ -21,7 +21,7 @@ import (
 // schema that is written today. The file is schemas/<kind>.v<version>.schema.json.
 // What people write (work-item, answers, pr-feedback) is not in here.
 var versions = map[definition.Artifact]int{
-	definition.Plan:             1,
+	definition.Plan:             2, // 1 was only for a plan before a change, and nothing wrote it
 	definition.ReproductionTest: 1,
 	definition.Diff:             1,
 	definition.ReviewFindings:   1,

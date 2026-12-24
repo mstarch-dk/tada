@@ -62,6 +62,7 @@ erDiagram
   failure_classes
   run_classifications
   failure_checks
+  plan_versions
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -122,6 +123,7 @@ erDiagram
   steps ||--o{ step_inputs : "step_id"
   steps ||--o{ tool_calls : "step_id"
   steps |o--o{ run_classifications : "step_id"
+  steps ||--o{ plan_versions : "step_id"
   model_calls |o--o{ recorded_activities : "model_call_id"
   artifacts ||--o{ gate_results : "evidence_artifact_id"
   artifacts |o--o{ agent_runs : "patch_artifact_id"
@@ -173,7 +175,7 @@ erDiagram
 | `events` | The audit log. Services can only add to it, and audit-copier copies it to write-once storage | **id**, occurred_at, type, service, person_id → people, repository_id → repositories, work_item_id, run_id, data |
 | `outcome_metrics` | What became of a merged change. Only certain links count (ADR-0018) | **promotion_id** → promotions, reverted_at, revert_event_id → events, blamed_at, blame_event_id → events, released_in, code_edited, owner_minutes, updated_at |
 | `sessions` | Who is logged in. Ends 12 hours after the login or 1 hour after the last use | **token_sha256**, person_id → people, logged_in_at, last_used_at |
-| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool |
+| `agent_runs` | How far the agent of a step was followed, and why it stopped | **step_id** → steps, executor, position, event_count, sandbox_created_at, interrupt_requested_at, reason, detail, patch_artifact_id → artifacts, ended_at, progress_at, output_file, output_tool, ended_with |
 | `agent_events` | What an agent said and did, shortened. Claims of the agent, not evidence | **step_id** → agent_runs, **number**, type, occurred_at, data |
 | `run_controls` | One row with the limits for runs, and the pause of everything. Whoever lets a run begin locks it | **one**, run_cost_microeuro, unusual_cost_microeuro, day_cost_microeuro, runs_at_once, step_limit, try_seconds, quiet_seconds, run_seconds, lost_seconds, failures_in_a_row, paused_at, paused_reason |
 | `data_rules` | Who may read the transcripts of a repository, and after how many days transcripts and runs are deleted | repository_id → repositories, transcript_role, transcript_days, run_days |
@@ -211,6 +213,7 @@ erDiagram
 | `failure_classes` | The kinds of failure of a run, and whose cause each one is | **name**, cause, about |
 | `run_classifications` | The class of a failed run: from a rule, proposed by a model, or said by a person | **id**, run_id → runs, class → failure_classes, source, step_id → steps, rule, model, person_id → people, reason, to_check, created_at |
 | `failure_checks` | Failed runs for which no rule had a class, and whether a model was asked | **run_id** → runs, rules_sha256, checked_at, asked_at, question_run_id → runs, problem |
+| `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

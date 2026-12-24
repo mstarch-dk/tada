@@ -347,6 +347,7 @@ In the order of the alphabet. … stands for what differs.
 | `` File is too large (…MB). Maximum allowed size is 10MB. `` | [File that the agent can edit: 10 MB](#file-edit) |
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
 | `` … is too large `` | [File with the result of an agent, such as a review: 4 MiB](#output-file) |
+| `` … is too large `` | [Plan that an agent leaves with its change: 64 KiB](#plan-file) |
 | `` is too large `` | [Description of a snapshot in the registry: 4 MiB, within 30 s](#registry-metadata) |
 | `` it did not end within the time for a whole run `` | [End from outside: 15 min after the end time](#run-late) |
 | `` it has more than … files `` | [Files of a version: 500, together 4 MiB](#definition-files) |
@@ -429,6 +430,7 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Output of a command that the agent sees: 30,000 characters](#terminal-output) | Cuts. The beginning and the end stay. |
 | [Lines of a command that are kept at all: 10,000, with 256 characters each](#terminal-lines) | Cuts. Older lines are gone. |
 | [Events in the memory of the agent: 240](#condenser) | Cuts. Older events become a summary, and details are lost. For Mistral and GLM only this number counts, because OpenHands does not know how much text they can take. |
+| [Versions of one plan that tada keeps: 100](#plan-versions) | Cuts. Later versions are left out, except the last one. |
 | [Request and answer in agentgateway: 2 MiB each](#agentgateway-body) | Refuses. The agent gets a general error, and `tool_calls` has no row. |
 | [Requests of a run to its tools: 120 per minute](#agentgateway-rate) | Refuses. The agent gets status 429, and `tool_calls` has no row. |
 | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) | Cuts. The middle is missing. The stored event can show more than the model saw, and `tool_calls` says that the call succeeded. |
@@ -551,6 +553,8 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="runner-output"></a>Answer of agent-runner | **64 MiB, within 10 min**, call | `orchestrator-worker`, constant: [runner.go](../../internal/executor/runner.go) | stops: `` the answer is too long ``<br/>Its error output is cut at 4 KiB without a word. | End reason of the run | stability. No reason is written down |  |
 | <a id="agent-server-answer"></a>Answer of the server of the agent | **40 MiB, within 2 min**, request | `agent-runner`, constant: [agentrunner.go](../../internal/agentrunner/agentrunner.go) | cuts | As an error of JSON that does not name the size | stability. No reason is written down |  |
 | <a id="output-file"></a>File with the result of an agent, such as a review | **4 MiB**, try | `orchestrator-worker`, constant: [agentrun.go](../../internal/agentrun/agentrun.go) | refuses: `` … is too large `` | End reason of the run | stability. Far more than a person can read |  |
+| <a id="plan-file"></a>Plan that an agent leaves with its change | **64 KiB**, try | `orchestrator-worker`, constant: [agentrun.go](../../internal/agentrun/agentrun.go) | refuses: `` … is too large ``<br/>The change goes on to all gates, with an empty plan. | The next try of the agent reads it, and `plan_versions` has it | stability. A person reads it |  |
+| <a id="plan-versions"></a>Versions of one plan that tada keeps | **100**, try | `orchestrator-worker`, constant: [plan.go](../../internal/bugfix/plan.go) | cuts<br/>Later versions are left out, except the last one. | **tada shows nothing** | stability. An agent could change the file without an end |  |
 | <a id="event-text"></a>Text of an event in the transcript | **3000 characters**, event | `orchestrator-worker`, constant: [agentrun.go](../../internal/agentrun/agentrun.go) | cuts: `` [… characters left out] ``<br/>The explanation that a person approves comes from this text, so it can miss the middle. | Transcript. The whole event is in the object storage | stability. Below the 32 KiB of the column |  |
 | <a id="instructions"></a>Files with instructions in a repository | **1 MiB together**, run | `orchestrator-worker`, constant: [activities.go](../../internal/bugfix/activities.go) | refuses: `` the instructions for agents are larger than 1 MB `` | End reason of the run | quality, money. No reason is written down |  |
 | <a id="prompt-diff"></a>Diff in a prompt | **100 KiB and 200 files**, prompt | `orchestrator-worker`, constant: [prompt.go](../../internal/bugfix/prompt.go), [review.go](../../internal/review/review.go) | cuts | A note in the prompt tells the agent | quality, money. No reason is written down |  |
