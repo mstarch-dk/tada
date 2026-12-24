@@ -20,5 +20,7 @@ trap cleanup EXIT
 SANDBOX_IMAGE=$(docker build --quiet --file deploy/Dockerfile .)
 compose up --quiet-pull --detach --wait package-mirror >/dev/null 2>&1
 dev/fixtures/build.sh "$work/fixtures" >/dev/null
-export SANDBOX_IMAGE SANDBOX_NETWORK=${project}_default SANDBOX_NAMESPACE=env-$$ FIXTURES=$work/fixtures
+# For the gate that asks about packages, from this machine.
+PACKAGE_MIRROR=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q package-mirror)"):8080
+export PACKAGE_MIRROR SANDBOX_IMAGE SANDBOX_NETWORK=${project}_default SANDBOX_NAMESPACE=env-$$ FIXTURES=$work/fixtures
 "$@"

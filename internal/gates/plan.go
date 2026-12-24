@@ -29,6 +29,7 @@ type check struct {
 var checks = []check{
 	{names: []string{string(ChangedFiles)}, run: one((*job).changedFiles)},
 	{names: []string{string(Secrets)}, needs: []string{string(ChangedFiles)}, run: one((*job).secrets)},
+	{names: []string{string(Dependencies)}, needs: []string{string(ChangedFiles)}, run: one((*job).dependencies)},
 	{names: []string{string(Build), string(Lint), string(Tests)}, needs: []string{string(ChangedFiles)}, run: (*job).whole},
 	{names: []string{string(Reproduction)}, needs: []string{string(ChangedFiles), string(Tests)}, run: one((*job).reproduction)},
 	{names: []string{string(ExistingTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).existing)},
@@ -113,8 +114,8 @@ func NewPlan(stages [][]string, gates map[string]definition.Gate) (*Plan, error)
 	return plan, nil
 }
 
-// Phase1 is the plan for a change that has none: the seven gates of ADR-0023
-// with the definitions of this version.
+// Phase1 is the plan for a change that has none: the seven gates of ADR-0023 and
+// the one for dependencies (ADR-0044), with the definitions of this version.
 var Phase1 = sync.OnceValues(func() (*Plan, error) {
 	set, err := definition.Load(definitions.Files, definition.Known)
 	if err != nil {
@@ -122,7 +123,7 @@ var Phase1 = sync.OnceValues(func() (*Plan, error) {
 	}
 	return NewPlan([][]string{
 		{string(ChangedFiles)},
-		{string(Secrets)},
+		{string(Secrets), string(Dependencies)},
 		{string(Build), string(Lint), string(Tests)},
 		{string(Reproduction), string(ExistingTests)},
 	}, set.Gates)

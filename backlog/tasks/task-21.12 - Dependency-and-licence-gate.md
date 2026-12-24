@@ -1,12 +1,15 @@
 ---
 id: TASK-21.12
 title: Dependency and licence gate
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:35Z'
-updated_date: '2026-12-23T20:38:53Z'
+updated_date: '2026-12-24T07:35:28Z'
 field_updated_at:
-  content: '2026-12-23T20:38:53.613Z'
+  content: '2026-12-24T07:35:28.172Z'
+  status: '2026-12-24T07:35:28.172Z'
+  assignee: '2026-12-24T07:35:28.172Z'
 labels:
   - phase-2
   - gates
@@ -25,6 +28,9 @@ ordinal: 67120
 workflow_history:
   - at: '2026-12-22T07:39:36Z'
     status: To Do
+  - at: '2026-12-24T07:35:28Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,6 +46,16 @@ A run may add dependencies, and ADR-0021 approves them only at promotion until a
 - [ ] #3 The approver sees the list of new dependencies
 - [ ] #4 ADR-0021 and the threat model no longer name the missing gate
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Read the dependencies of both commits from go.mod, npm, pnpm and Python lock files, without a sandbox
+2. Ask deps.dev through the package mirror for licence, advisories and age
+3. A gate "dependencies" with a rule in CEL, and an allowlist in definitions/licences that the owner decides
+4. The list in the evidence of a change, on the page and in the command line
+5. ADR, ADR-0021, threat model, diagrams, supply chain
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

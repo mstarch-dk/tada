@@ -10,6 +10,7 @@ import (
 
 	"tada/internal/bugfix"
 	"tada/internal/gates"
+	"tada/internal/gates/rule"
 )
 
 // flowGates connects the gates to the flow.
@@ -45,6 +46,10 @@ func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, 
 	return bugfix.Verdict{
 		Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
 	}, nil
+}
+
+func (g flowGates) Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error) {
+	return g.store.Dependencies(ctx, run, tree)
 }
 
 func (g flowGates) Feedback(ctx context.Context, step uuid.UUID) (string, error) {

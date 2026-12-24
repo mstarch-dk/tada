@@ -104,6 +104,31 @@ func (q *Queries) GetArtifactOfStep(ctx context.Context, arg GetArtifactOfStepPa
 	return i, err
 }
 
+const getGateReportForTree = `-- name: GetGateReportForTree :one
+SELECT a.object_key, a.sha256
+FROM gate_results g JOIN steps s ON s.id = g.step_id JOIN artifacts a ON a.id = g.evidence_artifact_id
+WHERE s.run_id = $1 AND g.tree_hash = $2
+ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1
+`
+
+type GetGateReportForTreeParams struct {
+	RunID    pgtype.UUID
+	TreeHash string
+}
+
+type GetGateReportForTreeRow struct {
+	ObjectKey string
+	Sha256    string
+}
+
+// The report of the last gates that ran for this tree in this run.
+func (q *Queries) GetGateReportForTree(ctx context.Context, arg GetGateReportForTreeParams) (GetGateReportForTreeRow, error) {
+	row := q.db.QueryRow(ctx, getGateReportForTree, arg.RunID, arg.TreeHash)
+	var i GetGateReportForTreeRow
+	err := row.Scan(&i.ObjectKey, &i.Sha256)
+	return i, err
+}
+
 const getStep = `-- name: GetStep :one
 SELECT status, end_reason FROM steps WHERE id = $1
 `

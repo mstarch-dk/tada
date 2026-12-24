@@ -17,7 +17,7 @@ EXTERNAL=1.1.1.1:443       # an address, so that blocked DNS cannot be the reaso
 # from the chart: otherwise a mistake there would also be in the test.
 ALLOWED='
 api:temporal:7233 api:postgres:5432 api:minio:9000
-orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000
+orchestrator-worker:temporal:7233 orchestrator-worker:postgres:5432 orchestrator-worker:minio:9000 orchestrator-worker:forgejo:3000 orchestrator-worker:package-mirror:8080
 orchestrator-worker:snapshots:5000 orchestrator-worker:kubernetes-service:443 orchestrator-worker:kubernetes-api:6443
 env-builder:snapshots:5000 env-builder:registry:5000 env-builder:github-standin:3000 env-builder:external:443
 env-builder:kubernetes-service:443 env-builder:kubernetes-api:6443

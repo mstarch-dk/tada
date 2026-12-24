@@ -26,6 +26,7 @@ import (
 	"tada/internal/executor/fake"
 	"tada/internal/executor/openhands"
 	"tada/internal/gates"
+	"tada/internal/gates/packages"
 	"tada/internal/gen/db"
 	"tada/internal/hello"
 	"tada/internal/recordeddata"
@@ -133,7 +134,8 @@ func newObjects(getenv func(string) string) *s3.Client {
 // real ones at each step.
 var newGates = func(store agentrun.Postgres, sandboxes sandbox.Provider) bugfix.Gates {
 	reports := gates.Postgres{Pool: store.Pool, Objects: store.Objects, Bucket: agentrun.Bucket}
-	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports}, reports}
+	known := packages.Mirror{Address: cmp.Or(os.Getenv("PACKAGE_MIRROR"), "package-mirror:8080")}
+	return flowGates{&gates.Runner{Version: version(), Sandboxes: sandboxes, Store: reports, Packages: known}, reports}
 }
 
 // definitionFiles is a variable only for a test, which runs another pipeline.

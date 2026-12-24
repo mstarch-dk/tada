@@ -7,6 +7,7 @@ import (
 
 	"tada/internal/environment"
 	"tada/internal/gates"
+	"tada/internal/gates/rule"
 )
 
 // Gates decide whether a change is good enough for a person to look at. All
@@ -20,6 +21,9 @@ type Gates interface {
 	// step are fixed, it writes the artifact gate-results with that. An error means that a gate could
 	// not work, and not that the change is bad.
 	Judge(ctx context.Context, change Change) (Verdict, error)
+	// Dependencies returns the packages that Judge found in the change of a run,
+	// for the approver, or nothing if no gate looked at them.
+	Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error)
 	// Feedback tells the agent what a step found, after Judge. Only for a run from
 	// before TASK-21.26, whose gates wrote no artifact.
 	Feedback(ctx context.Context, step uuid.UUID) (string, error)

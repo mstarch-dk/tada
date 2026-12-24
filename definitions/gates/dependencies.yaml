@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: dependencies
+description: >-
+  Every new or changed package comes from the public registry in a fixed version, brings no known vulnerability that main does not have, and has a licence of
+  definitions/licences or the one that it has on main.
+check: dependencies
+pass: >-
+  size(result.unreadable) == 0
+  && size(result.unclear) == 0
+  && result.changed.all(d,
+  d.known
+  && d.source == ""
+  && size(d.new_vulnerabilities) == 0
+  && (d.licence_allowed || d.licence_on_main))
+inputs: {diff: required}

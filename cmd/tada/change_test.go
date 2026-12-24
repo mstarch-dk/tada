@@ -27,6 +27,10 @@ func TestPrintChange(t *testing.T) {
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
 		ClosingNote: &tadav1.ClosingNote{Done: "Rounds up", Decided: "Not in the caller\u202E", NotChecked: "Large reports"},
+		Dependencies: &tadav1.Dependencies{Packages: []*tadav1.Dependency{
+			{System: "npm", Name: "left-pad", Version: "1.3.0", Direct: true, Licence: "WTFPL", Published: "2018-04-09"},
+			{System: "npm", Name: "lodash\x1b", Version: "4.17.21", Before: []string{"4.17.20"}, Licence: "MIT", Vulnerabilities: []string{"GHSA-1"}},
+		}},
 	}
 	show := func() string {
 		var b strings.Builder
@@ -36,11 +40,17 @@ func TestPrintChange(t *testing.T) {
 	text := show()
 	for _, want := range []string{
 		"Before: 2 pages. After: 3 pages.<U+001B>[2J", "Nobody has checked", "+new<U+202E>", "a.go (+1 -1)", "logo.png (image/png, 512 bytes, before 0, CAN RUN AS A PROGRAM): the difference does NOT show it", "tada file run-1 2 <new file>",
-		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve --unseen 1 run-1 abc", "tada reject run-1 abc",
+		"passed: 12 tests", "quarantined: Failed, but on the quarantine list (1): TestClock.", "What TestClock covers", "slow tests", "Not in the caller<U+202E>", "Large reports", "1.2300 EUR", "opens a pull request on acme/product", "tada approve --unseen 1 run-1 abc", "npm left-pad 1.3.0: NEW, licence WTFPL, published 2018-04-09",
+		"npm lodash<U+001B> 4.17.21: before 4.17.20, needed by another package, licence MIT, KNOWN VULNERABILITIES, as before: GHSA-1", "tada reject run-1 abc",
 	} {
 		assert.Contains(t, text, want)
 	}
 	assert.NotContains(t, text, "\x1b")
+
+	c.Dependencies = &tadav1.Dependencies{}
+	assert.Contains(t, show(), "None.")
+	c.Dependencies = nil
+	assert.Contains(t, show(), "No gate looked at them")
 
 	c.Files = c.Files[:1]
 	assert.Contains(t, show(), "tada approve run-1 abc")

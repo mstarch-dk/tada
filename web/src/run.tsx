@@ -4,7 +4,7 @@ import { useLoad } from "./api";
 import { Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { ChangedFile, GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
@@ -114,6 +114,51 @@ function Shown({ file, run, number }: { file: ChangedFile; run: string; number: 
   );
 }
 
+function Packages({ dependencies }: { dependencies?: Dependencies }) {
+  if (!dependencies) return <p className="warning">No gate looked at them. Look for them in the difference.</p>;
+  if (dependencies.packages.length === 0) return <p>None.</p>;
+  return (
+    <table className="files">
+      <thead>
+        <tr>
+          <th>Package</th>
+          <th>Version</th>
+          <th>Licence</th>
+          <th>Published</th>
+        </tr>
+      </thead>
+      <tbody>
+        {dependencies.packages.map((p, i) => (
+          <tr key={i}>
+            <td>
+              <Text>{p.system}</Text>{" "}
+              <code>
+                <Text>{p.name}</Text>
+              </code>
+              {!p.direct && <span className="under">Needed by another package</span>}
+            </td>
+            <td>
+              <Text>{p.version}</Text>
+              <span className="under">{p.before.length > 0 ? <Text>{`Before: ${p.before.join(", ")}`}</Text> : <strong>New</strong>}</span>
+              {p.vulnerabilities.length > 0 && (
+                <strong className="under">
+                  <Text>{`Known vulnerabilities, as before: ${p.vulnerabilities.join(", ")}`}</Text>
+                </strong>
+              )}
+            </td>
+            <td>
+              <Text>{p.licence}</Text>
+            </td>
+            <td>
+              <Text>{p.published || "unknown"}</Text>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   return (
     <>
@@ -148,6 +193,9 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
           </table>
         )}
         {change.diff ? <Diff diff={change.diff} /> : <p className="note">No difference is stored.</p>}
+      </Section>
+      <Section title="New or changed packages" note="Their code comes to the product with this change, and is not in the difference.">
+        <Packages dependencies={change.dependencies} />
       </Section>
     </>
   );

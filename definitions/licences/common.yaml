@@ -1,0 +1,35 @@
+# Licences that a new package may have, in every repository. The owner decides
+# this list. A file named after an environment adds to it, such as
+# market-radar.yaml.
+#
+# allowed: identifiers of SPDX (https://spdx.org/licenses/). Of "A OR B", one is
+#   enough. Of "A AND B", both must be here.
+# packages: the licence of a package for which the registry has none that tada
+#   knows, after a person has read it, such as {pypi/pandas: BSD-3-Clause}. It
+#   does not replace a licence that the registry has.
+
+allowed:
+  # Permissive: keep the notice.
+  - 0BSD
+  - Apache-2.0
+  - BlueOak-1.0.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - BSL-1.0
+  - ISC
+  - MIT
+  - MIT-0
+  - MIT-CMU
+  - PostgreSQL
+  - PSF-2.0
+  - Python-2.0
+  - Unicode-3.0
+  - Zlib
+  # No rights reserved.
+  - CC0-1.0
+  - Unlicense
+  # Data and fonts.
+  - CC-BY-4.0
+  - OFL-1.1
+  # Weak: only changes to the files of the package itself must be published.
+  - MPL-2.0
