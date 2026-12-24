@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1390" width="1700" height="1390" role="img" aria-labelledby="title desc">
   <title id="title">The security of tada: what stops an agent that does what an attacker wants</title>
-  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes seven gates and needs the approval of a person before it gets to the product. Credentials stay on the platform.</desc>
+  <desc id="desc">An agent runs inside five barriers. It reaches four services, each with guards of its own; one of them, not on the pilot yet, leads to the shared backlog. A person releases the work. The change passes eight gates and needs the approval of a person before it gets to the product. Credentials stay on the platform.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -200,12 +200,12 @@
   <g class="box" transform="translate(507 722)">
     <rect class="service" width="210" height="134" rx="10"/>
     <use href="#shield" x="10" y="9" width="22" height="22"/>
-    <text class="name" x="36" y="25">Seven gates</text>
+    <text class="name" x="36" y="25">Eight gates</text>
     <text class="tech" x="12" y="46">in new sandboxes</text>
-    <text class="small" x="12" y="64">files, secrets, build, lint,</text>
-    <text class="small" x="12" y="80">tests, reproduction, old</text>
-    <text class="small" x="12" y="96">tests. tada decides, not</text>
-    <text class="small" x="12" y="112">what the code prints</text>
+    <text class="small" x="12" y="64">files, secrets, packages,</text>
+    <text class="small" x="12" y="80">build, lint, tests, repro-</text>
+    <text class="small" x="12" y="96">duction, old tests. tada</text>
+    <text class="small" x="12" y="112">decides, not the code</text>
   </g>
   <rect x="672" y="734" width="35" height="18" rx="9" fill="#33415a"/><text class="mid chip" x="689" y="747">T18</text>
   <g class="box" transform="translate(745 722)">

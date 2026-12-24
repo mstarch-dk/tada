@@ -74,7 +74,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Does tada find wrong patches that pass all tests?* **Score 4.**
 
-**Today:** [seven gates](../../internal/gates/README.md) run in a new sandbox and are hard to cheat. They show that tests pass, not that the result is right. In the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. Those runs were made without tada, but its gates have no check aimed at such faults.
+**Today:** [eight gates](../../internal/gates/README.md) run in a new sandbox and are hard to cheat. They show that tests pass, not that the result is right. In the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. Those runs were made without tada, but its gates have no check aimed at such faults.
 
 | Level | Means |
 | --- | --- |
