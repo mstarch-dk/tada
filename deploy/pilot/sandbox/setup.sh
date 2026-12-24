@@ -56,7 +56,23 @@ d /run/docker-proxy 0700 tada-worker root -
 EOF
 systemd-tmpfiles --create /etc/tmpfiles.d/tada.conf
 
+# The kernel says whether a container reached its own limit on memory or the
+# server had none left. Docker does not (internal/dockerproxy/README.md).
+install -m 755 "$here/memory-log.sh" /usr/local/sbin/tada-memory-log
+put /etc/systemd/system/tada-memory-log.service <<'EOF'
+[Unit]
+Description=Whose memory a container used up
+[Service]
+ExecStart=/usr/local/sbin/tada-memory-log
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+EOF
+
 finish
+systemctl enable --quiet tada-memory-log.service
+systemctl restart tada-memory-log.service
 
 # Forwarders join this network, and reach the platform through it. They do not
 # reach each other.

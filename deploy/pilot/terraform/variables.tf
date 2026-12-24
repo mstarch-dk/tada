@@ -11,7 +11,7 @@ variable "platform_server_type" {
 }
 
 variable "sandbox_server_type" {
-  description = "8 vCPU and 16 GB: one run of market-radar may use 9 GB, because its files are in memory."
+  description = "8 vCPU and 16 GB: two agents on market-radar may use 14 GB, because their files are in memory."
   type        = string
   default     = "cpx42"
 }

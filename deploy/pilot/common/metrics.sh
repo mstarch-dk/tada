@@ -32,6 +32,16 @@ trap 'rm -f "$out"' EXIT
     echo "tada_internet_open $open"
   fi
 
+  # The most that each sandbox has used until now, with its files and what the
+  # kernel keeps of files that it read. The next limits come from real runs.
+  echo '# HELP tada_sandbox_memory_peak_bytes The most memory that a sandbox has used.'
+  echo '# TYPE tada_sandbox_memory_peak_bytes gauge'
+  while read -r id sandbox name; do
+    [[ $name == *.sandbox ]] || continue
+    peak=$(cat "${TADA_CGROUPS:-/sys/fs/cgroup/system.slice}/docker-$id.scope/memory.peak" 2>/dev/null) || continue # it has just ended
+    echo "tada_sandbox_memory_peak_bytes{sandbox=\"$sandbox\"} $peak"
+  done < <(docker ps --no-trunc --filter label=tada.sandbox.id --format '{{.ID}} {{.Label "tada.sandbox.id"}} {{.Names}}')
+
   certificate=/run/tada/secrets/temporal-certificates/temporal/tls.crt
   if [[ -s $certificate ]]; then
     echo '# TYPE tada_certificate_end_seconds gauge'

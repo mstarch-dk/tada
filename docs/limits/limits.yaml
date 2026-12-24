@@ -394,7 +394,7 @@ limits:
     message: … runs work already, and the limit is …
     message_in: internal/runcontrol/runcontrol.go
     seen: '`tada status`'
-    why: ADR-0026, for 4 CPUs and 8 GB per sandbox
+    why: ADR-0026. Two sandboxes of market-radar fit on the server
   - id: model-calls
     area: runs
     what: Calls of a model in one try
@@ -988,40 +988,69 @@ limits:
   - id: sandbox-resources
     area: sandbox
     what: CPU, memory and processes of a sandbox
-    value: 4 CPUs, 4 GiB and 2048 for market-radar
-    brief: 'CPU, memory, processes: 4, 4 GiB, 2048 for market-radar'
+    value: 4 CPUs, 2.5 GiB and 2048 for market-radar
+    brief: 'CPU, memory, processes: 4, 2.5 GiB, 2048 for market-radar'
     by: orchestrator-worker
     set: definition
-    at: ['definitions/environments/market-radar.yaml: limits: {cpu: 4, memory_mb: 4096, processes: 2048, disk_mb: 4096}']
+    at: ['definitions/environments/market-radar.yaml: limits: {cpu: 4, memory_mb: 2560, processes: 2048, disk_mb: 2048}']
     per: sandbox
     protects: stability
     effect: stops
     seen: 'End reason of the run: "the sandbox ended: out of memory" or "too many processes"'
-    note: The directories below count as memory too. Nothing compares the sum with the server.
-    why: No reason is written down. A trial under gVisor needed 0.8 GB at most
+    note: The directories below count as memory too. A snapshot keeps the limits that it was made with.
+    why: ADR-0026. The tests needed 0.6 GB at most, and an agent 0.5 GB
   - id: sandbox-memory
     area: sandbox
     what: Memory of a sandbox with its files
-    value: 10 GiB for an agent on market-radar, 9 GiB for a gate
-    brief: 'Memory of a sandbox with its files: 10 GiB'
-    compare: 10737418240 bytes
+    value: 6.5 GiB for an agent on market-radar, 5.5 GiB for a gate
+    brief: 'Memory of a sandbox with its files: 6.5 GiB'
+    compare: 6979321856 bytes
     by: orchestrator-worker
     set: constant
-    at: ['internal/sandbox/docker/docker.go: memory += dir.Size']
+    at: ['internal/sandbox/sandbox.go: memory += dir.Size']
     per: sandbox
     protects: stability
     effect: stops
-    seen: 'End reason of the run: "the sandbox ended: out of memory"'
-    note: 4 GiB of memory, 4 GiB of workspace, 1 GiB of /tmp and 1 GiB of the home directory, which the documents leave out.
+    seen: 'End reason of the run: "the sandbox ended: out of memory, at its own limit"'
+    note: 2.5 GiB of memory, 2 GiB of workspace, 1 GiB of /tmp and 1 GiB of the home directory, which a gate does not have.
     why: Files are kept in memory, because only that has a limit on every server
+  - id: sandboxes-memory
+    area: sandbox
+    what: Memory of all sandboxes together
+    value: that of the server less 1 GiB
+    brief: 'Memory of all sandboxes: the server less 1 GiB'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/docker/docker.go: kept = 1 << 30']
+    per: server
+    protects: stability
+    effect: waits
+    message: the server has no memory for another sandbox
+    message_in: internal/sandbox/sandbox.go
+    seen: 'Log of `orchestrator-worker`: "a sandbox waits for memory"'
+    note: What they may use counts, with files, sidecars and forwarder. A sandbox that can never fit gives the run to a person at once. It does not count what a person starts, such as `env-builder`.
+    why: ADR-0026
+  - id: sandbox-room-time
+    area: sandbox
+    what: Time that a sandbox waits for memory
+    value: 1 h
+    compare: 3600 seconds
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/sandbox/docker/docker.go: waitForRoom = time.Hour']
+    per: sandbox
+    protects: stability
+    effect: refuses
+    seen: End reason of the run, after the step was tried again
+    why: Longer than a try, and with the gates shorter than the 90 minutes without a sign of life
   - id: sandbox-disk
     area: sandbox
     what: Files in the workspace
-    value: 4 GiB for market-radar
-    compare: 4294967296 bytes
+    value: 2 GiB for market-radar
+    compare: 2147483648 bytes
     by: orchestrator-worker
     set: definition
-    at: ['definitions/environments/market-radar.yaml: disk_mb: 4096']
+    at: ['definitions/environments/market-radar.yaml: disk_mb: 2048']
     per: sandbox
     protects: stability
     effect: refuses
@@ -1053,10 +1082,10 @@ limits:
     per: server
     protects: stability
     effect: stops
-    seen: The alert MemoryLow, by mail. The run may only say that the sandbox ended
-    note: Two sandboxes of market-radar may use 20 GiB.
-    why: ADR-0026 reckons with 8 GB per sandbox
-    assumed: how it looks when the server runs out; nobody has tried it
+    seen: 'The alert MemoryLow, by mail, and the end reason of the run: "out of memory, because the server had none left"'
+    note: Two sandboxes of market-radar may use 13.3 GiB. The run is tried again.
+    why: ADR-0026
+    assumed: how it looks when the server runs out; the text is tested with the line of the kernel, and nobody has tried it on a server
   - id: shm
     area: sandbox
     what: Shared memory of a container
@@ -1175,7 +1204,7 @@ limits:
     value: 1 CPU, 128 MB and 256 processes
     by: orchestrator-worker
     set: constant
-    at: ['internal/sandbox/docker/docker.go: "--cpus", "1", "--memory", "128m"']
+    at: ['internal/sandbox/docker/docker.go: smallMemory = 128 << 20']
     per: container
     protects: stability
     effect: stops
@@ -2897,10 +2926,10 @@ paths:
     steps:
       - {at: A program, limits: [shm, sandbox-disk, sandbox-tmp, terminal-quiet, command-time]}
       - {at: The sandbox, limits: [sandbox-resources, sandbox-memory, forwarder-connections, sandbox-log]}
-      - {at: The server, limits: [runs-at-once, server-memory, docker-networks]}
+      - {at: The server, limits: [runs-at-once, sandboxes-memory, sandbox-room-time, server-memory, docker-networks]}
     effective:
       - {limit: sandbox-resources, why: 'For one sandbox. A test that starts too many processes ends the whole sandbox'}
-      - {limit: server-memory, why: 'For two sandboxes of market-radar that use what they may'}
+      - {limit: sandboxes-memory, why: 'For more sandboxes than the server holds. Two of market-radar fit'}
   - id: change
     title: A change on its way to the product
     question: How large can a change be, and why does it not move on?
@@ -2950,8 +2979,9 @@ symptoms:
   - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
   - {what: 'A run was more expensive than its answers', limits: [model-attempt-time, model-answer-kept, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
   - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures], look: '`tada status` has the reason'}
+  - {what: 'A run began, and its agent or gate does not', limits: [sandboxes-memory, sandbox-room-time], look: 'Log of `orchestrator-worker`: "a sandbox waits for memory"'}
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
-  - {what: 'A run ended without a clear reason', limits: [server-memory, sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
+  - {what: 'A run ended without a clear reason', limits: [sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
   - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
   - {what: 'A change is good, and nobody can approve it', limits: [approval-login], look: 'The page of the change'}
   - {what: 'An approved change does not move on', limits: [one-promotion, github-rate, staging-attempts], look: 'The open pull request of the repository, and the log of `integrations`'}
@@ -2968,7 +2998,6 @@ revise:
   - {kind: silent, limits: [forwarder-connections], what: 'The 101st connection of a sandbox is closed without a line in the log'}
   - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
   - {kind: contradictory, limits: [run-token, definition-ranges], what: 'A definition may ask for a try of 6 hours, but a token lasts 2. Today''s 45 minutes are safe'}
-  - {kind: contradictory, limits: [server-memory, sandbox-memory, runs-at-once], what: 'Two sandboxes of market-radar may use 20 GiB on a server with 16 GB. ADR-0026 reckons with 8 GB each'}
   - {kind: contradictory, limits: [lost-time, gate-lifetime], what: 'A gate may work for up to 270 minutes, and counts as lost after 90'}
   - {kind: contradictory, limits: [run-cost, unusual-cost], what: 'A run may cost €2, and one that costs €1 pauses its repository, also when it succeeded'}
   - {kind: no effect, limits: [run-cost, step-cost], what: '€2 stands in the database, in the pipeline and in the agent. Raising one changes nothing'}

@@ -35,6 +35,11 @@ var (
 	// ErrUnproven means that the server must first pass the proof of ADR-0005.
 	// Trying again does not help until a person has run it.
 	ErrUnproven = errors.New("the sandbox server has not passed the proof since its last change")
+	// ErrNoRoom means that the other sandboxes may use so much memory that this
+	// one does not fit on the server now. Create has waited for it already.
+	ErrNoRoom = errors.New("the server has no memory for another sandbox")
+	// ErrTooLarge means that the sandbox never fits on this server.
+	ErrTooLarge = errors.New("the sandbox may use more memory than the server has")
 )
 
 // Provider creates and removes sandboxes. Its methods can be called at the
@@ -117,6 +122,15 @@ type Limits struct {
 	Processes int     // gVisor needs about two for each process (docs/research/gvisor.md)
 }
 
+// AllMemory is what the container can use: its files are in memory too.
+func (c Container) AllMemory() int64 {
+	memory := c.Limits.Memory
+	for _, dir := range c.Writable {
+		memory += dir.Size
+	}
+	return memory
+}
+
 // Sidecar is a service of one sandbox.
 type Sidecar struct {
 	Name string
@@ -146,13 +160,24 @@ type Reason string
 const (
 	// Exited means that its command ended.
 	Exited Reason = "exited"
-	// OutOfMemory means that it was ended at the limit on memory.
+	// OutOfMemory means that it was ended for lack of memory, and nothing says
+	// whether at its own limit or because the server had none left.
 	OutOfMemory Reason = "out of memory"
+	// OwnMemory means that it reached its own limit on memory.
+	OwnMemory Reason = "out of memory, at its own limit"
+	// ServerMemory means that the server had no memory left, so the sandbox is
+	// not to blame, and a new one can work.
+	ServerMemory Reason = "out of memory, because the server had none left"
 	// TooManyProcesses means that gVisor gave up, which it does at the limit on
 	// processes. It is not certain: another failure of gVisor, or a command
 	// that ends with code 2, looks the same.
 	TooManyProcesses Reason = "too many processes"
 )
+
+// AtLimit says whether the sandbox ended at one of its limits, as far as is known.
+func (r Reason) AtLimit() bool {
+	return r == OutOfMemory || r == OwnMemory || r == TooManyProcesses
+}
 
 // Info is an entry of List.
 type Info struct {
