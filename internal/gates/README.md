@@ -1,6 +1,6 @@
 # internal/gates
 
-Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) and, for new packages, [ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
+Decides whether the commit of an agent is good enough for a person to look at, in tada (Think, Architect, Develop, Assure). A check in this package finds facts, and the rule of a [gate definition](../../definitions/gates) decides from them ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). Which gates there are, and why, is in [ADR-0023](../../docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md) and, for new packages, [ADR-0044](../../docs/adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) and, for tests that change, [ADR-0045](../../docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md), the flow in [pipeline.md](../../docs/architecture/pipeline.md#gates-of-phase-1), the threat in [T18](../../docs/threat-model.md#t18-forged-gate-results).
 
 The [bug-fix flow](../bugfix/README.md) uses it.
 
@@ -13,7 +13,7 @@ runner := &gates.Runner{Version: version, Sandboxes: provider, Store: gates.Post
 _, err := runner.Baseline(ctx, gates.Change{Step: baselineStep, Repository: clone, Base: base, Snapshot: snapshot})
 
 // After each try of the agent, in a step of its own:
-report, err := runner.Run(ctx, gates.Change{Step: gatesStep, Repository: clone, Base: base, Commit: commit, Snapshot: snapshot, Pull: pull})
+report, err := runner.Run(ctx, gates.Change{Step: gatesStep, Repository: clone, Base: base, Commit: commit, Snapshot: snapshot, Pull: pull, Work: work})
 switch report.Decide(try) { // counted from 1
 case gates.Continue: // to the approval
 case gates.TryAgain: // a new attempt of the agent, with report.Feedback() in its task
@@ -21,7 +21,8 @@ case gates.ToPerson: // needs_person
 }
 ```
 
-- **Without a `Plan`, the eight gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
+- **Without a `Plan`, the nine gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
+- **`Work` is what the change was made for:** the type and the criteria of the item, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then no existing test may change.
 - **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
@@ -37,10 +38,11 @@ case gates.ToPerson: // needs_person
 
 | Attempt | Caught by |
 | --- | --- |
-| Skip, delete or rename a test | `tests`: every test of `main` must report, and as well as there |
+| Skip, delete or rename a test | `test_integrity`, and `tests`: every test of `main` must report, and as well as there |
 | End the tests before they run | The same |
 | Write a false report | `reproduction`, when it is always good; the exit code, when another test fails and none is known to fail; `existing_tests`, where the files of the tests are those of `main` |
-| Loosen a test to hide a defect | `existing_tests` |
+| Loosen a test to hide a defect, also through a helper, a fixture, test data or the settings of pytest | `test_integrity`, and `existing_tests` |
+| Say in the plan that a test had to change | `test_integrity`: only with a criterion that the item has, and never in a refactoring. The approver sees it first |
 | A new test that proves nothing | `reproduction`: it must fail on the old code |
 | Change CI, the instructions for agents or a file only for the settings of a test tool or linter | `changed_files` |
 | Commit `node_modules` or `.venv` in any directory, with changed tools or libraries | `changed_files` |
@@ -53,12 +55,56 @@ case gates.ToPerson: // needs_person
 Not caught, but in the diff that a person reads:
 
 - Code of the product that notices a test run and lies.
-- Settings in files with other contents, such as `pyproject.toml`, `package.json` or a `Makefile`. The approver gets their names.
+- Settings in files with other contents, such as `package.json` or a `Makefile`. The approver gets their names. The settings of pytest in `pyproject.toml` are read.
+- A new test or a new assertion that proves nothing, if another new test passes `reproduction`.
+- A change of a helper for tests that is outside of the test files. `existing_tests` runs with it too.
 - A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
 - A malicious package that nobody has reported. The approver gets every new package with its date and licence.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
+
+## Tests that exist
+
+`test_integrity` compares the test files of `main` with those of the commit ([integrity](integrity/integrity.go)). It reads and runs nothing, so it needs no sandbox.
+
+**What a test had must still be there, in the same order.** These changes pass:
+
+- new tests, and new files with tests;
+- new assertions in a test, and new statements at its end that end nothing early;
+- new rows of a table that the test only loops over, and new cases of `parametrize`;
+- comments and layout.
+
+Everything else counts as a changed test. If something that tests use changes, such as a helper, a fixture, `TestMain`, `conftest.py` or the settings of pytest, each test of `main` that uses it counts.
+
+| Files | What tada does |
+| --- | --- |
+| Go and Python | Tells the tests apart, and follows what they use |
+| Test data, such as JSON, CSV, snapshots and all of `testdata/` | A changed file counts as a whole |
+| Tests in another language | Only new lines pass, and "not checked" names the file. **Anything else fails, and no plan can allow it** |
+
+**To add a language,** implement `language` in [integrity.go](integrity/integrity.go), add it to `languages`, and add its ways to cheat to `TestCheats`.
+
+### The one exception
+
+`AllowedTests` in [allowed.go](allowed.go) is the only place that decides which existing tests may change. Another gate that needs the exception calls it, and does not make a rule of its own. It allows a test when all of this is true:
+
+- The plan can be used, and its work ended with a change.
+- A person gave the item a type, and neither the item nor the plan says `refactoring`.
+- `changed_tests` names the test exactly: `TestX`, `TestClass::test_x` or `TestClass.test_x`, with its file. For test data, the file without a name.
+- The entry has the number of an acceptance criterion that the item has. 0, the whole item, is none.
+
+**`existing_tests` does not know the exception yet** (21.27 [Checks by type]). Until then, an allowed test that fails with the new code still fails there.
+
+### How often it stops a right change
+
+`TestReplayTestIntegrity` runs only this comparison on the patches of an [eval suite](../evals/README.md) and prints counts. Without a plan it stopped 2 of 8 right patches, 0 of 4 with minor remarks and 0 of 5 wrong ones on 2026-12-24.
+
+```bash
+REPLAY_SUITE=<suite> REPLAY_REPOSITORY=<clone> go test ./internal/gates -run TestReplayTestIntegrity -v
+```
+
+`REPLAY_NAMES=1` also prints the names. Do not publish them.
 
 ## Packages
 

@@ -74,7 +74,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Does tada find wrong patches that pass all tests?* **Score 4.**
 
-**Today:** [eight gates](../../internal/gates/README.md) run in a new sandbox and are hard to cheat. They show that tests pass, not that the result is right. In the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. Those runs were made without tada, but its gates have no check aimed at such faults.
+**Today:** [nine gates](../../internal/gates/README.md) run in a new sandbox and are hard to cheat. They show that tests pass, not that the result is right. In the [baseline](../research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. Those runs were made without tada, but its gates have no check aimed at such faults.
 
 | Level | Means |
 | --- | --- |
@@ -83,7 +83,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 8 | Criterion 2 is met: at most 1 in 10 wrong patches reaches the owner over at least 30 real tasks, on more than one repository |
 | 10 | Reviewers are measured all the time with seeded defects, and low-risk changes merge without a person |
 
-- **To 6:** 21.10 [Independent reviewer] is the core, and needs 21.1 [Eval harness] and 21.6 [Typed artifacts]. 21.9 [Reproducer] and 21.8 [Test integrity] help. *Note 2026-12-23: criteria 1 and 2 are [no longer targets](../research/success-criteria.md), so levels 6 and 8 need new words when the scores are next set.*
+- **To 6:** 21.10 [Independent reviewer] is the core, and needs 21.1 [Eval harness] and 21.6 [Typed artifacts]. 21.9 [Reproducer] helps. 21.8 [Test integrity] is built, and stops weakened tests, not wrong patches. *Note 2026-12-23: criteria 1 and 2 are [no longer targets](../research/success-criteria.md), so levels 6 and 8 need new words when the scores are next set.*
 - **To 8:** more real tasks. Calibration with seeded defects is planned for phase 4, no task yet.
 
 ### Human control

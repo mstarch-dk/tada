@@ -84,7 +84,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Triage | The maintainer who starts the run picks the type by hand | `requirements-analyst` proposes, fixed rules decide |
 | Clarification, acceptance criteria | By hand | In the pipeline |
 | Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
-| Gates | [Eight](#gates-of-phase-1), including the checks of changed files and new packages | The full set |
+| Gates | [Nine](#gates-of-phase-1), including the checks of changed files, new packages and changed tests | The full set |
 | Independent reviewer | – | Yes. The step is built, and joins the pipeline with TASK-21.23 |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
@@ -139,6 +139,8 @@ flowchart LR
   files{"changed_files"}
   secrets{"secrets"}
   packages{"dependencies<br/>new packages"}
+  integrity{"test_integrity<br/>tests of main are<br/>not loosened"}
+  plan["Plan of the agent<br/>names a test and<br/>a criterion"]
   whole{"build, lint,<br/>tests"}
   before{"reproduction<br/>old code, new tests"}
   existing{"existing_tests<br/>new code, old tests"}
@@ -150,8 +152,11 @@ flowchart LR
   commit --> files
   files -->|"passed"| secrets
   files -->|"passed"| packages
+  files -->|"passed"| integrity
+  plan -->|"may allow one test"| integrity
   secrets -->|"passed"| whole
   packages -->|"passed"| whole
+  integrity -->|"passed"| whole
   main -->|"known failures"| whole
   list -->|"unstable tests"| whole
   list -->|"unstable tests"| existing
@@ -162,6 +167,7 @@ flowchart LR
   files -->|"refused"| person
   secrets -->|"failed"| again
   packages -->|"failed"| again
+  integrity -->|"failed"| again
   whole -->|"failed"| again
   before -->|"failed"| again
   existing -->|"failed"| again
@@ -173,12 +179,12 @@ flowchart LR
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class approve,person,list person
-  class files,packages,again service
+  class files,packages,integrity,again service
   class main,secrets,whole,before,existing sandbox
-  class commit external
+  class commit,plan external
 ```
 
-Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). Every gate stores its result with the tree hash, the evidence and what it did not check.
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). `test_integrity` compares the tests before and after the change: none may be deleted, skipped or loosened, unless the plan names it with an acceptance criterion of the item. A refactoring has no such exception ([ADR-0045](../adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). Every gate stores its result with the tree hash, the evidence and what it did not check.
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason.
 

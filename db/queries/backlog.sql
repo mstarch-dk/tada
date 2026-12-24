@@ -91,6 +91,10 @@ SELECT id FROM people WHERE login = $1 LIMIT 2;
 -- name: ListCriteria :many
 SELECT list, number, text, met FROM item_criteria WHERE item_id = $1 ORDER BY list, number;
 
+-- name: GetReleaseType :one
+-- The type that a person confirmed, or nothing.
+SELECT coalesce(release_type, '')::text AS release_type FROM work_items WHERE id = $1;
+
 -- name: SetCriterion :exec
 INSERT INTO item_criteria (item_id, list, number, text, met) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (item_id, list, number) DO UPDATE SET text = EXCLUDED.text, met = EXCLUDED.met;

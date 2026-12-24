@@ -739,7 +739,7 @@ func (a *Activities) patch(ctx context.Context, in StepInput) ([]byte, error) {
 // Judge runs the gates.
 func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, err error) {
 	err = a.step(ctx, cmp.Or(in.Name, stepGates), in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
-		plan, err := a.plan(ctx, in, step)
+		plan, work, err := a.plan(ctx, in, step, run)
 		if err != nil {
 			return err
 		}
@@ -748,7 +748,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 			return err
 		}
 		defer remove()
-		change.Plan = plan
+		change.Plan, change.Work = plan, work
 		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
 			return err
 		}
@@ -765,7 +765,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		dependencies, err := a.Gates.Dependencies(ctx, in.Run, in.Tree)
+		found, err := a.Gates.Findings(ctx, in.Run, in.Tree)
 		if err != nil {
 			return err
 		}
@@ -782,7 +782,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 				return Delivery{}, err
 			}
 			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
-			evidence.Note, evidence.Dependencies = note, dependencies
+			evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
 			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
 		})
 		if err != nil {

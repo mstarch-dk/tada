@@ -36,6 +36,7 @@ const (
 	ChangedFiles  Gate = "changed_files"  // no protected path and no refused type
 	Secrets       Gate = "secrets"        // no new secret
 	Dependencies  Gate = "dependencies"   // no new package with a known vulnerability or a licence that is not allowed
+	TestIntegrity Gate = "test_integrity" // no test of main is gone, skipped or loosened, unless a criterion asks for it
 	Build         Gate = "build"          // it builds
 	Lint          Gate = "lint"           // the linters find nothing
 	Tests         Gate = "tests"          // every test of main still reports, and none is worse
@@ -45,7 +46,7 @@ const (
 
 // All gates of phase 1. A change without a plan is good only if each of them let
 // it go on for its tree.
-var All = []Gate{ChangedFiles, Secrets, Dependencies, Build, Lint, Tests, Reproduction, ExistingTests}
+var All = []Gate{ChangedFiles, Secrets, Dependencies, TestIntegrity, Build, Lint, Tests, Reproduction, ExistingTests}
 
 // gatesOfSchema1 are the gates of a report of schema 1.
 var gatesOfSchema1 = []Gate{ChangedFiles, Secrets, Build, Lint, Tests, Reproduction, ExistingTests}
@@ -68,6 +69,8 @@ type Change struct {
 	Pull bool
 	// Plan has the gates to run. Nil: those of phase 1.
 	Plan *Plan
+	// Work says what the change is for. Without it, no existing test may change.
+	Work Work
 }
 
 // Outcome of a gate, as in gate_results.

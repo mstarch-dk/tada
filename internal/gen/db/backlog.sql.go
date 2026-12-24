@@ -424,6 +424,18 @@ func (q *Queries) GetMilestoneRepository(ctx context.Context, id pgtype.UUID) (p
 	return repository_id, err
 }
 
+const getReleaseType = `-- name: GetReleaseType :one
+SELECT coalesce(release_type, '')::text AS release_type FROM work_items WHERE id = $1
+`
+
+// The type that a person confirmed, or nothing.
+func (q *Queries) GetReleaseType(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getReleaseType, id)
+	var release_type string
+	err := row.Scan(&release_type)
+	return release_type, err
+}
+
 const getRequestRepository = `-- name: GetRequestRepository :one
 SELECT repository_id FROM requests WHERE id = $1
 `

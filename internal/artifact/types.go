@@ -14,6 +14,7 @@ type Content interface {
 
 // Plan is what an agent says about its change and about the end of its work.
 // Each field is a claim, so whoever uses one may only add a check because of it.
+// The one exception is ChangedTests, by the rule of gates.AllowedTests.
 type Plan struct {
 	Summary      string          `json:"summary"`
 	End          string          `json:"end"`

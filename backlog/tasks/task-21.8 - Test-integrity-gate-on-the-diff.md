@@ -1,12 +1,15 @@
 ---
 id: TASK-21.8
 title: Test-integrity gate on the diff
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:33Z'
-updated_date: '2026-12-23T20:38:50Z'
+updated_date: '2026-12-24T21:45:45Z'
 field_updated_at:
-  content: '2026-12-23T20:38:50.626Z'
+  content: '2026-12-24T21:45:45.479Z'
+  status: '2026-12-24T21:45:45.479Z'
+  assignee: '2026-12-24T21:45:45.479Z'
 labels:
   - phase-2
   - gates
@@ -25,6 +28,9 @@ ordinal: 67080
 workflow_history:
   - at: '2026-12-22T07:39:33Z'
     status: To Do
+  - at: '2026-12-24T21:45:45Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -40,6 +46,19 @@ An agent can make tests pass by deleting, skipping or loosening them. ADR-0023 c
 - [ ] #3 Seeded cheating diffs are all caught, in make test, also with a plan that names tests without a criterion
 - [ ] #4 The number of right patches of the replay set that the gate stops is reported
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/gates/integrity: a pure analyser that compares the tests of two commits. Go with go/ast, Python with an own reader of tokens and blocks, one interface for a language. No sandbox, nothing of the repository runs
+2. Rule: what a test had must still be there, in its order. Allowed are new tests, new rows of a table that is only looped over, and new assertions. Everything else counts as a change of the test. A change of a helper, a fixture, a class or a setting counts for each test that uses it
+3. A file that tada cannot read: only new lines pass, and the result says so
+4. One rule for the exception, which 21.27 can call: item type, criteria of the item and plan in, allowed tests out
+5. Gate test_integrity next to secrets and dependencies; the plan is an optional input
+6. Changed existing tests first in tada show, on the page and in the pull request
+7. Seeded cheating diffs in make test; count of stopped right patches of the replay set
+8. ADR, threat model, pipeline.md, posters, guide
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

@@ -64,6 +64,9 @@ type Evidence struct {
 	// Dependencies are the packages that the change adds or changes. Nil: no gate
 	// looked at them.
 	Dependencies *rule.Dependencies `json:"dependencies,omitempty"`
+	// TestIntegrity has the tests of the product that the change alters. Nil: no
+	// gate looked at them.
+	TestIntegrity *rule.TestIntegrity `json:"test_integrity,omitempty"`
 }
 
 // File that differs.
