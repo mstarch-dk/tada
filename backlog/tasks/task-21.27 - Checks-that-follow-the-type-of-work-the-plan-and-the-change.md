@@ -5,12 +5,12 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:54Z'
-updated_date: '2026-12-25T09:28:52Z'
+updated_date: '2026-12-25T10:02:52Z'
 field_updated_at:
   status: '2026-12-25T09:28:51.763Z'
   assignee: '2026-12-25T08:32:13.046Z'
   labels: '2026-12-23T20:38:53.319Z'
-  content: '2026-12-25T09:28:52.030Z'
+  content: '2026-12-25T10:02:52.696Z'
 labels:
   - gates
   - phase-2
@@ -88,6 +88,9 @@ modified_files:
   - web/src/App.test.tsx
   - web/src/gen/tada/v1/change_pb.ts
   - web/src/run.tsx
+  - db/migrations/00039_warned_gate_results.sql
+  - internal/artifact/schemas/gate-results.v3.schema.json
+  - internal/artifact/schema.go
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -143,10 +146,14 @@ ADR-0039 lets one pipeline do all supported types. What has to be shown depends 
 For criterion 4, call gates.AllowedTests in internal/gates/allowed.go, which is the only rule for the exception by the plan. The rename needs no plan, so it belongs in the comparison in internal/gates/integrity and not there. Moved files or packages are not part of it: decide about them when this is built.
 
 2026-12-25: built. A bug fix keeps every gate that it had, which are nine by now and not seven. An item without a confirmed type, and a rule when that ends with an error, get every gate. changed_lines, only_tests and unchanged_tests are in no pipeline yet; 21.23 puts them into its own, and has to let promotion accept gates that did not apply, because it asks for all of gates.All. unchanged_tests also refuses new assertions in an existing test. A place that tada cannot follow keeps the old name, so the test counts as changed. Moved files and packages stay refused; the recommendation to the owner is in the pull request (mstarch-dk/tada#127).
+
+2026-12-25, decided by the owner: gates should not all have a veto. A gate definition can have on_failure: warn; the outcome is then warned and the change goes on. changed_lines and only_tests warn. The nine gates of today still block; which of them should only warn, and approving in spite of a failed gate, is not decided. Migration 00039, gate-results version 3.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
 The confirmed type decides which gates apply, through a rule when in a gate definition that tada asks without and with the plan; the gate report lists what did not apply and why. New gates: changed_lines, only_tests, unchanged_tests. existing_tests leaves out the tests that gates.AllowedTests allows and that changed. A pure rename of something in the product passes for every type, and the approver sees the names on the page, in tada review and in the pull request. Evidence: make check passed on f1e5577 with dev-e2e, promotion-test, bugfix-test and gates-test (TestExistingTests in sandboxes); TestApplying has the hostile plans, TestRenames and TestRenameCheats the renames, for Go and Python. kill-test was only recommended and did not run. Open for the owner: moved files and packages.
+
+After the first review: a gate can only warn (on_failure: warn), and changed_lines and only_tests do. The approver sees warnings before the change, the reviewer gets them, and the pull request names the gates. Evidence: all slow suites that this needs, and bugfix-test, passed on 0694ff5; after the merge of main the quick checks, web-test and migrations-test passed on 1b58d58.
 <!-- SECTION:FINAL_SUMMARY:END -->
