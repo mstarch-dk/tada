@@ -6,7 +6,7 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 
 | With the token of an assistant | |
 | --- | --- |
-| Read items, requests, plans, runs, the results of gates, changes and the status | As far as your role allows |
+| Read items, requests, plans, runs, the results of gates, changes and the status, and prepare a release | As far as your role allows |
 | Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
 | Release an item to tada, start, steer or stop a run, approve or reject a change, approve a plan, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
@@ -50,12 +50,27 @@ With the tools of `tada mcp`, you can ask in the conversation that you already h
 | Why did this run fail? | The run, its steps, and what the gate that failed stored |
 | What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
 | Is this plan complete? | The items of the plan, its faults, and what it leaves out |
+| Can I release this epic? | Each open item inside it and why one cannot be released, the requests that hold it back or that tada will raise, and why nothing would begin now |
 
 **It reads and prepares, and you decide on the pages.** Runs and the status are of all repositories, and the rest is of the repository of the checkout.
 
 - **Look at the change yourself before you approve it.** The assistant reads text that an agent wrote, and such text can mislead it. Its summary does not replace the page.
 - **A long answer is cut** at 48,000 characters, because Claude Code moves longer ones out of the conversation. The longest texts lose their middle, and the answer says where. The page of the change shows the whole difference.
 - **What it reads goes to the provider of the assistant,** also the code in a difference. tada's [data level](architecture/README.md#system-context) of a repository does not limit your assistant.
+
+## Decide on the page that it names
+
+When you want to decide, the assistant gives you the address of the page: the release with the items already chosen, the run with its change, the plan, or the page with the request. **Opening it changes nothing. Only your click there does.** A "yes" in the conversation decides nothing either.
+
+**A misled assistant can give you a wrong address,** or the right one with wrong words. So:
+
+1. **Look at the address.** It must begin with the address at which you always open tada. If another page asks you to log in, close it.
+2. **Decide by what the page shows,** and not by what the assistant said about it. The page of a release has every item with the text that the agents get. All that can be released is ticked, so take out what you do not want. The page of a request says what a yes frees.
+3. **Expect the items that you spoke about.** An item more, or another repository, is a reason to ask why.
+
+Unknown or hostile numbers in an address do nothing: the page shows them as text.
+
+`api` tells the assistant where its pages are, from the setting [`web.url`](environments.md), so the address is right also if `TADA_API` is another one. **A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
 
 ## Keep your session away from it
 

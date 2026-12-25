@@ -363,7 +363,10 @@ type GetCallerResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Person *Person                `protobuf:"bytes,1,opt,name=person,proto3" json:"person,omitempty"`
 	// The name of the assistant that acts for the person. Empty: the person.
-	Assistant     string `protobuf:"bytes,2,opt,name=assistant,proto3" json:"assistant,omitempty"`
+	Assistant string `protobuf:"bytes,2,opt,name=assistant,proto3" json:"assistant,omitempty"`
+	// The address of the pages for a browser, such as https://tada.example. Empty:
+	// this server has none (ADR-0035).
+	Pages         string `protobuf:"bytes,3,opt,name=pages,proto3" json:"pages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -408,6 +411,13 @@ func (x *GetCallerResponse) GetPerson() *Person {
 func (x *GetCallerResponse) GetAssistant() string {
 	if x != nil {
 		return x.Assistant
+	}
+	return ""
+}
+
+func (x *GetCallerResponse) GetPages() string {
+	if x != nil {
+		return x.Pages
 	}
 	return ""
 }
@@ -825,10 +835,11 @@ const file_tada_v1_auth_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\tR\x04user\"7\n" +
 	"\x10DevLoginResponse\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\x12\n" +
-	"\x10GetCallerRequest\"Z\n" +
+	"\x10GetCallerRequest\"p\n" +
 	"\x11GetCallerResponse\x12'\n" +
 	"\x06person\x18\x01 \x01(\v2\x0f.tada.v1.PersonR\x06person\x12\x1c\n" +
-	"\tassistant\x18\x02 \x01(\tR\tassistant\"\x0f\n" +
+	"\tassistant\x18\x02 \x01(\tR\tassistant\x12\x14\n" +
+	"\x05pages\x18\x03 \x01(\tR\x05pages\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"D\n" +
 	"\x06Person\x12\x0e\n" +

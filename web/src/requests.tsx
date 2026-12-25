@@ -26,6 +26,17 @@ export function RequestEntry({ repository, request, roles, busy, onAnswer }: { r
         )}
         {request.widens && ", and a yes widens what tada may do"}
       </span>
+      {request.waiting.length > 0 && (
+        <span className="under">
+          It holds back{" "}
+          {request.waiting.map((number, i) => (
+            <span key={number}>
+              {i > 0 && ", "}
+              <ItemLink repository={repository} number={number} />
+            </span>
+          ))}
+        </span>
+      )}
       {request.reason && <Block>{request.reason}</Block>}
       {request.answeredBy && (
         <span className="under">

@@ -16,14 +16,14 @@ import (
 // SessionAPI implements tada.v1.SessionService.
 type SessionAPI struct{ Sessions *Sessions }
 
-// GetCaller says who the caller is and what they may do.
+// GetCaller says who the caller is, what they may do, and where the pages are.
 func (a SessionAPI) GetCaller(ctx context.Context, _ *connect.Request[tadav1.GetCallerRequest]) (*connect.Response[tadav1.GetCallerResponse], error) {
 	c, _ := CallerFrom(ctx)
 	person := &tadav1.Person{Id: c.ID.String(), Login: c.Login}
 	for _, r := range c.Roles {
 		person.Roles = append(person.Roles, string(r))
 	}
-	return connect.NewResponse(&tadav1.GetCallerResponse{Person: person, Assistant: c.Assistant}), nil
+	return connect.NewResponse(&tadav1.GetCallerResponse{Person: person, Assistant: c.Assistant, Pages: a.Sessions.pages}), nil
 }
 
 // Logout ends the session of the caller.
