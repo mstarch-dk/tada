@@ -1,15 +1,15 @@
 ---
 id: TASK-21.15
 title: 'Clarification loop: await_input'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:37Z'
-updated_date: '2026-12-24T21:46:09Z'
+updated_date: '2026-12-25T08:42:35Z'
 field_updated_at:
-  content: '2026-12-24T21:46:09.238Z'
-  status: '2026-12-24T21:46:09.238Z'
+  status: '2026-12-25T08:42:35.386Z'
   assignee: '2026-12-24T21:46:09.238Z'
+  content: '2026-12-25T08:42:35.386Z'
 labels:
   - phase-2
   - intake
@@ -33,6 +33,10 @@ workflow_history:
   - at: '2026-12-24T21:46:09Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T08:42:35Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -45,11 +49,11 @@ It is not the tool backlog/ask (29.6): that raises a request that a yes or a no 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A run can wait after its plan, and at a question before or during the work; the item is then in needs_info. In auto a run never waits
-- [ ] #2 While it waits, the run holds no sandbox, no credentials and no place among the runs, shown in a test
-- [ ] #3 A person sees the plan and the questions on the command line, and can answer there
-- [ ] #4 An answer resumes the run with new credentials, also after days; there is no time limit, and a plan is checked again if main moved
-- [ ] #5 The threat model covers the answer as untrusted text
+- [x] #1 A run can wait after its plan, and at a question before or during the work; the item is then in needs_info. In auto a run never waits
+- [x] #2 While it waits, the run holds no sandbox, no credentials and no place among the runs, shown in a test
+- [x] #3 A person sees the plan and the questions on the command line, and can answer there
+- [x] #4 An answer resumes the run with new credentials, also after days; there is no time limit, and a plan is checked again if main moved
+- [x] #5 The threat model covers the answer as untrusted text
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -72,4 +76,12 @@ It is not the tool backlog/ask (29.6): that raises a request that a yes or a no 
 2026-12-22, ADR-0040: waits only in plan and manual, also after a plan. In auto the run ends with its question and the next item begins.
 
 2026-12-23: the difference to backlog/ask and to 30.4 is written down. Priority high, because 30.4 needs it.
+
+2026-12-25: go for a plan is on the command line until 30.4 [Modes] has the page (note in ADR-0040). A plain yes is no steering, any text is. In plan, a question during the work ends the run unless main moved. A run takes nine answers in one try. The end-to-end test found that an answered run was never woken: the Temporal client hides an existing workflow by default.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+A run can wait for a person after its plan or at a question (tada start --wait plan|questions, tada answer); never by default. While it waits it has no sandbox, credentials, place or time limit, and its item is in needs_info. The answer lets a new agent go on with new credentials; if staging moved, the branch comes forward, the baseline runs again and the agent must check its plan. Answers are untrusted text (threat model T30, T22). Agents also read answered questions of their item now. runs.waits is one column that 30.4 [Modes] can set. Evidence: make check with kill-test passed on 83b5f25; after the merge of 21.8 the affected end-to-end tests passed on d98d80e. Waiting over days was not tried in real time: the workflow test skips 40 days, and no timer runs. Skipped: kind-e2e.
+<!-- SECTION:FINAL_SUMMARY:END -->
