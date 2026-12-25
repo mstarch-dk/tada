@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T11:37:46Z'
-updated_date: '2026-12-25T11:41:28Z'
+updated_date: '2026-12-25T11:58:29Z'
 field_updated_at:
   status: '2026-12-25T11:37:57.775Z'
   assignee: '2026-12-25T11:37:57.775Z'
-  content: '2026-12-25T11:41:28.128Z'
+  content: '2026-12-25T11:58:29.518Z'
 labels:
   - documentation
 dependencies:
@@ -31,6 +31,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-25T11:41:28Z'
     checked: {ac: [2, 3, 4]}
+  - at: '2026-12-25T11:58:29Z'
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -45,7 +47,7 @@ make docs-site builds a site that only somebody with a checkout, Go and Docker c
 - [x] #2 A pull request that changes the generator, the diagram script or the workflow builds the site without publishing it
 - [x] #3 Only the publishing job has write permissions, and every action is pinned by commit
 - [x] #4 The documentation names the address and says how the site is published
-- [ ] #5 On the published site, search, diagrams, dark mode, a page below repo/, a link to code and a narrow screen work
+- [x] #5 On the published site, search, diagrams, dark mode, a page below repo/, a link to code and a narrow screen work
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,4 +66,6 @@ make docs-site builds a site that only somebody with a checkout, Go and Docker c
 Crawled the local site below /tada/, as Pages serves it: 205 addresses, none broken. The diagrams in docs/architecture stay as they are: Pages shows documents of the repository, and no part of tada connects to it.
 
 The site was built on a runner of GitHub in 1m16s, without publishing. make check passed on 58fd903 with an empty XDG_CONFIG_HOME. Without that, TestMessage in cmd/tada fails on a machine where tada is logged in as an assistant, because it reads the saved login; main has the same fault. Open: turn on Pages after the merge, then criteria 1 and 5.
+
+The owner turned on Pages with the source GitHub Actions on 2026-12-25 through the assistant. The merge of pull request 133 published the site. Looked at the live site: 205 addresses, none broken; search, diagrams and dark mode in Chrome; five pages 390 pixels wide in a headless browser, none wider than the screen; links to code lead to the commit of the build.
 <!-- SECTION:NOTES:END -->
