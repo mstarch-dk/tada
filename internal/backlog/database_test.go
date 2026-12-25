@@ -438,7 +438,8 @@ func TestHistory(t *testing.T) {
 	find(tada, "taken_by", "", `{"kind": "tada"}`)
 
 	// Every column can be found, also one that somebody adds later.
-	seen := map[string]bool{"id": true, "repository_id": true, "number": true, "version": true, "created_at": true, "updated_at": true, "created_by": true, "source_url": true}
+	seen := map[string]bool{"id": true, "repository_id": true, "number": true, "version": true, "created_at": true, "updated_at": true, "created_by": true, "source_url": true,
+		"rule_wrong": true} // TestRefusedWorkIsNotReleased
 	for _, e := range history {
 		seen[e.Field] = true
 	}
