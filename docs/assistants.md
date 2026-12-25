@@ -1,14 +1,14 @@
 # Work with an assistant
 
-How an assistant such as Claude Code uses the backlog of tada (Think, Architect, Develop, Assure) for you, and how your own session stays out of its reach. Decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#who-may-do-what).
+How an assistant such as Claude Code uses the backlog of tada (Think, Architect, Develop, Assure) for you, reads runs, plans and changes, and how your own session stays out of its reach. Decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md#who-may-do-what).
 
 **An assistant reads the web, code and texts of strangers, and one of them can mislead it. So it gets a token of its own, and never your session.**
 
 | With the token of an assistant | |
 | --- | --- |
-| Read items, runs and changes | As far as your role allows |
+| Read items, requests, plans, runs, the results of gates, changes and the status | As far as your role allows |
 | Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
-| Release an item to tada, start, steer or stop a run, approve or reject a change, answer a request | **Refused** |
+| Release an item to tada, start, steer or stop a run, approve or reject a change, approve a plan, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
 
 Whatever is added to tada later is refused too, until somebody allows it for assistants. The history names both: "claude-laptop, the assistant of mona".
@@ -39,6 +39,23 @@ The assistant can also use the [commands](guide/commands.md#items), and `tada ag
 **End the token when you stop using the assistant.** Whoever has it can read and change the backlog for you until it ends.
 
 Without the pages, `tada assistant token <name>`, `tada assistant list` and `tada assistant end <name>` do the same. They need your session, so run them on another account or machine than the assistant.
+
+## Ask it about runs, plans and changes
+
+With the tools of `tada mcp`, you can ask in the conversation that you already have:
+
+| You ask | It reads |
+| --- | --- |
+| What waits for me, and why? | Open requests, changes without a decision, items that need a person, plans that nobody has approved, and pauses |
+| Why did this run fail? | The run, its steps, and what the gate that failed stored |
+| What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
+| Is this plan complete? | The items of the plan, its faults, and what it leaves out |
+
+**It reads and prepares, and you decide on the pages.** Runs and the status are of all repositories, and the rest is of the repository of the checkout.
+
+- **Look at the change yourself before you approve it.** The assistant reads text that an agent wrote, and such text can mislead it. Its summary does not replace the page.
+- **A long answer is cut** at 48,000 characters, because Claude Code moves longer ones out of the conversation. The longest texts lose their middle, and the answer says where. The page of the change shows the whole difference.
+- **What it reads goes to the provider of the assistant,** also the code in a difference. tada's [data level](architecture/README.md#system-context) of a repository does not limit your assistant.
 
 ## Keep your session away from it
 

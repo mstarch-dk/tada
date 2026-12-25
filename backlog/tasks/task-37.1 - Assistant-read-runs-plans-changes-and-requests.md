@@ -1,9 +1,15 @@
 ---
 id: TASK-37.1
 title: 'Assistant: read runs, plans, changes and requests'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-25T08:40:36Z'
+updated_date: '2026-12-25T08:59:40Z'
+field_updated_at:
+  status: '2026-12-25T08:59:40.127Z'
+  assignee: '2026-12-25T08:59:40.127Z'
+  content: '2026-12-25T08:59:40.127Z'
 labels:
   - assistants
   - mcp
@@ -20,6 +26,9 @@ ordinal: 119000
 workflow_history:
   - at: '2026-12-25T08:40:36Z'
     status: To Do
+  - at: '2026-12-25T08:59:40Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -38,3 +47,14 @@ The answers now contain more text by agents, such as summaries and differences, 
 - [ ] #4 Every answer is marked as data, also the difference and the texts of agents; an answer that is too long is cut and says so
 - [ ] #5 docs/assistants.md, the guide, the instructions for assistants and threat T32 describe the new tools
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. cmd/tada/mcp.go: a call gets a client for each service that it needs, with the token of the assistant. New read-only tools: read_status, list_runs, read_run, read_gate (evidence of a gate), read_change, read_changed_file (what the difference does not show), read_plan, list_requests. They only translate to the RPCs that already need See.
+2. Every answer goes through asData, whose mark and words no longer speak only of the backlog. An answer over 48,000 characters is cut there, for all tools: the longest texts lose their middle first, then lists their end, each place says so, and so does the line above the mark. The JSON stays valid. Reason: Claude Code moves an answer over 50,000 characters out of the conversation into a file.
+3. The server is called tada, and its instructions say how to find out what waits for a person and why. "Waits" follows the rule of the pages (web/src/plan.ts).
+4. Tests: a hostile and long difference, cut; the tools with a stand-in api; on Postgres, what waits for a person from the tools alone, refused actions and the refused transcript. assistantMay does not change.
+5. Draft pull request at the first commit. Then docs/assistants.md, docs/guide/, cmd/tada/agent-instructions.md, threat T32, docs/limits, user stories. No diagram: no service, connection or right is new.
+6. make check once, finalize the task, mark the pull request ready.
+<!-- SECTION:PLAN:END -->
