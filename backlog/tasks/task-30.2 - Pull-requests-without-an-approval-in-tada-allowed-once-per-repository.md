@@ -1,12 +1,15 @@
 ---
 id: TASK-30.2
 title: Pull requests without an approval in tada, allowed once per repository
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-23T20:38:54Z'
+updated_date: '2026-12-25T10:52:26Z'
 field_updated_at:
-  content: '2026-12-23T20:38:54.631Z'
+  status: '2026-12-25T10:52:25.370Z'
+  assignee: '2026-12-25T10:52:25.370Z'
+  content: '2026-12-25T10:52:26.677Z'
 labels:
   - promotion
   - security
@@ -25,6 +28,9 @@ ordinal: 87000
 workflow_history:
   - at: '2026-12-22T21:07:52Z'
     status: To Do
+  - at: '2026-12-25T10:52:25Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -43,8 +49,83 @@ The approval in tada also protects against agent code in CI (T11) and against ca
 - [ ] #6 Threat model, validator and promotion diagram are updated
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+**Proposed on 2026-12-25. The owner decides on Q1 to Q3 before code changes.**
+
+### What the code of today says about the notes of 30.1
+
+| Note of 30.1 | Today (57c0616) |
+| --- | --- |
+| One promotion for each repository, through staging/main | Still so: the index one_promotion_at_a_time, `active` and `next` in keeper.go, `Load` and promotes_the_approved_tree |
+| Runs start at the tip of staging/main | Still so, and in more places since 21.15: `Start`, `Baseline`, `Resume`/`follow` (wait.go), `contextFiles`, and `approval`, which judges again when staging moved |
+| The gates run only inside a run | Still so. `guard` refuses a run that has ended, and each result belongs to a step of a run |
+| *New since* | 21.27 [Checks by type] added gates that only warn. 21.32 [Approving in spite of gates] and 21.16 [Acceptance traceability] now change `Load`, api.go and the approval, and 21.32 has migration 00040 |
+| *Missing* | Nothing marks an item as public. No service knows whether a repository is public or what its CI reaches: the readiness report is a file, and `protection check` writes only metrics |
+
+### Four pull requests, in this order
+
+Each one leaves tada working. Nothing opens without an approval before the last one.
+
+1. **The permission.** Little overlap with 21.32 and 21.16, so it can begin now.
+   - The owner (role admin, login of the last hour, as for the models of ADR-0043) allows or ends unattended work for a repository, on the command line, with a reason and an entry in the audit log. An assistant or a service cannot.
+   - `integrations` checks the three conditions with the rights that its app has already, before the permission and again in its rounds: the workflows that a branch of tada can start name no secret and get no right to write; the rules on `main` are there; and for a public repository only public items reach agents. If one no longer holds, or GitHub does not answer, the repository counts as manual, and `tada status` says why.
+   - What the app cannot see, the owner confirms by name: who has an exception from the rules, and the default rights of the CI token. `protection check` goes on watching the first.
+   - An item can be marked as public, only by a person. A later change by an assistant or an agent ends the mark, like the release. The view agent_items applies it, so parents, blockers, links and search follow the same rule.
+   - tada's own repository is refused in code, whatever the settings say.
+2. **Changes side by side.** After 21.32 has landed.
+   - `main` on Forgejo is a plain copy of the product's main and only moves forward; runs start there. The branch and tree of a run are its delivery. staging/main, its replay and repair-staging.md go away.
+   - The keeper follows every open promotion. The index becomes one active promotion for each run. An approval belongs to the tree of the change alone.
+   - At most ten open pull requests for each repository. Runs under way count, so that the number is never exceeded; then no new item begins.
+   - Going over: what waits in staging/main is merged or rejected first. The new version refuses to start its new way for a repository where something still waits, and says what.
+3. **The prepared row.** As in dev/sidebyside/row.go.
+   - A workflow of its own runs the gates for each foreseen main, after a run ends and when main moved. The results are found by tree and environment.
+   - After a merge, only the next pull request is brought up to date, with a signed merge commit and without force, so a commit of a person is never lost. The branch `candidate` is published on Forgejo.
+   - A change that conflicts or fails only together with others stays open as it is, with the reason in tada. The text on the pull request and the repair are 30.3 [Drafts and notes].
+   - While pull requests are open, tada looks more often than once a minute.
+4. **Without an approval.**
+   - A promotion names either an approval or the permission, and a constraint in the database demands one of them. `Load` still asks for every gate and a real model.
+   - Until 30.4 [Modes], a person chooses for each run whether it goes without an approval; the default stays manual.
+   - A test shows that no call of tada merges, approves or switches on auto-merge. `make github-contract-test` shows it against the rules of the test repository. That one needs the owner.
+   - T11, T26 and rule 3 of the lethal trifecta, the validator, and promotion.md.
+
+### Criteria
+
+| Criterion | Shown by |
+| --- | --- |
+| 1, 4, 5 | Pull request 1, with tests for each condition; 1 is complete with 4 |
+| 2 | 2, and again with 3 |
+| 3 | 4 |
+| 6 | Each for its part, complete with 4 |
+
+`make check` once for each pull request. Each updates its docs, runbooks and diagrams, and ADR-0010 and 0040 get dated notes.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 21.12 [Dependency and licence gate] has to exist first, by decision of the owner: in auto its checks decide about a new package.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-25T10:52:25Z by @claude
+
+> Is 30.2 delivered as four pull requests: the permission, changes side by side, the prepared row, without an approval? Recommended: yes, and the first one begins now, because it hardly touches what 21.32 and 21.16 are changing.
+
+### Q2
+
+Asked 2026-12-25T10:52:26Z by @claude
+
+> From when do agents get only public items of a public repository? Recommended: from the moment the owner allows unattended work there. In manual a person still sees everything before it goes to GitHub. The stricter way is always, and then every item of market-radar has to be marked before its next run.
+
+### Q3
+
+Asked 2026-12-25T10:52:26Z by @claude
+
+> How does tada check the conditions? Recommended: integrations checks again and again what its app can see already (workflows, rules on main), and the owner confirms once the two things that it cannot see (exceptions from the rules, default rights of the CI token). The other way is to give the app the right to read the administration of the repository.
+<!-- SECTION:QUESTIONS:END -->
