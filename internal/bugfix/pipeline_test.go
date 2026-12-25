@@ -80,6 +80,14 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 	require.Equal(t, []string{"t", stepImplement}, []string{last.Tree, last.Agent})
 }
 
+// TestWorkIsNotReady: the general pipeline is only a definition until this
+// package can run its reviewer (TASK-21.23, step B).
+func TestWorkIsNotReady(t *testing.T) {
+	_, err := (&Activities{Definitions: shipped(t)}).definition("work")
+	require.ErrorContains(t, err, "reviewer")
+	require.True(t, isPerson(err))
+}
+
 // TestUnsupported: what this version cannot do ends the run before it begins.
 func TestUnsupported(t *testing.T) {
 	require.NoError(t, supported(shipped(t), shipped(t).Pipelines[pipelineName]))

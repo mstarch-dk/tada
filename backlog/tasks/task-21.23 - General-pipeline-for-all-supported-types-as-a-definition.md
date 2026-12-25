@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T12:14:38Z'
+updated_date: '2026-12-25T12:23:37Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T12:14:38.107Z'
+  content: '2026-12-25T12:23:37.974Z'
 labels:
   - phase-2
   - definitions
@@ -63,7 +63,7 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-**State: proposed on 2026-12-25. Nothing is built before the owner approves it.** The plan was made at 85a1517, with pull requests 132 (21.32 [Approve in spite of gates]) and 134 (30.2 [Work without an approval], part 1 of 4) open as drafts.
+**State: approved by the owner on 2026-12-25, with all four recommendations (relayed by the session that coordinates the work).** The plan was made at 85a1517, with pull requests 132 (21.32 [Approve in spite of gates]) and 134 (30.2 [Work without an approval], part 1 of 4) open as drafts.
 
 ## What it becomes
 
@@ -146,6 +146,8 @@ Runs with a real model (after 21.24 [Security review]), mode auto and findings o
 2026-12-25, from 21.27 [Checks by type]: the gates changed_lines and only_tests only warn (outcome warned). In the mode auto, the reviewer has to answer each warning; build that here (ADR-0039).
 
 2026-12-25, from 21.16 [Acceptance traceability]: gate-results version 4 has the criteria with their tests, and review-findings version 2 the judgement of the reviewer. The delivery already reads that judgement if a reviewer looked at the same tree. The pull request knows only the result of the gate criteria: add the judgement there when a reviewer joins the pipeline.
+
+Step A, first part (2026-12-25), without the files of pull request 132: the pipeline `work` with its agent `worker` and prompt, the types in the schema, and the plan as an optional input of the reviewer. Nothing can start `work`. The recording of the reviewer got only a new hash of its definition: all tasks in it are unchanged, which its replay shows. Left for step A, after 132: guides as a kind of definition (internal/definition/definition.go), and the answers of the reviewer to warnings (internal/artifact/schema.go and types.go).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -160,6 +162,10 @@ Asked 2026-12-25T12:14:37Z by @claude
 > - Yes (recommended): with a written reason and under the rules of 21.32 [Approve in spite of gates]. The pull request says so, without the text of the finding. A wrong finding then does not cost a whole run.
 > - No: the run ends as failed.
 
+Answered 2026-12-25T12:18:39Z by owner
+
+> Yes, with a written reason and the rules of 21.32 [Approve in spite of gates].
+
 ### Q2
 
 Asked 2026-12-25T12:14:37Z by @claude
@@ -167,6 +173,10 @@ Asked 2026-12-25T12:14:37Z by @claude
 > May a person also approve when there is no usable review, for example because the provider is away or the budget is used up?
 > - Yes (recommended): in the same way, shown as "no reviewer has looked" and never as a pass.
 > - No: the run ends as failed and has to be started again.
+
+Answered 2026-12-25T12:18:39Z by owner
+
+> Yes, in the same way. It is shown as "no reviewer has looked", never as a pass.
 
 ### Q3
 
@@ -177,10 +187,18 @@ Asked 2026-12-25T12:14:37Z by @claude
 > - Keep €1 until 30.3 changes what happens at that amount: some normal runs will pause the repository.
 > This does not hold up the building.
 
+Answered 2026-12-25T12:18:40Z by owner
+
+> EUR 1.50, set before the first real run. The limit of EUR 2 per run stays.
+
 ### Q4
 
 Asked 2026-12-25T12:14:38Z by @claude
 
 > Do you approve the plan, with four pull requests in the order A, B, C, D?
 > Recommended: yes. The parts of A that share no file with pull request 132 start now, the rest waits for the merges named in the plan.
+
+Answered 2026-12-25T12:18:40Z by owner
+
+> Yes: four pull requests, A to D, in this order. This covers building with the fake model. Runs with a real model wait for 21.24, and changes on the pilot servers need the owner's own yes.
 <!-- SECTION:QUESTIONS:END -->

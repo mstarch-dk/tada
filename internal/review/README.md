@@ -2,7 +2,7 @@
 
 The independent reviewer of tada (Think, Architect, Develop, Assure): an agent of another model family that looks for faults in a change after the gates. The reasons are in [ADR-0037](../../docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md). The agent and its task are in [definitions/agents/reviewer.yaml](../../definitions/agents/reviewer.yaml) and [definitions/prompts/reviewer.yaml](../../definitions/prompts/reviewer.yaml).
 
-**No pipeline uses it yet.** `tada eval` runs it on its own: [evals/](../../evals/README.md#the-independent-reviewer).
+**No run uses it yet.** The definition of the pipeline [work](../../definitions/pipelines/work.yaml) has it after the gates, and nothing can start that pipeline until 21.23 [General pipeline] is done. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
 
 | File | What it does |
 | --- | --- |
@@ -12,6 +12,7 @@ The independent reviewer of tada (Think, Architect, Develop, Assure): an agent o
 ## What a caller must know
 
 - **The run needs the artifacts `gate-results` and `diff` about the same tree,** written before the step begins.
+- **The artifact `plan` is optional.** The agent then reads what the author assumed, left out and changed in old tests, as claims. A plan that tada could not use is named as such. Without the artifact, the task has no word about a plan.
 - **`Review` can be repeated** after an error or a crash, with the same values, like [`agentrun`](../agentrun/README.md).
 - **Only the outcome `finished` is a review.** Any other one says nothing about the change, and must never count as a pass.
 - **`Stops` decides:** one finding that blocks is enough.

@@ -38,6 +38,7 @@ type Input struct {
 	Title, Body string // of the work item
 	Diff        artifact.Diff
 	Gates       artifact.GateResults
+	Plan        *artifact.Plan // of the author, or nil
 }
 
 // format belongs to Read, so it is not in the definition of the prompt.
@@ -114,6 +115,11 @@ func Task(prompt definition.Prompt, in Input) (string, error) {
 		definition.GateResults: gateText(in.Gates),
 		definition.Diff:        diffText(patch),
 	}
+	if in.Plan != nil {
+		if texts[definition.Plan], err = planText(*in.Plan); err != nil {
+			return "", err
+		}
+	}
 	task, err := prompt.Fill(func(name definition.Artifact) (string, bool) {
 		text, ok := texts[name]
 		return untrusted.Mark(string(name), untrusted.Reveal(text)), ok
@@ -136,6 +142,15 @@ func gateText(results artifact.GateResults) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// planText never hides that there is no plan: the reviewer then has to look for
+// the tests that the change alters itself.
+func planText(plan artifact.Plan) (string, error) {
+	if plan.Problem != "" {
+		return "The author left no plan that tada could use: " + plan.Problem, nil
+	}
+	return plan.Text()
 }
 
 func diffText(patch []byte) string {

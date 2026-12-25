@@ -42,7 +42,7 @@ type Reviewer struct {
 
 // Job is one review. The same step must always come with the same values.
 type Job struct {
-	Run, Step uuid.UUID // both running; the run has the artifacts diff and gate-results
+	Run, Step uuid.UUID // both running; the run has the artifacts diff and gate-results, and perhaps plan
 	// Title and Body of the work item.
 	Title, Body string
 	// Snapshot of the version before the change, and Files that version as a tar.
@@ -58,7 +58,7 @@ type Job struct {
 // is ignored without a word.
 func (r *Reviewer) Check() error {
 	a := r.Agent
-	inputs := definition.Inputs{definition.WorkItem: definition.Required, definition.GateResults: definition.Required, definition.Diff: definition.Required}
+	inputs := definition.Inputs{definition.WorkItem: definition.Required, definition.GateResults: definition.Required, definition.Diff: definition.Required, definition.Plan: definition.Optional}
 	same := len(a.Inputs) == len(inputs)
 	for name, need := range inputs {
 		same = same && a.Inputs[name] == need
@@ -67,7 +67,7 @@ func (r *Reviewer) Check() error {
 	case a.Role != "reviewer":
 		return fmt.Errorf("the agent %s has the role %s, and not reviewer", a.Name, a.Role)
 	case !same:
-		return errors.New("a reviewer needs exactly the inputs work-item, gate-results and diff")
+		return errors.New("a reviewer needs exactly the inputs work-item, gate-results and diff, and plan as an optional one")
 	case len(a.Outputs) != 1 || a.Outputs[0] != definition.ReviewFindings:
 		return errors.New("a reviewer has the output review-findings and no other")
 	case a.Repository != definition.Read:
@@ -157,6 +157,8 @@ func (r *Reviewer) inputs(ctx context.Context, job Job) (Input, error) {
 			err = json.Unmarshal(content, &in.Diff)
 		case definition.GateResults:
 			err = json.Unmarshal(content, &in.Gates)
+		case definition.Plan:
+			err = json.Unmarshal(content, &in.Plan)
 		}
 		if err != nil {
 			return in, fmt.Errorf("artifact %s: %w", ref.Kind, err)

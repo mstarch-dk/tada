@@ -2,6 +2,7 @@ package artifact
 
 import (
 	"encoding/json"
+	"strings"
 
 	"tada/internal/definition"
 )
@@ -13,6 +14,16 @@ func UnusablePlan(problem string) Plan {
 		Summary: "There is no plan that tada can use.", End: EndChange, Problem: problem,
 		Types: []string{}, Criteria: []PlanCriterion{}, Assumptions: []string{}, ChangedTests: []ChangedTest{}, NotDone: []string{},
 	}
+}
+
+// Text is the plan for an agent to read. It is not marked as data yet.
+func (p Plan) Text() (string, error) {
+	var b strings.Builder
+	encoder := json.NewEncoder(&b)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", "  ")
+	err := encoder.Encode(p)
+	return b.String(), err
 }
 
 // ReadPlan checks the file that an agent wrote. It names no version, and without
