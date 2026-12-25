@@ -106,9 +106,10 @@ Find candidates with search_items and only_ready. Leave out what is released, ta
 1. preview_release with their numbers.
 2. read_item for each that can be released: would somebody who knows only its title, description and criteria do the right thing? Say what is unclear.
 3. Say which cannot be released and why (refused), which requests hold them back (requests), what tada will ask with the release (foreseen), and why nothing would begin now (obstacles).
-4. Propose how to repair what is missing. Change an item only when I agree, and then use preview_release again.
+4. Propose how to repair what is missing. Change an item only when I agree.
+5. preview_release once more with only the items that you propose, and give me the address of this one: the page ticks everything in it that can be released.
 
-A good answer says first what is ready for tonight, then what is not and what it lacks. The page has everything ticked that can be released, so say which items I will find there.` + decisionIsMine, nil
+A good answer says first what is ready for tonight, then what is not and what it lacks, and which items I will find on the page.` + decisionIsMine, nil
 		},
 	},
 	{

@@ -71,7 +71,7 @@ The person decides on the pages of tada, and you can bring them there with every
 
 **A run that waits for an answer** is an exception: the pages cannot give one yet. `tada show <run id>` prints the command for it, which the person uses in their own session. It is refused for you. Do not write an answer to its questions on the item either, unless the person tells you what to write.
 
-"What can tada do tonight?" Look for candidates with `search_items` and `only_ready`, and leave out what is released, taken or for a person. Read each one: would somebody who knows only its title, description and criteria do the right thing?
+"What can tada do tonight?" Look for candidates with `search_items` and `only_ready`, and leave out what is released, taken or for a person. Read each one: would somebody who knows only its title, description and criteria do the right thing? At the end, use `preview_release` once more with only the items that you propose, and give that address: the page ticks everything in it that can be released.
 
 If the answer says that the server has no pages, tell the person. There is no other way for you.
 

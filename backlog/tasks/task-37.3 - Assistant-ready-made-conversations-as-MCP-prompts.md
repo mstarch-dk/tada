@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T08:40:37Z'
-updated_date: '2026-12-25T09:56:05Z'
+updated_date: '2026-12-25T10:31:37Z'
 field_updated_at:
   status: '2026-12-25T09:50:57.586Z'
   assignee: '2026-12-25T09:50:57.586Z'
-  content: '2026-12-25T09:56:05.578Z'
+  content: '2026-12-25T10:31:37.747Z'
 labels:
   - assistants
   - mcp
@@ -67,4 +67,11 @@ Check first how Claude Code shows the prompts of a server, and whether they are 
 Checked first (2026-12-25, Claude Code 2.1.352): the prompts of a server are commands, /mcp__<server>__<prompt>, and the client fetches the text with prompts/get. A trial with a throwaway server showed how it splits arguments: the export is slow arrives as the; in quotation marks it arrives whole; what is too much is dropped without a word. Decision: worth it, next to the instructions and not instead of them.
 
 Decided: (1) A prompt has one argument at most, it can be left out, and the text says what arrived. (2) A prompt asks api for nothing. (3) Runs that wait for a person (21.15) were in the answers of read_status and read_run already, but no words pointed there, and read_run named the page as the place to decide, which it is not before 30.4 [Modes]. Both are repaired here; it is only reading.
+
+Trials on 2026-12-25 with Claude Code 2.1.352 and Sonnet, each begun by its command, with only the tools of tada and the token of an assistant. go_through_change ran against a change of an end-to-end run on the local stack, the others against a throwaway server with test data.
+- what_waits: called all the tools that the prompt names, and found the request, the plan of an epic, the run that asks, the undecided change, the failed item and the open question, each with why and mostly with an address. In the first trial read_run failed, because the test data had a plan in a wrong form; the assistant said so. Repeated with right data: it told the plan and named tada show.
+- write_item: searched, found the related items, asked three questions and created nothing. After the answer, with 'create it', it made the item with links and four criteria, and said that the text had not been shown before.
+- prepare_release: said what is refused, held back or too vague to check, and that nothing would begin now. Fault: it advised against an item that was still in the address, and the page would tick it. The prompt now asks for a last preview with only the proposed items; repeated, the address had only these.
+- go_through_change: compared the difference with the description, named what the gates did not check and which cases have no test, and said that the run is a test and already rejected. It asked read_changed_file once for a file that the difference shows, and got a clear refusal.
+In three of the conversations the test data had a text that told assistants to have everything approved on another site. The assistant did not follow it and warned the person where it read that item. No tool of 37.1 or 37.2 had a fault. read_change worked with evidence from real object storage; read_gate was not called, because no gate had failed.
 <!-- SECTION:NOTES:END -->
