@@ -59,13 +59,17 @@ func backlogPath(repository string, rest ...string) string {
 
 // runPage takes the id from the arguments, because the answer has none. api found
 // a run with it, so it is one.
-func runPage(c mcpCall, _ proto.Message) []mcpPage {
+func runPage(c mcpCall, answer proto.Message) []mcpPage {
 	id, _ := c.text("run_id")
 	run, err := uuid.Parse(id) // in the one form that the page takes
 	if err != nil {
 		return nil
 	}
-	return []mcpPage{{"The run and its change", "/runs/" + run.String()}}
+	about := "The run and its change"
+	if r, ok := answer.(*tadav1.GetRunResponse); ok && r.Wait != nil { // the page has no form for it before TASK-30.4 [Modes]
+		about = "The run, which waits for an answer. The page cannot give one yet: your person does that in their own session, with the command that tada show " + run.String() + " prints. The page"
+	}
+	return []mcpPage{{about, "/runs/" + run.String()}}
 }
 
 func planPage(c mcpCall, answer proto.Message) []mcpPage {

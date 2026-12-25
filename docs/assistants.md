@@ -40,13 +40,31 @@ The assistant can also use the [commands](guide/commands.md#items), and `tada ag
 
 Without the pages, `tada assistant token <name>`, `tada assistant list` and `tada assistant end <name>` do the same. They need your session, so run them on another account or machine than the assistant.
 
+## Begin a usual conversation
+
+`tada mcp` offers four conversations by name, as prompts of MCP. In Claude Code, type `/` and choose one from the menu, or type its name:
+
+| Command in Claude Code | What you get |
+| --- | --- |
+| `/mcp__tada__what_waits` | What needs you now, why, the most urgent first, and where you decide |
+| `/mcp__tada__write_item "The export is slow"` | An item that somebody else can do and check. The assistant looks for a similar one, asks what is missing, and creates it when you agree with the text |
+| `/mcp__tada__prepare_release MR-12,MR-14` | What tada can do tonight, what is missing, and the page with these items chosen. Also with an epic |
+| `/mcp__tada__go_through_change MR-12` | What the change does, which criterion is shown by what, what was not checked, and what speaks against it. Also with the id of a run |
+
+- **Put a text with spaces in quotation marks,** and write numbers with commas and without spaces. Claude Code passes on only the first word otherwise, and says nothing. The assistant begins with what arrived, so that you notice.
+- **Without the part after the name,** the assistant asks, or proposes something.
+- `tada` in the command is the name that you gave the server in the [set-up](#set-it-up).
+- A prompt has only words of tada and what you typed, and no text of the backlog. It decides nothing.
+
+Other clients show prompts in their own way, or not at all. Then ask in your own words: the assistant has the same ways of working in its instructions.
+
 ## Ask it about runs, plans and changes
 
 With the tools of `tada mcp`, you can ask in the conversation that you already have:
 
 | You ask | It reads |
 | --- | --- |
-| What waits for me, and why? | Open requests, changes without a decision, items that need a person, plans that nobody has approved, and pauses |
+| What waits for me, and why? | Runs that ask you something, open requests, changes without a decision, items that need a person, plans that nobody has approved, and pauses |
 | Why did this run fail? | The run, its steps, and what the gate that failed stored |
 | What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
 | Is this plan complete? | The items of the plan, its faults, and what it leaves out |
@@ -70,7 +88,11 @@ When you want to decide, the assistant gives you the address of the page: the re
 
 Unknown or hostile numbers in an address do nothing: the page shows them as text.
 
-`api` tells the assistant where its pages are, from the setting [`web.url`](environments.md), so the address is right also if `TADA_API` is another one. **A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
+`api` tells the assistant where its pages are, from the setting [`web.url`](environments.md), so the address is right also if `TADA_API` is another one.
+
+**A run that waits for your answer** cannot be answered on the pages yet. The assistant shows you its plan or its questions, and you [answer it](guide/runs.md#answer-a-run) with `tada answer` in your own session.
+
+**A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
 
 ## Keep your session away from it
 
