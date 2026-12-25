@@ -42,6 +42,8 @@ type Change struct {
 	Plan *gates.Plan
 	// Work says what the change is for, with the plan of the agent. Only for Judge.
 	Work gates.Work
+	// Last: the agent gets no other try. Only for Judge.
+	Last bool
 }
 
 // Verdict of all gates about one tree.
@@ -50,6 +52,9 @@ type Verdict struct {
 	Tree   string
 	// Stop means that another try cannot help.
 	Stop bool
+	// Open are the gates that failed and that a person can approve in spite of,
+	// after the last try and if nothing else failed.
+	Open []string `json:",omitempty"`
 	// Summary is for people. It can have text from untrusted code in it.
 	Summary string
 }

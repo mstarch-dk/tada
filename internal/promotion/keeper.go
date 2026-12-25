@@ -44,6 +44,9 @@ type Keeper struct {
 	// the backlog; five minutes if it is zero (ADR-0038). Something may wait for
 	// a completed item, so an hour would be long.
 	Items time.Duration
+	// Look is how often GitHub is asked whether a repository may work without an
+	// approval; five minutes if it is zero (ADR-0040).
+	Look time.Duration
 
 	// at is for tests, which change something or stop at the last moment.
 	at func(point) error
@@ -148,6 +151,7 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return err
 	}
+	k.look(ctx, repository, syncer.Clone())
 	// After the promotions, and also when one of them failed: what became of the
 	// merged changes (outcome.go), and which items people have finished (items.go).
 	defer func() {
@@ -444,9 +448,9 @@ func (k *Keeper) next(ctx context.Context, repository db.ListRepositoriesRow, sy
 	if err != nil {
 		return err
 	}
-	if len(change.Problems) > 0 {
+	if obstacles := change.obstacles(); len(obstacles) > 0 {
 		// api did not allow the approval with these, so something has changed.
-		return fmt.Errorf("the approved change %s is not promoted: %q", run, change.Problems)
+		return fmt.Errorf("the approved change %s is not promoted: %q", run, obstacles)
 	}
 	if held, err := k.held(ctx, repository, run); err != nil || held {
 		return err
@@ -470,8 +474,8 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 	if err != nil {
 		return err
 	}
-	if change.StagingTree.String != tree || len(change.Problems) > 0 {
-		return fmt.Errorf("the change %s is not promoted: %q", run, change.Problems)
+	if obstacles := change.obstacles(); change.StagingTree.String != tree || len(obstacles) > 0 {
+		return fmt.Errorf("the change %s is not promoted: %q", run, obstacles)
 	}
 	if err := k.reach(recorded); err != nil {
 		return err

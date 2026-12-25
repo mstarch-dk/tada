@@ -13,4 +13,5 @@ pass: >-
   && size(c.skipped) == 0
   && c.unexplained == "")
   && result.left_out.all(t, t.allowed && t.criterion > 0)
+on_failure: person
 inputs: {diff: required, plan: optional}

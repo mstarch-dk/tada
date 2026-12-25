@@ -28,8 +28,8 @@
       "maxLength": 2000
     },
     "on_failure": {
-      "description": "What happens if pass is false. block, or nothing: the agent tries again, and in the end a person takes over. warn: the change goes on, and the reviewer and the approver see it. A check that others need, or that shares a sandbox, can only block.",
-      "enum": ["block", "warn"]
+      "description": "What happens if pass is false. block, or nothing: the agent tries again, and in the end a person takes over. warn: the change goes on, and the reviewer and the approver see it. person: the agent tries again, and after its last try a person can approve the change in spite of this gate, with a reason. The checks changed_files, secrets, dependencies, build and tests can only block.",
+      "enum": ["block", "warn", "person"]
     },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"}
   }

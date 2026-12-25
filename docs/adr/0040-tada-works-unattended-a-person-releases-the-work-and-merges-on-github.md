@@ -89,7 +89,7 @@ The agent makes a plan in every mode. In `plan` and `manual`, tada ends the firs
 | A new package | Approval | The checks for known vulnerabilities and licences decide. **Noted** |
 | A criterion without a test | Confirmation | **Noted as not shown** |
 | The type does not fit | New release | The checks of both types apply. **Noted** |
-| The reviewer still blocks, or a gate still fails, after three tries | A person takes over | **Draft pull request** that says what failed |
+| The reviewer still blocks, or a gate still fails, after three tries | A person takes over. *Since 2026-12-25, a person can approve in spite of four of the gates ([ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md))* | **Draft pull request** that says what failed |
 | The product moved, so the results no longer count | A person starts again | tada checks again by itself, and lets the agent repair a conflict once |
 | A person corrects a released item | The release ends | It stays, if that person may release. A change by an assistant or an agent still ends it |
 
@@ -166,6 +166,12 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 - *The "go" is on the command line for now, with `tada answer`, because there is no page for it yet. An assistant cannot give it there either. Whether it stays there once the page exists is a decision for 30.4.*
 - *In `plan`, a question during the work ends the run, as in `auto`. There is one exception: if `main` moved while the run waited, the agent may ask once more, because its plan may not fit any longer.*
 - *A plain "go" does not count as steering. An answer or a comment does, like a message: somebody else then has to approve the change where there is somebody.*
+
+*Note 2026-12-25, TASK-30.2 [Pull requests without an approval], part 1 of 4: the permission and its conditions are built, and nothing opens without an approval yet ([how it works](../admin/unattended.md)). The owner decided three points:*
+
+- *`integrations` looks at the conditions again and again with the rights that its app has. What the app cannot see, the owner confirms once: who has an exception from the rules, and the default right of the token of GitHub Actions. After a change of the rules, the owner confirms again.*
+- *Agents get only public items from the moment of the permission, and not before. A person with the role approver gives the mark, because the approval is what kept private text from GitHub until now.*
+- *A workflow with a right to write counts only if a branch or a pull request of tada can start it.*
 
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 

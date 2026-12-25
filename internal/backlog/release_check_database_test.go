@@ -4,6 +4,7 @@ package backlog
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -95,6 +96,49 @@ func TestRefusedWorkIsNotReleased(t *testing.T) {
 	require.False(t, w.get(id).Released, "the rules hold for what the releaser writes, too")
 	require.Contains(t, w.previewed("MR-1").Refused, "R1")
 	require.ErrorIs(t, start(), ErrRefused)
+}
+
+// TestReleaseNeedsMarkAndRules: in a public repository with the permission, an
+// item needs the mark, and the rules hold for it too. Neither opens the other.
+func TestReleaseNeedsMarkAndRules(t *testing.T) {
+	w := newWorld(t)
+	host := w.run(w.item("host", Change{}))                                    // MR-1
+	id := w.item("Discounts secretword", Change{Body: ptr("Add a migration")}) // MR-2
+	w.item("Discounts secretword again", Change{})                             // MR-3
+	w.allow(false, false)
+	mark := func(public bool) {
+		t.Helper()
+		require.NoError(t, w.edit(w.approver(), id, Change{Public: &public}))
+	}
+	overrule := func() {
+		t.Helper()
+		require.NoError(t, w.RuleIsWrong(t.Context(), w.operator, id, w.get(id).Version, []string{"R1"}, "birds of secretword"))
+	}
+
+	require.Regexp(t, "(?s)R1.*marked as public", w.previewed("MR-2").Refused, "everything at once")
+	mark(true)
+	require.NotContains(t, w.previewed("MR-2").Refused, "marked as public")
+	require.ErrorContains(t, w.release(id), "R1", "the mark opens no rule")
+	mark(false)
+	overrule()
+	require.NotContains(t, w.previewed("MR-2").Refused, "R1")
+	require.ErrorContains(t, w.release(id), "marked as public", "a wrong rule gives no mark")
+	mark(true)
+	require.Empty(t, w.previewed("MR-2").Refused)
+	require.NoError(t, w.release(id))
+
+	// A person sees the duplicate without a mark, and why a rule was wrong. An agent
+	// sees neither.
+	require.Equal(t, []string{"MR-3"}, each(w.previewed("MR-2").Details.Similar, func(s *tadav1.SimilarItem) string { return s.Number }))
+	require.Equal(t, []string{"MR-2"}, w.found(host, "secretword"))
+	seen, err := w.ReadAsAgent(t.Context(), Run(host), w.repository, "MR-2")
+	require.NoError(t, err)
+	begin, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(id))
+	require.NoError(t, err)
+	for _, text := range []string{fmt.Sprintf("%+v", seen), begin} {
+		require.NotContains(t, text, "MR-3")
+		require.NotContains(t, text, "birds")
+	}
 }
 
 // TestReleaseShowsDuplicates: criterion 4 of TASK-21.14.

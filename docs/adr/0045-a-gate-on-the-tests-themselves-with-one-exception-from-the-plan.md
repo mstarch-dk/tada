@@ -36,6 +36,10 @@ An agent that cannot make a test pass can change the test (threat [T18](../threa
 
 *tada puts the new name only where it can show that the place means this very thing: in Go with the type checker, in Python by following imports, classes and fixtures. Any other place stays as it was, so the test counts as changed. The approver sees the list of renames. A file or package that moved is not covered; the owner has not decided about it.*
 
+*Note 2026-12-25: after the last try of the agent, a person can approve a change in spite of this gate, with a reason ([ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). The agent is not told, and its plan opens no more than before.*
+
+*Note 2026-12-25, decided by the owner and built in 21.32 [Approving in spite of a gate]: the same exception now also holds in the gate `tests` for a test that is gone from the code. Before, `tests` failed for every test of `main` without a result, so a plan could change an outdated test and not remove it. The limits are in [ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md).*
+
 ## Consequences
 
 - **Some right changes are stopped.** On the replay set, the gate stops 2 of the 8 right patches when there is no plan. Both rewrite an existing test, so a plan would have to name it. It stops none of the 4 with minor remarks, and none of the 5 wrong ones: those faults are in the product and not in a test. Only the analyser ran, without a model.

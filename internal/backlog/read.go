@@ -28,6 +28,7 @@ type Item struct {
 	Rank                 *float64
 	Due                  string // as 2026-12-31
 	ForPerson            bool
+	Public               bool // everybody may read what is in it
 	Labels, Assignees    []string
 	Milestone, Parent    string // the key, and the number
 	DeclineReason        string
@@ -119,7 +120,7 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 	for i, r := range rows {
 		found[i] = Item{
 			ID: r.ID.Bytes, Repository: r.RepositoryID.Bytes, Number: r.Number, Version: r.Version, Title: r.Title, Type: r.Type.String, State: r.State,
-			Priority: r.Priority.String, Due: day(r.DueDate), ForPerson: r.ForPerson, Labels: r.Labels, Assignees: r.Assignees,
+			Priority: r.Priority.String, Due: day(r.DueDate), ForPerson: r.ForPerson, Public: r.Public, Labels: r.Labels, Assignees: r.Assignees,
 			Milestone: r.Milestone, Parent: r.Parent, DeclineReason: r.DeclineReason.String, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 			TakenBy: Who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
 			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String,

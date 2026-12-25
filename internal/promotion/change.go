@@ -7,6 +7,7 @@ package promotion
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -25,6 +26,10 @@ type Change struct {
 	Results []db.ListResultsForTreeRow
 	// Problems say why the change cannot be promoted, in words for a person.
 	Problems []string
+	// Open are the gates that failed for this tree, and that a person can accept.
+	Open []string
+	// Approval is the decision about this tree, or nil.
+	Approval *db.GetApprovalRow
 	evidence db.GetEvidenceRow
 }
 
@@ -56,12 +61,25 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	if err != nil {
 		return c, err
 	}
+	for _, r := range c.Results {
+		if r.ForPerson && gates.Outcome(r.Outcome) == gates.Failed && !gates.Blocks(r.Gate) {
+			c.Open = append(c.Open, r.Gate)
+		}
+	}
+	slices.Sort(c.Open)
 	for _, gate := range gates.All {
-		if !slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
+		if !slices.Contains(c.Open, string(gate)) && !slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
 			return r.Gate == string(gate) && gates.Outcome(r.Outcome).Good()
 		}) {
 			problem("The gate %s has not passed for this tree.", gate)
 		}
+	}
+
+	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String}); {
+	case err == nil:
+		c.Approval = &approval
+	case !isNoRows(err):
+		return c, err
 	}
 
 	origin, err := q.GetOrigin(ctx, pgUUID(run))
@@ -87,9 +105,26 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	return c, nil
 }
 
+// obstacles say why the approved change cannot go to the product. The gates that
+// the approver accepted must still be exactly those that failed.
+func (c Change) obstacles() []string {
+	switch {
+	case c.Approval == nil || c.Approval.Decision != "approved":
+		return append(slices.Clone(c.Problems), "Nobody has approved this tree.")
+	case !sameGates(c.Approval.InSpiteOf, c.Open):
+		return append(slices.Clone(c.Problems), fmt.Sprintf("The approval accepts the failed gates %q, and these failed: %q.", c.Approval.InSpiteOf, c.Open))
+	}
+	return c.Problems
+}
+
+// sameGates compares without the order.
+func sameGates(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
+}
+
 // Branch of a change on the product, with the number of its item. A promotion
 // keeps it: older ones have another name.
-func Branch(run uuid.UUID, item string) string { return "tada/" + item + "-" + run.String() }
+func Branch(run uuid.UUID, item string) string { return branches + item + "-" + run.String() }
 
 // commitMessage has no text of a person or an agent.
 func commitMessage(run uuid.UUID, item string) string {
@@ -97,7 +132,8 @@ func commitMessage(run uuid.UUID, item string) string {
 }
 
 // pullRequest is what others will see on GitHub. The person sees the same text
-// before the approval. It has no text of the agent: such a text could mention
+// before the approval, apart from the reason to accept a gate that failed. It has
+// no text of the agent: such a text could mention
 // people or close issues. The names of changed tests are from the product. A new
 // name of something in the product is from the change: one word, shown as code.
 func pullRequest(c Change) (title, body string) {
@@ -133,6 +169,13 @@ func pullRequest(c Change) (title, body string) {
 			fmt.Fprintf(&b, "**New names in the tests of the product.** The change renamed these in the product and in its tests: `%s`\n\n", names)
 		}
 	}
+	if len(c.Open) > 0 {
+		reason := "the approver has to give one"
+		if c.Approval != nil {
+			reason = harmless(c.Approval.Reason.String)
+		}
+		fmt.Fprintf(&b, "**A person accepted this change although these gates of tada failed:** `%s`. Reason of the approver: `%s`\n\n", strings.Join(c.Open, "`, `"), reason)
+	}
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
 	if withTest != "" {
 		fmt.Fprintf(&b, "| Acceptance criteria with a test that passed | %s |\n", withTest)
@@ -153,6 +196,25 @@ func pullRequest(c Change) (title, body string) {
 	}
 	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
+}
+
+var (
+	// reference is a number of an issue, such as GH-12, or of an item of tada.
+	reference = regexp.MustCompile(`([A-Za-z])-([0-9])`)
+	marks     = strings.NewReplacer("`", "'", "#", "no. ", "@", "(at) ", "://", ": ", "<", "(", ">", ")")
+)
+
+// harmless makes the reason of a person fit for code in the text of a pull
+// request. A squash can make a commit message of that text, where code does not
+// protect: so nothing in it mentions somebody, links, or closes an issue.
+func harmless(reason string) string {
+	reason = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, reason)
+	return strings.Join(strings.Fields(reference.ReplaceAllString(marks.Replace(reason), "$1 $2")), " ")
 }
 
 // whoTook says who let criteria without a test pass.

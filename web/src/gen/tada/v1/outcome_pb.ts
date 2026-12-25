@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/outcome.proto.
  */
 export const file_tada_v1_outcome: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL291dGNvbWUucHJvdG8SB3RhZGEudjEiKAoSR2V0T3V0Y29tZXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkicQoTR2V0T3V0Y29tZXNSZXNwb25zZRIOCgZtZXJnZXMYASABKAUSEAoIcmV2ZXJ0ZWQYAiABKAUSDwoHd2FpdGluZxgDIAEoBRInCgdzaWduYWxzGAQgAygLMhYudGFkYS52MS5PdXRjb21lU2lnbmFsIoQCCg1PdXRjb21lU2lnbmFsEhIKCnJlcG9zaXRvcnkYASABKAkSDAoEa2luZBgCIAEoCRIOCgZjb21taXQYAyABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgEIAEoBRIvCgtvY2N1cnJlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbGluaxgGIAEoCRIOCgZyZWFzb24YByABKAkSDgoGcnVuX2lkGAggASgJEiQKHHByb21vdGVkX3B1bGxfcmVxdWVzdF9udW1iZXIYCSABKAUSDwoHY291bnRlZBgKIAEoCBIOCgZhdXRob3IYCyABKAkyXAoOT3V0Y29tZVNlcnZpY2USSgoLR2V0T3V0Y29tZXMSGy50YWRhLnYxLkdldE91dGNvbWVzUmVxdWVzdBocLnRhZGEudjEuR2V0T3V0Y29tZXNSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMT3V0Y29tZVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChV0YWRhL3YxL291dGNvbWUucHJvdG8SB3RhZGEudjEiKAoSR2V0T3V0Y29tZXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkimAEKE0dldE91dGNvbWVzUmVzcG9uc2USDgoGbWVyZ2VzGAEgASgFEhAKCHJldmVydGVkGAIgASgFEg8KB3dhaXRpbmcYAyABKAUSJwoHc2lnbmFscxgEIAMoCzIWLnRhZGEudjEuT3V0Y29tZVNpZ25hbBIlCgpvcGVuX2dhdGVzGAUgAygLMhEudGFkYS52MS5PcGVuR2F0ZSJKCghPcGVuR2F0ZRIMCgRnYXRlGAEgASgJEgwKBG9wZW4YAiABKAUSEAoIYXBwcm92ZWQYAyABKAUSEAoIcmVqZWN0ZWQYBCABKAUihAIKDU91dGNvbWVTaWduYWwSEgoKcmVwb3NpdG9yeRgBIAEoCRIMCgRraW5kGAIgASgJEg4KBmNvbW1pdBgDIAEoCRIbChNwdWxsX3JlcXVlc3RfbnVtYmVyGAQgASgFEi8KC29jY3VycmVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRsaW5rGAYgASgJEg4KBnJlYXNvbhgHIAEoCRIOCgZydW5faWQYCCABKAkSJAoccHJvbW90ZWRfcHVsbF9yZXF1ZXN0X251bWJlchgJIAEoBRIPCgdjb3VudGVkGAogASgIEg4KBmF1dGhvchgLIAEoCTJcCg5PdXRjb21lU2VydmljZRJKCgtHZXRPdXRjb21lcxIbLnRhZGEudjEuR2V0T3V0Y29tZXNSZXF1ZXN0GhwudGFkYS52MS5HZXRPdXRjb21lc1Jlc3BvbnNlIgBCgAEKC2NvbS50YWRhLnYxQgxPdXRjb21lUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.GetOutcomesRequest
@@ -64,6 +64,13 @@ export type GetOutcomesResponse = Message<"tada.v1.GetOutcomesResponse"> & {
    * @generated from field: repeated tada.v1.OutcomeSignal signals = 4;
    */
   signals: OutcomeSignal[];
+
+  /**
+   * The gates that failed on a change that a person could still approve.
+   *
+   * @generated from field: repeated tada.v1.OpenGate open_gates = 5;
+   */
+  openGates: OpenGate[];
 };
 
 /**
@@ -72,6 +79,41 @@ export type GetOutcomesResponse = Message<"tada.v1.GetOutcomesResponse"> & {
  */
 export const GetOutcomesResponseSchema: GenMessage<GetOutcomesResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_outcome, 1);
+
+/**
+ * OpenGate counts changes. Many approvals for one gate say that the gate or its
+ * rule needs a look.
+ *
+ * @generated from message tada.v1.OpenGate
+ */
+export type OpenGate = Message<"tada.v1.OpenGate"> & {
+  /**
+   * @generated from field: string gate = 1;
+   */
+  gate: string;
+
+  /**
+   * @generated from field: int32 open = 2;
+   */
+  open: number;
+
+  /**
+   * @generated from field: int32 approved = 3;
+   */
+  approved: number;
+
+  /**
+   * @generated from field: int32 rejected = 4;
+   */
+  rejected: number;
+};
+
+/**
+ * Describes the message tada.v1.OpenGate.
+ * Use `create(OpenGateSchema)` to create a new message.
+ */
+export const OpenGateSchema: GenMessage<OpenGate> = /*@__PURE__*/
+  messageDesc(file_tada_v1_outcome, 2);
 
 /**
  * @generated from message tada.v1.OutcomeSignal
@@ -153,7 +195,7 @@ export type OutcomeSignal = Message<"tada.v1.OutcomeSignal"> & {
  * Use `create(OutcomeSignalSchema)` to create a new message.
  */
 export const OutcomeSignalSchema: GenMessage<OutcomeSignal> = /*@__PURE__*/
-  messageDesc(file_tada_v1_outcome, 2);
+  messageDesc(file_tada_v1_outcome, 3);
 
 /**
  * OutcomeService shows what became of merged changes: reverts and blames, and

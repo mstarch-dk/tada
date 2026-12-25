@@ -2,7 +2,9 @@
 language: 1
 kind: gate
 name: tests
-description: Every test of main reports a result, and none is worse than on main. New tests pass.
+description: >-
+  Every test of main reports a result, and none is worse than on main. New tests pass. Only a test that is gone from the code, and that the plan of the agent
+  names with a criterion of the item, need not report, and never in a refactoring.
 check: tests
 pass: >-
   result.comparisons.all(c,
@@ -10,4 +12,4 @@ pass: >-
   && size(c.missing) == 0
   && size(c.skipped) == 0
   && c.unexplained == "")
-inputs: {diff: required}
+inputs: {diff: required, plan: optional}

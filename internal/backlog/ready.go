@@ -2,6 +2,7 @@ package backlog
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -56,6 +57,11 @@ func (b Backlog) check(ctx context.Context, item *PreviewItem) (err error) {
 		all = append(all, why)
 	}
 	all = append(all, blocking(item.Number, item.RefusedWork))
+	if err := MayRead(ctx, q, pgUUID(item.ID)); errors.As(err, new(refusal)) {
+		all = append(all, item.Number+": "+err.Error())
+	} else if err != nil {
+		return err
+	}
 	item.Refused = strings.Join(slices.DeleteFunc(all, func(why string) bool { return why == "" }), ". ")
 	return nil
 }

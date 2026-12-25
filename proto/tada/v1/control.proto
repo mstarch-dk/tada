@@ -13,6 +13,11 @@ service ControlService {
   rpc Stop(StopRequest) returns (StopResponse) {}
   // Resume lets runs begin again after a pause.
   rpc Resume(ResumeRequest) returns (ResumeResponse) {}
+  // AllowUnattended lets a repository work without an approval in tada
+  // (ADR-0040). It is refused while GitHub does not meet the conditions.
+  rpc AllowUnattended(AllowUnattendedRequest) returns (AllowUnattendedResponse) {}
+  // EndUnattended takes that back. Every change then needs an approval again.
+  rpc EndUnattended(EndUnattendedRequest) returns (EndUnattendedResponse) {}
 }
 
 message Everything {}
@@ -32,7 +37,48 @@ message GetStatusResponse {
   int64 day_limit_microeuro = 7;
   // Runs that wait for an answer of a person. They take no place.
   repeated AskingRun asking = 8;
+  // Every repository, also those without the permission.
+  repeated Unattended unattended = 9;
 }
+
+// Unattended says whether a repository may work without an approval in tada.
+message Unattended {
+  // The repository in staging, and on GitHub.
+  string repository = 1;
+  string product = 2;
+  // The owner allowed it. It counts only while nothing is missing.
+  bool allowed = 3;
+  string allowed_by = 4;
+  google.protobuf.Timestamp allowed_at = 5;
+  string reason = 6;
+  // What forbids it now, for a person.
+  repeated string missing = 7;
+  // Agents get only items that are marked as public.
+  bool only_public_items = 8;
+  // Released items that cannot begin, because they have no such mark.
+  int32 released_without_mark = 9;
+}
+
+message AllowUnattendedRequest {
+  string repository = 1;
+  string reason = 2;
+  // What the app of tada cannot see on GitHub, and the owner looked up. Only
+  // administrators have exceptions from the rules on main.
+  bool confirm_exceptions = 3;
+  // The token of GitHub Actions may only read, unless a workflow says otherwise.
+  bool confirm_token = 4;
+}
+
+message AllowUnattendedResponse {
+  Unattended unattended = 1;
+}
+
+message EndUnattendedRequest {
+  string repository = 1;
+  string reason = 2;
+}
+
+message EndUnattendedResponse {}
 
 message AskingRun {
   string run_id = 1;

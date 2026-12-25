@@ -27,7 +27,7 @@ tada show <run id>
 One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
-2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. A file that no agent may change ends the run at once.
+2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
 3. **The change goes to staging,** and waits for the [decision](decide.md).
 
 ## Answer a run

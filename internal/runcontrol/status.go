@@ -24,6 +24,8 @@ type Status struct {
 	Active  []Active
 	Waiting []Waiting
 	Asking  []Asking
+	// Every repository, also those that need an approval for each change.
+	Unattended []Unattended
 	// In millionths of a euro, for the last 24 hours.
 	Spent, Reserved, DayLimit int64
 	RunsAtOnce                int32
@@ -106,6 +108,13 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 		}
 		for _, r := range asking {
 			s.Asking = append(s.Asking, Asking{r.ID.Bytes, r.StagingName, r.Item, r.Kind, r.Since.Time})
+		}
+		unattended, err := q.ListUnattended(ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range unattended {
+			s.Unattended = append(s.Unattended, Unattended(r))
 		}
 		return nil
 	})

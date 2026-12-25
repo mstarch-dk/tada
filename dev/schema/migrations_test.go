@@ -94,7 +94,9 @@ INSERT INTO item_pulls (repository_id, pull_request_number, item_number, complet
 INSERT INTO run_waits (run_id, number, step_id, kind) VALUES (id(1), 1, id(1), 'plan');
 INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), now(), now());
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
-INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));`
+INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));
+INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES (id(1), now(), false, '{}');
+INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
@@ -242,6 +244,12 @@ func TestRefused(t *testing.T) {
 			"UPDATE runs SET withdrawn_at = now()"},
 		{"reject without a reason", "rejection_has_reason",
 			"UPDATE approvals SET reason = NULL WHERE id = id(2)"},
+		{"approve in spite of a gate without a reason", "in_spite_of_has_reason",
+			"UPDATE approvals SET in_spite_of = '{lint}', reason = NULL WHERE id = id(1)"},
+		{"reject in spite of a gate", "in_spite_of_has_reason",
+			"UPDATE approvals SET in_spite_of = '{lint}' WHERE id = id(2)"},
+		{"leave a gate that passed to a person", "only_a_failure_is_for_a_person",
+			"UPDATE gate_results SET outcome = 'passed', for_person = true"},
 		{"a gate result without a tree", "gate_results_tree_hash_check",
 			"UPDATE gate_results SET tree_hash = ''"},
 		{"merge without the commits", "merged_has_commits",

@@ -113,34 +113,110 @@ func TestWhen(t *testing.T) {
 	require.ErrorContains(t, err, "can have no when")
 }
 
+// onFailure is a plan in which a gate has another on_failure.
+func onFailure(t *testing.T, gate, what string, stages ...[]string) (*Plan, error) {
+	t.Helper()
+	gates := shipped(t)
+	changed := gates[gate]
+	changed.OnFailure = what
+	gates[gate] = changed
+	return NewPlan(stages, gates)
+}
+
+// everyStage has the nine gates.
+var everyStage = [][]string{{"changed_files"}, {"secrets", "dependencies", "test_integrity"}, {"build", "lint", "tests"}, {"reproduction", "existing_tests"}}
+
+// TestFloor: no definition can loosen the checks that always block.
+func TestFloor(t *testing.T) {
+	for _, gate := range All {
+		for _, what := range []string{definition.Warn, definition.Person} {
+			_, err := onFailure(t, string(gate), what, everyStage...)
+			if slices.Contains([]Gate{ChangedFiles, Secrets, Dependencies, Build, Tests}, gate) {
+				require.ErrorContains(t, err, "always blocks", "%s %s", gate, what)
+				require.True(t, Blocks(string(gate)))
+			} else {
+				require.NoError(t, err, "%s %s", gate, what)
+				require.False(t, Blocks(string(gate)))
+			}
+		}
+	}
+	// Another name does not help.
+	gates := shipped(t)
+	gates["leaks"] = definition.Gate{Name: "leaks", Check: "secrets", Pass: "true", OnFailure: definition.Person}
+	_, err := NewPlan([][]string{{"changed_files"}, {"leaks"}}, gates)
+	require.ErrorContains(t, err, "always blocks")
+}
+
+// TestForPerson: the gate stays failed, and only the last try goes on after it.
+func TestForPerson(t *testing.T) {
+	plan, err := Phase1()
+	require.NoError(t, err)
+	var person []Gate
+	for _, name := range All {
+		if plan.gates[string(name)].person {
+			person = append(person, name)
+		}
+	}
+	require.ElementsMatch(t, []Gate{Lint, TestIntegrity, ExistingTests, Reproduction}, person)
+
+	var stopped Result
+	require.NoError(t, (&job{plan: plan}).judge(Lint, &stopped, rule.Commands{Commands: []rule.Command{{ExitCode: 1}}}, []string{"x"}, ""))
+	require.Equal(t, Failed, stopped.Outcome)
+	require.True(t, stopped.ForPerson)
+	require.True(t, Report{Results: []Result{stopped}}.Handoff().Results[0].ForPerson)
+	require.False(t, (&job{}).goesOn(stopped))
+	require.True(t, (&job{change: Change{Last: true}}).goesOn(stopped))
+	require.False(t, (&job{change: Change{Last: true}}).goesOn(Result{Outcome: Failed}))
+
+	report := Report{Gates: All}
+	for _, gate := range All {
+		report.Results = append(report.Results, Result{Gate: gate, Outcome: Passed})
+	}
+	require.Empty(t, report.Open())
+	at := func(gate Gate) *Result { return &report.Results[slices.Index(All, gate)] }
+	*at(Lint) = Result{Gate: Lint, Outcome: Failed, ForPerson: true}
+	require.Equal(t, []Gate{Lint}, report.Open())
+	require.False(t, report.Passed(), "nothing takes it for passed")
+	at(Tests).Outcome = Failed
+	require.Empty(t, report.Open(), "another gate failed too")
+	report.Results = report.Results[:len(All)-1]
+	at(Tests).Outcome = Passed
+	require.Empty(t, report.Open(), "a gate did not run")
+}
+
+// TestLintOnMain: findings that main has are no reason to refuse a change.
+func TestLintOnMain(t *testing.T) {
+	plan, err := Phase1()
+	require.NoError(t, err)
+	j := &job{plan: plan, baseline: Baseline{LintFailed: []string{"old"}}}
+	for _, test := range []struct {
+		commands []Command
+		want     Outcome
+	}{
+		{[]Command{{Run: "old", ExitCode: 1}, {Run: "new"}}, Passed},
+		{[]Command{{Run: "old", ExitCode: 1}, {Run: "new", ExitCode: 1}}, Failed},
+	} {
+		var result Result
+		require.NoError(t, j.judge(Lint, &result, j.linted(test.commands), nil, "good"))
+		require.Equal(t, test.want, result.Outcome)
+	}
+}
+
 // TestWarn: a gate that only warns stops nothing, and hides nothing.
 func TestWarn(t *testing.T) {
-	made := func(check string, stages ...[]string) (*Plan, error) {
-		gates := shipped(t)
-		gate := gates[check]
-		gate.OnFailure = definition.Warn
-		gates[check] = gate
-		return NewPlan(stages, gates)
-	}
-	files := []string{"changed_files"}
-	plan, err := made("secrets", files, []string{"secrets"})
+	plan, err := onFailure(t, "test_integrity", definition.Warn, []string{"changed_files"}, []string{"test_integrity"})
 	require.NoError(t, err)
 	result := Result{Stop: true}
-	require.NoError(t, (&job{plan: plan}).judge(Secrets, &result, rule.Secrets{}, []string{"Look at this."}, "good"))
+	require.NoError(t, (&job{plan: plan}).judge(TestIntegrity, &result, rule.TestIntegrity{Unreadable: []string{"x"}}, []string{"Look at this."}, "good"))
 	require.Equal(t, Warned, result.Outcome)
 	require.Equal(t, "Look at this.", result.Summary)
 	require.False(t, result.Stop)
-	report := Report{Gates: []Gate{Secrets}, Results: []Result{result}}
+	require.False(t, result.ForPerson)
+	report := Report{Gates: []Gate{TestIntegrity}, Results: []Result{result}}
 	require.True(t, report.Passed())
 	require.Equal(t, Continue, report.Decide(MaxTries))
 	require.Empty(t, report.Feedback())
-	require.Equal(t, artifact.GateResult{Gate: "secrets", Outcome: "warned", Summary: "Look at this.", NotChecked: []string{}}, report.Handoff().Results[0])
-
-	// Others rely on these.
-	_, err = made("changed_files", files)
-	require.ErrorContains(t, err, "cannot only warn")
-	_, err = made("tests", files, []string{"build", "lint", "tests"})
-	require.ErrorContains(t, err, "cannot only warn")
+	require.Equal(t, artifact.GateResult{Gate: "test_integrity", Outcome: "warned", Summary: "Look at this.", NotChecked: []string{}}, report.Handoff().Results[0])
 
 	var warn []string
 	for name, gate := range shipped(t) {

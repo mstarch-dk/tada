@@ -87,6 +87,7 @@ func TestVerdict(t *testing.T) {
 	require.Equal(t, Blocked, report(func(r *Report) { r.CI.HostAsked = false }))
 	require.Equal(t, NotReady, report(func(r *Report) { r.Commands[0].Failures = 1 }))
 	require.Equal(t, NotReady, report(func(r *Report) { r.Commands[1].Failures = 1 }), "nothing says which test")
+	require.Equal(t, KnownFailures, report(func(r *Report) { r.Commands = append(r.Commands, Measured{Kind: "lint", Failures: 1}) }), "the gates know what main has")
 	require.Equal(t, NotReady, report(func(r *Report) { r.Tests["a"][0] = Failed }), "no test passes")
 	for _, outcomes := range [][]Outcome{{Failed, Failed}, {Passed, Failed}, {"", Passed}} {
 		require.Equal(t, KnownFailures, report(func(r *Report) { r.Commands[1].Failures = 1; r.Tests["b"] = outcomes }))

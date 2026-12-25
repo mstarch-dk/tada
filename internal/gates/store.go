@@ -126,7 +126,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 			}
 			if err := q.CreateGateResult(ctx, db.CreateGateResultParams{
 				StepID: pgUUID(step), Gate: string(result.Gate), TreeHash: report.Tree, Outcome: string(result.Outcome),
-				Summary: fit(result.Summary), NotChecked: notChecked, EvidenceArtifactID: evidence,
+				Summary: fit(result.Summary), NotChecked: notChecked, EvidenceArtifactID: evidence, ForPerson: result.ForPerson,
 			}); err != nil {
 				return err
 			}

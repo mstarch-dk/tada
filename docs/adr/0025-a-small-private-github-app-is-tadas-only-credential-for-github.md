@@ -66,6 +66,8 @@ They are two rulesets because an exception covers every rule of its ruleset. Wit
 
 So without *Restrict updates*, nothing would have stopped the merge after an approval. tada cannot check that this rule is there. Each product needs it before the app is installed.
 
+*Note 2026-12-25, TASK-30.2 [Pull requests without an approval]: the documentation of GitHub says that reading the rules needs only the right to read metadata, which every app has. So `integrations` now compares them every five minutes for [work without an approval](../admin/unattended.md), and also sees whether the app itself has an exception. Who else has one stays hidden. This has run against made-up answers only, not against GitHub itself.*
+
 *Note 2026-12-22, decided and not built yet: a pull request can open without an approval in tada, if the owner allows it for the repository. The merge stays a person's decision in every mode, so the rules on `main` matter more ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
 ## Consequences

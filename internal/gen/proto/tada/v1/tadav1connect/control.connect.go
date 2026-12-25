@@ -40,6 +40,12 @@ const (
 	ControlServiceStopProcedure = "/tada.v1.ControlService/Stop"
 	// ControlServiceResumeProcedure is the fully-qualified name of the ControlService's Resume RPC.
 	ControlServiceResumeProcedure = "/tada.v1.ControlService/Resume"
+	// ControlServiceAllowUnattendedProcedure is the fully-qualified name of the ControlService's
+	// AllowUnattended RPC.
+	ControlServiceAllowUnattendedProcedure = "/tada.v1.ControlService/AllowUnattended"
+	// ControlServiceEndUnattendedProcedure is the fully-qualified name of the ControlService's
+	// EndUnattended RPC.
+	ControlServiceEndUnattendedProcedure = "/tada.v1.ControlService/EndUnattended"
 )
 
 // ControlServiceClient is a client for the tada.v1.ControlService service.
@@ -50,6 +56,11 @@ type ControlServiceClient interface {
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	// Resume lets runs begin again after a pause.
 	Resume(context.Context, *connect.Request[v1.ResumeRequest]) (*connect.Response[v1.ResumeResponse], error)
+	// AllowUnattended lets a repository work without an approval in tada
+	// (ADR-0040). It is refused while GitHub does not meet the conditions.
+	AllowUnattended(context.Context, *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error)
+	// EndUnattended takes that back. Every change then needs an approval again.
+	EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the tada.v1.ControlService service. By default,
@@ -81,14 +92,28 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("Resume")),
 			connect.WithClientOptions(opts...),
 		),
+		allowUnattended: connect.NewClient[v1.AllowUnattendedRequest, v1.AllowUnattendedResponse](
+			httpClient,
+			baseURL+ControlServiceAllowUnattendedProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("AllowUnattended")),
+			connect.WithClientOptions(opts...),
+		),
+		endUnattended: connect.NewClient[v1.EndUnattendedRequest, v1.EndUnattendedResponse](
+			httpClient,
+			baseURL+ControlServiceEndUnattendedProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("EndUnattended")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // controlServiceClient implements ControlServiceClient.
 type controlServiceClient struct {
-	getStatus *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
-	stop      *connect.Client[v1.StopRequest, v1.StopResponse]
-	resume    *connect.Client[v1.ResumeRequest, v1.ResumeResponse]
+	getStatus       *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
+	stop            *connect.Client[v1.StopRequest, v1.StopResponse]
+	resume          *connect.Client[v1.ResumeRequest, v1.ResumeResponse]
+	allowUnattended *connect.Client[v1.AllowUnattendedRequest, v1.AllowUnattendedResponse]
+	endUnattended   *connect.Client[v1.EndUnattendedRequest, v1.EndUnattendedResponse]
 }
 
 // GetStatus calls tada.v1.ControlService.GetStatus.
@@ -106,6 +131,16 @@ func (c *controlServiceClient) Resume(ctx context.Context, req *connect.Request[
 	return c.resume.CallUnary(ctx, req)
 }
 
+// AllowUnattended calls tada.v1.ControlService.AllowUnattended.
+func (c *controlServiceClient) AllowUnattended(ctx context.Context, req *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error) {
+	return c.allowUnattended.CallUnary(ctx, req)
+}
+
+// EndUnattended calls tada.v1.ControlService.EndUnattended.
+func (c *controlServiceClient) EndUnattended(ctx context.Context, req *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error) {
+	return c.endUnattended.CallUnary(ctx, req)
+}
+
 // ControlServiceHandler is an implementation of the tada.v1.ControlService service.
 type ControlServiceHandler interface {
 	// GetStatus shows what runs, what waits and why, and what is paused.
@@ -114,6 +149,11 @@ type ControlServiceHandler interface {
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	// Resume lets runs begin again after a pause.
 	Resume(context.Context, *connect.Request[v1.ResumeRequest]) (*connect.Response[v1.ResumeResponse], error)
+	// AllowUnattended lets a repository work without an approval in tada
+	// (ADR-0040). It is refused while GitHub does not meet the conditions.
+	AllowUnattended(context.Context, *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error)
+	// EndUnattended takes that back. Every change then needs an approval again.
+	EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -141,6 +181,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("Resume")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceAllowUnattendedHandler := connect.NewUnaryHandler(
+		ControlServiceAllowUnattendedProcedure,
+		svc.AllowUnattended,
+		connect.WithSchema(controlServiceMethods.ByName("AllowUnattended")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceEndUnattendedHandler := connect.NewUnaryHandler(
+		ControlServiceEndUnattendedProcedure,
+		svc.EndUnattended,
+		connect.WithSchema(controlServiceMethods.ByName("EndUnattended")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tada.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceGetStatusProcedure:
@@ -149,6 +201,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceStopHandler.ServeHTTP(w, r)
 		case ControlServiceResumeProcedure:
 			controlServiceResumeHandler.ServeHTTP(w, r)
+		case ControlServiceAllowUnattendedProcedure:
+			controlServiceAllowUnattendedHandler.ServeHTTP(w, r)
+		case ControlServiceEndUnattendedProcedure:
+			controlServiceEndUnattendedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -168,4 +224,12 @@ func (UnimplementedControlServiceHandler) Stop(context.Context, *connect.Request
 
 func (UnimplementedControlServiceHandler) Resume(context.Context, *connect.Request[v1.ResumeRequest]) (*connect.Response[v1.ResumeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.Resume is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) AllowUnattended(context.Context, *connect.Request[v1.AllowUnattendedRequest]) (*connect.Response[v1.AllowUnattendedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.AllowUnattended is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) EndUnattended(context.Context, *connect.Request[v1.EndUnattendedRequest]) (*connect.Response[v1.EndUnattendedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ControlService.EndUnattended is not implemented"))
 }

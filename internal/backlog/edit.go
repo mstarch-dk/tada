@@ -57,6 +57,7 @@ type Change struct {
 	NoRank      bool
 	Due         *string // as 2026-12-31
 	ForPerson   *bool
+	Public      *bool   // only a person can set it
 	Milestone   *string // its key or title
 	Labels      List
 
@@ -386,6 +387,9 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 	}
 	// Of a run that waits, whose person reads the answers before it goes on.
 	waiting := before.State == NeedsInfo && item.State == NeedsInfo
+	if err := public(a, before, &item, c, texts); err != nil {
+		return err
+	}
 	if item.ReleasedAt.Valid {
 		texts = texts || item.Title != before.Title || item.Body != before.Body || len(c.Answers) > 0 && !waiting
 		why := ""
@@ -419,7 +423,7 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 	}
 	if err := q.UpdateItem(ctx, db.UpdateItemParams{
 		ID: item.ID, State: item.State, Type: item.Type, Title: item.Title, Body: item.Body, ParentID: item.ParentID, MilestoneID: item.MilestoneID,
-		ForPerson: item.ForPerson, Labels: item.Labels, Priority: item.Priority, Rank: item.Rank, DueDate: item.DueDate,
+		ForPerson: item.ForPerson, Public: item.Public, Labels: item.Labels, Priority: item.Priority, Rank: item.Rank, DueDate: item.DueDate,
 		Plan: item.Plan, Notes: item.Notes, FinalSummary: item.FinalSummary, References: item.References, Documentation: item.Documentation,
 		Decisions: item.Decisions, ChangedFiles: item.ChangedFiles, DeclineReason: item.DeclineReason,
 		ReleasedAt: item.ReleasedAt, ReleasedBy: item.ReleasedBy, ReleaseType: item.ReleaseType, ReleaseMode: item.ReleaseMode,
@@ -449,6 +453,31 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 		return err
 	}
 	return talk(ctx, q, item.ID, c)
+}
+
+// public keeps the mark that everybody may read the item. Only a person gives it,
+// and only for what they have read: when somebody else changes what agents get,
+// it ends. Notes and summaries of runs and of tada itself do not reach agents
+// (the view agent_items).
+func public(a Actor, before db.WorkItem, item *db.WorkItem, c Change, criteria bool) error {
+	may := a.decides(auth.MarkPublic)
+	if c.Public != nil && *c.Public != before.Public {
+		if *c.Public && may != nil {
+			return may
+		}
+		item.Public = *c.Public
+	}
+	if may == nil {
+		return nil
+	}
+	changed := criteria || item.Title != before.Title || item.Body != before.Body || !slices.Equal(item.Labels, before.Labels) || len(c.Answers)+len(c.Questions) > 0
+	if a.kind == person || a.kind == assistant {
+		changed = changed || item.Notes != before.Notes || item.FinalSummary != before.FinalSummary
+	}
+	if changed {
+		item.Public = false
+	}
+	return nil
 }
 
 // fields sets what is in the row of the item and needs no look elsewhere.

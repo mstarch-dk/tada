@@ -223,6 +223,11 @@ func (f *backlogFlags) changing(c *tadav1.ItemChange, isNew bool) {
 		c.ForPerson = &yes
 		return err
 	})
+	f.BoolFunc("public", "everybody may read what is in it: texts, notes, questions and answers. A public repository that works without an approval needs this for each item. Only for a person with the role approver; --public=false takes it back", func(s string) error {
+		yes, err := strconv.ParseBool(s)
+		c.Public = &yes
+		return err
+	})
 
 	c.Labels, c.BlockedBy, c.Related, c.DiscoveredFrom = &tadav1.ListChange{}, &tadav1.ListChange{}, &tadav1.ListChange{}, &tadav1.ListChange{}
 	c.Assignees, c.References, c.Documentation = &tadav1.ListChange{}, &tadav1.ListChange{}, &tadav1.ListChange{}

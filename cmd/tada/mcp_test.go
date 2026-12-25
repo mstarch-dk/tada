@@ -70,6 +70,7 @@ func TestMCPTools(t *testing.T) {
 
 	offered := map[string]bool{
 		"stop_waiting_for": true,                    // only a person lets an item stop waiting
+		"public":           true,                    // only a person marks an item as public
 		"comments":         true, "questions": true, // add_note
 	}
 	for _, tool := range mcpTools {

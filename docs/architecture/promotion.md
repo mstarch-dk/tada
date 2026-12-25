@@ -154,10 +154,57 @@ The plan calls the part that resets staging the *sync controller*. It is in `int
 
 - **Only a person with the role approver,** with a login of the last hour. The decision belongs to one tree, which the person names.
 - `tada review` and the [page of the run](../../web/README.md) show the effect in the words of the agent with an example of before and after, the difference, the gates and what they did not check, the cost, and the text of the pull request.
-- **Not possible to approve:** a tree for which not every gate passed, and a run in which a script or a recording took the place of the model.
+- **An approval can accept a gate that failed** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)): `lint`, `test_integrity`, `existing_tests` or `reproduction`, after the last try of the agent. It names exactly the gates that failed and has a reason. Both are stored, and the pull request shows them. The promotion compares the gates again.
+- **Not possible to approve:** a tree for which any other gate did not pass, and a run in which a script or a recording took the place of the model.
 - **Every type of file can be approved** ([ADR-0042](../adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
 - **A rejection needs a reason.** The change leaves staging and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
+- **The owner can [allow a repository to work without an approval](../admin/unattended.md).** The permission and its conditions are built, and nothing uses them yet: every change still needs this decision.
 - Before the approval, no branch of the change is on GitHub. Afterwards, one promotion at a time for each repository.
+
+### The conditions for work without an approval
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  subgraph github["GitHub: product"]
+    rules["Rules on main"]
+    workflows["Workflows on main"]
+    readers["Public or private"]
+  end
+  integrations["integrations<br/>every five minutes"]
+  owner["Owner<br/>tada unattended allow"]
+  subgraph postgres["postgres"]
+    looks[("product_looks<br/>what is missing")]
+    permission[("unattended_permissions")]
+    items[("agent_items<br/>only public items")]
+  end
+  api["api"]
+  keeper["Promotion without<br/>an approval"]
+
+  rules --> integrations
+  workflows --> integrations
+  readers --> integrations
+  integrations --> looks
+  owner -->|"confirms, says why"| api
+  looks -->|"nothing missing?"| api
+  api --> permission
+  permission --> items
+  looks -->|"still nothing missing?"| keeper
+  permission --> keeper
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
+  class integrations,api,keeper service
+  class looks,permission,items store
+  class rules,workflows,readers external
+  class owner person
+  class keeper planned
+```
+
+`api` has no credential for GitHub, so it decides with what `integrations` saw last. A look that is older than 30 minutes counts as a missing condition.
 
 ## The number of the item
 

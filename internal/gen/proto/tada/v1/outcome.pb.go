@@ -76,7 +76,9 @@ type GetOutcomesResponse struct {
 	// Merges whose 30 days are not over yet.
 	Waiting int32 `protobuf:"varint,3,opt,name=waiting,proto3" json:"waiting,omitempty"`
 	// Every signal about a change of tada: certain, uncertain and cancelled ones.
-	Signals       []*OutcomeSignal `protobuf:"bytes,4,rep,name=signals,proto3" json:"signals,omitempty"`
+	Signals []*OutcomeSignal `protobuf:"bytes,4,rep,name=signals,proto3" json:"signals,omitempty"`
+	// The gates that failed on a change that a person could still approve.
+	OpenGates     []*OpenGate `protobuf:"bytes,5,rep,name=open_gates,json=openGates,proto3" json:"open_gates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -139,6 +141,83 @@ func (x *GetOutcomesResponse) GetSignals() []*OutcomeSignal {
 	return nil
 }
 
+func (x *GetOutcomesResponse) GetOpenGates() []*OpenGate {
+	if x != nil {
+		return x.OpenGates
+	}
+	return nil
+}
+
+// OpenGate counts changes. Many approvals for one gate say that the gate or its
+// rule needs a look.
+type OpenGate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Gate          string                 `protobuf:"bytes,1,opt,name=gate,proto3" json:"gate,omitempty"`
+	Open          int32                  `protobuf:"varint,2,opt,name=open,proto3" json:"open,omitempty"`
+	Approved      int32                  `protobuf:"varint,3,opt,name=approved,proto3" json:"approved,omitempty"`
+	Rejected      int32                  `protobuf:"varint,4,opt,name=rejected,proto3" json:"rejected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenGate) Reset() {
+	*x = OpenGate{}
+	mi := &file_tada_v1_outcome_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenGate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenGate) ProtoMessage() {}
+
+func (x *OpenGate) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_outcome_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenGate.ProtoReflect.Descriptor instead.
+func (*OpenGate) Descriptor() ([]byte, []int) {
+	return file_tada_v1_outcome_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *OpenGate) GetGate() string {
+	if x != nil {
+		return x.Gate
+	}
+	return ""
+}
+
+func (x *OpenGate) GetOpen() int32 {
+	if x != nil {
+		return x.Open
+	}
+	return 0
+}
+
+func (x *OpenGate) GetApproved() int32 {
+	if x != nil {
+		return x.Approved
+	}
+	return 0
+}
+
+func (x *OpenGate) GetRejected() int32 {
+	if x != nil {
+		return x.Rejected
+	}
+	return 0
+}
+
 type OutcomeSignal struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -166,7 +245,7 @@ type OutcomeSignal struct {
 
 func (x *OutcomeSignal) Reset() {
 	*x = OutcomeSignal{}
-	mi := &file_tada_v1_outcome_proto_msgTypes[2]
+	mi := &file_tada_v1_outcome_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -178,7 +257,7 @@ func (x *OutcomeSignal) String() string {
 func (*OutcomeSignal) ProtoMessage() {}
 
 func (x *OutcomeSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_outcome_proto_msgTypes[2]
+	mi := &file_tada_v1_outcome_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -191,7 +270,7 @@ func (x *OutcomeSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutcomeSignal.ProtoReflect.Descriptor instead.
 func (*OutcomeSignal) Descriptor() ([]byte, []int) {
-	return file_tada_v1_outcome_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_outcome_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *OutcomeSignal) GetRepository() string {
@@ -279,12 +358,19 @@ const file_tada_v1_outcome_proto_rawDesc = "" +
 	"\x12GetOutcomesRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
-	"repository\"\x95\x01\n" +
+	"repository\"\xc7\x01\n" +
 	"\x13GetOutcomesResponse\x12\x16\n" +
 	"\x06merges\x18\x01 \x01(\x05R\x06merges\x12\x1a\n" +
 	"\breverted\x18\x02 \x01(\x05R\breverted\x12\x18\n" +
 	"\awaiting\x18\x03 \x01(\x05R\awaiting\x120\n" +
-	"\asignals\x18\x04 \x03(\v2\x16.tada.v1.OutcomeSignalR\asignals\"\xfe\x02\n" +
+	"\asignals\x18\x04 \x03(\v2\x16.tada.v1.OutcomeSignalR\asignals\x120\n" +
+	"\n" +
+	"open_gates\x18\x05 \x03(\v2\x11.tada.v1.OpenGateR\topenGates\"j\n" +
+	"\bOpenGate\x12\x12\n" +
+	"\x04gate\x18\x01 \x01(\tR\x04gate\x12\x12\n" +
+	"\x04open\x18\x02 \x01(\x05R\x04open\x12\x1a\n" +
+	"\bapproved\x18\x03 \x01(\x05R\bapproved\x12\x1a\n" +
+	"\brejected\x18\x04 \x01(\x05R\brejected\"\xfe\x02\n" +
 	"\rOutcomeSignal\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -317,23 +403,25 @@ func file_tada_v1_outcome_proto_rawDescGZIP() []byte {
 	return file_tada_v1_outcome_proto_rawDescData
 }
 
-var file_tada_v1_outcome_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_tada_v1_outcome_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_tada_v1_outcome_proto_goTypes = []any{
 	(*GetOutcomesRequest)(nil),    // 0: tada.v1.GetOutcomesRequest
 	(*GetOutcomesResponse)(nil),   // 1: tada.v1.GetOutcomesResponse
-	(*OutcomeSignal)(nil),         // 2: tada.v1.OutcomeSignal
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*OpenGate)(nil),              // 2: tada.v1.OpenGate
+	(*OutcomeSignal)(nil),         // 3: tada.v1.OutcomeSignal
+	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
 }
 var file_tada_v1_outcome_proto_depIdxs = []int32{
-	2, // 0: tada.v1.GetOutcomesResponse.signals:type_name -> tada.v1.OutcomeSignal
-	3, // 1: tada.v1.OutcomeSignal.occurred_at:type_name -> google.protobuf.Timestamp
-	0, // 2: tada.v1.OutcomeService.GetOutcomes:input_type -> tada.v1.GetOutcomesRequest
-	1, // 3: tada.v1.OutcomeService.GetOutcomes:output_type -> tada.v1.GetOutcomesResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 0: tada.v1.GetOutcomesResponse.signals:type_name -> tada.v1.OutcomeSignal
+	2, // 1: tada.v1.GetOutcomesResponse.open_gates:type_name -> tada.v1.OpenGate
+	4, // 2: tada.v1.OutcomeSignal.occurred_at:type_name -> google.protobuf.Timestamp
+	0, // 3: tada.v1.OutcomeService.GetOutcomes:input_type -> tada.v1.GetOutcomesRequest
+	1, // 4: tada.v1.OutcomeService.GetOutcomes:output_type -> tada.v1.GetOutcomesResponse
+	4, // [4:5] is the sub-list for method output_type
+	3, // [3:4] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_outcome_proto_init() }
@@ -347,7 +435,7 @@ func file_tada_v1_outcome_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_outcome_proto_rawDesc), len(file_tada_v1_outcome_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

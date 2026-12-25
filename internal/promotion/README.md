@@ -5,9 +5,9 @@ The promotion of tada (Think, Architect, Develop, Assure): it brings a change fr
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
 go run ./cmd/tada file <run> <number> <new file>  # save a file that the difference does not show
-go run ./cmd/tada approve [--unseen <number>] [--not-shown <number>] <run> <tree>
+go run ./cmd/tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run> <tree> ["why"]
 go run ./cmd/tada reject <run> <tree> "why"
-go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, and the signals behind it
+go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, the signals behind it, and how often a failed gate was accepted
 ```
 
 | Part | Runs in | Does |
@@ -20,11 +20,13 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
+| [look.go](look.go) | `integrations` | Looks every five minutes whether a repository meets the conditions for work without an approval (ADR-0040) |
 | [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
 
 ## What to know
 
 - **One check, used twice.** `Load` runs before the approval and again before the promotion: every gate passed for this tree, a real model did the work, and what the person sees is stored. **No setting makes it weaker.** A run with the modes `fake` or `replay` is always refused; the tests of the success write the rows of a real run into a throwaway database.
+- **An approval can accept a gate that failed** ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)), if its row says `for_person`. `Load` puts it in `Open` and not in `Problems`. The approval has to name exactly these gates, with a reason, and `obstacles` compares them again at the promotion. The pull request has the names and the reason, which `harmless` makes plain text, and never the text of a gate.
 - **The tree is compared at the last moment:** after the branch was pushed and before the pull request opens, with staging, the product and the branch itself. All three are asked again.
 - **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres and a unique index allow one promotion at a time for each repository.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
@@ -40,6 +42,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The branch, the commit and the pull request of tada have the number of the item.** `promotions` keeps the name of the branch, so a promotion from before this rule goes on with its old one.
 - **The closing note of the agent is approved with the change.** The person sees the text in the evidence, and later agents read it only while the approval holds and the text is the same ([rules](../backlog/README.md#what-agents-may-write)).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
+
+- **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more. Nothing uses the permission yet.
 
 ## Criteria without a test
 

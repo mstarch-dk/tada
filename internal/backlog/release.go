@@ -93,12 +93,22 @@ func unfit(number, state string, forPerson, epic bool) string {
 	return ""
 }
 
+// MayRead refuses an item that the agents of its repository must not get
+// (ADR-0040).
+func MayRead(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
+	may, err := q.MayAgentsRead(ctx, item)
+	if err == nil && !may {
+		err = refuse(ErrRefused, "tada may work without an approval in this public repository, so agents get only items that are marked as public, and this one is not: tada item edit --public")
+	}
+	return err
+}
+
 func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode string) error {
 	if !slices.Contains(ReleaseTypes, workType) {
 		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
 	}
 	if mode = cmp.Or(mode, Manual); mode != Manual {
-		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
+		return refuse(ErrRefused, "tada cannot work in the mode %q yet, only in %s", mode, Manual)
 	}
 	if err := NotWaiting(ctx, q, item.ID); err != nil {
 		return err
@@ -125,6 +135,9 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 		return refuse(ErrRefused, "%s", why)
 	}
 	if err := NotRefused(ctx, q, item.ID); err != nil {
+		return err
+	}
+	if err := MayRead(ctx, q, item.ID); err != nil {
 		return err
 	}
 	version := item.Version

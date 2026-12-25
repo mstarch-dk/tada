@@ -119,6 +119,7 @@ tada plan acme/go-stockroom specification.md
 | **If a text changes** | When an assistant or an agent changes the title, text or criteria, or the text of the epic, the release ends. Read it and release again |
 | **If you change your mind** | End the release on the page of the item. A run that works already has to be [stopped](runs.md#stop) |
 | **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set. The estimate is the middle of the last runs of that type with that model, at most 20. With fewer than three, the page says that there is no estimate. It is no promise |
+| **Public items** | Where the owner [allowed work without an approval](../admin/unattended.md) in a public repository, an item needs the mark *public* before you can release it. An approver gives it |
 | **New packages** | Runs may pull packages only if the person who released is an administrator |
 
 ### Work that tada does not do

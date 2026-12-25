@@ -74,6 +74,8 @@ type Approval struct {
 	IsException bool
 	DecidedBy   pgtype.UUID
 	DecidedAt   pgtype.Timestamptz
+	// The gates that failed for this tree, and that the person accepted
+	InSpiteOf []string
 }
 
 // What a step produced: patches, reports, evidence. Never changed. The content is in object storage
@@ -233,6 +235,8 @@ type GateResult struct {
 	NotChecked         []string
 	EvidenceArtifactID pgtype.UUID
 	CreatedAt          pgtype.Timestamptz
+	// The gate failed, and its definition lets a person approve the change in spite of it
+	ForPerson bool
 }
 
 // Only for the hello path, which tests the local stack
@@ -364,6 +368,11 @@ type ModelCall struct {
 	StopReason       pgtype.Text
 }
 
+// The repositories whose agents get only items that are marked as public
+type OnlyPublicItem struct {
+	RepositoryID pgtype.UUID
+}
+
 // What became of a merged change. Only certain links count (ADR-0018)
 type OutcomeMetric struct {
 	PromotionID   pgtype.UUID
@@ -459,6 +468,17 @@ type PlanVersion struct {
 	Sha256  string
 	Content []byte
 	Problem pgtype.Text
+}
+
+// Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last
+type ProductLook struct {
+	RepositoryID   pgtype.UUID
+	LookedAt       pgtype.Timestamptz
+	Private        bool
+	RulesChangedAt pgtype.Timestamptz
+	Obstacles      []string
+	Failure        pgtype.Text
+	FailedAt       pgtype.Timestamptz
 }
 
 // The pull request on the product for an approved tree, and the commits of its merge
@@ -768,6 +788,15 @@ type ToolDefinition struct {
 	SeenAt     pgtype.Timestamptz
 }
 
+// The repositories in which the owner allows work without an approval in tada (ADR-0040)
+type UnattendedPermission struct {
+	RepositoryID pgtype.UUID
+	AllowedAt    pgtype.Timestamptz
+	AllowedBy    pgtype.UUID
+	Reason       string
+	Private      bool
+}
+
 // The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada
 type WorkItem struct {
 	ID            pgtype.UUID
@@ -804,6 +833,8 @@ type WorkItem struct {
 	ReleaseType   pgtype.Text
 	ReleaseMode   pgtype.Text
 	// Of an item in a plan: its place, type of work (ADR-0006), estimated lines, and the parts of the specification that it covers
-	Planned   []byte
+	Planned []byte
+	// A person said that everybody may read what is in the item
+	Public    bool
 	RuleWrong []byte
 }

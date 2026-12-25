@@ -6,4 +6,5 @@ description: At least one new test fails on the code of main, and passes with th
 check: reproduction
 when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 pass: size(result.failed) > 0
+on_failure: person
 inputs: {diff: required}
