@@ -1,9 +1,12 @@
-# tada
+# tada (Think, Architect, Develop, Assure)
 
-Think, Architect, Develop, Assure\
 The Agentic Development Automat
 
 An agentic software-delivery platform: you describe work, agents do it in sandboxes, gates check the result, and a person decides about it before it reaches your product. [What tada is](docs/introduction.md) explains it on one page.
+
+## Status
+
+tada is in early development. There is no release and no hosted service, and things change without notice. [What works today](docs/introduction.md#what-works-today) also says what is missing, and the [changelog](CHANGELOG.md) lists what users notice.
 
 ## Documentation
 
@@ -99,8 +102,16 @@ Backlog config decisions (reviewed once the repo existed, in TASK-1.1):
 - `auto_commit: false`: task changes are committed together with the code they describe, so one commit shows both the work and the task status that goes with it.
 - `check_active_branches: false`: there is one developer working on `main`, so there are no other branches whose task state needs merging. Revisit this when work runs in parallel on several branches or worktrees, because then task IDs and statuses can diverge between branches.
 
+## Contributing and support
+
+Pull requests, bug reports and ideas are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how, and the [code of conduct](CODE_OF_CONDUCT.md) applies. [SUPPORT.md](SUPPORT.md) says where to ask. Report a vulnerability in private, as described in [SECURITY.md](SECURITY.md).
+
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved. Parts made by others keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Copyright 2026 Martin Starch. tada is source-available under the [Functional Source License 1.1 with Apache 2.0 as future licence](LICENSE.md) (`FSL-1.1-ALv2`). In short:
 
-Report a vulnerability as described in [SECURITY.md](SECURITY.md).
+- **You may** use, change and share it for any purpose except the next one, also inside a company.
+- **You may not** offer it to others in a commercial product or service that competes with it.
+- **After two years,** each version is also available under the Apache License 2.0.
+
+Only the text of the licence counts, not this summary. Parts made by others keep their own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

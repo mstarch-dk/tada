@@ -10,6 +10,11 @@ For everybody who changes tada (Think, Architect, Develop, Assure) itself. Rules
 4. [What each test tier proves](dev-parity.md): read it before you rely on a passing test
 5. [The directory dev/](../dev/README.md): the tools behind the make targets
 
+## Contribute
+
+1. [Contributing](../CONTRIBUTING.md): how a change gets in, and under which licence
+2. [Code of conduct](../CODE_OF_CONDUCT.md)
+
 ## Understand the design
 
 1. [Architecture](architecture/README.md): the diagrams, and how to keep them current
