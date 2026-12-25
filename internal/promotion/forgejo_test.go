@@ -171,6 +171,13 @@ func newWorld(t *testing.T) *world {
 		h.must(t, "POST", "/orgs/"+org+"/repos", object{"name": name, "private": true, "default_branch": "main"}, nil)
 		if h == w.person {
 			git(t, w.dir, "push", "--quiet", "origin", "main")
+			// Forgejo notices the first push a moment later. Until then the repository is
+			// empty and has no pull requests: status 404.
+			require.Eventually(t, func() bool {
+				now := struct{ Empty bool }{true}
+				err := h.call(t.Context(), "GET", w.path, nil, &now)
+				return err == nil && !now.Empty
+			}, 30*time.Second, 50*time.Millisecond, "the stand-in for GitHub does not notice the first push")
 		}
 		var rules []object
 		h.must(t, "GET", "/repos/"+org+"/go-stockroom/branch_protections", nil, &rules)
