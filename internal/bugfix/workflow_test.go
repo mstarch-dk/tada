@@ -41,8 +41,9 @@ func newEnvironment(t *testing.T) *testsuite.TestWorkflowEnvironment {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflow(AgentStep)
-	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (definition.Pipeline, error) { // without a database
-		return (&Activities{Definitions: shipped(t)}).definition(pipelineName)
+	env.RegisterWorkflow(ReviewStep)
+	env.RegisterActivityWithOptions(func(context.Context, uuid.UUID) (Flow, error) { // without a database
+		return (&Activities{Definitions: shipped(t)}).flow(pipelineName)
 	}, activity.RegisterOptions{Name: "Definition"})
 	return env
 }
@@ -296,6 +297,7 @@ func TestReplay(t *testing.T) {
 			replayer.RegisterWorkflow(BugFix)
 			replayer.RegisterWorkflow(Pipeline)
 			replayer.RegisterWorkflow(AgentStep)
+			replayer.RegisterWorkflow(ReviewStep)
 			require.NoError(t, replayer.ReplayWorkflowHistoryFromJSONFile(nil, history))
 		})
 	}

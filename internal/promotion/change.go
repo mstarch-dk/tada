@@ -75,6 +75,15 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		}
 	}
 
+	// Nobody can approve in spite of this yet: that is step C of TASK-21.23
+	// [General pipeline]. Without a reviewer in the pipeline, there is no value.
+	switch c.Review.String {
+	case "none":
+		problem("No reviewer has looked at this change, although its pipeline has one.")
+	case "blocked":
+		problem("The reviewer has findings that block this change.")
+	}
+
 	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String}); {
 	case err == nil:
 		c.Approval = &approval

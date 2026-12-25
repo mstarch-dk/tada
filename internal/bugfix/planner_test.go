@@ -34,7 +34,7 @@ func TestPlannerWorkflow(t *testing.T) {
 			var a *Activities
 			var steps []StepInput
 			var ending Ending
-			env.OnActivity(a.Definition, mock.Anything, run).Return(shipped(t).Pipelines[c.pipeline], nil)
+			env.OnActivity(a.Definition, mock.Anything, run).Return(Flow{Pipeline: shipped(t).Pipelines[c.pipeline]}, nil)
 			env.OnActivity(a.Start, mock.Anything, run).Return(Plan{Base: Point{"base", "tree"}, Typed: true}, nil)
 			env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
 				steps = append(steps, in)

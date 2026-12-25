@@ -11,6 +11,7 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/definition"
 	"tada/internal/gates"
+	"tada/internal/review"
 	"tada/internal/untrusted"
 )
 
@@ -100,6 +101,21 @@ func inputText(kind definition.Artifact, content []byte) (string, error) {
 		return planText(content)
 	}
 	return "", fmt.Errorf("there are no words for the artifact %s", kind)
+}
+
+// findingsText is what a reviewer said, for the author of the change. tree is the
+// change that the author has now. If it is another one, the gates sent that back,
+// and no reviewer has seen it.
+func findingsText(content []byte, tree string) (string, error) {
+	var findings artifact.ReviewFindings
+	if err := json.Unmarshal(content, &findings); err != nil {
+		return "", err
+	}
+	text := review.Text(findings)
+	if findings.Tree != tree {
+		text = "This is about your work before its last change. You have perhaps repaired it already: then do not undo that.\n\n" + text
+	}
+	return text, nil
 }
 
 // diffText has the start of a large patch. The agent has the whole change in its

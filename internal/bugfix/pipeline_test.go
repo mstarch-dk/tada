@@ -35,7 +35,7 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 		executions++
 		env := newEnvironment(t)
 		var a *Activities
-		env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(pipeline, nil)
+		env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(Flow{Pipeline: pipeline}, nil)
 		env.OnActivity(a.Start, mock.Anything, run).Return(Plan{Base: Point{"base", "tree"}}, nil)
 		env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 		env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
@@ -78,14 +78,6 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 	require.Equal(t, append(wantSteps, stepDeliver), steps)
 	require.Equal(t, append(wantAttempts, 1), attempts)
 	require.Equal(t, []string{"t", stepImplement}, []string{last.Tree, last.Agent})
-}
-
-// TestWorkIsNotReady: the general pipeline is only a definition until this
-// package can run its agents (TASK-21.23, step B).
-func TestWorkIsNotReady(t *testing.T) {
-	_, err := (&Activities{Definitions: shipped(t)}).definition("work")
-	require.ErrorContains(t, err, "the pipeline work cannot run")
-	require.True(t, isPerson(err))
 }
 
 // TestUnsupported: what this version cannot do ends the run before it begins.
@@ -215,7 +207,7 @@ func TestOtherPipeline(t *testing.T) {
 		}
 		steps = append(steps, text)
 	}
-	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(pipeline, nil)
+	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(Flow{Pipeline: pipeline}, nil)
 	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Typed: true}, nil)
 	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note(in); return nil })
 	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {

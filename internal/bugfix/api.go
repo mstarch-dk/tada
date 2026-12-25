@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -138,7 +139,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Waits: waits, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Waits: waits, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -152,7 +153,10 @@ func settingsOf(m *tadav1.RunSettings) (Settings, error) {
 	if m == nil {
 		return Settings{}, invalid("a run needs settings")
 	}
-	s := Settings{Executor: m.Executor, Model: m.Model, Models: m.Models, GatewayMode: m.GatewayMode, FakeScript: m.FakeScript, Pipeline: m.Pipeline}
+	s := Settings{Executor: m.Executor, Model: m.Model, Models: m.Models, GatewayMode: m.GatewayMode, FakeScript: m.FakeScript, Pipeline: m.Pipeline, Executors: m.Executors, FakeScripts: m.FakeScripts}
+	if s.Pipeline == pipelineName { // every run without a name has it
+		s.Pipeline = ""
+	}
 	if m.RecordedRunId != "" {
 		id, err := parseID(m.RecordedRunId)
 		if err != nil {
@@ -173,6 +177,8 @@ type beginning struct {
 	// Waits is runs.waits. Empty for never, as for every released item until
 	// TASK-30.4 connects the modes of ADR-0040.
 	Waits string
+	// WorkType is what the person confirmed, or empty for that of the release.
+	WorkType string
 	// Only for a rework: who asks for it, and what the agent should change.
 	Caller  auth.Caller
 	Request string
@@ -256,12 +262,13 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, err
 	}
-	workType := ""
-	if !plans(settings.Pipeline) {
-		if workType, err = q.GetReleaseType(ctx, pgUUID(item)); err != nil {
-			return nil, nil, err
-		}
-		workType = cmp.Or(workType, "bug_fix") // a start by hand
+	released, err := q.GetReleaseType(ctx, pgUUID(item))
+	if err != nil {
+		return nil, nil, err
+	}
+	workType, err := workTypeOf(set.Pipelines[settings.pipeline()], b.WorkType, released)
+	if err != nil {
+		return nil, nil, invalid(err.Error())
 	}
 	around, err := backlog.ForStart(ctx, q, pgUUID(item))
 	if err != nil {
@@ -291,6 +298,29 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
 	})
+}
+
+// workTypeOf is the type of work of a run: what the person who starts it says, or
+// else what a person confirmed at the release. For a pipeline with one type, that
+// one is the default. A pipeline that plans has none.
+func workTypeOf(pipeline definition.Pipeline, confirmed, released string) (string, error) {
+	if plans(pipeline.Name) {
+		if confirmed != "" {
+			return "", errors.New("a run that makes a plan has no type of work")
+		}
+		return "", nil
+	}
+	work, types := cmp.Or(confirmed, released), strings.Join(pipeline.TaskTypes, ", ")
+	if work == "" && len(pipeline.TaskTypes) == 1 {
+		return pipeline.TaskTypes[0], nil
+	}
+	switch {
+	case work == "":
+		return "", fmt.Errorf("the gates of the pipeline %s go by the type of work, so say which one it is: %s", pipeline.Name, types)
+	case !slices.Contains(pipeline.TaskTypes, work):
+		return "", fmt.Errorf("the pipeline %s is not for the type of work %q, but for %s", pipeline.Name, work, types)
+	}
+	return work, nil
 }
 
 // precondition is what internal/backlog refuses, for the client.

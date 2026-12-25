@@ -25,6 +25,10 @@ import (
 // code.
 const pipelineName = "bugfix"
 
+// workName is the pipeline for every type of work, with a reviewer. A run only
+// has it if a person chooses it (TASK-21.23 [General pipeline]).
+const workName = "work"
+
 // planTool stores what a planner makes.
 const planTool = "backlog/plan"
 
@@ -61,10 +65,19 @@ type Progress struct {
 	Made string `json:",omitempty"`
 	// Ended is how an agent ended the run, or its last try, without a change.
 	Ended string `json:",omitempty"`
+	// Reviewers are those of Flow.
+	Reviewers []string `json:",omitempty"`
+}
+
+// Flow is a pipeline with what the workflow has to know about its agents.
+type Flow struct {
+	definition.Pipeline
+	// Reviewers are the steps whose agent judges the change and leaves none.
+	Reviewers []string `json:",omitempty"`
 }
 
 // Pipeline leads a run through the steps of its definition, to staging or to a
-// person. A change of it, of AgentStep or of internal/interpreter must still
+// person. A change of it, of AgentStep, of ReviewStep or of internal/interpreter must still
 // replay the recorded histories in testdata.
 func Pipeline(ctx workflow.Context, in PipelineInput) error {
 	progress, more, err := interpret(ctx, in)
@@ -124,9 +137,11 @@ type pipelineRun struct {
 func (r *pipelineRun) begin() error {
 	var a *Activities
 	// Once for the whole run, so that a newer worker cannot change its steps.
-	if err := workflow.ExecuteActivity(r.short, a.Definition, r.Next.Run).Get(r.short, &r.Pipeline); err != nil {
+	var flow Flow
+	if err := workflow.ExecuteActivity(r.short, a.Definition, r.Next.Run).Get(r.short, &flow); err != nil {
 		return err
 	}
+	r.Pipeline, r.Reviewers = flow.Pipeline, flow.Reviewers
 	if err := workflow.ExecuteActivity(r.short, a.Start, r.Next.Run).Get(r.short, &r.Next.Plan); err != nil {
 		return err
 	}
@@ -165,7 +180,10 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 	return interpreter.Result{Next: interpreter.Again, Problem: problem}
 }
 
-func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
+func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+	if slices.Contains(r.Reviewers, step.ID) {
+		return r.review(ctx, step, round)
+	}
 	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
 	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
 	in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
@@ -178,6 +196,11 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	}
 	if in.Drafts {
 		r.Count[step.ID], r.Lost, r.Made = done.Attempt, done.Lost, done.Made
+		return interpreter.Result{}, nil
+	}
+	if done.Ended == endUnchanged { // the gates and the reviewer look at the same change again
+		r.Count[step.ID], r.Lost = done.Attempt, done.Lost
+		r.Next.From, r.Next.Source = "", 0
 		return interpreter.Result{}, nil
 	}
 	if done.Ended != "" { // nothing was committed, and no gate has anything to judge
@@ -194,6 +217,7 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	}
 	r.Next.Head, r.Next.Agent = done.Committed.Head, step.ID
 	r.Next.From, r.Next.Source = "", 0
+	r.Next.Review = nil
 	return interpreter.Result{}, nil
 }
 
@@ -242,7 +266,7 @@ func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ i
 		if err := r.do(r.judging, stepBaseline, a.Baseline, nil); err != nil {
 			return interpreter.Result{}, err
 		}
-		for _, step := range judges(r.Pipeline.Steps, approval.ID) {
+		for _, step := range judges(r.Pipeline.Steps, approval.ID, r.Reviewers) {
 			verdict, err := r.judge(step, true) // the agent does not work again
 			if err != nil {
 				return interpreter.Result{}, err
@@ -256,15 +280,16 @@ func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ i
 }
 
 // judges returns the gate steps between the last agent before a step and that
-// step: all that judged the newest change.
-func judges(steps []definition.Step, before string) (found []definition.Step) {
+// step: all that judged the newest change. A reviewer changes nothing, so its step
+// does not count.
+func judges(steps []definition.Step, before string, reviewers []string) (found []definition.Step) {
 	var walk func([]definition.Step) bool
 	walk = func(steps []definition.Step) bool {
 		for _, step := range steps {
 			switch {
 			case step.ID == before:
 				return true
-			case step.Kind == definition.AgentStep:
+			case step.Kind == definition.AgentStep && !slices.Contains(reviewers, step.ID):
 				found = nil
 			case step.Kind == definition.GateStep:
 				found = append(found, step)
@@ -369,19 +394,33 @@ func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error)
 
 // Definition returns the pipeline for a new run. Its steps are data of tada, and
 // small, so they can be in the history (ADR-0032).
-func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (definition.Pipeline, error) {
+func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error) {
 	if run == uuid.Nil { // from a workflow of an older worker, which had only this one
-		return a.definition(pipelineName)
+		return a.flow(pipelineName)
 	}
 	row, err := db.New(a.Pool).GetRun(ctx, pgUUID(run))
 	if err != nil {
-		return definition.Pipeline{}, err
+		return Flow{}, err
 	}
 	settings, err := parseSettings(row.Settings)
 	if err != nil {
-		return definition.Pipeline{}, err
+		return Flow{}, err
 	}
-	return a.definition(settings.pipeline())
+	return a.flow(settings.pipeline())
+}
+
+func (a *Activities) flow(name string) (Flow, error) {
+	pipeline, err := a.definition(name)
+	if err != nil {
+		return Flow{}, err
+	}
+	flow := Flow{Pipeline: pipeline}
+	for _, step := range flat(pipeline.Steps) {
+		if step.Kind == definition.AgentStep && reviews(a.Definitions.Agents[step.Agent]) {
+			flow.Reviewers = append(flow.Reviewers, step.ID)
+		}
+	}
+	return flow, nil
 }
 
 func (a *Activities) definition(name string) (definition.Pipeline, error) {
@@ -414,7 +453,10 @@ func supported(set *definition.Set, pipeline definition.Pipeline) error {
 	if n := len(pipeline.Steps); n == 0 || pipeline.Steps[n-1].Kind != definition.Promote {
 		return errors.New("its last step must be promote, or its change stays where nobody sees it")
 	}
-	return supportedSteps(set, pipeline.Steps)
+	if err := supportedSteps(set, pipeline.Steps); err != nil {
+		return err
+	}
+	return supportedReview(set, pipeline.Steps)
 }
 
 func supportedSteps(set *definition.Set, steps []definition.Step) error {
@@ -427,7 +469,11 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 		case definition.LoopUntil:
 			err = supportedSteps(set, step.Steps)
 		case definition.AgentStep:
-			err = supportedAgent(set.Agents[step.Agent])
+			if agent := set.Agents[step.Agent]; reviews(agent) {
+				err = supportedReviewer(agent)
+			} else {
+				err = supportedAgent(agent)
+			}
 		case definition.GateStep:
 			if _, wrong := gates.NewPlan(step.Stages, set.Gates); wrong != nil {
 				err = fmt.Errorf("the gates of the step %s: %w", step.ID, wrong)
@@ -453,7 +499,7 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 }
 
 // readable are the inputs that text has words for.
-var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan, definition.Answers}
+var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan, definition.Answers, definition.ReviewFindings}
 
 // supportedAgent: a run takes a patch from an agent, and what the agent says
 // about it in a plan.

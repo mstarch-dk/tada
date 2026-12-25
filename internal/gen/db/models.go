@@ -595,6 +595,8 @@ type Run struct {
 	// Where the run waits for a person: never, after its plan, or also at each question of its agent. Read at each such point, so a change counts from the next one on
 	Waits    string
 	WorkType pgtype.Text
+	// What the reviewer said about the change in staging: passed, blocked (a finding that blocks still stands), or none (no usable review, so no reviewer has looked). NULL: the pipeline has no reviewer, or nothing is in staging. Only passed speaks for the change
+	Review pgtype.Text
 }
 
 type RunClass struct {
