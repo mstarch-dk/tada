@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T15:48:38Z'
+updated_date: '2026-12-25T16:47:26Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T15:48:38.330Z'
+  content: '2026-12-25T16:47:26.165Z'
 labels:
   - phase-2
   - definitions
@@ -157,6 +157,8 @@ Step B (2026-12-25), pull request 137: the pipeline work runs, started by hand w
 - When staging moves, the gates judge again and the reviewer does not; the artifact keeps the tree that it saw.
 - The seed gives the implementer the family of the reviewer, so work needs --model of another family there. Step D or the administrator has to set the models before work is the default.
 - tada run stores its item as a bug, whatever --type says; the type of the run counts for the gates.
+
+Step A is complete (2026-12-25, pull request 135). After 132 was merged it got the guides as a fifth kind of definition, the answer of the reviewer to each warning (review-findings version 3), and on_failure: person for unchanged_tests. make check passed on 505bfd1; the merge of main with 136 after it builds and passes the unit tests. Skipped: kill-test, which is only recommended, because the workflow did not change.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
