@@ -1,12 +1,15 @@
 ---
 id: TASK-21.16
 title: Acceptance traceability
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:37Z'
-updated_date: '2026-12-23T20:38:51Z'
+updated_date: '2026-12-25T10:34:04Z'
 field_updated_at:
-  content: '2026-12-23T20:38:51.714Z'
+  content: '2026-12-25T10:34:04.645Z'
+  status: '2026-12-25T10:34:04.645Z'
+  assignee: '2026-12-25T10:34:04.645Z'
 labels:
   - phase-2
   - gates
@@ -28,6 +31,9 @@ ordinal: 67160
 workflow_history:
   - at: '2026-12-22T07:39:38Z'
     status: To Do
+  - at: '2026-12-25T10:34:04Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -43,6 +49,22 @@ Confirmed acceptance criteria are worth nothing if nobody checks that each one i
 - [ ] #3 A criterion without a test waits for a person in manual, and is listed as not shown in auto and plan
 - [ ] #4 The approver sees each criterion with its test and result
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Built on the branch of 21.27 [Checks by type] (mstarch-dk/tada#127), because both change the gates and the page of a run.
+
+1. **Gate `criteria`** (check and definition), in the pipeline `bugfix` and ready for 21.23 [General pipeline]. `when: work.has_criteria`, `on_failure: warn`: so it never stops a change, in any mode. It needs no sandbox: it reads the plan, the files of the commit and the outcomes of the gate `tests`. A criterion is shown only if every test that the plan names for it is in the named file and passed. Everything else counts as not shown, with a reason in the words of tada: no plan or a wrong one, not named, a missing, skipped or failed test, a language that tada does not read, or a name that two tests can have.
+2. **Languages:** Go and Python through `internal/gates/integrity`, where a new language plugs in.
+3. **Handover:** `gate-results` version 4 has the criteria with their tests. The reviewer gets them and says for each shown criterion whether the tests fit: `review-findings` version 2. A task without criteria stays word for word the same, so the recordings and the comparison of reviewers stay valid.
+4. **Approver:** the evidence of a change has the criteria. The page, `tada review` and `read_change` of an assistant show each with its tests, their result and the word of the reviewer. A test that the reviewer finds not to fit counts as not shown.
+5. **Manual:** `ApproveChangeRequest` has the number of criteria that are not shown, like `unseen` for files (ADR-0042). Another number is refused, and the audit log has it. One place knows the mode, and today it says manual; 30.4 [Modes] gives it there.
+6. **Pull request:** the numbers of the criteria without a test that passed come first. Only numbers, because the texts of the backlog need not be public and an agent chose the names of the tests.
+7. Tests for the cheats, documents, diagrams, limits, and notes on ADR-0039 and ADR-0040.
+
+No migration: `item_criteria` and `gate_results` have what is needed.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

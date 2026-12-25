@@ -4,7 +4,7 @@ import { useLoad } from "./api";
 import { Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { ChangedFile, ChangedTests, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
@@ -183,6 +183,50 @@ function Tests({ changed }: { changed: ChangedTests }) {
   );
 }
 
+/** The acceptance criteria of the item. Those that no test shows need a confirmation of the approver. */
+function AskedFor({ criteria }: { criteria: Criteria | undefined }) {
+  if (!criteria) return <p>No gate looked at the acceptance criteria. Compare the change with the item.</p>;
+  return (
+    <>
+      {criteria.criteria.length === 0 && <p>The item has no acceptance criteria. Compare the change with its text.</p>}
+      <ul>
+        {criteria.criteria.map((c) => (
+          <li key={c.number}>
+            {c.number}. <Text>{c.text}</Text>
+            {!c.shown && (
+              <strong className="under">
+                Not shown: <Text>{c.why}</Text>
+              </strong>
+            )}
+            {c.tests.map((t, i) => (
+              <span className="under" key={i}>
+                <code>
+                  <Text>{`${t.file}::${t.name}`}</Text>
+                </code>{" "}
+                <Badge>{t.result}</Badge> {t.why && <Text>{t.why}</Text>}
+                {t.onMain && " The product has this test already."}
+              </span>
+            ))}
+            {c.said && (
+              <span className="under">
+                The agent says: <Text>{c.said}</Text>
+              </span>
+            )}
+            {c.review ? (
+              <span className="under">
+                The reviewer, also an agent, finds that the tests {c.review.fits ? "fit" : <strong>do not fit</strong>}: <Text>{c.review.explanation}</Text>
+              </span>
+            ) : (
+              c.shown && <span className="under">No reviewer judged whether the tests fit.</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {criteria.unknown.length > 0 && <p className="warning">The plan of the agent names criteria that the item does not have: {criteria.unknown.join(", ")}</p>}
+    </>
+  );
+}
+
 /** New names of the product that a change also gave to its tests. */
 function Renames({ changed }: { changed: ChangedTests }) {
   return (
@@ -206,7 +250,7 @@ function Renames({ changed }: { changed: ChangedTests }) {
 }
 
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
-  const warned = change.gates.filter((gate) => gate.outcome === "warned");
+  const warned = change.gates.filter((gate) => gate.outcome === "warned" && !(gate.gate === "criteria" && change.criteria)); // it has its own section
   return (
     <>
       {change.changedTests && change.changedTests.tests.length > 0 && (
@@ -239,6 +283,9 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
           </ul>
         </Section>
       )}
+      <Section title="What was asked for, and the tests that show it" note="The agent chose the tests. tada checked that they exist and passed, and not what they prove.">
+        <AskedFor criteria={change.criteria} />
+      </Section>
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
         {change.explanation ? <Block>{change.explanation}</Block> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
       </Section>

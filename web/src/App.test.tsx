@@ -176,6 +176,41 @@ test("files that the page does not show are named, and an approval confirms them
   expect(approved[0]).toMatchObject({ tree, unseen: 2 });
 });
 
+test("each criterion has its tests, and an approval confirms those that no test shows", async () => {
+  const criteria = {
+    toConfirm: 2, unknown: [9],
+    criteria: [
+      { number: 1, text: "Totals are right", shown: true, tests: [{ file: "a_test.go", name: "TestA", result: "passed", onMain: true }] },
+      { number: 2, text: "It is fast", why: "The plan says that no test shows it.", said: "Look at the time" },
+      { number: 3, text: "It is safe", why: "The reviewer objects.", tests: [{ file: "b_test.go", name: "TestB", result: "skipped", why: "It was skipped." }], review: { fits: false, explanation: "It checks nothing" } },
+    ],
+  };
+  const gates = [{ gate: "criteria", outcome: "warned", summary: "Without one: 2, 3." }];
+  const { container } = open(`/runs/${id}`, { change: { ...change, criteria, gates } });
+  fireEvent.click(await screen.findByText("Approve this tree"));
+  for (const text of [
+    "a_test.go::TestA passed", "The product has this test already", "No reviewer judged", "Not shown: The plan says that no test shows it.", "The agent says: Look at the time",
+    "b_test.go::TestB skipped It was skipped.", "do not fit: It checks nothing", "does not have: 9", "No test shows 2 acceptance criteria",
+  ]) {
+    expect(container.textContent).toContain(text);
+  }
+  expect(container.textContent).not.toContain("Warnings of the gates");
+  const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
+  expect(button.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(button);
+  await waitFor(() => expect(approved).toHaveLength(1));
+  expect(approved[0]).toMatchObject({ tree, unseen: 0, notShown: 2 });
+  cleanup();
+
+  open(`/runs/${id}`, { change: { ...change, criteria: {} } });
+  await screen.findByText(/has no acceptance criteria/);
+  cleanup();
+  open(`/runs/${id}`, { change: { ...change, criteria: undefined, gates } });
+  await screen.findByText(/No gate looked at the acceptance criteria/);
+  screen.getByText("Warnings of the gates");
+});
+
 test("a rejection needs a reason and names the tree", async () => {
   open(`/runs/${id}`);
   fireEvent.click(await screen.findByText("Reject this tree"));
@@ -246,6 +281,7 @@ test("text of an agent is only text", async () => {
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
       changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
+      criteria: { criteria: [{ number: 1, text: attack, why: attack, said: attack, tests: [{ file: attack, name: attack, result: attack, why: attack }], review: { explanation: attack } }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },

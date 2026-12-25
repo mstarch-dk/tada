@@ -67,6 +67,8 @@ type Evidence struct {
 	// TestIntegrity has the tests of the product that the change alters. Nil: no
 	// gate looked at them.
 	TestIntegrity *rule.TestIntegrity `json:"test_integrity,omitempty"`
+	// Criteria are what the item asks for. Nil: no gate looked at them.
+	Criteria *Criteria `json:"criteria,omitempty"`
 }
 
 // File that differs.

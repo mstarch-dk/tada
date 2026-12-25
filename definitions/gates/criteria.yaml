@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: criteria
+description: >-
+  Each acceptance criterion of the item has a test that the plan of the agent names, that is in the change and that passed. A criterion without one does not
+  stop the change (ADR-0039). The approver sees it as not shown.
+check: criteria
+when: work.has_criteria
+pass: result.criteria.all(c, c.shown)
+on_failure: warn
+inputs: {diff: required, plan: optional}

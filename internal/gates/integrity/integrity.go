@@ -132,6 +132,25 @@ func Concerns(name string, isTest func(string) bool) bool {
 	return !slices.ContainsFunc(languages, func(l language) bool { return l.source(name) }) && named.MatchString(name)
 }
 
+// Tests returns the names of the tests in a file, such as TestX or
+// TestClass::test_x. read is false if nothing here can tell them apart.
+func Tests(name string, content []byte, isTest func(string) bool) (names []string, read bool) {
+	l := readerOf(name, isTest)
+	if l == nil || content == nil {
+		return nil, false
+	}
+	units, err := l.read(name, content)
+	if err != nil {
+		return nil, false
+	}
+	for _, u := range units {
+		if u.test {
+			names = append(names, u.name)
+		}
+	}
+	return names, true
+}
+
 // Compare needs the files for which Reads is true and the changed ones for which
 // Concerns is true, by their paths. isTest has the test files that the
 // specification of the repository names.
