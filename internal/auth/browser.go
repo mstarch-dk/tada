@@ -33,7 +33,7 @@ func NewBrowser(s *Sessions, address string) (*Browser, error) {
 		return nil, fmt.Errorf("%q is not the address of a site, such as https://tada.example", address)
 	}
 	b := &Browser{sessions: s, address: address, secure: u.Scheme == "https"}
-	s.cookie = b.name("tada_session")
+	s.cookie, s.pages = b.name("tada_session"), address
 	return b, nil
 }
 

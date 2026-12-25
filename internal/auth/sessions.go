@@ -27,6 +27,7 @@ type Sessions struct {
 	Pool   *pgxpool.Pool
 	Issuer string // of the logins that count
 	cookie string // that has the token in a browser; empty: only the header counts
+	pages  string // the address of the pages; empty: there are none
 }
 
 // identity is a person as a login describes them.

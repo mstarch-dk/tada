@@ -78,6 +78,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(promotion.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
+	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options))
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options))
@@ -87,6 +88,8 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
+	_, err = auth.NewBrowser(sessions, server.URL) // so that api says where its pages are
+	require.NoError(t, err)
 	t.Setenv("TADA_API", server.URL)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("TADA_REPOSITORY", c.repository)

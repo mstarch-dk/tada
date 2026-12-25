@@ -102,7 +102,7 @@ tada plan acme/go-stockroom specification.md
 
 ## Release items to tada
 
-**With a release you say: tada may do this, with this text.** Only a person can release, and only on the pages: on the backlog choose *Release items*, or *Release to tada* on an item.
+**With a release you say: tada may do this, with this text.** Only a person can release, and only on the pages: on the backlog choose *Release items*, or *Release to tada* on an item. [Your assistant](../assistants.md#decide-on-the-page-that-it-names) can say what is missing and give you the address of the page with the items chosen.
 
 1. **Choose** one item, several, or an epic, which stands for the open items inside it.
 2. **Answer the questions** at the top. An item begins only when each request that it waits for has a yes. A need that shows only during the work ends the run, and tada asks then.
@@ -119,7 +119,7 @@ tada plan acme/go-stockroom specification.md
 
 ## Answer requests
 
-A request is a question that a person answers with yes or no. It comes from tada, an agent, or `tada request raise`. It waits on the page of the backlog under *Waits for a person*, with what it holds back.
+A request is a question that a person answers with yes or no. It comes from tada, an agent, or `tada request raise`. It waits on the page of the backlog under *Waits for a person*, with what it holds back. You answer it on the page of an item that it holds back, or with the release. One that holds back no item is at the top of the page of the backlog, and you answer it there.
 
 - **A yes** lets the items begin, and the agent is told. It opens nothing by itself.
 - **A no** keeps them blocked: change or decline them.

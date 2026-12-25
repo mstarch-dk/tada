@@ -97,7 +97,7 @@ export function Add({ name, busy, onSave, long }: { name: string; busy: boolean;
 export function Choice({ name, value, options, onChange, empty }: { name: string; value: string; options: (string | [string, string])[]; onChange: (value: string) => void; empty?: string }) {
   return (
     <label>
-      {name}
+      <Text>{name}</Text>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {empty !== undefined && <option value="">{empty}</option>}
         {options.map((option) => {

@@ -14,18 +14,18 @@ import (
 // mostAnswer is how many characters of JSON an answer of a tool has. Claude Code
 // takes an answer over 50,000 out of the conversation and into a file, where the
 // assistant has to look for it, and other clients can drop the end without a
-// word. The rest is for the mark and the line above it.
+// word. The rest is for the mark and what stands above it.
 const mostAnswer = 48_000
 
 const leastText = 400 // characters that stay of a long text before lists lose entries
 
 // fitted returns the JSON of an answer with visible characters only, and cuts
-// it if it is too long. The JSON stays whole. The longest texts lose their
+// it if it is longer than most. The JSON stays whole. The longest texts lose their
 // middle first, because the end of an output often has the error, and short
 // fields such as a status or the result of a gate stay. Only if that is not
 // enough do lists lose their end. Each place says so.
-func fitted(answer string) (text string, cut bool, err error) {
-	if text = escaped(answer); utf8.RuneCountInString(text) <= mostAnswer {
+func fitted(answer string, most int) (text string, cut bool, err error) {
+	if text = escaped(answer); utf8.RuneCountInString(text) <= most {
 		return text, false, nil
 	}
 	var whole any
@@ -42,10 +42,10 @@ func fitted(answer string) (text string, cut bool, err error) {
 			return true // ends the search
 		}
 		text = escaped(strings.TrimSpace(out.String()))
-		return utf8.RuneCountInString(text) <= mostAnswer
+		return utf8.RuneCountInString(text) <= most
 	}
 	// Search finds the first that is too long, so the one before it fits.
-	if n := sort.Search(mostAnswer-leastText, func(n int) bool { return !try(leastText+n, math.MaxInt) }); n > 0 && try(leastText+n-1, math.MaxInt) {
+	if n := sort.Search(most-leastText, func(n int) bool { return !try(leastText+n, math.MaxInt) }); n > 0 && try(leastText+n-1, math.MaxInt) {
 		return text, true, err
 	}
 	const longest = 1000 // no list with more entries fits

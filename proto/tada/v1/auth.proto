@@ -67,6 +67,9 @@ message GetCallerResponse {
   Person person = 1;
   // The name of the assistant that acts for the person. Empty: the person.
   string assistant = 2;
+  // The address of the pages for a browser, such as https://tada.example. Empty:
+  // this server has none (ADR-0035).
+  string pages = 3;
 }
 
 message LogoutRequest {}
