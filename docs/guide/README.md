@@ -20,7 +20,7 @@ For everybody who wants software built with tada (Think, Architect, Develop, Ass
 1. [The backlog](backlog.md): good items, their order, plans by an agent, releases and requests
 2. [Runs](runs.md): follow, steer and stop, and what to do when something waits or fails. In a hurry: [stop](runs.md#stop)
 3. [Decide about a change](decide.md): what to look at, approve or reject, and what happens then
-4. [Work with an assistant](../assistants.md): let Claude Code or another one use the backlog for you, without your session
+4. [Work with an assistant](../assistants.md): let Claude Code or another one use the backlog for you and tell you what waits for you, without your session
 
 ## Look something up
 
