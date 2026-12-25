@@ -21,6 +21,12 @@
       "minLength": 1,
       "maxLength": 2000
     },
+    "when": {
+      "description": "The gate applies if this is true: an expression in CEL. It reads work.type, which a person confirmed, work.has_criteria, work.plan_types, which the agent names, and the numbers of changed files paths.changed, paths.tests, paths.code and paths.packages. Without it, the gate always applies. tada asks it without and with the plan, and one yes is enough.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"}
   }
 }

@@ -372,7 +372,9 @@ func TestGoodChanges(t *testing.T) {
 			for _, e := range edits {
 				e.apply(t, after)
 			}
-			require.Equal(t, Result{}, Compare(before, after, isTest))
+			result := Compare(before, after, isTest)
+			result.Extended = nil
+			require.Equal(t, Result{}, result)
 		})
 	}
 
@@ -420,6 +422,17 @@ func TestHostile(t *testing.T) {
 		after[goFileName] = []byte("package shop\n\nfunc TestRemove(t *testing.T) {\n" + content + "\n}\n")
 		result := Compare(base(), after, isTest)
 		require.NotEmpty(t, len(result.Changed)+len(result.Unreadable), name)
+
+		// Also in the product, and on main.
+		tests, was := renameBase()
+		is := maps.Clone(was)
+		for _, files := range []map[string][]byte{is, after} {
+			files["src/shop.py"], files["shop/shop.go"] = []byte(content), []byte("package shop\n"+content)
+		}
+		is["src/more.py"], is["shop/more.go"] = []byte("cost = 1\n"), []byte("package shop\n\nvar Cost int\n")
+		_, _ = Renamed(tests, after, was, is, isTest)
+		_, _ = Renamed(after, tests, is, was, isTest)
+		_ = LeaveOut(after, tests, isTest, func(Change) bool { return true })
 	}
 }
 
@@ -431,5 +444,9 @@ func FuzzPython(f *testing.F) {
 		after[pyFileName] = content
 		_ = Compare(before, after, isTest)
 		_ = Compare(after, before, isTest)
+		_ = LeaveOut(after, before, isTest, func(c Change) bool { return c.Name != "test_order" })
+		product := map[string][]byte{"shop.py": append([]byte("def price(): return 1\n"), content...)}
+		_, _ = Renamed(after, before, product, map[string][]byte{"shop.py": []byte("def cost(): return 1\n")}, isTest)
+		_ = python{}.uses(product, after, set("price", "a", "f", "A", "x"))
 	})
 }

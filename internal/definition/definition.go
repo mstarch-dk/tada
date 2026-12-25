@@ -116,7 +116,10 @@ type Gate struct {
 	Name  string `yaml:"name"`
 	Check string `yaml:"check"`
 	// Pass is the rule in CEL over the typed result of the check.
-	Pass   string `yaml:"pass"`
+	Pass string `yaml:"pass"`
+	// When is a rule in CEL that says whether the gate applies to a change. Empty:
+	// always (ADR-0039).
+	When   string `yaml:"when"`
 	Inputs Inputs `yaml:"inputs"`
 }
 

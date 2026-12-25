@@ -45,8 +45,9 @@ type Comparison = rule.Comparison
 
 // compare the outcomes of a command with those of main. Only a failure of a test
 // of main can be in quarantine: a listed test still has to report, and a new one
-// with its name is not the one that a person listed.
-func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int, listed quarantine) Comparison {
+// with its name is not the one that a person listed. leftOut says which tests of
+// main had no chance to report; nil: none.
+func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int, listed quarantine, leftOut func(string) bool) Comparison {
 	var c Comparison
 	for _, name := range slices.Sorted(maps.Keys(base.Tests)) {
 		outcome := outcomes[name]
@@ -63,6 +64,8 @@ func compare(base BaselineTests, outcomes environment.Outcomes, exitCode int, li
 			c.Failed = append(c.Failed, name)
 		case outcome == environment.Skipped:
 			c.Skipped = append(c.Skipped, name)
+		case leftOut != nil && leftOut(name):
+			c.LeftOut = append(c.LeftOut, name)
 		default:
 			c.Missing = append(c.Missing, name)
 		}

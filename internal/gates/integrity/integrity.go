@@ -46,6 +46,8 @@ type Result struct {
 	// Ignored are files that did not change and cannot be read, so nobody knows
 	// what their tests use.
 	Ignored []string
+	// Extended are tests that have all that they had, and more.
+	Extended []Change
 }
 
 // language reads the tests of a language.
@@ -65,6 +67,16 @@ type language interface {
 	sees(user, used *unit, in *side) bool
 	// hides says whether a new unit gets between an old one and what that used.
 	hides(added, old *unit) bool
+
+	// declares returns what a file of the product declares.
+	declares(path string, content []byte) ([]declared, error)
+	// namesIn returns the names in a file, also those of other things.
+	namesIn(content []byte) map[string]bool
+	// uses finds the places in the tests that mean something in one of the files of
+	// the product. It leaves out a place if it is not sure.
+	uses(product, tests map[string][]byte, wanted map[string]bool) []use
+	// without returns a file without these units, which nothing else in it uses.
+	without(content []byte, units []*unit, out map[*unit]bool) []byte
 }
 
 // languages is where another one plugs in.
@@ -128,6 +140,7 @@ func Compare(before, after map[string][]byte, isTest func(string) bool) Result {
 	for _, l := range languages {
 		compareLanguage(l, before, after, isTest, &result)
 	}
+	slices.SortFunc(result.Extended, byName)
 	for _, name := range slices.Sorted(maps.Keys(before)) {
 		old := before[name]
 		now, there := after[name]
@@ -145,11 +158,13 @@ func Compare(before, after map[string][]byte, isTest func(string) bool) Result {
 			result.Unreadable = append(result.Unreadable, name)
 		}
 	}
-	slices.SortFunc(result.Changed, func(a, b Change) int {
-		return strings.Compare(a.File+"\x00"+a.Name, b.File+"\x00"+b.Name)
-	})
+	slices.SortFunc(result.Changed, byName)
 	slices.Sort(result.Unreadable)
 	return result
+}
+
+func byName(a, b Change) int {
+	return strings.Compare(a.File+"\x00"+a.Name, b.File+"\x00"+b.Name)
 }
 
 // switchesOff has the words with which test tools of other languages leave out
@@ -196,6 +211,9 @@ type unit struct {
 	open bool
 	// also are words that no addition may bind, next to those of the text.
 	also map[string]bool
+	// at is where it is in its file, with its comment or decorators. Parts of one
+	// statement have the same.
+	at span
 	// words that it mentions; bare are those that are looked up in the file, and
 	// params those that are looked up as fixtures.
 	words, bare, params map[string]bool
@@ -228,7 +246,15 @@ func newSide(units []*unit) *side {
 	return s
 }
 
-func compareLanguage(l language, before, after map[string][]byte, isTest func(string) bool, result *Result) {
+// touched is what a change does to the units of a language from before.
+type touched struct {
+	units []*unit
+	tests map[*unit]Change
+	// helpers are units that differ, or that use one that does.
+	helpers map[*unit]bool
+}
+
+func compareLanguage(l language, before, after map[string][]byte, isTest func(string) bool, result *Result) touched {
 	reads := func(name string) bool { return readerOf(name, isTest) == l }
 	same := func(name string) bool {
 		old, ok := before[name]
@@ -310,6 +336,12 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 		}
 		how := difference(was, is)
 		if how == "" {
+			c := comparison{}
+			for i, u := range was {
+				if u.test && !c.equal(u.text, is[i].text) {
+					result.Extended = append(result.Extended, Change{File: u.file, Name: u.name})
+				}
+			}
 			continue
 		}
 		for _, u := range was {
@@ -367,9 +399,9 @@ func compareLanguage(l language, before, after map[string][]byte, isTest func(st
 	for _, u := range old.units {
 		if change, ok := changed[u]; ok {
 			result.Changed = append(result.Changed, change)
-			delete(changed, u)
 		}
 	}
+	return touched{units: old.units, tests: changed, helpers: seen}
 }
 
 func what(u *unit) string {

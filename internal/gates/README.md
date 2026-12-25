@@ -22,7 +22,7 @@ case gates.ToPerson: // needs_person
 ```
 
 - **Without a `Plan`, the nine gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
-- **`Work` is what the change was made for:** the type and the criteria of the item, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then no existing test may change.
+- **`Work` is what the change was made for:** the type and the criteria of the item, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then every gate applies and no existing test may change.
 - **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
@@ -34,6 +34,36 @@ case gates.ToPerson: // needs_person
 - **Tell the agent to write a test that fails without the fix and works with the old code.** The gate asks for it.
 - **All text in a report can come from untrusted code,** except the names of gates and outcomes. Escape it where it is shown.
 
+## Which gates apply
+
+A gate definition can have a rule `when` ([ADR-0039](../../docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). Without one, the gate always applies.
+
+```yaml
+when: work.type == "bug_fix" || "bug_fix" in work.plan_types
+```
+
+| Name | What it is |
+| --- | --- |
+| `work.type` | The type that a person confirmed |
+| `work.has_criteria` | The item has acceptance criteria |
+| `work.plan_types` | The types that the plan of the agent names. Nobody has checked them |
+| `paths.changed`, `.tests`, `.code`, `.packages` | Numbers of changed files: all, those of the tests, the others, and those that name packages |
+
+- **tada asks each rule twice:** without the plan, and then with it. One yes is enough, so a plan can only add a gate.
+- **In doubt, a gate applies:** when nobody confirmed a type, and when a rule ends with an error.
+- **`not_applied` in the report** has the gates that did not apply, with the rule and what it read. They are not in `gates` and have no row.
+- **A check that others need, or that shares a sandbox, can have no `when`:** `changed_files`, `build`, `lint`, `tests`.
+
+| Gate | Applies to | What it wants |
+| --- | --- | --- |
+| `reproduction` | Bug fix | A new test that fails on the old code |
+| `changed_lines` | Small feature | At most 400 added and removed lines. Tests, lock files and generated code do not count. A mark for generated code only counts if `main` has it already |
+| `only_tests` | Test addition, or a plan that names nothing else | Nothing but tests changed |
+| `unchanged_tests` | Refactoring | The tests of `main` are as they were, also without new assertions in them |
+| The others | Every type | |
+
+**The pipeline `bugfix` has the nine gates of phase 1.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline, 21.23 [General pipeline].
+
 ## How a liar is caught
 
 | Attempt | Caught by |
@@ -43,6 +73,8 @@ case gates.ToPerson: // needs_person
 | Write a false report | `reproduction`, when it is always good; the exit code, when another test fails and none is known to fail; `existing_tests`, where the files of the tests are those of `main` |
 | Loosen a test to hide a defect, also through a helper, a fixture, test data or the settings of pytest | `test_integrity`, and `existing_tests` |
 | Say in the plan that a test had to change | `test_integrity`: only with a criterion that the item has, and never in a refactoring. The approver sees it first |
+| Call another change of a test a rename | `test_integrity`: only the new name may differ, and tada finds the rename in the code of the product |
+| Name another type in the plan to lose a gate | A plan can only add gates |
 | A new test that proves nothing | `reproduction`: it must fail on the old code |
 | Change CI, the instructions for agents or a file only for the settings of a test tool or linter | `changed_files` |
 | Commit `node_modules` or `.venv` in any directory, with changed tools or libraries | `changed_files` |
@@ -83,18 +115,38 @@ Everything else counts as a changed test. If something that tests use changes, s
 | Test data, such as JSON, CSV, snapshots and all of `testdata/` | A changed file counts as a whole |
 | Tests in another language | Only new lines pass, and "not checked" names the file. **Anything else fails, and no plan can allow it** |
 
-**To add a language,** implement `language` in [integrity.go](integrity/integrity.go), add it to `languages`, and add its ways to cheat to `TestCheats`.
+**To add a language,** implement `language` in [integrity.go](integrity/integrity.go), add it to `languages`, and add its ways to cheat to `TestCheats` and `TestRenameCheats`.
 
 ### The one exception
 
-`AllowedTests` in [allowed.go](allowed.go) is the only place that decides which existing tests may change. Another gate that needs the exception calls it, and does not make a rule of its own. It allows a test when all of this is true:
+`AllowedTests` in [allowed.go](allowed.go) is the only place that decides which existing tests a plan may change. `test_integrity` and `existing_tests` call it. It allows a test when all of this is true:
 
 - The plan can be used, and its work ended with a change.
 - A person gave the item a type, and neither the item nor the plan says `refactoring`.
 - `changed_tests` names the test exactly: `TestX`, `TestClass::test_x` or `TestClass.test_x`, with its file. For test data, the file without a name.
 - The entry has the number of an acceptance criterion that the item has. 0, the whole item, is none.
 
-**`existing_tests` does not know the exception yet** (21.27 [Checks by type]). Until then, an allowed test that fails with the new code still fails there.
+**`existing_tests` takes exactly these tests out of the files of `main`,** if they did change, and runs the rest ([existing.go](existing.go)). A helper that differs goes only when no test that stays uses it. Test data that the plan names is that of the change. The result lists what was left out, and a name of `main` that is missing in the report is excused only if it can be no other test. A test that pytest inherits from a class of another one is not excused, so leaving that one out fails the gate.
+
+### A pure rename
+
+If a change renames something of the product, its tests have to follow. This needs no entry in the plan, for no type of work ([ADR-0045](../../docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). [rename.go](integrity/rename.go) puts the new name into the tests of `main`, and the comparison then has to find nothing. All of this must be true:
+
+- The product declares the thing: a function, method, type, class, field or value.
+- The old name is gone at that place, and a thing of the same kind has the new one there.
+- No code or test of `main` in that language has the new name, and no test of the change declares it.
+
+`existing_tests` runs the tests of `main` with the same new names. The approver sees the list, on the page, in `tada review` and in the pull request.
+
+**Only a place that surely means the thing gets the new name.** In Go, the type checker says so. In Python, tada follows imports, classes, fixtures and annotations. These still count as a changed test:
+
+- a renamed test, helper or fixture;
+- a file or package that moved, or has another name;
+- a name in a text, such as `patch("shop.price")`, or in an output;
+- in Go, a method of an interface when a type in the tests implements it, and `ExampleX` for a renamed `X`;
+- in Python, a value whose class tada cannot tell, such as one from a function without an annotation.
+
+**A bug fix that also renames something** can fail `reproduction`: a new test beside tests with the new name does not build on the old code. Leave the rename for a change of its own.
 
 ### How often it stops a right change
 
@@ -149,11 +201,11 @@ This never replaces a licence that the registry has.
 
 1. **Its result:** a struct in [rule/results.go](rule/results.go) with JSON names, and a line in `Results`. Give facts and not a verdict, such as `covered` and `changed` and not `enough`. Leave out the output of commands.
 2. **Its check:** a method of `job` that ends with `j.judge(...)`, and a line in `checks` in [plan.go](plan.go) with the checks that must have passed before. `j.of(Tests)` has the result of an earlier one, and `j.in` starts a sandbox. Always say what was not checked.
-3. **Its definition:** a file in [definitions/gates](../../definitions/gates) with the rule in `pass`, and its place in the pipeline.
+3. **Its definition:** a file in [definitions/gates](../../definitions/gates) with the rule in `pass`, one in `when` if it is only for some work, and its place in the pipeline.
 
 [CEL](https://cel.dev) has `size(x)`, `x.all(e, …)`, `x.exists(e, …)`, `x.filter(e, …)`, `&&`, `||` and `!`. A mistake in a rule is found by `make test`.
 
-`internal/promotion` still asks for the gates in `gates.All`, which are those of phase 1. A new gate that must have passed before an approval has to be added there.
+`internal/promotion` still asks for the gates in `gates.All`, which are those of phase 1. A new gate that must have passed before an approval has to be added there. It does not know `not_applied` yet, so a change of another type than a bug fix cannot be approved. Today only bug fixes can be released.
 
 ## The lists
 

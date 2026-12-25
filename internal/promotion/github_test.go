@@ -161,6 +161,10 @@ func TestPullRequestText(t *testing.T) {
 		Summary: "Existing tests that changed because the plan names a criterion for them (1): a_test.go::Test`A. Nobody has checked that the criterion asks for it. No other"})
 	_, body = pullRequest(c)
 	require.Contains(t, body, "asks for it: `(1): a_test.go::Test'A`\n\n| | |")
+	c.Results[3].Summary = "Names that changed in the product, and with it in the tests (1): Price → Cost. Nothing else that these tests had differs. No other"
+	_, body = pullRequest(c)
+	require.NotContains(t, body, "Look first")
+	require.Contains(t, body, "in its tests: `(1): Price → Cost`\n\n| | |")
 	branch := Branch(run, "MR-12.3")
 	require.Equal(t, "tada/MR-12.3-"+run.String(), branch)
 	require.NoError(t, gitclone.CheckBranch(branch))

@@ -179,6 +179,12 @@ func TestBroken(t *testing.T) {
 		{name: "a rule that is not true or false", file: "gates/review.yaml", old: "result.blocking == 0", new: "result.blocking", want: []string{
 			"gates/review.yaml:6: pass: the rule gives int, and not true or false",
 		}},
+		{name: "a rule when for a type that does not exist", file: "gates/tests.yaml", old: `"bug_fix"`, new: `"bugfix"`, want: []string{
+			`gates/tests.yaml:6: when: no type of work: "bugfix"`,
+		}},
+		{name: "a rule when that reads the result", file: "gates/tests.yaml", old: "paths.code > 0", new: "size(result.comparisons) > 0", want: []string{
+			"gates/tests.yaml:6: when: undeclared reference to 'result'",
+		}},
 		{name: "a gate without a rule", file: "gates/review.yaml", old: "pass: result.blocking == 0\n", want: []string{
 			"gates/review.yaml:1: schema: missing property 'pass'",
 		}},

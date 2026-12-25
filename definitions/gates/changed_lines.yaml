@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: changed_lines
+description: A small feature has at most 400 changed lines, without tests, lock files and generated code (ADR-0006).
+check: changed_lines
+when: work.type == "small_feature" || "small_feature" in work.plan_types
+pass: result.counted <= 400
+inputs: {diff: required}

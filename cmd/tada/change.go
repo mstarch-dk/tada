@@ -62,6 +62,13 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 			line("  %s", revealed(changedTest(t)))
 		}
 	}
+	if renames := c.ChangedTests.GetRenames(); len(renames) > 0 {
+		section("New names in the tests of the product")
+		line("  The change renamed these in the product and in its tests. tada compared the tests: apart from those above, if any, only these names replace what was there.")
+		for _, r := range renames {
+			line("  %s", revealed(fmt.Sprintf("%s is now %s, from %s", r.Old, r.New, r.File)))
+		}
+	}
 
 	section("Effect, in the words of the agent. Nobody has checked them")
 	if c.Explanation == "" {

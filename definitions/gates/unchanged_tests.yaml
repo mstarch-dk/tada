@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schemas/gate.schema.json
+language: 1
+kind: gate
+name: unchanged_tests
+description: >-
+  A refactoring leaves every test of main as it is, also without new assertions in it. New tests are allowed, and so is the new name of something in the product.
+check: unchanged_tests
+when: work.type == "refactoring" || "refactoring" in work.plan_types
+pass: >-
+  size(result.changed) == 0
+  && size(result.extended) == 0
+  && size(result.unreadable) == 0
+  && size(result.only_added) == 0
+inputs: {diff: required}

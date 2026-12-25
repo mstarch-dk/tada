@@ -1405,6 +1405,37 @@ limits:
     message: 'These paths are too long'
     seen: Result of the gate
     why: No reason is written down
+  - id: small-feature-lines
+    area: gates
+    what: Changed lines of a small feature
+    value: '400, without tests, lock files and generated code'
+    brief: 'Changed lines of a small feature: 400'
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/gates/changed_lines.yaml: result.counted <= 400']
+    per: change
+    protects: quality
+    effect: refuses
+    message: That is more than a small feature may have
+    message_in: internal/gates/size.go
+    seen: Result of the gate changed_lines. The agent can try again. No pipeline has this gate yet
+    why: ADR-0006, so that a person can judge the change
+  - id: rename-reading
+    area: gates
+    what: Code that is read to find a renamed thing
+    value: 200 MiB for both versions, names of at most 100 bytes, 1000 lookups for one place in Python
+    brief: 'Code read to find renames: 200 MiB'
+    by: orchestrator-worker
+    set: constant
+    at:
+      - 'internal/gates/testintegrity.go: const maxProduct = 200 << 20'
+      - 'internal/gates/integrity/rename.go: const maxRenamed = 100'
+      - 'internal/gates/integrity/pyrename.go: const maxLookups = 1000'
+    per: change
+    protects: stability
+    effect: refuses
+    seen: The tests with the new name count as changed, in the result of the gate test_integrity
+    why: The worker holds the code in memory, and a person has to read the names. Not measured
   - id: gate-output
     area: gates
     what: Output of a command that is kept

@@ -40,6 +40,8 @@ const (
 type file struct {
 	mode, object string
 	size         int64
+	// made is a content that git does not have, instead of an object.
+	made *string
 }
 
 // files by path.
@@ -191,13 +193,23 @@ func (r Repository) read(ctx context.Context, objects []string, each func(i int,
 
 // tar writes files as a tar. Submodules are left out, as git archive does.
 func (r Repository) tar(ctx context.Context, to io.Writer, from files, date time.Time) error {
-	from = from.filter(func(path string) bool { return from[path].mode != submodule })
+	archive := tar.NewWriter(to)
+	for _, path := range slices.Sorted(maps.Keys(from)) {
+		if made := from[path].made; made != nil {
+			if err := archive.WriteHeader(&tar.Header{Name: path, Mode: 0o644, Size: int64(len(*made)), ModTime: date, Typeflag: tar.TypeReg}); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(archive, *made); err != nil {
+				return err
+			}
+		}
+	}
+	from = from.filter(func(path string) bool { return from[path].mode != submodule && from[path].made == nil })
 	paths := slices.Sorted(maps.Keys(from))
 	objects := make([]string, len(paths))
 	for i, path := range paths {
 		objects[i] = from[path].object
 	}
-	archive := tar.NewWriter(to)
 	if len(paths) > 0 {
 		if err := r.read(ctx, objects, func(i int, size int64, content io.Reader) error {
 			header := &tar.Header{Name: paths[i], Mode: 0o644, Size: size, ModTime: date, Typeflag: tar.TypeReg}

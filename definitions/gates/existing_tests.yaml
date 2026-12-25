@@ -2,7 +2,9 @@
 language: 1
 kind: gate
 name: existing_tests
-description: The tests as they are on main pass with the new code.
+description: >-
+  The tests as they are on main pass with the new code. Only tests that changed and that the plan of the agent names with a criterion of the item are left out,
+  and never in a refactoring. A name of the product that changed is changed in them too.
 check: existing_tests
 pass: >-
   result.comparisons.all(c,
@@ -10,4 +12,5 @@ pass: >-
   && size(c.missing) == 0
   && size(c.skipped) == 0
   && c.unexplained == "")
-inputs: {diff: required}
+  && result.left_out.all(t, t.allowed && t.criterion > 0)
+inputs: {diff: required, plan: optional}

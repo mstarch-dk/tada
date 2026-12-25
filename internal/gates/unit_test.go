@@ -101,7 +101,9 @@ func TestRepository(t *testing.T) {
 	require.NoError(t, err)
 	require.WithinDuration(t, time.Now(), date, time.Minute)
 	var out bytes.Buffer
-	require.NoError(t, w.repository().tar(t.Context(), &out, read.files, date))
+	made := "made by tada\n"
+	content := read.files.with(files{"made.go": {mode: "100644", made: &made}}, "")
+	require.NoError(t, w.repository().tar(t.Context(), &out, content, date))
 	got := map[string]string{}
 	for archive := tar.NewReader(&out); ; {
 		header, err := archive.Next()
@@ -121,7 +123,7 @@ func TestRepository(t *testing.T) {
 	}
 	require.Equal(t, map[string]string{
 		".gitattributes": "hidden.go export-ignore\n* text eol=crlf ident\n", "hidden.go": "package x // $Id$\n", "a b/æ\nø.txt": "x",
-		"run.sh": "#!/bin/sh\n", "link": "-> /etc/passwd",
+		"run.sh": "#!/bin/sh\n", "link": "-> /etc/passwd", "made.go": made,
 	}, got)
 
 	// A reader that stops early does not leave git waiting.
@@ -132,8 +134,8 @@ func TestRepository(t *testing.T) {
 }
 
 func TestChanges(t *testing.T) {
-	old := files{"same": {"1", "a", 1}, "gone": {"1", "b", 1}, "other": {"1", "c", 1}, "mode": {"1", "d", 1}}
-	now := files{"same": {"1", "a", 1}, "new": {"1", "b", 1}, "other": {"1", "x", 1}, "mode": {"2", "d", 1}}
+	old := files{"same": {"1", "a", 1, nil}, "gone": {"1", "b", 1, nil}, "other": {"1", "c", 1, nil}, "mode": {"1", "d", 1, nil}}
+	now := files{"same": {"1", "a", 1, nil}, "new": {"1", "b", 1, nil}, "other": {"1", "x", 1, nil}, "mode": {"2", "d", 1, nil}}
 	require.Equal(t, []string{"gone", "mode", "new", "other"}, changes(old, now))
 }
 
@@ -274,12 +276,12 @@ func TestCompare(t *testing.T) {
 			outcomes := maps.Clone(all)
 			maps.Copy(outcomes, test.change)
 			maps.DeleteFunc(outcomes, func(_ string, o environment.Outcome) bool { return o == "" })
-			got := compare(base, outcomes, test.exit, listed)
+			got := compare(base, outcomes, test.exit, listed, nil)
 			require.Equal(t, test.want, got)
 			require.Equal(t, len(got.Failed)+len(got.Missing)+len(got.Skipped) > 0 || got.Unexplained != "", len(problemsOf(got)) > 0)
 		})
 	}
-	require.Len(t, compare(base, nil, 1, listed).Missing, 6, "no report at all")
+	require.Len(t, compare(base, nil, 1, listed, nil).Missing, 6, "no report at all")
 	require.Equal(t, []string{"bad", "flaky", "rare", "shaky2"}, Baseline{Commands: []BaselineTests{base}}.Known())
 }
 

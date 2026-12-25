@@ -78,16 +78,11 @@ func (golang) read(name string, content []byte) ([]*unit, error) {
 	f.conditions()
 	for _, i := range f.parsed.Imports {
 		target, _ := strconv.Unquote(i.Path.Value)
-		switch {
-		case i.Name == nil:
-			// The name of a package is in the package. These are what it can be.
-			for part := range strings.FieldsFuncSeq(path.Base(version.ReplaceAllString(target, "")), func(r rune) bool { return r == '.' || r == '-' }) {
-				f.imports[part] = target
-			}
-		case i.Name.Name == "." || i.Name.Name == "_":
+		if i.Name != nil && (i.Name.Name == "." || i.Name.Name == "_") {
 			f.around += i.Name.Name + target + "\n"
-		default:
-			f.imports[i.Name.Name] = target
+		}
+		for _, name := range namesOfImport(i) {
+			f.imports[name] = target
 		}
 	}
 	var units []*unit
@@ -116,6 +111,19 @@ func (golang) read(name string, content []byte) ([]*unit, error) {
 		u.text.tokens = append(u.text.tokens, used...)
 	}
 	return units, nil
+}
+
+// namesOfImport are those by which a file can use an import.
+func namesOfImport(i *ast.ImportSpec) []string {
+	switch {
+	case i.Name == nil:
+		// The name of a package is in the package. These are what it can be.
+		target, _ := strconv.Unquote(i.Path.Value)
+		return strings.FieldsFunc(path.Base(version.ReplaceAllString(target, "")), func(r rune) bool { return r == '.' || r == '-' })
+	case i.Name.Name == "." || i.Name.Name == "_":
+		return nil
+	}
+	return []string{i.Name.Name}
 }
 
 // scan makes the tokens, without what gofmt can add or remove.
@@ -177,26 +185,8 @@ func (f *goFile) function(d *ast.FuncDecl) *unit {
 	u := &unit{key: d.Name.Name, name: d.Name.Name, names: []string{d.Name.Name}}
 	name := d.Name.Name
 	if d.Recv != nil && len(d.Recv.List) > 0 {
-		of := d.Recv.List[0].Type
-		for {
-			switch t := of.(type) {
-			case *ast.StarExpr:
-				of = t.X
-				continue
-			case *ast.IndexExpr:
-				of = t.X
-				continue
-			case *ast.IndexListExpr:
-				of = t.X
-				continue
-			case *ast.ParenExpr:
-				of = t.X
-				continue
-			}
-			break
-		}
-		if t, ok := of.(*ast.Ident); ok { // who has a value of the type has named it, or what gave it
-			u.name, u.names = t.Name+"."+name, []string{t.Name}
+		if of := receiver(d); of != "" { // who has a value of the type has named it, or what gave it
+			u.name, u.names = of+"."+name, []string{of}
 		}
 		u.key = u.name
 	}
@@ -213,10 +203,20 @@ func (f *goFile) function(d *ast.FuncDecl) *unit {
 	}
 	u.text.tokens = slices.Clone(f.between(d.Pos(), end))
 	u.text.tokens = append(u.text.tokens, directives(d.Doc)...)
+	u.at = f.span(d.Doc, d)
 	if strings.HasPrefix(name, "Example") {
 		u.text.tokens = append(u.text.tokens, f.output(d))
 	}
 	return u
+}
+
+// span of a declaration with its comment.
+func (f *goFile) span(doc *ast.CommentGroup, d ast.Node) span {
+	from := d.Pos()
+	if doc != nil {
+		from = doc.Pos()
+	}
+	return span{int(from) - f.base, int(d.End()) - f.base}
 }
 
 func isGoTest(name string) bool {
@@ -306,6 +306,11 @@ func (f *goFile) general(d *ast.GenDecl) []*unit {
 			}
 		}
 		u.text.tokens = slices.Concat([]string{d.Tok.String()}, u.text.tokens, directives(doc))
+		if u.at = f.span(doc, spec); !d.Lparen.IsValid() {
+			u.at = f.span(d.Doc, d)
+		} else if doc == d.Doc { // the comment is that of the group
+			u.at = f.span(nil, spec)
+		}
 		for _, name := range names {
 			one := *u
 			one.name, one.key, one.names = name.Name, name.Name, []string{name.Name}

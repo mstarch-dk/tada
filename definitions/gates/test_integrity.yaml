@@ -4,7 +4,7 @@ kind: gate
 name: test_integrity
 description: >-
   No test of main is deleted, skipped or loosened, also not through what it uses. The only exception is a test that the plan of the agent names with a criterion
-  of the item, and never in a refactoring.
+  of the item, and never in a refactoring. A test that differs only in the new name of something in the product did not change.
 check: test_integrity
 pass: >-
   size(result.unreadable) == 0

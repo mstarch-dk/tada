@@ -1,13 +1,16 @@
 ---
 id: TASK-21.27
 title: Checks that follow the type of work, the plan and the change
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T21:07:54Z'
-updated_date: '2026-12-25T08:24:30Z'
+updated_date: '2026-12-25T08:33:48Z'
 field_updated_at:
+  status: '2026-12-25T08:32:13.046Z'
+  assignee: '2026-12-25T08:32:13.046Z'
   labels: '2026-12-23T20:38:53.319Z'
-  content: '2026-12-25T08:24:30.247Z'
+  content: '2026-12-25T08:33:48.389Z'
 labels:
   - gates
   - phase-2
@@ -27,6 +30,9 @@ ordinal: 91000
 workflow_history:
   - at: '2026-12-22T21:07:54Z'
     status: To Do
+  - at: '2026-12-25T08:32:13Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -45,6 +51,18 @@ ADR-0039 lets one pipeline do all supported types. What has to be shown depends 
 - [ ] #6 A pure rename in existing tests passes test_integrity and existing_tests, for every type and also a refactoring, without an entry in the plan. The renamed thing is declared in the code of the product and not in a test, its old name is gone and its new name did not exist on main, and the tests differ in nothing but this name. existing_tests runs the tests of main with the same rename, and the approver sees the list of renames
 - [ ] #7 Seeded cheats with a rename are refused, in make test: another assertion, a function that existed already, a name that is replaced in some places only, a changed text or number, a new skip, and a renamed test
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. `when` in a gate definition: a second CEL expression over the confirmed type, whether there are criteria, the types in the plan, and counts of changed paths. Compiled at loading and in gates.NewPlan. A gate that others need, or that shares a sandbox, cannot have one.
+2. The runner asks each `when` without and with the plan. A yes, an error or an item without a type means that the gate applies. The report says which gates did not apply, and why.
+3. Checks and gates changed_lines (400, counted as in ADR-0006), only_tests and unchanged_tests. They are not in the bug-fix pipeline: 21.23 [General pipeline] puts them into its own.
+4. Pure rename, in internal/gates/integrity: find product names that are gone, resolve each use in the tests of main (Go with go/types, Python with imports and simple receivers), write the tests of main with the new name, and compare these with the change. Nothing else in the comparison gets looser.
+5. existing_tests runs the tests of main with the same renames, and without the tests that gates.AllowedTests allows and that really changed. The result lists both.
+6. The approver sees the renames on the page, in tada review and in the pull request.
+7. Seeded cheats in make test, a run on the fixture in make gates-test; ADR-0039, ADR-0045, ADR-0034, READMEs, threat model, pipeline.md.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

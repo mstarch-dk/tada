@@ -26,6 +26,11 @@ func (c *checker) check() {
 		if _, err := rule.Compile(gate.Pass, result); err != nil {
 			c.report(f.name, f.line("pass"), RulePass, "%s", err)
 		}
+		if gate.When != "" {
+			if _, err := rule.CompileWhen(gate.When); err != nil {
+				c.report(f.name, f.line("when"), RuleWhen, "%s", err)
+			}
+		}
 	}
 	for name, agent := range c.set.Agents {
 		c.agent(c.files["agents/"+name+".yaml"], agent)
