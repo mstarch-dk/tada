@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage and the follow-up on a pull request are planned. The general pipeline [work](../../definitions/pipelines/work.yaml) also has an independent [reviewer](../../internal/review/README.md) after the gates. A person can start it by hand, but its change cannot be approved in every case yet, and not promoted (21.23 [General pipeline]). [How to read the diagrams](README.md#how-to-read-them).
+**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage and the follow-up on a pull request are planned. The general pipeline [work](../../definitions/pipelines/work.yaml) also has an independent [reviewer](../../internal/review/README.md) after the gates. It leads all four types of work to a pull request, but refuses a real model until 21.24 [Security review]. [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -76,6 +76,8 @@ flowchart TB
 ```
 
 Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. How often the follow-up repeats is not decided. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to the person who approves.
+
+**The type of work chooses the gates.** The person who releases an item, or starts a run by hand, confirms it. An administrator chooses for each repository whether released items go through `bugfix`, which does only bug fixes, or through `work`, which does all four types ([how](../runbooks/stop-runs.md#let-tada-start-released-items)).
 
 **The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. A person can [approve such a change](promotion.md#who-decides-and-on-what) only by naming that, with a reason.
 

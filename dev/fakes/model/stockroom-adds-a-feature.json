@@ -1,7 +1,7 @@
 [
   [{"type": "tool_use", "name": "terminal", "input": {"command": "cat >> internal/inventory/inventory.go <<'END'\n\n// Len returns how many items the stock list has.\nfunc (inv *Inventory) Len() int {\n\treturn len(inv.items)\n}\nEND"}}],
   [{"type": "tool_use", "name": "terminal", "input": {"command": "cat >> internal/inventory/inventory_test.go <<'END'\n\nfunc TestLenCountsEveryItem(t *testing.T) {\n\tif got := newInventory(t).Len(); got != 3 {\n\t\tt.Errorf(\"Len() = %d, want 3\", got)\n\t}\n}\nEND"}}],
-  [{"type": "tool_use", "name": "terminal", "input": {"command": "go test ./..."}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "gofmt -w internal && go test ./..."}}],
   [{"type": "tool_use", "name": "terminal", "input": {"command": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"The stock list says how many items it has.\",\n \"types\": [\n  \"small_feature\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 1,\n   \"tests\": [\n    {\n     \"file\": \"internal/inventory/inventory_test.go\",\n     \"name\": \"TestLenCountsEveryItem\"\n    }\n   ]\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"}}],
   "The stock list can say now how many items it has."
 ]

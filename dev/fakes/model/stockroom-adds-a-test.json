@@ -1,6 +1,6 @@
 [
   [{"type": "tool_use", "name": "terminal", "input": {"command": "cat >> internal/inventory/inventory_test.go <<'END'\n\nfunc TestQuantityOfAnUnknownSKU(t *testing.T) {\n\tif got := newInventory(t).Quantity(\"X-900\"); got != 0 {\n\t\tt.Errorf(\"quantity = %d, want 0\", got)\n\t}\n}\nEND"}}],
-  [{"type": "tool_use", "name": "terminal", "input": {"command": "go test ./..."}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "gofmt -w internal && go test ./..."}}],
   [{"type": "tool_use", "name": "terminal", "input": {"command": "cat > /workspace/plan.json <<'END'\n{\n \"end\": \"change\",\n \"summary\": \"A test shows the quantity of an item that is not in the list.\",\n \"types\": [\n  \"test_addition\"\n ],\n \"criteria\": [\n  {\n   \"criterion\": 0,\n   \"tests\": [\n    {\n     \"file\": \"internal/inventory/inventory_test.go\",\n     \"name\": \"TestQuantityOfAnUnknownSKU\"\n    }\n   ]\n  }\n ],\n \"assumptions\": [],\n \"changed_tests\": [],\n \"not_done\": []\n}\nEND"}}],
   "Nothing is different for users. A test now shows what happens with an unknown item."
 ]

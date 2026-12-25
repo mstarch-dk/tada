@@ -146,7 +146,18 @@ func TestReleasedWork(t *testing.T) {
 		assert.Equal(t, []string{"succeeded", work, "passed"}, []string{status, stored, review}, reason)
 		assert.Positive(t, skipped, "a %s has gates that do not apply", work)
 	}
-	takeBack(t, conn, releasedSource)
+	_, err = tada("login", "--dev", "approver")
+	require.NoError(t, err)
+	for _, run := range runs {
+		var tree *string
+		require.NoError(t, conn.QueryRow(ctx, "SELECT staging_tree FROM runs WHERE id = $1::uuid", run).Scan(&tree))
+		if tree != nil {
+			_, err = tada("reject", run, *tree, "only a test")
+			assert.NoError(t, err)
+		}
+	}
+	_, err = tada("login", "--dev", "operator")
+	require.NoError(t, err)
 	for _, number := range numbers {
 		_, err := tada("item", "archive", "--repo", repository, number, "only a test")
 		assert.NoError(t, err)

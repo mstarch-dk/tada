@@ -101,7 +101,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 *As an operator, I want to write down a bug, a small feature or an idea in my own words, so that it is not lost and tada can work on it later.*
 
 - [x] A bug is handed over as a text file, with one command
-- [ ] So is a small feature, a refactoring or a missing test
+- [ ] So is a small feature, a refactoring or a missing test. *Built, and waits for 21.24 [Security review] before a real model may do it*
 - [x] An item gets a short number that I can use in conversation, such as `MR-12`
 - [x] It has what a good task needs: description, acceptance criteria, plan, notes, questions with answers, labels and links
 - [x] I can do it on a page, on the command line, or by asking my assistant
@@ -109,7 +109,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] Files of a refused type, such as a database migration, stop the change
 - [ ] tada recognises refused work before an agent spends money on it
 
-**Today:** `tada item create` stores an item with all of this, also one for a person, on the command line, and the [pages](../web/README.md) have a form for it (29.9 [Pages with a map]). A run treats every item as a bug. [ADR-0006](adr/0006-supported-and-refused-task-types-for-the-mvp.md) allows features from phase 2, but no task of phase 2 builds their pipeline. **This is one of the two largest gaps: tada can repair software, but not build it.** [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) decides on one general pipeline: the agent chooses how to work, and tada chooses what has to be proven.
+**Today:** `tada item create` stores an item with all of this, also one for a person, on the command line, and the [pages](../web/README.md) have a form for it (29.9 [Pages with a map]). The [general pipeline](guide/runs.md#which-pipeline) does bug fixes, small features, added tests and refactorings: the agent chooses how to work, and tada chooses what has to be proven ([ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). It works from the release to the approval, so far only with a script in place of a model. **Until its security review is done, tada can repair software, but not build it.**
 
 ### 3. Steer with the backlog
 

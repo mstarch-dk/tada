@@ -93,7 +93,7 @@ Commands that read have `--json` for programs.
 | `tada file <run id> <number> <new file>` | Saves a file of a change that the difference does not show. `tada review` has the numbers | viewer |
 | `tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <name,name>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show, and `--not-shown` the acceptance criteria that no test shows. `--in-spite-of` [accepts checks that failed](decide.md#accept-a-check-that-failed), [a finding of the reviewer, or a missing review](decide.md#accept-what-the-reviewer-says), and then needs a reason | approver |
 | `tada reject <run id> <tree> <reason>` | Withdraws the change, or takes an approval back | approver |
-| `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days, and how often each check that failed was accepted | viewer |
+| `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days, and how often a person accepted each check that failed, a finding of the reviewer, or a missing review | viewer |
 
 ## Learn from failures
 

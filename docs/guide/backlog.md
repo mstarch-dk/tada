@@ -13,7 +13,7 @@ An agent gets the title, the description and the acceptance criteria of its item
 | **Acceptance criteria** | How somebody sees that it is done. Each one can be checked: "The export has one line for each invoice", not "The export works well" |
 | **Size** | One result that can be reviewed alone, at most about 400 changed lines without tests |
 
-**Only bug fixes reach GitHub today.** A released item is treated as a bug, and tada wants a test that fails before the change and passes after it. [Other types of work](runs.md#which-pipeline) can only be tried so far. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. [Fixed rules](#work-that-tada-does-not-do) find some of this work before a release. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
+**Only bug fixes reach GitHub today.** For a bug, tada wants a test that fails before the change and passes after it. [Other types of work](runs.md#which-pipeline) can only be tried so far. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. [Fixed rules](#work-that-tada-does-not-do) find some of this work before a release. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
 
 ## Create and change items
 
@@ -110,15 +110,16 @@ tada plan acme/go-stockroom specification.md
    - **What is missing:** a description, the type of work, and for a feature its acceptance criteria. Without these, an item cannot be released.
    - **Work that tada does not do,** [see below](#work-that-tada-does-not-do).
    - **Likely duplicates,** by similar words. Declined items count too.
-4. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
-5. **Release.**
+4. **Choose the type of work** of each item. [The checks go by it](runs.md#which-pipeline). A repository offers only bug fixes, or all four types if an administrator has [chosen the general pipeline](../runbooks/stop-runs.md#let-tada-start-released-items) for it.
+5. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
+6. **Release.**
 
 | Then | |
 | --- | --- |
 | **When it begins** | By itself, the highest priority first, if an administrator has switched that on for the repository. The page says what holds everything up |
 | **If a text changes** | When an assistant or an agent changes the title, text or criteria, or the text of the epic, the release ends. Read it and release again |
 | **If you change your mind** | End the release on the page of the item. A run that works already has to be [stopped](runs.md#stop) |
-| **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set. The estimate is the middle of the last runs of that type with that model, at most 20. With fewer than three, the page says that there is no estimate. It is no promise |
+| **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set. The estimate is the middle of the last runs of that type with that pipeline and model, at most 20. With fewer than three, the page says that there is no estimate. It is no promise |
 | **Public items** | Where the owner [allowed work without an approval](../admin/unattended.md) in a public repository, an item needs the mark *public* before you can release it. An approver gives it |
 | **New packages** | Runs may pull packages only if the person who released is an administrator |
 

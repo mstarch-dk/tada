@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T19:46:47Z'
+updated_date: '2026-12-25T20:55:08Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T19:46:47.477Z'
+  content: '2026-12-25T20:55:08.460Z'
 labels:
   - phase-2
   - definitions
@@ -40,6 +40,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-25T19:46:47Z'
     checked: {ac: [4]}
+  - at: '2026-12-25T20:55:08Z'
+    checked: {ac: [1, 2, 3, 5, 7, 8]}
 ---
 
 ## Description
@@ -52,14 +54,14 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 One definition runs all four types: agent with a plan, the selected gates, reviewer, approval, and promotion
-- [ ] #2 Items of all four types can be released, and the start by itself uses this pipeline where the owner has chosen it
-- [ ] #3 The reviewer gets the criteria and the plan too, and a finding that blocks counts as a failed try
+- [x] #1 One definition runs all four types: agent with a plan, the selected gates, reviewer, approval, and promotion
+- [x] #2 Items of all four types can be released, and the start by itself uses this pipeline where the owner has chosen it
+- [x] #3 The reviewer gets the criteria and the plan too, and a finding that blocks counts as a failed try
 - [x] #4 Promotion asks for the gates that applied to the change and for the reviewer, and no longer for the fixed seven, and shows which did not apply and why
-- [ ] #5 Guides per type are texts that the agent can read, and no gate depends on them
+- [x] #5 Guides per type are texts that the agent can read, and no gate depends on them
 - [ ] #6 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
-- [ ] #7 The cost of a run with all steps is estimated from replays and compared with the limits of ADR-0026
-- [ ] #8 docs/architecture/pipeline.md shows the new flow
+- [x] #7 The cost of a run with all steps is estimated from replays and compared with the limits of ADR-0026
+- [x] #8 docs/architecture/pipeline.md shows the new flow
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -177,6 +179,8 @@ Owner, 2026-12-25: the fixed minimum of step C also has the check dependencies, 
 Step C and threat T20 (2026-12-25): code that writes to GitHub cannot read the findings, and TestNoWayToGitHub in internal/review guards that. So internal/promotion knows only the result, the gates that did not apply and the numbers of doubted criteria. review.Show adds the text for the approver. Phase 2 stores the findings as an object of their own and not in promotion.Evidence, and calls review.Show in the service api, around promotion.API.
 
 Step C, phase 2 (2026-12-25), after 138: connected. deliver stores runs.requirements (migration 00045) for the pipeline work only, and a copy of the findings under changes/<run>/review for the service api. promotion.Load uses judge. TestWork leads all four types to the approval, where only the fake model keeps them from the product, and TestWhatApplied goes on from there to the pull request with the rows of a real run. Open for step D or later: tada outcomes does not count approvals in spite of the reviewer.
+
+Step D (2026-12-25), pull request 142. auto-start has pipeline=work, and scripts and executors for a role; the default stays bugfix. The types that can be released follow the pipeline of the repository, and going back to bugfix ends the releases of the other types. Migration 00046 also sets the unusual cost to EUR 1.50, but only where it was still EUR 1. The estimate on the page of a release counts only runs of the same pipeline. tada outcomes counts reviewer:blocked and reviewer:missing. Scenarios of plan v3 and the estimate of cost are in docs/research/general-pipeline.md; there is no recording of the reviewer with a real model, so Sonnet's baseline runs stand in for it. A real model is still refused until 21.24.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -2902,6 +2902,7 @@ limits:
     area: backlog
     what: Types of work that tada can do
     value: only bug_fix, all four with the pipeline work
+    brief: 'Types of work: bug_fix, or four with the pipeline work'
     by: api
     set: constant
     at:

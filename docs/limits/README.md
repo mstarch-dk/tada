@@ -248,7 +248,7 @@ flowchart TB
   s4 --> s5
   s2 -.- e0["Items of a plan in all its rounds: 100"]:::counts
   s3 -.- e1["Items of a plan that a person can review well: 20"]:::also
-  s4 -.- e2["Types of work that tada can do: only bug_fix, all four with the pipeline work"]:::also
+  s4 -.- e2["Types of work: bug_fix, or four with the pipeline work"]:::also
   classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
   classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
 ```
@@ -259,12 +259,12 @@ flowchart TB
 | The planner writes | [Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Answer of a model, with its thinking: 32,000 tokens](#model-answer)<br/>[Arguments of a call: 256 KiB](#tool-arguments)<br/>[Calls of tools: 500](#tool-calls) |
 | tada stores it | **[Items of a plan in all its rounds: 100](#plan-items)**<br/>[Description of an item in a plan: 20,000 characters](#plan-texts)<br/>[Text of an item with its faults: 65,536 characters](#plan-faults) |
 | A person reads it | [Items of a plan that a person can review well: 20](#plan-remark)<br/>[Size of an item in a plan: 400 changed lines, 10 criteria](#item-remark) |
-| A person releases it | [Items that are changed or released together: 100](#items-at-once)<br/>[Types of work that tada can do: only bug_fix, all four with the pipeline work](#release-types)<br/>[Text that looks like refused work is held back](#refused-text)<br/>[Requests that tada foresees for an item: 5](#foreseen) |
+| A person releases it | [Items that are changed or released together: 100](#items-at-once)<br/>[Types of work: bug_fix, or four with the pipeline work](#release-types)<br/>[Text that looks like refused work is held back](#refused-text)<br/>[Requests that tada foresees for an item: 5](#foreseen) |
 | A run begins | [Released items that are looked at together: 100](#startable-items)<br/>[Backlog at the start of an agent: 262,144 characters](#backlog-start) |
 
 - **Counts:** [Items of a plan in all its rounds: 100](#plan-items). The number of items. A plan can grow over several calls, so the size of one call does not count
 - Also: [Items of a plan that a person can review well: 20](#plan-remark). Only a remark, and the first thing that a person sees
-- Also: [Types of work that tada can do: only bug_fix, all four with the pipeline work](#release-types). Most items of a plan can only be released where the owner has chosen the pipeline work
+- Also: [Types of work: bug_fix, or four with the pipeline work](#release-types). Most items of a plan can only be released where the owner has chosen the pipeline work
 
 <a id="path-upload"></a>
 ### Artifact or snapshot
@@ -312,7 +312,7 @@ flowchart TB
 | A run was more expensive than its answers | [Time of a call, with all attempts at the provider: 10 min](#model-attempt-time)<br/>[Time that an answer is kept that nobody waited for: 2 min](#model-answer-kept)<br/>[Time to finish calls when model-gateway restarts: 12 min](#model-stop-time)<br/>[Time without new output of a command: 30 s](#terminal-quiet) | `model_calls` of the run, for calls that failed or are pending |
 | A run does not start | [Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1.50](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures)<br/>[Changes of a repository that are open at once: 10](#open-changes) | `tada status` has the reason |
 | A run began, and its agent or gate does not | [Memory of all sandboxes: the server less 1 GiB](#sandboxes-memory)<br/>[Time that a sandbox waits for memory: 1 h](#sandbox-room-time) | Log of `orchestrator-worker`: "a sandbox waits for memory" |
-| An item does not start | [Types of work that tada can do: only bug_fix, all four with the pipeline work](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
+| An item does not start | [Types of work: bug_fix, or four with the pipeline work](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
 | A run ended without a clear reason | [Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
 | A test fails only in the sandbox | [CPU, memory, processes: 4, 2.5 GiB, 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) | Result of the gate |
 | A change is good, and nobody can approve it | [Age of the login for an approval: 1 h](#approval-login) | The page of the change |
@@ -348,7 +348,7 @@ In the order of the alphabet. … stands for what differs.
 | `` changes are open: runs that work, changes that wait for a decision, and pull requests `` | [Changes of a repository that are open at once: 10](#open-changes) |
 | `` failed after … retries; model_calls has the error `` | [Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts) |
 | `` File is too large (…MB). Maximum allowed size is 10MB. `` | [File that the agent can edit: 10 MB](#file-edit) |
-| `` in this repository tada does only `` | [Types of work that tada can do: only bug_fix, all four with the pipeline work](#release-types) |
+| `` in this repository tada does only `` | [Types of work: bug_fix, or four with the pipeline work](#release-types) |
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
 | `` … is too large `` | [File with the result of an agent, such as a review: 4 MiB](#output-file) |
 | `` … is too large `` | [Plan that an agent leaves with its change: 64 KiB](#plan-file) |

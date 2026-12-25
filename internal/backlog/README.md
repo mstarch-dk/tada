@@ -142,12 +142,13 @@ ADR-0038 left these open:
 - **Only a person lets an item stop waiting for a request.** Otherwise an assistant could go around a no.
 - **Criteria keep their numbers** when another one is removed, because notes and commits name them.
 - **A merged pull request that completes an item** makes it done with open criteria too, because whoever merged it has decided. A declined item only gets the link. One that tada works on waits until tada does not. Each line counts once, also when a person opens the item again.
+- **The types that can be released** follow the pipeline in `repositories.start_settings` (`ReleaseTypes`). Another choice ends the releases that it cannot do, in the same transaction (`EndOtherReleases`), because they would only fail at each start.
 - **Only the mode `manual` can be released** until a repository can have the permission of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md).
 
 ## For the tasks that build on it
 
 - **Import:** [internal/backlogimport](../backlogimport/README.md) does it. `act_as('imported', NULL, NULL, '@claude')` names somebody whom tada does not know. The number, times and authors of an item can be set when it is inserted, and an entry in `backlog_history` can have an earlier time if it says `imported`. `TestImportedItem` shows it.
 - **An agent for criteria,** 31.7 [An agent proposes acceptance criteria], can use `ProposeAsAgent`: a proposal takes criteria too, which the tool does not offer. The limit of five is the constant `mostDrafts`. It can also be a pipeline of its own, as the planner is.
-- **A new type that tada can do** needs its name in the check of `release_type` and in `ReleaseTypes`.
+- **A new type that tada can do** needs its name in the check of `release_type`, in `workTypes` and in the definition of the pipeline. `TestReleasedTypes` compares the last two.
 
 `make backlog-test` runs the tests of the package, the API, the commands and the start of released items on a throwaway Postgres, one with `RUN=TestTake`. `TestTableOfRights` has every row of the table "Who may do what" in ADR-0038.

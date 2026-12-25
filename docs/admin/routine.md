@@ -24,7 +24,7 @@ There is no fixed duty. These are worth a look, and nothing reminds you of them:
 
 - [ ] **[The audit log](../runbooks/check-audit-log.md)** equals its copy.
 - [ ] **[Who has access](access.md):** `tada people`, the VPN, and the SSH keys.
-- [ ] **`tada outcomes`:** were changes reverted? Is one check accepted again and again although it failed? Then its rule needs a look.
+- [ ] **`tada outcomes`:** were changes reverted? Is one check accepted again and again although it failed? Then its rule needs a look. The same counts for `reviewer:blocked` and `reviewer:missing`, the words for a change without the yes of the reviewer.
 
 ## Twice a year
 
