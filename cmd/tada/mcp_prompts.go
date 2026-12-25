@@ -105,8 +105,8 @@ Find candidates with search_items and only_ready. Leave out what is released, ta
 
 1. preview_release with their numbers.
 2. read_item for each that can be released: would somebody who knows only its title, description and criteria do the right thing? Say what is unclear.
-3. Say which cannot be released and why (refused), which requests hold them back (requests), what tada will ask with the release (foreseen), and why nothing would begin now (obstacles).
-4. Propose how to repair what is missing. Change an item only when I agree.
+3. Say which cannot be released and why (refused), which could be the same as another item (similar), what all of them will probably cost against what is left of the day (cost), which requests hold them back (requests), what tada will ask with the release (foreseen), and why nothing would begin now (obstacles).
+4. Propose how to repair what is missing. Change an item only when I agree. If a rule is wrong that found work which tada does not do (refusedWork), only I can say so, on the page. Never change the words of an item only to get around a rule.
 5. preview_release once more with only the items that you propose, and give me the address of this one: the page ticks everything in it that can be released.
 
 A good answer says first what is ready for tonight, then what is not and what it lacks, and which items I will find on the page.` + decisionIsMine, nil

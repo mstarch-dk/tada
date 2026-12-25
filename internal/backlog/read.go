@@ -205,7 +205,7 @@ type Details struct {
 	Comments                                           []Comment
 	ClosingNotes                                       []ApprovedNote // of agents, the oldest first
 	Work                                               Work
-	Similar                                            []Similar // likely duplicates of a draft
+	Similar                                            []Similar // likely duplicates, of a draft and in the preview of a release
 }
 
 // Repository is one that tada knows.
@@ -253,7 +253,9 @@ func (b Backlog) Get(ctx context.Context, a Actor, id uuid.UUID) (d Details, err
 			d.Work, err = workOf(ctx, q, pgUUID(id))
 		}
 		if err == nil && d.State == Draft {
-			d.Similar, err = similar(ctx, q, pgUUID(id))
+			var found map[pgtype.UUID][]Similar
+			found, err = similar(ctx, q, pgUUID(id))
+			d.Similar = found[pgUUID(id)]
 		}
 		return err
 	})

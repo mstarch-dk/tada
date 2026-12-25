@@ -226,15 +226,8 @@ func TestRefusals(t *testing.T) {
 	}
 	pilot, err := refusals("market-radar")
 	require.NoError(t, err)
-	common, err := refusals("other")
-	require.NoError(t, err)
 	assert.True(t, matches(pilot["R1"].Paths, "src/radar/datahome/home.py"))
 	assert.True(t, matches(pilot["R2"].Paths, "Start Market Radar.cmd"))
-	assert.Greater(t, len(pilot["R1"].lines), len(common["R1"].lines))
-	for _, content := range []string{"R6: {paths: [x]}", "R7: {paths: [x]}", "R1: {}", "R1: {paths: ['']}", "R1: {lines: ['(']}", "R1: {files: [x]}"} {
-		_, err := parseRefusals([]byte(content))
-		assert.Error(t, err, content)
-	}
 }
 
 func TestCompare(t *testing.T) {

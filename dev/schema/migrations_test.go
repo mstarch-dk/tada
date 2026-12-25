@@ -172,7 +172,7 @@ INSERT INTO work_items (id, repository_id, type, state, title, body, created_by,
     (id(3), id(1), 'bug_fix', 'declined', 'newer', 'b', id(1), now() + interval '1 minute');
 UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
 	var runs string
-	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind' - 'waits')::text, ',' ORDER BY id) FROM runs r" // these are new
+	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind' - 'waits' - 'work_type')::text, ',' ORDER BY id) FROM runs r" // these are new
 	if err := conn.QueryRow(t.Context(), allRuns).Scan(&runs); err != nil {
 		t.Fatal(err)
 	}
@@ -199,6 +199,23 @@ UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
 	exec1(t, connect(t, "DATABASE_URL"), "INSERT INTO work_items (repository_id, type, title, body, created_by) VALUES (id(1), 'bug_fix', 't', 'b', id(1))")
 	goose(t, "down-to", "20")
 	exec1(t, conn, "UPDATE work_items SET type = 'bug_fix', created_by = created_by WHERE created_by IS NOT NULL")
+}
+
+// TestTypeOfOldRuns: a run that fixed a bug counts for the estimate of the next
+// one, and a run without an agent that changes code does not.
+func TestTypeOfOldRuns(t *testing.T) {
+	for settings, want := range map[string]string{
+		`{"executor": "openhands"}`: "bug_fix", `{"executor": "openhands", "pipeline": "planner"}`: "", `{"gateway_mode": "live"}`: "",
+	} {
+		conn := reset(t)
+		goose(t, "up-to", "39")
+		exec1(t, conn, fill+"UPDATE runs SET settings = '"+settings+"'")
+		goose(t, "up")
+		var workType string
+		if err := conn.QueryRow(t.Context(), "SELECT coalesce(work_type, '') FROM runs").Scan(&workType); err != nil || workType != want {
+			t.Errorf("%s: the type is %q, %v; want %q", settings, workType, err, want)
+		}
+	}
 }
 
 // TestRefused checks the rules that the database enforces by itself.

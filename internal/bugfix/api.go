@@ -245,7 +245,9 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	case backlog.Planner:
 		err = backlog.MayPlan(ctx, q, pgUUID(item))
 	default:
-		err = backlog.Unfinished(ctx, q, pgUUID(item))
+		if err = backlog.Unfinished(ctx, q, pgUUID(item)); err == nil {
+			err = backlog.NotRefused(ctx, q, pgUUID(item))
+		}
 	}
 	if err != nil {
 		return nil, nil, precondition(err)
@@ -254,13 +256,20 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, err
 	}
+	workType := ""
+	if !plans(settings.Pipeline) {
+		if workType, err = q.GetReleaseType(ctx, pgUUID(item)); err != nil {
+			return nil, nil, err
+		}
+		workType = cmp.Or(workType, "bug_fix") // a start by hand
+	}
 	around, err := backlog.ForStart(ctx, q, pgUUID(item))
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
-		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever),
+		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever), WorkType: pgText(workType),
 	}); err != nil {
 		return nil, nil, err
 	}

@@ -20,14 +20,29 @@ func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tad
 	p, err := r.API.Backlog.PreviewRelease(ctx, actor, repository, req.Msg.Numbers)
 	return answer(&tadav1.PreviewReleaseResponse{
 		Items: each(p.Items, func(i PreviewItem) *tadav1.ReleasePreview {
-			return &tadav1.ReleasePreview{Details: detailsMessage(i.Details), Refused: i.Refused}
+			return &tadav1.ReleasePreview{
+				Details: detailsMessage(i.Details), Refused: i.Refused, Type: i.Type, OverruledReason: i.OverruledReason,
+				RefusedWork: each(i.RefusedWork, func(r Refused) *tadav1.RefusedWork {
+					return &tadav1.RefusedWork{Rule: r.Rule, Found: r.Found, Message: r.Message, Overruled: r.Overruled}
+				}),
+			}
 		}),
 		Types: ReleaseTypes, Requests: each(p.Requests, requestMessage),
 		Foreseen: each(p.Foreseen, func(n NewRequest) *tadav1.ForeseenRequest {
 			return &tadav1.ForeseenRequest{Question: n.Question, Reason: n.Reason, Item: n.Item}
 		}),
 		Obstacles: p.Obstacles, MayPullPackages: p.MayPull, Parents: each(p.Parents, detailsMessage),
+		TypesWithCriteria: withCriteria, Cost: costMessage(p.Cost),
 	}, err)
+}
+
+func costMessage(c Cost) *tadav1.ReleaseCost {
+	return &tadav1.ReleaseCost{
+		Model: c.Model, RunLimitMicroeuro: c.RunLimit, DayLimitMicroeuro: c.DayLimit, DayLeftMicroeuro: c.DayLeft, Free: c.Free,
+		Estimates: each(c.Estimates, func(e Estimate) *tadav1.CostEstimate {
+			return &tadav1.CostEstimate{Type: e.Type, Runs: int32(e.Runs), MedianMicroeuro: e.Median, HighestMicroeuro: e.Highest, Elsewhere: e.Elsewhere} //nolint:gosec // at most mostRuns
+		}),
+	}
 }
 
 // ReleaseItems implements tadav1connect.ReleaseServiceHandler.
@@ -51,6 +66,18 @@ func (r ReleaseAPI) ReleaseItems(ctx context.Context, req *connect.Request[tadav
 		message.Items = append(message.Items, item)
 	}
 	return answer(message, nil)
+}
+
+// OverruleRules implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) OverruleRules(ctx context.Context, req *connect.Request[tadav1.OverruleRulesRequest]) (*connect.Response[tadav1.OverruleRulesResponse], error) {
+	actor, id, _, err := r.API.item(ctx, req.Msg.Repository, req.Msg.Number)
+	var item *tadav1.BacklogItem
+	if err == nil {
+		if err = r.API.Backlog.RuleIsWrong(ctx, actor, id, req.Msg.Version, req.Msg.Rules, req.Msg.Reason); err == nil {
+			item, err = r.API.after(ctx, actor, id)
+		}
+	}
+	return answer(&tadav1.OverruleRulesResponse{Item: item}, err)
 }
 
 // EndRelease implements tadav1connect.ReleaseServiceHandler.

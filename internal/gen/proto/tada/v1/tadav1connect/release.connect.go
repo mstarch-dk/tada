@@ -39,6 +39,9 @@ const (
 	// ReleaseServiceReleaseItemsProcedure is the fully-qualified name of the ReleaseService's
 	// ReleaseItems RPC.
 	ReleaseServiceReleaseItemsProcedure = "/tada.v1.ReleaseService/ReleaseItems"
+	// ReleaseServiceOverruleRulesProcedure is the fully-qualified name of the ReleaseService's
+	// OverruleRules RPC.
+	ReleaseServiceOverruleRulesProcedure = "/tada.v1.ReleaseService/OverruleRules"
 	// ReleaseServiceEndReleaseProcedure is the fully-qualified name of the ReleaseService's EndRelease
 	// RPC.
 	ReleaseServiceEndReleaseProcedure = "/tada.v1.ReleaseService/EndRelease"
@@ -51,6 +54,10 @@ type ReleaseServiceClient interface {
 	// ReleaseItems releases all of the items, or none if one refuses it. It raises
 	// the requests that tada foresees, unless they exist.
 	ReleaseItems(context.Context, *connect.Request[v1.ReleaseItemsRequest]) (*connect.Response[v1.ReleaseItemsResponse], error)
+	// OverruleRules stores that a person has read an item, and that it is not the
+	// refused work that rules found in it. It ends when the text changes, and the
+	// gate on the changed files stays as it is (ADR-0006).
+	OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -78,6 +85,12 @@ func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(releaseServiceMethods.ByName("ReleaseItems")),
 			connect.WithClientOptions(opts...),
 		),
+		overruleRules: connect.NewClient[v1.OverruleRulesRequest, v1.OverruleRulesResponse](
+			httpClient,
+			baseURL+ReleaseServiceOverruleRulesProcedure,
+			connect.WithSchema(releaseServiceMethods.ByName("OverruleRules")),
+			connect.WithClientOptions(opts...),
+		),
 		endRelease: connect.NewClient[v1.EndReleaseRequest, v1.EndReleaseResponse](
 			httpClient,
 			baseURL+ReleaseServiceEndReleaseProcedure,
@@ -91,6 +104,7 @@ func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type releaseServiceClient struct {
 	previewRelease *connect.Client[v1.PreviewReleaseRequest, v1.PreviewReleaseResponse]
 	releaseItems   *connect.Client[v1.ReleaseItemsRequest, v1.ReleaseItemsResponse]
+	overruleRules  *connect.Client[v1.OverruleRulesRequest, v1.OverruleRulesResponse]
 	endRelease     *connect.Client[v1.EndReleaseRequest, v1.EndReleaseResponse]
 }
 
@@ -102,6 +116,11 @@ func (c *releaseServiceClient) PreviewRelease(ctx context.Context, req *connect.
 // ReleaseItems calls tada.v1.ReleaseService.ReleaseItems.
 func (c *releaseServiceClient) ReleaseItems(ctx context.Context, req *connect.Request[v1.ReleaseItemsRequest]) (*connect.Response[v1.ReleaseItemsResponse], error) {
 	return c.releaseItems.CallUnary(ctx, req)
+}
+
+// OverruleRules calls tada.v1.ReleaseService.OverruleRules.
+func (c *releaseServiceClient) OverruleRules(ctx context.Context, req *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error) {
+	return c.overruleRules.CallUnary(ctx, req)
 }
 
 // EndRelease calls tada.v1.ReleaseService.EndRelease.
@@ -116,6 +135,10 @@ type ReleaseServiceHandler interface {
 	// ReleaseItems releases all of the items, or none if one refuses it. It raises
 	// the requests that tada foresees, unless they exist.
 	ReleaseItems(context.Context, *connect.Request[v1.ReleaseItemsRequest]) (*connect.Response[v1.ReleaseItemsResponse], error)
+	// OverruleRules stores that a person has read an item, and that it is not the
+	// refused work that rules found in it. It ends when the text changes, and the
+	// gate on the changed files stays as it is (ADR-0006).
+	OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error)
 	// EndRelease takes a release back. A run that has begun goes on.
 	EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error)
 }
@@ -139,6 +162,12 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 		connect.WithSchema(releaseServiceMethods.ByName("ReleaseItems")),
 		connect.WithHandlerOptions(opts...),
 	)
+	releaseServiceOverruleRulesHandler := connect.NewUnaryHandler(
+		ReleaseServiceOverruleRulesProcedure,
+		svc.OverruleRules,
+		connect.WithSchema(releaseServiceMethods.ByName("OverruleRules")),
+		connect.WithHandlerOptions(opts...),
+	)
 	releaseServiceEndReleaseHandler := connect.NewUnaryHandler(
 		ReleaseServiceEndReleaseProcedure,
 		svc.EndRelease,
@@ -151,6 +180,8 @@ func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.Handler
 			releaseServicePreviewReleaseHandler.ServeHTTP(w, r)
 		case ReleaseServiceReleaseItemsProcedure:
 			releaseServiceReleaseItemsHandler.ServeHTTP(w, r)
+		case ReleaseServiceOverruleRulesProcedure:
+			releaseServiceOverruleRulesHandler.ServeHTTP(w, r)
 		case ReleaseServiceEndReleaseProcedure:
 			releaseServiceEndReleaseHandler.ServeHTTP(w, r)
 		default:
@@ -168,6 +199,10 @@ func (UnimplementedReleaseServiceHandler) PreviewRelease(context.Context, *conne
 
 func (UnimplementedReleaseServiceHandler) ReleaseItems(context.Context, *connect.Request[v1.ReleaseItemsRequest]) (*connect.Response[v1.ReleaseItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.ReleaseItems is not implemented"))
+}
+
+func (UnimplementedReleaseServiceHandler) OverruleRules(context.Context, *connect.Request[v1.OverruleRulesRequest]) (*connect.Response[v1.OverruleRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.ReleaseService.OverruleRules is not implemented"))
 }
 
 func (UnimplementedReleaseServiceHandler) EndRelease(context.Context, *connect.Request[v1.EndReleaseRequest]) (*connect.Response[v1.EndReleaseResponse], error) {

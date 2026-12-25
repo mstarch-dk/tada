@@ -138,6 +138,8 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))
 	items := backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api", Obstacle: func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, level string) string {
 		return bugfix.Obstacle(ctx, q, set, repository, settings, level)
+	}, Model: func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string {
+		return bugfix.Model(ctx, q, set, repository)
 	}}}
 	mux.Handle(tadav1connect.NewBacklogServiceHandler(items, options...))
 	mux.Handle(tadav1connect.NewReleaseServiceHandler(backlog.ReleaseAPI{API: items}, options...))

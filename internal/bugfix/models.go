@@ -146,6 +146,16 @@ func Obstacle(ctx context.Context, q *db.Queries, set *definition.Set, repositor
 	return "The settings for runs that tada starts by itself cannot be read."
 }
 
+// Model is the one of the agent that does the work of a repository, for an
+// estimate, or nothing if none can be used.
+func Model(ctx context.Context, q *db.Queries, set *definition.Set, repository pgtype.UUID) string {
+	s, err := Settings{}.choose(ctx, q, set, repository, "")
+	if err != nil {
+		return "" // Obstacle says why
+	}
+	return s.Model
+}
+
 // ModelAPI implements tada.v1.ModelService in api. internal/auth checks the role
 // of the caller before it is called.
 type ModelAPI struct {

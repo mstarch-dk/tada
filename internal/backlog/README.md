@@ -87,6 +87,16 @@ Three things, and each only for their own run: a request to a person, a closing 
 
 All of this is redacted before it is stored.
 
+## The check before a release
+
+Fixed rules, so the same text always gives the same answer. `check` in [ready.go](ready.go) collects everything for `PreviewRelease`, and `release` looks again.
+
+- **`lacking`** names a missing description, and missing criteria for a type of `withCriteria`. An item of the type `feature` or `enhancement` needs criteria also when it is released as something else. A new type of work needs an entry there only if it has to have criteria.
+- **`refusedWork`** in [refused.go](refused.go) finds R1 to R5 of [ADR-0006](../../docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md) by a verb with the thing in one clause, and by a path of [definitions/refused-files](../../definitions/refused-files/common.yaml), whose messages the gate shares. R7 is the type `docs` or `spike`. The title and the text of the parent do not count, because an epic often describes work for several hands. `TestRulesLetWorkPass` tries the rules on real tasks: run it after a change of a phrase.
+- **`RuleIsWrong`** needs the right to release. It stores the rules, the reason and the hash of the text in `work_items.rule_wrong`, so another text or a new rule needs another look. `NotRefused` checks the same at each start.
+- **A person who edits a released item** keeps the release only if the new text passes too (`noLonger`).
+- **The estimate** in [estimate.go](estimate.go) takes runs with `runs.work_type` and the model of the agent that does the work. It leaves out runs that a person stopped, that cost nothing, or that had no real model.
+
 ## API and command line
 
 [`API`](api.go) serves the package as `BacklogService` in [backlog.proto](../../proto/tada/v1/backlog.proto), and `tada item`, `tada milestone`, `tada request` and the [pages](../../web/README.md) use it. It only translates; no rule is there.
@@ -98,6 +108,7 @@ All of this is redacted before it is stored.
 - **`EditItems` changes several items or none.** At most 100.
 - **A filter with a value that does not exist is refused.** An empty list would look like an answer.
 - **[`PlanAPI`](plan_api.go)** is `PlanService` in [plan.proto](../../proto/tada/v1/plan.proto). `ApprovePlan` needs an action of its own and `decides`, so it is closed to assistants.
+- **`tada item rule-wrong`** is the only command that needs `ReleaseItem`, for servers without pages. It releases nothing.
 - **Only for the pages:** the release, the approval of a plan, `AnswerRequest` and `WithdrawAnswer`. The command line has no command for them, because people decide on the pages.
 
 The JSON of the command line has the fields of these messages, after `schemaVersion` and `kind`. A removed, renamed or reinterpreted field raises `schemaVersion` in [item_output.go](../../cmd/tada/item_output.go); a new one does not. Every field is there, also an empty one, except `rank`. Characters that a person would not see are escaped, so the text arrives unchanged and cannot control the terminal.

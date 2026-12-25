@@ -667,7 +667,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: releasePage,
 		name:  "preview_release", title: "Prepare a release", reads: true,
-		about:     "What a person decides when they release these items to tada: which cannot be released and why (refused), requests without a yes that hold them back (requests), questions that tada will ask with the release (foreseen), and why nothing would begin now (obstacles). It releases nothing. It gives the address of the page where your person reads the texts and releases. read_item has the texts. Whether the runs may pull packages depends on your person, so only the page says it.",
+		about:     "What a person decides when they release these items to tada: which cannot be released and why (refused), what fixed rules recognise as work that tada does not do (refusedWork), likely duplicates (similar), what one item of each type probably costs and the limits, in millionths of a euro (cost), requests without a yes that hold them back (requests), questions that tada will ask with the release (foreseen), and why nothing would begin now (obstacles). It releases nothing. It gives the address of the page where your person reads the texts and releases. read_item has the texts. Whether the runs may pull packages depends on your person, so only the page says it.",
 		arguments: fields((*tadav1.PreviewReleaseRequest)(nil), false, "numbers", "The numbers of the items, such as MR-12. An epic stands for the open items inside it. At most 100 items in all"),
 		required:  []string{"numbers"},
 		call: func(c mcpCall) (proto.Message, error) {
