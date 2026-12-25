@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T07:32:05Z'
-updated_date: '2026-12-25T21:31:46Z'
+updated_date: '2026-12-25T21:51:21Z'
 field_updated_at:
   status: '2026-12-25T21:31:45.615Z'
   assignee: '2026-12-25T21:31:45.615Z'
-  content: '2026-12-25T21:31:46.274Z'
+  content: '2026-12-25T21:51:21.408Z'
 labels:
   - administration
   - security
@@ -20,6 +20,26 @@ references:
   - >-
     docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md
   - docs/admin/repositories.md
+modified_files:
+  - cmd/api/main.go
+  - cmd/tada/item_database_test.go
+  - cmd/tada/main.go
+  - cmd/tada/repositories.go
+  - cmd/tada/repositories_database_test.go
+  - db/queries/model_calls.sql
+  - db/queries/repositories.sql
+  - dev/affected/rules.go
+  - docs/admin/README.md
+  - docs/admin/repositories.md
+  - >-
+    docs/adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md
+  - docs/guide/commands.md
+  - internal/auth/assistants_test.go
+  - internal/auth/check.go
+  - internal/modelgateway/provider.go
+  - internal/modelgateway/store_test.go
+  - internal/repositories/repositories.go
+  - proto/tada/v1/repository.proto
 priority: medium
 type: feature
 ordinal: 117000
@@ -72,4 +92,8 @@ Not part of this: making the repository on Forgejo, its rules, the GitHub App an
 Asked 2026-12-25T21:31:46Z by @claude
 
 > Is the database or platform-config the source of the data level? Recommended: the database, changed only by an administrator with a command, with name, reason and an entry in the audit log. A raise also needs a login of less than 1 hour ago; a stricter level does not.
+
+Answered 2026-12-25T21:47:13Z by @claude
+
+> The owner on 2026-12-25: yes, the database, and without the extra login for a raise. A session ends after 12 hours or 1 hour without use anyway, so the extra login adds little. Instead the command shows the level before and after, and which providers may see the code.
 <!-- SECTION:QUESTIONS:END -->

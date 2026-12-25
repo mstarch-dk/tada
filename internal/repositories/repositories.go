@@ -1,0 +1,162 @@
+// Package repositories makes repositories known to tada, and sets which model
+// providers may see the code of each (ADR-0004). The database is the source of
+// the data level, and model-gateway reads it for each call.
+package repositories
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"regexp"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"tada/internal/auth"
+	"tada/internal/gen/db"
+	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/modelgateway"
+	"tada/internal/runcontrol"
+)
+
+// levels as in the table, the strictest first.
+var levels = []string{"none", "eu", "standard"}
+
+// ownerName is a name on a git host. The repositories that tada makes for
+// itself, such as failures:eu, have no slash, so nobody can change them here.
+var ownerName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9_.][A-Za-z0-9_.-]{0,99}$`)
+
+func checkName(name string) error {
+	_, repository, _ := strings.Cut(name, "/")
+	if !ownerName.MatchString(name) || repository == "." || repository == ".." || strings.HasSuffix(strings.ToLower(repository), ".git") {
+		return fmt.Errorf("want the name of a repository as owner/name, without an address and without .git, not %q", name)
+	}
+	return nil
+}
+
+// API implements tada.v1.RepositoryService in api. internal/auth checks the role
+// of the caller before it is called.
+type API struct{ Pool *pgxpool.Pool }
+
+// ListRepositories implements tadav1connect.RepositoryServiceHandler.
+func (a API) ListRepositories(ctx context.Context, _ *connect.Request[tadav1.ListRepositoriesRequest]) (*connect.Response[tadav1.ListRepositoriesResponse], error) {
+	rows, err := db.New(a.Pool).ListDataLevels(ctx)
+	if err != nil {
+		return nil, failure(err)
+	}
+	answer := &tadav1.ListRepositoriesResponse{}
+	for _, r := range rows {
+		answer.Repositories = append(answer.Repositories, message(r.StagingName, r.ProductName, r.DataLevel, r.SetBy, r.Reason, r.DataLevelSetAt))
+	}
+	return connect.NewResponse(answer), nil
+}
+
+// AddRepository implements tadav1connect.RepositoryServiceHandler.
+func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddRepositoryRequest]) (*connect.Response[tadav1.AddRepositoryResponse], error) {
+	caller, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	name, product := req.Msg.Name, req.Msg.Product
+	if err := errors.Join(checkName(name), checkName(product)); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		// So that two callers cannot add names that differ only in their capitals.
+		if _, err := q.LockControls(ctx); err != nil {
+			return err
+		}
+		same, err := q.FindRepositoryNames(ctx, db.FindRepositoryNamesParams{StagingName: name, ProductName: product})
+		if err != nil {
+			return err
+		}
+		if len(same) > 0 {
+			return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("tada knows a repository with one of these names already: %s in Forgejo, %s on GitHub", same[0].StagingName, same[0].ProductName))
+		}
+		id, err := q.AddRepository(ctx, db.AddRepositoryParams{StagingName: name, ProductName: product})
+		if err != nil {
+			return err
+		}
+		about, err := json.Marshal(map[string]string{"name": name, "product": product, "data_level": levels[0]})
+		if err != nil {
+			return err
+		}
+		return q.WriteEvent(ctx, db.WriteEventParams{
+			Type: "repository.added", Service: "api", PersonID: pgtype.UUID{Bytes: caller.ID, Valid: true}, RepositoryID: id, Data: about,
+		})
+	})
+	if err != nil {
+		return nil, failure(err)
+	}
+	return connect.NewResponse(&tadav1.AddRepositoryResponse{Repository: message(name, product, levels[0], "", "", pgtype.Timestamptz{})}), nil
+}
+
+// SetDataLevel implements tadav1connect.RepositoryServiceHandler.
+func (a API) SetDataLevel(ctx context.Context, req *connect.Request[tadav1.SetDataLevelRequest]) (*connect.Response[tadav1.SetDataLevelResponse], error) {
+	caller, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	if err := checkName(m.Repository); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if !slices.Contains(levels, m.DataLevel) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("there is no data level %q; there are %s", m.DataLevel, strings.Join(levels, ", ")))
+	}
+	reason, err := runcontrol.Reason(m.Reason)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	answer := &tadav1.SetDataLevelResponse{}
+	by := runcontrol.By{Service: "api", Person: caller.ID}
+	err = runcontrol.ChangeRepository(ctx, a.Pool, m.Repository, "repository.data_level_changed", by, func(q *db.Queries, before db.GetRepositoryByNameRow) (map[string]any, error) {
+		now, err := q.SetDataLevel(ctx, db.SetDataLevelParams{ID: before.ID, DataLevel: m.DataLevel, SetBy: caller.Login, Reason: reason})
+		if err != nil {
+			return nil, err
+		}
+		answer.Before = before.DataLevel
+		answer.Repository = message(now.StagingName, now.ProductName, m.DataLevel, caller.Login, reason, now.DataLevelSetAt)
+		return map[string]any{"before": before.DataLevel, "data_level": m.DataLevel, "reason": reason}, nil
+	})
+	if err != nil {
+		return nil, failure(err)
+	}
+	return connect.NewResponse(answer), nil
+}
+
+func message(name, product, level, by, reason string, at pgtype.Timestamptz) *tadav1.Repository {
+	r := &tadav1.Repository{Name: name, Product: product, DataLevel: level, Providers: modelgateway.Providers(level), SetBy: by, Reason: reason}
+	if at.Valid {
+		r.SetAt = timestamppb.New(at.Time)
+	}
+	return r
+}
+
+func callerOf(ctx context.Context) (auth.Caller, error) {
+	caller, ok := auth.CallerFrom(ctx)
+	if !ok {
+		return caller, connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
+	}
+	return caller, nil
+}
+
+// failure keeps an error that is for the caller already.
+func failure(err error) error {
+	switch {
+	case errors.As(err, new(*connect.Error)):
+		return err
+	case errors.Is(err, runcontrol.ErrNoRepository):
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%w by its name in Forgejo; tada repositories shows the names", err))
+	}
+	log.Printf("repositories: %v", err)
+	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+}

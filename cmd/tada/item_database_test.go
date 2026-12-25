@@ -34,6 +34,7 @@ import (
 	"tada/internal/overview"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
+	"tada/internal/repositories"
 	"tada/internal/runcontrol"
 )
 
@@ -59,7 +60,7 @@ func newCLI(t *testing.T) *cli {
 	}
 	exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, $2, $3 || '-product')", id, c.repository, c.product)
 	c.product += "-product"
-	for _, role := range []string{"viewer", "operator", "admin"} {
+	for _, role := range []string{"viewer", "operator", "approver", "admin"} {
 		person, token := uuid.New(), uuid.NewString()
 		exec("INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'cli-test', $1::uuid::text, $2)", person, role)
 		exec("INSERT INTO role_bindings (person_id, role) VALUES ($1, $2)", person, role)
@@ -82,6 +83,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewPlanServiceHandler(backlog.PlanAPI{API: backlog.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}}, options))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options))
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options))
+	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool}, options)) // no evidence of gates: that needs object storage
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewFailureServiceHandler(classes.API{Pool: pool}, options))

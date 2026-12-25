@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package tada.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// RepositoryService says which repositories tada knows, and which model providers
+// may see the code of each (ADR-0004). Each change has an entry in the audit log.
+service RepositoryService {
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {}
+  // AddRepository makes a repository known, at the data level none. It makes
+  // nothing on a git host.
+  rpc AddRepository(AddRepositoryRequest) returns (AddRepositoryResponse) {}
+  // SetDataLevel counts from the next call of a model, also in active runs.
+  rpc SetDataLevel(SetDataLevelRequest) returns (SetDataLevelResponse) {}
+}
+
+message Repository {
+  // The name in staging, which every other command uses, and the one on GitHub.
+  string name = 1;
+  string product = 2;
+  // none, eu or standard.
+  string data_level = 3;
+  // The providers that may see the code at this level.
+  repeated string providers = 4;
+  // Empty if nobody has set the level, so it is none.
+  string set_by = 5;
+  google.protobuf.Timestamp set_at = 6;
+  string reason = 7;
+}
+
+message ListRepositoriesRequest {}
+
+message ListRepositoriesResponse {
+  repeated Repository repositories = 1;
+}
+
+message AddRepositoryRequest {
+  // Both as owner/name.
+  string name = 1;
+  string product = 2;
+}
+
+message AddRepositoryResponse {
+  Repository repository = 1;
+}
+
+message SetDataLevelRequest {
+  // The repository in staging.
+  string repository = 1;
+  string data_level = 2;
+  string reason = 3;
+}
+
+message SetDataLevelResponse {
+  Repository repository = 1;
+  // The level before.
+  string before = 2;
+}

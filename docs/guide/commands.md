@@ -124,6 +124,9 @@ Commands that read have `--json` for programs.
 | `tada unattended` | [Which repositories may work without an approval](../admin/unattended.md), and what is missing | viewer |
 | `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it. You confirm two things that you looked up on GitHub | admin |
 | `tada unattended end <owner/name> <reason>` | Lets every change need an approval again | operator |
+| `tada repositories` | The repositories that tada knows, and which model providers may see the code of each | viewer |
+| `tada repositories add <name in Forgejo> <name on GitHub>` | [Makes a repository known](../admin/repositories.md#5-tell-tada-about-it), at the data level `none` | admin |
+| `tada repositories level <owner/name> <none, eu or standard> <reason>` | [Sets who may see its code](../admin/repositories.md#6-decide-who-may-see-its-code), from the next call of a model on | admin |
 | `tada models` | The model of each role, and the models that tada knows | viewer |
 | `tada models set <role> <model> [<owner/name>]` | [Sets the model of a role](../admin/models.md), for all repositories or for one | admin |
 | `tada models unset <role> [<owner/name>]` | Removes that setting | admin |

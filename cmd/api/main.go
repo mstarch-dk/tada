@@ -35,6 +35,7 @@ import (
 	"tada/internal/overview"
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
+	"tada/internal/repositories"
 	"tada/internal/review"
 	"tada/internal/runcontrol"
 	"tada/internal/temporalclient"
@@ -130,6 +131,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	mux.Handle(tadav1connect.NewHelloServiceHandler(&hello.API{Temporal: temporal}, options...))
 	mux.Handle(tadav1connect.NewRunServiceHandler(bugfix.API{Pool: pool, Definitions: set}, options...))
 	mux.Handle(tadav1connect.NewModelServiceHandler(bugfix.ModelAPI{Pool: pool, Definitions: set}, options...))
+	mux.Handle(tadav1connect.NewRepositoryServiceHandler(repositories.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewControlServiceHandler(runcontrol.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewChangeServiceHandler(review.ChangeAPI{
 		ChangeServiceHandler: promotion.API{Pool: pool, Objects: promotion.Objects{Client: objects, Bucket: agentrun.Bucket}},
