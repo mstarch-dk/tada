@@ -68,6 +68,8 @@ These need an answer from a provider or a lawyer. **All are unresolved.**
 | U6 | Claude Code in a product: end users must bring their own credentials, and no login method may be removed. Does that apply to own use? | Anthropic sales | A `claude-code` executor |
 | U7 | OpenAI's approval for "intermediary platforms", its EU region, and Google's clauses on competition | OpenAI and Google sales | Phase 3 |
 
+*Note 2026-12-25, TASK-39: tada has a licence that lets others run it ([ADR-0047](0047-publish-tada-under-the-functional-source-license.md)). U1 was to be answered before tada is offered to anyone else, and is still open. The owner chose the licence knowing this.*
+
 ## Consequences
 
 - **Phase 1 can start on a repository of the owner,** with Hetzner and Anthropic. Before that, the owner accepts both data processing agreements and sets the level.

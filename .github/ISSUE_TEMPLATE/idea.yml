@@ -1,0 +1,25 @@
+name: Idea
+description: Something that tada should do, or do differently
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. [What tada is](https://github.com/mstarch-dk/tada/blob/main/docs/introduction.md) says what it does, and what it leaves out on purpose.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem do you have?
+      description: What you want to do, and what is in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would solve it?
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on this myself

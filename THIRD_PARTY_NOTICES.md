@@ -1,6 +1,6 @@
 # Third-party notices
 
-Files in this repository that contain work of others. Software that the build downloads is not listed; it comes with its own licences.
+Files in this repository that contain work of others. That work keeps the licence named here, and is not under the [licence of tada](LICENSE.md). Software that the build downloads is not listed; it comes with its own licences.
 
 | File | Source | Licence |
 | --- | --- | --- |

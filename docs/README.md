@@ -18,6 +18,7 @@ A word that you do not know is in the [glossary](glossary.md).
 - A run waits, failed or stopped: [from a symptom to the limit](limits/README.md#from-a-symptom-to-the-limit), and [when something waits](guide/runs.md#when-something-waits)
 - A server, an alert or a key: [when something is wrong](admin/README.md#when-something-is-wrong)
 - The local stack: [troubleshooting](dev-setup.md#troubleshooting)
+- Something else: [where to ask](../SUPPORT.md)
 
 ## Security
 
@@ -39,6 +40,8 @@ A word that you do not know is in the [glossary](glossary.md).
 | [User stories](user-stories.md) | What a user wants from tada, and how far each wish is fulfilled |
 | [Capabilities](capabilities/README.md) | What tada does well and badly, scored on twelve axes |
 | [Success criteria](research/success-criteria.md) | How it is decided whether tada is worth its effort |
+| [Changelog](../CHANGELOG.md) | What changed for users |
+| [Licence](../LICENSE.md) | What you may do with tada. Work of others is in the [notices](../THIRD_PARTY_NOTICES.md) |
 | [Plan](../plans/01-platform-plan-v3.md) | The design that tada is built from, with the roadmap |
 
 ## Read it as a site

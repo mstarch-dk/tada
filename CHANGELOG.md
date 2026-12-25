@@ -1,0 +1,8 @@
+# Changelog
+
+Changes of tada (Think, Architect, Develop, Assure) that its users notice, newest first. There is no release yet. What was built before this file began is in the [git history](https://github.com/mstarch-dk/tada/commits/main), and what works today in [the introduction](docs/introduction.md#what-works-today).
+
+## Unreleased
+
+- tada has a licence: the [Functional Source License 1.1 with Apache 2.0 as future licence](LICENSE.md) (FSL-1.1-ALv2). Before, all rights were reserved.
+- Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how.
