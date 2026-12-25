@@ -38,6 +38,10 @@ type quickGates struct {
 // judged writes gate-results as the real ones do, and ends the step.
 func (g quickGates) judged(ctx context.Context, change bugfix.Change, tree string, passed bool) error {
 	quickCriteria.Store(tree, change.Work)
+	// As the real ones: what a step has said counts, also if the worker died then.
+	if step, err := db.New(g.pool).GetStep(ctx, pgtype.UUID{Bytes: change.Step, Valid: true}); err != nil || step.Status != "running" {
+		return err
+	}
 	status, reason, results := "succeeded", "", artifact.GateResults{Tree: tree}
 	for _, gate := range slices.Concat(change.Plan.Stages()...) {
 		results.Results = append(results.Results, artifact.GateResult{Gate: string(gate), Outcome: "passed", Summary: "good", NotChecked: []string{}})
