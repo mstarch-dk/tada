@@ -270,7 +270,7 @@ var realModel = origin{"live", "mistral", "codex"}
 // the rows that a finished run leaves behind.
 func (w *world) deliver(t *testing.T, from origin, content files) change {
 	t.Helper()
-	ctx, run := t.Context(), uuid.New()
+	ctx, run := t.Context(), uuid.Must(uuid.NewV7()) // as real ones, whose order is that of their start
 	base := w.checkoutCopy(t)
 	c := change{run, w.write(t, "work of an agent", content), ""}
 	c.Tree = git(t, w.dir, "rev-parse", "HEAD^{tree}")

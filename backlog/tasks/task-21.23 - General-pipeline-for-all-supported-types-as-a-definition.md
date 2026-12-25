@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T20:55:08Z'
+updated_date: '2026-12-25T21:36:32Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T20:55:08.460Z'
+  content: '2026-12-25T21:36:32.653Z'
 labels:
   - phase-2
   - definitions
@@ -42,6 +42,8 @@ workflow_history:
     checked: {ac: [4]}
   - at: '2026-12-25T20:55:08Z'
     checked: {ac: [1, 2, 3, 5, 7, 8]}
+  - at: '2026-12-25T21:36:32Z'
+    checked: {ac: [6]}
 ---
 
 ## Description
@@ -59,7 +61,7 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 - [x] #3 The reviewer gets the criteria and the plan too, and a finding that blocks counts as a failed try
 - [x] #4 Promotion asks for the gates that applied to the change and for the reviewer, and no longer for the fixed seven, and shows which did not apply and why
 - [x] #5 Guides per type are texts that the agent can read, and no gate depends on them
-- [ ] #6 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
+- [x] #6 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
 - [x] #7 The cost of a run with all steps is estimated from replays and compared with the limits of ADR-0026
 - [x] #8 docs/architecture/pipeline.md shows the new flow
 <!-- AC:END -->
