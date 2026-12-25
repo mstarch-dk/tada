@@ -593,7 +593,8 @@ type Run struct {
 	PullPackages bool
 	EndKind      pgtype.Text
 	// Where the run waits for a person: never, after its plan, or also at each question of its agent. Read at each such point, so a change counts from the next one on
-	Waits string
+	Waits    string
+	WorkType pgtype.Text
 }
 
 type RunClass struct {
@@ -834,5 +835,6 @@ type WorkItem struct {
 	// Of an item in a plan: its place, type of work (ADR-0006), estimated lines, and the parts of the specification that it covers
 	Planned []byte
 	// A person said that everybody may read what is in the item
-	Public bool
+	Public    bool
+	RuleWrong []byte
 }

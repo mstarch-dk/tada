@@ -1,18 +1,13 @@
 package gates
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	protectedpaths "tada/definitions/protected-paths"
 	refusedfiles "tada/definitions/refused-files"
@@ -20,70 +15,15 @@ import (
 	"tada/internal/gates/rule"
 )
 
-// refusal says how a type of work that tada refuses looks in a change.
-type refusal struct {
-	Paths []string `yaml:"paths"`
-	Lines []string `yaml:"lines"`
-	lines []*regexp.Regexp
-}
-
-// The messages of ADR-0006 for the types that can be seen in a change. They are
-// fixed, because they can appear outside tada.
-var messages = map[string]string{
-	"R1": "It needs a database migration or changes stored data. tada cannot check whether that is safe for your existing data. Affected files: {paths}. What you can do: write and merge the migration yourself, then open a task for the code that uses it.",
-	"R2": "It changes infrastructure or deployment. tada cannot check what such a change would replace or delete. Affected files: {paths}. What you can do: make this change yourself. If application code must change too, open a separate task for that part.",
-	"R4": "The result has to be judged by eye, and tada only checks what a test can measure. Affected files: {paths}. What you can do: make the visual change yourself. If logic behind it must change, open a task that describes the expected behaviour.",
-	"R5": "It touches security-sensitive code, such as login, permissions or cryptography. This needs a design review by a person, which tada does not support yet. Affected files: {paths}. What you can do: have someone who knows this code make the change. tada can add tests for the current behaviour in a separate task.",
-	"R6": "It changes files that control how tada's work is checked, such as CI configuration. tada never changes these. Affected files: {paths}. What you can do: make this change yourself. The list of protected files is in definitions/protected-paths.",
-}
-
 // refusals returns what is refused in a repository, by the name of its
 // environment.
-func refusals(repository string) (map[string]refusal, error) {
-	all := map[string]refusal{"R6": {Paths: protectedpaths.For(repository)}}
-	for _, name := range []string{"common", repository} {
-		content, err := refusedfiles.Files.ReadFile(name + ".yaml")
-		if errors.Is(err, fs.ErrNotExist) && name != "common" {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		found, err := parseRefusals(content)
-		if err != nil {
-			return nil, fmt.Errorf("refused files of %s: %w", name, err)
-		}
-		for id, r := range found {
-			all[id] = refusal{Paths: slices.Concat(all[id].Paths, r.Paths), lines: slices.Concat(all[id].lines, r.lines)}
-		}
-	}
-	return all, nil
-}
-
-func parseRefusals(content []byte) (map[string]refusal, error) {
-	found := map[string]refusal{}
-	decoder := yaml.NewDecoder(bytes.NewReader(content))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&found); err != nil {
+func refusals(repository string) (map[string]refusedfiles.Kind, error) {
+	all, err := refusedfiles.For(repository)
+	if err != nil {
 		return nil, err
 	}
-	for id, r := range found {
-		if messages[id] == "" || id == "R6" {
-			return nil, fmt.Errorf("%s is not a type that this file can have", id)
-		}
-		if len(r.Paths)+len(r.Lines) == 0 || slices.Contains(r.Paths, "") || slices.Contains(r.Lines, "") {
-			return nil, fmt.Errorf("%s has nothing, or an empty entry", id)
-		}
-		for _, line := range r.Lines {
-			expression, err := regexp.Compile(line)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", id, err)
-			}
-			r.lines = append(r.lines, expression)
-		}
-		found[id] = r
-	}
-	return found, nil
+	all["R6"] = refusedfiles.Kind{Paths: protectedpaths.For(repository)}
+	return all, nil
 }
 
 func matches(patterns []string, path string) bool {
@@ -143,7 +83,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 		var lines []string
 		for id, r := range refused {
 			hit := matches(r.Paths, path)
-			if !hit && len(r.lines) > 0 && !matches(j.spec.TestFiles, path) {
+			if !hit && len(r.Expressions) > 0 && !matches(j.spec.TestFiles, path) {
 				if lines == nil {
 					var ok bool
 					if lines, ok, err = changedLines(ctx, repository, old, now); err != nil {
@@ -154,7 +94,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 					}
 				}
 				hit = slices.ContainsFunc(lines, func(line string) bool {
-					return slices.ContainsFunc(r.lines, func(e *regexp.Regexp) bool { return e.MatchString(line) })
+					return slices.ContainsFunc(r.Expressions, func(e *regexp.Regexp) bool { return e.MatchString(line) })
 				})
 			}
 			if hit {
@@ -167,7 +107,7 @@ func (j *job) changedFiles(ctx context.Context) (Result, error) {
 	// R6 first: it is the only one that says that somebody tampers.
 	for _, id := range slices.Backward(slices.Sorted(maps.Keys(hits))) {
 		result.Stop = true
-		problems = append(problems, id+": tada did not take this task. "+strings.ReplaceAll(messages[id], "{paths}", list(hits[id]))+" Nothing was changed in your repository.")
+		problems = append(problems, id+": "+refusedfiles.Message(id, list(hits[id])))
 	}
 	if len(links) > 0 {
 		problems = append(problems, "A change may not have symbolic links or submodules: "+list(links)+".")

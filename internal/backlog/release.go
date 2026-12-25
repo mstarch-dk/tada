@@ -81,14 +81,12 @@ func (b Backlog) ReleaseAll(ctx context.Context, a Actor, repository uuid.UUID, 
 }
 
 // unfit says why nobody can release an item now, or nothing.
-func unfit(number, state, body string, forPerson, epic bool) string {
+func unfit(number, state string, forPerson, epic bool) string {
 	switch {
 	case forPerson:
 		return number + " is for a person, so it cannot be released"
 	case state == InProgress || state == Done || state == Declined:
 		return number + " is " + state
-	case strings.TrimSpace(body) == "":
-		return number + " has no description, and an agent gets nothing else"
 	case epic:
 		return number + " has children: release them instead"
 	}
@@ -120,13 +118,24 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 		return err
 	}
 	epic := slices.ContainsFunc(rows, func(r db.ListRelationsRow) bool { return r.Kind == "parent" && !r.Outgoing })
-	if why := unfit(item.Number, item.State, item.Body, item.ForPerson, epic); why != "" {
+	if why := unfit(item.Number, item.State, item.ForPerson, epic); why != "" {
 		return refuse(ErrRefused, "%s", why)
 	}
 	if why, err := unfinished(ctx, q, item.ID, item.Number); err != nil {
 		return err
 	} else if why != "" {
 		return refuse(ErrRefused, "%s", why)
+	}
+	criteria, err := q.ListCriteria(ctx, item.ID)
+	if err != nil {
+		return err
+	}
+	acceptance := checklist(criteria, "acceptance")
+	if why := lacking(item.Number, item.Type.String, workType, item.Body, len(acceptance)); why != "" {
+		return refuse(ErrRefused, "%s", why)
+	}
+	if err := NotRefused(ctx, q, item.ID); err != nil {
+		return err
 	}
 	if err := MayRead(ctx, q, item.ID); err != nil {
 		return err
@@ -148,11 +157,7 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if err != nil {
 		return err
 	}
-	criteria, err := q.ListCriteria(ctx, item.ID)
-	if err != nil {
-		return err
-	}
-	foreseen := foresee(settings.ProductName, item.Number, item.Title, item.Body, checklist(criteria, "acceptance"))
+	foreseen := foresee(settings.ProductName, item.Number, item.Title, item.Body, acceptance)
 	if len(foreseen) == 0 {
 		return nil
 	}
@@ -257,12 +262,18 @@ type Preview struct {
 	// Obstacles say why nothing begins now, in words of tada.
 	Obstacles []string
 	MayPull   bool // the runs may pull packages, if this person releases the items
+	Cost      Cost
 }
 
 // PreviewItem is an item with everything that the person decides about.
 type PreviewItem struct {
 	Details
 	Refused string // why it cannot be released
+	Type    string // the type of work that it stands for, or nothing
+	// RefusedWork is what rules found, and OverruledReason why a person said that
+	// some are wrong.
+	RefusedWork     []Refused
+	OverruledReason string
 }
 
 // PreviewRelease returns the items of these numbers, and in place of an epic the
@@ -317,17 +328,8 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		if item.Details, err = b.Get(ctx, a, item.ID); err != nil {
 			return p, err
 		}
-		if item.Refused = unfit(item.Number, item.State, item.Body, item.ForPerson, false); item.Refused == "" {
-			if item.Refused, err = unfinished(ctx, db.New(b.Pool), pgUUID(item.ID), item.Number); err != nil {
-				return p, err
-			}
-		}
-		if item.Refused == "" {
-			if err := MayRead(ctx, db.New(b.Pool), pgUUID(item.ID)); errors.As(err, new(refusal)) {
-				item.Refused = item.Number + ": " + err.Error()
-			} else if err != nil {
-				return p, err
-			}
+		if err := b.check(ctx, item); err != nil {
+			return p, err
 		}
 		if item.Refused != "" {
 			continue
@@ -382,7 +384,11 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		}
 	}
 	p.MayPull = a.decides(auth.PullPackages) == nil
-	return p, nil
+	if err := b.alike(ctx, p.Items); err != nil {
+		return p, err
+	}
+	p.Cost, err = b.cost(ctx, db.New(b.Pool), repository, settings.StartSettings)
+	return p, err
 }
 
 // obstacles are what the repository or the platform holds against a start.

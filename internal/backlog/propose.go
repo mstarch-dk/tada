@@ -69,16 +69,17 @@ func redacted(c Change) Change {
 // Similar is an item that is perhaps about the same as another one.
 type Similar struct{ Number, Title, State string }
 
-// similar finds at most five likely duplicates by the words of the titles and
-// texts, the most alike first. Also declined ones: the answer was no before.
-func similar(ctx context.Context, q *db.Queries, item pgtype.UUID) ([]Similar, error) {
-	rows, err := q.ListSimilarItems(ctx, item)
+// similar finds at most five likely duplicates of each item, by the words of the
+// titles and texts, the most alike first. Also declined ones: the answer was no
+// before. The items are of one repository.
+func similar(ctx context.Context, q *db.Queries, items ...pgtype.UUID) (map[pgtype.UUID][]Similar, error) {
+	rows, err := q.ListSimilarItems(ctx, items)
 	if err != nil {
 		return nil, err
 	}
-	var found []Similar
+	found := map[pgtype.UUID][]Similar{}
 	for _, r := range rows {
-		found = append(found, Similar{r.Number, r.Title, r.State})
+		found[r.ItemID] = append(found[r.ItemID], Similar{r.Number, r.Title, r.State})
 	}
 	return found, nil
 }

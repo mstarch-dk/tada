@@ -36,6 +36,7 @@ var backlogCommands = []command{
 	{"item restore", "[flags] <number>...", "make a declined or finished item ready again", ownHelp, stateCommand("item restore", "ready", "declined", "done")},
 	{"item promote", "[flags] <number>...", "make a draft ready", ownHelp, stateCommand("item promote", "ready", "draft")},
 	{"item demote", "[flags] <number>...", "make an item a draft", ownHelp, stateCommand("item demote", "draft", "ready", "needs_info", "needs_person")},
+	{"item rule-wrong", "[flags] <number> <reason>", "say that a rule is wrong which holds an item back as work that tada does not do. Read the item first: it shows what the rules found, and counts until the text changes. It releases nothing. Not for assistants", ownHelp, ruleWrong},
 	{"item delete", "--yes [flags] <number>", "remove an item and its history for good; needs the role admin. To drop an item, archive it", ownHelp, deleteItem},
 	{"item settings", "[flags]", "show the settings of the backlog, or change them with the role admin", ownHelp, itemSettings},
 	{"milestone list", "[flags]", "list the milestones and how far they are", ownHelp, listMilestones},
@@ -591,6 +592,47 @@ func stateCommand(name, to string, from ...string) func(context.Context, []strin
 		}
 		return f.editVersions(ctx, versions, &tadav1.ItemChange{State: &to})
 	}
+}
+
+// ruleWrong overrules every rule that holds back an item now.
+func ruleWrong(ctx context.Context, args []string) error {
+	f := newBacklogFlags("item rule-wrong", "[flags] <number> <reason>")
+	rest, err := f.open(args, 2, 2)
+	if err != nil {
+		return helped(err)
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return err
+	}
+	releases := tadav1connect.NewReleaseServiceClient(client, address, option)
+	preview, err := releases.PreviewRelease(ctx, connect.NewRequest(&tadav1.PreviewReleaseRequest{Repository: f.repository, Numbers: rest[:1]}))
+	if err != nil {
+		return err
+	}
+	number := strings.ToUpper(rest[0])
+	if len(preview.Msg.Items) != 1 || preview.Msg.Items[0].Details.Item.Number != number {
+		return fmt.Errorf("%s is an epic: name one of the items inside it", oneLine(number))
+	}
+	item := preview.Msg.Items[0]
+	request := &tadav1.OverruleRulesRequest{Repository: f.repository, Number: number, Version: item.Details.Item.Version, Reason: rest[1]}
+	for _, r := range item.RefusedWork {
+		if !r.Overruled {
+			say("%s found %q: %s", oneLine(r.Rule), oneLine(r.Found), oneLine(r.Message))
+			request.Rules = append(request.Rules, r.Rule)
+		}
+	}
+	if len(request.Rules) == 0 {
+		return fmt.Errorf("no rule holds back %s", oneLine(number))
+	}
+	answer, err := releases.OverruleRules(ctx, connect.NewRequest(request))
+	if err != nil {
+		return err
+	}
+	if !f.json {
+		say("You said that this is wrong for %s. A change of its text ends that, and the gate on the changed files still looks.", oneLine(number))
+	}
+	return f.changed(answer.Msg.Item)
 }
 
 func deleteItem(ctx context.Context, args []string) error {

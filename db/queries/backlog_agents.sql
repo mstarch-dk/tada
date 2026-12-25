@@ -78,31 +78,33 @@ SELECT number FROM work_items WHERE id = $1;
 -- name: ListSimilarItems :many
 -- By the stems of the words, without those like "the". Alike are two titles that
 -- share most words of the shorter one, or a title whose words are nearly all in
--- the text of the other item. What is linked already is not here.
+-- the text of the other item. What is linked already is not here. At most five for
+-- each item. All items are of one repository.
 WITH words AS (
     SELECT w.id, w.repository_id, w.number, w.title, w.state,
            tsvector_to_array(to_tsvector('english', w.title)) AS title_words,
            tsvector_to_array(to_tsvector('english', w.title || ' ' || w.body)) AS all_words
     FROM work_items w
-    WHERE w.repository_id = (SELECT i.repository_id FROM work_items i WHERE i.id = @item_id)
+    WHERE w.repository_id = (SELECT i.repository_id FROM work_items i WHERE i.id = ANY (@item_ids::uuid[]) LIMIT 1)
 ), compared AS (
-    SELECT o.id, o.number, o.title, o.state, cardinality(mine.title_words) AS mine_count, cardinality(o.title_words) AS other_count,
+    SELECT mine.id AS item_id, o.id, o.number, o.title, o.state, cardinality(mine.title_words) AS mine_count, cardinality(o.title_words) AS other_count,
            (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.title_words)) AS both_titles,
            (SELECT count(*) FROM unnest(mine.title_words) word WHERE word = ANY (o.all_words)) AS mine_in_other,
            (SELECT count(*) FROM unnest(o.title_words) word WHERE word = ANY (mine.all_words)) AS other_in_mine
     FROM words mine JOIN words o ON o.id <> mine.id
-    WHERE mine.id = @item_id
+    WHERE mine.id = ANY (@item_ids::uuid[])
       AND NOT EXISTS (SELECT FROM item_relations r WHERE (r.item_id, r.other_id) IN ((mine.id, o.id), (o.id, mine.id)))
       AND NOT EXISTS (SELECT FROM work_items p WHERE (p.id, p.parent_id) IN ((mine.id, o.id), (o.id, mine.id)))
 )
-SELECT number, title, state FROM compared
-WHERE both_titles >= 2 AND both_titles >= 0.6 * least(mine_count, other_count)
-   OR both_titles = 1 AND mine_count = 1 AND other_count = 1
-   OR mine_count >= 3 AND mine_in_other >= 0.75 * mine_count
-   OR other_count >= 3 AND other_in_mine >= 0.75 * other_count
-ORDER BY both_titles::float8 / greatest(least(mine_count, other_count), 1) DESC,
-         (mine_in_other + other_in_mine)::float8 / greatest(mine_count + other_count, 1) DESC, id DESC
-LIMIT 5;
+SELECT item_id, number, title, state FROM (
+    SELECT *, row_number() OVER (PARTITION BY item_id ORDER BY both_titles::float8 / greatest(least(mine_count, other_count), 1) DESC,
+        (mine_in_other + other_in_mine)::float8 / greatest(mine_count + other_count, 1) DESC, id DESC) AS place
+    FROM compared
+    WHERE both_titles >= 2 AND both_titles >= 0.6 * least(mine_count, other_count)
+       OR both_titles = 1 AND mine_count = 1 AND other_count = 1
+       OR mine_count >= 3 AND mine_in_other >= 0.75 * mine_count
+       OR other_count >= 3 AND other_in_mine >= 0.75 * other_count
+) alike WHERE place <= 5 ORDER BY item_id, place;
 
 -- name: GetPlannerRun :one
 SELECT body, coalesce(settings->>'pipeline', '')::text AS pipeline FROM runs WHERE id = $1;

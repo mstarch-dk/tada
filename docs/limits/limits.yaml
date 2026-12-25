@@ -2897,6 +2897,21 @@ limits:
     message_in: internal/backlog/release.go
     seen: The page or the command, at the release
     why: ADR-0006
+  - id: refused-text
+    area: backlog
+    what: Work of a refused type in the text of an item
+    value: held back, until the operator says that the rule is wrong
+    brief: Text that looks like refused work is held back
+    by: api
+    set: constant
+    at: ['internal/backlog/refused.go: var phrases']
+    per: item
+    protects: money
+    effect: refuses
+    message: looks like work that tada does not do
+    message_in: internal/backlog/refused.go
+    seen: The page or the command, at the release and at a start by hand
+    why: ADR-0006
   - id: plan-run
     area: backlog
     what: Run that writes or reworks a plan
@@ -3094,7 +3109,7 @@ paths:
       - {at: The planner writes, limits: [model-calls, model-answer, tool-arguments, tool-calls]}
       - {at: tada stores it, limits: [plan-items, plan-texts, plan-faults]}
       - {at: A person reads it, limits: [plan-remark, item-remark]}
-      - {at: A person releases it, limits: [items-at-once, release-types, foreseen]}
+      - {at: A person releases it, limits: [items-at-once, release-types, refused-text, foreseen]}
       - {at: A run begins, limits: [startable-items, backlog-start]}
     effective:
       - {limit: plan-items, why: 'The number of items. A plan can grow over several calls, so the size of one call does not count'}
@@ -3206,6 +3221,8 @@ left_out:
   - {in: cmd/tada/import.go, text: '> 80', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: cmd/tada/item_output.go, reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/backlogimport/import.go, text: 'const most = 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/estimate.go, reason: 'How many earlier runs an estimate looks at'}
+  - {in: db/migrations/00042_check_before_release.sql, reason: 'Behind the 2000 characters for the reason in internal/backlog/refused.go, and at most 5 rules'}
   - {in: internal/backlog/foresee.go, text: '> 200', reason: 'A word that long is no path of a file'}
   - {in: internal/protection/forgejo.go, reason: 'The size of a page of a list. All pages are read'}
   - {in: internal/runcreds/branches.go, text: 'limit = 50', reason: 'The size of a page of a list. All pages are read'}
@@ -3262,7 +3279,7 @@ left_out:
   - {in: db/migrations/00034_rework_plans.sql, reason: 'In database-texts, or behind a check in the code'}
   - {in: db/queries/auth.sql, text: 'WHERE logged_in_at', reason: 'Deletes the sessions of the limit session'}
   - {in: db/queries/backlog.sql, text: 'LIMIT 2', reason: 'Finds out whether a name is unique'}
-  - {in: db/queries/backlog_agents.sql, text: 'LIMIT 5', reason: 'Likely duplicates, of which five are enough'}
+  - {in: db/queries/backlog_agents.sql, text: 'place <= 5', reason: 'Likely duplicates, of which five are enough'}
   - {in: db/queries/run_controls.sql, text: 'interval ''24 hours''', reason: 'In day-cost'}
   - {in: db/queries/run_controls.sql, text: 'AS late', reason: 'In run-late'}
   - {in: db/queries/runs.sql, text: 'LIMIT 100', reason: 'Runs that wait for their workflow; the next look takes the others'}
