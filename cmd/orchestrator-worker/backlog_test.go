@@ -180,6 +180,7 @@ func TestReleased(t *testing.T) {
 
 	_, err := w.pool.Exec(t.Context(), "UPDATE work_items SET state = 'ready' WHERE id = $1", id)
 	require.NoError(t, err)
+	require.NoError(t, all.Edit(t.Context(), who, id, get().Version, backlog.Change{Criteria: backlog.Checklist{Add: []string{"The last page counts", "It has a test"}}}))
 	item := get()
 	_, err = all.ReleaseAll(t.Context(), who, uuid.MustParse(w.text(t, "SELECT repository_id::text FROM work_items WHERE id = $1", id)), []backlog.Choice{{Number: item.Number, Version: item.Version, Type: "bug_fix"}})
 	require.NoError(t, err)
@@ -210,6 +211,7 @@ func TestReleased(t *testing.T) {
 	require.NoError(t, all.Answer(t.Context(), who, asked.ID, asked.Version, backlog.Yes, "A short last page is right"))
 	w.delivered(t, run(2))
 	assert.Equal(t, 2, runs())
+	assert.Equal(t, `type "bug_fix", criteria [1 2], plan []`, w.judgedWith(t, run(2)), "from the backlog, and the agent left no plan")
 	assert.Len(t, get().Requests, 1)
 
 	// The approver sees its closing note, and nobody else yet. What it proposed is a draft.

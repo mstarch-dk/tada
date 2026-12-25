@@ -34,6 +34,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,6 +51,7 @@ import (
 
 	"tada/definitions"
 	"tada/internal/agentrun"
+	"tada/internal/artifact"
 	"tada/internal/auth"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
@@ -475,7 +479,7 @@ func TestStart(t *testing.T) {
 	assert.Len(t, w.own(t, run), 1)
 	assert.Equal(t, []string{
 		"implement 1 reads gate-results of nothing", "implement 1 reads plan of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted", "implement 1 writes plan untrusted",
-		"gates 1 reads diff of implement 1", "gates 1 writes gate-results untrusted",
+		"gates 1 reads diff of implement 1", "gates 1 reads plan of implement 1", "gates 1 writes gate-results untrusted",
 	}, w.handed(t, run))
 	// The budget of the agent, and the one of the pipeline.
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM steps WHERE run_id = $1 AND name = 'implement' AND call_limit = 150 AND cost_limit_microeuro = 2000000", run))
@@ -500,6 +504,21 @@ func (w *world) handed(t *testing.T, run uuid.UUID) (lines []string) {
 	}
 	require.NoError(t, rows.Err())
 	return lines
+}
+
+// judgedWith is what the quick gates of a run got to know about the work.
+func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
+	t.Helper()
+	key := w.text(t, "SELECT a.object_key FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1 AND a.type = 'gate-results' ORDER BY s.attempt LIMIT 1", run)
+	storage := s3.New(s3.Options{BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true, Credentials: credentials.NewStaticCredentialsProvider("orchestrator-worker", "orchestrator-worker-minio", "")})
+	object, err := storage.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(agentrun.Bucket), Key: &key})
+	require.NoError(t, err)
+	defer func() { _ = object.Body.Close() }()
+	var results artifact.GateResults
+	require.NoError(t, json.NewDecoder(object.Body).Decode(&results))
+	at := slices.IndexFunc(results.Results, func(r artifact.GateResult) bool { return r.Gate == "test_integrity" })
+	require.GreaterOrEqual(t, at, 0)
+	return results.Results[at].Summary
 }
 
 // onlyReferences: the workflows of a run have none of these texts.
@@ -797,6 +816,7 @@ func TestPlan(t *testing.T) {
 	assert.Equal(t, 2, w.count(t, "SELECT count(*) FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.id = $1 AND a.type IN ('diff', 'plan') AND a.created_at <= s.ended_at", step))
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM artifacts WHERE step_id = $1 AND type = 'plan' AND schema_version = 2", step))
 	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM runs WHERE id = $1 AND end_kind IS NOT NULL", run))
+	assert.Equal(t, `type "", criteria [], plan [bug_fix test_addition]`, w.judgedWith(t, run), "nobody has released the item with a type")
 	w.onlyReferences(t, run, "A size of zero does not happen", "Count rounds up")
 }
 

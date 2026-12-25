@@ -49,6 +49,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0042](0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md) | A person can approve any file and confirms what the page did not show | Proposed |
 | [0043](0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md) | The owner sets a model for each role, and the start fixes them for the run | Proposed |
 | [0044](0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md) | A gate for new packages asks deps.dev through the mirror | Proposed |
+| [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values

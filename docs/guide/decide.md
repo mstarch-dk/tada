@@ -19,9 +19,10 @@ The page of the run has everything in this order. `tada review` shows the same f
 | Part | Ask yourself |
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
+| **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
-| **Difference** | Is there anything that the item does not need? Look first at changed tests |
+| **Difference** | Is there anything that the item does not need? |
 | **New or changed packages** | Each has its version, licence and date, and a known vulnerability is named. Does the item need the package? Is a version only a few days old, or a name one letter away from a known one? No gate finds a malicious package that nobody has reported |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? |
 | **Not checked** | What tada says that it cannot know. This is your part |

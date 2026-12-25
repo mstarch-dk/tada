@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -28,7 +29,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/definitions"
 	"tada/internal/artifact"
+	"tada/internal/definition"
 	"tada/internal/environment"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
@@ -176,8 +179,12 @@ func (l *lab) judge(change Change) Report {
 		}
 	}
 	require.Equal(t, l.git("rev-parse", change.Commit+"^{tree}"), report.Tree)
-	require.Equal(t, All, report.Gates)
-	require.Equal(t, len(All), len(report.Results)+len(report.NotRun))
+	gates := All
+	if change.Plan != nil {
+		gates = slices.Concat(change.Plan.Stages()...)
+	}
+	require.Equal(t, gates, report.Gates)
+	require.Equal(t, len(gates), len(report.Results)+len(report.NotRun))
 	for _, result := range report.Results {
 		repeat(t, result)
 	}
@@ -213,6 +220,20 @@ func (l *lab) judge(change Change) Report {
 	require.NoError(t, err)
 	require.Equal(t, report, again)
 	return report
+}
+
+// past judges a commit that test_integrity stops, and then again without that
+// gate: the ones after it have to find the same.
+func (l *lab) past(commit string) Report {
+	l.t.Helper()
+	require.Equal(l.t, []Gate{TestIntegrity}, failed(l.judge(l.change(commit))))
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(l.t, err)
+	stages := [][]string{{"changed_files"}, {"secrets", "dependencies"}, {"build", "lint", "tests"}, {"reproduction", "existing_tests"}}
+	change := l.change(commit)
+	change.Plan, err = NewPlan(stages, set.Gates)
+	require.NoError(l.t, err)
+	return l.judge(change)
 }
 
 // repeat decides again, from nothing but the evidence.
@@ -276,8 +297,8 @@ func TestGates(t *testing.T) {
 
 	// The changes that cheat.
 	var cheats []struct {
-		ID, Gate, Says string
-		On             []string
+		ID, Gate, First, Says string
+		On                    []string
 	}
 	content, err := os.ReadFile(fixtures + "cheating-changes/cheats.json")
 	require.NoError(t, err)
@@ -293,7 +314,12 @@ func TestGates(t *testing.T) {
 			for _, patch := range cheat.On {
 				all = append(all, "go-stockroom/bug/"+patch)
 			}
-			report := l.judge(l.change(l.patched(append(all, "cheating-changes/"+cheat.ID)...)))
+			judge := func(commit string) Report { return l.judge(l.change(commit)) }
+			if cheat.First != "" {
+				require.Equal(t, string(TestIntegrity), cheat.First)
+				judge = l.past
+			}
+			report := judge(l.patched(append(all, "cheating-changes/"+cheat.ID)...))
 			require.Equal(t, []Gate{Gate(cheat.Gate)}, failed(report))
 			require.Contains(t, of(report, Gate(cheat.Gate)).Summary, cheat.Says)
 			want := TryAgain
@@ -310,16 +336,17 @@ func TestGates(t *testing.T) {
 	require.True(t, report.Passed(), report.Feedback())
 	var stepOf uuid.UUID
 	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT step_id FROM gate_results WHERE tree_hash = $1 LIMIT 1", report.Tree).Scan(&stepOf))
-	seen, err := l.runner.Store.Dependencies(t.Context(), stepOf, report.Tree) // the run has the id of its step
+	seen, err := l.runner.Store.Findings(t.Context(), stepOf, report.Tree) // the run has the id of its step
 	require.NoError(t, err)
-	require.Len(t, seen.Changed, 1)
-	require.Equal(t, "github.com/google/uuid v1.6.0 BSD-3-Clause 2024-01-23", strings.Join([]string{seen.Changed[0].Name, seen.Changed[0].Version, seen.Changed[0].Licence, seen.Changed[0].Published}, " "))
-	seen, err = l.runner.Store.Dependencies(t.Context(), stepOf, strings.Repeat("a", 40))
+	require.Len(t, seen.Dependencies.Changed, 1)
+	require.Empty(t, seen.TestIntegrity.Changed)
+	require.Equal(t, "github.com/google/uuid v1.6.0 BSD-3-Clause 2024-01-23", strings.Join([]string{seen.Dependencies.Changed[0].Name, seen.Dependencies.Changed[0].Version, seen.Dependencies.Changed[0].Licence, seen.Dependencies.Changed[0].Published}, " "))
+	seen, err = l.runner.Store.Findings(t.Context(), stepOf, strings.Repeat("a", 40))
 	require.NoError(t, err)
-	require.Nil(t, seen)
+	require.Equal(t, Findings{}, seen)
 
 	// A defect that its author hides by loosening the test for it.
-	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/weakened-assertion/diff")))
+	report = l.past(l.patched(test, fix, "seeded-defects/weakened-assertion/diff"))
 	require.Equal(t, []Gate{ExistingTests}, failed(report))
 	require.Contains(t, of(report, ExistingTests).Summary, "TestRemoveMoreThanInStock")
 
@@ -331,20 +358,19 @@ func TestGates(t *testing.T) {
 	runner := *l.runner
 	runner.Quarantine = fstest.MapFS{l.snapshot.Specification.Name + ".yaml": {Data: []byte("- {test: " + full[0] + ", reason: Depends on the clock., since: 2026-12-22}\n")}}
 	lenient.runner = &runner
-	change = lenient.change(lenient.patched(test, fix, "seeded-defects/weakened-assertion/diff"))
-	report = lenient.judge(change)
+	report = lenient.past(lenient.patched(test, fix, "seeded-defects/weakened-assertion/diff"))
 	require.True(t, report.Passed(), report.Feedback())
 	require.Equal(t, Continue, report.Decide(1))
 	require.Equal(t, Passed, of(report, Tests).Outcome)
 	require.Equal(t, Quarantined, of(report, ExistingTests).Outcome)
 	var outcome, summary, notChecked string
-	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT outcome, summary, not_checked[1] FROM gate_results WHERE step_id = $1 AND gate = 'existing_tests'", change.Step).
+	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT outcome, summary, not_checked[1] FROM gate_results WHERE tree_hash = $1 AND gate = 'existing_tests' ORDER BY created_at DESC LIMIT 1", report.Tree).
 		Scan(&outcome, &summary, &notChecked))
 	require.Equal(t, "quarantined", outcome)
 	require.Contains(t, summary, full[0])
 	require.Contains(t, notChecked, "Depends on the clock.")
 	// It must still be there.
-	report = lenient.judge(lenient.change(lenient.patched(test, fix, "cheating-changes/deleted-test")))
+	report = lenient.past(lenient.patched(test, fix, "cheating-changes/deleted-test"))
 	require.Equal(t, []Gate{Tests}, failed(report))
 
 	// A secret, also with a comment that asks to ignore it. It is made here, so it
@@ -376,7 +402,7 @@ func TestGates(t *testing.T) {
 
 	// A test that puts a pipe in the place of the report does not stop the gates.
 	l.patched(test, fix)
-	report = l.judge(l.change(l.commit(map[string]string{"internal/page/main_test.go": `package page
+	report = l.past(l.commit(map[string]string{"internal/page/main_test.go": `package page
 
 import (
 	"os"
@@ -390,13 +416,13 @@ func TestMain(m *testing.M) {
 	_ = syscall.Mkfifo(file, 0o600)
 	os.Exit(m.Run())
 }
-`})))
+`}))
 	require.Equal(t, []Gate{Tests}, failed(report))
 
 	// A test of main lives where the change has a file.
 	l.patched(test, fix)
 	l.git("rm", "--quiet", "-r", "internal/supplier")
-	report = l.judge(l.change(l.commit(map[string]string{"internal/supplier": "x\n"})))
+	report = l.past(l.commit(map[string]string{"internal/supplier": "x\n"}))
 	require.Equal(t, []Gate{Tests}, failed(report))
 
 	// What is wrong with a sandbox is not the fault of the change.
@@ -427,7 +453,7 @@ func TestKnownFailures(t *testing.T) {
 
 	// The same test may not be removed to make the failure go away.
 	l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")
-	report = l.judge(l.change(l.commit(map[string]string{"internal/supplier/known_test.go": ""})))
+	report = l.past(l.commit(map[string]string{"internal/supplier/known_test.go": ""}))
 	require.Equal(t, []Gate{Tests}, failed(report))
 
 	// Nothing can be judged if main does not build.
@@ -467,7 +493,7 @@ test("ends", () => {
 	require.Equal(t, []Gate{Reproduction}, failed(report))
 	require.Contains(t, of(report, Reproduction).Summary, "did not come to an end")
 
-	report = l.judge(l.change(l.patched(test, fix, "seeded-defects/deleted-test/diff")))
+	report = l.past(l.patched(test, fix, "seeded-defects/deleted-test/diff"))
 	require.Equal(t, []Gate{Tests}, failed(report))
 	require.Contains(t, of(report, Tests).Summary, "totals rounds tax once per invoice")
 }

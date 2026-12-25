@@ -32,15 +32,21 @@ type Store interface {
 	// End stores the report and ends the step. The first one counts, and is
 	// returned.
 	End(ctx context.Context, step uuid.UUID, report Report) (Report, error)
-	// Dependencies returns what the last gates of a run found about the packages
-	// of a tree, or nothing if the gate for them did not run.
-	Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error)
+	// Findings returns what the last gates of a run found about a tree.
+	Findings(ctx context.Context, run uuid.UUID, tree string) (Findings, error)
 	// Baseline returns what was recorded for a tree in an environment, and its
 	// key, or nothing.
 	Baseline(ctx context.Context, environment, tree string) (*Baseline, string, error)
 	// EndBaseline ends the step of a baseline and stores it, unless it is nil
 	// because it existed already. A text in broken means that main is broken.
 	EndBaseline(ctx context.Context, step uuid.UUID, baseline *Baseline, broken string) error
+}
+
+// Findings are the typed results that the approver sees one by one. Nil: no gate
+// looked at it.
+type Findings struct {
+	Dependencies  *rule.Dependencies
+	TestIntegrity *rule.TestIntegrity
 }
 
 // Types of artifacts.
@@ -143,26 +149,33 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 	return *stored, nil
 }
 
-// Dependencies implements Store.
-func (p Postgres) Dependencies(ctx context.Context, run uuid.UUID, tree string) (*rule.Dependencies, error) {
+// Findings implements Store.
+func (p Postgres) Findings(ctx context.Context, run uuid.UUID, tree string) (Findings, error) {
+	var found Findings
 	stored, err := db.New(p.Pool).GetGateReportForTree(ctx, db.GetGateReportForTreeParams{RunID: pgUUID(run), TreeHash: tree})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil //nolint:nilnil // none is not an error
+		return found, nil
 	}
 	if err != nil {
-		return nil, err
+		return found, err
 	}
 	var report Report
 	if err := p.get(ctx, stored.ObjectKey, stored.Sha256, &report); err != nil {
-		return nil, err
+		return found, err
 	}
 	for _, result := range report.Results {
-		if result.Check == Dependencies {
-			var found rule.Dependencies
-			return &found, json.Unmarshal(result.Judged, &found)
+		var err error
+		switch result.Check {
+		case Dependencies:
+			err = json.Unmarshal(result.Judged, &found.Dependencies)
+		case TestIntegrity:
+			err = json.Unmarshal(result.Judged, &found.TestIntegrity)
+		}
+		if err != nil {
+			return Findings{}, err
 		}
 	}
-	return nil, nil //nolint:nilnil // as above
+	return found, nil
 }
 
 // baselineKey says what the baseline belongs to, so that it is found again.

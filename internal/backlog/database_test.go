@@ -158,6 +158,16 @@ func TestEveryField(t *testing.T) {
 	require.Equal(t, []Criterion{{2, "It is fast", true}, {3, "It is tested", false}}, d.AcceptanceCriteria)
 	require.Len(t, d.Links, 1)
 
+	// What the checks of a change depend on: not the list of what done means, and
+	// no type before a person has released the item.
+	work, criteria, err := WorkOf(t.Context(), db.New(w.Pool), id)
+	require.NoError(t, err)
+	require.Equal(t, []any{"", []int{2, 3}}, []any{work, criteria})
+	require.NoError(t, w.release(id))
+	work, _, err = WorkOf(t.Context(), db.New(w.Pool), id)
+	require.NoError(t, err)
+	require.Equal(t, "bug_fix", work)
+
 	// The same text stays met when the list is replaced.
 	require.NoError(t, w.edit(w.operator, id, Change{Criteria: Checklist{Replace: true, Set: []string{"New", "It is fast"}}}))
 	require.Equal(t, []Criterion{{1, "New", false}, {2, "It is fast", true}}, w.get(id).AcceptanceCriteria)

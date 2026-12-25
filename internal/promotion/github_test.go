@@ -156,6 +156,11 @@ func TestPullRequestText(t *testing.T) {
 	require.Contains(t, body, "`abc`")
 	require.Contains(t, body, "| Passed in staging | `tests` |")
 	require.Contains(t, body, "unstable failed | `existing_tests` |")
+	require.NotContains(t, body, "Look first")
+	c.Results = append(c.Results, db.ListResultsForTreeRow{Gate: "test_integrity", Outcome: "passed",
+		Summary: "Existing tests that changed because the plan names a criterion for them (1): a_test.go::Test`A. Nobody has checked that the criterion asks for it. No other"})
+	_, body = pullRequest(c)
+	require.Contains(t, body, "asks for it: `(1): a_test.go::Test'A`\n\n| | |")
 	branch := Branch(run, "MR-12.3")
 	require.Equal(t, "tada/MR-12.3-"+run.String(), branch)
 	require.NoError(t, gitclone.CheckBranch(branch))
