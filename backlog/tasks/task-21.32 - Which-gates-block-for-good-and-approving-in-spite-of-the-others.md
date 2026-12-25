@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T10:30:19Z'
-updated_date: '2026-12-25T10:42:12Z'
+updated_date: '2026-12-25T10:55:41Z'
 field_updated_at:
-  content: '2026-12-25T10:35:44.524Z'
   status: '2026-12-25T10:42:12.853Z'
   assignee: '2026-12-25T10:42:12.853Z'
+  content: '2026-12-25T10:55:41.956Z'
 labels:
   - gates
   - phase-2
@@ -59,6 +59,7 @@ The nine gates of the bug-fix pipeline all have a veto, and nobody can lift it. 
 - [ ] #7 A repository whose main has linter findings can still have runs, and the approver reads that old and new findings cannot be told apart
 - [ ] #8 tada outcomes shows for each gate how often it was open and how often it was approved, so that the owner can see which gate should only warn
 - [ ] #9 The ADR, notes on the older ones, the threat model, the diagrams and the guide for approvers describe it
+- [ ] #10 An outdated test that the plan of the agent names with an acceptance criterion, and that is really gone from the code, no longer fails the gate tests; every other missing test still does, never for a refactoring, and the approver sees the list of removed tests
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -158,6 +159,23 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 - A gate was approved in more than half of at least ten cases in which it was open. Then it should only warn, or its rule is wrong.
 - A change that was approved in spite of a gate is reverted for the reason that the gate gave.
 - People often take over work that one of the five blocking gates stopped, and it was right.
+
+### Added on 2026-12-25: remove an outdated test
+
+**The owner asked for this addition on 2026-12-25** ("Add to 21.32", passed on by the session of 21.27 [Checks by type]). The owner has not decided about the limits below. They are a proposal.
+
+**The problem, read in the code and not shown by a run:** `test_integrity` and `existing_tests` accept a removed test that `gates.AllowedTests` allows. `tests` still fails, because `compare` counts it as `Missing` and only `existing_tests` passes a `leftOut`. So an outdated test cannot be removed through tada, and since `tests` blocks for good, nobody can approve it either.
+
+10. **Removed tests in the gate `tests`.** `tests` gets a `leftOut` of its own. A test of `main` goes to `LeftOut` instead of `Missing` only if all of this is true:
+    - `AllowedTests` allows exactly this test: the plan names it with an acceptance criterion that the item has. So never for a refactoring, and never without a type that a person confirmed.
+    - The comparison of the files says that it is deleted. A test that is still in the code and does not report stays missing, also when the plan names it. The same holds for a skipped one, and for one with a new name.
+    - The name in the report can only be that of the removed test. If another test that is still there can have the same name, it stays missing.
+
+    The rule in `tests.yaml` does not change: `size(c.missing) == 0` stays, and `tests` keeps blocking for everything else. The approver sees the list of removed tests, with criterion and reason, in the place that shows changed tests first.
+
+    **Tests in `make test`,** each of which must still fail: a removed test that the plan does not name; one that it names without a criterion, or with one that the item does not have; a renamed or a skipped test passed off as removed; a test that is still there and ends before its report; a removed test in a refactoring. One must pass: a removed test that the plan names with a real criterion. One run of it with the real gates in `make gates-test`.
+
+    **Documents:** the first of the "three limits" in the ADR goes, ADR-0045 gets a note, and T18 of the threat model, `internal/gates/README.md` and `docs/guide/decide.md` describe it.
 <!-- SECTION:PLAN:END -->
 
 ## Questions & answers
