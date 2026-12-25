@@ -1246,7 +1246,7 @@ func TestTenAtMost(t *testing.T) {
 	w.requireStates(t, last, "open", "in_progress")
 }
 
-// TestGoingOver: a repository from before migration 00043 begins the new way when
+// TestGoingOver: a repository from before migration 00044 begins the new way when
 // nothing waits in staging/main any more. A made-up change stops nothing.
 func TestGoingOver(t *testing.T) {
 	t.Parallel()
