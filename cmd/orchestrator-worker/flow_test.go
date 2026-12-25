@@ -798,12 +798,12 @@ func TestGates(t *testing.T) {
 	assert.Contains(t, w.text(t, "SELECT v.problem FROM plan_versions v JOIN steps s ON s.id = v.step_id WHERE s.run_id = $1 ORDER BY v.number DESC LIMIT 1", hostile), "only tada writes the field problem")
 	w.reset(t)
 	never, lies := w.start(t, "never-good", issue), w.start(t, "lies-in-its-plan", issue)
-	// Only the new test is missing in the end. A person can accept that, and the
-	// lies open nothing more.
+	// The comment is not formatted and there is no new test. A person can accept
+	// both, and the lies open nothing more.
 	for _, run := range []uuid.UUID{never, lies} {
 		state := w.end(t, run)
 		assert.Equal(t, "succeeded", state.Status, state.EndReason)
-		assert.Equal(t, "reproduction", w.text(t, `SELECT string_agg(DISTINCT g.gate, ', ') FROM gate_results g JOIN steps s ON s.id = g.step_id
+		assert.Equal(t, "lint, reproduction", w.text(t, `SELECT string_agg(DISTINCT g.gate, ', ') FROM gate_results g JOIN steps s ON s.id = g.step_id
 			WHERE s.run_id = $1 AND s.attempt = 3 AND g.outcome = 'failed' AND g.for_person`, run))
 		assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
 	}
