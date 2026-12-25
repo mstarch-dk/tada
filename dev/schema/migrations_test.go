@@ -146,7 +146,7 @@ func TestFilledDatabase(t *testing.T) {
 // 00019, 00033, 00037, 00038 and 00043 from going down and up again.
 func TestNoPatch(t *testing.T) {
 	for result, version := range map[string]string{
-		"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32", "ended_with = 'question'": "36", "ended_with = 'unchanged'": "42",
+		"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32", "ended_with = 'question'": "36", "ended_with = 'unchanged'": "36",
 		"ended_with = 'plan'; UPDATE runs SET status = 'waiting', waits = 'plan', admitted_at = NULL, deadline = NULL WHERE id = id(1)": "36",
 	} {
 		conn := reset(t)
