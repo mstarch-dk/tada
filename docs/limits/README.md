@@ -355,6 +355,7 @@ In the order of the alphabet. … stands for what differs.
 | `` it has more than … files `` | [Files of a version: 500, together 4 MiB](#definition-files) |
 | `` it has more than … tools `` | [Tools of one server: 200](#tool-count) |
 | `` it is larger than … MB `` | [Artifact that a step hands over: 32 MiB](#artifact) |
+| `` items must be numbers of at most … items `` | [Items in the prompt prepare_release of `tada mcp`: 100](#assistant-named) |
 | `` more than … pull requests changed since … `` | [Pull requests that changed since the last look: 1000](#pulls-in-a-look) |
 | `` no place for a test suite after 60 minutes `` | [Test suites on throwaway containers: 2, others wait up to 60 min](#suites-at-once) |
 | `` no progress for … `` | [Time without an event of the agent: 20 min](#quiet-time) |
@@ -381,6 +382,7 @@ In the order of the alphabet. … stands for what differs.
 | `` the dependencies are larger than the workspace `` | [Archive with the dependencies: twice the workspace](#snapshot-size) |
 | `` the evidence is too large to show `` | [Report of a gate that a page can read: 32 MiB](#evidence-report) |
 | `` the file is larger than … KB `` | [File of a definition: 256 KiB](#definition-size) |
+| `` the idea can have at most … characters `` | [Idea in the prompt write_item of `tada mcp`: 4,000 characters](#assistant-idea) |
 | `` the instructions for agents are larger than 1 MB `` | [Files with instructions in a repository: 1 MiB together](#instructions) |
 | `` the limit of … for 24 hours: … are spent, active runs may still spend …, and this one … `` | [Cost of all runs in 24 hours: €10](#day-cost) |
 | `` the names of the tests are too long or too many `` | [Names of the tests that run again: 1 MiB](#test-names) |
@@ -675,6 +677,8 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="plan-items"></a>Items of a plan in all its rounds | **100**, plan | `backlog-tools`, constant: [plan.go](../../internal/backlog/plan.go) | refuses: `` nothing was stored: the plan has … items, and at most … can be stored ``<br/>Items that were removed count too. It is also the limit for the criteria of an item, and there the rest is left out. | The agent | stability. ADR-0038, against an agent that runs wild | [Arguments of a call of a tool](#path-tool-arguments)<br/>[A plan with many items](#path-plan) |
 | <a id="plan-parts"></a>Parts of a specification | **150**, plan | `api`, constant: [plan.go](../../internal/backlog/plan.go) | refuses: `` a specification has 1 to … parts `` | The page or the command, at the start | quality. ADR-0038, a value to start with | [A plan with many items](#path-plan) |
 | <a id="assistant-answer"></a>Answer of a tool to the assistant of a person | **48,000 characters**, call | `tada`, constant: [mcp_cut.go](../../cmd/tada/mcp_cut.go) | cuts: `` The answer was too long ``<br/>The longest texts lose their middle first, and lists lose their end only if that is not enough. | The answer says so, and at each place how much is missing | quality. Claude Code moves an answer over 50,000 characters out of the conversation into a file. The rest is for the mark and the line above it |  |
+| <a id="assistant-idea"></a>Idea in the prompt write_item of `tada mcp` | **4,000 characters**, call | `tada`, constant: [mcp_prompts.go](../../cmd/tada/mcp_prompts.go) | refuses: `` the idea can have at most … characters `` | The client of the assistant | quality. A value to start with. The rest fits into the conversation |  |
+| <a id="assistant-named"></a>Items in the prompt prepare_release of `tada mcp` | **100**, call | `tada`, constant: [mcp_prompts.go](../../cmd/tada/mcp_prompts.go) | refuses: `` items must be numbers of at most … items `` | The client of the assistant | quality. As many as a release can have |  |
 | <a id="plan-texts"></a>Description of an item in a plan | **20,000 characters**, item | `backlog-tools`, constant: [plan.go](../../internal/backlog/plan.go) | cuts: `` the … was cut: it had more than … characters ``<br/>When a plan is reworked, a text that is too long is refused. | The page of the plan, and the agent | quality. No reason is written down | [Arguments of a call of a tool](#path-tool-arguments)<br/>[A plan with many items](#path-plan) |
 | <a id="plan-faults"></a>Text of an item with its faults | **65,536 characters**, item | `backlog-tools`, constant: [rework.go](../../internal/backlog/rework.go) | cuts<br/>The new faults are not written, and the older ones stay in the text. The page of the plan has the new ones. | **tada shows nothing** | stability. The limit of a description | [A plan with many items](#path-plan) |
 | <a id="release-types"></a>Types of work that tada can do | **only bug_fix**, item | `api`, constant: [edit.go](../../internal/backlog/edit.go) | refuses: `` tada cannot do the type `` | The page or the command, at the release | safety. ADR-0006 | [A plan with many items](#path-plan) |

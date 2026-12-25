@@ -228,6 +228,20 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 		require.Contains(t, text, strings.ReplaceAll(one.want, "%s", os.Getenv("TADA_API"))+"\n")
 	}
 
+	// A run that asks (TASK-21.15). The page has no form for the answer.
+	asks := c.create("Which export?")
+	asking := run(asks, ", status", ", 'waiting'")
+	planned := uuid.New()
+	exec("INSERT INTO steps (id, run_id, name, status, started_at, ended_at) VALUES ($1, $2, 'agent', 'succeeded', now(), now())", planned, asking)
+	exec("INSERT INTO plan_versions (step_id, number, sha256, content) VALUES ($1, 1, repeat('a', 64), $2)", planned, `{"summary": "Only the CSV export", "risks": ["The PDF stays slow"]}`)
+	exec("INSERT INTO run_waits (run_id, number, step_id, kind) VALUES ($1, 1, $2, 'plan')", asking, planned)
+	waits := mine(c.use("read_status", nil)["asking"])
+	require.Len(t, waits, 1)
+	require.Equal(t, []any{asking, asks, "plan"}, []any{at(waits[0], "runId"), at(waits[0], "item"), at(waits[0], "kind")})
+	require.Equal(t, "Only the CSV export", at(c.use("read_run", m{"run_id": asking}), "wait", "plan", "summary"))
+	_, text, _ = c.tool("claude", "read_run", m{"run_id": asking})
+	require.Contains(t, text, "The page cannot give one yet: your person does that in their own session, with the command that tada show "+asking+" prints.")
+
 	pauses := mine(c.use("read_status", nil)["pauses"])
 	require.Len(t, pauses, 1)
 	require.Contains(t, at(pauses[0], "reason"), "The server is slow")
@@ -325,7 +339,7 @@ func TestAssistantIsRefused(t *testing.T) {
 	require.ErrorContains(t, err, "only a person")
 
 	// No tool has a name for it either.
-	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "read_transcript"} {
+	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "answer_run", "read_transcript"} {
 		_, text, failed := c.tool("claude", name, nil)
 		require.True(t, failed, name)
 		require.Contains(t, text, "there is no tool")
