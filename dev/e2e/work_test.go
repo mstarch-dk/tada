@@ -5,6 +5,7 @@ package e2e
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,7 @@ func TestWork(t *testing.T) {
 	conn, err := pgx.Connect(t.Context(), env(t, "DATABASE_URL"))
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
-	takeBack(t, conn, workSource)
+	clearEarlier(t, conn, tada)
 
 	text, err := tada("run", "--pipeline", "work", "--type", "bug_fix", "--mode", "fake",
 		"--script", "stockroom-fix-with-test", "--script", "reviewer=review-agent-pass", "--model", "mistral-5-flash", "--source", workSource,
@@ -46,4 +47,29 @@ func TestWork(t *testing.T) {
 	_, err = tada("reject", id, tree, "only a test")
 	require.NoError(t, err)
 	waitForNone(t, conn, workSource)
+}
+
+// clearEarlier removes what a suite that was broken off has left: its runs can
+// wait in the queue, begin now, and bring the same new test to staging. Only one
+// suite at a time has the stack, and the parallel tests have not begun.
+func clearEarlier(t *testing.T, conn *pgx.Conn, tada func(...string) (string, error)) {
+	t.Helper()
+	sources := []string{workSource, flowSource, stopSource, steerSource}
+	active := func() []string {
+		rows, err := conn.Query(t.Context(), `SELECT r.id::text FROM runs r JOIN work_items w ON w.id = r.work_item_id
+			WHERE w.source_url = ANY($1) AND r.ended_at IS NULL`, sources)
+		require.NoError(t, err)
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		require.NoError(t, err)
+		return ids
+	}
+	for _, id := range active() {
+		if _, err := tada("stop", "run", id, "left by an earlier end-to-end test"); err != nil {
+			t.Logf("run %s: %v", id, err) // it can have ended by itself
+		}
+	}
+	require.Eventually(t, func() bool { return len(active()) == 0 }, 2*time.Minute, time.Second, "runs of an earlier suite do not end")
+	for _, source := range sources {
+		takeBack(t, conn, source)
+	}
 }
