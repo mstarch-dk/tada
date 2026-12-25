@@ -125,6 +125,13 @@ The epic is TASK-29 [Shared backlog] in Backlog.md.
 - *An assistant has a list of what it may do, and everything else is refused. So a new action is closed to it at first. Transcripts are refused too, although it could read them as the person.*
 - *The MCP server is a command, `tada mcp`, and not an address of `api`. It reads the token for each call, so a new one needs no change in the settings of the assistant, and it finds the repository from the checkout.*
 
+*Note 2026-12-25, TASK-37 [All of tada through an assistant], not built yet: should tada have a chat? The owner decided:*
+
+- *The conversation with tada is the one with the person's own assistant, through `tada mcp` and `api`. Its tools are to cover all that an assistant may read already: also runs, changes, plans and requests, and not only the backlog. This needs no new right.*
+- *An assistant prepares a decision and hands over the address of the page. It never makes the decision, also not after a "yes" in the conversation: tada sees only what the model sends, and hostile text can mislead a model ([T32](../threat-model.md#t32-misled-assistant-of-a-person)).*
+- *The gateway for tools stays for runs only. Its calls belong to a run, with its token, its list of tools and its budget, and a conversation of a person has none of these.*
+- *There is no chat on the pages of tada, as [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md#where-the-interaction-happens) says. It would need a way from `api` to a model, a budget outside runs, a place for the conversations and an entry in the threat model, and somebody with an assistant would gain little.*
+
 ### What tada's agents get
 
 1. **Always, at the start of a step:** the item, its criteria, the parent, and the results of the items that it was blocked by. An agent cannot forget to ask for these.
@@ -255,3 +262,4 @@ It is released, not for a person, not taken, every request that it waits for has
 - A product comes with a tracker that its team will not leave. Then an import or an adapter needs its own decision.
 - After the first 30 items: agents hardly read beyond what they get at the start, or most follow-ups are declined.
 - A standard for exchanging tasks is used by the common tools.
+- Somebody who should use tada has no assistant. Then a chat on the pages is worth a decision, with the rights of an assistant and not those of the person.
