@@ -1,13 +1,13 @@
 ---
 id: TASK-21.14
 title: 'Check before the release: ready, refused, cost'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-25T13:25:14Z'
+updated_date: '2026-12-25T13:25:27Z'
 field_updated_at:
-  status: '2026-12-25T12:10:56.268Z'
+  status: '2026-12-25T13:25:27.233Z'
   assignee: '2026-12-25T12:10:56.268Z'
   content: '2026-12-25T13:25:14.563Z'
 labels:
@@ -35,6 +35,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-25T13:25:14Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-25T13:25:27Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
