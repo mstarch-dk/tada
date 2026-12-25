@@ -6,7 +6,7 @@ The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work 
 go run ./cmd/tada run acme/go-stockroom issue.md
 ```
 
-The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bugfix.yaml), and no model decides about it. The workflow `Pipeline` in [pipeline.go](pipeline.go) runs it with [internal/interpreter](../interpreter/README.md), and each step of an agent is a workflow of its own, `AgentStep` ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps `implement` and `gates` have their names from the definition; the others belong to tada:
+The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bugfix.yaml), and no model decides about it. The workflow `Pipeline` in [pipeline.go](pipeline.go) runs it with [internal/interpreter](../interpreter/README.md), and each step of an agent is a workflow of its own, `AgentStep` or, for a reviewer, `ReviewStep` ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps `implement` and `gates` have their names from the definition; the others belong to tada:
 
 | Step | What happens |
 | --- | --- |
@@ -18,8 +18,35 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed |
-| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
+| `review` | Only in the pipeline `work`. [A reviewer](#the-reviewer) looks at the change that passed the gates |
+| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent that changes code judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
+
+## The pipeline work
+
+`tada start --pipeline work --type <type>` runs [work.yaml](../../definitions/pipelines/work.yaml) for a bug fix, a small feature, added tests or a refactoring. Without `--pipeline`, a run is `bugfix`.
+
+- **The person who starts it confirms the type of work.** It is stored in `runs.work_type`, and the [gates](../gates/README.md#which-gates-apply) of the run go by it. Without `--type`, the type from the release of the item counts. If there is none, the run does not start.
+- **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.
+- **Its change cannot be promoted yet.** [internal/promotion](../promotion/README.md) still asks for all nine gates of phase 1, also those that are not for this type of work.
+
+## The reviewer
+
+The step `review` is an agent that judges the change and makes none ([review.go](review.go), [internal/review](../review/README.md)). It gets a token for its model, and none for git.
+
+| What it leaves | What the run does | `runs.review` |
+| --- | --- | --- |
+| No finding that blocks | Goes on to `deliver` | `passed` |
+| A finding that blocks | It is a failed try, like a gate that fails. The next agent gets the input `review-findings` | – |
+| The same, after the last try | Goes on to `deliver`. The finding stands | `blocked` |
+| Nothing that tada can use: any outcome other than `finished` | The reviewer works once more in a new sandbox. Then the run goes on to `deliver`, and the implementer does not work again | `none` |
+
+- **Only `passed` speaks for the change.** With `blocked` and `none`, [internal/promotion](../promotion/README.md) refuses the approval. A person will be able to approve in spite of it when 21.23 [General pipeline] is done.
+- **An agent can find the reviewer wrong.** It leaves its change as it is and says why in its plan. This try ends as `unchanged`: nothing is committed, and the gates and the reviewer look at the same change again, with the new plan.
+- **Old findings are marked.** If the gates sent back a newer change, the next agent still gets the last findings, with a line that they are about the work before.
+- **When staging moves, the gates judge again and the reviewer does not.** The run keeps which tree it saw.
+- **The workflow knows only how many findings block.** The findings are in the artifact.
+- **The definition** may have one reviewer, directly after a step with gates, and no agent that changes code after it.
 
 ## The guides of an agent
 
@@ -118,5 +145,6 @@ make bugfix-test RUN=TestMaliciousIssue    # one test
 make bugfix-test RUN=TestWaits             # a run waits, the worker dies, and staging moves
 make backlog-test RUN=TestWaiting          # places, versions, assistants and stops of a run that waits
 make backlog-test RUN=TestModels           # which models a run gets, and what is refused
+make bugfix-test RUN='TestWork|TestReview'  # each type of work, and what a reviewer can do to a run
 make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database; TestReworkRun for a round
 ```

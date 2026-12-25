@@ -2,7 +2,7 @@
 
 The independent reviewer of tada (Think, Architect, Develop, Assure): an agent of another model family that looks for faults in a change after the gates. The reasons are in [ADR-0037](../../docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md). The agent and its task are in [definitions/agents/reviewer.yaml](../../definitions/agents/reviewer.yaml) and [definitions/prompts/reviewer.yaml](../../definitions/prompts/reviewer.yaml).
 
-**No run uses it yet.** The definition of the pipeline [work](../../definitions/pipelines/work.yaml) has it after the gates, and nothing can start that pipeline until 21.23 [General pipeline] is done. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
+The pipeline [work](../../definitions/pipelines/work.yaml) has it as a step after the gates, and [internal/bugfix](../bugfix/README.md#the-reviewer) says what a run does with the result. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
 
 | File | What it does |
 | --- | --- |
@@ -16,6 +16,7 @@ The independent reviewer of tada (Think, Architect, Develop, Assure): an agent o
 - **`Review` can be repeated** after an error or a crash, with the same values, like [`agentrun`](../agentrun/README.md).
 - **Only the outcome `finished` is a review.** Any other one says nothing about the change, and must never count as a pass.
 - **`Stops` decides:** one finding that blocks is enough.
+- **A run can have lower limits than the definition.** `Job` has them, and never raises a budget.
 - **Give the agent no token for git,** and leave the address of the repository out. Then the sandbox reaches only `model-gateway`.
 - **Show findings only with `Text`.** The agent read text of strangers, so its answer can have anything in it.
 - **Never send findings to GitHub** unless a person has approved that text. `TestNoWayToGitHub` fails if the code that writes there imports this package or the artifacts.
@@ -46,4 +47,4 @@ The task names each gate that ended as `warned`, and the agent says whether what
 
 ## Tests
 
-`make test` covers the task, the check of the answer and the safe text here, and replays the recording of the public suite in [internal/evals](../evals/agent_test.go). `make dev-e2e` runs the agent in a real sandbox with scripts (`TestEval`).
+`make test` covers the task, the check of the answer and the safe text here, and replays the recording of the public suite in [internal/evals](../evals/agent_test.go). `make dev-e2e` runs the agent in a real sandbox with scripts (`TestEval`), and `make bugfix-test RUN='TestWork|TestReview'` as a step of a run.

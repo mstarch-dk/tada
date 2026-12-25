@@ -238,7 +238,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [ ] Assumptions, changed tests and new packages come first
 - [ ] When I comment on the pull request, tada tries again with it
 
-**Today:** this is the strongest part, but it is in tada and not on the pull request. Its gap is known: in the [baseline](research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. The reviewer is built, but no pipeline uses it yet.
+**Today:** this is the strongest part, but it is in tada and not on the pull request. Its gap is known: in the [baseline](research/success-criteria.md#what-the-baseline-says), 3 of 12 patches gave wrong results although all tests passed. The reviewer works in the general pipeline, which a person can start by hand and which does not lead to a pull request yet.
 
 ### 12. Get the change into the product
 

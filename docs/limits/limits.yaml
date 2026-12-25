@@ -602,6 +602,18 @@ limits:
     effect: stops
     seen: 'End reason of the run: "staging moved 3 times while the gates ran"'
     why: No reason is written down
+  - id: reviews-of-a-change
+    area: runs
+    what: Times that a reviewer works on one change until its review can be used
+    value: '2'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/review.go: maxReviews = 2']
+    per: change
+    protects: money
+    effect: remarks
+    seen: The change goes on without a review, runs.review is none, and nobody can approve it yet
+    why: The owner decided it for 21.23. Once can be chance; more often costs money and rarely helps
   - id: activity-attempts
     area: runs
     what: Attempts at a step of the workflow
@@ -1446,7 +1458,7 @@ limits:
     effect: remarks
     message: That is more than a small feature should have
     message_in: internal/gates/size.go
-    seen: Warning of the gate changed_lines, for the reviewer and the approver. No pipeline has this gate yet
+    seen: Warning of the gate changed_lines, for the reviewer and the approver. Only in the pipeline work
     why: ADR-0006, a starting value. A large change is harder to judge, but a task can need one
   - id: rename-reading
     area: gates

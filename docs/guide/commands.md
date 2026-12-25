@@ -63,7 +63,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada start <id>` | Starts a run on an item, and follows it | operator |
+| `tada start <id>` | Starts a run on an item, and follows it. `--pipeline work --type <type>` for [other work than a bug](runs.md#another-type-of-work) | operator |
 | `tada run <owner/name> <file>` | Stores a bug from a file and starts it | operator |
 | `tada plan <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
 | `tada rework <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |

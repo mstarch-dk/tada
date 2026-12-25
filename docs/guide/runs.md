@@ -12,6 +12,25 @@ tada start <id of the item>
 
 An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores a bug from a file and starts it in one step.
 
+### Another type of work
+
+Without more, a run fixes a bug. For a small feature, added tests or a refactoring there is the general pipeline `work`, and with `--type` you confirm which one it is:
+
+```bash
+tada start --pipeline work --type small_feature <id of the item>
+```
+
+| `--type` | For |
+| --- | --- |
+| `bug_fix` | Something gives a wrong result |
+| `small_feature` | Something new |
+| `test_addition` | Tests, and nothing else |
+| `refactoring` | Better code that does the same |
+
+The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family looks for faults. One that blocks sends the agent back to work.
+
+**Use it only for a test so far.** Its change goes to staging, and cannot go to GitHub yet. Real models wait for a security review.
+
 ## Follow
 
 ```bash
@@ -28,7 +47,8 @@ One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
 2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
-3. **The change goes to staging,** and waits for the [decision](decide.md).
+3. **In the pipeline `work`, a [reviewer](#another-type-of-work) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, but nobody can approve it yet.
+4. **The change goes to staging,** and waits for the [decision](decide.md).
 
 ## Answer a run
 
