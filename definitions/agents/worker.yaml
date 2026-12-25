@@ -8,6 +8,7 @@ role: implementer
 executor: openhands
 model: {chosen_at_start: true}
 prompt: worker
+guides: [bug_fix, small_feature, test_addition, refactoring]
 inputs:
   work-item: required
   gate-results: optional # of the try before

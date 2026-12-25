@@ -28,6 +28,13 @@ If `gate-results` has criteria that tests show, the task names these tests, and 
 - **Two answers about one criterion:** the one that doubts counts. No answer goes to `not_checked`.
 - **It stops nothing.** Tests that do not fit are no fault of the change; the approver sees the opinion.
 
+## The warnings of the gates
+
+The task names each gate that ended as `warned`, and the agent says whether what it warns about is right for this change.
+
+- **It stops nothing by itself.** What follows from an answer is for the approver and, in the mode `auto`, for 30.3 [Mode auto].
+- **Two answers about one gate:** the one that doubts counts. No answer goes to `not_checked`.
+
 ## In the sandbox
 
 | Path | What it is |

@@ -74,6 +74,8 @@ func (r *Reviewer) Check() error {
 		return errors.New("a reviewer needs the right read on the repository")
 	case a.Model.Primary == "" || a.Model.Fallback != "":
 		return errors.New("a reviewer needs one model, and a fallback does not work yet")
+	case len(a.Guides) > 0:
+		return errors.New("a reviewer cannot have guides yet")
 	case len(a.Tools) > 0 || a.Sandbox.Egress.Packages || len(a.Sandbox.Egress.Addresses) > 0:
 		return errors.New("a reviewer has no tools, packages or extra addresses")
 	}

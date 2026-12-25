@@ -42,6 +42,13 @@
       "description": "Name of a prompt definition.",
       "$ref": "common.schema.json#/$defs/name"
     },
+    "guides": {
+      "description": "Names of guide definitions. Each is a file in the sandbox, and the task lists them. The agent decides which it reads. Without this field, there are none.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "common.schema.json#/$defs/name"}
+    },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"},
     "outputs": {
       "description": "What a step of this agent leaves. With questions, it may end with these instead of the others. drafts are items of the backlog, stored and changed with the tools backlog/plan and backlog/plan_*.",

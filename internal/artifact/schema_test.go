@@ -38,7 +38,8 @@ func examples() []Content {
 		diff("--- a\n+++ b\n"),
 		ReviewFindings{Tree: treeA, Summary: "s", NotChecked: []string{"speed"}, Findings: []Finding{
 			{Severity: "high", Blocks: true, Title: "t", Explanation: "e", File: "a.go", Line: 3}, {Severity: "low", Title: "t", Explanation: "e"}},
-			Criteria: []CriterionReview{{Criterion: 1, Fits: true, Explanation: "e"}}},
+			Criteria: []CriterionReview{{Criterion: 1, Fits: true, Explanation: "e"}},
+			Warnings: []WarningReview{{Gate: "changed_lines", Explanation: "e"}}},
 		GateResults{Tree: treeA, Results: []GateResult{{Gate: "tests", Outcome: "failed", Summary: "s", NotChecked: []string{}},
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "s", NotChecked: []string{"what the test covers"}},
 			{Gate: "changed_lines", Outcome: "warned", Summary: "s", NotChecked: []string{}}},
@@ -158,9 +159,9 @@ func TestRefused(t *testing.T) {
 
 // TestOneForm: what is stored has one value for each key, and is what was checked.
 func TestOneForm(t *testing.T) {
-	stored, err := check(definition.ReviewFindings, []byte(` {"tree":"`+treeA+`", "findings":[], "summary":"<first>", "schema":2, "not_checked":[], "summary":"<second>"} `))
+	stored, err := check(definition.ReviewFindings, []byte(` {"tree":"`+treeA+`", "findings":[], "summary":"<first>", "schema":3, "not_checked":[], "summary":"<second>"} `))
 	require.NoError(t, err)
-	require.Equal(t, `{"findings":[],"not_checked":[],"schema":2,"summary":"<second>","tree":"`+treeA+`"}`, string(stored))
+	require.Equal(t, `{"findings":[],"not_checked":[],"schema":3,"summary":"<second>","tree":"`+treeA+`"}`, string(stored))
 }
 
 // TestPatch: a file does not have to be UTF-8.

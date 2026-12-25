@@ -26,6 +26,8 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 | `existing_tests` | A person can approve | The old behaviour may be what had to change |
 | `reproduction` | A person can approve | Some faults cannot be shown by a test that fails each time |
 
+*Note 2026-12-25, 21.23 [General pipeline]: `unchanged_tests`, which is only for a refactoring, is a fifth gate that a person can accept, for the reason of `test_integrity`. The list of those that block for good is the same.*
+
 1. **None of the nine only warns.** Whoever wants that for `lint` can set it in the definition.
 2. **The last try runs all gates** that still can run, so that the person knows what else is wrong. The same holds when the gates judge again because staging moved, as the agent does not work after that. If one of the first five fails, nobody can approve.
 3. **It is the approval that exists,** in the mode `manual` of [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md), and no second stop. It names each open gate and needs a reason. Another list than the current one is refused.

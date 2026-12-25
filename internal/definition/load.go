@@ -67,7 +67,7 @@ func (p Problems) Error() string {
 }
 
 // The directories, and the kind of definition in each.
-var kinds = map[string]string{"agents": "agent", "gates": "gate", "pipelines": "pipeline", "prompts": "prompt"}
+var kinds = map[string]string{"agents": "agent", "gates": "gate", "guides": "guide", "pipelines": "pipeline", "prompts": "prompt"}
 
 // maxFile is far above what a person can review.
 const maxFile = 256 << 10
@@ -77,7 +77,7 @@ const maxFile = 256 << 10
 func Load(files fs.FS, known Catalog) (*Set, error) {
 	c := checker{
 		known: known,
-		set:   &Set{Agents: map[string]Agent{}, Gates: map[string]Gate{}, Pipelines: map[string]Pipeline{}, Prompts: map[string]Prompt{}},
+		set:   &Set{Agents: map[string]Agent{}, Gates: map[string]Gate{}, Guides: map[string]Guide{}, Pipelines: map[string]Pipeline{}, Prompts: map[string]Prompt{}},
 		files: map[string]*file{},
 	}
 	entries, err := fs.ReadDir(files, ".")
@@ -87,7 +87,7 @@ func Load(files fs.FS, known Catalog) (*Set, error) {
 	for _, entry := range entries {
 		kind, ok := kinds[entry.Name()]
 		if !ok || !entry.IsDir() {
-			c.report(entry.Name(), 1, RuleName, "want only the directories agents, gates, pipelines and prompts")
+			c.report(entry.Name(), 1, RuleName, "want only the directories agents, gates, guides, pipelines and prompts")
 			continue
 		}
 		if err := c.directory(files, entry.Name(), kind); err != nil {
@@ -179,6 +179,8 @@ func (c *checker) read(f *file, kind string, content []byte) error {
 		return decode(root, c.set.Agents, name)
 	case "gate":
 		return decode(root, c.set.Gates, name)
+	case "guide":
+		return decode(root, c.set.Guides, name)
 	case "pipeline":
 		return decode(root, c.set.Pipelines, name)
 	default:

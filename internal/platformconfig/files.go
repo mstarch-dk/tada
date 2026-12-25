@@ -72,6 +72,9 @@ func (f Files) Used(set *definition.Set, pipeline string) ([]agentrun.Definition
 			if step.Agent != "" {
 				names[file("agent", step.Agent)] = true
 				names[file("prompt", set.Agents[step.Agent].Prompt)] = true
+				for _, guide := range set.Agents[step.Agent].Guides {
+					names[file("guide", guide)] = true
+				}
 			}
 			for _, stage := range step.Stages {
 				for _, gate := range stage {

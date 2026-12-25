@@ -33,7 +33,7 @@ The [overview of internal/](../internal/README.md) has every package. These have
 
 - [cmd/](../cmd/README.md): the binaries. [Instructions for assistants](../cmd/tada/agent-instructions.md) are part of the client
 - [proto/](../proto/README.md): the API
-- [definitions/](../definitions/README.md): agents, pipelines, gates and prompts, and the [quarantine for flaky tests](../definitions/quarantine/README.md)
+- [definitions/](../definitions/README.md): agents, pipelines, gates, prompts and guides, and the [quarantine for flaky tests](../definitions/quarantine/README.md)
 - [images/](../images/README.md): the images for sandboxes
 - [deploy/](../deploy/README.md): [Helm charts](../deploy/helm/README.md) and [the pilot](../deploy/pilot/README.md)
 

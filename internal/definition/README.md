@@ -19,7 +19,7 @@ agents/implementer.yaml:12: trifecta-2: the role implementer may have no tool fo
 | `yaml` | One document, without anchors, aliases, tags or a key that is there twice |
 | `schema` | The form that the JSON Schema of its kind describes |
 | `name` | The name of the file, an ending that is read, and steps with different ids |
-| `reference` | Agents, gates, prompts, models, checks, tools and artifacts that exist. A prompt uses only inputs of its agent |
+| `reference` | Agents, gates, prompts, guides, models, checks, tools and artifacts that exist. A prompt uses only inputs of its agent |
 | `pass` | A rule in CEL that is true or false and reads only what the result of its check has: [results.go](../gates/rule/results.go) |
 | `when` | A rule in CEL that says whether a gate applies. It reads only the work and the numbers of changed paths, and names only types of work that exist: [when.go](../gates/rule/when.go) |
 | `role` | At most the right on the repository that the [threat model](../../docs/threat-model.md#lethal-trifecta-per-agent-role) gives the role |
