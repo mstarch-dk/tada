@@ -62,6 +62,7 @@ sequenceDiagram
   O->>M: model call
   Note over M: checks token, run, model,<br/>data level, budget
   Note over M: asks the provider, or the<br/>script or recording of the run
+  Note over M: replaces a tool call that<br/>the limit of the answer cut off
   M-->>O: answer
   O->>T: tool call, such as backlog_read
   Note over T: checks token and allowlist
@@ -72,13 +73,14 @@ sequenceDiagram
   Note over B: checks its key and the run,<br/>uses only this repository
   B-->>T: result
   T->>P: result, with the id
+  Note over P: cuts a long result and says so
   P-->>T: checked result
   T-->>O: result
 ```
 
 `model-gateway` holds back the highest cost of the call from the budget before it sends it, adds the provider key, and records the call, its real cost and the settings as they were sent. It refuses what it does not know, such as tools that run at the provider; [its README](../../internal/modelgateway/README.md) has the details.
 
-The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on. It limits the size of a result, and marks one that a stranger can have written; [its README](../../internal/mcpgateway/README.md) has the details. `backlog-tools` finds only released and finished items of the repository of the run, and no drafts or notes that nobody approved ([its README](../../internal/backlogtools/README.md)).
+The run token names one of four modes: `live`; `record`, which also stores the redacted request and answer in object storage; `fake`, where a script answers; and `replay`, where the recording of an earlier run answers. The last two reach no provider. The deployment must allow the mode too. `mcp-gateway` records its decision before the call is passed on. It limits the size of a result, tells the agent if it gets only the beginning, and marks a result that a stranger can have written; [its README](../../internal/mcpgateway/README.md) has the details. `backlog-tools` finds only released and finished items of the repository of the run, and no drafts or notes that nobody approved ([its README](../../internal/backlogtools/README.md)).
 
 ## What to know
 
@@ -86,7 +88,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 - **The sandbox starts from a snapshot** of the repository's environment, made by `env-builder` from its default branch. The run unpacks its own copy of the dependencies, so it cannot change what a later run gets ([internal/environment](../../internal/environment/README.md)).
 - **The worker reaches the agent through `SandboxProvider`,** which runs `agent-runner` in the sandbox, and that sends the request to the server of OpenHands. With Docker this is `docker exec`, and the sandbox opens no port. Requests go through standard input, because others can see the arguments of a command.
 - **The worker has no Docker socket.** Locally it reaches the daemon through [`docker-proxy`](../../internal/dockerproxy/README.md), which reads every request and refuses, for example, a privileged container.
-- **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing and its plan does not say why, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it.
+- **tada judges the end itself.** An agent that says it has finished has failed if it changed nothing and its plan does not say why, or if the last answer of the model was cut off. `model-gateway` knows the latter; OpenHands does not report it. If an earlier answer ended within a tool call, that call does not run, and the agent is told so.
 - **A planner or a reworker leaves no change.** Its result is the drafts that it stored with the tools for plans, and what it changed in the sandbox is thrown away.
 - **A reviewer gets less than an implementer.** Its sandbox has the version before the change as the only commit, the change as a file, and `model-gateway` as the only service. It gets no Forgejo token. Its result is a file with findings, which the worker checks and stores as the artifact `review-findings`; what it changes in the checkout is thrown away ([internal/review](../../internal/review/README.md), [ADR-0037](../adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md)). Only `tada eval` runs it so far.
 - **Events are claims, not evidence.** The agent can change its own history. Cost and model calls come from `model-gateway`, and gates judge the result.

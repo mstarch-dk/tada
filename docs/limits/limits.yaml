@@ -108,9 +108,10 @@ limits:
     per: call
     protects: money, time
     effect: cuts
-    silent: true
-    seen: 'Only when it was the last answer: "the last answer of the model was cut off". Otherwise `stop_reason` in `model_calls`'
-    note: The call counts as succeeded. With Mistral, a call of a tool that was cut off is dropped without a word.
+    message: This call was not run. Your answer reached its limit of tokens
+    message_in: internal/modelgateway/cutoff.go
+    seen: 'The page of the run and `tada show` count them, from `stop_reason` in `model_calls`. After the last answer the run ends with "the last answer of the model was cut off"'
+    note: The call counts as succeeded. A call of a tool that was cut off is not run, and the agent learns why, with every provider. An answer without a call of a tool ends the work of the agent, and the step fails.
     why: Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner
   - id: model-attempt-time
     area: models
@@ -1032,9 +1033,8 @@ limits:
     protects: quality, money
     effect: cuts
     message: <response clipped>
-    silent: true
-    seen: Only in the log of OpenHands in the sandbox
-    note: The middle is missing. The stored event can show more than the model saw, and `tool_calls` says that the call succeeded.
+    seen: Not reached behind the 48,000 of `mcp-gateway`
+    note: The middle would be missing. `make agentrun-test RUN=TestExecutors/cut_answers` measures it with the real server.
     why: Default
   - id: openhands-tool-time
     area: tools
@@ -2513,12 +2513,27 @@ limits:
     set: constant
     at: ['internal/mcpgateway/result.go: const maxResult = 256 << 10']
     per: call
-    protects: money, quality
+    protects: stability
     effect: refuses
     message: the result has … bytes, and … are allowed; ask for less
-    seen: The agent, and `tool_calls` with the status withheld
-    note: All or nothing. For one item with many long criteria, the agent cannot ask for less.
-    why: About 60,000 tokens
+    seen: The agent, the page of the run, and `tool_calls` with the status withheld
+    note: All or nothing. The tools of tada stay below it, because they give a long answer in parts.
+    why: No reason is written down. An agent sees far less of it
+  - id: tool-shown
+    area: tools
+    what: Answer of a tool that an agent gets
+    value: 48,000 characters
+    compare: 48000 characters
+    by: mcp-gateway
+    set: constant
+    at: ['internal/mcpgateway/result.go: maxShown  = 48_000']
+    per: call
+    protects: quality, money
+    effect: cuts
+    message: 'tada: this answer is INCOMPLETE. It has … characters, and you get only the first …'
+    seen: The agent, the page of the run and `tada show`, and `tool_calls` with the flag `cut`
+    note: The beginning stays. The text before it says how to ask for the rest.
+    why: Less than the 50,000 at which OpenHands cuts without saying how to get the rest
   - id: tool-hook
     area: tools
     what: Message between agentgateway and mcp-gateway
@@ -2592,21 +2607,21 @@ limits:
     message: this is not a message of MCP
     seen: The agent. The text does not name the size
     why: More than `mcp-gateway` can let through
-  - id: tool-read-text
+  - id: tool-part
     area: tools
-    what: Result and notes of an item that an agent reads
-    value: 20,000 characters each
-    brief: 'Result and notes of an item: 20,000 characters each'
+    what: Part of an item or a plan that an agent reads at once
+    value: 40,000 characters
+    brief: 'Part of an item or a plan: 40,000 characters'
     by: backlog-tools
     set: constant
-    at: ['internal/backlogtools/backlogtools.go: const most = 20000']
-    per: text
+    at: ['internal/backlogtools/backlogtools.go: const maxPart = 40_000']
+    per: call
     protects: quality, money
     effect: cuts
-    message: '[tada: the rest is not here, because it is too long]'
+    message: This is part … of …. The argument part gives the others.
     seen: The agent
-    note: The description and the criteria have no such limit.
-    why: No reason is written down
+    note: Nothing is lost. The agent asks for the other parts if it needs them.
+    why: Less than the 48,000 that an agent gets, with room for the words around it
 
   # --- Backlog and plans ---
   - id: search-results
@@ -3054,12 +3069,13 @@ paths:
     title: Answer of a tool
     question: How much of an answer reaches the model?
     steps:
-      - {at: '`backlog-tools`', limits: [search-results, tool-read-text]}
+      - {at: '`backlog-tools`', limits: [search-results, tool-part]}
       - {at: agentgateway, limits: [agentgateway-time, agentgateway-body]}
-      - {at: '`mcp-gateway`', limits: [tool-hook, tool-result]}
+      - {at: '`mcp-gateway`', limits: [tool-hook, tool-result, tool-shown]}
       - {at: OpenHands, limits: [openhands-tool-time, openhands-tool-answer]}
     effective:
-      - {limit: openhands-tool-answer, why: 'From 50,000 characters to 256 KiB, tada records a success, and the model misses the middle'}
+      - {limit: tool-shown, why: 'The agent gets the beginning, and a text that says so. OpenHands, which would remove the middle, does not cut it again'}
+      - {limit: tool-part, why: 'For an item or a plan. The agent can read all of it, one part at a time'}
       - {limit: tool-result, why: 'Above 256 KiB the agent gets nothing but the reason'}
       - {limit: agentgateway-time, why: 'For a slow tool'}
   - id: model-answer
@@ -3141,9 +3157,9 @@ paths:
       - {limit: sandbox-disk, why: 'For a snapshot. Twice the workspace is hardly reachable'}
 
 symptoms:
-  - {what: 'The agent missed something in the middle of an answer', limits: [openhands-tool-answer, terminal-output, file-view], look: 'Transcript of the run'}
+  - {what: 'The agent missed something in an answer', limits: [tool-shown, terminal-output, file-view], look: 'The page of the run for answers of tools, and the transcript'}
   - {what: 'The agent forgot what it did earlier', limits: [condenser], look: 'Transcript, for an event with a summary'}
-  - {what: 'An answer or a call of a tool ends in the middle', limits: [model-answer], look: '`stop_reason` in `model_calls`'}
+  - {what: 'An answer or a call of a tool ends in the middle', limits: [model-answer], look: 'The page of the run'}
   - {what: 'A call of a tool fails with a general error', limits: [agentgateway-time, agentgateway-body, agentgateway-rate, tool-hook], look: 'Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway'}
   - {what: 'An agent says that it has no tools', limits: [openhands-tool-time, tool-definition, tool-count], look: '`tada tools`, log of `mcp-gateway`'}
   - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
@@ -3161,9 +3177,7 @@ symptoms:
   - {what: 'A history, log or transcript is no longer there', limits: [temporal-retention, logs-pilot, transcript-retention, sandbox-log], look: 'Audit log for transcripts'}
 
 revise:
-  - {kind: silent, limits: [openhands-tool-answer, tool-result], what: 'An answer of a tool from 50,000 characters to 256 KiB is cut without a word, and counts as a success'}
   - {kind: silent, limits: [model-request, model-request-time], what: 'The gateway refuses a request without a line in the log or a row in the table'}
-  - {kind: silent, limits: [model-answer], what: 'An answer that was cut counts as a success, unless it is the last one'}
   - {kind: silent, limits: [agentgateway-rate, agentgateway-body], what: 'What agentgateway refuses is not in the records of tada'}
   - {kind: silent, limits: [forwarder-connections], what: 'The 101st connection of a sandbox is closed without a line in the log'}
   - {kind: silent, limits: [plan-faults], what: 'New faults are not written if the text of an item is full'}
