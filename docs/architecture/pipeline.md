@@ -355,6 +355,8 @@ flowchart LR
 
 **The models are fixed before the run exists.** The first of these counts for each role: the choice of the operator, the setting for the repository, the setting for all, the definition. tada then checks that they are known, that the data level allows them, and that agents which must be independent have models of different families. A combination that is not allowed starts nothing and costs nothing. A later change of a setting counts only for new runs ([ADR-0043](../adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)).
 
+**A check comes before the release** ([ready.go](../../internal/backlog/ready.go), [refused.go](../../internal/backlog/refused.go), [estimate.go](../../internal/backlog/estimate.go)). It has fixed rules and no model: what is missing in the item, work of a refused type, likely duplicates, and the probable cost from earlier runs. The first two hold back the release, and refused work also holds back a start by hand. A person can say that a rule is wrong; the gate `changed_files` still looks at the change.
+
 **Requests come early.** The page of the release shows those that hold the items back, and those that tada foresees by fixed rules. A need that shows only during the work ends the run and raises one request; after a yes, tada begins again.
 
 A stop of a repository or of everything leads to the same pause. The numbers and their reasons are in [ADR-0026](../adr/0026-limits-of-runs-from-the-baseline-and-three-stops.md), and the commands in the [runbook](../runbooks/stop-runs.md).

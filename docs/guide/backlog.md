@@ -13,7 +13,7 @@ An agent gets the title, the description and the acceptance criteria of its item
 | **Acceptance criteria** | How somebody sees that it is done. Each one can be checked: "The export has one line for each invoice", not "The export works well" |
 | **Size** | One result that can be reviewed alone, at most about 400 changed lines without tests |
 
-**tada does bugs only today.** It treats every item as a bug, and wants a test that fails before the change and passes after it. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
+**tada does bugs only today.** It treats every item as a bug, and wants a test that fails before the change and passes after it. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. [Fixed rules](#work-that-tada-does-not-do) find some of this work before a release. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
 
 ## Create and change items
 
@@ -106,16 +106,35 @@ tada plan acme/go-stockroom specification.md
 
 1. **Choose** one item, several, or an epic, which stands for the open items inside it.
 2. **Answer the questions** at the top. An item begins only when each request that it waits for has a yes. A need that shows only during the work ends the run, and tada asks then.
-3. **Read what the agents get,** and leave out what is not clear. Nobody else judges that.
-4. **Release.**
+3. **Read what the agents get,** and leave out what is not clear. Nobody else judges that. The page helps with what fixed rules can see:
+   - **What is missing:** a description, the type of work, and for a feature its acceptance criteria. Without these, an item cannot be released.
+   - **Work that tada does not do,** [see below](#work-that-tada-does-not-do).
+   - **Likely duplicates,** by similar words. Declined items count too.
+4. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
+5. **Release.**
 
 | Then | |
 | --- | --- |
 | **When it begins** | By itself, the highest priority first, if an administrator has switched that on for the repository. The page says what holds everything up |
 | **If a text changes** | When an assistant or an agent changes the title, text or criteria, or the text of the epic, the release ends. Read it and release again |
 | **If you change your mind** | End the release on the page of the item. A run that works already has to be [stopped](runs.md#stop) |
-| **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set |
+| **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set. The estimate is the middle of the last runs of that type with that model, at most 20. With fewer than three, the page says that there is no estimate. It is no promise |
 | **New packages** | Runs may pull packages only if the person who released is an administrator |
+
+### Work that tada does not do
+
+Some work is [refused](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused), such as a database migration, a change of the deployment, a new layout or a login. Fixed rules look for it in the title, the description and the criteria, before an agent costs money. They find plain phrases such as "add a migration", files such as `styles.css`, and items of the types `docs` and `spike`. **They hold the item back,** also from a start by hand with `tada start`, and the page shows which words they found and what you can do instead.
+
+- **The rule is right:** mark the item *for a person*, or split it. A person writes the migration, and tada does the rest after it.
+- **The rule is wrong,** because the text is about something else: say so on the page, with the reason. You need the role `operator`. Without the pages:
+
+  ```bash
+  tada item rule-wrong GS-2 "It is about the migration of birds"
+  ```
+
+  This counts until the title, description, criteria or type changes. It is in the history of the item.
+- **It is no exception.** If the change then does touch such files, a gate stops it, and the agent was paid for nothing.
+- **The rules miss work** that is described in other words. So read the text yourself.
 
 ## Answer requests
 

@@ -136,6 +136,27 @@ func (c *cli) create(args ...string) string {
 	return number
 }
 
+// TestRuleWrong: criterion 2 of TASK-21.14, without the pages.
+func TestRuleWrong(t *testing.T) {
+	c := newCLI(t)
+	number := c.create("Birds", "-d", "Add a migration.")
+	_, err := c.as("viewer", "item", "rule-wrong", number, "r")
+	require.ErrorContains(t, err, "operator")
+	c.assistantOf("operator", "claude")
+	_, err = c.as("claude", "item", "rule-wrong", number, "r")
+	require.ErrorContains(t, err, "an assistant may not")
+	answer, text, failed := c.tool("claude", "preview_release", map[string]any{"numbers": []string{number}})
+	require.False(t, failed, text)
+	require.Equal(t, "R1", at(answer, "items", 0, "refusedWork", 0, "rule"))
+	require.NotNil(t, at(answer, "cost", "runLimitMicroeuro"))
+
+	out := c.do("item", "rule-wrong", strings.ToLower(number), "They fly south")
+	require.Contains(t, out, `R1 found "Add a migration": tada did not take this task.`)
+	require.Contains(t, c.do("item", "history", number), "They fly south")
+	_, err = c.as("operator", "item", "rule-wrong", number, "again")
+	require.ErrorContains(t, err, "no rule holds back")
+}
+
 func numbersOf(items any) (found []string) {
 	for _, i := range items.([]any) {
 		found = append(found, i.(map[string]any)["number"].(string))

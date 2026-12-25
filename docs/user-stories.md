@@ -71,7 +71,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 2 | [Put work into the backlog](#2-put-work-into-the-backlog) | Works; tada itself does bugs only | Features with the pipeline of [ADR-0039](adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md) |
 | 3 | [Steer with the backlog](#3-steer-with-the-backlog) | Works | – |
 | 4 | [Turn a specification into items](#4-turn-a-specification-into-items) | On the command line, not on the pilot | – |
-| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.14 [Check before the release], 21.15 [Clarification], 31.7 [Agent proposes criteria] |
+| 5 | [Settle questions, then release](#5-settle-questions-then-release) | Partly | 21.15 [Clarification], 31.7 [Agent proposes criteria] |
 | 6 | [Let tada work alone](#6-let-tada-work-alone) | Partly | 30.1 to 30.4 of TASK-30 [Unattended work] |
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog], 37 [All of tada through an assistant] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Built, not on the pilot | 21.10 [Independent reviewer] |
@@ -144,13 +144,13 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [ ] tada proposes acceptance criteria, and the release confirms them
 - [ ] Questions about several items come together
-- [ ] I see an estimate of the cost
+- [x] I see an estimate of the cost
 - [x] I release items to tada, one, many or a whole epic, and only a person can do that
 - [x] With the release I see the decisions that tada will need from me, and answer them at once
 - [ ] With the release I choose how much tada involves me: `auto` never, `plan` once before the work, `manual` at each decision
 - [ ] In `auto`, the agent takes the most sensible reading of what is unclear and notes it
 
-**Today:** the operator reads the items on one page, answers there what tada foresees by a few fixed rules, and releases them. The operator alone judges whether a text is clear. An agent that lacks a decision asks for it, which ends its run until a person has answered.
+**Today:** the operator reads the items on one page, answers there what tada foresees by a few fixed rules, and releases them. The page names a missing description, type or criterion, holds back [work that tada does not do](guide/backlog.md#work-that-tada-does-not-do), and shows likely duplicates and the probable cost. The operator alone judges whether a text is clear. An agent that lacks a decision asks for it, which ends its run until a person has answered.
 
 ### 6. Let tada work alone
 

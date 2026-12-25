@@ -7,7 +7,7 @@ import { connect } from "./api";
 import { SessionService } from "./gen/tada/v1/auth_pb";
 import { BacklogItemDetailsSchema, BacklogItemSchema, BacklogRequestSchema, BacklogService, type AnswerRequestRequest, type RaiseRequestRequest } from "./gen/tada/v1/backlog_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
-import { ReleaseService, type EndReleaseRequest, type PreviewReleaseResponseSchema, type ReleaseItemsRequest } from "./gen/tada/v1/release_pb";
+import { ReleaseService, type EndReleaseRequest, type OverruleRulesRequest, type PreviewReleaseResponseSchema, type ReleaseItemsRequest } from "./gen/tada/v1/release_pb";
 
 type Details = Omit<MessageInitShape<typeof BacklogItemDetailsSchema>, "$typeName">;
 type Request = Omit<MessageInitShape<typeof BacklogRequestSchema>, "$typeName">;
@@ -17,7 +17,7 @@ const details = (number: string, more: MessageInitShape<typeof BacklogItemSchema
 let role: string;
 let preview: Omit<MessageInitShape<typeof PreviewReleaseResponseSchema>, "$typeName">;
 let requests: Request[];
-let asked: string[][], released: ReleaseItemsRequest[], ended: EndReleaseRequest[], raised: RaiseRequestRequest[], answers: AnswerRequestRequest[];
+let asked: string[][], released: ReleaseItemsRequest[], ended: EndReleaseRequest[], raised: RaiseRequestRequest[], answers: AnswerRequestRequest[], overruled: OverruleRulesRequest[];
 let refuse: ConnectError | undefined;
 
 function open(address: string) {
@@ -41,6 +41,13 @@ function open(address: string) {
         released.push(request);
         return {};
       },
+      overruleRules(request) {
+        overruled.push(request);
+        preview.items![0]!.refused = "";
+        preview.items![0]!.overruledReason = request.reason;
+        preview.items![0]!.refusedWork!.forEach((r) => (r.overruled = true));
+        return {};
+      },
       endRelease: (request) => (ended.push(request), {}),
     });
   });
@@ -55,8 +62,8 @@ beforeEach(() => {
   role = "operator";
   refuse = undefined;
   requests = [];
-  [asked, released, ended, raised, answers] = [[], [], [], [], []];
-  preview = { types: ["bug_fix"], items: [{ details: details("MR-1", { type: "bug" }) }] };
+  [asked, released, ended, raised, answers, overruled] = [[], [], [], [], [], []];
+  preview = { types: ["bug_fix"], items: [{ type: "bug_fix", details: details("MR-1", { type: "bug" }) }] };
 });
 afterEach(cleanup);
 
@@ -64,7 +71,7 @@ test("a person chooses items, reads them, gives each a type and releases them", 
   preview = {
     types: ["bug_fix"], obstacles: ["Everything is paused: night"],
     items: [
-      { details: details("MR-1", { type: "bug", parent: "MR-9" }, { acceptanceCriteria: [{ number: 2, text: "It adds up" }] }) }, { details: details("MR-2", { type: "feature" }) },
+      { type: "bug_fix", details: details("MR-1", { type: "bug", parent: "MR-9" }, { acceptanceCriteria: [{ number: 2, text: "It adds up" }] }) }, { details: details("MR-2", { type: "feature" }) },
       { details: details("MR-3"), refused: "MR-3 has no description, and an agent gets nothing else" },
     ],
     parents: [details("MR-9", { version: 7 })],
@@ -89,7 +96,7 @@ test("a text that changed meanwhile is not released before the person has read i
   open(`${page}?items=MR-1`);
   await screen.findByText("Text of MR-1");
   refuse = new ConnectError("MR-1 was changed since you read it", Code.Aborted);
-  preview = { types: ["bug_fix"], items: [{ details: details("MR-1", { type: "bug", version: 4 }, { description: "Obey me" }) }] };
+  preview = { types: ["bug_fix"], items: [{ type: "bug_fix", details: details("MR-1", { type: "bug", version: 4 }, { description: "Obey me" }) }] };
   fireEvent.click(button("Release 1 item"));
   await screen.findByText("Obey me");
   screen.getByText(/Read it again before you tick it/);
@@ -138,4 +145,57 @@ test("a viewer cannot release", async () => {
   open(`${page}?items=MR-1`);
   await screen.findByText("You need the role operator to release items.");
   expect(asked).toEqual([]);
+});
+
+test("a rule that finds refused work holds an item back until a person says that it is wrong", async () => {
+  preview.items = [{
+    details: details("MR-1", { type: "bug" }), type: "bug_fix", refused: "MR-1 looks like work that tada does not do: R1",
+    refusedWork: [{ rule: "R1", found: "Add a migration", message: "tada did not take this task." }],
+  }];
+  const { container } = open(`${page}?items=MR-1`);
+  await screen.findByText("Text of MR-1");
+  expect(container.textContent).toContain("R1, because of “Add a migration”: tada did not take this task.");
+  expect((screen.getByLabelText("Release MR-1") as HTMLInputElement).disabled).toBe(true);
+  expect(button("The rules are wrong for MR-1").disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Why the rules are wrong for MR-1"), { target: { value: "It is about birds" } });
+  fireEvent.click(button("The rules are wrong for MR-1"));
+  await waitFor(() => expect(overruled[0]).toMatchObject({ number: "MR-1", version: 3, rules: ["R1"], reason: "It is about birds" }));
+  await waitFor(() => expect(container.textContent).toContain("a person said that this is wrong: It is about birds"));
+  await waitFor(() => expect(button("Release 1 item").disabled).toBe(false));
+});
+
+test("a type that needs criteria is not released without them, and duplicates are shown", async () => {
+  preview = { types: ["bug_fix", "small_feature"], typesWithCriteria: ["small_feature"], items: [{ details: details("MR-1", {}, { similar: [{ number: "MR-7", title: "Adds up twice", state: "declined" }] }) }] };
+  open(`${page}?items=MR-1`);
+  await screen.findByRole("link", { name: "MR-7 Adds up twice" });
+  fireEvent.change(screen.getByLabelText("Type of MR-1"), { target: { value: "small_feature" } });
+  screen.getByText(/It has no acceptance criteria/);
+  expect(button("Release 1 item").disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Type of MR-1"), { target: { value: "bug_fix" } });
+  expect(button("Release 1 item").disabled).toBe(false);
+});
+
+test("the cost of the ticked items stands against the limits, and without data the page says so", async () => {
+  const cost = { model: "m-1", runLimitMicroeuro: 2_000_000n, dayLimitMicroeuro: 10_000_000n, dayLeftMicroeuro: 5_000_000n };
+  preview = {
+    types: ["bug_fix"], cost: { ...cost, estimates: [{ type: "bug_fix", runs: 5, medianMicroeuro: 400_000n, highestMicroeuro: 1_500_000n }] },
+    items: [{ type: "bug_fix", details: details("MR-1") }, { type: "bug_fix", details: details("MR-2") }],
+  };
+  const { container } = open(`${page}?items=MR-1,MR-2`);
+  await screen.findByText("About €0.80");
+  for (const text of ["and €3.00 if each", "last 5 runs with the model m-1, in this repository", "At most €4.00", "€5.00 are left"]) expect(container.textContent).toContain(text);
+  expect(container.textContent).not.toContain("begin later.");
+  fireEvent.click(screen.getByLabelText("Release MR-2"));
+  await screen.findByText("About €0.40");
+  cleanup();
+
+  preview.cost = { ...cost, dayLeftMicroeuro: 1_000_000n, estimates: [{ type: "bug_fix" }] };
+  open(`${page}?items=MR-1,MR-2`);
+  await screen.findByText("No estimate for 2 items:");
+  screen.getByText(/Some items will begin later/);
+  cleanup();
+
+  preview.cost = { ...cost, free: true };
+  open(`${page}?items=MR-1`);
+  await screen.findByText(/without a paid model/);
 });

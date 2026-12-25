@@ -68,7 +68,7 @@ With the tools of `tada mcp`, you can ask in the conversation that you already h
 | Why did this run fail? | The run, its steps, and what the gate that failed stored |
 | What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
 | Is this plan complete? | The items of the plan, its faults, and what it leaves out |
-| Can I release this epic? | Each open item inside it and why one cannot be released, the requests that hold it back or that tada will raise, and why nothing would begin now |
+| Can I release this epic? | Each open item inside it and why one cannot be released, which look like [work that tada does not do](guide/backlog.md#work-that-tada-does-not-do) or like another item, what they will probably cost, the requests that hold it back or that tada will raise, and why nothing would begin now |
 
 **It reads and prepares, and you decide on the pages.** Runs and the status are of all repositories, and the rest is of the repository of the checkout.
 

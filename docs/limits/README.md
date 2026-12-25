@@ -240,7 +240,7 @@ flowchart TB
   s1 --> s2
   s3["<b>A person reads it</b><br/>Size of an item in a plan: 400 changed lines, 10 criteria"]
   s2 --> s3
-  s4["<b>A person releases it</b><br/>Items that are changed or released together: 100<br/>Requests that tada foresees for an item: 5"]
+  s4["<b>A person releases it</b><br/>Items that are changed or released together: 100<br/>Text that looks like refused work is held back<br/>Requests that tada foresees for an item: 5"]
   s3 --> s4
   s5["<b>A run begins</b><br/>Released items that are looked at together: 100<br/>Backlog at the start of an agent: 262,144 characters"]
   s4 --> s5
@@ -257,7 +257,7 @@ flowchart TB
 | The planner writes | [Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Answer of a model, with its thinking: 32,000 tokens](#model-answer)<br/>[Arguments of a call: 256 KiB](#tool-arguments)<br/>[Calls of tools: 500](#tool-calls) |
 | tada stores it | **[Items of a plan in all its rounds: 100](#plan-items)**<br/>[Description of an item in a plan: 20,000 characters](#plan-texts)<br/>[Text of an item with its faults: 65,536 characters](#plan-faults) |
 | A person reads it | [Items of a plan that a person can review well: 20](#plan-remark)<br/>[Size of an item in a plan: 400 changed lines, 10 criteria](#item-remark) |
-| A person releases it | [Items that are changed or released together: 100](#items-at-once)<br/>[Types of work that tada can do: only bug_fix](#release-types)<br/>[Requests that tada foresees for an item: 5](#foreseen) |
+| A person releases it | [Items that are changed or released together: 100](#items-at-once)<br/>[Types of work that tada can do: only bug_fix](#release-types)<br/>[Text that looks like refused work is held back](#refused-text)<br/>[Requests that tada foresees for an item: 5](#foreseen) |
 | A run begins | [Released items that are looked at together: 100](#startable-items)<br/>[Backlog at the start of an agent: 262,144 characters](#backlog-start) |
 
 - **Counts:** [Items of a plan in all its rounds: 100](#plan-items). The number of items. A plan can grow over several calls, so the size of one call does not count
@@ -356,6 +356,7 @@ In the order of the alphabet. … stands for what differs.
 | `` it has more than … tools `` | [Tools of one server: 200](#tool-count) |
 | `` it is larger than … MB `` | [Artifact that a step hands over: 32 MiB](#artifact) |
 | `` items must be numbers of at most … items `` | [Items in the prompt prepare_release of `tada mcp`: 100](#assistant-named) |
+| `` looks like work that tada does not do `` | [Text that looks like refused work is held back](#refused-text) |
 | `` more than … pull requests changed since … `` | [Pull requests that changed since the last look: 1000](#pulls-in-a-look) |
 | `` no place for a test suite after 60 minutes `` | [Test suites on throwaway containers: 2, others wait up to 60 min](#suites-at-once) |
 | `` no progress for … `` | [Time without an event of the agent: 20 min](#quiet-time) |
@@ -682,6 +683,7 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="plan-texts"></a>Description of an item in a plan | **20,000 characters**, item | `backlog-tools`, constant: [plan.go](../../internal/backlog/plan.go) | cuts: `` the … was cut: it had more than … characters ``<br/>When a plan is reworked, a text that is too long is refused. | The page of the plan, and the agent | quality. No reason is written down | [Arguments of a call of a tool](#path-tool-arguments)<br/>[A plan with many items](#path-plan) |
 | <a id="plan-faults"></a>Text of an item with its faults | **65,536 characters**, item | `backlog-tools`, constant: [rework.go](../../internal/backlog/rework.go) | cuts<br/>The new faults are not written, and the older ones stay in the text. The page of the plan has the new ones. | **tada shows nothing** | stability. The limit of a description | [A plan with many items](#path-plan) |
 | <a id="release-types"></a>Types of work that tada can do | **only bug_fix**, item | `api`, constant: [edit.go](../../internal/backlog/edit.go) | refuses: `` tada cannot do the type `` | The page or the command, at the release | safety. ADR-0006 | [A plan with many items](#path-plan) |
+| <a id="refused-text"></a>Work of a refused type in the text of an item | **held back, until the operator says that the rule is wrong**, item | `api`, constant: [refused.go](../../internal/backlog/refused.go) | refuses: `` looks like work that tada does not do `` | The page or the command, at the release and at a start by hand | money. ADR-0006 | [A plan with many items](#path-plan) |
 | <a id="plan-run"></a>Run that writes or reworks a plan | **€2, 60 min and 100 calls of a model**, round | `orchestrator-worker`, definition: [planner.yaml](../../definitions/pipelines/planner.yaml), [rework.yaml](../../definitions/pipelines/rework.yaml), [reworker.yaml](../../definitions/agents/reworker.yaml) | stops<br/>Each round has its own budget, and nothing limits the number of rounds. | End reason of the run | money. No reason is written down |  |
 | <a id="rework-prompt"></a>Texts of a plan that an agent gets for a rework | **160,000 bytes, 2000 characters of an older request**, run | `orchestrator-worker`, constant: [rework.go](../../internal/backlog/rework.go) | cuts | The prompt names the items without a text, and the agent can read them | quality, money. About 40,000 tokens |  |
 | <a id="plan-page-text"></a>Text before and after a change, on the page of a plan | **10,000 characters**, text | `api`, constant: [plan_api.go](../../internal/backlog/plan_api.go) | cuts: `` [tada: the rest is in the history of the item] `` | The page | stability. No reason is written down |  |
