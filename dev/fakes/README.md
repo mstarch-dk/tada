@@ -20,7 +20,7 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 
 `mcp/` is an MCP server for the tests of `mcp-gateway`. Its tools return a malicious text, too much text or an error, and a test can change their definitions. Compose and `make kind-app` start it as `mcp-fixture`.
 
-`agent/` has scripts for agents that are not one: the executor `fake:<script>` runs their commands in the sandbox, without a model. The worker offers them only where `FAKE_AGENTS` names the directory, which compose and the tests do.
+`agent/` has scripts for agents that are not one: the executor `fake:<script>` runs their commands in the sandbox, without a model. For one role only, name it: `--executor reviewer=fake:review-passes`. The worker offers them only where `FAKE_AGENTS` names the directory, which compose and the tests do.
 
 | Script | What it does |
 | --- | --- |
@@ -42,6 +42,10 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `asks-a-person` | Asks a person first. After the yes it fixes the bug, proposes a follow-up and leaves a closing note |
 | `two-agents` | Adds a file, and a line to it if it is there: for a pipeline with two agents |
 | `two-agents-slow` | The same, but the second one does not end |
+| `adds-a-feature`, `adds-a-test`, `refactors` | Do a small feature, an added test and a refactoring, each with its plan |
+| `fixes-after-a-review` | The same as `fix`. In its second try it adds the test that `review-blocks-once` asks for |
+| `keeps-its-change` | The same as `fix`. After a finding of a reviewer it changes nothing, and says in its plan why |
+| `review-passes`, `review-blocks`, `review-blocks-once`, `review-writes-nothing` | A reviewer, for the role `reviewer`: without a finding, with one that blocks each change, with one that blocks until the change has a test for it, and without a usable review |
 | `adds-a-file` | Adds a file that has nothing to do with the bug, for two runs at once |
 | `protected-file` | Changes a file that no agent may change |
 | `too-large` | Leaves a file that is over the limits of a change |

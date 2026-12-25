@@ -1,0 +1,283 @@
+package bugfix
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"tada/internal/agentrun"
+	"tada/internal/artifact"
+	"tada/internal/definition"
+)
+
+func TestWorkCanRun(t *testing.T) {
+	flow, err := (&Activities{Definitions: shipped(t)}).flow(workName)
+	require.NoError(t, err)
+	require.Equal(t, []string{"review"}, flow.Reviewers)
+	flow, err = (&Activities{Definitions: shipped(t)}).flow(pipelineName)
+	require.NoError(t, err)
+	require.Empty(t, flow.Reviewers)
+}
+
+// playWork runs the shipped pipeline work on activities that answer from lists.
+// The last answer of a list repeats. Each step in the result has its attempt.
+func playWork(t *testing.T, efforts []string, commits []Committed, verdicts []Verdict, reviews []Reviewed, deliveries []Delivery) (steps []string, inputs map[string]StepInput, ending Ending) {
+	t.Helper()
+	flow, err := (&Activities{Definitions: shipped(t)}).flow(workName)
+	require.NoError(t, err)
+	env := newEnvironment(t)
+	var a *Activities
+	inputs = map[string]StepInput{}
+	note := func(name string, in StepInput) {
+		name = fmt.Sprintf("%s %d", name, in.Attempt)
+		steps, inputs[name] = append(steps, name), in
+	}
+	env.OnActivity(a.Definition, mock.Anything, mock.Anything).Return(flow, nil)
+	env.OnActivity(a.Start, mock.Anything, mock.Anything).Return(Plan{Base: Point{"base", "t0"}, Typed: true}, nil)
+	env.OnActivity(a.Baseline, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) error { note("baseline", in); return nil })
+	env.OnActivity(a.Implement, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (agentrun.Outcome, error) {
+		note(in.Name, in)
+		return agentrun.Outcome{Reason: agentrun.Finished, Ended: pick(efforts, in.Attempt)}, nil
+	})
+	env.OnActivity(a.Commit, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Committed, error) {
+		note("commit", in)
+		return pick(commits, in.Attempt), nil
+	})
+	env.OnActivity(a.Judge, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Verdict, error) {
+		note(in.Name, in)
+		return pick(verdicts, in.Attempt), nil
+	})
+	env.OnActivity(a.Review, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Reviewed, error) {
+		note(in.Name, in)
+		return pick(reviews, in.Attempt), nil
+	}).Maybe()
+	env.OnActivity(a.Deliver, mock.Anything, mock.Anything).Return(func(_ context.Context, in StepInput) (Delivery, error) {
+		note("deliver", in)
+		return pick(deliveries, in.Attempt), nil
+	}).Maybe()
+	env.OnActivity(a.End, mock.Anything, mock.Anything).Return(func(_ context.Context, e Ending) error { ending = e; return nil }).Once()
+	env.ExecuteWorkflow(Pipeline, PipelineInput{Run: uuid.New()})
+	require.NoError(t, env.GetWorkflowError())
+	return steps, inputs, ending
+}
+
+func reviewOf(tree string, blocks int) Reviewed {
+	return Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Finished}, Tree: tree, Blocks: blocks}
+}
+
+var (
+	change   = []string{""}
+	useless  = Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Failed, Detail: "the findings cannot be used"}}
+	allGood  = []Verdict{good}
+	accepted = []Delivery{delivered}
+)
+
+func TestReviewerPasses(t *testing.T) {
+	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 0)}, accepted)
+	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "deliver 1"}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	require.Equal(t, "reviewer", inputs["review 1"].Definition)
+	require.Equal(t, "implement", inputs["deliver 1"].Agent, "the reviewer made no change")
+	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
+	require.Equal(t, "t1", inputs["deliver 1"].Review.Tree)
+}
+
+// TestFindingIsAFailedTry: the agent works again with the finding, and the gates
+// and the reviewer look at its new change.
+func TestFindingIsAFailedTry(t *testing.T) {
+	steps, inputs, ending := playWork(t, change, []Committed{first, second}, allGood, []Reviewed{reviewOf("t1", 2), reviewOf("t2", 0)}, accepted)
+	require.Equal(t, []string{
+		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1",
+		"implement 2", "commit 2", "gates 2", "review 2", "deliver 1",
+	}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	again := inputs["implement 2"]
+	require.Equal(t, []any{"review", 1, first.Head}, []any{again.From, again.Source, again.Head})
+	require.True(t, again.Review.blocks())
+	require.Nil(t, inputs["gates 2"].Review, "the findings were about another change")
+	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
+}
+
+// TestFindingStands: after the last try the change goes to a person, and never as
+// one that passed.
+func TestFindingStands(t *testing.T) {
+	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 1)}, accepted)
+	require.Len(t, steps, 1+4*maxTries+1)
+	require.Equal(t, "succeeded", ending.Status, "a person decides")
+	require.Equal(t, reviewBlocked, inputs["deliver 1"].Review.verdict())
+}
+
+// TestNoUsableReview: tada tries once more in a new sandbox. The agent has done
+// nothing wrong, so it does not work again.
+func TestNoUsableReview(t *testing.T) {
+	lost := Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.SandboxLost}}
+	steps, inputs, ending := playWork(t, change, []Committed{first}, allGood, []Reviewed{useless, lost}, accepted)
+	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "review 2", "deliver 1"}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	require.Equal(t, reviewNone, inputs["deliver 1"].Review.verdict())
+	require.False(t, inputs["deliver 1"].Review.blocks())
+
+	steps, inputs, _ = playWork(t, change, []Committed{first}, allGood, []Reviewed{useless, reviewOf("t1", 0)}, accepted)
+	require.Contains(t, steps, "review 2")
+	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
+	require.Equal(t, 2, inputs["deliver 1"].Review.Attempt)
+
+	stopped := Reviewed{Outcome: agentrun.Outcome{Reason: agentrun.Interrupted, Detail: "a person stopped the run"}}
+	steps, _, ending = playWork(t, change, []Committed{first}, allGood, []Reviewed{stopped}, accepted)
+	require.NotContains(t, steps, "deliver 1")
+	require.Contains(t, ending.Reason, "a person stopped the run")
+}
+
+// TestOldFindings: gates that fail after a review send the change back without a
+// new one, and a commit that was refused keeps the review of the change before.
+func TestOldFindings(t *testing.T) {
+	steps, inputs, _ := playWork(t, change, []Committed{first, second, {Head: Point{"three", "t3"}}}, []Verdict{good, bad, good}, []Reviewed{reviewOf("t1", 1), reviewOf("t3", 0)}, accepted)
+	require.NotContains(t, steps, "review 3")
+	require.Nil(t, inputs["implement 3"].Review)
+	require.Equal(t, "gates", inputs["implement 3"].From)
+	require.Equal(t, "t3", inputs["deliver 1"].Review.Tree)
+
+	_, inputs, _ = playWork(t, change, []Committed{first, {Refused: "a protected file"}, second}, allGood, []Reviewed{reviewOf("t1", 1), reviewOf("t2", 0)}, accepted)
+	require.True(t, inputs["implement 3"].Review.blocks())
+	require.Equal(t, "commit", inputs["implement 3"].From)
+}
+
+// TestWrongFinding: an agent can leave its change as it is. Then the same change
+// is judged and reviewed again, with the reason in its plan.
+func TestWrongFinding(t *testing.T) {
+	steps, inputs, ending := playWork(t, []string{"", endUnchanged}, []Committed{first}, allGood, []Reviewed{reviewOf("t1", 1), reviewOf("t1", 0)}, accepted)
+	require.Equal(t, []string{
+		"baseline 1", "implement 1", "commit 1", "gates 1", "review 1",
+		"implement 2", "gates 2", "review 2", "deliver 1",
+	}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	require.Equal(t, first.Head, inputs["review 2"].Head)
+	require.Equal(t, reviewPassed, inputs["deliver 1"].Review.verdict())
+}
+
+// TestStagingMovesAfterTheReview: the gates judge again and the reviewer does not.
+// What it said stays, with the tree that it saw.
+func TestStagingMovesAfterTheReview(t *testing.T) {
+	moved := []Delivery{{Moved: "newer"}, delivered}
+	steps, inputs, ending := playWork(t, change, []Committed{first}, []Verdict{good, {Passed: true, Tree: "both"}}, []Reviewed{reviewOf("t1", 0)}, moved)
+	require.Equal(t, []string{"baseline 1", "implement 1", "commit 1", "gates 1", "review 1", "deliver 1", "baseline 2", "gates 2", "deliver 2"}, steps)
+	require.Equal(t, "succeeded", ending.Status)
+	in := inputs["deliver 2"]
+	require.Equal(t, []any{"both", "t1", "implement", reviewPassed}, []any{in.Tree, in.Review.Tree, in.Agent, in.Review.verdict()})
+}
+
+// TestUnsupportedReviewer: a place where a reviewer would not see what a person
+// gets.
+func TestUnsupportedReviewer(t *testing.T) {
+	loop := func(p *definition.Pipeline) *definition.Step { return &p.Steps[0] }
+	for want, change := range map[string]func(*definition.Set, *definition.Pipeline){
+		"only one step with a reviewer": func(_ *definition.Set, p *definition.Pipeline) {
+			again := loop(p).Steps[3]
+			again.ID = "again"
+			loop(p).Steps = append(loop(p).Steps, again)
+		},
+		"gates directly before it": func(_ *definition.Set, p *definition.Pipeline) {
+			s := loop(p).Steps
+			s[2], s[3] = s[3], s[2]
+		},
+		"no agent can change the code after": func(_ *definition.Set, p *definition.Pipeline) {
+			polish := loop(p).Steps[0]
+			polish.ID = "polish"
+			loop(p).Steps = append(loop(p).Steps, polish)
+		},
+		"a person must decide": func(_ *definition.Set, p *definition.Pipeline) { p.Steps = []definition.Step{p.Steps[0], p.Steps[2]} },
+		"needs the right read": func(set *definition.Set, _ *definition.Pipeline) {
+			a := set.Agents["reviewer"]
+			a.Repository = definition.Write
+			set.Agents["reviewer"] = a
+		},
+	} {
+		t.Run(want, func(t *testing.T) {
+			set := shipped(t)
+			pipeline := set.Pipelines[workName]
+			change(set, &pipeline)
+			require.ErrorContains(t, supported(set, pipeline), want)
+		})
+	}
+}
+
+// TestSettingsOfRole: the reviewer of a run can have its own model, executor and
+// script. A run from before has one for all.
+func TestSettingsOfRole(t *testing.T) {
+	s := Settings{
+		Executor: "fake:fix", Model: "mistral-5-flash", Models: map[string]string{"implementer": "mistral-5-flash", "reviewer": "claude-sonnet-5-5"},
+		Executors: map[string]string{"reviewer": "openhands"}, GatewayMode: "fake", FakeScript: "stockroom-fix", FakeScripts: map[string]string{"reviewer": "review-agent-pass"}, Pipeline: workName,
+	}
+	require.NoError(t, s.check("none"))
+	own, err := s.of("implementer")
+	require.NoError(t, err)
+	require.Equal(t, []string{"fake:fix", "mistral-5-flash", "stockroom-fix"}, []string{own.Executor, own.Model, own.FakeScript})
+	own, err = s.of("reviewer")
+	require.NoError(t, err)
+	require.Equal(t, []string{"openhands", "claude-sonnet-5-5", "review-agent-pass"}, []string{own.Executor, own.Model, own.claims(uuid.New(), uuid.New()).Script})
+
+	for want, change := range map[string]func(*Settings){
+		`executor of the role "reviewer"`: func(s *Settings) { s.Executors = map[string]string{"reviewer": "bash"} },
+		"no name of a script":             func(s *Settings) { s.FakeScripts = map[string]string{"reviewer": "../x"} },
+		"belongs to the mode fake":        func(s *Settings) { s.GatewayMode, s.FakeScript = "live", "" },
+		"there is no pipeline":            func(s *Settings) { s.Pipeline = "other" },
+	} {
+		wrong := s
+		change(&wrong)
+		require.ErrorContains(t, wrong.check("internal"), want)
+	}
+}
+
+func TestWorkTypeOf(t *testing.T) {
+	all := shipped(t).Pipelines
+	for _, c := range []struct{ pipeline, confirmed, released, want, problem string }{
+		{pipelineName, "", "", "bug_fix", ""},
+		{pipelineName, "refactoring", "", "", "not for the type of work"},
+		{workName, "", "", "", "say which one it is: bug_fix, small_feature, test_addition, refactoring"},
+		{workName, "", "bug_fix", "bug_fix", ""},
+		{workName, "refactoring", "bug_fix", "refactoring", ""},
+		{workName, "dependency_upgrade", "", "", "not for the type of work"},
+		{"planner", "", "", "", ""},
+		{"planner", "bug_fix", "", "", "has no type of work"},
+	} {
+		got, err := workTypeOf(all[c.pipeline], c.confirmed, c.released)
+		require.Equal(t, c.want, got, c)
+		if c.problem != "" {
+			require.ErrorContains(t, err, c.problem)
+		} else {
+			require.NoError(t, err)
+		}
+	}
+}
+
+func TestFindingsText(t *testing.T) {
+	content, err := json.Marshal(artifact.ReviewFindings{Tree: "t1", Summary: "One fault.", Findings: []artifact.Finding{{Severity: "high", Blocks: true, Title: "The last page is lost", Explanation: "Count(5, 2) is 2."}}})
+	require.NoError(t, err)
+	text, err := findingsText(content, "t1")
+	require.NoError(t, err)
+	require.Contains(t, text, "Count(5, 2) is 2.")
+	require.NotContains(t, text, "before its last change")
+	text, err = findingsText(content, "t2")
+	require.NoError(t, err)
+	require.Contains(t, text, "before its last change")
+}
+
+// TestNoRealModel: the general pipeline waits for its security review (TASK-21.24).
+func TestNoRealModel(t *testing.T) {
+	recorded := uuid.New()
+	for _, s := range []Settings{{GatewayMode: "live"}, {GatewayMode: "record"}, {GatewayMode: "fake", FakeScript: "s"}, {GatewayMode: "replay", RecordedRun: &recorded}} {
+		s.Executor = "openhands"
+		require.NoError(t, s.check("eu"), s.GatewayMode)
+		s.Pipeline = workName
+		if s.GatewayMode == "live" || s.GatewayMode == "record" {
+			require.ErrorContains(t, s.check("eu"), "before its security review")
+		} else {
+			require.NoError(t, s.check("eu"), s.GatewayMode)
+		}
+	}
+}

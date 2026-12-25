@@ -1,6 +1,6 @@
 # Pipeline of tada (Think, Architect, Develop, Assure)
 
-**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage, the reviewer in the pipeline and the follow-up on a pull request are planned. The [reviewer](../../internal/review/README.md) itself exists, and the definition of the general pipeline [work](../../definitions/pipelines/work.yaml) names it, but nothing starts that pipeline yet: only `tada eval` runs the reviewer. [How to read the diagrams](README.md#how-to-read-them).
+**What happens between a work item and a merged pull request, and where do people decide?** The poster [The way of the work](overview.md#the-way-of-the-work) shows the whole way at a glance, and this file has the details. Built is the way from a work item to a pull request: agent, gates and a limited number of tries ([internal/bugfix](../../internal/bugfix/README.md)), in the order of a [definition](#how-the-workflows-run-a-pipeline), then the approval by a person and the [promotion](promotion.md). Triage and the follow-up on a pull request are planned. The general pipeline [work](../../definitions/pipelines/work.yaml) also has an independent [reviewer](../../internal/review/README.md) after the gates. A person can start it by hand, but its change cannot be approved in every case yet, and not promoted (21.23 [General pipeline]). [How to read the diagrams](README.md#how-to-read-them).
 
 ## Bug fix: intake
 
@@ -53,10 +53,10 @@ flowchart TB
   reproduce -->|"test is frozen"| fix
   fix --> gates
   gates -->|"try again"| fix
-  gates -->|"passed"| staging
-  staging --> review
-  review -->|"finding"| fix
-  review -->|"no finding"| approve
+  gates -->|"passed"| review
+  review -->|"finding that blocks:<br/>try again"| fix
+  review -->|"no such finding,<br/>last try, or<br/>no usable review"| staging
+  staging --> approve
   approve --> promote
   promote --> ci
   ci -->|"failed: follow-up"| fix
@@ -72,10 +72,12 @@ flowchart TB
   class gates,staging,promote service
   class reproduce,fix,review sandbox
   class ci,merged external
-  class reproduce,review,ci planned
+  class reproduce,ci planned
 ```
 
-Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
+Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. How often the follow-up repeats is not decided. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to staging.
+
+**The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes to staging, and the run keeps `blocked` or `none` instead of `passed`. Nobody can approve such a change yet: a person will be able to, with a reason, when 21.23 [General pipeline] is done.
 
 **A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
 
@@ -85,7 +87,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Clarification, acceptance criteria | By hand | In the pipeline |
 | Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
 | Gates | [Ten](#gates-of-phase-1), including the checks of changed files, new packages, changed tests and the test of each acceptance criterion | The full set |
-| Independent reviewer | – | Yes. The step is built, and joins the pipeline with TASK-21.23 |
+| Independent reviewer | – | Yes, in the pipeline `work` |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
@@ -219,6 +221,7 @@ sequenceDiagram
   autonumber
   participant P as Pipeline
   participant A as AgentStep
+  participant R as ReviewStep
   participant W as Activities
   participant I as integrations
 
@@ -237,6 +240,12 @@ sequenceDiagram
     P->>W: step gate: Judge, with the gates of the step
     Note over W: reads diff,<br/>writes gate-results
     W-->>P: verdict
+    opt only work, and the gates passed
+      P->>R: step agent of the reviewer
+      R->>W: Review, once more without a usable review
+      Note over W: reads diff, gate-results and plan,<br/>writes review-findings
+      R-->>P: how many findings block,<br/>or that there is no review
+    end
     Note over P: after 5 rounds,<br/>continues as new
   end
   P->>W: step human_approval: Deliver
@@ -247,7 +256,7 @@ sequenceDiagram
   Note over I: waits for the approval,<br/>then opens the pull request
 ```
 
-The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline` and `AgentStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
+The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pipeline`, `AgentStep` and `ReviewStep` are workflows in Temporal, and activities do all work outside of them. The history keeps the steps of the definition, so a run keeps its order when the worker is updated; everything else in it is a reference or a short message. Steps hand their work over as typed artifacts, which the workflows never see, and the budgets of the definitions can only lower the limits of a run ([ADR-0032](../adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md), [ADR-0041](../adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). `pr_followup` has a place in the [interpreter](../../internal/interpreter/README.md), and nothing does it yet: a pipeline with it is refused before the run begins. Runs from before this change end with the old workflow `BugFix`, which has the same order as fixed code.
 
 **An agent can have guides:** texts of tada with advice for a type of work, as files in the sandbox next to the repository. The task lists them, the agent decides, and no gate depends on them. So far only the agent of `work` has some.
 
@@ -316,7 +325,7 @@ The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that need
 
 **The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. **Only a release by a person lets tada start an item by itself,** as shown [below](#when-a-run-begins). A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
 
-**Decided and not built yet:** One general pipeline replaces the flow for bugs. Its [definition](../../definitions/pipelines/work.yaml) exists ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
+**Decided and not built yet:** One general pipeline replaces the flow for bugs. It [runs](../../definitions/pipelines/work.yaml) when a person starts it by hand, where it is the default, and does not lead to a pull request yet ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
 ## When a run begins
 

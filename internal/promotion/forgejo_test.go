@@ -417,6 +417,27 @@ func (w *world) waiting(t *testing.T) []string {
 	return ids
 }
 
+// TestReviewThatDidNotPass: nobody can approve a change without knowing that its
+// reviewer found a fault, or that none has looked.
+func TestReviewThatDidNotPass(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
+	for review, problem := range map[string]string{"none": "No reviewer has looked", "blocked": "findings that block", "passed": ""} {
+		w.exec(t, "UPDATE runs SET review = $2 WHERE id = $1", c.run, review)
+		seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))
+		require.NoError(t, err)
+		if problem == "" {
+			require.Empty(t, seen.Msg.Problems)
+			continue
+		}
+		require.Len(t, seen.Msg.Problems, 1)
+		require.Contains(t, seen.Msg.Problems[0], problem)
+		_, err = w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree}))
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	}
+}
+
 // TestPromotion is the whole way, with every decision that a person makes.
 func TestPromotion(t *testing.T) {
 	t.Parallel()

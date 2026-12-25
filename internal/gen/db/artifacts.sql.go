@@ -80,7 +80,7 @@ func (q *Queries) GetStepForArtifacts(ctx context.Context, id pgtype.UUID) (GetS
 }
 
 const getTypedArtifact = `-- name: GetTypedArtifact :one
-SELECT id, type, schema_version, sha256, size_bytes, untrusted FROM artifacts WHERE step_id = $1 AND type = $2
+SELECT id, type, schema_version, object_key, sha256, size_bytes, untrusted FROM artifacts WHERE step_id = $1 AND type = $2
 `
 
 type GetTypedArtifactParams struct {
@@ -92,6 +92,7 @@ type GetTypedArtifactRow struct {
 	ID            pgtype.UUID
 	Type          string
 	SchemaVersion int32
+	ObjectKey     string
 	Sha256        string
 	SizeBytes     int64
 	Untrusted     bool
@@ -104,6 +105,7 @@ func (q *Queries) GetTypedArtifact(ctx context.Context, arg GetTypedArtifactPara
 		&i.ID,
 		&i.Type,
 		&i.SchemaVersion,
+		&i.ObjectKey,
 		&i.Sha256,
 		&i.SizeBytes,
 		&i.Untrusted,

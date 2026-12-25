@@ -13,7 +13,7 @@ An agent gets the title, the description and the acceptance criteria of its item
 | **Acceptance criteria** | How somebody sees that it is done. Each one can be checked: "The export has one line for each invoice", not "The export works well" |
 | **Size** | One result that can be reviewed alone, at most about 400 changed lines without tests |
 
-**tada does bugs only today.** It treats every item as a bug, and wants a test that fails before the change and passes after it. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. [Fixed rules](#work-that-tada-does-not-do) find some of this work before a release. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
+**Only bug fixes reach GitHub today.** A released item is treated as a bug, and tada wants a test that fails before the change and passes after it. [Other types of work](runs.md#which-pipeline) can only be tried so far. For what it refuses, such as migrations or logins, mark the item *for a person*. Then it has its place in the order, and tada never begins it. [Fixed rules](#work-that-tada-does-not-do) find some of this work before a release. The [list of refused work](../adr/0006-supported-and-refused-task-types-for-the-mvp.md#refused) also says what you can do instead.
 
 ## Create and change items
 

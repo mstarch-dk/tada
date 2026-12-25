@@ -6,7 +6,7 @@ For everybody who wants software built with tada (Think, Architect, Develop, Ass
 
 | Missing there | So |
 | --- | --- |
-| The pages | Use the command line. You cannot release items, answer requests or approve plans. Start each item with `tada start`, and decide with `tada review` and `tada approve` |
+| The pages | Use the command line. You cannot release items, answer requests or approve plans. Start each item with [`tada start`](runs.md#start), and decide with `tada review` and `tada approve` |
 | The service that opens pull requests | An approved change waits |
 
 ## Begin

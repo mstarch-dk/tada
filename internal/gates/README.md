@@ -64,7 +64,7 @@ when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 | `criteria`, only warns | An item with acceptance criteria | [A test that passed](#the-test-of-each-acceptance-criterion) for each criterion |
 | The others | Every type | |
 
-**The pipeline `bugfix` has the nine gates of phase 1, and `criteria`.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline, 21.23 [General pipeline].
+**The pipeline `bugfix` has the nine gates of phase 1, and `criteria`.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline `work`, which has all of them.
 
 ## Block, warn or ask a person
 

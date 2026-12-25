@@ -346,9 +346,9 @@ func TestOldCommands(t *testing.T) {
 	require.NoError(t, c.pool.QueryRow(t.Context(), "SELECT number, state, type, title, body, source_url FROM work_items WHERE id = $1", item).Scan(&number, &state, &kind, &title, &body, &source))
 	require.Equal(t, []string{"draft", "bug", "Totals are wrong", "They are too high.", "https://example.com/1"}, []string{state, kind, title, body, source})
 
-	require.Contains(t, c.do("start", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", item), "to follow it: tada follow ")
+	require.Contains(t, c.do("start", "--pipeline", "bugfix", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", item), "to follow it: tada follow ")
 	require.Contains(t, c.do("item", "view", number), "State:         in progress")
-	require.Contains(t, c.do("run", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", c.repository, file), "to follow it: tada follow ")
+	require.Contains(t, c.do("run", "--pipeline", "bugfix", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", c.repository, file), "to follow it: tada follow ")
 
 	_, err := c.as("operator", "item", c.repository)
 	require.ErrorContains(t, err, "usage: tada item")

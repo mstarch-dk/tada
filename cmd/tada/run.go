@@ -33,30 +33,31 @@ type runFlags struct {
 	source   *string // only with a work item
 	detach   *bool
 	request  string // only of a rework
-	waits    string // only of a bug fix
+	waits    string // only of a run that changes code, as is work
+	work     string
 }
 
-func newRunFlags(name string, item bool) runFlags {
-	f := runFlags{set: flag.NewFlagSet("tada "+name, flag.ContinueOnError), settings: &tadav1.RunSettings{}}
+// newRunFlags returns a pointer, because the flags write into the struct itself.
+func newRunFlags(name string, item bool) *runFlags {
+	f := &runFlags{set: flag.NewFlagSet("tada "+name, flag.ContinueOnError), settings: &tadav1.RunSettings{}}
 	f.set.SetOutput(stderr)
 	if name != "item" {
-		f.set.StringVar(&f.settings.Executor, "executor", "openhands", "the agent; fake:<script> in a development environment")
-		f.set.Func("model", "another `model` than the one that is set, for this run only; <role>=<model> for a role other than the one that does the work, as often as needed. tada models shows what is set", func(value string) error {
-			if role, model, ok := strings.Cut(value, "="); ok {
-				if role == "" || model == "" {
-					return errors.New("want <model> or <role>=<model>")
+		f.settings.Executor = "openhands"
+		f.set.Func("executor", "the `agent`, openhands by default; fake:<script> in a development environment; <role>=<agent> for one role only, as often as needed", forRole(&f.settings.Executor, &f.settings.Executors))
+		if name == "run" || name == "start" {
+			f.settings.Pipeline = "work"
+			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. Until its security review is done, work runs only with the mode fake or replay", func(name string) error {
+				if name == "bug" {
+					name = "bugfix"
 				}
-				if f.settings.Models == nil {
-					f.settings.Models = map[string]string{}
-				}
-				f.settings.Models[role] = model
+				f.settings.Pipeline = name
 				return nil
-			}
-			f.settings.Model = value
-			return nil
-		})
+			})
+			f.set.StringVar(&f.work, "type", "", "the type of work, which you confirm here: bug_fix, small_feature, test_addition or refactoring. The checks go by it. The pipeline work needs it, unless the item was released with one; bugfix does not")
+		}
+		f.set.Func("model", "another `model` than the one that is set, for this run only; <role>=<model> for a role other than the one that does the work, as often as needed. tada models shows what is set", forRole(&f.settings.Model, &f.settings.Models))
 		f.set.StringVar(&f.settings.GatewayMode, "mode", "live", "live, record, fake or replay")
-		f.set.StringVar(&f.settings.FakeScript, "script", "", "the script that answers instead of a model, for the mode fake")
+		f.set.Func("script", "the `script` that answers instead of a model, for the mode fake; <role>=<script> for one role only, as often as needed", forRole(&f.settings.FakeScript, &f.settings.FakeScripts))
 		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
 		if name == "run" || name == "start" {
 			f.set.StringVar(&f.waits, "wait", "never", "where the run waits for you, for as long as you need: plan, once the agent has a plan and before the work; questions, also at each question of the agent; never, so that a question ends the run")
@@ -69,8 +70,27 @@ func newRunFlags(name string, item bool) runFlags {
 	return f
 }
 
+// forRole reads <value> for all roles, or <role>=<value> for one.
+func forRole(all *string, roles *map[string]string) func(string) error {
+	return func(value string) error {
+		role, own, ok := strings.Cut(value, "=")
+		if !ok {
+			*all = value
+			return nil
+		}
+		if role == "" || own == "" {
+			return errors.New("want <value> or <role>=<value>")
+		}
+		if *roles == nil {
+			*roles = map[string]string{}
+		}
+		(*roles)[role] = own
+		return nil
+	}
+}
+
 // parse returns flag.ErrHelp after -h, which is no failure.
-func (f runFlags) parse(args []string, want int, what string) error {
+func (f *runFlags) parse(args []string, want int, what string) error {
 	if err := f.set.Parse(args); err != nil {
 		return err
 	}
@@ -278,8 +298,8 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 	}
 }
 
-func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f runFlags) error {
-	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits}))
+func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}

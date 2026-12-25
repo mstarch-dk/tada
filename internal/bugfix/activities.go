@@ -294,19 +294,40 @@ func (a *Activities) used(ctx context.Context, pipeline string) ([]agentrun.Defi
 	return used, err
 }
 
+// usedBy is used for a step. This worker can be newer than the run, which keeps
+// its pipeline.
+func (a *Activities) usedBy(ctx context.Context, settings Settings, in StepInput) ([]agentrun.Definition, error) {
+	used, err := a.used(ctx, settings.pipeline())
+	if err != nil {
+		return nil, err
+	}
+	if at := slices.IndexFunc(used, isPipeline); at >= 0 && in.Plan.Pipeline != nil {
+		used[at] = *in.Plan.Pipeline
+	}
+	return used, nil
+}
+
 func isPipeline(d agentrun.Definition) bool { return d.Kind == "pipeline" }
 
 func (a *Activities) supports(settings Settings) error {
 	if a.Runner == nil {
 		return person("this installation cannot run agents yet, because it has no sandboxes")
 	}
-	at := slices.IndexFunc(a.Runner.Executors, func(e executor.Executor) bool { return e.Name() == settings.Executor })
-	if at < 0 {
-		return person("there is no agent with the name %s", settings.Executor)
+	each := []Settings{settings}
+	for _, role := range slices.Sorted(maps.Keys(settings.Models)) {
+		own, err := settings.of(role)
+		if err != nil {
+			return err
+		}
+		each = append(each, own)
 	}
-	for _, model := range append(slices.Sorted(maps.Values(settings.Models)), settings.Model) {
-		if !a.Runner.Executors[at].Supports(model) {
-			return person("the agent %s was not tried with the model %s", settings.Executor, model)
+	for _, s := range each {
+		at := slices.IndexFunc(a.Runner.Executors, func(e executor.Executor) bool { return e.Name() == s.Executor })
+		if at < 0 {
+			return person("there is no agent with the name %s", s.Executor)
+		}
+		if !a.Runner.Executors[at].Supports(s.Model) {
+			return person("the agent %s was not tried with the model %s", s.Executor, s.Model)
 		}
 	}
 	return nil
@@ -440,8 +461,8 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		// From here on the model of this step, for its token and its manifest.
-		if settings.Model, err = settings.model(agent.Role); err != nil {
+		// From here on those of this step, for its token and its manifest.
+		if settings, err = settings.of(agent.Role); err != nil {
 			return err
 		}
 		texts, ended, err := a.inputs(ctx, in, step, run, agent)
@@ -460,13 +481,9 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
-		used, err := a.used(ctx, settings.pipeline())
+		used, err := a.usedBy(ctx, settings, in)
 		if err != nil {
 			return err
-		}
-		// This worker can be newer than the run, which keeps its pipeline.
-		if at := slices.IndexFunc(used, isPipeline); at >= 0 && in.Plan.Pipeline != nil {
-			used[at] = *in.Plan.Pipeline
 		}
 		runner := *a.Runner
 		tools := agent.Tools
@@ -793,7 +810,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			return err
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
-			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree),
+			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree), Review: pgText(in.Review.verdict()),
 		}); err != nil {
 			return err
 		}

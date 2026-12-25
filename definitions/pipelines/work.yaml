@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=../schemas/pipeline.schema.json
 #
-# The general pipeline (ADR-0039). Nothing can start it yet: TASK-21.23 builds
-# the step of the reviewer and the promotion by the gates that applied. The gates
+# The general pipeline (ADR-0039). A person starts it by hand and confirms the
+# type of work. Its change cannot be promoted yet: TASK-21.23 still builds the
+# approval with the findings and the promotion by the gates that applied. The gates
 # say themselves which type of work they are for. The budget can lower the limits
 # in run_controls, and never raise them (ADR-0041).
 language: 1

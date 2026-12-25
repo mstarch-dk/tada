@@ -1293,17 +1293,30 @@ func TestHistory(t *testing.T) {
 		w.reset(t)
 		run := w.start(t, agent, issue)
 		w.end(t, run)
-		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v4") + "-" + agent
+		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v5") + "-" + agent
 		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
 		if agent == "fix" { // the workflows of the agents are alike
 			w.history(t, bugfix.WorkflowID(run)+"-implement-1", filepath.Join(dir, version+"-implement.json"))
+		}
+	}
+	for name, agents := range map[string][2]string{
+		"review-passes": {"fixes-after-a-review", "review-passes"}, "review-blocks-once": {"fixes-after-a-review", "review-blocks-once"},
+		"review-stands": {"keeps-its-change", "review-blocks"}, "review-missing": {"fixes-after-a-review", "review-writes-nothing"},
+	} {
+		w.reset(t)
+		run := w.startWork(t, agents[0], agents[1], "bug_fix")
+		w.end(t, run)
+		version := cmp.Or(os.Getenv("HISTORY_VERSION"), "v5") + "-" + name
+		w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, version+".json"))
+		if name == "review-missing" {
+			w.history(t, bugfix.WorkflowID(run)+"-review-1", filepath.Join(dir, version+"-review.json"))
 		}
 	}
 	w.reset(t)
 	run := w.startWaiting(t, "plans-and-fixes", "plan")
 	w.answer(t, run, w.waits(t, run), "", nil)
 	w.end(t, run)
-	w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v4")+"-waits.json"))
+	w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v5")+"-waits.json"))
 }
 
 func (w *world) history(t *testing.T, workflow, file string) {

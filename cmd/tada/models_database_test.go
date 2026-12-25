@@ -19,7 +19,7 @@ func TestModels(t *testing.T) {
 	require.NoError(t, os.WriteFile(file, []byte("A bug\n\nIt is wrong.\n"), 0o600))
 	start := func(args ...string) (string, error) {
 		item := strings.Fields(c.do("item", c.repository, file))[2]
-		return c.as("operator", append(append([]string{"start", "--detach", "--mode", "fake", "--script", "s"}, args...), item)...)
+		return c.as("operator", append(append([]string{"start", "--pipeline", "bugfix", "--detach", "--mode", "fake", "--script", "s"}, args...), item)...)
 	}
 	_, err := c.as("operator", "models", "set", "implementer", "mistral-5-flash", c.repository)
 	require.ErrorContains(t, err, "you need the role admin")

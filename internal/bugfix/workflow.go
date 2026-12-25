@@ -71,6 +71,9 @@ type StepInput struct {
 	Awaits bool `json:",omitempty"`
 	// Last: no agent works after these gates.
 	Last bool `json:",omitempty"`
+	// Review is what a reviewer said about the newest change. Nil if none has
+	// worked on it yet.
+	Review *Review `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.

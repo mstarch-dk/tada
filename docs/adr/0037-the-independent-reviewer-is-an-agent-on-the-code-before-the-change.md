@@ -29,7 +29,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 ## Consequences
 
 - **`agentrun` can now end with a file instead of a change.** What such an agent changes in the checkout is thrown away.
-- **No pipeline uses the reviewer yet.** That is TASK-21.23. The pipeline that is shipped lets a person choose the implementer's model, and the validator refuses the reviewer there until that model is fixed. *Note 2026-12-23: the validator accepts it now, and the start checks the models.*
+- **No pipeline uses the reviewer yet.** That is TASK-21.23. The pipeline that is shipped lets a person choose the implementer's model, and the validator refuses the reviewer there until that model is fixed. *Note 2026-12-23: the validator accepts it now, and the start checks the models.* *Note 2026-12-25: the pipeline `work` has it as a step after the gates ([internal/bugfix](../../internal/bugfix/README.md#the-reviewer)).*
 - **How good it is, is not known.** The recording comes from scripts, and shows only that the code works. The measurement on the private replay set costs money and needs the owner's yes.
 - **A review costs more than one question,** and takes minutes. The definition limits it to €0.80, 60 calls and 40 minutes.
 - **Private code goes to a second provider.** [ADR-0004](0004-model-providers-api-keys-only-and-a-data-level-per-repository.md) has the rules for each provider, and the data level of a repository must allow it.
