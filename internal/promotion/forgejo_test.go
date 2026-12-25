@@ -810,7 +810,7 @@ func TestProductMoves(t *testing.T) {
 					git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
 					require.Equal(t, []string{c.Tree, base}, strings.Fields(git(t, w.dir, "log", "-1", "--format=%T %P", "FETCH_HEAD")), "the approved tree, on the main of before")
 					w.updateBranch(t, w.number(t, c))
-					w.merge(t, w.number(t, c))
+					w.mergeAs(t, w.number(t, c), "squash") // the update can dismiss an approval
 					w.round(t)
 					w.requireStates(t, c, "merged", "done")
 					require.Equal(t, strings.TrimSpace(strings.Replace(mine, "seven", "SEVEN", 1)), git(t, w.dir, "show", w.main(t, 1)[0]+":prices.txt"))
@@ -827,7 +827,7 @@ func TestProductMoves(t *testing.T) {
 				require.Empty(t, w.branches(t), "the branch is gone from the product")
 				require.Empty(t, w.waiting(t))
 				_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree}))
-				require.ErrorContains(t, err, "start a new run")
+				require.ErrorContains(t, err, why)
 			})
 		}
 	}
@@ -1216,7 +1216,7 @@ func TestSideBySide(t *testing.T) {
 	w.requireStates(t, first, "open", "in_progress")
 	for _, c := range []change{second, first} {
 		w.updateBranch(t, w.number(t, c))
-		w.merge(t, w.number(t, c))
+		w.mergeAs(t, w.number(t, c), "squash") // the update can dismiss an approval
 		w.round(t)
 		w.requireStates(t, c, "merged", "done")
 	}

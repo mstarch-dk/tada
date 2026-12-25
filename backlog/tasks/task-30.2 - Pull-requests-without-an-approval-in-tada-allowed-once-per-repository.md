@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T15:32:09Z'
+updated_date: '2026-12-25T15:48:23Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T15:32:09.531Z'
+  content: '2026-12-25T15:48:23.202Z'
 labels:
   - promotion
   - security
@@ -122,6 +122,17 @@ The index is one active promotion for each run. Migration 00043; step B of 21.23
 2026-12-23: 21.12 [Dependency and licence gate] has to exist first, by decision of the owner: in auto its checks decide about a new package.
 
 2026-12-25, part 1 of 4 (https://github.com/mstarch-dk/tada/pull/134): the permission, its conditions and the public items are built. Nothing opens without an approval yet. Decided on the way: the mark public needs the role approver, because the approval is what kept private text from GitHub until now. The rule for public items follows the permission and not its conditions, so that a run cannot read everything while a condition is lost. For part 4: a run without an approval must have begun after the permission, and its item must still be public when the pull request opens. Migration 00041 leaves 00040 to 21.32 [Approving in spite of gates]: if this one is merged first, 21.32 needs a higher number.
+
+Part 2 of 4, changes side by side, 2026-12-25 ([PR 138](https://github.com/mstarch-dk/tada/pull/138)):
+
+- Built: main on Forgejo is a plain copy of the product's main, and each run begins there. The end of the branch of a run is its change. The keeper follows every open promotion, and the index allows one active promotion for each run. The pull request is one commit with the approved tree, on the main where the run began.
+- internal/stagingsync, make staging-test and docs/runbooks/repair-staging.md are gone. The new runbook changes-side-by-side.md has the way over and what to do when the product's history was rewritten.
+- An approval belongs to the tree of the change and stays when main moves. A waiting change that no longer fits goes to a person. An open pull request stays open.
+- At most ten changes of a repository are open (runcontrol.MaxOpenChanges). Runs that work and changes that wait for a decision count, so the number is never exceeded. Runs that wait for an answer, made-up runs and plans do not count.
+- Going over: repositories.side_by_side_at stays empty until nothing real waits in staging/main. Until then no run begins and nothing new is promoted; tada status says HELD with the items.
+- Criterion 2, the part of this step: TestSideBySide, TestProductMoves, TestTenAtMost, TestGoingOver and TestCopyOfMain in make promotion-test, TestOpenChanges in make runcontrol-test, TestTwoRunsAtOnce in make bugfix-test.
+- Left for part 3: tada's gates do not test a change together with a newer main. Until then a person presses Update branch on GitHub, and only GitHub's CI sees both.
+- Not tried on GitHub: with "Require approval of the most recent push", whoever presses Update branch may not be able to approve alone. Recommendation: update the pilot only together with part 3. Nothing was changed on the pilot.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
