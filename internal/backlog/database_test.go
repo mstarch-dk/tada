@@ -162,7 +162,7 @@ func TestEveryField(t *testing.T) {
 	// no type before a person has released the item.
 	work, criteria, err := WorkOf(t.Context(), db.New(w.Pool), id)
 	require.NoError(t, err)
-	require.Equal(t, []any{"", []int{2, 3}}, []any{work, criteria})
+	require.Equal(t, []any{"", []Criterion{{2, "It is fast", true}, {3, "It is tested", false}}}, []any{work, criteria})
 	require.NoError(t, w.release(id))
 	work, _, err = WorkOf(t.Context(), db.New(w.Pool), id)
 	require.NoError(t, err)

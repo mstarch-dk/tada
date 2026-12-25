@@ -35,6 +35,7 @@ var checks = []check{
 	{names: []string{string(TestIntegrity)}, needs: []string{string(ChangedFiles)}, run: one((*job).testIntegrity)},
 	{names: []string{string(UnchangedTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).unchangedTests)},
 	{names: []string{string(Build), string(Lint), string(Tests)}, needs: []string{string(ChangedFiles)}, run: (*job).whole},
+	{names: []string{string(Criteria)}, needs: []string{string(ChangedFiles), string(Tests)}, run: one((*job).criteria)},
 	{names: []string{string(Reproduction)}, needs: []string{string(ChangedFiles), string(Tests)}, run: one((*job).reproduction)},
 	{names: []string{string(ExistingTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).existing)},
 }

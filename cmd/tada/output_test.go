@@ -30,7 +30,7 @@ func TestRevealed(t *testing.T) {
 
 // TestMessage: a refusal says which role is missing and how to get one.
 func TestMessage(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // not the sessions of whoever runs the test
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // not the login of the person who runs the test
 	refused := connect.NewError(connect.CodePermissionDenied, errors.New("to steer a run you need the role operator; you have: viewer"))
 	text := message(refused)
 	for _, want := range []string{"refused", "you need the role operator", "you have: viewer", "tada whoami", "tada role grant"} {

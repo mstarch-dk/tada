@@ -34,6 +34,10 @@ func TestApplying(t *testing.T) {
 		require.Equal(t, len(slices.Concat(plan.Stages()...)), len(all)+len(not))
 		for _, n := range not {
 			require.NotContains(t, all, n.Gate)
+			if n.Gate == Criteria {
+				require.Empty(t, w.Criteria, "every item with criteria gets this gate")
+				continue
+			}
 			require.Contains(t, n.When, "work.type")
 			require.Contains(t, n.Why, "The item is a "+w.Type)
 			require.Contains(t, n.Why, "3 files: 1 of the tests, 2 others, and 1 of these name packages")
@@ -144,7 +148,7 @@ func TestWarn(t *testing.T) {
 			warn = append(warn, name)
 		}
 	}
-	require.ElementsMatch(t, []string{"changed_lines", "only_tests"}, warn)
+	require.ElementsMatch(t, []string{"changed_lines", "only_tests", "criteria"}, warn)
 }
 
 func (w world) result(check func(*job) (Result, error), before, after string, work Work) Result {
@@ -358,7 +362,7 @@ func TestLeftOut(t *testing.T) {
 		compare(base, environment.Outcomes{"b": environment.Failed}, 1, nil, out), "a failure counts, also of one that should not be there")
 }
 
-// TestShippedWhen: only gates for one type of work have a rule when.
+// TestShippedWhen: only gates for one type of work, or for criteria, have a rule when.
 func TestShippedWhen(t *testing.T) {
 	var with []string
 	for name, gate := range shipped(t) {
@@ -366,6 +370,6 @@ func TestShippedWhen(t *testing.T) {
 			with = append(with, name)
 		}
 	}
-	require.ElementsMatch(t, []string{"reproduction", "changed_lines", "only_tests", "unchanged_tests"}, with)
+	require.ElementsMatch(t, []string{"criteria", "reproduction", "changed_lines", "only_tests", "unchanged_tests"}, with)
 	require.Equal(t, definition.Optional, shipped(t)["existing_tests"].Inputs[definition.Plan])
 }

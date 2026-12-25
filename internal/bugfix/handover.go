@@ -16,9 +16,11 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/gates"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/modelgateway"
+	"tada/internal/promotion"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -201,8 +203,13 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 		return nil, work, err
 	}
 	// From the backlog, and not from what the agent says about the item.
-	if work.Type, work.Criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes); err != nil {
+	var criteria []backlog.Criterion
+	if work.Type, criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes); err != nil {
 		return nil, work, err
+	}
+	work.Texts = map[int]string{}
+	for _, c := range criteria {
+		work.Criteria, work.Texts[int(c.Number)] = append(work.Criteria, int(c.Number)), c.Text
 	}
 	at := slices.IndexFunc(refs, func(ref artifact.Ref) bool { return ref.Kind == definition.Plan })
 	if at < 0 {
@@ -217,6 +224,51 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	}
 	work.Plan = &artifact.Plan{}
 	return plan, work, json.Unmarshal(content, work.Plan)
+}
+
+// reviewed returns what a reviewer found in exactly this tree, or nothing. No
+// shipped pipeline has a reviewer yet (TASK-21.23 [General pipeline]).
+func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID) (review artifact.ReviewFindings, err error) {
+	if !in.Plan.Typed {
+		return review, nil
+	}
+	refs, _, err := a.begin(ctx, step, definition.Inputs{definition.ReviewFindings: definition.Optional}, false)
+	if err != nil || len(refs) == 0 {
+		return review, err
+	}
+	_, content, err := a.artifacts().Read(ctx, in.Run, step, refs[0].ID)
+	if err != nil {
+		return review, err
+	}
+	if err := json.Unmarshal(content, &review); err != nil {
+		return review, err
+	}
+	if review.Tree != in.Tree { // it judged an earlier try
+		return artifact.ReviewFindings{}, nil
+	}
+	return review, nil
+}
+
+// criteriaOf puts what the gate criteria found together with what the reviewer
+// thinks of the tests. A reviewer can only take away: a criterion whose tests do
+// not fit is not shown, and one without a test stays so whatever it says.
+func criteriaOf(found *rule.Criteria, review artifact.ReviewFindings) *promotion.Criteria {
+	if found == nil {
+		return nil
+	}
+	all := &promotion.Criteria{Criteria: []promotion.Criterion{}, Unknown: found.Unknown}
+	for _, c := range found.Criteria {
+		one := promotion.Criterion{Criterion: c}
+		at := slices.IndexFunc(review.Criteria, func(r artifact.CriterionReview) bool { return r.Criterion == c.Number })
+		if at >= 0 && c.Shown {
+			one.Review = &promotion.Judgement{Fits: review.Criteria[at].Fits, Explanation: review.Criteria[at].Explanation}
+			if !one.Review.Fits {
+				one.Shown, one.Why = false, "The reviewer finds that the tests do not fit it."
+			}
+		}
+		all.Criteria = append(all.Criteria, one)
+	}
+	return all
 }
 
 func gateInputs(stages [][]string, all map[string]definition.Gate) definition.Inputs {

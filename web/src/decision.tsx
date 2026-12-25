@@ -16,9 +16,11 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [without, setWithout] = useState(false);
 
   const { tree, decision, promotion } = change;
   const unseen = change.files.filter((file) => file.unseen);
+  const notShown = change.criteria?.toConfirm ?? 0;
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
   const canApprove = mayDecide && !decision && change.problems.length === 0;
@@ -29,7 +31,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
     setBusy(true);
     setError(undefined);
     try {
-      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length });
+      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, notShown });
       else await api.changes.rejectChange({ runId: run, tree, reason });
       setAsking(undefined);
       setReason("");
@@ -69,7 +71,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
       {!asking && (
         <div className="actions">
           {canApprove && (
-            <button className="primary" onClick={() => (setConfirmed(false), setAsking("approve"))}>
+            <button className="primary" onClick={() => (setConfirmed(false), setWithout(false), setAsking("approve"))}>
               Approve this tree
             </button>
           )}
@@ -113,12 +115,29 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
               </label>
             </>
           )}
+          {asking === "approve" && notShown > 0 && (
+            <>
+              <p className="warning">No test shows {notShown === 1 ? "one acceptance criterion" : `${notShown} acceptance criteria`} of the item:</p>
+              <ul>
+                {change.criteria?.criteria
+                  .filter((c) => !c.shown)
+                  .map((c) => (
+                    <li key={c.number}>
+                      {c.number}. <Text>{c.text}</Text>
+                    </li>
+                  ))}
+              </ul>
+              <label>
+                <input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /> The change may go on without a test for {notShown === 1 ? "it" : "them"}
+              </label>
+            </>
+          )}
           <label>
             {asking === "approve" ? "Reason (can be empty)" : "Reason (a person must be able to go on from it)"}
             <textarea value={reason} maxLength={1900} rows={3} required={asking === "reject"} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
-            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || (asking === "reject" ? reason.trim() === "" : unseen.length > 0 && !confirmed)}>
+            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || (asking === "reject" ? reason.trim() === "" : (unseen.length > 0 && !confirmed) || (notShown > 0 && !without))}>
               {asking === "approve" ? `Approve ${tree.slice(0, 12)}` : `Reject ${tree.slice(0, 12)}`}
             </button>
             <button type="button" disabled={busy} onClick={() => setAsking(undefined)}>

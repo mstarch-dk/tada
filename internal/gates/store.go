@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -47,6 +48,8 @@ type Store interface {
 type Findings struct {
 	Dependencies  *rule.Dependencies
 	TestIntegrity *rule.TestIntegrity
+	// Criteria is empty and not nil if the item has none.
+	Criteria *rule.Criteria
 }
 
 // Types of artifacts.
@@ -170,10 +173,15 @@ func (p Postgres) Findings(ctx context.Context, run uuid.UUID, tree string) (Fin
 			err = json.Unmarshal(result.Judged, &found.Dependencies)
 		case TestIntegrity:
 			err = json.Unmarshal(result.Judged, &found.TestIntegrity)
+		case Criteria:
+			err = json.Unmarshal(result.Judged, &found.Criteria)
 		}
 		if err != nil {
 			return Findings{}, err
 		}
+	}
+	if slices.ContainsFunc(report.NotApplied, func(n NotApplied) bool { return n.Gate == Criteria }) {
+		found.Criteria = &rule.Criteria{}
 	}
 	return found, nil
 }

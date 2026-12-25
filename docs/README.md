@@ -43,11 +43,15 @@ A word that you do not know is in the [glossary](glossary.md).
 
 ## Read it as a site
 
+**<https://mstarch-dk.github.io/tada/>** shows these pages as they are on `main`, with a navigation, a search and all diagrams. A change is there a few minutes after its merge ([how](checks.md#the-documentation-site)).
+
+To see your own changes first, build the site on your machine:
+
 ```bash
 make docs-site
 ```
 
-Then open `dist/docs/index.html` in a browser. It has these pages with a navigation, a search and all diagrams, and needs no network. The first time takes half a minute and Docker, for the diagrams. The site shows the files as they are on your disk, and links to code lead to GitHub at your last commit. It is not published anywhere.
+Then open `dist/docs/index.html` in a browser. It needs no network. The first time takes half a minute and Docker, for the diagrams. The site shows the files as they are on your disk, and links to code lead to GitHub at your last commit.
 
 ## Keep it current
 

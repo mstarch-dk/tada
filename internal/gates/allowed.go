@@ -14,6 +14,8 @@ type Work struct {
 	Type string
 	// Criteria are the numbers of the acceptance criteria of the item.
 	Criteria []int
+	// Texts of the criteria by their number, for people and the reviewer.
+	Texts map[int]string
 	// Plan that the agent left with the change. Nil: none.
 	Plan *artifact.Plan
 }

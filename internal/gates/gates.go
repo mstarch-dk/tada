@@ -53,6 +53,10 @@ const (
 	UnchangedTests Gate = "unchanged_tests" // the tests of main are as they were
 )
 
+// Criteria is for every item that has acceptance criteria: each has a test that
+// passed. It only warns, so it is not in All.
+const Criteria Gate = "criteria"
+
 // All gates of phase 1. A change without a plan is good only if each of them let
 // it go on for its tree.
 var All = []Gate{ChangedFiles, Secrets, Dependencies, TestIntegrity, Build, Lint, Tests, Reproduction, ExistingTests}
@@ -213,10 +217,28 @@ func (r Report) Handoff() artifact.GateResults {
 		}
 		handoff.Results = append(handoff.Results, short)
 	}
+	handoff.Criteria = r.criteria()
 	for _, gate := range r.NotRun {
 		handoff.NotRun = append(handoff.NotRun, string(gate))
 	}
 	return handoff
+}
+
+// criteria are what the gate for them found, for the reviewer.
+func (r Report) criteria() (all []artifact.CriterionResult) {
+	at := slices.IndexFunc(r.Results, func(result Result) bool { return result.Check == Criteria })
+	var found rule.Criteria
+	if at < 0 || json.Unmarshal(r.Results[at].Judged, &found) != nil { // tada made it, so it can be read
+		return nil
+	}
+	for _, c := range found.Criteria {
+		one := artifact.CriterionResult{Criterion: c.Number, Text: c.Text, Shown: c.Shown, Why: c.Why, Tests: []artifact.TestResult{}}
+		for _, t := range c.Tests {
+			one.Tests = append(one.Tests, artifact.TestResult{TestRef: artifact.TestRef{File: t.File, Name: t.Name}, Result: t.Result})
+		}
+		all = append(all, one)
+	}
+	return all
 }
 
 func shorten(text string, most int) string {

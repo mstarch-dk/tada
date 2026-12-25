@@ -756,7 +756,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: runPage,
 		name:  "read_change", title: "Read a change", reads: true,
-		about:     "The change of a run as its approver sees it: the difference, the results of the gates and what they did not check, changed tests and packages, the words of the agent, and the decision. problems says why it cannot be approved. Without a decision it waits for a person.",
+		about:     "The change of a run as its approver sees it: the acceptance criteria with the tests that show them, the difference, the results of the gates and what they did not check, changed tests and packages, the words of the agent, and the decision. problems says why it cannot be approved. Without a decision it waits for a person.",
 		arguments: fields((*tadav1.GetChangeRequest)(nil), false, "run_id", "The id of the run"), required: []string{"run_id"},
 		call: func(c mcpCall) (proto.Message, error) {
 			r := &tadav1.GetChangeRequest{}

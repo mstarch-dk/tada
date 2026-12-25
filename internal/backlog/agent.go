@@ -183,17 +183,12 @@ func first(s string) string {
 func cut(s string, most int) string { return string([]rune(s)[:most]) }
 
 // WorkOf returns what people said about an item that the checks of a change
-// depend on: the type that a person released it with, or nothing, and the
-// numbers of its acceptance criteria.
-func WorkOf(ctx context.Context, q *db.Queries, item uuid.UUID) (work string, criteria []int, err error) {
+// depend on: the type that a person released it with, or nothing, and its
+// acceptance criteria.
+func WorkOf(ctx context.Context, q *db.Queries, item uuid.UUID) (work string, criteria []Criterion, err error) {
 	if work, err = q.GetReleaseType(ctx, pgUUID(item)); err != nil {
 		return "", nil, err
 	}
 	rows, err := q.ListCriteria(ctx, pgUUID(item))
-	for _, row := range rows {
-		if row.List == "acceptance" {
-			criteria = append(criteria, int(row.Number))
-		}
-	}
-	return work, criteria, err
+	return work, checklist(rows, "acceptance"), err
 }

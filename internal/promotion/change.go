@@ -112,7 +112,16 @@ func pullRequest(c Change) (title, body string) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+	var withTest string
 	for _, result := range c.Results {
+		if result.Gate == string(gates.Criteria) {
+			var without string
+			// Only numbers: the texts of the backlog may not be for everybody who can
+			// read this repository, and the agent chose the names of the tests.
+			if withTest, without = gates.CriteriaByTest(result.Summary); without != "" {
+				fmt.Fprintf(&b, "**No test shows these acceptance criteria of the item: %s.** %s\n\n", without, whoTook(c.mode()))
+			}
+		}
 		if result.Gate != string(gates.TestIntegrity) {
 			continue
 		}
@@ -125,6 +134,9 @@ func pullRequest(c Change) (title, body string) {
 		}
 	}
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
+	if withTest != "" {
+		fmt.Fprintf(&b, "| Acceptance criteria with a test that passed | %s |\n", withTest)
+	}
 	names := map[string][]string{}
 	for _, result := range c.Results {
 		names[result.Outcome] = append(names[result.Outcome], "`"+result.Gate+"`")
@@ -141,6 +153,14 @@ func pullRequest(c Change) (title, body string) {
 	}
 	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
+}
+
+// whoTook says who let criteria without a test pass.
+func whoTook(mode string) string {
+	if toConfirm(mode, &Criteria{Criteria: make([]Criterion, 1)}) == 0 {
+		return "Nobody confirmed that the change meets them."
+	}
+	return "The approver confirmed that the change may go on without one."
 }
 
 func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

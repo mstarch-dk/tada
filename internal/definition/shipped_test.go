@@ -34,12 +34,20 @@ func TestShipped(t *testing.T) {
 	for _, name := range slices.Concat(judge.Stages...) {
 		all = append(all, gates.Gate(set.Gates[name].Check))
 	}
-	require.Equal(t, gates.All, all)
+	// The one gate that only warns needs the item, which a change without a plan
+	// does not have.
+	only := func(name gates.Gate) bool { return name == gates.Criteria }
+	require.Contains(t, all, gates.Criteria)
+	require.Equal(t, gates.All, slices.DeleteFunc(all, only))
 	plan, err := gates.NewPlan(judge.Stages, set.Gates)
 	require.NoError(t, err)
 	phase1, err := gates.Phase1()
 	require.NoError(t, err)
-	require.Equal(t, phase1.Stages(), plan.Stages(), "a change without a plan is judged as the pipeline says")
+	stages := plan.Stages()
+	for i := range stages {
+		stages[i] = slices.DeleteFunc(stages[i], only)
+	}
+	require.Equal(t, phase1.Stages(), stages, "a change without a plan is judged as the pipeline says")
 }
 
 // TestKnownIsComplete compares the catalog with the code that it describes.

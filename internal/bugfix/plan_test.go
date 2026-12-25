@@ -12,6 +12,8 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/backlog"
 	"tada/internal/definition"
+	"tada/internal/gates/rule"
+	"tada/internal/promotion"
 )
 
 // TestPlanFormat: the example that an agent gets is a plan that tada accepts, and
@@ -106,4 +108,23 @@ func TestHowEnded(t *testing.T) {
 		require.Contains(t, failure, test.failure, name)
 		require.Equal(t, test.failure == "", failure == "", name)
 	}
+}
+
+// TestCriteriaOf: a reviewer can only take away. A test that it finds not to fit
+// shows nothing, and its word does not replace a test.
+func TestCriteriaOf(t *testing.T) {
+	require.Nil(t, criteriaOf(nil, artifact.ReviewFindings{}))
+	require.Empty(t, criteriaOf(&rule.Criteria{}, artifact.ReviewFindings{}).Criteria)
+	found := &rule.Criteria{Unknown: []int{9}, Criteria: []rule.Criterion{{Number: 1, Shown: true}, {Number: 2, Shown: true}, {Number: 3, Shown: true}, {Number: 4, Why: "no test"}}}
+	got := criteriaOf(found, artifact.ReviewFindings{Criteria: []artifact.CriterionReview{
+		{Criterion: 2, Explanation: "It checks nothing"}, {Criterion: 3, Fits: true, Explanation: "It does"}, {Criterion: 4, Fits: true, Explanation: "Trust me"},
+	}})
+	require.Equal(t, []int{9}, got.Unknown)
+	require.Equal(t, []promotion.Criterion{
+		{Criterion: rule.Criterion{Number: 1, Shown: true}},
+		{Criterion: rule.Criterion{Number: 2, Why: "The reviewer finds that the tests do not fit it."}, Review: &promotion.Judgement{Explanation: "It checks nothing"}},
+		{Criterion: rule.Criterion{Number: 3, Shown: true}, Review: &promotion.Judgement{Fits: true, Explanation: "It does"}},
+		{Criterion: rule.Criterion{Number: 4, Why: "no test"}},
+	}, got.Criteria)
+	require.True(t, found.Criteria[1].Shown, "what the gate found stays as it is")
 }

@@ -109,6 +109,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 				answer.ChangedTests.Renames = append(answer.ChangedTests.Renames, &tadav1.Rename{Old: r.Old, New: r.New, File: r.File})
 			}
 		}
+		answer.Criteria = criteriaMessage(c.mode(), evidence.Criteria)
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{
 				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of files of at most 10 MB
@@ -132,6 +133,28 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 		return nil, internal(err)
 	}
 	return connect.NewResponse(answer), nil
+}
+
+// criteriaMessage is nil if no gate looked at the criteria.
+func criteriaMessage(mode string, found *Criteria) *tadav1.Criteria {
+	if found == nil {
+		return nil
+	}
+	all := &tadav1.Criteria{ToConfirm: int32(toConfirm(mode, found))} //nolint:gosec // an item has at most some hundreds
+	for _, n := range found.Unknown {
+		all.Unknown = append(all.Unknown, int32(n)) //nolint:gosec // the schema of a plan has a limit
+	}
+	for _, c := range found.Criteria {
+		one := &tadav1.ShownCriterion{Number: int32(c.Number), Text: c.Text, Shown: c.Shown, Why: c.Why, Said: c.Said} //nolint:gosec // as above
+		for _, t := range c.Tests {
+			one.Tests = append(one.Tests, &tadav1.CriterionTest{File: t.File, Name: t.Name, Result: t.Result, Why: t.Why, OnMain: t.OnMain})
+		}
+		if c.Review != nil {
+			one.Review = &tadav1.CriterionReview{Fits: c.Review.Fits, Explanation: c.Review.Explanation}
+		}
+		all.Criteria = append(all.Criteria, one)
+	}
+	return all
 }
 
 // GetChangedFile implements tadav1connect.ChangeServiceHandler.
@@ -174,7 +197,7 @@ func sameTree(c Change, tree string) error {
 
 // ApproveChange implements tadav1connect.ChangeServiceHandler.
 func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.ApproveChangeRequest]) (*connect.Response[tadav1.ApproveChangeResponse], error) {
-	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true, int(req.Msg.Unseen))
+	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true, confirmed{int(req.Msg.Unseen), int(req.Msg.NotShown)})
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -183,13 +206,17 @@ func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.Appr
 
 // RejectChange implements tadav1connect.ChangeServiceHandler.
 func (a API) RejectChange(ctx context.Context, req *connect.Request[tadav1.RejectChangeRequest]) (*connect.Response[tadav1.RejectChangeResponse], error) {
-	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false, 0); err != nil {
+	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false, confirmed{}); err != nil {
 		return nil, internal(err)
 	}
 	return connect.NewResponse(&tadav1.RejectChangeResponse{}), nil
 }
 
-func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, unseen int) (exception bool, err error) {
+// confirmed is what an approver takes without having seen it on the page: files
+// that the difference does not show, and criteria that no test shows.
+type confirmed struct{ unseen, notShown int }
+
+func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, taken confirmed) (exception bool, err error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
 		return false, refuse(connect.CodeUnauthenticated, "who are you?")
@@ -239,8 +266,11 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			if evidence, err = a.Objects.Evidence(ctx, c); err != nil {
 				return err
 			}
-			if count := evidence.Unseen(); count != unseen {
-				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("the difference does not show %d files of this change, and you confirmed %d; look at it again", count, unseen))
+			if count := evidence.Unseen(); count != taken.unseen {
+				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("the difference does not show %d files of this change, and you confirmed %d; look at it again", count, taken.unseen))
+			}
+			if count := toConfirm(c.mode(), evidence.Criteria); count != taken.notShown {
+				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("no test shows %d acceptance criteria of this change, and you confirmed %d; look at it again", count, taken.notShown))
 			}
 		}
 		event := "change.approved"
@@ -275,7 +305,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 				return err
 			}
 		}
-		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception, "unseen": unseen})
+		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception, "unseen": taken.unseen, "not_shown": taken.notShown})
 		if err != nil {
 			return err
 		}
