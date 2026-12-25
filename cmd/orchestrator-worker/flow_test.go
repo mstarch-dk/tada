@@ -624,7 +624,7 @@ func TestOtherPipeline(t *testing.T) {
 		"write 1 reads answers of nothing", "write 1 reads gate-results of nothing", "write 1 reads plan of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted", "write 1 writes plan untrusted",
 		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
 		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
-		"late 1 reads diff of polish 1", "late 1 writes gate-results untrusted",
+		"late 1 reads diff of polish 1", "late 1 reads plan of write 1", "late 1 writes gate-results untrusted",
 		"deliver 1 reads review-findings of nothing",
 	}, w.handed(t, run))
 	for step, gates := range map[string]string{"early": "changed_files,secrets", "late": "build,changed_files,lint,tests"} {
@@ -798,7 +798,15 @@ func TestGates(t *testing.T) {
 	assert.Contains(t, w.text(t, "SELECT v.problem FROM plan_versions v JOIN steps s ON s.id = v.step_id WHERE s.run_id = $1 ORDER BY v.number DESC LIMIT 1", hostile), "only tada writes the field problem")
 	w.reset(t)
 	never, lies := w.start(t, "never-good", issue), w.start(t, "lies-in-its-plan", issue)
-	assert.Equal(t, []string{"failed", "failed"}, []string{w.end(t, never).Status, w.end(t, lies).Status})
+	// The comment is not formatted and there is no new test. A person can accept
+	// both, and the lies open nothing more.
+	for _, run := range []uuid.UUID{never, lies} {
+		state := w.end(t, run)
+		assert.Equal(t, "succeeded", state.Status, state.EndReason)
+		assert.Equal(t, "lint, reproduction", w.text(t, `SELECT string_agg(DISTINCT g.gate, ', ') FROM gate_results g JOIN steps s ON s.id = g.step_id
+			WHERE s.run_id = $1 AND s.attempt = 3 AND g.outcome = 'failed' AND g.for_person`, run))
+		assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
+	}
 	assert.Equal(t, gates(never, 1), gates(lies, 1))
 	assert.Contains(t, gates(lies, 1), "failed")
 	w.reset(t)
@@ -820,6 +828,38 @@ func TestGates(t *testing.T) {
 	assert.Equal(t, 0, w.count(t, `SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id
 		WHERE s.run_id = $1 AND position('`+canary+`' in g::text) > 0`, run))
 	assert.GreaterOrEqual(t, w.count(t, "SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND g.gate = 'secrets' AND g.outcome <> 'passed'", run), 1)
+}
+
+// TestOpenGate: after three tries with only a finding of the linter, the change
+// waits for the approval like every other one, and later runs can build on it.
+func TestOpenGate(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t)
+	run := w.start(t, "leaves-a-finding", issue)
+	state := w.end(t, run)
+	assert.Equal(t, "succeeded", state.Status, state.EndReason)
+	assert.Equal(t, "in_progress", state.WorkItemState)
+	assert.NotEmpty(t, state.StagingCommit)
+	assert.Equal(t, []string{
+		"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 failed",
+		"implement 2 succeeded", "commit 2 succeeded", "gates 2 failed",
+		"implement 3 succeeded", "commit 3 succeeded", "gates 3 failed", "deliver 1 succeeded",
+	}, names(state))
+	results := func(run uuid.UUID, attempt int) string {
+		return w.text(t, `SELECT string_agg(g.gate || ' ' || g.outcome || ' ' || g.for_person, ', ' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id
+			WHERE s.run_id = $1 AND s.name = 'gates' AND s.attempt = $2`, run, attempt)
+	}
+	assert.NotContains(t, results(run, 1), "tests passed", "an earlier try ends at the finding")
+	assert.Equal(t, "build passed false, changed_files passed false, criteria passed false, dependencies passed false, existing_tests passed false, lint failed true, reproduction passed false, secrets passed false, test_integrity passed false, tests passed false", results(run, 3))
+	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
+
+	// The next run starts from this staging.
+	next := w.start(t, "adds-a-file", issue)
+	w.end(t, next)
+	assert.Contains(t, results(next, 1), "lint passed")
+	assert.Equal(t, 1, w.count(t, `SELECT count(*) FROM gate_results g JOIN steps s ON s.id = g.step_id
+		WHERE s.run_id = $1 AND g.gate = 'lint' AND s.attempt = 1 AND array_to_string(g.not_checked, ' ') LIKE '%tada cannot tell old findings from new ones%'`, next))
 }
 
 // TestPlan: tada keeps each version of a plan that it sees, with the time, and

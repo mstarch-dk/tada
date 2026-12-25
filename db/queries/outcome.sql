@@ -72,3 +72,21 @@ SELECT s.kind, coalesce(s.commit_sha, '')::text AS commit_sha, coalesce(s.pull_r
 FROM outcome_signals s JOIN repositories r ON r.id = s.repository_id LEFT JOIN promotions p ON p.id = s.promotion_id
 WHERE s.link <> 'none' AND (@repository::text = '' OR r.staging_name = @repository OR r.product_name = @repository)
 ORDER BY s.occurred_at, s.id;
+
+-- name: ListOpenGates :many
+-- How often a change came to a person although a gate had failed, and what the
+-- person decided. Only the last results of the tree in staging count.
+SELECT g.gate, count(*) AS open,
+       count(*) FILTER (WHERE a.decision = 'approved') AS approved,
+       count(*) FILTER (WHERE a.decision = 'rejected') AS rejected
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+JOIN LATERAL (
+    SELECT s.id FROM steps s
+    WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id AND own.tree_hash = r.staging_tree)
+    ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1) last ON true
+JOIN gate_results g ON g.step_id = last.id AND g.tree_hash = r.staging_tree AND g.for_person
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+WHERE r.status = 'succeeded' AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
+GROUP BY g.gate ORDER BY g.gate;

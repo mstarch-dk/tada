@@ -120,15 +120,16 @@ type Gate struct {
 	// When is a rule in CEL that says whether the gate applies to a change. Empty:
 	// always (ADR-0039).
 	When string `yaml:"when"`
-	// OnFailure is Block, Warn or empty, which is Block.
+	// OnFailure is Block, Warn, Person or empty, which is Block.
 	OnFailure string `yaml:"on_failure"`
 	Inputs    Inputs `yaml:"inputs"`
 }
 
 // What a gate does with a change that does not meet its rule.
 const (
-	Block = "block"
-	Warn  = "warn" // the change goes on, and people see it
+	Block  = "block"
+	Warn   = "warn"   // the change goes on, and people see it
+	Person = "person" // the agent tries again, and after its last try a person can approve all the same
 )
 
 // Prompt is the task of an agent.

@@ -25,6 +25,17 @@ message GetOutcomesResponse {
   int32 waiting = 3;
   // Every signal about a change of tada: certain, uncertain and cancelled ones.
   repeated OutcomeSignal signals = 4;
+  // The gates that failed on a change that a person could still approve.
+  repeated OpenGate open_gates = 5;
+}
+
+// OpenGate counts changes. Many approvals for one gate say that the gate or its
+// rule needs a look.
+message OpenGate {
+  string gate = 1;
+  int32 open = 2;
+  int32 approved = 3;
+  int32 rejected = 4;
 }
 
 message OutcomeSignal {

@@ -9,7 +9,7 @@
 1. **Ideas become items.** You write an item in your own words, your assistant writes one for you, or an agent cuts a longer specification into drafts. An item says what is wanted and how to see that it is done. Nothing starts from an item alone.
 2. **A person releases items to tada.** Only then may tada begin. It asks what it can foresee before you leave.
 3. **An agent works in a sandbox:** a closed place without a way to GitHub and without credentials of yours. When it needs a decision, it stops and asks.
-4. **Gates check the change.** They build it, run old and new tests, and look for secrets and forbidden files. A failed check goes back to the agent, which has three tries.
+4. **Gates check the change.** They build it, run old and new tests, and look for secrets and forbidden files. A failed check goes back to the agent, which has three tries. After that, a person can accept some of them with a reason.
 5. **A person approves the change,** and sees what it does, what was checked, and what was not.
 6. **A person merges the pull request on GitHub.** tada cannot.
 

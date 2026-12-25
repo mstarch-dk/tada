@@ -165,7 +165,7 @@ func TestAssistantCannotApprove(t *testing.T) {
 	w := newWorld(t)
 	token := w.assistant(w.login(Admin), "claude").Token
 	err := pgx.BeginFunc(t.Context(), w.pool, func(tx pgx.Tx) error {
-		_, _, err := Decide(t.Context(), tx, w.caller(token), Decision{RunID: uuid.New(), TreeHash: strings.Repeat("b", 40), Approved: true})
+		_, _, err := Decide(t.Context(), tx, w.caller(token), Decision{RunID: uuid.New(), TreeHash: strings.Repeat("b", 40), Approved: true, InSpiteOf: []string{"lint"}, Reason: "why"})
 		return err
 	})
 	requireCode(t, connect.CodePermissionDenied, err)

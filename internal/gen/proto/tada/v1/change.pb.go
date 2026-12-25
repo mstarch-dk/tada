@@ -101,7 +101,10 @@ type GetChangeResponse struct {
 	ChangedTests *ChangedTests `protobuf:"bytes,18,opt,name=changed_tests,json=changedTests,proto3" json:"changed_tests,omitempty"`
 	// What the item asks for, and the tests that show it. Not set: no gate looked
 	// at the criteria. Empty: the item has none.
-	Criteria      *Criteria `protobuf:"bytes,19,opt,name=criteria,proto3" json:"criteria,omitempty"`
+	Criteria *Criteria `protobuf:"bytes,19,opt,name=criteria,proto3" json:"criteria,omitempty"`
+	// The gates that failed and that the approver can accept with a reason. A
+	// client shows them first. Such a gate is not in problems.
+	OpenGates     []string `protobuf:"bytes,20,rep,name=open_gates,json=openGates,proto3" json:"open_gates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -265,6 +268,13 @@ func (x *GetChangeResponse) GetChangedTests() *ChangedTests {
 func (x *GetChangeResponse) GetCriteria() *Criteria {
 	if x != nil {
 		return x.Criteria
+	}
+	return nil
+}
+
+func (x *GetChangeResponse) GetOpenGates() []string {
+	if x != nil {
+		return x.OpenGates
 	}
 	return nil
 }
@@ -1315,7 +1325,9 @@ type Decision struct {
 	Login     string                 `protobuf:"bytes,3,opt,name=login,proto3" json:"login,omitempty"`
 	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
 	// The person started or steered the run (ADR-0019).
-	Exception     bool `protobuf:"varint,5,opt,name=exception,proto3" json:"exception,omitempty"`
+	Exception bool `protobuf:"varint,5,opt,name=exception,proto3" json:"exception,omitempty"`
+	// The gates that failed and that the approver accepted.
+	InSpiteOf     []string `protobuf:"bytes,6,rep,name=in_spite_of,json=inSpiteOf,proto3" json:"in_spite_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1385,6 +1397,13 @@ func (x *Decision) GetException() bool {
 	return false
 }
 
+func (x *Decision) GetInSpiteOf() []string {
+	if x != nil {
+		return x.InSpiteOf
+	}
+	return nil
+}
+
 type Promotion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// opening, open, merged or closed.
@@ -1443,14 +1462,17 @@ type ApproveChangeRequest struct {
 	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// The tree that the person saw.
 	Tree string `protobuf:"bytes,2,opt,name=tree,proto3" json:"tree,omitempty"`
-	// Can be empty.
+	// Can be empty, unless in_spite_of names a gate. It is then on the pull request.
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// How many files are unseen in this change. The person confirms with it that
 	// the diff did not show them; another number is refused.
 	Unseen int32 `protobuf:"varint,4,opt,name=unseen,proto3" json:"unseen,omitempty"`
 	// to_confirm of the criteria that the person saw. The person confirms with it
 	// that the change may go on without a test for them; another number is refused.
-	NotShown      int32 `protobuf:"varint,5,opt,name=not_shown,json=notShown,proto3" json:"not_shown,omitempty"`
+	NotShown int32 `protobuf:"varint,5,opt,name=not_shown,json=notShown,proto3" json:"not_shown,omitempty"`
+	// Exactly the open gates of this change. The person confirms with it that they
+	// failed; another list is refused.
+	InSpiteOf     []string `protobuf:"bytes,6,rep,name=in_spite_of,json=inSpiteOf,proto3" json:"in_spite_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1518,6 +1540,13 @@ func (x *ApproveChangeRequest) GetNotShown() int32 {
 		return x.NotShown
 	}
 	return 0
+}
+
+func (x *ApproveChangeRequest) GetInSpiteOf() []string {
+	if x != nil {
+		return x.InSpiteOf
+	}
+	return nil
 }
 
 type ApproveChangeResponse struct {
@@ -1666,7 +1695,7 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\n" +
 	"\x14tada/v1/change.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\")\n" +
 	"\x10GetChangeRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x80\x06\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x9f\x06\n" +
 	"\x11GetChangeResponse\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1690,7 +1719,9 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\fclosing_note\x18\x10 \x01(\v2\x14.tada.v1.ClosingNoteR\vclosingNote\x129\n" +
 	"\fdependencies\x18\x11 \x01(\v2\x15.tada.v1.DependenciesR\fdependencies\x12:\n" +
 	"\rchanged_tests\x18\x12 \x01(\v2\x15.tada.v1.ChangedTestsR\fchangedTests\x12-\n" +
-	"\bcriteria\x18\x13 \x01(\v2\x11.tada.v1.CriteriaR\bcriteria\"x\n" +
+	"\bcriteria\x18\x13 \x01(\v2\x11.tada.v1.CriteriaR\bcriteria\x12\x1d\n" +
+	"\n" +
+	"open_gates\x18\x14 \x03(\tR\topenGates\"x\n" +
 	"\bCriteria\x123\n" +
 	"\bcriteria\x18\x01 \x03(\v2\x17.tada.v1.ShownCriterionR\bcriteria\x12\x18\n" +
 	"\aunknown\x18\x02 \x03(\x05R\aunknown\x12\x1d\n" +
@@ -1772,23 +1803,25 @@ const file_tada_v1_change_proto_rawDesc = "" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1f\n" +
 	"\vnot_checked\x18\x04 \x03(\tR\n" +
-	"notChecked\"\xad\x01\n" +
+	"notChecked\"\xcd\x01\n" +
 	"\bDecision\x12\x1a\n" +
 	"\bdecision\x18\x01 \x01(\tR\bdecision\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05login\x18\x03 \x01(\tR\x05login\x129\n" +
 	"\n" +
 	"decided_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x1c\n" +
-	"\texception\x18\x05 \x01(\bR\texception\"S\n" +
+	"\texception\x18\x05 \x01(\bR\texception\x12\x1e\n" +
+	"\vin_spite_of\x18\x06 \x03(\tR\tinSpiteOf\"S\n" +
 	"\tPromotion\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12.\n" +
-	"\x13pull_request_number\x18\x02 \x01(\x05R\x11pullRequestNumber\"\x8e\x01\n" +
+	"\x13pull_request_number\x18\x02 \x01(\x05R\x11pullRequestNumber\"\xae\x01\n" +
 	"\x14ApproveChangeRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04tree\x18\x02 \x01(\tR\x04tree\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x16\n" +
 	"\x06unseen\x18\x04 \x01(\x05R\x06unseen\x12\x1b\n" +
-	"\tnot_shown\x18\x05 \x01(\x05R\bnotShown\"5\n" +
+	"\tnot_shown\x18\x05 \x01(\x05R\bnotShown\x12\x1e\n" +
+	"\vin_spite_of\x18\x06 \x03(\tR\tinSpiteOf\"5\n" +
 	"\x15ApproveChangeResponse\x12\x1c\n" +
 	"\texception\x18\x01 \x01(\bR\texception\"X\n" +
 	"\x13RejectChangeRequest\x12\x15\n" +

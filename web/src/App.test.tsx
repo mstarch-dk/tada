@@ -176,6 +176,24 @@ test("files that the page does not show are named, and an approval confirms them
   expect(approved[0]).toMatchObject({ tree, unseen: 2 });
 });
 
+test("a gate that failed comes first, and an approval names it with a reason", async () => {
+  const gates = [...change.gates!, { gate: "lint", outcome: "failed", summary: "x.go:3 unused" }];
+  const { container } = open(`/runs/${id}`, { change: { ...change, gates, openGates: ["lint"] } });
+  await screen.findByText("Approve this tree");
+  const text = container.textContent;
+  expect(text).toContain("x.go:3 unused");
+  expect(text.indexOf("these gates failed")).toBeLessThan(text.indexOf("tests of the product that this change alters"));
+  fireEvent.click(screen.getByText("Approve this tree"));
+  expect(container.textContent).toContain("You accept that this gate failed:");
+  expect(container.textContent).toContain("it is on the pull request");
+  const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
+  expect(button.disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "the rule is wrong here" } });
+  fireEvent.click(button);
+  await waitFor(() => expect(approved).toHaveLength(1));
+  expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["lint"], reason: "the rule is wrong here" });
+});
+
 test("each criterion has its tests, and an approval confirms those that no test shows", async () => {
   const criteria = {
     toConfirm: 2, unknown: [9],

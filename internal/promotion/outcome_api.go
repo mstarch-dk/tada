@@ -48,6 +48,13 @@ func (a OutcomeAPI) GetOutcomes(ctx context.Context, req *connect.Request[tadav1
 			answer.Reverted++
 		}
 	}
+	open, err := q.ListOpenGates(ctx, req.Msg.Repository)
+	if err != nil {
+		return nil, internal(err)
+	}
+	for _, g := range open {
+		answer.OpenGates = append(answer.OpenGates, &tadav1.OpenGate{Gate: g.Gate, Open: int32(g.Open), Approved: int32(g.Approved), Rejected: int32(g.Rejected)}) //nolint:gosec // numbers of changes
+	}
 	signals, err := q.ListShownSignals(ctx, req.Msg.Repository)
 	if err != nil {
 		return nil, internal(err)

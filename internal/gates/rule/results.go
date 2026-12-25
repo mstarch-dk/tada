@@ -218,11 +218,16 @@ type Command struct {
 	Run      string  `json:"run"`
 	ExitCode int     `json:"exit_code"`
 	Seconds  float64 `json:"seconds"`
+	// FailedOnMain is only set for linters.
+	FailedOnMain bool `json:"failed_on_main"`
 }
 
 // Tests has a comparison for each command that runs tests.
 type Tests struct {
 	Comparisons []Comparison `json:"comparisons"`
+	// Removed are the tests of main that the change took away, and that the plan
+	// names with a criterion of the item.
+	Removed []ChangedTest `json:"removed"`
 }
 
 // ExistingTests is how the tests of main went with the new code.

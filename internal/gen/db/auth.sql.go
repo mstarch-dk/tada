@@ -23,8 +23,8 @@ func (q *Queries) CountRoles(ctx context.Context, personID pgtype.UUID) (int64, 
 }
 
 const createApproval = `-- name: CreateApproval :one
-INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by, in_spite_of)
+VALUES ($1, $2, $3, $4, $5, $6, $7::text[])
 RETURNING id
 `
 
@@ -35,6 +35,7 @@ type CreateApprovalParams struct {
 	Reason      pgtype.Text
 	IsException bool
 	DecidedBy   pgtype.UUID
+	InSpiteOf   []string
 }
 
 func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) (pgtype.UUID, error) {
@@ -45,6 +46,7 @@ func (q *Queries) CreateApproval(ctx context.Context, arg CreateApprovalParams) 
 		arg.Reason,
 		arg.IsException,
 		arg.DecidedBy,
+		arg.InSpiteOf,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)

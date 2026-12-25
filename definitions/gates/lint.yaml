@@ -2,7 +2,8 @@
 language: 1
 kind: gate
 name: lint
-description: The linters of the environment find nothing.
+description: The linters of the environment find nothing. One that finds something on main already does not count, because tada cannot tell which findings are new.
 check: lint
-pass: result.commands.all(c, c.exit_code == 0)
+pass: result.commands.all(c, c.exit_code == 0 || c.failed_on_main)
+on_failure: person
 inputs: {diff: required}

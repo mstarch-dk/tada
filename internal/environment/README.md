@@ -130,8 +130,8 @@ It is the library `libfaketime`, which shifts the answers of the C library. **It
 | Verdict | Meaning |
 | --- | --- |
 | **ready** | Everything passes in every round. With one round, flaky tests are not known |
-| **ready, with known failures** | It builds, but the named tests fail or are flaky. A gate must not blame a change for them |
-| **not ready** | It does not build, the linter fails, or no test passes |
+| **ready, with known failures** | It builds, but the named tests fail or are flaky, or a linter finds something. A gate must not blame a change for them |
+| **not ready** | It does not build, or no test passes |
 | **blocked** | CI can reach a secret, or the git history has one. No run may start |
 
 - Each round is a new sandbox without package sources. That shows that the snapshot is complete.

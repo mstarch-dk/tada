@@ -46,7 +46,7 @@ Three limits are stricter than the plan:
 
 - **R1 covers every migration,** not only those "affecting production data". tada cannot know which databases exist.
 - **R2 covers changes to the files,** not only applying them, because a merge often applies them.
-- **R5 has no exception for a human design review,** because the MVP has no step that could record one.
+- **R5 has no exception for a human design review,** because the MVP has no step that could record one. *Note 2026-12-25: a person can now approve in spite of four gates, and a refused type is not among them. `changed_files` blocks as before ([ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)).*
 
 Logic in a user interface is supported when a headless test can check it. A task that contains both kinds is split: a person writes the migration, and tada changes the code after it is merged.
 

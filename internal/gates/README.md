@@ -17,17 +17,18 @@ report, err := runner.Run(ctx, gates.Change{Step: gatesStep, Repository: clone, 
 switch report.Decide(try) { // counted from 1
 case gates.Continue: // to the approval
 case gates.TryAgain: // a new attempt of the agent, with report.Feedback() in its task
-case gates.ToPerson: // needs_person
+case gates.ToPerson: // needs_person, or to the approval if report.Open() names gates
 }
 ```
 
 - **Without a `Plan`, the nine gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
 - **`Work` is what the change was made for:** the type and the criteria of the item with their texts, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then every gate applies and no existing test may change.
 - **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
+- **Set `Last` on the last try,** and whenever no agent works after it. The gates then go on after a failure that a person can accept, and `report.Open()` names these gates if nothing else failed.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined` or `warned`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
 - **Both calls can be repeated** after a crash. The gates then begin again in new sandboxes, and the first report that is stored counts. Both end their step.
-- **`ErrMainBroken` goes to a person:** `main` does not build, fails a linter or has no test that passes. `ErrNoBaseline` means that `Baseline` was not called for this commit and this snapshot.
+- **`ErrMainBroken` goes to a person:** `main` does not build or has no test that passes. A linter that fails on `main` stops nothing: `lint` then ignores this linter, and `NotChecked` says so. `ErrNoBaseline` means that `Baseline` was not called for this commit and this snapshot.
 - **The clone is tada's own** and never comes from a sandbox (T19). It needs both commits, and no working tree.
 - **`Base` is `runs.base_commit`,** and `Commit` is the patch on top of it. Everything that differs counts as the work of the agent, so do not give it a commit to which `main` was merged.
 - **Agent and gates use the same snapshot,** which needs gitleaks. Those built before 2026-12-20 have none.
@@ -65,19 +66,24 @@ when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 
 **The pipeline `bugfix` has the nine gates of phase 1, and `criteria`.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline, 21.23 [General pipeline].
 
-## Block or warn
+## Block, warn or ask a person
 
 A gate blocks: the agent tries again, and after three tries a person takes over. With `on_failure: warn` in its definition, a change that does not meet the rule goes on, and the gate ends as `warned` ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)).
 
 - **Use it for a rule of thumb,** where only the task says whether the change is right. `changed_lines`, `only_tests` and `criteria` warn.
 - **The reviewer gets it** with the results of the gates, and the approver sees it before the change itself. The pull request names the gate. The agent is not asked to repair it.
-- **`changed_files`, `build`, `lint` and `tests` cannot warn,** because others need them or share their sandbox.
+
+With `on_failure: person`, a gate sends the agent back like one that blocks. After the last try, a person can approve in spite of it, with a reason ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` have it.
+
+- **The outcome stays `failed`.** `for_person` in the report, in `gate-results` and in the row says that a person can accept it.
+- **`changed_files`, `secrets`, `dependencies`, `build` and `tests` always block.** The list `blocking` in [plan.go](plan.go) refuses a definition that says something else, and [internal/promotion](../promotion/README.md) asks it again.
 
 ## How a liar is caught
 
 | Attempt | Caught by |
 | --- | --- |
 | Skip, delete or rename a test | `test_integrity`, and `tests`: every test of `main` must report, and as well as there |
+| Say in the plan that a test had to go, and skip it, rename it, move it or end it early | `tests`: it is [excused](#a-removed-test) only if nothing in the tests does what it did |
 | End the tests before they run | The same |
 | Write a false report | `reproduction`, when it is always good; the exit code, when another test fails and none is known to fail; `existing_tests`, where the files of the tests are those of `main` |
 | Loosen a test to hide a defect, also through a helper, a fixture, test data or the settings of pytest | `test_integrity`, and `existing_tests` |
@@ -100,6 +106,7 @@ Not caught, but in the diff that a person reads:
 - Code of the product that notices a test run and lies.
 - Settings in files with other contents, such as `package.json` or a `Makefile`. The approver gets their names. The settings of pytest in `pyproject.toml` are read.
 - A new test or a new assertion that proves nothing, if another new test passes `reproduction`.
+- A test that the plan removes, beside a new and weaker one with another name. The approver sees the removed test first.
 - A test that passed and has nothing to do with the criterion that the plan names it for. The reviewer judges that, and the approver sees the test.
 - A change of a helper for tests that is outside of the test files. `existing_tests` runs with it too.
 - A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
@@ -149,7 +156,7 @@ Everything else counts as a changed test. If something that tests use changes, s
 
 ### The one exception
 
-`AllowedTests` in [allowed.go](allowed.go) is the only place that decides which existing tests a plan may change. `test_integrity` and `existing_tests` call it. It allows a test when all of this is true:
+`AllowedTests` in [allowed.go](allowed.go) is the only place that decides which existing tests a plan may change. `test_integrity`, `existing_tests` and `tests` call it. It allows a test when all of this is true:
 
 - The plan can be used, and its work ended with a change.
 - A person gave the item a type, and neither the item nor the plan says `refactoring`.
@@ -157,6 +164,15 @@ Everything else counts as a changed test. If something that tests use changes, s
 - The entry has the number of an acceptance criterion that the item has. 0, the whole item, is none.
 
 **`existing_tests` takes exactly these tests out of the files of `main`,** if they did change, and runs the rest ([existing.go](existing.go)). A helper that differs goes only when no test that stays uses it. Test data that the plan names is that of the change. The result lists what was left out, and a name of `main` that is missing in the report is excused only if it can be no other test. A test that pytest inherits from a class of another one is not excused, so leaving that one out fails the gate.
+
+### A removed test
+
+A plan can also remove an outdated test, by the same rule. `tests` then does not expect it in the report ([removed.go](removed.go)). Two more things must be true:
+
+- **It is gone from the code** ([integrity/removed.go](integrity/removed.go)). A test counts as there if a new or changed test or helper does all that it did, such as under another name, in another file or as a case of another test.
+- **No other test can have its name in the report,** on `main` or in the change. A test file that tada cannot read could have any test.
+
+Otherwise it is missing, and `tests` blocks. The rule in `tests.yaml` is the same for all. The results of `tests` and `test_integrity` list what was removed. If a command has no test left, its tool can end with an error, as pytest does, and the gate fails.
 
 ### A pure rename
 
@@ -223,7 +239,7 @@ This never replaces a licence that the registry has.
 | The report: for each gate the rule and the typed result that it judged; every command with its exit code, time, end of the output and the outcome of each test | One object per step, type `gate_report`. All rows of the step refer to it |
 | The tests of `main` | One object per environment and tree, type `test_baseline` |
 
-- **Gates that did not run have no row.** A tree has passed only if each gate of the plan has a row with `passed`, `quarantined` or `warned` for it.
+- **Gates that did not run have no row.** A tree has passed only if each gate of the plan has a row with `passed`, `quarantined` or `warned` for it. The one exception is an approval that names the failed gates.
 - The scan for secrets stores the place and never the secret. Known forms of secrets are removed from outputs.
 - `gate_results` also allows the outcome `error`. Nothing writes it: without a result there is no row.
 
@@ -231,7 +247,7 @@ This never replaces a licence that the registry has.
 
 1. **Its result:** a struct in [rule/results.go](rule/results.go) with JSON names, and a line in `Results`. Give facts and not a verdict, such as `covered` and `changed` and not `enough`. Leave out the output of commands.
 2. **Its check:** a method of `job` that ends with `j.judge(...)`, and a line in `checks` in [plan.go](plan.go) with the checks that must have passed before. `j.of(Tests)` has the result of an earlier one, and `j.in` starts a sandbox. Always say what was not checked.
-3. **Its definition:** a file in [definitions/gates](../../definitions/gates) with the rule in `pass`, one in `when` if it is only for some work, `on_failure: warn` if it may not stop a change, and its place in the pipeline.
+3. **Its definition:** a file in [definitions/gates](../../definitions/gates) with the rule in `pass`, one in `when` if it is only for some work, `on_failure: warn` if it may not stop a change or `person` if a person can accept its failure, and its place in the pipeline.
 
 [CEL](https://cel.dev) has `size(x)`, `x.all(e, …)`, `x.exists(e, …)`, `x.filter(e, …)`, `&&`, `||` and `!`. A mistake in a rule is found by `make test`.
 

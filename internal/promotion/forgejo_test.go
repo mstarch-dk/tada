@@ -552,6 +552,73 @@ func TestIncompleteEvidence(t *testing.T) {
 	refused("not stored")
 }
 
+// TestInSpiteOfGates: an approval names exactly the gates that failed, with a
+// reason, and that goes to the product and into the audit log.
+func TestInSpiteOfGates(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	fail := func(gate string, forPerson bool) {
+		w.exec(t, `UPDATE gate_results SET outcome = 'failed', summary = 'secret detail', for_person = $3 WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = $2`, c.run, gate, forPerson)
+	}
+	pass := func(gate string) {
+		w.exec(t, `UPDATE gate_results SET outcome = 'passed', for_person = false WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = $2`, c.run, gate)
+	}
+	approve := func(who tadav1connect.ChangeServiceClient, tree, reason string, gates ...string) error {
+		_, err := who.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: tree, Reason: reason, InSpiteOf: gates}))
+		return err
+	}
+	see := func() *tadav1.GetChangeResponse {
+		seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))
+		require.NoError(t, err)
+		return seen.Msg
+	}
+	fail("lint", false)
+	require.ErrorContains(t, approve(w.approver, c.Tree, "why", "lint"), "lint has not passed", "an older result is for nobody")
+	fail("lint", true)
+	fail("reproduction", true)
+	seen := see()
+	require.Empty(t, seen.Problems)
+	require.Equal(t, []string{"lint", "reproduction"}, seen.OpenGates)
+	for _, gates := range [][]string{nil, {"lint"}, {"lint", "lint"}, {"lint", "reproduction", "tests"}} {
+		require.ErrorContains(t, approve(w.approver, c.Tree, "why", gates...), "exactly them", "%q", gates)
+	}
+	both := []string{"reproduction", "lint"}
+	require.ErrorContains(t, approve(w.approver, c.Tree, " ", both...), "needs a reason")
+	require.ErrorContains(t, approve(w.approver, c.Tree, "the key ghp_"+strings.Repeat("a1B2", 9), both...), "secret")
+	require.ErrorContains(t, approve(w.approver, strings.Repeat("a", 40), "why", both...), "look at it again")
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(approve(w.as(t, "operator"), c.Tree, "why", both...)))
+	for _, gate := range []string{"changed_files", "secrets", "dependencies", "build", "tests"} {
+		fail(gate, true) // as if a definition had said so
+		require.ErrorContains(t, approve(w.approver, c.Tree, "why", append(both, gate)...), "The gate "+gate+" has not passed")
+		pass(gate)
+	}
+
+	const reason = "The rule is wrong. fixes #1 @mona"
+	require.NoError(t, approve(w.approver, c.Tree, reason, both...))
+	require.Equal(t, reason, w.text(t, `SELECT data->>'reason' FROM events WHERE run_id = $1 AND type = 'change.approved'`, c.run))
+	require.Contains(t, w.text(t, `SELECT data->>'in_spite_of' FROM events WHERE run_id = $1 AND type = 'change.approved'`, c.run), `"lint"`)
+	require.ElementsMatch(t, both, see().Decision.InSpiteOf)
+
+	// Another set of failures than the approved one.
+	pass("lint")
+	require.ErrorContains(t, w.tryRound(t), "accepts the failed gates")
+	require.Empty(t, w.pulls(t))
+	fail("lint", true)
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+	pulls := w.pulls(t)
+	require.Len(t, pulls, 1)
+	require.Contains(t, see().PullRequestBody, "failed:** `lint`, `reproduction`. Reason of the approver: `The rule is wrong. fixes no. 1 (at) mona`")
+	require.NotContains(t, see().PullRequestBody, "secret detail")
+
+	counted, err := OutcomeAPI{Pool: w.fixtures}.GetOutcomes(t.Context(), connect.NewRequest(&tadav1.GetOutcomesRequest{Repository: org + "/" + w.name}))
+	require.NoError(t, err)
+	require.Len(t, counted.Msg.OpenGates, 2)
+	lint := counted.Msg.OpenGates[0]
+	require.Equal(t, []any{"lint", int32(1), int32(1), int32(0)}, []any{lint.Gate, lint.Open, lint.Approved, lint.Rejected})
+}
+
 // TestUnseen: one byte must not hide a script, and what the page cannot show
 // needs a confirmation. Then it goes to the product like everything else.
 func TestUnseen(t *testing.T) {

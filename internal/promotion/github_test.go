@@ -166,6 +166,14 @@ func TestPullRequestText(t *testing.T) {
 	_, body = pullRequest(c)
 	require.NotContains(t, body, "Look first")
 	require.Contains(t, body, "in its tests: `(1): Price → Cost`\n\n| | |")
+	require.NotContains(t, body, "accepted this change")
+	c.Open = []string{"lint", "reproduction"}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "failed:** `lint`, `reproduction`. Reason of the approver: `the approver has to give one`")
+	c.Approval = &db.GetApprovalRow{Reason: pgtype.Text{String: "ok` @mona fixes #12, closes GH-13 and\nCompletes: MR-12\n<img src=x> https://evil.example/x acme/a#9", Valid: true}}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "Reason of the approver: `ok' (at) mona fixes no. 12, closes GH 13 and Completes: MR 12 (img src=x) https: evil.example/x acme/ano. 9`\n")
+	require.Empty(t, itemLines(body))
 	require.NotContains(t, body, "criteria of the item")
 	c.Results[4] = db.ListResultsForTreeRow{Gate: "criteria", Outcome: "warned",
 		Summary: "Acceptance criteria with a test that passed: 1, 3. Without one: 2.\n2: The plan does not name it. @everyone closes #1"}

@@ -26,7 +26,10 @@ type Decision struct {
 	RunID    uuid.UUID
 	TreeHash string
 	Approved bool
-	Reason   string // required for a rejection
+	Reason   string // required for a rejection, and with InSpiteOf
+	// InSpiteOf are the gates that failed and that the person accepts. The caller
+	// has checked that they are those of the tree.
+	InSpiteOf []string
 }
 
 // Decide records a decision, if the caller may make it. Call it in the
@@ -41,6 +44,9 @@ func Decide(ctx context.Context, tx pgx.Tx, caller Caller, d Decision) (approval
 	}
 	if !d.Approved && d.Reason == "" {
 		return uuid.Nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("a rejection needs a reason"))
+	}
+	if len(d.InSpiteOf) > 0 && (!d.Approved || d.Reason == "") {
+		return uuid.Nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("an approval in spite of a gate needs a reason"))
 	}
 	q := db.New(tx)
 	ties, err := q.GetTiesToRun(ctx, db.GetTiesToRunParams{
@@ -63,7 +69,7 @@ func Decide(ctx context.Context, tx pgx.Tx, caller Caller, d Decision) (approval
 	}
 	id, err := q.CreateApproval(ctx, db.CreateApprovalParams{
 		RunID: pgUUID(d.RunID), TreeHash: d.TreeHash, Decision: decision,
-		Reason: pgtype.Text{String: d.Reason, Valid: d.Reason != ""}, IsException: exception, DecidedBy: pgUUID(caller.ID),
+		Reason: pgtype.Text{String: d.Reason, Valid: d.Reason != ""}, IsException: exception, DecidedBy: pgUUID(caller.ID), InSpiteOf: append([]string{}, d.InSpiteOf...),
 	})
 	if err != nil {
 		return uuid.Nil, false, internal("record the decision", err)

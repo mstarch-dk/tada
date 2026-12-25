@@ -19,7 +19,8 @@ The page of the run has everything in this order. `tada review` shows the same f
 | Part | Ask yourself |
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
-| **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject |
+| **Look here first: these gates failed** | Only there if the agent had three tries and one of four checks still fails. Each says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
+| **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
 | **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
 | **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
@@ -53,6 +54,27 @@ tada reject <run id> <tree> "The discount is still ignored for returns"
 - **You can take an approval back** until the merge, also with *reject*. tada then closes its pull request.
 - **If you steered the run,** somebody else has to approve, if there is somebody with that role. If you started it or are alone, you may, and the approval is marked as an exception.
 
+### Accept a check that failed
+
+After its last try, the agent cannot repair more. The change may still be right. You can then approve it in spite of these checks:
+
+| Check | A yes accepts |
+| --- | --- |
+| `lint` | The findings of the linters go to the product |
+| `test_integrity` | A test that existed was changed, skipped or removed. A fault can hide behind it |
+| `existing_tests` | The tests as they were do not pass. Something that worked can be broken |
+| `reproduction` | No new test shows that the fault is repaired |
+
+```bash
+tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only shows under load"
+```
+
+- **Name exactly the checks that failed.** The page does it for you. tada refuses another list.
+- **A reason is required, and it becomes public** if the repository is: it stands on the pull request, with the names of the checks. tada refuses a reason that looks as if it has a secret in it.
+- **The check stays failed.** Your yes counts for this tree only, and changes nothing for the next change.
+- **The CI on GitHub can still fail** for the same reason.
+- **Nobody can accept the other checks:** protected files, secrets, packages, build and the tests. Then a person takes over.
+
 *This guide was followed on a local stack up to here, on the pages and on the command line, and a change was rejected. An approval was not tried: tada refuses it for a run without a real model. That part comes from the code and its tests.*
 
 ## When you cannot approve
@@ -78,4 +100,4 @@ If the product changes before the merge, the change can get another tree. Then t
 
 ## Was it a good change?
 
-tada looks for reverts after the merge. Write `Caused-by: #<number of the pull request>` in the pull request that repairs a bad change, so that it counts. `tada outcomes` shows the share of changes that were reverted within 30 days.
+tada looks for reverts after the merge. Write `Caused-by: #<number of the pull request>` in the pull request that repairs a bad change, so that it counts. `tada outcomes` shows the share of changes that were reverted within 30 days, and how often each check that failed was accepted. If you accept the same check again and again, its rule needs a look.
