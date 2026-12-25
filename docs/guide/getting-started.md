@@ -56,8 +56,10 @@ It answers with a number, such as `GS-1`. On the pages: *Backlog*, your reposito
 - **On the command line:** a start needs the long id of the item, not its number. `tada item view GS-1` shows it as `Id`:
 
   ```bash
-  tada start <id of the item>
+  tada start --pipeline bugfix <id of the item>
   ```
+
+  Without `--pipeline bugfix`, tada takes its [general pipeline](runs.md#which-pipeline), whose changes cannot go to GitHub yet.
 
 The command follows the run until it ends. Ctrl-C ends only the following, not the run. [Runs](runs.md) says what you see and what you can do meanwhile.
 

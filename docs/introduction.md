@@ -40,7 +40,7 @@ Each role includes the ones before it: `viewer`, `operator`, `approver`, `admin`
 | | |
 | --- | --- |
 | **Works in the local stack** | The backlog with its pages and command line, plans from a specification, runs that fix bugs, gates, approval, and assistants |
-| **Works for bugs only** | tada treats every item as a bug. A [pipeline for small features, tests and refactorings](guide/runs.md#another-type-of-work) can be tried by hand, but its change cannot go to GitHub yet |
+| **Works for bugs only** | Only bug fixes can go to GitHub. The [general pipeline](guide/runs.md#which-pipeline) for small features, tests and refactorings is the default of a start by hand, but its change stays in staging |
 | **Runs on two servers, the pilot** | The platform and the sandboxes, without a real product so far. The pages and the service that opens pull requests are not there yet |
 
 ## Go on

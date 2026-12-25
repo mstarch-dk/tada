@@ -3,7 +3,7 @@
 The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work item to a change in staging, or to a person. The picture is in [pipeline.md](../../docs/architecture/pipeline.md).
 
 ```bash
-go run ./cmd/tada run acme/go-stockroom issue.md
+go run ./cmd/tada run --pipeline bugfix acme/go-stockroom issue.md
 ```
 
 The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bugfix.yaml), and no model decides about it. The workflow `Pipeline` in [pipeline.go](pipeline.go) runs it with [internal/interpreter](../interpreter/README.md), and each step of an agent is a workflow of its own, `AgentStep` or, for a reviewer, `ReviewStep` ([ADR-0032](../../docs/adr/0032-a-new-workflow-runs-pipelines-and-its-history-keeps-the-definition.md)). The steps `implement` and `gates` have their names from the definition; the others belong to tada:
@@ -24,7 +24,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 ## The pipeline work
 
-`tada start --pipeline work --type <type>` runs [work.yaml](../../definitions/pipelines/work.yaml) for a bug fix, a small feature, added tests or a refactoring. Without `--pipeline`, a run is `bugfix`.
+`tada start --type <type>` runs [work.yaml](../../definitions/pipelines/work.yaml) for a bug fix, a small feature, added tests or a refactoring. It is the default of `tada start` and `tada run`; `--pipeline bugfix`, or `bug`, takes the other one. In a request to the API, in the settings of a run and in `auto-start`, no name still means `bugfix`, so recorded runs and released items stay as they were.
 
 - **The person who starts it confirms the type of work.** It is stored in `runs.work_type`, and the [gates](../gates/README.md#which-gates-apply) of the run go by it. Without `--type`, the type from the release of the item counts. If there is none, the run does not start.
 - **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.

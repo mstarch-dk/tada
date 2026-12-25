@@ -10,6 +10,14 @@ import (
 // flags that are not a setting.
 func TestRunFlags(t *testing.T) {
 	for _, name := range []string{"run", "start"} {
+		for given, want := range map[string]string{"": "work", "work": "work", "bug": "bugfix", "bugfix": "bugfix"} {
+			f, args := newRunFlags(name, false), []string{"item"}
+			if given != "" {
+				args = []string{"--pipeline", given, "item"}
+			}
+			require.NoError(t, f.parse(args, 1, ""))
+			require.Equal(t, want, f.settings.Pipeline)
+		}
 		f := newRunFlags(name, false)
 		require.NoError(t, f.parse([]string{
 			"--pipeline", "work", "--type", "refactoring", "--wait", "plan", "--script", "one", "--script", "reviewer=two",

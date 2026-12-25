@@ -38,7 +38,7 @@ func TestSteerAgent(t *testing.T) {
 	require.NoError(t, err)
 	item := regexp.MustCompile(`(?m)^work item ([0-9a-f-]{36})$`).FindStringSubmatch(text)
 	require.NotNil(t, item)
-	text, err = tada("start", "--detach", "--executor", "fake:listens", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix", item[1])
+	text, err = tada("start", "--pipeline", "bugfix", "--detach", "--executor", "fake:listens", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "stockroom-fix", item[1])
 	require.NoError(t, err)
 	id := runID(t, text)
 

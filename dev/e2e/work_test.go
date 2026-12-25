@@ -26,7 +26,7 @@ func TestWork(t *testing.T) {
 	defer func() { _ = conn.Close(context.Background()) }()
 	clearEarlier(t, conn, tada)
 
-	text, err := tada("run", "--pipeline", "work", "--type", "bug_fix", "--mode", "fake",
+	text, err := tada("run", "--type", "bug_fix", "--mode", "fake",
 		"--script", "stockroom-fix-with-test", "--script", "reviewer=review-agent-pass", "--model", "mistral-5-flash", "--source", workSource,
 		"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
 	require.NoError(t, err)

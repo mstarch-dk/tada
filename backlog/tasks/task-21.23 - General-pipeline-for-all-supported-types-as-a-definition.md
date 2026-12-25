@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T16:47:26Z'
+updated_date: '2026-12-25T17:42:34Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T16:47:26.165Z'
+  content: '2026-12-25T17:42:34.341Z'
 labels:
   - phase-2
   - definitions
@@ -159,6 +159,8 @@ Step B (2026-12-25), pull request 137: the pipeline work runs, started by hand w
 - tada run stores its item as a bug, whatever --type says; the type of the run counts for the gates.
 
 Step A is complete (2026-12-25, pull request 135). After 132 was merged it got the guides as a fifth kind of definition, the answer of the reviewer to each warning (review-findings version 3), and on_failure: person for unchanged_tests. make check passed on 505bfd1; the merge of main with 136 after it builds and passes the unit tests. Skipped: kill-test, which is only recommended, because the workflow did not change.
+
+Owner, 2026-12-25: the pipeline work is the default of tada start and tada run; --pipeline bugfix or bug takes the bugfix pipeline. Built in pull request 137. Not changed: the API without a name and auto-start still mean bugfix (auto-start is step D). Until 21.24 [Security review] and step C, a real bug fix needs --pipeline bugfix: the default is live and nothing in the code stops work with a real model.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -7,18 +7,14 @@ What tada (Think, Architect, Develop, Assure) does with an item, how to follow i
 A released item begins by itself where that is switched on. Otherwise start it with its id, which `tada item view` shows:
 
 ```bash
-tada start <id of the item>
+tada start --type bug_fix <id of the item>
 ```
 
-An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores a bug from a file and starts it in one step.
+An administrator has [set the models](../admin/models.md). `--model <model>` chooses another one for this run, and `tada models` shows which there are. `--detach` only starts the run and does not follow it. `tada run <owner/name> <file>` stores an item from a file and starts it in one step.
 
-### Another type of work
+### Which pipeline
 
-Without more, a run fixes a bug. For a small feature, added tests or a refactoring there is the general pipeline `work`, and with `--type` you confirm which one it is:
-
-```bash
-tada start --pipeline work --type small_feature <id of the item>
-```
+A run that you start uses the general pipeline `work`. With `--type` you confirm what kind of work it is. You can leave it out if the item was released with one.
 
 | `--type` | For |
 | --- | --- |
@@ -29,7 +25,13 @@ tada start --pipeline work --type small_feature <id of the item>
 
 The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family looks for faults. One that blocks sends the agent back to work.
 
-**Use it only for a test so far.** Its change goes to staging, and cannot go to GitHub yet. Real models wait for a security review.
+**Use `work` only with a script in place of a model so far** (`--mode fake`). Real models wait for a security review, and its change goes to staging but cannot go to GitHub yet. Until then, fix a real bug with the older pipeline, which needs no type and has no reviewer:
+
+```bash
+tada start --pipeline bugfix <id of the item>
+```
+
+`--pipeline bug` means the same. A released item that begins by itself still uses `bugfix`.
 
 ## Follow
 
@@ -47,7 +49,7 @@ One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
 2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
-3. **In the pipeline `work`, a [reviewer](#another-type-of-work) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, but nobody can approve it yet.
+3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, but nobody can approve it yet.
 4. **The change goes to staging,** and waits for the [decision](decide.md).
 
 ## Answer a run
@@ -55,7 +57,7 @@ One run usually goes like this:
 Usually a run never waits for you: it takes the most sensible reading of the item, or ends with its question. You can let one run wait instead. Name it at the start:
 
 ```bash
-tada start --wait plan <id of the item>
+tada start --type bug_fix --wait plan <id of the item>
 ```
 
 | `--wait` | The run waits |

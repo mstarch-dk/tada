@@ -45,8 +45,15 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.settings.Executor = "openhands"
 		f.set.Func("executor", "the `agent`, openhands by default; fake:<script> in a development environment; <role>=<agent> for one role only, as often as needed", forRole(&f.settings.Executor, &f.settings.Executors))
 		if name == "run" || name == "start" {
-			f.set.StringVar(&f.settings.Pipeline, "pipeline", "bugfix", "bugfix, or work: for every type of work, with an independent reviewer. Until its security review is done, start work only with the mode fake")
-			f.set.StringVar(&f.work, "type", "", "the type of work, which you confirm here: bug_fix, small_feature, test_addition or refactoring. The checks go by it. The pipeline work needs it, unless the item was released with one")
+			f.settings.Pipeline = "work"
+			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. Until the security review of work is done, start it only with the mode fake", func(name string) error {
+				if name == "bug" {
+					name = "bugfix"
+				}
+				f.settings.Pipeline = name
+				return nil
+			})
+			f.set.StringVar(&f.work, "type", "", "the type of work, which you confirm here: bug_fix, small_feature, test_addition or refactoring. The checks go by it. The pipeline work needs it, unless the item was released with one; bugfix does not")
 		}
 		f.set.Func("model", "another `model` than the one that is set, for this run only; <role>=<model> for a role other than the one that does the work, as often as needed. tada models shows what is set", forRole(&f.settings.Model, &f.settings.Models))
 		f.set.StringVar(&f.settings.GatewayMode, "mode", "live", "live, record, fake or replay")
@@ -294,7 +301,11 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
 	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work}))
 	if err != nil {
-		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
+		hint := ""
+		if f.settings.Pipeline == "work" && f.work == "" {
+			hint = ". Give the type with --type, or use --pipeline bugfix"
+		}
+		return fmt.Errorf("work item %s is stored, but the run did not start: %s%s", item, message(err), hint)
 	}
 	if f.request != "" {
 		warnHidden(started.Msg.HiddenText, "request, the specification or the plan")
