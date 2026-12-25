@@ -83,7 +83,7 @@ func TestPrintChange(t *testing.T) {
 	assert.Contains(t, text, "If you approve: the findings of the linters go to the product")
 	assert.Contains(t, text, `tada approve --in-spite-of lint run-1 abc "why"`)
 	c.Decision = &tadav1.Decision{Decision: "approved", Login: "mona", InSpiteOf: []string{"lint"}, Reason: "wrong rule"}
-	assert.Contains(t, show(), "in spite of these gates, which failed: lint")
+	assert.Contains(t, show(), "in spite of what did not pass: lint")
 	c.Decision, c.OpenGates = nil, nil
 
 	c.ClosingNote, c.Explanation, c.Problems = nil, "", []string{"The gate tests has not passed for this tree."}
@@ -92,6 +92,44 @@ func TestPrintChange(t *testing.T) {
 	assert.Contains(t, text, "THERE IS NONE")
 	assert.Contains(t, text, "has not passed")
 	assert.NotContains(t, text, "tada approve")
+}
+
+// TestPrintReview: what the reviewer said is there, a missing review is no pass,
+// and the command that approves names it.
+func TestPrintReview(t *testing.T) {
+	c := &tadav1.GetChangeResponse{
+		Tree: "abc", OpenGates: []string{"lint"}, NotApplied: []*tadav1.SkippedGate{{Gate: "reproduction", When: "work.type == x", Why: "The item is a refactoring\x1b"}},
+		Review: &tadav1.Review{
+			Result: "blocked", Tree: "def", Summary: "Mostly fine", InSpiteOf: "reviewer:blocked", NotChecked: []string{"speed"},
+			Findings: []*tadav1.ReviewFinding{{Severity: "high", Blocks: true, Title: "Wrong sum\x1b", Explanation: "It rounds", File: "a.go", Line: 3}, {Severity: "low", Title: "Name"}},
+			Warnings: []*tadav1.WarningAnswer{{Gate: "changed_lines", Answered: true, Acceptable: true, Explanation: "one piece"}, {Gate: "only_tests"}},
+		},
+	}
+	show := func() string {
+		var b strings.Builder
+		printChange(&b, "run-1", c)
+		return b.String()
+	}
+	text := show()
+	for _, want := range []string{
+		"LOOK HERE FIRST: the reviewer has findings that block", "[high, BLOCKS] Wrong sum<U+001B> (a.go:3)\n    It rounds", "[low] Name (the whole change)",
+		"Warning of changed_lines: it finds this right for the change: one piece", "Warning of only_tests: NOT CHECKED", "reviewer        speed",
+		"reproduction    The item is a refactoring<U+001B>", "It applies if: work.type == x", `tada approve --in-spite-of lint,reviewer:blocked run-1 abc "why"`,
+	} {
+		assert.Contains(t, text, want)
+	}
+	assert.NotContains(t, text, "\x1b")
+	c.OpenGates, c.Review = nil, &tadav1.Review{Result: "none", InSpiteOf: "reviewer:missing"}
+	text = show()
+	assert.Contains(t, text, "LOOK HERE FIRST: no reviewer has looked")
+	assert.Contains(t, text, "That is no pass")
+	assert.Contains(t, text, "--in-spite-of reviewer:missing run-1")
+	assert.NotContains(t, text, "no finding that blocks")
+	c.Review = &tadav1.Review{Result: "passed"}
+	assert.Contains(t, show(), "It has no finding that blocks")
+	assert.NotContains(t, show(), "--in-spite-of")
+	c.Review = nil
+	assert.NotContains(t, show(), "== The reviewer")
 }
 
 // TestPrintCriteria: each criterion has its test and the result of it, and the

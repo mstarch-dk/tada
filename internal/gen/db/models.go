@@ -74,7 +74,7 @@ type Approval struct {
 	IsException bool
 	DecidedBy   pgtype.UUID
 	DecidedAt   pgtype.Timestamptz
-	// The gates that failed for this tree, and that the person accepted
+	// What did not pass for this tree, and the person accepted: gates that failed, and reviewer:blocked or reviewer:missing
 	InSpiteOf []string
 }
 
@@ -607,6 +607,8 @@ type Run struct {
 	WorkType pgtype.Text
 	// What the reviewer said about the change in staging: passed, blocked (a finding that blocks still stands), or none (no usable review, so no reviewer has looked). NULL: the pipeline has no reviewer, or nothing is in staging. Only passed speaks for the change
 	Review pgtype.Text
+	// The gates that applied to the change, those that did not and why, whether a reviewer had to look, and the numbers of the criteria that it doubts. NULL: a run of another pipeline than work, or from before this. The promotion then asks for its fixed list of gates
+	Requirements []byte
 }
 
 type RunClass struct {

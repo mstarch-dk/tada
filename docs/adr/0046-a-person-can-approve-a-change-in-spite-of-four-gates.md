@@ -28,6 +28,8 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 
 *Note 2026-12-25, 21.23 [General pipeline]: `unchanged_tests`, which is only for a refactoring, is a fifth gate that a person can accept, for the reason of `test_integrity`. The list of those that block for good is the same.*
 
+*Note 2026-12-25, decided by the owner for 21.23 [General pipeline]: a person can also approve in spite of a finding of the reviewer that blocks, or when no reviewer has looked, by the rules below. The approval names `reviewer:blocked` or `reviewer:missing` in the same list. The pull request says so without the text of the finding.*
+
 1. **None of the nine only warns.** Whoever wants that for `lint` can set it in the definition.
 2. **The last try runs all gates** that still can run, so that the person knows what else is wrong. The same holds when the gates judge again because staging moved, as the agent does not work after that. If one of the first five fails, nobody can approve.
 3. **It is the approval that exists,** in the mode `manual` of [ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md), and no second stop. It names each open gate and needs a reason. Another list than the current one is refused.

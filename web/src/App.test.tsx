@@ -192,7 +192,7 @@ test("a gate that failed comes first, and an approval names it with a reason", a
   expect(text).toContain("x.go:3 unused");
   expect(text.indexOf("these gates failed")).toBeLessThan(text.indexOf("tests of the product that this change alters"));
   fireEvent.click(screen.getByText("Approve this tree"));
-  expect(container.textContent).toContain("You accept that this gate failed:");
+  expect(container.textContent).toContain("the gate lint failed");
   expect(container.textContent).toContain("it is on the pull request");
   const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
   expect(button.disabled).toBe(true);
@@ -200,6 +200,36 @@ test("a gate that failed comes first, and an approval names it with a reason", a
   fireEvent.click(button);
   await waitFor(() => expect(approved).toHaveLength(1));
   expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["lint"], reason: "the rule is wrong here" });
+});
+
+test("a finding that blocks comes first, and an approval names it", async () => {
+  const review = {
+    result: "blocked", tree: "bbbb", inSpiteOf: "reviewer:blocked", notChecked: ["speed"],
+    findings: [{ severity: "high", blocks: true, title: "Wrong sum", explanation: "It rounds", file: "a.go", line: 3 }],
+    warnings: [{ gate: "changed_lines", answered: true, acceptable: true, explanation: "one piece" }, { gate: "only_tests" }],
+  };
+  const notApplied = [{ gate: "reproduction", when: "work.type == x", why: "The item is a refactoring" }];
+  const { container } = open(`/runs/${id}`, { change: { ...change, review, notApplied } });
+  await screen.findByText("Approve this tree");
+  const text = container.textContent;
+  expect(text.indexOf("the reviewer has findings that block")).toBeLessThan(text.indexOf("tests of the product that this change alters"));
+  for (const part of ["Wrong sum", "a.go:3", "one piece", "not checked, the reviewer gave no answer", "The item is a refactoring", "speed"]) expect(text).toContain(part);
+  expect(text).not.toContain("No reviewer has looked");
+  fireEvent.click(screen.getByText("Approve this tree"));
+  const button = screen.getByText<HTMLButtonElement>(`Approve ${tree.slice(0, 12)}`);
+  expect(button.disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "it does not round" } });
+  fireEvent.click(button);
+  await waitFor(() => expect(approved).toHaveLength(1));
+  expect(approved[0]).toMatchObject({ tree, inSpiteOf: ["reviewer:blocked"], reason: "it does not round" });
+});
+
+test("a missing review never looks like a pass", async () => {
+  const { container } = open(`/runs/${id}`, { change: { ...change, review: { result: "none", inSpiteOf: "reviewer:missing" } } });
+  await screen.findByText("Approve this tree");
+  expect(container.textContent).toContain("Look here first: no reviewer has looked at this change");
+  expect(container.textContent).toContain("That is no pass");
+  expect(container.textContent).not.toContain("no finding that blocks");
 });
 
 test("each criterion has its tests, and an approval confirms those that no test shows", async () => {

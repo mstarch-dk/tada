@@ -50,7 +50,15 @@ type Findings struct {
 	TestIntegrity *rule.TestIntegrity
 	// Criteria is empty and not nil if the item has none.
 	Criteria *rule.Criteria
+	// Applied are the gates that ran for the change, and NotApplied the others of
+	// its pipeline. The promotion asks for exactly the first ones.
+	Applied    []Applied
+	NotApplied []NotApplied
 }
+
+// Applied is a gate that ran, with the check that found what it judged: a
+// definition can give a gate any name.
+type Applied struct{ Gate, Check Gate }
 
 // Types of artifacts.
 const (
@@ -166,7 +174,9 @@ func (p Postgres) Findings(ctx context.Context, run uuid.UUID, tree string) (Fin
 	if err := p.get(ctx, stored.ObjectKey, stored.Sha256, &report); err != nil {
 		return found, err
 	}
+	found.NotApplied = report.NotApplied
 	for _, result := range report.Results {
+		found.Applied = append(found.Applied, Applied{Gate: result.Gate, Check: result.Check})
 		var err error
 		switch result.Check {
 		case Dependencies:

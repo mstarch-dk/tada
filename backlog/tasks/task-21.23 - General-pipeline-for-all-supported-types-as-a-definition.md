@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T17:49:32Z'
+updated_date: '2026-12-25T19:46:47Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T17:49:32.881Z'
+  content: '2026-12-25T19:46:47.477Z'
 labels:
   - phase-2
   - definitions
@@ -38,6 +38,8 @@ workflow_history:
   - at: '2026-12-25T12:10:12Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T19:46:47Z'
+    checked: {ac: [4]}
 ---
 
 ## Description
@@ -53,7 +55,7 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 - [ ] #1 One definition runs all four types: agent with a plan, the selected gates, reviewer, approval, and promotion
 - [ ] #2 Items of all four types can be released, and the start by itself uses this pipeline where the owner has chosen it
 - [ ] #3 The reviewer gets the criteria and the plan too, and a finding that blocks counts as a failed try
-- [ ] #4 Promotion asks for the gates that applied to the change and for the reviewer, and no longer for the fixed seven, and shows which did not apply and why
+- [x] #4 Promotion asks for the gates that applied to the change and for the reviewer, and no longer for the fixed seven, and shows which did not apply and why
 - [ ] #5 Guides per type are texts that the agent can read, and no gate depends on them
 - [ ] #6 The scenarios of plan v3 section 17 that apply are green with the fake model on compose and on kind
 - [ ] #7 The cost of a run with all steps is estimated from replays and compared with the limits of ADR-0026
@@ -163,6 +165,18 @@ Step A is complete (2026-12-25, pull request 135). After 132 was merged it got t
 Owner, 2026-12-25: the pipeline work is the default of tada start and tada run; --pipeline bugfix or bug takes the bugfix pipeline. Built in pull request 137. Not changed: the API without a name and auto-start still mean bugfix (auto-start is step D). Until 21.24 [Security review] and step C, a real bug fix needs --pipeline bugfix: the default is live and nothing in the code stops work with a real model.
 
 Owner, 2026-12-25: tada refuses the pipeline work with a real model (modes live and record) until 21.24 [Security review]. It is in Settings.check in internal/bugfix/bugfix.go, for starts by hand and by itself. Remove it when 21.24 is done; the test is TestNoRealModel. This replaces the last sentence of the note before.
+
+Step C, phase 1 (2026-12-25), pull request 139, without the files of pull request 138. Nothing uses it yet: tada still refuses a change whose review is missing or blocks.
+- internal/promotion/required.go has the rule and the record Requirements. A run without a record keeps the rule of before. With one: every gate that applied, the six always-checks of ADR-0039, reproduction for a confirmed bug fix or an unknown type, and a reviewer in the pipeline.
+- An approval in spite of the reviewer names reviewer:blocked or reviewer:missing in the same exact list as the gates. The list is in approvals.in_spite_of, so it needs no new column.
+- The page, tada review and tada approve can show the review and the gates that did not apply. The API does not fill these fields yet.
+Left for phase 2, after 138: fill and store the record and the review at delivery (migration 00045), call judge in Load, put the texts pullInSpiteOf, pullDoubts and pullNotApplied into the pull request, the tests from start to promotion, and the guides and diagrams. Only runs of the pipeline work get a record, so bugfix keeps its rule.
+
+Owner, 2026-12-25: the fixed minimum of step C also has the check dependencies, and not test_integrity. So it is changed_files, secrets, dependencies, build, lint, tests, existing_tests, a reviewer, and reproduction for a bug fix. This replaces "the six always-checks" in the note on phase 1. Phase 2 adds a note to ADR-0039.
+
+Step C and threat T20 (2026-12-25): code that writes to GitHub cannot read the findings, and TestNoWayToGitHub in internal/review guards that. So internal/promotion knows only the result, the gates that did not apply and the numbers of doubted criteria. review.Show adds the text for the approver. Phase 2 stores the findings as an object of their own and not in promotion.Evidence, and calls review.Show in the service api, around promotion.API.
+
+Step C, phase 2 (2026-12-25), after 138: connected. deliver stores runs.requirements (migration 00045) for the pipeline work only, and a copy of the findings under changes/<run>/review for the service api. promotion.Load uses judge. TestWork leads all four types to the approval, where only the fake model keeps them from the product, and TestWhatApplied goes on from there to the pull request with the rows of a real run. Open for step D or later: tada outcomes does not count approvals in spite of the reviewer.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

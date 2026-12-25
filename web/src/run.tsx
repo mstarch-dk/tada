@@ -4,7 +4,7 @@ import { useLoad } from "./api";
 import { accepting, Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
@@ -61,7 +61,8 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
       )}
       {change.tree && <Change run={id} change={change} />}
       <Gates api={api} run={run} />
-      <Findings run={run} />
+      <Skipped change={change} />
+      <Findings run={run} reviewed={!!change.review} />
       <NotChecked run={run} change={change} />
       <Steps run={run} />
       {change.tree && (
@@ -249,6 +250,93 @@ function Renames({ changed }: { changed: ChangedTests }) {
   );
 }
 
+function ReviewFindings({ review, blocking }: { review: Review; blocking?: boolean }) {
+  if (review.result === "blocked" && review.findings.length === 0) return <p className="warning">The findings are not stored.</p>;
+  return (
+    <ul>
+      {review.findings
+        .filter((f) => f.blocks || !blocking)
+        .map((f, i) => (
+          <li key={i}>
+            <strong>
+              <Text>{f.title}</Text>
+            </strong>{" "}
+            <Text>{f.severity}</Text>
+            {f.blocks && ", blocks"}
+            <span className="under">{f.file ? <Text>{f.line > 0 ? `${f.file}:${f.line}` : f.file}</Text> : "The whole change"}</span>
+            <Block>{f.explanation}</Block>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/** What the reviewer said. Without a review, this says so and never looks like a pass. */
+function Reviewed({ review }: { review: Review }) {
+  return (
+    <>
+      {review.result === "passed" ? (
+        <p>It has no finding that blocks.</p>
+      ) : (
+        <p className="warning">{review.result === "blocked" ? "It has findings that block the change." : "No reviewer has looked at this change. That is no pass."}</p>
+      )}
+      {review.tree && (
+        <p>
+          It looked at the tree <code className="tree">{review.tree}</code>
+        </p>
+      )}
+      {review.summary && <Block>{review.summary}</Block>}
+      <ReviewFindings review={review} />
+      {review.warnings.length > 0 && (
+        <>
+          <p>Its answers to the warnings of the gates:</p>
+          <ul>
+            {review.warnings.map((w) => (
+              <li key={w.gate}>
+                <strong>
+                  <Text>{w.gate.replaceAll("_", " ")}</Text>
+                </strong>
+                :{" "}
+                {!w.answered ? (
+                  <strong>not checked, the reviewer gave no answer</strong>
+                ) : (
+                  <>
+                    {w.acceptable ? "right for this change" : <strong>not right for this change</strong>}. <Text>{w.explanation}</Text>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function Skipped({ change }: { change: GetChangeResponse }) {
+  if (change.notApplied.length === 0) return null;
+  return (
+    <Section title="Gates that did not apply to this change">
+      <ul>
+        {change.notApplied.map((g) => (
+          <li key={g.gate}>
+            <strong>
+              <Text>{g.gate.replaceAll("_", " ")}</Text>
+            </strong>
+            : <Text>{g.why}</Text>
+            <span className="under">
+              It applies if:{" "}
+              <code>
+                <Text>{g.when}</Text>
+              </code>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   const warned = change.gates.filter((gate) => gate.outcome === "warned" && !(gate.gate === "criteria" && change.criteria)); // it has its own section
   const open = change.gates.filter((gate) => change.openGates.includes(gate.gate));
@@ -267,6 +355,19 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
               </li>
             ))}
           </ul>
+        </Section>
+      )}
+      {change.review?.inSpiteOf && (
+        <Section
+          title={
+            change.review.result === "blocked"
+              ? "Look here first: the reviewer has findings that block, and an approval accepts that"
+              : "Look here first: no reviewer has looked at this change, and an approval accepts that"
+          }
+          note={change.review.result === "blocked" ? "The agent had its last try. The reviewer is an agent too, and can be wrong." : undefined}
+        >
+          <ReviewFindings review={change.review} blocking />
+          <p>If you approve: {accepting(change.review.inSpiteOf)}</p>
         </Section>
       )}
       {change.changedTests && change.changedTests.tests.length > 0 && (
@@ -297,6 +398,11 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
               </li>
             ))}
           </ul>
+        </Section>
+      )}
+      {change.review && (
+        <Section title="The reviewer" note="An agent that did not make the change. Nobody has checked its words.">
+          <Reviewed review={change.review} />
         </Section>
       )}
       <Section title="What was asked for, and the tests that show it" note="The agent chose the tests. tada checked that they exist and passed, and not what they prove.">
@@ -396,11 +502,11 @@ function GateTable({ api, step }: { api: Api; step: Step }) {
   );
 }
 
-/** Today only gates find something. A reviewer that writes findings comes with TASK-21.10. */
-function Findings({ run }: { run: GetRunResponse }) {
+/** What the gates found. The findings of a reviewer have their own section. */
+function Findings({ run, reviewed }: { run: GetRunResponse; reviewed: boolean }) {
   const found = judged(run).flatMap((step) => step.gates.filter((gate) => gate.outcome !== "passed").map((gate) => ({ step, gate })));
   return (
-    <Section title="Findings" note="Of the gates, in all attempts of this run. No reviewer has looked at it.">
+    <Section title="Findings" note={`Of the gates, in all attempts of this run.${reviewed ? "" : " No reviewer has looked at it."}`}>
       {found.length === 0 ? (
         <p>None.</p>
       ) : (
@@ -437,6 +543,11 @@ function NotChecked({ run, change }: { run: GetRunResponse; change: GetChangeRes
             </li>
           )),
         )}
+        {change.review?.notChecked.map((text, i) => (
+          <li key={`reviewer ${i}`}>
+            <strong>reviewer</strong>: <Text>{text}</Text>
+          </li>
+        ))}
         <li>No gate judges whether the explanation of the agent is true, or whether this is what was asked for.</li>
       </ul>
     </Section>

@@ -613,7 +613,7 @@ limits:
     per: change
     protects: money
     effect: remarks
-    seen: The change goes on without a review, runs.review is none, and nobody can approve it yet
+    seen: The change goes on without a review, runs.review is none, and a person can approve it only in spite of that, with a reason
     why: The owner decided it for 21.23. Once can be chance; more often costs money and rarely helps
   - id: activity-attempts
     area: runs

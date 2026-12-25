@@ -19,6 +19,7 @@ The pipeline [work](../../definitions/pipelines/work.yaml) has it as a step afte
 - **A run can have lower limits than the definition.** `Job` has them, and never raises a budget.
 - **Give the agent no token for git,** and leave the address of the repository out. Then the sandbox reaches only `model-gateway`.
 - **Show findings only with `Text`.** The agent read text of strangers, so its answer can have anything in it.
+- **The approver sees the findings through `ChangeAPI`** ([show.go](show.go)), in the service `api` only. `deliver` stores a copy under `changes/`, because that is the one place with work of a run that this service can read.
 - **Never send findings to GitHub** unless a person has approved that text. `TestNoWayToGitHub` fails if the code that writes there imports this package or the artifacts.
 
 ## The tests of the criteria

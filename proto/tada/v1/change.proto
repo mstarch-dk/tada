@@ -63,6 +63,57 @@ message GetChangeResponse {
   // The gates that failed and that the approver can accept with a reason. A
   // client shows them first. Such a gate is not in problems.
   repeated string open_gates = 20;
+  // What the reviewer said. Not set: the pipeline of the run has no reviewer.
+  Review review = 21;
+  // The gates of the pipeline that this change did not have to pass.
+  repeated SkippedGate not_applied = 22;
+}
+
+// Review is the opinion of an agent that did not make the change. Nobody has
+// checked it.
+message Review {
+  // passed, blocked or none. none: no reviewer has looked. That is never a pass.
+  string result = 1;
+  // The tree that the reviewer looked at.
+  string tree = 2;
+  string summary = 3;
+  // Those that block come first.
+  repeated ReviewFinding findings = 4;
+  repeated string not_checked = 5;
+  // One for each gate that warned.
+  repeated WarningAnswer warnings = 6;
+  // What an approval has to name in in_spite_of, together with the open gates.
+  // Empty: the review passed, or nobody can approve the change.
+  string in_spite_of = 7;
+}
+
+// ReviewFinding is a fault that the reviewer sees.
+message ReviewFinding {
+  // critical, high, medium or low.
+  string severity = 1;
+  bool blocks = 2;
+  string title = 3;
+  string explanation = 4;
+  // Empty: the finding is about the whole change.
+  string file = 5;
+  // 0: no line.
+  int32 line = 6;
+}
+
+// WarningAnswer says whether what a gate warned about is right for this change.
+message WarningAnswer {
+  string gate = 1;
+  // False: the reviewer gave no answer, so nobody has checked the warning.
+  bool answered = 2;
+  bool acceptable = 3;
+  string explanation = 4;
+}
+
+message SkippedGate {
+  string gate = 1;
+  // The rule of its definition, and what the rule read.
+  string when = 2;
+  string why = 3;
 }
 
 message Criteria {
@@ -222,7 +273,8 @@ message Decision {
   google.protobuf.Timestamp decided_at = 4;
   // The person started or steered the run (ADR-0019).
   bool exception = 5;
-  // The gates that failed and that the approver accepted.
+  // What the approver accepted: gates that failed, and reviewer:blocked or
+  // reviewer:missing.
   repeated string in_spite_of = 6;
 }
 
@@ -236,7 +288,7 @@ message ApproveChangeRequest {
   string run_id = 1;
   // The tree that the person saw.
   string tree = 2;
-  // Can be empty, unless in_spite_of names a gate. It is then on the pull request.
+  // Can be empty, unless in_spite_of names something. It is then on the pull request.
   string reason = 3;
   // How many files are unseen in this change. The person confirms with it that
   // the diff did not show them; another number is refused.
@@ -244,8 +296,9 @@ message ApproveChangeRequest {
   // to_confirm of the criteria that the person saw. The person confirms with it
   // that the change may go on without a test for them; another number is refused.
   int32 not_shown = 5;
-  // Exactly the open gates of this change. The person confirms with it that they
-  // failed; another list is refused.
+  // Exactly the open gates of this change, and review.in_spite_of if it is not
+  // empty. The person confirms with it that they did not pass; another list is
+  // refused.
   repeated string in_spite_of = 6;
 }
 
