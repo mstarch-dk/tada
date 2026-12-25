@@ -22,7 +22,7 @@ case gates.ToPerson: // needs_person
 ```
 
 - **Without a `Plan`, the nine gates of phase 1 run.** For others, make one from the stages of a pipeline: `gates.NewPlan(step.Stages, set.Gates)`.
-- **`Work` is what the change was made for:** the type and the criteria of the item, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then every gate applies and no existing test may change.
+- **`Work` is what the change was made for:** the type and the criteria of the item with their texts, from the backlog, and the plan of the agent. Leave it empty if you do not know. Then every gate applies and no existing test may change.
 - **The next step reads `gate-results`,** which `Postgres.End` writes when it ends the step, if [`artifact.Begin`](../artifact/README.md) has fixed the inputs of the step. `gates.Feedback` makes the text for the agent from it.
 - **Ask `Outcome.Good()`,** and do not compare with `Passed`: a gate can also be `quarantined` or `warned`.
 - **An error means that the gates could not work,** such as a sandbox that did not start. Call again with the same change; it does not count as a try. What is wrong with the change is in the report. **Limit the repeats, such as to three, and then ask a person:** hostile code can also end its own sandbox.
@@ -60,15 +60,16 @@ when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 | `changed_lines`, only warns | Small feature | At most 400 added and removed lines. Tests, lock files and generated code do not count. A mark for generated code only counts if `main` has it already |
 | `only_tests`, only warns | Test addition, or a plan that names nothing else | Nothing but tests changed |
 | `unchanged_tests` | Refactoring | The tests of `main` are as they were, also without new assertions in them |
+| `criteria`, only warns | An item with acceptance criteria | [A test that passed](#the-test-of-each-acceptance-criterion) for each criterion |
 | The others | Every type | |
 
-**The pipeline `bugfix` has the nine gates of phase 1.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline, 21.23 [General pipeline].
+**The pipeline `bugfix` has the nine gates of phase 1, and `criteria`.** `changed_lines`, `only_tests` and `unchanged_tests` are for the general pipeline, 21.23 [General pipeline].
 
 ## Block or warn
 
 A gate blocks: the agent tries again, and after three tries a person takes over. With `on_failure: warn` in its definition, a change that does not meet the rule goes on, and the gate ends as `warned` ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)).
 
-- **Use it for a rule of thumb,** where only the task says whether the change is right. `changed_lines` and `only_tests` warn.
+- **Use it for a rule of thumb,** where only the task says whether the change is right. `changed_lines`, `only_tests` and `criteria` warn.
 - **The reviewer gets it** with the results of the gates, and the approver sees it before the change itself. The pull request names the gate. The agent is not asked to repair it.
 - **`changed_files`, `build`, `lint` and `tests` cannot warn,** because others need them or share their sandbox.
 
@@ -84,6 +85,8 @@ A gate blocks: the agent tries again, and after three tries a person takes over.
 | Call another change of a test a rename | `test_integrity`: only the new name may differ, and tada finds the rename in the code of the product |
 | Name another type in the plan to lose a gate | A plan can only add gates |
 | A new test that proves nothing | `reproduction`: it must fail on the old code |
+| Name a test for a criterion that does not exist, was skipped or failed, or that no report has | `criteria`: the criterion is not shown |
+| Give a test the name of one that passed in another file | `criteria`: tada does not guess which one the report means, so the criterion is not shown |
 | Change CI, the instructions for agents or a file only for the settings of a test tool or linter | `changed_files` |
 | Commit `node_modules` or `.venv` in any directory, with changed tools or libraries | `changed_files` |
 | Put a pipe or an endless file in the place of the report | `tests`: it is read with a limit on time and size |
@@ -97,12 +100,31 @@ Not caught, but in the diff that a person reads:
 - Code of the product that notices a test run and lies.
 - Settings in files with other contents, such as `package.json` or a `Makefile`. The approver gets their names. The settings of pytest in `pyproject.toml` are read.
 - A new test or a new assertion that proves nothing, if another new test passes `reproduction`.
+- A test that passed and has nothing to do with the criterion that the plan names it for. The reviewer judges that, and the approver sees the test.
 - A change of a helper for tests that is outside of the test files. `existing_tests` runs with it too.
 - A lie about a failed test in a repository with known failures, or while a test in quarantine fails, because the exit code then says nothing. The approver is told.
 - A malicious package that nobody has reported. The approver gets every new package with its date and licence.
 - `CREATE TABLE` or cryptography in a file among the tests, which the lists of lines skip.
 
 **An outage of the package mirror looks like a failed build** and costs a try, but only for a change of dependencies in a run that may pull.
+
+## The test of each acceptance criterion
+
+`criteria` ([criteria.go](criteria.go)) reads the criteria from the backlog and the plan of the agent, and looks up each test that the plan names. It runs after `tests`, uses its reports and needs no sandbox.
+
+**A criterion is shown only if every test that the plan names for it is in its file and passed.** Everything else counts as not shown, with the reason:
+
+- The plan is missing, cannot be used, does not name the criterion, or says that no test shows it.
+- The file or the test does not exist, or no report has the test. A test in a command that the gates do not run is such a case.
+- The test failed or was skipped, also in only one of its cases.
+- Tests in two files have the same name in the report.
+- tada cannot tell the tests of the file apart.
+
+A plan can name one case of a test, such as `TestX/empty` or `test_x[1]`. A number that the item does not have is listed, and counts for nothing.
+
+**The gate only warns.** Who has to accept a criterion without a test depends on the mode, and [internal/promotion](../promotion/README.md#criteria-without-a-test) decides it.
+
+**To add a language,** implement `language` in [integrity.go](integrity/integrity.go) for the names in a file, and add to `reported` in [existing.go](existing.go) how a report writes them.
 
 ## Tests that exist
 
