@@ -6,7 +6,7 @@
 
 ## Context
 
-[ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) deletes a run with its evidence 180 days after its last use. Its branch `run/<run id>` stayed in staging, with every commit of the agent, and so with any secret that it wrote or copied (threat [T13](../threat-model.md#t13-secrets-and-private-code-in-recorded-data)). So did the branches `conflict/<run id>/<commit>`, which [stagingsync](../../internal/stagingsync/sync.go) makes when a change does not fit, and which have the commits of the agent as second parent. TASK-18 [Delete branches of deleted runs] asks to delete them without a person, without weakening what keeps a run on its own branch ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md), [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)).
+[ADR-0027](0027-who-may-read-recorded-data-and-how-long-it-is-kept.md) deletes a run with its evidence 180 days after its last use. Its branch `run/<run id>` stayed in staging, with every commit of the agent, and so with any secret that it wrote or copied (threat [T13](../threat-model.md#t13-secrets-and-private-code-in-recorded-data)). So did the branches `conflict/<run id>/<commit>`, which the synchronisation of before 2026-12-25 makes when a change does not fit, and which have the commits of the agent as second parent. TASK-18 [Delete branches of deleted runs] asks to delete them without a person, without weakening what keeps a run on its own branch ([ADR-0016](0016-protected-paths-and-dogfooding-rules.md), [ADR-0019](0019-dex-for-people-and-own-credentials-for-each-run.md)).
 
 What Forgejo 15.0.14 does, tried on 2026-12-21 on a throwaway instance:
 

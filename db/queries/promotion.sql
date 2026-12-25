@@ -2,6 +2,7 @@
 -- The change of a run, for the person who decides about it and for integrations.
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -10,7 +11,7 @@ WHERE r.id = $1;
 
 -- name: LockChange :one
 -- Two decisions about one change wait for each other, and a decision waits for
--- integrations, which may take the change out of staging.
+-- integrations, which may withdraw the change.
 SELECT withdrawn_at IS NULL AS waiting FROM runs WHERE id = $1 FOR UPDATE;
 
 -- name: GetOrigin :one
@@ -53,7 +54,7 @@ FROM approvals a JOIN people p ON p.id = a.decided_by
 WHERE a.run_id = $1 AND a.tree_hash = $2;
 
 -- name: WithdrawChange :execrows
--- The change leaves staging at the next synchronisation.
+-- Nothing is promoted any more, and integrations closes the pull request, if there is one.
 UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = @reason::text
 WHERE r.id = @id AND r.withdrawn_at IS NULL
   AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'merged');
@@ -74,31 +75,40 @@ SELECT pg_try_advisory_lock(hashtextextended('promotion ' || @repository::text, 
 -- name: UnlockRepository :exec
 SELECT pg_advisory_unlock(hashtextextended('promotion ' || @repository::text, 0));
 
--- name: HadStaging :one
--- A staging that is gone must be repaired and not made anew: it had changes.
-SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id
-    WHERE w.repository_id = $1 AND r.staging_commit IS NOT NULL)::boolean;
-
 -- name: ListWaitingChanges :many
--- What should be in staging.
-SELECT r.id, r.staging_tree::text AS staging_tree
-FROM runs r JOIN work_items w ON w.id = r.work_item_id
+-- The changes without a pull request, the oldest first.
+SELECT r.id FROM runs r JOIN work_items w ON w.id = r.work_item_id
 WHERE w.repository_id = $1 AND r.status = 'succeeded' AND r.staging_tree IS NOT NULL AND r.withdrawn_at IS NULL
-  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'merged')
-ORDER BY r.created_at;
+  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status IN ('opening', 'open', 'merged'))
+ORDER BY r.created_at, r.id;
+
+-- name: GoSideBySide :execrows
+-- Once nothing waits in staging/main any more. A run that still works there
+-- cannot deliver: its base is not on the main of the product.
+UPDATE repositories p SET side_by_side_at = now()
+WHERE p.id = $1 AND p.side_by_side_at IS NULL
+  AND NOT EXISTS (SELECT FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works);
+
+-- name: GetPlaces :one
+-- How many changes of a repository are open or can still get there.
+SELECT (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes c WHERE c.repository_id = p.id) AS open_changes,
+       (SELECT count(*) FROM promotions m WHERE m.repository_id = p.id AND m.status IN ('opening', 'open')) AS promotions,
+       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting
+FROM repositories p WHERE p.id = $1;
 
 -- name: GetPromotion :one
 SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1;
 
--- name: GetActivePromotion :one
+-- name: ListActivePromotions :many
 SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
 FROM promotions p JOIN runs r ON r.id = p.run_id
-WHERE p.repository_id = $1 AND p.status IN ('opening', 'open');
+WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
+ORDER BY p.created_at, p.id;
 
 -- name: CreatePromotion :exec
 -- The keys of the table refuse a tree that nobody approved, and a second
--- promotion in the repository.
+-- promotion of the run.
 INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, branch)
 SELECT r.id, a.id, a.tree_hash, @staging_commit, w.repository_id, @branch::text
 FROM approvals a JOIN runs r ON r.id = a.run_id JOIN work_items w ON w.id = r.work_item_id

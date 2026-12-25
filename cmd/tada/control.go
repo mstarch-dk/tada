@@ -35,6 +35,9 @@ func status(ctx context.Context, _ []string) error {
 	for _, p := range s.Pauses {
 		printLine(paused(p))
 	}
+	for _, h := range s.Held {
+		printf("HELD     %s: no run begins, because %s\n", oneLine(h.Repository), oneLine(h.Reason))
+	}
 	for _, r := range s.Active {
 		printf("active   %s  %s, since %s\n", r.RunId, oneLine(r.Repository), r.Since.AsTime().Local().Format(time.DateTime))
 	}

@@ -194,6 +194,48 @@ func (q *Queries) ListActiveRuns(ctx context.Context) ([]ListActiveRunsRow, erro
 	return items, nil
 }
 
+const listHeldRepositories = `-- name: ListHeldRepositories :many
+SELECT p.staging_name, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, o.open_changes,
+       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting
+FROM repositories p CROSS JOIN LATERAL (SELECT count(*) AS open_changes FROM open_changes c WHERE c.repository_id = p.id) o
+WHERE p.side_by_side_at IS NULL OR o.open_changes >= $1::bigint
+ORDER BY p.staging_name
+`
+
+type ListHeldRepositoriesRow struct {
+	StagingName string
+	SideBySide  bool
+	OpenChanges int64
+	Waiting     []string
+}
+
+// Where no run that changes code begins, whatever the pauses: changes still wait
+// in staging/main, or as many are open as a person should have to read.
+func (q *Queries) ListHeldRepositories(ctx context.Context, most int64) ([]ListHeldRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, listHeldRepositories, most)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHeldRepositoriesRow
+	for rows.Next() {
+		var i ListHeldRepositoriesRow
+		if err := rows.Scan(
+			&i.StagingName,
+			&i.SideBySide,
+			&i.OpenChanges,
+			&i.Waiting,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLastEndings = `-- name: ListLastEndings :many
 SELECT r.status FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -299,7 +341,8 @@ func (q *Queries) ListPausedRepositories(ctx context.Context) ([]ListPausedRepos
 
 const listWaitingRuns = `-- name: ListWaitingRuns :many
 SELECT r.id, r.created_at, r.cost_limit_microeuro, (coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
-       p.staging_name, p.paused_at, p.paused_reason
+       p.id AS repository_id, p.staging_name, p.paused_at, p.paused_reason, can_become_pull(r.settings)::boolean AS can_become_pull,
+       (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
@@ -313,9 +356,13 @@ type ListWaitingRunsRow struct {
 	CreatedAt          pgtype.Timestamptz
 	CostLimitMicroeuro int64
 	Paid               bool
+	RepositoryID       pgtype.UUID
 	StagingName        string
 	PausedAt           pgtype.Timestamptz
 	PausedReason       pgtype.Text
+	CanBecomePull      bool
+	SideBySide         bool
+	OpenChanges        int64
 }
 
 // The oldest first, and those of paused repositories last.
@@ -333,9 +380,13 @@ func (q *Queries) ListWaitingRuns(ctx context.Context) ([]ListWaitingRunsRow, er
 			&i.CreatedAt,
 			&i.CostLimitMicroeuro,
 			&i.Paid,
+			&i.RepositoryID,
 			&i.StagingName,
 			&i.PausedAt,
 			&i.PausedReason,
+			&i.CanBecomePull,
+			&i.SideBySide,
+			&i.OpenChanges,
 		); err != nil {
 			return nil, err
 		}

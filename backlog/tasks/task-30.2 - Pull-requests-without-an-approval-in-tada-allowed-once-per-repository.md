@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T11:46:12Z'
+updated_date: '2026-12-25T19:29:53Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T11:46:12.936Z'
+  content: '2026-12-25T19:29:53.693Z'
 labels:
   - promotion
   - security
@@ -100,6 +100,20 @@ Each one leaves tada working. Nothing opens without an approval before the last 
 | 6 | Each for its part, complete with 4 |
 
 `make check` once for each pull request. Each updates its docs, runbooks and diagrams, and ADR-0010 and 0040 get dated notes.
+
+### Part 2 in detail, checked against the code of 66c8068 on 2026-12-25
+
+| Point | How |
+| --- | --- |
+| main on Forgejo | `integrations` copies the product's main there in each round, with an ordinary push. If the product's history was rewritten, the push is refused, nothing new opens there, and the log says so. `internal/stagingsync` goes away |
+| A run | Starts at main on Forgejo. Its last commit and tree are the delivery (runs.staging_commit and staging_tree keep their names). `Deliver` publishes nothing and never sends the gates again. The loop for a staging that moved stays in the workflow only so that recorded histories replay |
+| A pull request | One commit with exactly the approved tree on the main that the run began from. So its difference on GitHub is what the person approved, also when main has moved since |
+| main moves | A change that waits and still fits stays as it is, with its results and its approval. One that conflicts, or that main has already, goes to a person, as today. **An open pull request stays open.** GitHub refuses the merge until the branch is up to date. Until part 3, a person does that with the button on GitHub |
+| Ten | Places of a repository: runs that work, changes that wait for a decision, and open pull requests. So an approval always leads to a pull request, and ten is never exceeded. A run that waits for an answer has no place. Runs with a made-up model or agent, and those that only plan, never become a pull request and do not count. The keeper checks the number again before it opens one. `tada status` says when a repository is full |
+| Going over | A repository has a time since when its changes stand alone, empty for each one from before migration 00043. `integrations` sets it when nothing real waits in staging/main any more. Until then no run begins there, no change can be approved or promoted, and `tada status` names the items to merge or reject. Pull requests that are open are followed |
+| Runs from before | One that waits for an answer goes on from the new main. One that works while the version changes goes to a person, because its base is not on main. So: pause, let runs end, then update |
+
+The index is one active promotion for each run. Migration 00043; step B of 21.23 [General pipeline] has not taken it yet.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -108,6 +122,21 @@ Each one leaves tada working. Nothing opens without an approval before the last 
 2026-12-23: 21.12 [Dependency and licence gate] has to exist first, by decision of the owner: in auto its checks decide about a new package.
 
 2026-12-25, part 1 of 4 (https://github.com/mstarch-dk/tada/pull/134): the permission, its conditions and the public items are built. Nothing opens without an approval yet. Decided on the way: the mark public needs the role approver, because the approval is what kept private text from GitHub until now. The rule for public items follows the permission and not its conditions, so that a run cannot read everything while a condition is lost. For part 4: a run without an approval must have begun after the permission, and its item must still be public when the pull request opens. Migration 00041 leaves 00040 to 21.32 [Approving in spite of gates]: if this one is merged first, 21.32 needs a higher number.
+
+Part 2 of 4, changes side by side, 2026-12-25 ([PR 138](https://github.com/mstarch-dk/tada/pull/138)):
+
+- Built: main on Forgejo is a plain copy of the product's main, and each run begins there. The end of the branch of a run is its change. The keeper follows every open promotion, and the index allows one active promotion for each run. The pull request is one commit with the approved tree, on the main where the run began.
+- internal/stagingsync, make staging-test and docs/runbooks/repair-staging.md are gone. The new runbook changes-side-by-side.md has the way over and what to do when the product's history was rewritten.
+- An approval belongs to the tree of the change and stays when main moves. A waiting change that no longer fits goes to a person. An open pull request stays open.
+- At most ten changes of a repository are open (runcontrol.MaxOpenChanges). Runs that work and changes that wait for a decision count, so the number is never exceeded. Runs that wait for an answer, made-up runs and plans do not count.
+- Going over: repositories.side_by_side_at stays empty until nothing real waits in staging/main. Until then no run begins and nothing new is promoted; tada status says HELD with the items.
+- Criterion 2, the part of this step: TestSideBySide, TestProductMoves, TestTenAtMost, TestGoingOver and TestCopyOfMain in make promotion-test, TestOpenChanges in make runcontrol-test, TestTwoRunsAtOnce in make bugfix-test.
+- Left for part 3: tada's gates do not test a change together with a newer main. Until then a person presses Update branch on GitHub, and only GitHub's CI sees both.
+- Not tried on GitHub: with "Require approval of the most recent push", whoever presses Update branch may not be able to approve alone. Recommendation: update the pilot only together with part 3. Nothing was changed on the pilot.
+
+2026-12-25, part 2: the migration is 00044, because step B of 21.23 [General pipeline] has 00043 (the owner decided that 137 is merged first). Two branches with the same number do harm on the local stack: the database had 00043 of the other branch, goose skipped this one without a word, and no run began. The first make check (on 8eb2c70) failed for that in dev-e2e, where the database log shows it; kind-e2e failed in the same way.
+
+2026-12-25, part 2, checks: make check passed on c37d82a, after 137 was merged in; both end-to-end suites pass with migration 00044. kill-test found a fault of the tests themselves, on main since 21.8 [Gate that keeps the tests]: the made-up gates wrote another result when their step had ended already. The real gates return what is stored. Fixed here; the two Judge cases passed again, and the other cases had passed on 33a6e35.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

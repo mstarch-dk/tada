@@ -238,8 +238,8 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	return plan, work, json.Unmarshal(content, work.Plan)
 }
 
-// reviewed returns what the reviewer found in the change, or nothing. If staging
-// has moved since then, that was another tree than the one of the delivery, which
+// reviewed returns what the reviewer found in the change, or nothing. In old
+// histories, staging can have moved since then: that was another tree than the one of the delivery, which
 // only the gates have judged.
 func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID) (review artifact.ReviewFindings, err error) {
 	if !in.Plan.Typed {

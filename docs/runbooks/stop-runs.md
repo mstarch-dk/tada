@@ -10,7 +10,7 @@ You need the role operator, and to resume the role admin.
 
 | Command | What it does |
 | --- | --- |
-| `tada status` | Shows what is paused and why, which runs work, why others wait, and which ones ask a person something |
+| `tada status` | Shows what is paused and why, where no run begins for [another reason](changes-side-by-side.md) (`HELD`), which runs work, why others wait, and which ones ask a person something |
 | `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
 | `tada stop run <run id> "why"` | Ends one run, also one that [waits for a person](../guide/runs.md#answer-a-run) |
 | `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait, and no released item begins |
@@ -76,7 +76,7 @@ If a released item does not begin, its page says what blocks it, the release pag
 | The sandbox is removed, and with it what the agent changed since the last commit on the branch `run/<run id>` | Within 30 seconds |
 | The Forgejo user of the run is blocked | Within 30 seconds |
 
-What is in staging already stays there. An open pull request in GitHub stays open.
+A change that is finished stays as it is. An open pull request in GitHub stays open.
 
 ## When even the command does not work
 

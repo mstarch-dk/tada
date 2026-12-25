@@ -1,6 +1,6 @@
 # internal/promotion
 
-The promotion of tada (Think, Architect, Develop, Assure): it brings a change from staging to a pull request on the product, after a person approved exactly its tree (threat T20). A person decides on the page of the run in [web/](../../web/README.md) or on the command line; both use the same API. The pictures are in [promotion.md](../../docs/architecture/promotion.md).
+The promotion of tada (Think, Architect, Develop, Assure): it brings the change of a run to a pull request on the product, after a person approved exactly its tree (threat T20). A person decides on the page of the run in [web/](../../web/README.md) or on the command line; both use the same API. The pictures are in [promotion.md](../../docs/architecture/promotion.md).
 
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
@@ -14,7 +14,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | --- | --- | --- |
 | [evidence.go](evidence.go) | `orchestrator-worker` | Stores what the person will see, in the step that delivers the change |
 | [api.go](api.go) | `api` | Shows it, and records the decision |
-| [keeper.go](keeper.go) | `integrations` | Keeps staging in step with the product, and promotes. Once a minute for each repository |
+| [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
 | [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
@@ -27,15 +27,18 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 
 - **One check, used twice.** `Load` runs before the approval and again before the promotion: every gate passed for this tree, a real model did the work, and what the person sees is stored. **No setting makes it weaker.** A run with the modes `fake` or `replay` is always refused; the tests of the success write the rows of a real run into a throwaway database.
 - **An approval can accept a gate that failed** ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)), if its row says `for_person`. `Load` puts it in `Open` and not in `Problems`. The approval has to name exactly these gates, with a reason, and `obstacles` compares them again at the promotion. The pull request has the names and the reason, which `harmless` makes plain text, and never the text of a gate.
-- **The tree is compared at the last moment:** after the branch was pushed and before the pull request opens, with staging, the product and the branch itself. All three are asked again.
-- **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres and a unique index allow one promotion at a time for each repository.
+- **The tree is compared at the last moment:** that of the run's branch on Forgejo before the push, and that of the branch on GitHub before the pull request opens. The commit is always the same: the approved tree on `runs.base_commit`, where the run began.
+- **Each change stands alone** ([picture](../../docs/architecture/promotion.md#each-change-stands-alone)). A problem with one does not stop the others. `fits` tries the change on the `main` of now, and withdraws it if both changed the same place. An open pull request is left open when `main` moves.
+- **At most ten pull requests of a repository are open.** [internal/runcontrol](../runcontrol/runcontrol.go) counts them, together with the runs and changes that can still become one, before it lets a run begin. The keeper looks again before it opens one.
+- **There is no workflow.** The state is in Postgres and on the two hosts, and every step can be repeated. A service that stops goes on with the next round. A lock in Postgres lets one process work on a repository, and a unique index allows one active promotion for each run.
 - **Nothing of a change reaches the product before the approval,** not even a branch.
 - **An approver can take an approval back** until the change is merged, with `tada reject`. tada then closes its pull request.
-- **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. Staging stays in step, open pull requests are followed, and withdrawn ones are closed.
+- **A pause of the repository or of everything holds promotions back:** no new one begins, and one that is under way opens no pull request until somebody [resumes it](../../docs/runbooks/stop-runs.md). A person can still approve or reject. The copy of `main` stays in step, open pull requests are followed, and withdrawn ones are closed.
 - **What the page does not show, the approver confirms** ([ADR-0042](../../docs/adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)): a new or changed file that is not text, and the longest differences when all together have more than 1 MB. The number of these files is part of the approval, and the server refuses another one. `tada file` saves their content, or the difference if only that is too long.
 - **A byte that is not text hides nothing.** git shows nothing of a script with one zero byte; tada decides itself what people can read, and shows it.
 - **There is no limit here that refuses a change.** The limits are in [internal/changelimits](../changelimits/changelimits.go), for the commit and the gate, and `TestDescribe` proves that what passes them can be approved.
-- **A staging branch that is gone is made anew only for a repository that never had a change.** Otherwise a person [repairs it](../../docs/runbooks/repair-staging.md).
+- **`main` on Forgejo is never pushed by force.** If it has something that the product has not, nothing new opens, open pull requests are still followed, and a person [decides](../../docs/runbooks/changes-side-by-side.md#the-product-was-rewritten).
+- **A repository from before migration 00044 goes over** when no change waits in `staging/main` any more: `sideBySide` sets `repositories.side_by_side_at`, and no run begins before.
 - **After the merge, tada only watches.** In the round of the keeper, once an hour, it reads the new commits on the product's `main` and the pull requests merged since the last look. Only fixed patterns count: `This reverts commit <sha>`, `Reverts #<n>` and `Caused-by: #<n>`. It keeps their hashes and numbers and the login of the author, and no text, so nothing of a signal can reach an agent; and `integrations` cannot start a run. GitHub never calls tada.
 - **Only a certain link counts** in the revert rate: a revert of a commit of the merge, or of its pull request, and `Caused-by` or `Reverts` from an author who may write. Uncertain ones are shown with `tada outcomes`. A revert of a revert cancels the first one. The links are worked out again from all signals in each look, so a late merge record or a later revert is taken into account.
 - **A person's pull request names an item** with the line `Item: MR-12`, or `Completes: MR-12`, which also makes it done. tada keeps the numbers and the login of the author, and no other text. [promotion.md](../../docs/architecture/promotion.md#work-of-people-without-tada) has the rules, and [internal/backlog](../backlog/README.md) enforces them.
@@ -60,7 +63,7 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ## Limits
 
-- **The gates do not run again by themselves.** When the product moves, a waiting change gets a new tree, and its results and approval count no more. tada closes its pull request, takes it out of staging and gives the work item to a person, who can start a new run.
+- **The gates do not run again by themselves.** When the product moves, only GitHub's CI tests a change together with it, after a person pressed *Update branch*. The prepared row of TASK-30.2 [Pull requests without an approval], part 3, will test each combination.
 - **A person's push to the pull request is not noticed.** The rules on GitHub have to dismiss the approval there.
 - A partial revert by hand has no fixed text; a person marks it with `Caused-by`. A bad change that is quietly repaired stays invisible.
 - `main` is read only from the first promotion of a repository on. If its history is rewritten, it is read again from there.
@@ -71,8 +74,9 @@ The evidence has each acceptance criterion of the item with its tests and their 
 
 ```bash
 go test ./internal/promotion            # tokens, texts, answers of GitHub
-make promotion-test                     # about 2 minutes: two real Forgejos, Postgres and MinIO
+make promotion-test                     # some minutes: two real Forgejos, Postgres and MinIO
 make promotion-test RUN=TestStops       # one test
+make promotion-test RUN=TestSideBySide  # several pull requests, merged one after the other
 make promotion-test RUN=TestItems       # pull requests of people that complete items
 make promotion-test RUN=TestOutcomes    # merges in three ways, reverts and blames
 make github-contract-test               # by hand: a test repository at GitHub, with the app

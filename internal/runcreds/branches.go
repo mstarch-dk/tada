@@ -31,8 +31,8 @@ const everything = "**"
 // again.
 var ErrWriters = errors.New("somebody whom the rule for all branches restrains can write to the repository")
 
-// conflictBranch is what internal/stagingsync makes when a change of a run does
-// not fit: it has the commits of the agent too.
+// conflictBranch is what versions of before migration 00044 made when a change of
+// a run did not fit: it has the commits of the agent too.
 var (
 	runBranch      = regexp.MustCompile(`^run/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 	conflictBranch = regexp.MustCompile(`^conflict/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[0-9a-f]+$`)

@@ -3,7 +3,9 @@
 -- name: ListStartableItems :many
 -- The most important first, in the order of ListItems. Whoever starts one looks
 -- again with IsItemStartable, once nobody can change it any more.
-SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid
+SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
+       can_become_pull(p.start_settings)::boolean AS can_become_pull, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes
 FROM item_readiness r
 JOIN work_items w ON w.id = r.item_id
 JOIN repositories p ON p.id = w.repository_id

@@ -32,7 +32,6 @@ func TestSteerAgent(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(context.Background()) }()
 	takeBack(t, conn, steerSource)
-	waitForNone(t, conn, flowSource)
 
 	text, err := tada("item", "--source", steerSource, "acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md")
 	require.NoError(t, err)

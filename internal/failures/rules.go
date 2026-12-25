@@ -85,13 +85,15 @@ var Rules = []Rule{
 		return s.Ended == "failed" && s.Call.Status == "succeeded" && s.Call.Stop == "max_tokens"
 	})},
 	{"repository-unusable", Environment, "the repository or its environment cannot be used, also without a change", begins(
-		"staging does not pass its own checks, so nothing can be compared with it: ",
+		"main does not pass its own checks, so nothing can be compared with it: ",
+		"staging does not pass its own checks, so nothing can be compared with it: ", // until 2026-12-25, like the others with staging
 		"staging cannot be used: ",
 		"the git data of the repository is refused: ",
 		"the instructions for agents ",
 	)},
 	{"no-snapshot", Environment, "the environment of the repository was not built", func(f Facts) bool { return noSnapshot.MatchString(f.Reason) }},
 	{"newer-change", TadaError, "another change was faster, and this one did not fit on it", begins(
+		"the change does not fit on the main of now; ",
 		"the change does not fit on a newer change in staging; ",
 		"the change passed the gates, but not together with a newer change in staging: ",
 	)},

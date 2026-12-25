@@ -15,6 +15,7 @@ All commands need `export PILOT_DIR=~/tada-pilot`.
 deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --format '{{.Names}}'"
 ```
 
+- [ ] **From a version before 2026-12-25:** [finish what waits in `staging/main`](changes-side-by-side.md#go-over-from-stagingmain) first. The new version cannot promote it.
 - [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:
 
 ```bash

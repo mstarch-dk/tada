@@ -40,7 +40,6 @@ import (
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
-	"tada/internal/stagingsync"
 	"tada/internal/tracing"
 )
 
@@ -59,7 +58,7 @@ type Activities struct {
 	Pool    *pgxpool.Pool
 	Objects *s3.Client
 	Keeper  *runcreds.Keeper
-	// Forgejo is the address of staging for this worker, and Token that of
+	// Forgejo is its address for this worker, and Token that of
 	// tada-bot. A sandbox gets neither.
 	Forgejo, Token string
 	// SandboxForgejo is the same Forgejo as a sandbox reaches it.
@@ -198,7 +197,7 @@ func (a *Activities) endStep(ctx context.Context, step uuid.UUID, status, reason
 	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgText(shorten(modelgateway.Redact(reason, nil), 2000))})
 }
 
-// remote is a branch on staging, with the rights of tada-bot.
+// remote is a branch on Forgejo, with the rights of tada-bot.
 func (a *Activities) remote(repository, branch string) gitclone.Remote {
 	return gitclone.Remote{URL: a.Forgejo + "/" + repository + ".git", Branch: branch, User: "tada-bot", Token: a.Token}
 }
@@ -255,19 +254,10 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if at := slices.IndexFunc(used, isPipeline); at >= 0 {
 			plan.Pipeline = &used[at]
 		}
-		staging, err := a.staging(ctx, row.StagingName)
-		if err != nil {
+		if plan.Base, err = a.main(ctx, row.StagingName); err != nil {
 			return err
 		}
-		plan.Product = staging.Product
-		c, _, remove, err := a.clone(ctx, a.remote(row.StagingName, StagingBranch))
-		if err != nil {
-			return err
-		}
-		defer remove()
-		if plan.Base, err = point(ctx, c, staging.Tip); err != nil {
-			return err
-		}
+		plan.Product = plan.Base.Commit
 		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pgUUID(run), BaseCommit: plan.Base.Commit})
 		if err != nil {
 			return err
@@ -348,36 +338,33 @@ func environmentOf(product string) (string, error) {
 	return "", fmt.Errorf("no file in definitions/environments is for %s", product)
 }
 
-// staging reads the state of staging/main. A new repository gets the branch from
-// main. Bringing a newer product to staging is not the work of a run.
-func (a *Activities) staging(ctx context.Context, repository string) (stagingsync.Staging, error) {
-	return inSync(ctx, a, repository, func(s *stagingsync.Syncer) (stagingsync.Staging, error) {
-		state, err := s.Read(ctx)
-		if errors.Is(err, stagingsync.ErrNoBranch) {
-			state, err = s.Create(ctx)
-		}
-		return state, err
-	})
+// main is the copy of the product's main on Forgejo, which integrations keeps up
+// to date. Every run begins there, and none on the change of another.
+func (a *Activities) main(ctx context.Context, repository string) (Point, error) {
+	c, _, remove, err := a.clone(ctx, a.remote(repository, mainBranch))
+	if errors.Is(err, gitclone.ErrNoBranch) {
+		return Point{}, person("the repository %s has no branch main on Forgejo; integrations copies it from the product", repository)
+	}
+	if err != nil {
+		return Point{}, err
+	}
+	defer remove()
+	return point(ctx, c, "refs/tada/0")
 }
 
-func inSync[T any](ctx context.Context, a *Activities, repository string, do func(*stagingsync.Syncer) (T, error)) (T, error) {
-	var none T
-	dir, err := os.MkdirTemp("", "tada-staging-")
-	if err != nil {
-		return none, err
+// onMain refuses a base that is not in the main of the product: that of a run
+// from before every change stood alone, or from before the product's history was
+// rewritten. main is a commit or a ref in the clone.
+func onMain(ctx context.Context, c *gitclone.Clone, base, main string) error {
+	is, err := c.IsAncestor(ctx, base, main)
+	var failed *gitclone.Error
+	if errors.As(err, &failed) && failed.Code == 128 {
+		err = nil // the clone does not have the commit at all
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	syncer, err := stagingsync.Open(ctx, dir, a.remote(repository, StagingBranch), a.remote(repository, "main"))
-	if err != nil {
-		return none, err
+	if err == nil && !is {
+		err = person("the run did not begin on the main of the product as it is now, so its change cannot stand alone; start a new run")
 	}
-	result, err := do(syncer)
-	for _, known := range []error{stagingsync.ErrDamaged, stagingsync.ErrNoBranch, gitclone.ErrRefused} {
-		if errors.Is(err, known) {
-			return none, person("staging cannot be used: %v", err)
-		}
-	}
-	return result, err
+	return err
 }
 
 // Baseline records how the tests go without the change.
@@ -390,16 +377,16 @@ func (a *Activities) Baseline(ctx context.Context, in StepInput) error {
 		defer remove()
 		broken, err := a.Gates.Baseline(ctx, change)
 		if err == nil && broken != "" {
-			err = person("staging does not pass its own checks, so nothing can be compared with it: %s", shorten(broken, 1500))
+			err = person("main does not pass its own checks, so nothing can be compared with it: %s", shorten(broken, 1500))
 		}
 		return err
 	})
 }
 
-// change makes the clone for the gates. If staging has moved, the change is
-// judged as a commit on top of the newer one. Nobody else sees that commit.
+// change makes the clone for the gates. They judge the change on the main that it
+// was made on.
 func (a *Activities) change(ctx context.Context, step uuid.UUID, run db.GetRunRow, in StepInput) (Change, func(), error) {
-	remotes := []gitclone.Remote{a.remote(run.StagingName, StagingBranch)}
+	remotes := []gitclone.Remote{a.remote(run.StagingName, mainBranch)}
 	if in.Head != in.Plan.Base {
 		remotes = append(remotes, a.remote(run.StagingName, runcreds.Branch(in.Run)))
 	}
@@ -408,11 +395,7 @@ func (a *Activities) change(ctx context.Context, step uuid.UUID, run db.GetRunRo
 		return Change{}, nil, err
 	}
 	change := Change{Step: step, Clone: dir, Base: in.Plan.Base.Commit, Commit: in.Head.Commit, Pull: a.pulls(run)}
-	if in.Onto != "" {
-		change.Base = in.Onto
-		change.Commit, err = merged(ctx, c, in)
-	}
-	if err == nil {
+	if err = onMain(ctx, c, change.Base, "refs/tada/0"); err == nil {
 		change.Snapshot, err = a.Images.Open(ctx, in.Plan.Image)
 	}
 	if err != nil {
@@ -422,23 +405,8 @@ func (a *Activities) change(ctx context.Context, step uuid.UUID, run db.GetRunRo
 	return change, remove, nil
 }
 
-func merged(ctx context.Context, c *gitclone.Clone, in StepInput) (string, error) {
-	tree, conflicts, err := c.Merge(ctx, in.Plan.Base.Commit, in.Onto, in.Head.Commit)
-	if err != nil {
-		return "", err
-	}
-	if len(conflicts) > 0 {
-		return "", conflict(conflicts)
-	}
-	head, err := c.Read(ctx, in.Head.Commit)
-	if err != nil {
-		return "", err
-	}
-	return c.Write(ctx, tree, "Change of run "+in.Run.String()+" on a newer staging", head.Date, head.Author, in.Onto)
-}
-
 func conflict(files []string) error {
-	return person("the change does not fit on a newer change in staging; both changed %s", shorten(fmt.Sprintf("%q", files), 1500))
+	return person("the change does not fit on the main of now; both changed %s", shorten(fmt.Sprintf("%q", files), 1500))
 }
 
 // Implement lets the agent work. There is one sandbox for each step, also when
@@ -568,9 +536,9 @@ func (i issuer) Credentials(ctx context.Context, step uuid.UUID) (agentrun.Crede
 }
 
 // contextFiles returns the instructions for agents as they are in the product,
-// and not as a change in staging has them (threat T02).
+// and not as the change of the run has them (threat T02).
 func (a *Activities) contextFiles(ctx context.Context, repository, product string) (map[string]string, error) {
-	c, _, remove, err := a.clone(ctx, a.remote(repository, StagingBranch))
+	c, _, remove, err := a.clone(ctx, a.remote(repository, mainBranch))
 	if err != nil {
 		return nil, err
 	}
@@ -767,7 +735,8 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 	return verdict, err
 }
 
-// Deliver puts the change in staging, if staging then has the tree that passed.
+// Deliver makes the end of the run's branch its change, with what a person sees
+// before the decision. It publishes nothing: the branch is there already.
 func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delivery, err error) {
 	err = a.step(ctx, stepDeliver, in, func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error {
 		explanation, note, err := a.words(ctx, in.Run, cmp.Or(in.Agent, stepImplement))
@@ -782,29 +751,13 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
-		var evidence promotion.Evidence
-		delivery, err = inSync(ctx, a, run.StagingName, func(s *stagingsync.Syncer) (Delivery, error) {
-			change, conflicts, err := s.AddTested(ctx, in.Run.String(), runcreds.Branch(in.Run), in.Plan.Base.Commit, in.Tree)
-			switch {
-			case errors.Is(err, stagingsync.ErrStale):
-				now, err := s.Read(ctx)
-				return Delivery{Moved: now.Tip}, err
-			case len(conflicts) > 0:
-				return Delivery{}, conflict(conflicts)
-			case err != nil:
-				return Delivery{}, err
-			}
-			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
-			evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
-			evidence.Criteria = criteriaOf(found.Criteria, review)
-			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
-		})
+		evidence, err := a.describe(ctx, in, run, explanation)
 		if err != nil {
 			return err
 		}
-		if delivery.Moved != "" {
-			return a.endStep(ctx, step, "failed", "staging has a newer change; the gates judge again")
-		}
+		evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
+		evidence.Criteria = criteriaOf(found.Criteria, review)
+		delivery.Staging = in.Head
 		// First what the approver sees, so that no change waits without it.
 		if err := evidence.Store(ctx, db.New(a.Pool), a.Objects, agentrun.Bucket, in.Run, step); err != nil {
 			return err
@@ -817,6 +770,30 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		return a.endStep(ctx, step, "succeeded", "")
 	})
 	return delivery, err
+}
+
+// describe compares the change with the main that it was made on. The branch must
+// have what the gates have seen.
+func (a *Activities) describe(ctx context.Context, in StepInput, run db.GetRunRow, explanation string) (promotion.Evidence, error) {
+	c, _, remove, err := a.clone(ctx, a.remote(run.StagingName, runcreds.Branch(in.Run)), a.remote(run.StagingName, mainBranch))
+	if err != nil {
+		return promotion.Evidence{}, err
+	}
+	defer remove()
+	if err := onMain(ctx, c, in.Plan.Base.Commit, "refs/tada/1"); err != nil {
+		return promotion.Evidence{}, err
+	}
+	head, err := point(ctx, c, "refs/tada/0")
+	if err != nil {
+		return promotion.Evidence{}, err
+	}
+	if head != in.Head {
+		return promotion.Evidence{}, person("the branch of the run has commits that tada did not make")
+	}
+	if head.Tree != in.Tree {
+		return promotion.Evidence{}, person("the gates judged the tree %s, and the branch of the run has %s", in.Tree, head.Tree)
+	}
+	return promotion.Describe(ctx, c, in.Plan.Base.Commit, head.Commit, explanation)
 }
 
 // words are those of the agent that made the change: its last message and its

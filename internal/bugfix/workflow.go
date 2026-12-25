@@ -30,8 +30,8 @@ type Point struct {
 // Plan is what stays the same during a run.
 type Plan struct {
 	Base Point
-	// Product is the commit of the product below the base. The files with
-	// instructions for agents come from it.
+	// Product has the files with instructions for agents. It is the base, except in
+	// a run from before every change stood alone.
 	Product string
 	// Image is the snapshot for the agent and the gates.
 	Image string
@@ -57,7 +57,7 @@ type StepInput struct {
 	Plan       Plan
 	// Head is the end of the branch of the run.
 	Head Point
-	// Onto is the newer staging on which the change is judged, or empty.
+	// Onto is only for old histories: a newer staging on which the change was judged.
 	Onto string
 	// Tree is the one that passed the gates, for the delivery.
 	Tree string
@@ -84,11 +84,11 @@ type Committed struct {
 	Refused string
 }
 
-// Delivery is the end of a step that puts the change in staging.
+// Delivery is the change of a run, for a person to decide about.
 type Delivery struct {
 	Staging Point
-	// Moved is the new end of staging, if another change was faster. Nothing is
-	// delivered then.
+	// Moved is only for old histories: the new end of staging, when another change
+	// was faster. Now each change stands alone, so it is always empty.
 	Moved string
 }
 

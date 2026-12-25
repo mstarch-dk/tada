@@ -87,7 +87,7 @@ func describe(t *testing.T, before, after map[string]string) Evidence {
 	require.NoError(t, err)
 	commit, err := c.Fetch(t.Context(), remote, "refs/test/head")
 	require.NoError(t, err)
-	e, err := Describe(t.Context(), c, commit, "")
+	e, err := Describe(t.Context(), c, commit+"^", commit, "")
 	require.NoError(t, err)
 	return e
 }
