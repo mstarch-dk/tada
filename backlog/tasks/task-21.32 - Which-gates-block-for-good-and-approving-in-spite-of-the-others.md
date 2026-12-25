@@ -1,15 +1,15 @@
 ---
 id: TASK-21.32
 title: Which gates block for good, and approving in spite of the others
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-25T10:30:19Z'
-updated_date: '2026-12-25T12:18:13Z'
+updated_date: '2026-12-25T14:04:36Z'
 field_updated_at:
-  status: '2026-12-25T10:42:12.853Z'
+  status: '2026-12-25T14:04:36.703Z'
   assignee: '2026-12-25T10:42:12.853Z'
-  content: '2026-12-25T12:18:13.813Z'
+  content: '2026-12-25T14:04:36.703Z'
 labels:
   - gates
   - phase-2
@@ -30,6 +30,88 @@ references:
     docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md
   - docs/threat-model.md
   - https://github.com/mstarch-dk/tada/pull/127
+modified_files:
+  - cmd/orchestrator-worker/flow_test.go
+  - cmd/orchestrator-worker/gates.go
+  - cmd/tada/change.go
+  - cmd/tada/change_test.go
+  - cmd/tada/main.go
+  - cmd/tada/outcome.go
+  - cmd/tada/outcome_test.go
+  - db/migrations/00040_approval_in_spite_of_gates.sql
+  - db/queries/auth.sql
+  - db/queries/gates.sql
+  - db/queries/outcome.sql
+  - db/queries/promotion.sql
+  - definitions/gates/existing_tests.yaml
+  - definitions/gates/lint.yaml
+  - definitions/gates/reproduction.yaml
+  - definitions/gates/test_integrity.yaml
+  - definitions/gates/tests.yaml
+  - definitions/schemas/gate.schema.json
+  - dev/fakes/README.md
+  - dev/fakes/agent/leaves-a-finding.json
+  - dev/schema/migrations_test.go
+  - docs/admin/routine.md
+  - docs/adr/0006-supported-and-refused-task-types-for-the-mvp.md
+  - docs/adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md
+  - docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md
+  - >-
+    docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
+  - >-
+    docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md
+  - docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md
+  - docs/adr/README.md
+  - docs/architecture/pipeline.md
+  - docs/architecture/promotion.md
+  - docs/architecture/schema.md
+  - docs/guide/commands.md
+  - docs/guide/decide.md
+  - docs/guide/runs.md
+  - docs/introduction.md
+  - docs/threat-model.md
+  - internal/artifact/schema.go
+  - internal/artifact/schemas/gate-results.v5.schema.json
+  - internal/artifact/types.go
+  - internal/auth/approval.go
+  - internal/auth/assistants_database_test.go
+  - internal/auth/database_test.go
+  - internal/bugfix/README.md
+  - internal/bugfix/activities.go
+  - internal/bugfix/gates.go
+  - internal/bugfix/pipeline.go
+  - internal/bugfix/workflow.go
+  - internal/bugfix/workflow_test.go
+  - internal/definition/definition.go
+  - internal/definition/definition_test.go
+  - internal/environment/README.md
+  - internal/environment/readiness.go
+  - internal/environment/readiness_test.go
+  - internal/gates/README.md
+  - internal/gates/applies_test.go
+  - internal/gates/existing.go
+  - internal/gates/gates.go
+  - internal/gates/gates_test.go
+  - internal/gates/integrity/removed.go
+  - internal/gates/integrity/removed_test.go
+  - internal/gates/judge.go
+  - internal/gates/plan.go
+  - internal/gates/removed.go
+  - internal/gates/removed_test.go
+  - internal/gates/rule/results.go
+  - internal/gates/store.go
+  - internal/promotion/README.md
+  - internal/promotion/api.go
+  - internal/promotion/change.go
+  - internal/promotion/forgejo_test.go
+  - internal/promotion/github_test.go
+  - internal/promotion/keeper.go
+  - internal/promotion/outcome_api.go
+  - proto/tada/v1/change.proto
+  - proto/tada/v1/outcome.proto
+  - web/src/App.test.tsx
+  - web/src/decision.tsx
+  - web/src/run.tsx
 parent_task_id: TASK-21
 priority: medium
 type: feature
@@ -40,6 +122,10 @@ workflow_history:
   - at: '2026-12-25T10:42:12Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T14:04:36Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
 ---
 
 ## Description
@@ -50,16 +136,16 @@ The nine gates of the bug-fix pipeline all have a veto, and nobody can lift it. 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After three tries in which only lint, test_integrity, existing_tests or reproduction still fail, the change waits for the approval that exists, and no second stop is added
-- [ ] #2 The last try also runs the gates after such a failure, so the approver knows that the change builds and its tests pass; if changed_files, secrets, dependencies, build or tests fails, nobody can approve it
-- [ ] #3 No definition can make one of these five gates warn or leave it to a person, shown by a test for each
-- [ ] #4 An approval names exactly the gates that are still open and has a reason; without a reason, with another list or for another tree it is refused
-- [ ] #5 Only a person with the role approver and a login of the last hour can do it; an agent and an assistant are refused, shown by tests
-- [ ] #6 The gate result stays failed, and the approval, the audit log, the page, tada review and the pull request show the gates and the reason, with a hostile reason harmless on GitHub
-- [ ] #7 A repository whose main has linter findings can still have runs, and the approver reads that old and new findings cannot be told apart
-- [ ] #8 tada outcomes shows for each gate how often it was open and how often it was approved, so that the owner can see which gate should only warn
-- [ ] #9 The ADR, notes on the older ones, the threat model, the diagrams and the guide for approvers describe it
-- [ ] #10 An outdated test that the plan of the agent names with an acceptance criterion, and that is really gone from the code, no longer fails the gate tests; every other missing test still does, never for a refactoring, and the approver sees the list of removed tests
+- [x] #1 After three tries in which only lint, test_integrity, existing_tests or reproduction still fail, the change waits for the approval that exists, and no second stop is added
+- [x] #2 The last try also runs the gates after such a failure, so the approver knows that the change builds and its tests pass; if changed_files, secrets, dependencies, build or tests fails, nobody can approve it
+- [x] #3 No definition can make one of these five gates warn or leave it to a person, shown by a test for each
+- [x] #4 An approval names exactly the gates that are still open and has a reason; without a reason, with another list or for another tree it is refused
+- [x] #5 Only a person with the role approver and a login of the last hour can do it; an agent and an assistant are refused, shown by tests
+- [x] #6 The gate result stays failed, and the approval, the audit log, the page, tada review and the pull request show the gates and the reason, with a hostile reason harmless on GitHub
+- [x] #7 A repository whose main has linter findings can still have runs, and the approver reads that old and new findings cannot be told apart
+- [x] #8 tada outcomes shows for each gate how often it was open and how often it was approved, so that the owner can see which gate should only warn
+- [x] #9 The ADR, notes on the older ones, the threat model, the diagrams and the guide for approvers describe it
+- [x] #10 An outdated test that the plan of the agent names with an acceptance criterion, and that is really gone from the code, no longer fails the gate tests; every other missing test still does, never for a refactoring, and the approver sees the list of removed tests
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -177,6 +263,18 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 
     **Documents:** the first of the "three limits" in the ADR goes, ADR-0045 gets a note, and T18 of the threat model, `internal/gates/README.md` and `docs/guide/decide.md` describe it.
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Five gates block for good: changed_files, secrets, dependencies, build and tests. After the last try, a person can approve in spite of lint, test_integrity, existing_tests and reproduction, with a reason that the audit log, the page, tada review and the pull request show. The result stays failed. The last try runs all gates. A plan can also remove an outdated test, within the limits that the owner accepted (ADR-0046).
+
+**Evidence:** make check on 813a665, c9fc504 and 77fc373. Each required suite passed on one of them, and nothing for it changed since. TestOpenGate and TestGates lead real runs of fake agents to the approval, TestFloor has the five gates, TestInSpiteOfGates the approval, TestAssistantCannotApprove the assistant, TestRemovedTests and TestExistingTests the removed tests.
+
+**Not checked:** an approval by hand in a running stack. kill-test was recommended and did not run, because the recovery of a run did not change.
+
+**To know:** a change that repairs nothing now also reaches the approver after three tries, if it only fails gates that a person can accept. A weaker test with a new name beside a removed one is not recognised; the approver sees the removed test first.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
