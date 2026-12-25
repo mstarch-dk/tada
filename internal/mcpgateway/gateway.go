@@ -190,8 +190,11 @@ func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server str
 			return err
 		}
 		out = checked.Result
-		if len(checked.Flags) > 0 {
-			log.Printf("run %s: the result of %s/%s, call %s, looks suspicious: %s", c.Run, server, called.Tool, id, strings.Join(checked.Flags, ", "))
+		if slices.Contains(checked.Flags, flagCut) {
+			log.Printf("run %s: the result of %s/%s, call %s, has %d bytes, and the agent got only its beginning", c.Run, server, called.Tool, id, len(result))
+		}
+		if suspicious := slices.DeleteFunc(slices.Clone(checked.Flags), func(f string) bool { return f == flagCut }); len(suspicious) > 0 {
+			log.Printf("run %s: the result of %s/%s, call %s, looks suspicious: %s", c.Run, server, called.Tool, id, strings.Join(suspicious, ", "))
 		}
 		return q.FinishToolCall(ctx, db.FinishToolCallParams{
 			ID: pgUUID(id), Status: checked.Status, Reason: pgtype.Text{String: checked.Withheld, Valid: checked.Withheld != ""},

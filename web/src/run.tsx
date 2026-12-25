@@ -471,6 +471,8 @@ function Steps({ run }: { run: GetRunResponse }) {
                     <div className="under">
                       agent <Text>{step.agent.reason || "works"}</Text>, {String(step.agent.events)} events
                       {step.agent.messages > 0 && `, ${step.agent.messages} messages of a person`}
+                      {step.agent.cutModelAnswers > 0 && <div>Answers of the model that were cut off at their limit: {step.agent.cutModelAnswers}</div>}
+                      {step.agent.cutToolAnswers > 0 && <div>Answers of tools that the agent did not get as a whole: {step.agent.cutToolAnswers}</div>}
                       {step.agent.detail && <Block>{step.agent.detail}</Block>}
                     </div>
                   )}

@@ -33,6 +33,14 @@ UPDATE tool_calls
 SET status = @status, reason = sqlc.narg(reason), result_bytes = @result_bytes, flags = @flags, ended_at = now()
 WHERE id = @id;
 
+-- name: ListCutAnswers :many
+-- How many answers of a model reached their limit in each step, and how many
+-- answers of tools the agent did not get as a whole.
+SELECT s.id AS step_id,
+       (SELECT count(*) FROM model_calls c WHERE c.step_id = s.id AND c.stop_reason = 'max_tokens')::integer AS of_models,
+       (SELECT count(*) FROM tool_calls c WHERE c.step_id = s.id AND (c.status = 'withheld' OR 'cut' = ANY(c.flags)))::integer AS of_tools
+FROM steps s WHERE s.run_id = @run_id;
+
 -- name: ListApprovedTools :many
 -- What runs can use now.
 SELECT t.server, t.tool, d.sha256

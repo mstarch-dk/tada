@@ -1,6 +1,10 @@
 package modelgateway
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 // cutOff is how each provider answers when the limit on tokens is reached while
 // the model writes the second of two calls of tools.
@@ -31,13 +35,52 @@ func TestCutOffCall(t *testing.T) {
 			if failure != nil || result.Stop != StopCutOff {
 				t.Fatalf("%v, %+v", failure, result)
 			}
-			cut := `,{"type":"tool_use","id":"b","name":"file_editor","input":{"command":"create"}}` // today, half a call
-			if target.provider.Name == "mistral" {
-				cut = "" // today, dropped without a word
-			}
 			sameJSON(t, answer, `{"id":"i","type":"message","role":"assistant","model":"m","stop_reason":"max_tokens","stop_sequence":null,
-				"content":[{"type":"text","text":"Two."},{"type":"tool_use","id":"a","name":"terminal","input":{"command":"ls"}}`+cut+`],
+				"content":[{"type":"text","text":"Two."},{"type":"tool_use","id":"a","name":"terminal","input":{"command":"ls"}},
+					{"type":"tool_use","id":"b","name":"file_editor","input":`+string(cutOffInput)+`}],
 				"usage":{"input_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":7}}`)
 		})
+	}
+}
+
+func TestCheckCalls(t *testing.T) {
+	call := func(id, name, input string) Block {
+		return Block{Type: blockToolUse, ID: id, Name: name, Input: json.RawMessage(input)}
+	}
+	cut := string(cutOffInput)
+	for name, c := range map[string]struct {
+		stop    string
+		content []Block
+		want    string // the inputs
+	}{
+		"complete":                 {"tool_use", []Block{call("a", "t", `{}`)}, `{}`},
+		"broken, and not cut":      {"tool_use", []Block{call("a", "t", `{"x`)}, "error"},
+		"text after the call":      {StopCutOff, []Block{call("a", "t", `{}`), {Type: blockText, Text: "And"}}, `{}`},
+		"broken before the end":    {StopCutOff, []Block{call("a", "t", `{"x`), {Type: blockText, Text: "And"}}, cut},
+		"nothing of the input yet": {StopCutOff, []Block{call("a", "t", ``)}, cut},
+		"not even a name":          {StopCutOff, []Block{call("", "", ``)}, cut},
+		"only text":                {StopCutOff, []Block{{Type: blockText, Text: "And"}}, ""},
+		"nothing":                  {StopCutOff, nil, ""},
+	} {
+		answer := Answer{ID: "i", StopReason: c.stop, Content: c.content}
+		got := ""
+		if err := answer.checkCalls(); err != nil {
+			got = "error"
+		}
+		for _, b := range answer.Content {
+			if got != "error" && b.Type == blockToolUse {
+				got += string(b.Input)
+				if b.ID == "" || b.Name == "" {
+					t.Errorf("%s: an agent cannot answer %+v", name, b)
+				}
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	answer, err := decodeMessages([]byte(strings.Replace(cutMessage, "max_tokens", "model_context_window_exceeded", 1)))
+	if err != nil || answer.StopReason != StopCutOff {
+		t.Errorf("%+v, %v", answer, err)
 	}
 }

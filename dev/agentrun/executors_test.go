@@ -493,8 +493,9 @@ func (c *contract) testTools(t *testing.T, start starter) {
 }
 
 // testCutAnswers: how much of the answer of a tool OpenHands gives to the model,
-// and what it does with a call of a tool that the limit of an answer cut off. In
-// the mode fake, the input tokens are an estimate from the size of the request.
+// which mcp-gateway stays below, and that it does not run a call that the limit of
+// an answer cut off. In the mode fake, the input tokens are an estimate from the
+// size of the request.
 func (c *contract) testCutAnswers(t *testing.T) {
 	j := c.start(t, openhands.New(c.sandboxes), "cut-answers", func(j *job) { j.attempt.Tools = []string{"fixture/big"} })
 	outcome := j.wait(t)
@@ -508,7 +509,8 @@ func (c *contract) testCutAnswers(t *testing.T) {
 	assert.InDelta(t, 48_000, float64(tokens[1]-tokens[0])*characters, 1500, "as a whole")
 	assert.InDelta(t, 50_000, float64(tokens[2]-tokens[1])*characters, 1500, "cut by OpenHands")
 	events := strings.Join(j.events(t), "\n")
-	assert.Contains(t, events, "echo half", "today, half of a call runs")
+	assert.NotContains(t, events, "echo half")
+	assert.Contains(t, events, "tada_cut_off", "the agent learns why its call did not run")
 }
 
 // testLost: rule 4, a lost sandbox is never made again for the same attempt.

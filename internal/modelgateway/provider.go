@@ -21,7 +21,9 @@ type Provider struct {
 	// provider does not have. The run id can help the provider to cache.
 	Encode func(req Request, runID string) (any, error)
 	// Decode reads an answer with status 200. With an error, the answer still
-	// has the usage if it is known, because it must be paid for.
+	// has the usage if it is known, because it must be paid for. It names the
+	// limit on tokens StopCutOff, and leaves the input of a call of a tool as it
+	// is: checkCalls looks at it.
 	Decode func(body []byte) (Answer, error)
 	// TooLong is in the provider's error when a conversation no longer fits.
 	TooLong string

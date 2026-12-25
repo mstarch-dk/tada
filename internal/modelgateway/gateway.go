@@ -439,6 +439,9 @@ func (g *Gateway) receive(p prepared, result Result, body []byte) ([]byte, Resul
 	} else {
 		result.Usage, result.Cost = *answer.Usage, p.route.Price.cost(*answer.Usage)
 	}
+	if err == nil {
+		err = answer.checkCalls()
+	}
 	var out []byte
 	if err == nil {
 		out, err = encode(answer)

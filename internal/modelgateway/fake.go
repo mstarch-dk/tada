@@ -89,7 +89,11 @@ func (g *Gateway) fake(script string, p prepared) ([]byte, Result, *refusal) {
 // offline finishes an answer that no provider gave. Its cost is what it would
 // have been, so that the budget of the run works as in a real one.
 func (p prepared) offline(answer Answer) ([]byte, Result, *refusal) {
-	out, err := encode(answer)
+	err := answer.checkCalls()
+	var out []byte
+	if err == nil {
+		out, err = encode(answer)
+	}
 	if err != nil {
 		return nil, Result{Err: shorten(err.Error())}, &refusal{status: http.StatusBadGateway, message: "the answer cannot be used"}
 	}

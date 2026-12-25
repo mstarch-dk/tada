@@ -19,10 +19,12 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"tada/internal/backlog"
+	"tada/internal/untrusted"
 )
 
 // The headers of internal/mcpgateway, whose tests use this server and so cannot
@@ -67,7 +69,7 @@ var tools = []any{
 		"Search the backlog of this repository: work that was released to tada or is finished. Returns the number, state and title of at most 20 items that contain every word of the query. Use it to find out whether something was decided or done before.",
 		"query", "Words to look for. Leave it empty for the items that changed last."),
 	describe("read", "Read an item of the backlog",
-		"Read one item of the backlog of this repository: its description, acceptance criteria, links and result.",
+		"Read one item of the backlog of this repository: its description, acceptance criteria, links and result. "+inParts,
 		"number", "The number of the item, such as MR-12."),
 	writes("ask", "Ask a person",
 		"Ask a person of tada for a decision or a permission without which the work cannot be finished. If somebody has answered the same question before, you get the answer. Otherwise your work ends at once and nothing of it is kept: tada begins the item again after a yes, and then tells you the answer. So ask as soon as you know it, and never for what you can decide yourself.",
@@ -101,7 +103,7 @@ var tools = []any{
 			"not_covered": notCovered,
 		}, "items", "not_covered"),
 	describe("plan_show", "Show the plan",
-		"Show the plan that you work on, as it is now: its faults, its items in their order with their versions, and what it does not cover. Or show one item of it with its texts.",
+		"Show the plan that you work on, as it is now: its faults, its items in their order with their versions, and what it does not cover. Or show one item of it with its texts. "+inParts,
 		"number", "The number of an item of the plan, such as MR-12. Leave it empty for the whole plan."),
 	writes("plan_add", "Add an item to the plan",
 		"Add one item to the plan that you work on. It becomes a draft, and nothing starts. You get its number and the faults that the plan has now. A plan can have 100 items, with those that were removed. A long plan does not fit into one call of the tool plan: store its first items with that one, and add the others with this one.",
@@ -177,12 +179,19 @@ func writes(name, title, description string, texts [][2]string, more map[string]
 	}
 }
 
+// Only for a tool that shows something which nobody can make shorter by asking
+// for less.
+const inParts = "A long answer comes in parts, and its first line says how many there are."
+
 func describe(name, title, description, argument, about string) map[string]any {
 	schema := map[string]any{
 		"type": "object", "additionalProperties": false,
 		"properties": map[string]any{argument: map[string]any{"type": "string", "description": about}},
 	}
-	if argument != "query" && name != "plan_show" {
+	if name != "search" {
+		schema["properties"].(map[string]any)["part"] = map[string]any{"type": "integer", "description": "Which part of a long answer. Leave it out for the first one."}
+	}
+	if name == "read" {
 		schema["required"] = []string{argument}
 	}
 	return map[string]any{
@@ -294,10 +303,11 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 		Title, Description, Type        string
 		Done, Decided                   string
 		NotChecked                      string `json:"not_checked"`
+		Part                            int
 	}
 	if len(arguments) > 0 {
 		if err := json.Unmarshal(arguments, &given); err != nil {
-			return "", fmt.Errorf("the arguments must be texts%w", errMistake)
+			return "", fmt.Errorf("the arguments do not have the form that the description of the tool gives%w", errMistake)
 		}
 	}
 	switch tool {
@@ -312,7 +322,7 @@ func (s Server) call(r *http.Request, tool string, arguments json.RawMessage) (s
 		if err != nil {
 			return "", err
 		}
-		return show(item), nil
+		return part(show(item), given.Part)
 	case "ask":
 		d, err := s.Backlog.AskAsAgent(r.Context(), backlog.Run(run), repository, given.Question, given.Reason)
 		if err != nil {
@@ -376,6 +386,7 @@ func (s Server) step(ctx context.Context, run backlog.Actor, repository uuid.UUI
 		WaitsFor       *[]string `json:"waits_for"`
 		Covers         *[]int
 		NotCovered     *[]backlog.NotCovered `json:"not_covered"`
+		Part           int
 	}
 	if len(arguments) > 0 {
 		if err := json.Unmarshal(arguments, &given); err != nil {
@@ -394,7 +405,11 @@ func (s Server) step(ctx context.Context, run backlog.Actor, repository uuid.UUI
 	did := ""
 	switch tool {
 	case "plan_show":
-		return s.Backlog.ShowPlan(ctx, run, repository, given.Number)
+		shown, err := s.Backlog.ShowPlan(ctx, run, repository, given.Number)
+		if err != nil {
+			return "", err
+		}
+		return part(shown, given.Part)
 	case "plan_add":
 		c, err = s.Backlog.AddToPlan(ctx, run, repository, one)
 		did = "is in the plan now, with the version 0"
@@ -464,12 +479,12 @@ func show(i backlog.ForAgent) string {
 		}
 		fmt.Fprintf(&b, "Link: %s %s [%s] %s\n", words[l.Kind][side], l.Number, l.State, oneLine(l.Title))
 	}
-	part := func(title, text string) {
+	section := func(title, text string) {
 		if text = strings.TrimSpace(text); text != "" {
 			fmt.Fprintf(&b, "\n%s:\n\n%s\n", title, text)
 		}
 	}
-	part("Description", i.Body)
+	section("Description", i.Body)
 	var criteria strings.Builder
 	for _, c := range i.Criteria {
 		met := " "
@@ -478,20 +493,53 @@ func show(i backlog.ForAgent) string {
 		}
 		fmt.Fprintf(&criteria, "%d. [%s] %s\n", c.Number, met, c.Text)
 	}
-	part("Acceptance criteria", criteria.String())
-	part("Result", first(i.FinalSummary))
-	part("Notes", first(i.Notes))
+	section("Acceptance criteria", criteria.String())
+	section("Result", i.FinalSummary)
+	section("Notes", i.Notes)
 	return b.String()
 }
 
-// first keeps an answer below the 256 KiB of mcp-gateway, which would withhold
-// all of it otherwise. A description has at most 64 Ki characters.
-func first(text string) string {
-	const most = 20000
-	if runes := []rune(text); len(runes) > most {
-		return string(runes[:most]) + "\n\n[tada: the rest is not here, because it is too long]"
+// maxPart is how many characters a part of an answer has. mcp-gateway gives an
+// agent 48,000 of an answer, with its own words.
+const maxPart = 40_000
+
+// part returns one part of a text, from 1, and says which one it is if there are
+// several. 0 is the first one.
+func part(text string, number int) (string, error) {
+	parts := split(text)
+	if number == 0 {
+		number = 1
 	}
-	return text
+	if number < 1 || number > len(parts) {
+		return "", fmt.Errorf("there is no part %d: the answer has %d%w", number, len(parts), errMistake)
+	}
+	if len(parts) == 1 {
+		return text, nil
+	}
+	return fmt.Sprintf("This is part %d of %d. The argument part gives the others.\n\n%s", number, len(parts), parts[number-1]), nil
+}
+
+// split cuts a text at the end of a line, or within one that is very long. All
+// parts together are the text.
+func split(text string) []string {
+	var parts []string
+	begin, line, length, ofLine := 0, 0, 0, 0 // the last two: characters since the first two
+	for i, c := range text {
+		// As mcp-gateway counts, which makes hidden characters visible.
+		size := utf8.RuneCountInString(untrusted.Reveal(string(c)))
+		if length+size > maxPart {
+			if line > begin && ofLine < maxPart/2 {
+				parts, begin, length = append(parts, text[begin:line]), line, ofLine
+			} else {
+				parts, begin, length, ofLine = append(parts, text[begin:i]), i, 0, 0
+			}
+		}
+		length, ofLine = length+size, ofLine+size
+		if c == '\n' {
+			line, ofLine = i+1, 0
+		}
+	}
+	return append(parts, text[begin:])
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

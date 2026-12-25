@@ -101,9 +101,9 @@ func TestFromMistral(t *testing.T) {
 			  {"type":"tool_use","id":"x","name":"terminal","input":{"command":"ls"}},{"type":"tool_use","id":"y","name":"editor","input":{"path":"p"}}]`,
 			"tool_use",
 		},
-		"plain text":        {`{"content":"Done.","tool_calls":null}`, "stop", `[{"type":"text","text":"Done."}]`, "end_turn"},
-		"nothing":           {`{"content":null}`, "stop", `[]`, "end_turn"},
-		"cut off in a call": {`{"content":"","tool_calls":[{"id":"x","function":{"name":"terminal","arguments":"{\"comm"}}]}`, "length", `[]`, "max_tokens"},
+		"plain text": {`{"content":"Done.","tool_calls":null}`, "stop", `[{"type":"text","text":"Done."}]`, "end_turn"},
+		"nothing":    {`{"content":null}`, "stop", `[]`, "end_turn"},
+		"cut off":    {`{"content":"I will"}`, "length", `[{"type":"text","text":"I will"}]`, "max_tokens"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			answer, err := fromMistral([]byte(`{"id":"i","model":"m","choices":[{"message":` + c.message + `,"finish_reason":"` + c.reason + `"}],` + tokens + `}`))
@@ -124,6 +124,9 @@ func TestFromMistral(t *testing.T) {
 		"broken arguments": `{"message":{"tool_calls":[{"id":"x","function":{"name":"t","arguments":"{"}}]},"finish_reason":"tool_calls"}`,
 	} {
 		answer, err := fromMistral([]byte(`{"choices":[` + choice + `],` + tokens + `}`))
+		if err == nil {
+			err = answer.checkCalls()
+		}
 		if err == nil || answer.Usage == nil || answer.Usage.Output != 7 {
 			t.Errorf("%s: %+v, %v", name, answer, err)
 		}

@@ -1180,8 +1180,14 @@ type Agent struct {
 	Messages           int32  `protobuf:"varint,6,opt,name=messages,proto3" json:"messages,omitempty"`
 	// That it has not got, and does not get after its end.
 	UndeliveredMessages int32 `protobuf:"varint,7,opt,name=undelivered_messages,json=undeliveredMessages,proto3" json:"undelivered_messages,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Answers of the model that reached their limit on tokens. If one ended within
+	// a call of a tool, the call was not run and the agent was told.
+	CutModelAnswers int32 `protobuf:"varint,8,opt,name=cut_model_answers,json=cutModelAnswers,proto3" json:"cut_model_answers,omitempty"`
+	// Answers of tools of which the agent got only the beginning, or nothing. It
+	// was told so.
+	CutToolAnswers int32 `protobuf:"varint,9,opt,name=cut_tool_answers,json=cutToolAnswers,proto3" json:"cut_tool_answers,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -1259,6 +1265,20 @@ func (x *Agent) GetMessages() int32 {
 func (x *Agent) GetUndeliveredMessages() int32 {
 	if x != nil {
 		return x.UndeliveredMessages
+	}
+	return 0
+}
+
+func (x *Agent) GetCutModelAnswers() int32 {
+	if x != nil {
+		return x.CutModelAnswers
+	}
+	return 0
+}
+
+func (x *Agent) GetCutToolAnswers() int32 {
+	if x != nil {
+		return x.CutToolAnswers
 	}
 	return 0
 }
@@ -1793,7 +1813,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x0ecost_microeuro\x18\b \x01(\x03R\rcostMicroeuro\x12$\n" +
 	"\x05agent\x18\t \x01(\v2\x0e.tada.v1.AgentR\x05agent\x12'\n" +
 	"\x05gates\x18\n" +
-	" \x03(\v2\x11.tada.v1.StepGateR\x05gates\"\xec\x01\n" +
+	" \x03(\v2\x11.tada.v1.StepGateR\x05gates\"\xc2\x02\n" +
 	"\x05Agent\x12\x16\n" +
 	"\x06events\x18\x01 \x01(\x03R\x06events\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
@@ -1801,7 +1821,9 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\tpatch_key\x18\x04 \x01(\tR\bpatchKey\x12/\n" +
 	"\x13interrupt_requested\x18\x05 \x01(\bR\x12interruptRequested\x12\x1a\n" +
 	"\bmessages\x18\x06 \x01(\x05R\bmessages\x121\n" +
-	"\x14undelivered_messages\x18\a \x01(\x05R\x13undeliveredMessages\"\xb3\x01\n" +
+	"\x14undelivered_messages\x18\a \x01(\x05R\x13undeliveredMessages\x12*\n" +
+	"\x11cut_model_answers\x18\b \x01(\x05R\x0fcutModelAnswers\x12(\n" +
+	"\x10cut_tool_answers\x18\t \x01(\x05R\x0ecutToolAnswers\"\xb3\x01\n" +
 	"\bStepGate\x12\x12\n" +
 	"\x04gate\x18\x01 \x01(\tR\x04gate\x12\x1b\n" +
 	"\ttree_hash\x18\x02 \x01(\tR\btreeHash\x12\x18\n" +

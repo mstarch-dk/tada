@@ -236,7 +236,7 @@ func fromMistral(body []byte) (Answer, error) {
 	case "tool_calls":
 		out.StopReason = "tool_use"
 	case "length", "model_length":
-		out.StopReason = "max_tokens"
+		out.StopReason = StopCutOff
 	default:
 		return out, fmt.Errorf("the answer ended with %q", choice.FinishReason)
 	}
@@ -264,14 +264,7 @@ func fromMistral(body []byte) (Answer, error) {
 		if json.Unmarshal(raw, &text) == nil {
 			raw = json.RawMessage(text)
 		}
-		input, err := object(raw)
-		if err != nil {
-			if out.StopReason == "max_tokens" {
-				continue // the limit cut this call off
-			}
-			return out, fmt.Errorf("call of the tool %q: %w", c.Function.Name, err)
-		}
-		out.Content = append(out.Content, Block{Type: blockToolUse, ID: c.ID, Name: c.Function.Name, Input: input})
+		out.Content = append(out.Content, Block{Type: blockToolUse, ID: c.ID, Name: c.Function.Name, Input: raw})
 	}
 	return out, nil
 }
