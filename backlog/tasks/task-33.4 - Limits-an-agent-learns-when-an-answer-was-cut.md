@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T18:39:34Z'
-updated_date: '2026-12-25T19:36:48Z'
+updated_date: '2026-12-25T20:25:47Z'
 field_updated_at:
   status: '2026-12-25T19:20:45.011Z'
   assignee: '2026-12-25T19:20:45.011Z'
-  content: '2026-12-25T19:36:48.818Z'
+  content: '2026-12-25T20:25:47.717Z'
 labels:
   - limits
   - agents
@@ -77,3 +77,13 @@ Decisions:
 
 Not covered: a live provider was not asked. Hetzner could leave out the cut-off call itself; then only stop_reason and the page of the run show it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+An agent gets a whole tool answer, or its beginning with a clear text that it is incomplete and how to get the rest; backlog/read and backlog/plan_show give long answers in parts. A tool call that was cut off never runs, and the agent is told, in one place for every provider. tool_calls and model_calls record a cut answer, and the page of the run and tada show count them.
+
+Verified: make check on a027d7f, with one repeat of mcp-test after TestSizeOfArguments ran out of time on a loaded machine, and the real OpenHands server, also with runsc. No live provider was asked.
+
+After the merge: an administrator approves backlog/read and backlog/plan_show again in each installation.
+<!-- SECTION:FINAL_SUMMARY:END -->
