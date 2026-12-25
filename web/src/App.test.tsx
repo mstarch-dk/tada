@@ -25,10 +25,10 @@ const change: MessageInitShape<typeof GetChangeResponseSchema> = {
   repository: "acme/a", product: "acme/product", title: "Items missing", tree, explanation: "Before: 2 pages. After: 3 pages.",
   files: [{ path: "a.go", kind: "changed", addedLines: 1, removedLines: 1 }, { path: "data.csv", kind: "changed", addedLines: 2 }],
   diff: "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-old\n+new\n",
-  gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }],
+  gates: [{ gate: "tests", outcome: "passed", summary: "12 tests", notChecked: ["slow tests"] }, { gate: "changed_lines", outcome: "warned", summary: "The change has 401 lines" }],
   pullRequestTitle: "tada: Items missing", pullRequestBody: "An agent did this",
   closingNote: { done: "Rounds up", decided: "Not in the caller, because three use it", notChecked: "Very large reports" },
-  changedTests: { tests: [{ file: "pages_test.go", name: "TestPages", how: "changed", cause: "count in pages_test.go", criterion: 2, reason: "Pages begin at 1" }] },
+  changedTests: { tests: [{ file: "pages_test.go", name: "TestPages", how: "changed", cause: "count in pages_test.go", criterion: 2, reason: "Pages begin at 1" }], renames: [{ old: "Pages", new: "PageCount", file: "pages.go" }] },
   dependencies: {
     packages: [
       { system: "npm", name: "left-pad", version: "1.3.0", direct: true, licence: "WTFPL", published: "2018-04-09" },
@@ -113,7 +113,7 @@ test("a run shows its steps, cost, gates, findings, difference and what was not 
   for (const text of [
     "1.2300 EUR", "Before: 2 pages. After: 3 pages.", "Nobody has checked them", "Not in the caller, because three use it", "Very large reports", "12 tests", "slow tests", "TestPages is worse", "agent finished, 12 events",
     "+new", "No reviewer has looked at it", "tada: Items missing", tree,
-    "Look here first", "changed pages_test.go::TestPages, through count in pages_test.go", "Criterion 2: Pages begin at 1", "npm left-pad", "1.3.0New", "WTFPL", "2018-04-09", "Before: 4.17.20", "Needed by another package", "Known vulnerabilities, as before: GHSA-1",
+    "Look here first", "changed pages_test.go::TestPages, through count in pages_test.go", "Criterion 2: Pages begin at 1", "Warnings of the gates", "changed linesThe change has 401 lines", "New names in the tests", "Pages is now PageCount", "From pages.go", "npm left-pad", "1.3.0New", "WTFPL", "2018-04-09", "Before: 4.17.20", "Needed by another package", "Known vulnerabilities, as before: GHSA-1",
   ]) {
     expect(container.textContent).toContain(text);
   }
@@ -132,9 +132,11 @@ test("the page tells no new packages from packages that nobody looked at", async
   open(`/runs/${id}`, { change: { ...change, dependencies: undefined } });
   await screen.findByText(/No gate looked at them/);
   cleanup();
-  const { container } = open(`/runs/${id}`, { change: { ...change, changedTests: {} } });
+  const { container } = open(`/runs/${id}`, { change: { ...change, changedTests: {}, gates: [] } });
   await screen.findByText("Difference");
   expect(container.textContent).not.toContain("Look here first");
+  expect(container.textContent).not.toContain("New names in the tests");
+  expect(container.textContent).not.toContain("Warnings of the gates");
 });
 
 test("an outcome and a gate that the page does not know are shown", async () => {
@@ -243,7 +245,7 @@ test("text of an agent is only text", async () => {
     },
     change: {
       ...change, product: attack, sourceUrl: `javascript:window.attacked=true//${attack}`, problems: [attack], explanation: attack, gates: [gate], closingNote: { done: attack, decided: attack, notChecked: attack },
-      changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }] },
+      changedTests: { tests: [{ file: attack, name: attack, how: attack, cause: attack, reason: attack }], renames: [{ old: attack, new: attack, file: attack }] },
       dependencies: { packages: [{ system: attack, name: attack, version: attack, before: [attack], licence: attack, published: attack, vulnerabilities: [attack] }] },
       files: [{ path: attack, kind: "added", type: attack, notShown: attack, unseen: true }], diff: `diff --git a/x b/x\n@@ -0,0 +1,7 @@\n+${attack.replaceAll("\n", "\n+")}\n`,
       pullRequestTitle: attack, pullRequestBody: attack, decision: { decision: "approved", login: attack, reason: attack },

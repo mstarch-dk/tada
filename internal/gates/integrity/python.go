@@ -172,14 +172,29 @@ func (f *pythonFile) all() func(*unit) bool {
 	return func(test *unit) bool { return test.file == f.name }
 }
 
+// place says where the units are that were made since there were n, unless they
+// know it.
+func (f *pythonFile) place(n, from, to int) {
+	for _, u := range f.units[n:] {
+		if u.at == (span{}) {
+			u.at = span{from, to}
+		}
+	}
+}
+
 func (f *pythonFile) module(lines []*line) {
 	var decorators [][]string
+	from := -1 // where the decorators begin
 	for _, l := range lines {
 		first := l.tokens[0]
+		if from < 0 {
+			from = l.at[0].from
+		}
 		if first == "@" {
 			decorators = append(decorators, l.tokens)
 			continue
 		}
+		before := len(f.units)
 		switch {
 		case isDoc(l):
 		case first == "import" || first == "from":
@@ -204,7 +219,8 @@ func (f *pythonFile) module(lines []*line) {
 				f.units = append(f.units, &unit{key: strings.Join(l.tokens, " "), text: made, concerns: f.all()})
 			}
 		}
-		decorators = nil
+		f.place(before, from, l.end())
+		decorators, from = nil, -1
 	}
 }
 
@@ -337,11 +353,16 @@ func (f *pythonFile) class(l *line, decorators [][]string, in string, depth int)
 	var rest []statement
 	var above [][]string
 	from := len(f.units)
+	begins := -1
 	for _, member := range l.children {
+		if begins < 0 {
+			begins = member.at[0].from
+		}
 		if member.tokens[0] == "@" {
 			above = append(above, member.tokens)
 			continue
 		}
+		before := len(f.units)
 		called := nameOf(member)
 		switch {
 		case isDoc(member):
@@ -360,7 +381,8 @@ func (f *pythonFile) class(l *line, decorators [][]string, in string, depth int)
 			one.adds = one.adds && !slices.ContainsFunc(one.binds, func(name string) bool { return ofClass[name] })
 			rest = append(rest, one)
 		}
-		above = nil
+		f.place(before, begins, member.end())
+		above, begins = nil, -1
 	}
 	u := &unit{key: name, name: name, names: []string{nameOf(l)}, concerns: concerns, also: map[string]bool{}}
 	for _, inner := range f.units[from:] {

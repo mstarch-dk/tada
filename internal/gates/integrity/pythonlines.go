@@ -1,6 +1,7 @@
 package integrity
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"regexp"
@@ -15,7 +16,18 @@ import (
 // line of Python with everything that belongs to it, and what is indented below.
 type line struct {
 	tokens   []string
+	at       []span // of each token
 	children []*line
+}
+
+// span is a part of a file, in bytes.
+type span struct{ from, to int }
+
+func (l *line) end() int {
+	if n := len(l.children); n > 0 {
+		return l.children[n-1].end()
+	}
+	return l.at[len(l.at)-1].to
 }
 
 var (
@@ -35,6 +47,11 @@ const maxDepth = 200
 type indented struct {
 	wide, narrow int
 	tokens       []string
+	at           []span
+}
+
+func (l *indented) add(token string, from, to int) {
+	l.tokens, l.at = append(l.tokens, token), append(l.at, span{from, to})
 }
 
 // pythonLines reads a file as Python does, without its meaning. An error says
@@ -54,7 +71,7 @@ func pythonLines(content []byte) ([]*line, error) {
 			return nil, fmt.Errorf("it has the encoding %s", found[1])
 		}
 	}
-	r := pythonReader{text: text}
+	r := pythonReader{text: text, places: placesOf(content, text)}
 	for r.at < len(r.text) {
 		if err := r.line(); err != nil {
 			return nil, err
@@ -69,9 +86,39 @@ func pythonLines(content []byte) ([]*line, error) {
 }
 
 type pythonReader struct {
-	text  string
-	at    int
-	lines []indented
+	text string
+	// places of the bytes of text in the file. Nil: they are the same.
+	places []int
+	at     int
+	lines  []indented
+}
+
+// placesOf says where in a file the bytes of its text are, which has one kind of
+// line end and no mark at its start.
+func placesOf(content []byte, text string) []int {
+	if len(content) == len(text) {
+		return nil
+	}
+	places := make([]int, 0, len(text)+1)
+	at := 0
+	if bytes.HasPrefix(content, []byte("\ufeff")) {
+		at = len("\ufeff")
+	}
+	for range len(text) {
+		if content[at] == '\r' && at+1 < len(content) && content[at+1] == '\n' {
+			at++
+		}
+		places = append(places, at)
+		at++
+	}
+	return append(places, len(content))
+}
+
+func (r *pythonReader) place(at int) int {
+	if r.places == nil {
+		return at
+	}
+	return r.places[at]
 }
 
 // opened is a bracket that is not closed yet.
@@ -99,7 +146,9 @@ func (r *pythonReader) line() error {
 		break
 	}
 	var open []opened
+	add := func(token string, from int) { made.add(token, r.place(from), r.place(r.at)) }
 	for r.at < len(r.text) {
+		from := r.at
 		rest := r.text[r.at:]
 		c, size := utf8.DecodeRuneInString(rest)
 		last := ""
@@ -132,7 +181,7 @@ func (r *pythonReader) line() error {
 				return err
 			}
 			r.at += len(token)
-			made.tokens = append(made.tokens, sameQuotes(token))
+			add(sameQuotes(token), from)
 		case c == '_' || unicode.IsLetter(c) || unicode.Is(unicode.Other_ID_Start, c) || unicode.Is(unicode.Nl, c):
 			end := strings.IndexFunc(rest, func(c rune) bool {
 				return c != '_' && !unicode.In(c, unicode.Letter, unicode.Nd, unicode.Mn, unicode.Mc, unicode.Nl, unicode.Pc, unicode.Other_ID_Start, unicode.Other_ID_Continue)
@@ -147,18 +196,18 @@ func (r *pythonReader) line() error {
 					return err
 				}
 				r.at += end + len(token)
-				made.tokens = append(made.tokens, strings.ToLower(word)+token)
+				add(strings.ToLower(word)+token, from)
 				continue
 			}
 			r.at += end
-			made.tokens = append(made.tokens, norm.NFKC.String(word)) // as Python compares names
+			add(norm.NFKC.String(word), from) // as Python compares names
 		case c >= '0' && c <= '9' || c == '.' && len(rest) > 1 && rest[1] >= '0' && rest[1] <= '9':
 			token := number.FindString(rest)
 			if token == "" {
 				return errors.New("it has a number that cannot be read")
 			}
 			r.at += len(token)
-			made.tokens = append(made.tokens, token)
+			add(token, from)
 		default:
 			token := rest[:size]
 			for _, operator := range operators {
@@ -190,10 +239,10 @@ func (r *pythonReader) line() error {
 				// A formatter adds and removes the last comma. In (a,) and x[a,] it
 				// makes a tuple.
 				if last == "," && (o.commas > 1 || o.bracket == "{" || o.bracket == "[" && !o.follows || o.bracket == "(" && o.follows) {
-					made.tokens = made.tokens[:len(made.tokens)-1]
+					made.tokens, made.at = made.tokens[:len(made.tokens)-1], made.at[:len(made.at)-1]
 				}
 			}
-			made.tokens = append(made.tokens, token)
+			add(token, from)
 		}
 	}
 	if len(open) > 0 {
@@ -333,32 +382,34 @@ func blocksOf(lines []indented, at *int, depth int) ([]*line, error) {
 			}
 		default:
 			*at++
-			all = append(all, simple(now.tokens)...)
+			all = append(all, simple(now.tokens, now.at)...)
 		}
 	}
 	return all, nil
 }
 
 // simple splits a line such as "a; b" or "if x: a; b".
-func simple(tokens []string) []*line {
+func simple(tokens []string, at []span) []*line {
 	if compounds[tokens[0]] {
 		if colon := headEnd(tokens); colon >= 0 {
-			made := &line{tokens: tokens[:colon+1]}
+			made := &line{tokens: tokens[:colon+1], at: at[:colon+1]}
 			if rest := tokens[colon+1:]; len(rest) > 0 {
-				made.children = split(rest)
+				made.children = split(rest, at[colon+1:])
 			}
 			return []*line{made}
 		}
 	}
-	return split(tokens)
+	return split(tokens, at)
 }
 
-func split(tokens []string) []*line {
+func split(tokens []string, at []span) []*line {
 	var all []*line
+	from := 0
 	for _, part := range parts(tokens, ";") {
 		if len(part) > 0 {
-			all = append(all, &line{tokens: part})
+			all = append(all, &line{tokens: part, at: at[from : from+len(part)]})
 		}
+		from += len(part) + 1
 	}
 	return all
 }

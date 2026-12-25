@@ -21,6 +21,16 @@
       "minLength": 1,
       "maxLength": 2000
     },
+    "when": {
+      "description": "The gate applies if this is true: an expression in CEL. It reads work.type, which a person confirmed, work.has_criteria, work.plan_types, which the agent names, and the numbers of changed files paths.changed, paths.tests, paths.code and paths.packages. Without it, the gate always applies. tada asks it without and with the plan, and one yes is enough.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "on_failure": {
+      "description": "What happens if pass is false. block, or nothing: the agent tries again, and in the end a person takes over. warn: the change goes on, and the reviewer and the approver see it. A check that others need, or that shares a sandbox, can only block.",
+      "enum": ["block", "warn"]
+    },
     "inputs": {"$ref": "common.schema.json#/$defs/inputs"}
   }
 }

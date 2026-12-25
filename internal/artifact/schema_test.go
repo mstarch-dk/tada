@@ -39,7 +39,8 @@ func examples() []Content {
 		ReviewFindings{Tree: treeA, Summary: "s", NotChecked: []string{"speed"}, Findings: []Finding{
 			{Severity: "high", Blocks: true, Title: "t", Explanation: "e", File: "a.go", Line: 3}, {Severity: "low", Title: "t", Explanation: "e"}}},
 		GateResults{Tree: treeA, Results: []GateResult{{Gate: "tests", Outcome: "failed", Summary: "s", NotChecked: []string{}},
-			{Gate: "existing_tests", Outcome: "quarantined", Summary: "s", NotChecked: []string{"what the test covers"}}}},
+			{Gate: "existing_tests", Outcome: "quarantined", Summary: "s", NotChecked: []string{"what the test covers"}},
+			{Gate: "changed_lines", Outcome: "warned", Summary: "s", NotChecked: []string{}}}},
 		Questions{Questions: []Question{{ID: "q1", Text: "t", Reason: "r", Options: []string{"yes", "no"}}}},
 	}
 }

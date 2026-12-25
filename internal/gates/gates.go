@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -44,6 +45,14 @@ const (
 	ExistingTests Gate = "existing_tests" // the tests as they are on main pass with the new code
 )
 
+// Gates for other types of work than a bug fix (ADR-0039). A pipeline that has
+// them says in their definitions when they apply. None is in All.
+const (
+	ChangedLines   Gate = "changed_lines"   // not too many lines; only warns
+	OnlyTests      Gate = "only_tests"      // nothing but tests changed; only warns
+	UnchangedTests Gate = "unchanged_tests" // the tests of main are as they were
+)
+
 // All gates of phase 1. A change without a plan is good only if each of them let
 // it go on for its tree.
 var All = []Gate{ChangedFiles, Secrets, Dependencies, TestIntegrity, Build, Lint, Tests, Reproduction, ExistingTests}
@@ -69,7 +78,8 @@ type Change struct {
 	Pull bool
 	// Plan has the gates to run. Nil: those of phase 1.
 	Plan *Plan
-	// Work says what the change is for. Without it, no existing test may change.
+	// Work says what the change is for. Without it, every gate applies and no
+	// existing test may change.
 	Work Work
 }
 
@@ -83,10 +93,13 @@ const (
 	// Quarantined lets a change go on like Passed, but a test on the quarantine
 	// list of the repository failed. The approver must see that.
 	Quarantined Outcome = "quarantined"
+	// Warned lets a change go on too. It does not meet the rule of a gate whose
+	// definition only warns. The reviewer and the approver must see that.
+	Warned Outcome = "warned"
 )
 
 // Good says whether a change may go on after this outcome.
-func (o Outcome) Good() bool { return o == Passed || o == Quarantined }
+func (o Outcome) Good() bool { return o == Passed || o == Quarantined || o == Warned }
 
 // Result of one gate. Everything but the outcome can have text from untrusted
 // code in it.
@@ -137,8 +150,11 @@ type Report struct {
 	Started     time.Time `json:"started"`
 	Ended       time.Time `json:"ended"`
 	// Gates are all that had to run. Reports of schema 1 have none.
-	Gates   []Gate   `json:"gates"`
-	Results []Result `json:"results"`
+	Gates []Gate `json:"gates"`
+	// NotApplied are the other gates of the pipeline, and why this change did not
+	// have to pass them.
+	NotApplied []NotApplied `json:"not_applied,omitempty"`
+	Results    []Result     `json:"results"`
 	// NotRun are the gates after the first one that failed.
 	NotRun []Gate `json:"not_run,omitempty"`
 }
@@ -316,8 +332,10 @@ func (r *Runner) Run(ctx context.Context, change Change) (Report, error) {
 		return Report{}, fmt.Errorf("commit %s: %w", change.Base, ErrNoBaseline)
 	}
 	j.baseline = *baseline
+	var not []NotApplied
+	j.plan, not = j.plan.applying(change.Work, j.paths())
 	report := Report{
-		Schema: 2, Gates: slices.Concat(j.plan.Stages()...), Version: r.Version, Base: change.Base, Commit: change.Commit, Tree: j.after.hash,
+		Schema: 2, NotApplied: not, Gates: slices.Concat(j.plan.Stages()...), Version: r.Version, Base: change.Base, Commit: change.Commit, Tree: j.after.hash,
 		Environment: change.Snapshot.SHA256(), Baseline: key, Started: time.Now().UTC(),
 	}
 	if report.Results, err = j.run(ctx); err != nil {
@@ -377,7 +395,8 @@ type job struct {
 	baseline   Baseline
 	quarantine quarantine
 	packages   packages.Registry
-	results    []Result // of the gates so far
+	results    []Result  // of the gates so far
+	tests      *compared // by compareTests
 }
 
 // of returns the result of a check that ran before.
@@ -533,7 +552,7 @@ func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken
 			}
 			known := baseline.Commands[i].Tests
 			passed := false
-			if problem := compare(BaselineTests{}, command.Outcomes, command.ExitCode, nil).Unexplained; problem != "" {
+			if problem := compare(BaselineTests{}, command.Outcomes, command.ExitCode, nil, nil).Unexplained; problem != "" {
 				broken = tests.Run + ": " + problem + "\n" + command.Output
 				return nil
 			}
@@ -617,7 +636,7 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 			"Unstable tests: each ran once.",
 			"Tests that lie about their own result. The tests as they are on main run again in another gate.",
 		}}
-		if problems, err = p.compare(ctx, &tests); err != nil {
+		if problems, err = p.compare(ctx, &tests, nil); err != nil {
 			return err
 		}
 		reported, known, skipped := 0, []string{}, []string{}
@@ -661,14 +680,20 @@ func ran(commands []Command) rule.Commands {
 	return all
 }
 
-// compare runs the tests and compares each command with main.
-func (p place) compare(ctx context.Context, result *Result) (problems []string, err error) {
+// compare runs the tests and compares each command with main. leftOut says which
+// tests of main are not there; nil: none.
+func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool) (problems []string, err error) {
 	for i, tests := range p.job.spec.Tests {
+		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
+			// Many tools say that it is an error to have no test.
+			result.Comparison = append(result.Comparison, Comparison{LeftOut: gone})
+			continue
+		}
 		command, err := p.test(ctx, tests)
 		if err != nil {
 			return nil, err
 		}
-		comparison := compare(p.job.baseline.Commands[i], command.Outcomes, command.ExitCode, p.job.quarantine)
+		comparison := compare(p.job.baseline.Commands[i], command.Outcomes, command.ExitCode, p.job.quarantine, leftOut)
 		result.Commands = append(result.Commands, command)
 		result.Comparison = append(result.Comparison, comparison)
 		problems = append(problems, problemsOf(comparison)...)
@@ -744,13 +769,19 @@ func (j *job) reproduction(ctx context.Context) (Result, error) {
 }
 
 // existing runs the tests as they are on main on the new code. So it does not
-// matter what the change did to them.
+// matter what the change did to them. Two things differ from main: names that the
+// product and its tests changed together, and the tests that a plan may change
+// are not there.
 func (j *job) existing(ctx context.Context) (Result, error) {
 	result := Result{NotChecked: []string{"Behaviour that no test of main covers."}}
-	content := j.after.files.filter(j.isCode).with(j.before.files.filter(j.isTest), "")
+	tests, err := j.testsOfMain(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	content := j.after.files.filter(j.isCode).with(tests.files, "")
 	installing := j.installing()
 	preparing := slices.Concat(installing, j.spec.Build)
-	err := j.in(ctx, content, len(preparing)+len(j.spec.Tests), len(installing) > 0, func(p place) error {
+	err = j.in(ctx, content, len(preparing)+len(j.spec.Tests), len(installing) > 0, func(p place) error {
 		// It may fail, when it needs files that belong to the tests. Then the
 		// tests do, too.
 		building, unbuilt, err := p.all(ctx, preparing)
@@ -760,7 +791,7 @@ func (j *job) existing(ctx context.Context) (Result, error) {
 		if len(unbuilt) > 0 {
 			result.NotChecked = append(result.NotChecked, "Whether the new code builds with the tests of main. It does not, but the tests ran: "+strings.Join(unbuilt, " "))
 		}
-		problems, err := p.compare(ctx, &result)
+		problems, err := p.compare(ctx, &result, tests.leftOut)
 		if err != nil {
 			return err
 		}
@@ -768,7 +799,16 @@ func (j *job) existing(ctx context.Context) (Result, error) {
 		if len(problems) > 0 {
 			problems = append([]string{"The tests as they are on main do not pass with the new code. If a test was wrong, a person must change it."}, problems...)
 		}
-		return j.judge(ExistingTests, &result, rule.Tests{Comparisons: result.Comparison}, problems, "The tests as they are on main pass with the new code.")
+		found := rule.ExistingTests{Comparisons: result.Comparison, LeftOut: tests.out, Renames: tests.renames}
+		good := "The tests as they are on main pass with the new code."
+		if len(tests.renames) > 0 {
+			good += fmt.Sprintf(" They got the new names of what the change renamed in the product (%d): %s.", len(tests.renames), renamesOf(tests.renames))
+		}
+		if names := namesOf(tests.out, func(rule.ChangedTest) bool { return true }); len(names) > 0 {
+			good += fmt.Sprintf(" Left out, because they changed and the plan names a criterion for them (%d): %s.", len(names), list(names))
+			result.NotChecked = append(result.NotChecked, fmt.Sprintf("What these %d tests of main showed, because the plan may change them: %s.", len(names), list(names)))
+		}
+		return j.judge(ExistingTests, &result, found, problems, good)
 	})
 	return result, err
 }

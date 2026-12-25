@@ -183,7 +183,30 @@ function Tests({ changed }: { changed: ChangedTests }) {
   );
 }
 
+/** New names of the product that a change also gave to its tests. */
+function Renames({ changed }: { changed: ChangedTests }) {
+  return (
+    <ul>
+      {changed.renames.map((r, i) => (
+        <li key={i}>
+          <code>
+            <Text>{r.old}</Text>
+          </code>{" "}
+          is now{" "}
+          <code>
+            <Text>{r.new}</Text>
+          </code>
+          <span className="under">
+            From <Text>{r.file}</Text>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
+  const warned = change.gates.filter((gate) => gate.outcome === "warned");
   return (
     <>
       {change.changedTests && change.changedTests.tests.length > 0 && (
@@ -192,6 +215,28 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
           note="The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test."
         >
           <Tests changed={change.changedTests} />
+        </Section>
+      )}
+      {change.changedTests && change.changedTests.renames.length > 0 && (
+        <Section
+          title="New names in the tests of the product"
+          note="The change renamed these in the product and in its tests. tada compared the tests: apart from the tests listed above, if any, only these names replace what was there."
+        >
+          <Renames changed={change.changedTests} />
+        </Section>
+      )}
+      {warned.length > 0 && (
+        <Section title="Warnings of the gates" note="These gates did not stop the change, and leave it to you.">
+          <ul>
+            {warned.map((gate) => (
+              <li key={gate.gate}>
+                <strong>
+                  <Text>{gate.gate.replaceAll("_", " ")}</Text>
+                </strong>
+                <Block>{gate.summary}</Block>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">

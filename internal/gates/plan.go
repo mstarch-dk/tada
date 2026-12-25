@@ -28,9 +28,12 @@ type check struct {
 // a sandbox needs changed_files, because that limits the size of a change.
 var checks = []check{
 	{names: []string{string(ChangedFiles)}, run: one((*job).changedFiles)},
+	{names: []string{string(ChangedLines)}, needs: []string{string(ChangedFiles)}, run: one((*job).changedLines)},
+	{names: []string{string(OnlyTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).onlyTests)},
 	{names: []string{string(Secrets)}, needs: []string{string(ChangedFiles)}, run: one((*job).secrets)},
 	{names: []string{string(Dependencies)}, needs: []string{string(ChangedFiles)}, run: one((*job).dependencies)},
 	{names: []string{string(TestIntegrity)}, needs: []string{string(ChangedFiles)}, run: one((*job).testIntegrity)},
+	{names: []string{string(UnchangedTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).unchangedTests)},
 	{names: []string{string(Build), string(Lint), string(Tests)}, needs: []string{string(ChangedFiles)}, run: (*job).whole},
 	{names: []string{string(Reproduction)}, needs: []string{string(ChangedFiles), string(Tests)}, run: one((*job).reproduction)},
 	{names: []string{string(ExistingTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).existing)},
@@ -55,6 +58,9 @@ type Plan struct {
 type defined struct {
 	name Gate
 	rule *rule.Rule
+	when *rule.When // nil: it always applies
+	// warns: a change that does not meet the rule goes on all the same.
+	warns bool
 }
 
 // NewPlan makes a plan from the stages of a gate step and the definitions of the
@@ -81,7 +87,22 @@ func NewPlan(stages [][]string, gates map[string]definition.Gate) (*Plan, error)
 			if err != nil {
 				return nil, fmt.Errorf("the rule of the gate %s: %w", name, err)
 			}
-			plan.gates[gate.Check] = defined{Gate(name), pass}
+			made := defined{name: Gate(name), rule: pass, warns: gate.OnFailure == definition.Warn}
+			needed := slices.ContainsFunc(checks, func(c check) bool {
+				return slices.Contains(c.needs, gate.Check) || len(c.names) > 1 && slices.Contains(c.names, gate.Check)
+			})
+			if made.warns && needed {
+				return nil, fmt.Errorf("the gate %s: others need its check, so it has to block and cannot only warn", name)
+			}
+			if gate.When != "" {
+				if needed {
+					return nil, fmt.Errorf("the gate %s: others need its check, so it always applies and can have no when", name)
+				}
+				if made.when, err = rule.CompileWhen(gate.When); err != nil {
+					return nil, fmt.Errorf("the rule when of the gate %s: %w", name, err)
+				}
+			}
+			plan.gates[gate.Check] = made
 			used = append(used, gate.Check)
 			names = append(names, Gate(name))
 		}
@@ -130,7 +151,8 @@ var Phase1 = sync.OnceValues(func() (*Plan, error) {
 	}, set.Gates)
 })
 
-// Stages returns the names of the gates.
+// Stages returns the names of the gates. Which of them apply depends on the
+// change: Report.NotApplied has the others.
 func (p *Plan) Stages() [][]Gate { return p.order }
 
 // judge applies the rule of a gate to what its check found. problems and good
@@ -150,6 +172,9 @@ func (j *job) judge(check Gate, result *Result, found any, problems []string, go
 			problems = []string{"The change does not meet the rule of this gate: " + gate.rule.String()}
 		}
 		result.Outcome, result.Summary = Failed, strings.Join(problems, "\n")
+		if gate.warns {
+			result.Outcome, result.Stop = Warned, false
+		}
 		return nil
 	}
 	result.Outcome, result.Summary, result.Stop = Passed, good, false

@@ -74,7 +74,8 @@ INSERT INTO eval_cases (id, suite_id, name, title, body, base_commit, environmen
 INSERT INTO eval_runs (id, suite_id, reviewer, reviewer_sha256, mode, repeats, tada_version) VALUES (id(1), id(1), 'r', repeat('a', 64), 'fake', 3, 'dev');
 INSERT INTO eval_repeats (eval_run_id, suite_id, case_id, repeat, run_id, answer, reason, seconds) VALUES (id(1), id(1), id(1), 1, id(1), 'stopped', '', 1);
 INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
-    VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1));
+    VALUES (id(1), 'existing_tests', repeat('a', 40), 'quarantined', 's', '{}', id(1)),
+        (id(1), 'changed_lines', repeat('a', 40), 'warned', 's', '{}', id(1));
 INSERT INTO milestones (id, repository_id, key, title) VALUES (id(1), id(1), 'm-0', 'm');
 INSERT INTO work_items (id, repository_id, title, body) VALUES (id(2), id(1), 'by a run', 'b');
 INSERT INTO repositories (id, staging_name, product_name) VALUES (id(2), 'acme/b', 'acme/b');

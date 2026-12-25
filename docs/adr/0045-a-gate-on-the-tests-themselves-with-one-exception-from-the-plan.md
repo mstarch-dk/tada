@@ -27,11 +27,20 @@ An agent that cannot make a test pass can change the test (threat [T18](../threa
 7. **The exception is exact.** The plan names one test in one file. Data that belongs to no single test is named as a file.
 8. **Whoever decides sees these tests first,** on the page, in `tada review` and in the pull request, with the criterion and the reason of the agent. tada says that nobody has checked whether the criterion asks for it.
 
+*Note 2026-12-25, decided by the owner and built in 21.27 [Checks by type]: a pure rename is no change of a test, for every type and also for a refactoring, without an entry in the plan. All of this has to be true:*
+
+- *The product declares the thing, and not a test. Renamed tests, helpers and fixtures still count as changed.*
+- *Its old name is gone in the product at that place, and a thing of the same kind has the new one there.*
+- *No code or test of `main` in that language has the new name anywhere.*
+- *With the new name put into the tests of `main`, nothing that they had differs.*
+
+*tada puts the new name only where it can show that the place means this very thing: in Go with the type checker, in Python by following imports, classes and fixtures. Any other place stays as it was, so the test counts as changed. The approver sees the list of renames. A file or package that moved is not covered; the owner has not decided about it.*
+
 ## Consequences
 
 - **Some right changes are stopped.** On the replay set, the gate stops 2 of the 8 right patches when there is no plan. Both rewrite an existing test, so a plan would have to name it. It stops none of the 4 with minor remarks, and none of the 5 wrong ones: those faults are in the product and not in a test. Only the analyser ran, without a model.
 - **A test may not be tidied up** on the way, and a shared helper not changed. An agent writes a new one beside it.
-- **In a bug fix, the exception does not help alone yet.** `existing_tests` still runs the tests of `main` as they were, so a test that had to change fails there until 21.27 [Checks by type].
+- **`existing_tests` has the same exception** since 21.27 [Checks by type]: it leaves out a test that the plan names and that did change, and lists it.
 - **A criterion can be named that does not ask for the change.** tada checks that it exists. Whether it fits is for the reviewer and for the person who decides.
 - **Repositories with tests in TypeScript** can only add lines to a test file, or write new files.
 - **Changes that passed the old gates and wait for an approval need a new run,** because promotion asks for all nine.

@@ -105,6 +105,9 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 					File: t.File, Name: t.Name, How: t.How, Cause: t.Cause, Criterion: int32(t.Criterion), Reason: t.Reason, //nolint:gosec // at most 10000
 				})
 			}
+			for _, r := range found.Renames {
+				answer.ChangedTests.Renames = append(answer.ChangedTests.Renames, &tadav1.Rename{Old: r.Old, New: r.New, File: r.File})
+			}
 		}
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{

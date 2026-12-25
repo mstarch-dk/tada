@@ -21,6 +21,7 @@ agents/implementer.yaml:12: trifecta-2: the role implementer may have no tool fo
 | `name` | The name of the file, an ending that is read, and steps with different ids |
 | `reference` | Agents, gates, prompts, models, checks, tools and artifacts that exist. A prompt uses only inputs of its agent |
 | `pass` | A rule in CEL that is true or false and reads only what the result of its check has: [results.go](../gates/rule/results.go) |
+| `when` | A rule in CEL that says whether a gate applies. It reads only the work and the numbers of changed paths, and names only types of work that exist: [when.go](../gates/rule/when.go) |
 | `role` | At most the right on the repository that the [threat model](../../docs/threat-model.md#lethal-trifecta-per-agent-role) gives the role |
 | `flow` | Inputs that an earlier step makes, a loop with a gate, questions that somebody answers, and an approval after the gates |
 | `independence` | Models of different families where a role needs them, also as fallback. A model that is chosen at the start is checked there, by `Catalog.Independent` ([ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)) |

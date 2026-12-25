@@ -7,15 +7,18 @@ package rule
 // Names of tests and files can come from an agent. The output of a command is
 // left out, so that no rule decides by a text that an agent wrote.
 var Results = map[string]any{
-	"changed_files":  Files{},
-	"secrets":        Secrets{},
-	"dependencies":   Dependencies{},
-	"test_integrity": TestIntegrity{},
-	"build":          Commands{},
-	"lint":           Commands{},
-	"tests":          Tests{},
-	"reproduction":   Reproduction{},
-	"existing_tests": Tests{},
+	"changed_files":   Files{},
+	"changed_lines":   Lines{},
+	"only_tests":      OnlyTests{},
+	"secrets":         Secrets{},
+	"dependencies":    Dependencies{},
+	"test_integrity":  TestIntegrity{},
+	"unchanged_tests": TestIntegrity{},
+	"build":           Commands{},
+	"lint":            Commands{},
+	"tests":           Tests{},
+	"reproduction":    Reproduction{},
+	"existing_tests":  ExistingTests{},
 }
 
 // Files is what the paths and lines of a change show.
@@ -32,6 +35,22 @@ type Files struct {
 	Links []string `json:"links"`
 	// Installed would replace a dependency.
 	Installed []string `json:"installed"`
+}
+
+// Lines is the size of a change as ADR-0006 counts it.
+type Lines struct {
+	// Counted are added and removed lines, without those of tests, lock files and
+	// generated code. A changed line counts as one of each.
+	Counted int `json:"counted"`
+	// NotCounted are the files that were left out for that reason.
+	NotCounted []string `json:"not_counted"`
+}
+
+// OnlyTests says which files a change has.
+type OnlyTests struct {
+	Tests int `json:"tests"`
+	// Others belong to no test.
+	Others []string `json:"others"`
 }
 
 // Secrets is what gitleaks found and the changed files did not have before.
@@ -96,7 +115,25 @@ type TestIntegrity struct {
 	Unreadable []string `json:"unreadable"`
 	// OnlyAdded are those that only got new lines.
 	OnlyAdded []string `json:"only_added"`
+	// Extended are tests that have all that they had, and more. They are not in
+	// Changed.
+	Extended []string `json:"extended"`
+	// Renames are names of the product that the tests use, and that changed there
+	// and in the tests. A test that differs in nothing else is not in Changed.
+	Renames []Rename `json:"renames"`
 }
+
+// Rename of something that the product declares. Old is from main, and New from
+// the change: a word, and no other text.
+type Rename struct {
+	Old string `json:"old"`
+	New string `json:"new"`
+	// File of the product in which main declares it.
+	File string `json:"file"`
+}
+
+// String shows it to people.
+func (r Rename) String() string { return r.Old + " → " + r.New }
 
 // ChangedTest is a test of main. File and Name are from main, so no agent wrote
 // them in this change. The reason is from the plan of the agent.
@@ -138,6 +175,16 @@ type Tests struct {
 	Comparisons []Comparison `json:"comparisons"`
 }
 
+// ExistingTests is how the tests of main went with the new code.
+type ExistingTests struct {
+	Comparisons []Comparison `json:"comparisons"`
+	// LeftOut are the tests of main that did not run, because they changed and the
+	// plan names them with a criterion of the item.
+	LeftOut []ChangedTest `json:"left_out"`
+	// Renames that the tests of main got before they ran.
+	Renames []Rename `json:"renames"`
+}
+
 // Comparison of the tests of a change with those of main. The outcomes come from
 // code of the agent, so the names of main are what counts: a test that does not
 // report is a failure.
@@ -150,6 +197,8 @@ type Comparison struct {
 	// Quarantined are tests of main that failed, and that a person has put on
 	// the quarantine list. They are in none of the lists above.
 	Quarantined []string `json:"quarantined,omitempty"`
+	// LeftOut are tests of main that did not run, because the plan names them.
+	LeftOut []string `json:"left_out,omitempty"`
 	// Unexplained is a command that failed although no test says why.
 	Unexplained string `json:"unexplained,omitempty"`
 }

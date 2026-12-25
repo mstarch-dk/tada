@@ -20,6 +20,8 @@ The page of the run has everything in this order. `tada review` shows the same f
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
 | **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject |
+| **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
+| **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
 | **Difference** | Is there anything that the item does not need? |

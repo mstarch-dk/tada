@@ -70,10 +70,23 @@ func TestPlan(t *testing.T) {
 	require.Contains(t, result.NotChecked[0], "One failed.", "but the approver reads them")
 }
 
+// forAll is a plan with every gate that tada has.
+func forAll(t *testing.T) *Plan {
+	t.Helper()
+	plan, err := NewPlan([][]string{
+		{"changed_files"}, {"changed_lines", "only_tests", "secrets", "dependencies", "test_integrity", "unchanged_tests"},
+		{"build", "lint", "tests"}, {"reproduction", "existing_tests"},
+	}, shipped(t))
+	require.NoError(t, err)
+	return plan
+}
+
 // TestRules has what the rules decide, from the typed results alone.
 func TestRules(t *testing.T) {
-	plan, err := Phase1()
-	require.NoError(t, err)
+	plan := forAll(t)
+	existing := func(c rule.Comparison, out ...rule.ChangedTest) rule.ExistingTests {
+		return rule.ExistingTests{Comparisons: []rule.Comparison{c}, LeftOut: out}
+	}
 	packages := func(d ...rule.Dependency) rule.Dependencies { return rule.Dependencies{Changed: d} }
 	tests := func(c ...rule.Comparison) rule.Tests { return rule.Tests{Comparisons: c} }
 	for _, test := range []struct {
@@ -113,9 +126,21 @@ func TestRules(t *testing.T) {
 		{Tests, tests(rule.Comparison{Missing: []string{"x"}}), Failed},
 		{Tests, tests(rule.Comparison{Skipped: []string{"x"}}), Failed},
 		{Tests, tests(rule.Comparison{Unexplained: "x"}), Failed},
-		{ExistingTests, tests(rule.Comparison{}), Passed},
-		{ExistingTests, tests(rule.Comparison{Missing: []string{"x"}}), Failed},
-		{ExistingTests, tests(rule.Comparison{Failed: []string{"x"}}), Failed},
+		{ExistingTests, existing(rule.Comparison{LeftOut: []string{"x"}}, rule.ChangedTest{Allowed: true, Criterion: 1}), Passed},
+		{ExistingTests, existing(rule.Comparison{}, rule.ChangedTest{}), Failed},
+		{ExistingTests, existing(rule.Comparison{}, rule.ChangedTest{Allowed: true}), Failed},
+		{ExistingTests, existing(rule.Comparison{Missing: []string{"x"}}), Failed},
+		{ExistingTests, existing(rule.Comparison{Failed: []string{"x"}}), Failed},
+		{ChangedLines, rule.Lines{Counted: 400, NotCounted: []string{"x"}}, Passed},
+		{ChangedLines, rule.Lines{Counted: 401}, Warned},
+		{OnlyTests, rule.OnlyTests{Tests: 1}, Passed},
+		{OnlyTests, rule.OnlyTests{}, Warned},
+		{OnlyTests, rule.OnlyTests{Tests: 1, Others: []string{"x"}}, Warned},
+		{UnchangedTests, rule.TestIntegrity{Renames: []rule.Rename{{Old: "a", New: "b"}}}, Passed},
+		{UnchangedTests, rule.TestIntegrity{Changed: []rule.ChangedTest{{Allowed: true, Criterion: 1}}}, Failed},
+		{UnchangedTests, rule.TestIntegrity{Extended: []string{"x"}}, Failed},
+		{UnchangedTests, rule.TestIntegrity{OnlyAdded: []string{"x"}}, Failed},
+		{UnchangedTests, rule.TestIntegrity{Unreadable: []string{"x"}}, Failed},
 		{Reproduction, rule.Reproduction{Failed: []string{"x"}, Passed: []string{"y"}}, Passed},
 		{Reproduction, rule.Reproduction{Passed: []string{"y"}, NoResult: []string{"z"}}, Failed},
 	} {

@@ -183,6 +183,9 @@ func (l *lab) judge(change Change) Report {
 	if change.Plan != nil {
 		gates = slices.Concat(change.Plan.Stages()...)
 	}
+	for _, not := range report.NotApplied {
+		gates = slices.DeleteFunc(slices.Clone(gates), func(gate Gate) bool { return gate == not.Gate })
+	}
 	require.Equal(t, gates, report.Gates)
 	require.Equal(t, len(gates), len(report.Results)+len(report.NotRun))
 	for _, result := range report.Results {
@@ -433,6 +436,49 @@ func TestMain(m *testing.M) {
 	status, _ := l.status(change.Step)
 	require.Equal(t, "running", status)
 	require.True(t, l.judge(change).Passed(), "a second call works")
+}
+
+// TestExistingTests has changes that alter tests of main with good reason. The
+// tests of main then run with the new names, and without those of the plan.
+func TestExistingTests(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	l.baseline()
+	const inventory = "internal/inventory/inventory_test.go"
+	edit := func(name string, pairs ...string) {
+		content, err := os.ReadFile(filepath.Join(l.dir, name))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(l.dir, name), []byte(strings.NewReplacer(pairs...).Replace(string(content))), 0o600))
+	}
+	edit("internal/page/page.go", "// Count", "// Pages", "Count(", "Pages(")
+	edit("internal/page/page_test.go", ":= Count(", ":= Pages(")
+	edit("cmd/stockroom/main.go", "page.Count(", "page.Pages(")
+	change := l.change(l.save())
+	change.Work = Work{Type: "refactoring"}
+	report := l.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	require.Len(t, report.NotApplied, 1)
+	require.Equal(t, Reproduction, report.NotApplied[0].Gate)
+	require.Contains(t, of(report, ExistingTests).Summary, "Count → Pages")
+	require.Empty(t, of(report, ExistingTests).Comparison[0].LeftOut)
+
+	// More than there is takes all there is.
+	edit("internal/inventory/inventory.go", "	if n > item.Quantity {\n		return fmt.Errorf(\"remove %d of %q, have %d: %w\", n, sku, item.Quantity, ErrInsufficientStock)\n	}\n	item.Quantity -= n\n",
+		"	item.Quantity -= min(n, item.Quantity)\n")
+	edit(inventory, "	\"errors\"\n", "", "!errors.Is(err, ErrInsufficientStock)", "err != nil", "t.Errorf(\"Remove() = %v, want %v\", err, ErrInsufficientStock)", "t.Error(err)",
+		"got != 3 {\n		t.Errorf(\"quantity = %d, want 3\", got)\n	}\n}\n\nfunc TestLow", "got != 0 {\n		t.Errorf(\"quantity = %d, want 0\", got)\n	}\n}\n\nfunc TestLow")
+	commit := l.save()
+	change = l.change(commit)
+	change.Work = Work{Type: "small_feature", Criteria: []int{1}, Plan: planned(named(inventory, "TestRemoveMoreThanInStock", 1), named(inventory, "TestRemove", 1))}
+	report = l.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	existing := of(report, ExistingTests)
+	require.Equal(t, []string{"example.com/stockroom/internal/inventory.TestRemoveMoreThanInStock"}, existing.Comparison[0].LeftOut, "TestRemove did not change, so it ran")
+	require.Contains(t, existing.Summary, "Left out, because they changed and the plan names a criterion for them (1): "+inventory+"::TestRemoveMoreThanInStock.")
+
+	// Without a type and a plan, every gate applies and nothing is left out.
+	report = l.past(commit)
+	require.Equal(t, []Gate{Reproduction, ExistingTests}, failed(report))
+	require.Contains(t, of(report, ExistingTests).Summary, "inventory.TestRemoveMoreThanInStock")
 }
 
 var errBroken = errors.New("the daemon is gone")

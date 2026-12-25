@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -60,6 +61,20 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		line("  The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test.")
 		for _, t := range tests {
 			line("  %s", revealed(changedTest(t)))
+		}
+	}
+	if renames := c.ChangedTests.GetRenames(); len(renames) > 0 {
+		section("New names in the tests of the product")
+		line("  The change renamed these in the product and in its tests. tada compared the tests: apart from those above, if any, only these names replace what was there.")
+		for _, r := range renames {
+			line("  %s", revealed(fmt.Sprintf("%s is now %s, from %s", r.Old, r.New, r.File)))
+		}
+	}
+
+	if warned := slices.DeleteFunc(slices.Clone(c.Gates), func(g *tadav1.GateResult) bool { return g.Outcome != "warned" }); len(warned) > 0 {
+		section("WARNINGS: these gates did not stop the change, and leave it to you")
+		for _, g := range warned {
+			line("  %-15s %s", g.Gate, strings.TrimSpace(indent(revealed(g.Summary))))
 		}
 	}
 

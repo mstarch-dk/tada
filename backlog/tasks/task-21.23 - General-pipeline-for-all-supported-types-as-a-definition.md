@@ -4,9 +4,9 @@ title: General pipeline for all supported types, as a definition
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-23T20:38:49Z'
+updated_date: '2026-12-25T10:02:52Z'
 field_updated_at:
-  content: '2026-12-23T20:38:49.943Z'
+  content: '2026-12-25T10:02:52.939Z'
 labels:
   - phase-2
   - definitions
@@ -58,4 +58,6 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 21.11, 21.12 and 21.13 no longer hold it up, because ADR-0039 does not need them at the start. The plan and the ends of a run moved to 21.29.
+
+2026-12-25, from 21.27 [Checks by type]: the gates changed_lines and only_tests only warn (outcome warned). In the mode auto, the reviewer has to answer each warning; build that here (ADR-0039).
 <!-- SECTION:NOTES:END -->

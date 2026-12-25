@@ -117,6 +117,12 @@ flowchart LR
 
 *Note 2026-12-24: TASK-21.29 [Plan with the change] built the plan and the four ends, and the implementer of `bugfix` already leaves one. The table above did not name every state: "closed" is `declined`, and an item with a proposal to split it goes to `needs_person`, because a person decides about the drafts. Nothing reads the plan to choose checks yet. If it is missing or wrong, the change goes on to all gates ([internal/bugfix](../../internal/bugfix/README.md#the-plan-of-the-agent)).*
 
+*Note 2026-12-25: TASK-21.27 [Checks by type] built `when` and the three gates `changed_lines`, `only_tests` and `unchanged_tests`. Until the pipeline `work` exists (21.23), no pipeline has these three. "A bug fix keeps the seven gates" means all that it has today, which are nine. An item without a confirmed type gets every gate of its pipeline. `existing_tests` now leaves out the tests that the plan names, if they did change.*
+
+*Note 2026-12-25, decided by the owner: a pure rename is no change of a test, for every type and also for a refactoring, and needs no entry in the plan. If the change renames something that the product declares, the tests of `main` may use the new name. `test_integrity` and `unchanged_tests` compare the tests with it, and `existing_tests` runs the tests of `main` with it. The conditions are in [ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md). So a plan is still the only thing that an agent says and that loosens a check: a rename is found in the code, not claimed.*
+
+*Note 2026-12-25, decided by the owner: the limit of 400 lines and "only test files changed" only warn. It is hard to foresee what a task needs, and gates that all have a veto would stop right changes. The reviewer and the approver see the warning ([ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). In the mode `auto`, the reviewer has to answer each warning; 21.23 [General pipeline] builds that.*
+
 ## Alternatives considered
 
 - **A pipeline for each type.** Easy to predict and to compare. But each needs its own building, tests and upkeep, mixed work fits nowhere, and the steps would be nearly the same. What differs is the proof.

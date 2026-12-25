@@ -200,6 +200,10 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	if err != nil {
 		return nil, work, err
 	}
+	// From the backlog, and not from what the agent says about the item.
+	if work.Type, work.Criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes); err != nil {
+		return nil, work, err
+	}
 	at := slices.IndexFunc(refs, func(ref artifact.Ref) bool { return ref.Kind == definition.Plan })
 	if at < 0 {
 		return plan, work, nil
@@ -212,12 +216,7 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 		return plan, work, nil
 	}
 	work.Plan = &artifact.Plan{}
-	if err := json.Unmarshal(content, work.Plan); err != nil {
-		return nil, work, err
-	}
-	// From the backlog, and not from what the agent says about the item.
-	work.Type, work.Criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes)
-	return plan, work, err
+	return plan, work, json.Unmarshal(content, work.Plan)
 }
 
 func gateInputs(stages [][]string, all map[string]definition.Gate) definition.Inputs {

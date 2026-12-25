@@ -54,13 +54,25 @@ message GetChangeResponse {
   // The packages that the change adds or changes. Not set: no gate looked at them.
   Dependencies dependencies = 17;
   // The tests of the product that the change alters, because the plan of the
-  // agent names a criterion for them. A client shows them first. Not set: no gate
-  // looked at them.
+  // agent names a criterion for them, and new names in them. A client shows them
+  // first. Not set: no gate looked at them.
   ChangedTests changed_tests = 18;
 }
 
 message ChangedTests {
   repeated ChangedTest tests = 1;
+  // Names of the product that the change replaced in its tests too. Nothing else
+  // in those tests differs, unless the test is in the list above.
+  repeated Rename renames = 2;
+}
+
+// Rename of something that the product declares.
+message Rename {
+  string old = 1;
+  // From the change: one word.
+  string new = 2;
+  // File of the product that declared it before the change.
+  string file = 3;
 }
 
 // ChangedTest existed before the change.

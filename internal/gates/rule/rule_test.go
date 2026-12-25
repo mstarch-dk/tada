@@ -54,3 +54,42 @@ func TestPasses(t *testing.T) {
 	_, err = r.Passes(many)
 	require.ErrorContains(t, err, "cost limit")
 }
+
+func TestCompileWhen(t *testing.T) {
+	for text, want := range map[string]string{
+		`work.type == "bug_fix"`:                                          "",
+		`"refactoring" in work.plan_types || work.has_criteria`:           "",
+		`paths.packages > 0 && paths.code + paths.tests == paths.changed`: "",
+		`work.type == "bugfix"`:                                           `no type of work: "bugfix"`,
+		`work.type in ["bug_fix", "feature"]`:                             `no type of work: "feature"`,
+		`work.plan_types.all(t, t == "cleanup")`:                          `"cleanup"`,
+		`work.kind == "bug_fix"`:                                          "undefined field 'kind'",
+		`result.counted > 1`:                                              "undeclared reference",
+		`work.type`:                                                       "not true or false",
+		`work.type ==`:                                                    "Syntax error",
+	} {
+		_, err := CompileWhen(text)
+		if want == "" {
+			require.NoError(t, err, text)
+		} else {
+			require.ErrorContains(t, err, want, text)
+		}
+	}
+	when, err := CompileWhen(`work.type == "bug_fix" || "bug_fix" in work.plan_types || paths.tests > 1`)
+	require.NoError(t, err)
+	for _, test := range []struct {
+		work  Work
+		paths Paths
+		want  bool
+	}{
+		{Work{Type: "bug_fix"}, Paths{}, true},
+		{Work{PlanTypes: []string{"other", "bug_fix"}}, Paths{}, true},
+		{Work{Type: "refactoring"}, Paths{Tests: 2}, true},
+		{Work{Type: "refactoring"}, Paths{Tests: 1}, false},
+		{Work{}, Paths{}, false},
+	} {
+		applies, err := when.Applies(test.work, test.paths)
+		require.NoError(t, err)
+		require.Equal(t, test.want, applies)
+	}
+}
