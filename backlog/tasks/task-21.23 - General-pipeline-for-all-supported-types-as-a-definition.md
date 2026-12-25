@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T17:49:32Z'
+updated_date: '2026-12-25T18:03:27Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T17:49:32.881Z'
+  content: '2026-12-25T18:03:27.339Z'
 labels:
   - phase-2
   - definitions
@@ -163,6 +163,12 @@ Step A is complete (2026-12-25, pull request 135). After 132 was merged it got t
 Owner, 2026-12-25: the pipeline work is the default of tada start and tada run; --pipeline bugfix or bug takes the bugfix pipeline. Built in pull request 137. Not changed: the API without a name and auto-start still mean bugfix (auto-start is step D). Until 21.24 [Security review] and step C, a real bug fix needs --pipeline bugfix: the default is live and nothing in the code stops work with a real model.
 
 Owner, 2026-12-25: tada refuses the pipeline work with a real model (modes live and record) until 21.24 [Security review]. It is in Settings.check in internal/bugfix/bugfix.go, for starts by hand and by itself. Remove it when 21.24 is done; the test is TestNoRealModel. This replaces the last sentence of the note before.
+
+Step C, phase 1 (2026-12-25), pull request 139, without the files of pull request 138. Nothing uses it yet: tada still refuses a change whose review is missing or blocks.
+- internal/promotion/required.go has the rule and the record Requirements. A run without a record keeps the rule of before. With one: every gate that applied, the six always-checks of ADR-0039, reproduction for a confirmed bug fix or an unknown type, and a reviewer in the pipeline.
+- An approval in spite of the reviewer names reviewer:blocked or reviewer:missing in the same exact list as the gates. The list is in approvals.in_spite_of, so it needs no new column.
+- The page, tada review and tada approve can show the review and the gates that did not apply. The API does not fill these fields yet.
+Left for phase 2, after 138: fill and store the record and the review at delivery (migration 00045), call judge in Load, put the texts pullInSpiteOf, pullDoubts and pullNotApplied into the pull request, the tests from start to promotion, and the guides and diagrams. Only runs of the pipeline work get a record, so bugfix keeps its rule.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

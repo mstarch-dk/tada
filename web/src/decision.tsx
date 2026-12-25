@@ -5,14 +5,21 @@ import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import { Text } from "./text";
 import { Badge, Problem, Section, Time } from "./ui";
 
-/** What an approval in spite of a gate means. tada review has the same words. */
+/** What an approval in spite of a gate or the reviewer means. tada review has the same words. */
 export const accepting = (gate: string) =>
   ({
+    "reviewer:blocked": "the change goes to the product with these findings. Whoever can read it sees that there were some, and not what they say.",
+    "reviewer:missing": "only the gates and you have judged the change.",
+    unchanged_tests: "tests that were there changed, although the work is a refactoring. A fault can hide behind that.",
     lint: "the findings of the linters go to the product with the change.",
     test_integrity: "the change to the tests that were there goes to the product. A fault can hide behind it.",
     existing_tests: "tests as they were before the change do not pass on it. Something that worked can be broken.",
     reproduction: "no new test shows that the change repairs what it should. Only you have judged it.",
   })[gate] ?? "the change goes to the product although it does not meet this rule.";
+
+/** What an approval can name, in words. */
+const named = (name: string) =>
+  ({ "reviewer:blocked": "the reviewer has findings that block", "reviewer:missing": "no reviewer has looked" })[name] ?? `the gate ${name.replaceAll("_", " ")} failed`;
 
 /**
  * Approves or rejects the tree that this page shows, and no other: the tree
@@ -28,6 +35,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const [without, setWithout] = useState(false);
 
   const { tree, decision, promotion, openGates } = change;
+  const accepted = change.review?.inSpiteOf ? [...openGates, change.review.inSpiteOf] : openGates;
   const unseen = change.files.filter((file) => file.unseen);
   const notShown = change.criteria?.toConfirm ?? 0;
   const mayDecide = roles.includes("approver") || roles.includes("admin");
@@ -36,7 +44,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   // An approval can be taken back until the merge. A change without a decision can always be rejected.
   const canReject = mayDecide && !over && (!decision || (decision.decision === "approved" && change.problems.length === 0));
 
-  const needsReason = asking === "reject" || openGates.length > 0;
+  const needsReason = asking === "reject" || accepted.length > 0;
   const notReady =
     (needsReason && reason.trim() === "") || (asking === "approve" && ((unseen.length > 0 && !confirmed) || (notShown > 0 && !without)));
 
@@ -44,7 +52,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
     setBusy(true);
     setError(undefined);
     try {
-      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, notShown, inSpiteOf: openGates });
+      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, notShown, inSpiteOf: accepted });
       else await api.changes.rejectChange({ runId: run, tree, reason });
       setAsking(undefined);
       setReason("");
@@ -67,7 +75,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
           {decision.exception && <span className="tag">exception: this person also started or steered the run</span>}
           {decision.inSpiteOf.length > 0 && (
             <span className="under">
-              In spite of these gates, which failed: <Text>{decision.inSpiteOf.join(", ").replaceAll("_", " ")}</Text>
+              In spite of this: <Text>{decision.inSpiteOf.map(named).join(", ")}</Text>
             </span>
           )}
           {decision.reason && (
@@ -116,14 +124,14 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
               {promotion && " tada closes its pull request."}
             </p>
           )}
-          {asking === "approve" && openGates.length > 0 && (
+          {asking === "approve" && accepted.length > 0 && (
             <>
-              <p className="warning">You accept that {openGates.length === 1 ? "this gate" : "these gates"} failed:</p>
+              <p className="warning">You accept this:</p>
               <ul>
-                {openGates.map((gate) => (
+                {accepted.map((gate) => (
                   <li key={gate}>
                     <strong>
-                      <Text>{gate.replaceAll("_", " ")}</Text>
+                      <Text>{named(gate)}</Text>
                     </strong>
                     : {accepting(gate)}
                   </li>

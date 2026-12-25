@@ -27,8 +27,8 @@ type Decision struct {
 	TreeHash string
 	Approved bool
 	Reason   string // required for a rejection, and with InSpiteOf
-	// InSpiteOf are the gates that failed and that the person accepts. The caller
-	// has checked that they are those of the tree.
+	// InSpiteOf are the gates that failed and the review that did not pass, which
+	// the person accepts. The caller has checked that they are those of the tree.
 	InSpiteOf []string
 }
 
@@ -46,7 +46,7 @@ func Decide(ctx context.Context, tx pgx.Tx, caller Caller, d Decision) (approval
 		return uuid.Nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("a rejection needs a reason"))
 	}
 	if len(d.InSpiteOf) > 0 && (!d.Approved || d.Reason == "") {
-		return uuid.Nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("an approval in spite of a gate needs a reason"))
+		return uuid.Nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("an approval in spite of a gate or the reviewer needs a reason"))
 	}
 	q := db.New(tx)
 	ties, err := q.GetTiesToRun(ctx, db.GetTiesToRunParams{

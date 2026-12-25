@@ -66,6 +66,16 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 			}
 		}
 	}
+	if c.Review.GetInSpiteOf() != "" {
+		if c.Review.Result == "blocked" {
+			section("LOOK HERE FIRST: the reviewer has findings that block, and an approval accepts that")
+			line("  The agent had its last try. The reviewer is an agent too, and can be wrong.")
+			printFindings(line, c.Review, true)
+		} else {
+			section("LOOK HERE FIRST: no reviewer has looked at this change, and an approval accepts that")
+		}
+		line("  If you approve: %s", accepting(c.Review.InSpiteOf))
+	}
 	if tests := c.ChangedTests.GetTests(); len(tests) > 0 {
 		section("LOOK HERE FIRST: tests of the product that this change alters")
 		line("  The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test.")
@@ -88,6 +98,11 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		for _, g := range warned {
 			line("  %-15s %s", g.Gate, strings.TrimSpace(indent(revealed(g.Summary))))
 		}
+	}
+
+	if c.Review != nil {
+		section("The reviewer, an agent that did not make the change. Nobody has checked its words")
+		printReview(line, c.Review)
 	}
 
 	section("What was asked for, and the tests that show it")
@@ -138,6 +153,12 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	for _, g := range c.Gates {
 		line("  %-15s %s: %s", g.Gate, g.Outcome, strings.TrimSpace(indent(revealed(g.Summary))))
 	}
+	if len(c.NotApplied) > 0 {
+		section("Gates that did not apply to this change")
+		for _, g := range c.NotApplied {
+			line("  %-15s %s\n  %-15s It applies if: %s", g.Gate, strings.TrimSpace(indent(revealed(g.Why))), "", strings.TrimSpace(indent(revealed(g.When))))
+		}
+	}
 	section("Not checked")
 	nothing := true
 	for _, g := range c.Gates {
@@ -145,6 +166,10 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 			nothing = false
 			line("  %-15s %s", g.Gate, strings.TrimSpace(indent(revealed(text))))
 		}
+	}
+	for _, text := range c.Review.GetNotChecked() {
+		nothing = false
+		line("  %-15s %s", "reviewer", strings.TrimSpace(indent(revealed(text))))
 	}
 	if nothing {
 		line("  The gates name nothing.")
@@ -164,7 +189,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	if d := c.Decision; d != nil {
 		line("\n%s by %s on %s%s", d.Decision, revealed(d.Login), d.DecidedAt.AsTime().Local().Format("2006-01-02 15:04"), exceptionText(d.Exception))
 		if len(d.InSpiteOf) > 0 {
-			line("  in spite of these gates, which failed: %s", revealed(strings.Join(d.InSpiteOf, ", ")))
+			line("  in spite of what did not pass: %s", revealed(strings.Join(d.InSpiteOf, ", ")))
 		}
 		if d.Reason != "" {
 			line("  %s", revealed(d.Reason))
@@ -190,19 +215,29 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 			confirm += fmt.Sprintf(" --not-shown %d", n)
 			means += fmt.Sprintf("\n    With --not-shown you confirm that no test shows %d of the acceptance criteria, and that the change may go on without one", n)
 		}
-		if len(c.OpenGates) > 0 {
-			confirm, reason = confirm+" --in-spite-of "+revealed(strings.Join(c.OpenGates, ",")), ` "why"`
-			means += fmt.Sprintf("\n    With --in-spite-of you accept that these gates failed. Whoever can read %s sees your reason on the pull request", revealed(c.Product))
+		accepted := slices.Clone(c.OpenGates)
+		if review := c.Review.GetInSpiteOf(); review != "" {
+			accepted = append(accepted, review)
+		}
+		if len(accepted) > 0 {
+			confirm, reason = confirm+" --in-spite-of "+revealed(strings.Join(accepted, ",")), ` "why"`
+			means += fmt.Sprintf("\n    With --in-spite-of you accept that these did not pass. Whoever can read %s sees your reason on the pull request", revealed(c.Product))
 		}
 		line("  tada approve%s %s %s%s%s", confirm, run, c.Tree, reason, means)
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
 }
 
-// accepting says what an approval in spite of a gate means. The page of the web
+// accepting says what an approval in spite of a gate or the reviewer means. The page of the web
 // has the same words.
 func accepting(gate string) string {
 	switch gate {
+	case "reviewer:blocked":
+		return "the change goes to the product with these findings. Whoever can read it sees that there were some, and not what they say."
+	case "reviewer:missing":
+		return "only the gates and you have judged the change."
+	case "unchanged_tests":
+		return "tests that were there changed, although the work is a refactoring. A fault can hide behind that."
 	case "lint":
 		return "the findings of the linters go to the product with the change."
 	case "test_integrity":
@@ -213,6 +248,56 @@ func accepting(gate string) string {
 		return "no new test shows that the change repairs what it should. Only you have judged it."
 	}
 	return "the change goes to the product although it does not meet this rule."
+}
+
+func printReview(line func(string, ...any), r *tadav1.Review) {
+	switch r.Result {
+	case "passed":
+		line("  It has no finding that blocks.")
+	case "blocked":
+		line("  It has findings that BLOCK the change.")
+	default:
+		line("  NO REVIEWER HAS LOOKED at this change. That is no pass.")
+	}
+	if r.Tree != "" {
+		line("  It looked at the tree %s", revealed(r.Tree))
+	}
+	if r.Summary != "" {
+		line("  %s", strings.TrimSpace(indent(revealed(r.Summary))))
+	}
+	printFindings(line, r, false)
+	for _, w := range r.Warnings {
+		switch text := strings.TrimSpace(indent(indent(revealed(w.Explanation)))); {
+		case !w.Answered:
+			line("  Warning of %s: NOT CHECKED, the reviewer gave no answer", w.Gate)
+		case w.Acceptable:
+			line("  Warning of %s: it finds this right for the change: %s", w.Gate, text)
+		default:
+			line("  Warning of %s: it finds this NOT RIGHT for the change: %s", w.Gate, text)
+		}
+	}
+}
+
+func printFindings(line func(string, ...any), r *tadav1.Review, onlyBlocking bool) {
+	if r.Result == "blocked" && len(r.Findings) == 0 {
+		line("  THE FINDINGS ARE NOT STORED.")
+	}
+	for _, f := range r.Findings {
+		if onlyBlocking && !f.Blocks {
+			continue
+		}
+		about, blocks := "the whole change", ""
+		if f.File != "" {
+			about = f.File
+			if f.Line > 0 {
+				about += fmt.Sprintf(":%d", f.Line)
+			}
+		}
+		if f.Blocks {
+			blocks = ", BLOCKS"
+		}
+		line("  [%s%s] %s (%s)\n    %s", revealed(f.Severity), blocks, revealed(f.Title), revealed(about), strings.TrimSpace(indent(indent(revealed(f.Explanation)))))
+	}
 }
 
 func printCriteria(line func(string, ...any), all *tadav1.Criteria) {
@@ -371,7 +456,7 @@ func approveChange(ctx context.Context, args []string) error {
 	flags.SetOutput(stderr)
 	unseen := flags.Int("unseen", 0, "how many files the difference did not show you; you take them as they are")
 	notShown := flags.Int("not-shown", 0, "how many acceptance criteria no test shows; the change may go on without one")
-	accepted := flags.String("in-spite-of", "", "the gates that failed and that you accept, with a comma between them; needs a reason, which others see on the pull request")
+	accepted := flags.String("in-spite-of", "", "what did not pass and you accept, as tada review names it: gates, reviewer:blocked or reviewer:missing, with a comma between them; needs a reason, which others see on the pull request")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -380,7 +465,7 @@ func approveChange(ctx context.Context, args []string) error {
 		inSpiteOf = strings.Split(*accepted, ",")
 	}
 	if args = flags.Args(); len(args) < 2 || *unseen < 0 || *unseen > math.MaxInt32 || *notShown < 0 || *notShown > math.MaxInt32 {
-		return errors.New("usage: tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]")
+		return errors.New("usage: tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <name,name>] <run id> <tree> [reason]")
 	}
 	client, err := changes()
 	if err != nil {

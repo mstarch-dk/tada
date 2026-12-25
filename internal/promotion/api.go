@@ -72,7 +72,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	}
 	answer := &tadav1.GetChangeResponse{
 		Repository: c.StagingName, Product: c.ProductName, Title: c.Title, SourceUrl: c.SourceUrl.String,
-		Tree: c.StagingTree.String, Problems: c.Problems, OpenGates: c.Open, CostMicroeuro: c.CostMicroeuro,
+		Tree: c.StagingTree.String, Problems: c.Problems, OpenGates: openGates(c.Open), CostMicroeuro: c.CostMicroeuro,
 	}
 	if !c.StagingTree.Valid {
 		return connect.NewResponse(answer), nil
@@ -211,7 +211,7 @@ func (a API) RejectChange(ctx context.Context, req *connect.Request[tadav1.Rejec
 }
 
 // confirmed is what an approver takes: files that the difference does not show,
-// criteria that no test shows, and gates that failed.
+// criteria that no test shows, and gates that failed or a review that did not pass.
 type confirmed struct {
 	unseen, notShown int
 	inSpiteOf        []string
@@ -258,7 +258,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
 		}
 		if approved {
-			if err := accepts(c, taken.inSpiteOf, reason); err != nil {
+			if err := accepts(c.Open, taken.inSpiteOf, reason); err != nil {
 				return err
 			}
 		}
@@ -320,16 +320,17 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 	return exception, err
 }
 
-// accepts refuses an approval that does not name exactly the gates that failed.
-func accepts(c Change, gates []string, reason string) error {
+// accepts refuses an approval that does not name exactly what is open: the gates
+// that failed, and a review that did not pass.
+func accepts(open, named []string, reason string) error {
 	switch {
-	case !sameGates(gates, c.Open) && len(c.Open) == 0:
-		return refuse(connect.CodeFailedPrecondition, "no gate failed that you could accept; look at the change again")
-	case !sameGates(gates, c.Open):
-		return refuse(connect.CodeFailedPrecondition, "these gates failed: "+strings.Join(c.Open, ", ")+". An approval has to name exactly them; look at the change again")
-	case len(c.Open) > 0 && reason == "":
-		return refuse(connect.CodeInvalidArgument, "an approval in spite of a gate needs a reason")
-	case len(c.Open) > 0 && modelgateway.Redact(reason, nil) != reason:
+	case !sameGates(named, open) && len(open) == 0:
+		return refuse(connect.CodeFailedPrecondition, "nothing failed that you could accept; look at the change again")
+	case !sameGates(named, open):
+		return refuse(connect.CodeFailedPrecondition, openText(open)+". An approval has to name exactly them; look at the change again")
+	case len(open) > 0 && reason == "":
+		return refuse(connect.CodeInvalidArgument, "an approval in spite of a gate or the reviewer needs a reason")
+	case len(open) > 0 && modelgateway.Redact(reason, nil) != reason:
 		return refuse(connect.CodeInvalidArgument, "the reason looks as if it has a secret in it, and it would be on the pull request")
 	}
 	return nil
