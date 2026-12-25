@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T10:52:26Z'
+updated_date: '2026-12-25T11:32:02Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T10:52:26.677Z'
+  content: '2026-12-25T11:32:02.377Z'
 labels:
   - promotion
   - security
@@ -117,15 +117,27 @@ Asked 2026-12-25T10:52:25Z by @claude
 
 > Is 30.2 delivered as four pull requests: the permission, changes side by side, the prepared row, without an approval? Recommended: yes, and the first one begins now, because it hardly touches what 21.32 and 21.16 are changing.
 
+Answered 2026-12-25T11:32:01Z by @owner
+
+> Yes, as recommended: four pull requests, the permission first. Decided by the owner on 2026-12-25.
+
 ### Q2
 
 Asked 2026-12-25T10:52:26Z by @claude
 
 > From when do agents get only public items of a public repository? Recommended: from the moment the owner allows unattended work there. In manual a person still sees everything before it goes to GitHub. The stricter way is always, and then every item of market-radar has to be marked before its next run.
 
+Answered 2026-12-25T11:32:01Z by @owner
+
+> As recommended: once the owner allows unattended work there. Decided by the owner on 2026-12-25.
+
 ### Q3
 
 Asked 2026-12-25T10:52:26Z by @claude
 
 > How does tada check the conditions? Recommended: integrations checks again and again what its app can see already (workflows, rules on main), and the owner confirms once the two things that it cannot see (exceptions from the rules, default rights of the CI token). The other way is to give the app the right to read the administration of the repository.
+
+Answered 2026-12-25T11:32:02Z by @owner
+
+> As recommended: the owner confirms the two once, and the app gets no more rights. Decided by the owner on 2026-12-25.
 <!-- SECTION:QUESTIONS:END -->
