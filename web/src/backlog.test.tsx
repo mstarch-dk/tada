@@ -131,9 +131,10 @@ test("each change names the version on the page, and only what was changed", asy
   fireEvent.click(screen.getAllByText("Edit")[0]!);
   fireEvent.change(screen.getByLabelText("Priority"), { target: { value: "high" } });
   fireEvent.change(screen.getByLabelText(/^Labels/), { target: { value: "b\nc, with a comma" } });
+  fireEvent.click(screen.getByLabelText(/^Public/));
   fireEvent.click(screen.getByText("Save"));
   const facts = await next(2);
-  expect(facts).toMatchObject({ priority: "high", labels: { add: ["c, with a comma"], remove: ["a"] } });
+  expect(facts).toMatchObject({ priority: "high", public: true, labels: { add: ["c, with a comma"], remove: ["a"] } });
   for (const name of ["type", "milestone", "rank", "forPerson", "assignees"]) expect(facts).not.toHaveProperty(name);
   fireEvent.change(screen.getByLabelText("Number, such as MR-12"), { target: { value: "MR-2" } });
   fireEvent.submit(screen.getByLabelText("Number, such as MR-12"));

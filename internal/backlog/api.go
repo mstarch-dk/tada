@@ -357,7 +357,7 @@ func changeOf(m *tadav1.ItemChange) Change {
 		return Checklist{Replace: c.GetReplace(), Set: c.GetSet(), Add: c.GetAdd(), Remove: c.GetRemove(), Check: c.GetCheck(), Uncheck: c.GetUncheck()}
 	}
 	return Change{
-		Title: m.Title, Body: m.Description, Type: m.Type, Priority: m.Priority, Rank: m.Rank, NoRank: m.ClearRank, Due: m.DueDate, ForPerson: m.ForPerson,
+		Title: m.Title, Body: m.Description, Type: m.Type, Priority: m.Priority, Rank: m.Rank, NoRank: m.ClearRank, Due: m.DueDate, ForPerson: m.ForPerson, Public: m.Public,
 		Milestone: m.Milestone, Labels: list(m.Labels), State: m.State, DeclineReason: m.DeclineReason, Force: m.Force, TakeOver: m.TakeOver,
 		Parent: m.Parent, BlockedBy: list(m.BlockedBy), Related: list(m.Related), DiscoveredFrom: list(m.DiscoveredFrom),
 		WaitsFor: Numbers{Add: m.WaitFor, Remove: m.StopWaitingFor}, Assignees: list(m.Assignees),
@@ -385,7 +385,7 @@ func at(t time.Time) *timestamppb.Timestamp {
 func itemMessage(i Item) *tadav1.BacklogItem {
 	return &tadav1.BacklogItem{
 		Id: i.ID.String(), Number: i.Number, Version: i.Version, Title: i.Title, State: i.State, Type: i.Type, Priority: i.Priority, Rank: i.Rank,
-		DueDate: i.Due, ForPerson: i.ForPerson, Labels: i.Labels, Assignees: i.Assignees, Milestone: i.Milestone, Parent: i.Parent, Children: i.Children,
+		DueDate: i.Due, ForPerson: i.ForPerson, Public: i.Public, Labels: i.Labels, Assignees: i.Assignees, Milestone: i.Milestone, Parent: i.Parent, Children: i.Children,
 		Blocked: i.Blocked, Ready: i.Ready, OpenBlockers: i.Blockers, FinishedBlockers: i.Finished, OpenRequests: i.WaitsFor,
 		AcceptanceCriteriaCount: i.Criteria, AcceptanceCriteriaMet: i.CriteriaMet, OpenQuestionCount: i.OpenQuestions,
 		TakenBy: i.TakenBy, TakenAt: at(i.TakenAt), Released: i.Released, ReleaseType: i.ReleaseType, ReleaseMode: i.ReleaseMode, Startable: i.Startable,

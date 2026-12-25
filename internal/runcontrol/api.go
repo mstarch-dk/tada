@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -88,6 +89,9 @@ func (a API) GetStatus(ctx context.Context, _ *connect.Request[tadav1.GetStatusR
 	}
 	for _, r := range s.Asking {
 		answer.Asking = append(answer.Asking, &tadav1.AskingRun{RunId: r.Run.String(), Repository: r.Repository, Item: r.Item, Kind: r.Kind, Since: timestamppb.New(r.Since)})
+	}
+	for _, u := range s.Unattended {
+		answer.Unattended = append(answer.Unattended, u.message(time.Now()))
 	}
 	return connect.NewResponse(answer), nil
 }

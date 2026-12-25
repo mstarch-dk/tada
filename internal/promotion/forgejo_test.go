@@ -1187,3 +1187,33 @@ func TestStorageRights(t *testing.T) {
 	_, err = api.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String("changes/x"), Body: strings.NewReader("y")})
 	require.ErrorContains(t, err, "AccessDenied")
 }
+
+// TestLook: each round looks at the conditions of ADR-0040 if the last look is
+// old, and a change of what a permission is worth is in the audit log.
+func TestLook(t *testing.T) {
+	w := newWorld(t) // with a first round
+	const events = "SELECT count(*)::text FROM events WHERE type = 'unattended.conditions_changed' AND repository_id = $1"
+	require.Contains(t, w.text(t, "SELECT obstacles[1] FROM product_looks WHERE repository_id = $1", w.id), "stand-in")
+	require.Equal(t, "0", w.text(t, events, w.id), "nobody has allowed anything")
+
+	w.exec(t, "INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, 'r', true)", w.id, w.startedBy)
+	w.exec(t, "UPDATE product_looks SET obstacles = '{}' WHERE repository_id = $1", w.id)
+	w.round(t)
+	require.Equal(t, "0", w.text(t, "SELECT cardinality(obstacles)::text FROM product_looks WHERE repository_id = $1", w.id), "it looked a moment ago")
+	w.exec(t, "UPDATE product_looks SET looked_at = now() - interval '6 minutes' WHERE repository_id = $1", w.id)
+	w.round(t)
+	require.Equal(t, "1", w.text(t, events, w.id))
+	w.keeper.Look = time.Nanosecond
+	w.round(t)
+	require.Equal(t, "1", w.text(t, events, w.id), "nothing changed")
+
+	// GitHub does not answer: what was seen before gets old.
+	seen := w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id)
+	broken := *w.keeper
+	broken.GitHub.API = "http://127.0.0.1:1"
+	broken.look(t.Context(), db.ListRepositoriesRow{ID: pgUUID(w.id), ProductName: org + "/" + w.name}, w.syncer.Clone())
+	require.Equal(t, seen, w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id))
+	require.Contains(t, w.text(t, "SELECT failure FROM product_looks WHERE repository_id = $1", w.id), "log of integrations")
+	w.round(t)
+	require.Empty(t, w.text(t, "SELECT coalesce(failure, '') FROM product_looks WHERE repository_id = $1", w.id))
+}

@@ -26,8 +26,8 @@ import (
 func TestRoles(t *testing.T) {
 	viewer := []Action{See, ManageAssistants}
 	operator := append([]Action{ReadTranscript, StartRun, SteerRun, TakeOverRun, StopRun, ChangeBacklog, ReleaseItem, ApprovePlan, AnswerRequest, ExportBacklog, ClassifyFailure}, viewer...)
-	approver := append([]Action{Approve, AnswerGate}, operator...)
-	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, ChangeModels, WidenRights, DeleteItem, ImportBacklog, ApproveTool, BlockTool, PullPackages}, approver...)
+	approver := append([]Action{Approve, AnswerGate, MarkPublic}, operator...)
+	admin := append([]Action{ChangePeople, ChangeBudgets, ChangeRepositories, ChangeModels, WidenRights, DeleteItem, ImportBacklog, ApproveTool, BlockTool, AllowUnattended, PullPackages}, approver...)
 	require.Len(t, needs, len(admin), "an action is missing here")
 
 	for name, test := range map[string]struct {
@@ -60,7 +60,7 @@ func TestRoles(t *testing.T) {
 func TestOnlyAnApprovalNeedsAFreshLogin(t *testing.T) {
 	for action := range needs {
 		err := Caller{Roles: []Role{Admin}}.May(action)
-		if action == Approve || action == ApproveTool {
+		if action == Approve || action == ApproveTool || action == AllowUnattended {
 			require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 		} else {
 			require.NoError(t, err, action)

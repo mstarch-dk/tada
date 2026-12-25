@@ -81,7 +81,7 @@ func TestTools(t *testing.T) {
 		for _, statement := range []string{ // the calls go with the step
 			"DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1",
 			"DELETE FROM backlog_history WHERE repository_id = $1", "DELETE FROM work_items WHERE id = $1", "DELETE FROM item_numbers WHERE repository_id = $1",
-			"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
+			"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM product_looks WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
 		} {
 			_, err := admin.Exec(context.Background(), statement, id)
 			assert.NoError(t, err, statement)

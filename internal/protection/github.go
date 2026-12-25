@@ -79,6 +79,8 @@ type ruleset struct {
 	// nil when the reader may not see it.
 	Exceptions *[]exception `json:"bypass_actors,omitempty"`
 	Updated    *time.Time   `json:"updated_at,omitempty"`
+	// What the reader may do: always, pull_requests_only, exempt or never.
+	Bypass string `json:"current_user_can_bypass,omitempty"`
 }
 
 const githubActions = 15368 // the number of the app, the same for everybody
@@ -126,6 +128,9 @@ type State struct {
 	// Hidden: the reader may not see who has an exception. A change of the
 	// exceptions then shows only in Changed.
 	Hidden bool
+	// Exempt are the rulesets that the reader need not follow. It is normal for
+	// the owner, and wrong for the app of tada.
+	Exempt []string
 }
 
 // Check compares a product with its rules and with the list.
@@ -149,6 +154,9 @@ func (g GitHub) Check(ctx context.Context, p Product) (State, error) {
 		}
 		if got.Exceptions == nil {
 			state.Hidden = true
+		}
+		if got.Bypass != "" && got.Bypass != "never" {
+			state.Exempt = append(state.Exempt, want.Name)
 		}
 		for _, what := range compare(want, got) {
 			differs("the ruleset %q: %s", want.Name, what)

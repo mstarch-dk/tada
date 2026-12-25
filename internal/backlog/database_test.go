@@ -410,6 +410,8 @@ func TestHistory(t *testing.T) {
 	}))
 	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready), ForPerson: ptr(false), BlockedBy: List{Remove: []string{"MR-1"}}, WaitsFor: Numbers{Remove: []int32{number}}}))
 	w.exec(`UPDATE work_items SET planned = '{"place": 1}' WHERE id = $1`, id) // of an item in a plan
+	approver := w.approver()
+	require.NoError(t, w.edit(approver, id, Change{Public: ptr(true)}))
 	require.NoError(t, w.release(id))
 	w.run(id)
 
@@ -434,6 +436,7 @@ func TestHistory(t *testing.T) {
 	find(human, "blocked_by", `"MR-1"`, "")
 	find(human, "waits_for", "1", "")
 	find(human, "release_type", "", `"bug_fix"`)
+	find(approver.caller.Login, "public", "false", "true")
 	find(tada, "state", `"ready"`, `"in_progress"`)
 	find(tada, "taken_by", "", `{"kind": "tada"}`)
 

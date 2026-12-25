@@ -111,6 +111,9 @@ message BacklogItem {
   google.protobuf.Timestamp updated_at = 31;
   // The items that it waited for: those that are done.
   repeated string finished_blockers = 32;
+  // A person said that everybody may read what is in it. Where tada works
+  // without an approval on a public repository, agents get no other item.
+  bool public = 33;
 }
 
 // BacklogItemDetails is everything about an item except its history. The texts
@@ -361,6 +364,9 @@ message ItemChange {
   repeated string questions = 32;
   // By the number of the question.
   map<int32, string> answers = 33;
+  // Only a person can set it, for what they have read. A change of the texts by
+  // somebody else ends it.
+  optional bool public = 34;
 }
 
 message ListChange {

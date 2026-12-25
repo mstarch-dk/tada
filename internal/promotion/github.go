@@ -162,6 +162,21 @@ func (g GitHub) Remote(ctx context.Context, repository, branch string) (gitclone
 	return gitclone.Remote{URL: g.Git + "/" + repository + ".git", Branch: branch, User: "x-access-token", Token: token}, err
 }
 
+// About is what the settings of a repository say to everybody who can read it.
+type About struct {
+	Private bool `json:"private"`
+	// Visibility is public, private, or internal: for everybody in an enterprise.
+	Visibility    string `json:"visibility"`
+	DefaultBranch string `json:"default_branch"`
+}
+
+// About returns what GitHub says about a repository.
+func (g GitHub) About(ctx context.Context, repository string) (About, error) {
+	var about About
+	err := g.call(ctx, repository, http.MethodGet, "", nil, &about)
+	return about, err
+}
+
 // Pull is a pull request.
 type Pull struct {
 	Number      int32      `json:"number"`
