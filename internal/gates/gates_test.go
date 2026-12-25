@@ -491,6 +491,22 @@ func TestExistingTests(t *testing.T) {
 	report = l.past(commit)
 	require.Equal(t, []Gate{Reproduction, ExistingTests}, failed(report))
 	require.Contains(t, of(report, ExistingTests).Summary, "inventory.TestRemoveMoreThanInStock")
+
+	// The plan can also remove the test.
+	content, err := os.ReadFile(filepath.Join(l.dir, inventory))
+	require.NoError(t, err)
+	before, rest, _ := strings.Cut(string(content), "func TestRemoveMoreThanInStock(")
+	_, after, found := strings.Cut(rest, "func TestLow")
+	require.True(t, found)
+	require.NoError(t, os.WriteFile(filepath.Join(l.dir, inventory), []byte(before+"func TestLow"+after), 0o600))
+	change = l.change(l.save())
+	change.Work = Work{Type: "small_feature", Criteria: []int{1}, Plan: planned(named(inventory, "TestRemoveMoreThanInStock", 1))}
+	report = l.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	tests := of(report, Tests)
+	require.Equal(t, []string{"example.com/stockroom/internal/inventory.TestRemoveMoreThanInStock"}, tests.Comparison[0].LeftOut)
+	require.Contains(t, tests.Summary, "Removed, because the plan names a criterion for them (1): "+inventory+"::TestRemoveMoreThanInStock.")
+	require.Contains(t, of(report, TestIntegrity).Summary, inventory+"::TestRemoveMoreThanInStock")
 }
 
 // TestCriteriaInReports looks up what a plan names in the report of a real run,

@@ -33,7 +33,11 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 5. **It counts for one tree.** It changes no gate and is no example for the next change.
 6. **The result stays `failed`.** The approval, the audit log, the page and the pull request have the gates and the reason. The pull request can be public, so tada refuses a reason with a known form of a secret, and writes it as plain text that mentions nobody and closes nothing.
 7. **The five that block cannot be loosened in a definition.** The code refuses it.
-8. **A linter that fails on `main` no longer stops all runs.** tada then says that it cannot tell new findings from old ones.
+8. **An outdated test can be removed,** although `tests` blocks for good. A test of `main` need not report if all of this is true. The owner accepted these limits on 2026-12-25:
+   - The plan names exactly this test, by the rule of [ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md): with an acceptance criterion that the item has, and never in a refactoring.
+   - The test is gone from the code. One that is skipped, has a new name, moved, or is there and does not report still fails.
+   - No other test can have its name in the report.
+9. **A linter that fails on `main` no longer stops all runs.** tada then says that it cannot tell new findings from old ones.
 
 ## Consequences
 
@@ -42,7 +46,10 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 - A change with open gates waits in staging, and later runs build on it, as on every change that waits. It builds, and its own tests pass.
 - The last try can take longer, because the slow gates also run after a failed `test_integrity`: about 22 minutes on market-radar, an estimate of ADR-0023.
 - CI on GitHub can fail for the same linter. An approval in tada does not change that.
-- **Three limits stay.** A test of `main` that is gone fails `tests`, so an obsolete test can be removed only by a person without tada. A package manager that tada cannot read needs a reader. A package with a known vulnerability has no exception, also when the fault does not matter here.
+- **Two limits stay.** A package manager that tada cannot read needs a reader. A package with a known vulnerability has no exception, also when the fault does not matter here.
+- **A removed test can have shown something that still matters.** Nobody checks whether the criterion asks for its removal. The approver sees it first, with the criterion and the reason of the agent.
+- **A test with a new name and another content** looks like a removed one and a new one. tada finds a new name only if the test still does all that it did.
+- **The last test of a command cannot be removed** where its tool calls it an error to have none, as pytest does.
 - `tada outcomes` counts for each gate how often it was open, approved and rejected.
 - Changed diagrams: [pipeline.md](../architecture/pipeline.md) and [promotion.md](../architecture/promotion.md).
 

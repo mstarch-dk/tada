@@ -1,0 +1,62 @@
+package gates
+
+import (
+	"context"
+	"slices"
+
+	"tada/internal/gates/integrity"
+	"tada/internal/gates/rule"
+)
+
+// removedTests returns the tests of main that the change removed and that its
+// plan may remove, by AllowedTests. gone says whether a name in a report can only
+// be one of them. Every doubt means that it can be another test, which then has
+// to report. Nil: there is none.
+func (j *job) removedTests(ctx context.Context) (removed []rule.ChangedTest, gone func(name string) bool, err error) {
+	allowed, _ := AllowedTests(j.change.Work)
+	if len(allowed) == 0 {
+		return nil, nil, nil
+	}
+	c, err := j.compareTests(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	found := integrity.Removed(c.before, c.after, j.isTest)
+	there := found.There
+	for _, t := range found.Gone {
+		if entry := changedTest(t, allowed); entry.Allowed {
+			removed = append(removed, entry)
+		} else {
+			there = append(there, t)
+		}
+	}
+	if len(removed) == 0 {
+		return nil, nil, nil
+	}
+	// Nobody knows which tests are in a file that cannot be read.
+	for _, file := range slices.Concat(found.Unreadable, c.large) {
+		for _, t := range removed {
+			there = append(there, integrity.Change{File: file, Name: t.Name})
+		}
+	}
+	was, err := j.modules(ctx, j.before.files)
+	if err != nil {
+		return nil, nil, err
+	}
+	is, err := j.modules(ctx, j.after.files)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, in := map[string]bool{}, map[string]bool{}
+	for _, t := range removed {
+		for _, name := range reported(t.File, t.Name, was) {
+			out[name] = true
+		}
+	}
+	for _, t := range there {
+		for _, name := range slices.Concat(reported(t.File, t.Name, was), reported(t.File, t.Name, is)) {
+			in[name] = true
+		}
+	}
+	return removed, func(name string) bool { return has(out, name) && !has(in, name) }, nil
+}

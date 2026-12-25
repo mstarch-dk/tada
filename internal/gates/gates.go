@@ -703,7 +703,11 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 			"Unstable tests: each ran once.",
 			"Tests that lie about their own result. The tests as they are on main run again in another gate.",
 		}}
-		if problems, err = p.compare(ctx, &tests, nil); err != nil {
+		removed, gone, err := j.removedTests(ctx)
+		if err != nil {
+			return err
+		}
+		if problems, err = p.compare(ctx, &tests, gone, false); err != nil {
 			return err
 		}
 		reported, known, skipped := 0, []string{}, []string{}
@@ -729,7 +733,12 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 		if len(skipped) > 0 {
 			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they are skipped: %s.", len(skipped), list(skipped)))
 		}
-		if err := j.judge(Tests, &tests, rule.Tests{Comparisons: tests.Comparison}, problems, fmt.Sprintf("%d tests, no worse than on main.", reported)); err != nil {
+		good := fmt.Sprintf("%d tests, no worse than on main.", reported)
+		if names := namesOf(removed, func(rule.ChangedTest) bool { return true }); len(names) > 0 {
+			good += fmt.Sprintf(" Removed, because the plan names a criterion for them (%d): %s.", len(names), list(names))
+			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d removed tests of main showed, and whether the criterion asks for their removal: %s.", len(names), list(names)))
+		}
+		if err := j.judge(Tests, &tests, rule.Tests{Comparisons: tests.Comparison, Removed: removed}, problems, good); err != nil {
 			return err
 		}
 		results = append(results, tests)
@@ -757,10 +766,12 @@ func (j *job) linted(commands []Command) rule.Commands {
 }
 
 // compare runs the tests and compares each command with main. leftOut says which
-// tests of main are not there; nil: none.
-func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool) (problems []string, err error) {
+// tests of main are not there; nil: none. onlyMain: the
+// sandbox has no other tests than those of main, so a command without one does
+// not run.
+func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool, onlyMain bool) (problems []string, err error) {
 	for i, tests := range p.job.spec.Tests {
-		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
+		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); onlyMain && leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
 			// Many tools say that it is an error to have no test.
 			result.Comparison = append(result.Comparison, Comparison{LeftOut: gone})
 			continue
@@ -867,7 +878,7 @@ func (j *job) existing(ctx context.Context) (Result, error) {
 		if len(unbuilt) > 0 {
 			result.NotChecked = append(result.NotChecked, "Whether the new code builds with the tests of main. It does not, but the tests ran: "+strings.Join(unbuilt, " "))
 		}
-		problems, err := p.compare(ctx, &result, tests.leftOut)
+		problems, err := p.compare(ctx, &result, tests.leftOut, true)
 		if err != nil {
 			return err
 		}

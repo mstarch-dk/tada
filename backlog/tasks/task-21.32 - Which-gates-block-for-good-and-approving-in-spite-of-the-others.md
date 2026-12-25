@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T10:30:19Z'
-updated_date: '2026-12-25T10:55:41Z'
+updated_date: '2026-12-25T12:18:13Z'
 field_updated_at:
   status: '2026-12-25T10:42:12.853Z'
   assignee: '2026-12-25T10:42:12.853Z'
-  content: '2026-12-25T10:55:41.956Z'
+  content: '2026-12-25T12:18:13.813Z'
 labels:
   - gates
   - phase-2
@@ -162,7 +162,7 @@ A warning suits a rule of thumb. It does not suit a finding that the agent can r
 
 ### Added on 2026-12-25: remove an outdated test
 
-**The owner asked for this addition on 2026-12-25** ("Add to 21.32", passed on by the session of 21.27 [Checks by type]). The owner has not decided about the limits below. They are a proposal.
+**The owner asked for this addition on 2026-12-25** ("Add to 21.32", passed on by the session of 21.27 [Checks by type]). **The owner accepted the limits below on 2026-12-25,** and that this is built in mstarch-dk/tada#132: "yes, accept the limits and build it in #132" (passed on by the session "Remote control").
 
 **The problem, read in the code and not shown by a run:** `test_integrity` and `existing_tests` accept a removed test that `gates.AllowedTests` allows. `tests` still fails, because `compare` counts it as `Missing` and only `existing_tests` passes a `leftOut`. So an outdated test cannot be removed through tada, and since `tests` blocks for good, nobody can approve it either.
 
