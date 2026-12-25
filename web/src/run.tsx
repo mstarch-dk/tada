@@ -206,6 +206,7 @@ function Renames({ changed }: { changed: ChangedTests }) {
 }
 
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
+  const warned = change.gates.filter((gate) => gate.outcome === "warned");
   return (
     <>
       {change.changedTests && change.changedTests.tests.length > 0 && (
@@ -222,6 +223,20 @@ function Change({ run, change }: { run: string; change: GetChangeResponse }) {
           note="The change renamed these in the product and in its tests. tada compared the tests: apart from the tests listed above, if any, only these names replace what was there."
         >
           <Renames changed={change.changedTests} />
+        </Section>
+      )}
+      {warned.length > 0 && (
+        <Section title="Warnings of the gates" note="These gates did not stop the change, and leave it to you.">
+          <ul>
+            {warned.map((gate) => (
+              <li key={gate.gate}>
+                <strong>
+                  <Text>{gate.gate.replaceAll("_", " ")}</Text>
+                </strong>
+                <Block>{gate.summary}</Block>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">

@@ -49,9 +49,9 @@ func (j *job) changedLines(ctx context.Context) (Result, error) {
 	}
 	// The rule has the limit, so nothing here knows whether these are too many.
 	tooLarge := fmt.Sprintf("The change has %d added and removed lines, without tests, lock files and generated code. "+
-		"That is more than a small feature may have. Do only what the item asks for. If that needs more lines, the item has to be split.", found.Counted)
+		"That is more than a small feature should have, because a large change is harder to judge. Look whether all of it belongs to the item, and whether the item should have been split.", found.Counted)
 	err = j.judge(ChangedLines, &result, found, nil, fmt.Sprintf("%d added and removed lines, without tests, lock files and generated code.", found.Counted))
-	if !result.Outcome.Good() {
+	if err == nil && result.Outcome != Passed {
 		result.Summary = tooLarge
 	}
 	return result, err
@@ -112,7 +112,7 @@ func (j *job) onlyTests(context.Context) (Result, error) {
 	}
 	var problems []string
 	if len(found.Others) > 0 {
-		problems = append(problems, "An addition of tests may change nothing but tests. If the tests show a fault in the code, leave the code as it is and write down what you found. These files are no tests: "+list(found.Others)+".")
+		problems = append(problems, "An addition of tests should change nothing but tests. Look at why these files changed, which are none: "+list(found.Others)+".")
 	}
 	if found.Tests == 0 {
 		problems = append(problems, "The change has no test.")

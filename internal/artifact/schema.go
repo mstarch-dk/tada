@@ -25,7 +25,7 @@ var versions = map[definition.Artifact]int{
 	definition.ReproductionTest: 1,
 	definition.Diff:             1,
 	definition.ReviewFindings:   1,
-	definition.GateResults:      2, // 1 has no outcome quarantined
+	definition.GateResults:      3, // 1 has no outcome quarantined, and 2 no warned
 	definition.Questions:        1,
 }
 

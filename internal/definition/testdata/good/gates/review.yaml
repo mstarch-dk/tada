@@ -4,4 +4,5 @@ name: review
 description: A gate for the unit tests.
 check: review
 pass: result.blocking == 0
+on_failure: warn
 inputs: {review-findings: required}

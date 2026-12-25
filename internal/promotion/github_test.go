@@ -144,7 +144,7 @@ func TestPullRequestText(t *testing.T) {
 		GetChangeRow: db.GetChangeRow{
 			ID: pgUUID(run), ItemNumber: "MR-12", Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
 		},
-		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}, {Gate: "existing_tests", Outcome: "quarantined"}},
+		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}, {Gate: "existing_tests", Outcome: "quarantined"}, {Gate: "changed_lines", Outcome: "warned"}},
 	}
 	title, body := pullRequest(c)
 	require.True(t, strings.HasPrefix(title, "tada: Totals are wrong xxx"), title)
@@ -156,12 +156,13 @@ func TestPullRequestText(t *testing.T) {
 	require.Contains(t, body, "`abc`")
 	require.Contains(t, body, "| Passed in staging | `tests` |")
 	require.Contains(t, body, "unstable failed | `existing_tests` |")
+	require.Contains(t, body, "| Only warned, so look at it | `changed_lines` |")
 	require.NotContains(t, body, "Look first")
 	c.Results = append(c.Results, db.ListResultsForTreeRow{Gate: "test_integrity", Outcome: "passed",
 		Summary: "Existing tests that changed because the plan names a criterion for them (1): a_test.go::Test`A. Nobody has checked that the criterion asks for it. No other"})
 	_, body = pullRequest(c)
 	require.Contains(t, body, "asks for it: `(1): a_test.go::Test'A`\n\n| | |")
-	c.Results[3].Summary = "Names that changed in the product, and with it in the tests (1): Price → Cost. Nothing else that these tests had differs. No other"
+	c.Results[4].Summary = "Names that changed in the product, and with it in the tests (1): Price → Cost. Nothing else that these tests had differs. No other"
 	_, body = pullRequest(c)
 	require.NotContains(t, body, "Look first")
 	require.Contains(t, body, "in its tests: `(1): Price → Cost`\n\n| | |")

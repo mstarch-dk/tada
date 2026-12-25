@@ -189,15 +189,15 @@ flowchart LR
 
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). `test_integrity` compares the tests before and after the change: none may be deleted, skipped or loosened, unless the plan names it with an acceptance criterion of the item. A refactoring has no such exception ([ADR-0045](../adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). `existing_tests` leaves out the same tests, and no others. A new name of something in the product may also be in its tests, if nothing else in them differs. Every gate stores its result with the tree hash, the evidence and what it did not check.
 
-A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason.
+A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason. A gate whose definition says `on_failure: warn` ends as `warned` when its rule is not met: the change goes on too, and the reviewer and the approver see why.
 
 **The type of the work decides which gates apply** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). A definition can have a second rule, `when`. tada asks it without the plan of the agent and then with it, and one yes is enough, so a plan can only add a gate. The report says which gates did not apply, and why.
 
 | Gate | Applies to | In the pipeline `bugfix` |
 | --- | --- | --- |
 | `reproduction` | Bug fix | Yes |
-| `changed_lines`: at most 400, without tests, lock files and generated code | Small feature | No |
-| `only_tests` | Test addition | No |
+| `changed_lines`: at most 400, without tests, lock files and generated code. **Only warns** | Small feature | No |
+| `only_tests`. **Only warns** | Test addition | No |
 | `unchanged_tests` | Refactoring | No |
 | All others | Every type | Yes |
 

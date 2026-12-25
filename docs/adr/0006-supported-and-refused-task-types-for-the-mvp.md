@@ -26,7 +26,7 @@ The MVP is the end of phase 3. Phase 1 has only a fixed flow for bug fixes.
 | **Refactoring** | Behaviour stays the same, and existing tests cover the code | Existing tests pass unchanged | 2 |
 | **Dependency upgrade** | The package is already used; only its version changes, with the code changes that this needs | Full test suite, dependency and licence scan | 3 |
 
-- **Size limit:** 400 changed lines, not counting tests, lock files and generated code. This number is a starting value, to be set again from the baseline of phase 0.5. Larger work is split.
+- **Size limit:** 400 changed lines, not counting tests, lock files and generated code. This number is a starting value, to be set again from the baseline of phase 0.5. Larger work is split. *Note 2026-12-25, decided by the owner: a change over it is not refused. The gate `changed_lines` only warns ([ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)).*
 - **Documentation** may change as part of a supported task. A task with only documentation is not supported yet, because no gate checks whether the text is true.
 - **A new dependency** needs a person's approval in every type (threat T15, TASK-2).
 

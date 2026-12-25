@@ -2,7 +2,7 @@
 language: 1
 kind: gate
 name: only_tests
-description: An addition of tests changes nothing but tests.
+description: An addition of tests should change nothing but tests.
 check: only_tests
 # Not for each plan that names test_addition: a fix also adds tests. Only if the
 # agent says that it did nothing else.
@@ -10,4 +10,5 @@ when: >-
   work.type == "test_addition"
   || size(work.plan_types) > 0 && work.plan_types.all(t, t == "test_addition")
 pass: result.tests > 0 && size(result.others) == 0
+on_failure: warn
 inputs: {diff: required}

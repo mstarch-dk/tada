@@ -1415,11 +1415,11 @@ limits:
     at: ['definitions/gates/changed_lines.yaml: result.counted <= 400']
     per: change
     protects: quality
-    effect: refuses
-    message: That is more than a small feature may have
+    effect: remarks
+    message: That is more than a small feature should have
     message_in: internal/gates/size.go
-    seen: Result of the gate changed_lines. The agent can try again. No pipeline has this gate yet
-    why: ADR-0006, so that a person can judge the change
+    seen: Warning of the gate changed_lines, for the reviewer and the approver. No pipeline has this gate yet
+    why: ADR-0006, a starting value. A large change is harder to judge, but a task can need one
   - id: rename-reading
     area: gates
     what: Code that is read to find a renamed thing

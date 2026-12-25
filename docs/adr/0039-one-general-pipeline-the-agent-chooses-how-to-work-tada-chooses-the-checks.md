@@ -121,6 +121,8 @@ flowchart LR
 
 *Note 2026-12-25, decided by the owner: a pure rename is no change of a test, for every type and also for a refactoring, and needs no entry in the plan. If the change renames something that the product declares, the tests of `main` may use the new name. `test_integrity` and `unchanged_tests` compare the tests with it, and `existing_tests` runs the tests of `main` with it. The conditions are in [ADR-0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md). So a plan is still the only thing that an agent says and that loosens a check: a rename is found in the code, not claimed.*
 
+*Note 2026-12-25, decided by the owner: the limit of 400 lines and "only test files changed" only warn. It is hard to foresee what a task needs, and gates that all have a veto would stop right changes. The reviewer and the approver see the warning ([ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). In the mode `auto`, the reviewer has to answer each warning; 21.23 [General pipeline] builds that.*
+
 ## Alternatives considered
 
 - **A pipeline for each type.** Easy to predict and to compare. But each needs its own building, tests and upkeep, mixed work fits nowhere, and the steps would be nearly the same. What differs is the proof.

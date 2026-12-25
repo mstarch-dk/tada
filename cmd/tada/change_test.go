@@ -24,7 +24,8 @@ func TestPrintChange(t *testing.T) {
 		Explanation: "Before: 2 pages. After: 3 pages.\x1b[2J", Diff: "-old\n+new\u202E\n",
 		Files: []*tadav1.ChangedFile{{Path: "a.go", Kind: "changed", AddedLines: 1, RemovedLines: 1}, {Path: "logo.png", Kind: "added", Binary: true, NotShown: "not_text", Type: "image/png", Size: 512, Program: true, Unseen: true}},
 		Gates: []*tadav1.GateResult{{Gate: "tests", Outcome: "passed", Summary: "12 tests", NotChecked: []string{"slow tests"}},
-			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
+			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}},
+			{Gate: "changed_lines", Outcome: "warned", Summary: "The change has 401 lines\x1b"}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
 		ClosingNote: &tadav1.ClosingNote{Done: "Rounds up", Decided: "Not in the caller\u202E", NotChecked: "Large reports"},
 		ChangedTests: &tadav1.ChangedTests{Tests: []*tadav1.ChangedTest{
@@ -56,6 +57,12 @@ func TestPrintChange(t *testing.T) {
 	assert.Contains(t, text, `changed a_test.go::TestPages<U+001B>, through count in a_test.go: criterion 2, "Pages begin at 1"`)
 	assert.Contains(t, text, `deleted testdata/a.json: criterion 1, "x"`)
 	assert.Contains(t, text, "Pages is now PageCount<U+001B>, from pages.go")
+	warned := strings.Index(text, "WARNINGS")
+	assert.Positive(t, warned)
+	assert.Less(t, warned, strings.Index(text, "== Effect"))
+	assert.Contains(t, text, "changed_lines   The change has 401 lines<U+001B>")
+	c.Gates = c.Gates[:2]
+	assert.NotContains(t, show(), "WARNINGS")
 	c.ChangedTests = &tadav1.ChangedTests{}
 	assert.NotContains(t, show(), "New names in the tests")
 	assert.NotContains(t, show(), "LOOK HERE FIRST")

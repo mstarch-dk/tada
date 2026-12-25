@@ -48,8 +48,8 @@ const (
 // Gates for other types of work than a bug fix (ADR-0039). A pipeline that has
 // them says in their definitions when they apply. None is in All.
 const (
-	ChangedLines   Gate = "changed_lines"   // not too many lines
-	OnlyTests      Gate = "only_tests"      // nothing but tests changed
+	ChangedLines   Gate = "changed_lines"   // not too many lines; only warns
+	OnlyTests      Gate = "only_tests"      // nothing but tests changed; only warns
 	UnchangedTests Gate = "unchanged_tests" // the tests of main are as they were
 )
 
@@ -93,10 +93,13 @@ const (
 	// Quarantined lets a change go on like Passed, but a test on the quarantine
 	// list of the repository failed. The approver must see that.
 	Quarantined Outcome = "quarantined"
+	// Warned lets a change go on too. It does not meet the rule of a gate whose
+	// definition only warns. The reviewer and the approver must see that.
+	Warned Outcome = "warned"
 )
 
 // Good says whether a change may go on after this outcome.
-func (o Outcome) Good() bool { return o == Passed || o == Quarantined }
+func (o Outcome) Good() bool { return o == Passed || o == Quarantined || o == Warned }
 
 // Result of one gate. Everything but the outcome can have text from untrusted
 // code in it.

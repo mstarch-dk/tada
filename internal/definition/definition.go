@@ -119,9 +119,17 @@ type Gate struct {
 	Pass string `yaml:"pass"`
 	// When is a rule in CEL that says whether the gate applies to a change. Empty:
 	// always (ADR-0039).
-	When   string `yaml:"when"`
-	Inputs Inputs `yaml:"inputs"`
+	When string `yaml:"when"`
+	// OnFailure is Block, Warn or empty, which is Block.
+	OnFailure string `yaml:"on_failure"`
+	Inputs    Inputs `yaml:"inputs"`
 }
+
+// What a gate does with a change that does not meet its rule.
+const (
+	Block = "block"
+	Warn  = "warn" // the change goes on, and people see it
+)
 
 // Prompt is the task of an agent.
 type Prompt struct {

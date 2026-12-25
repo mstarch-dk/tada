@@ -133,6 +133,9 @@ func pullRequest(c Change) (title, body string) {
 	if quarantined := names[string(gates.Quarantined)]; len(quarantined) > 0 {
 		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
 	}
+	if warned := names[string(gates.Warned)]; len(warned) > 0 {
+		fmt.Fprintf(&b, "| Only warned, so look at it | %s |\n", strings.Join(warned, ", "))
+	}
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}

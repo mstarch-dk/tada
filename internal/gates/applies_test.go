@@ -109,6 +109,44 @@ func TestWhen(t *testing.T) {
 	require.ErrorContains(t, err, "can have no when")
 }
 
+// TestWarn: a gate that only warns stops nothing, and hides nothing.
+func TestWarn(t *testing.T) {
+	made := func(check string, stages ...[]string) (*Plan, error) {
+		gates := shipped(t)
+		gate := gates[check]
+		gate.OnFailure = definition.Warn
+		gates[check] = gate
+		return NewPlan(stages, gates)
+	}
+	files := []string{"changed_files"}
+	plan, err := made("secrets", files, []string{"secrets"})
+	require.NoError(t, err)
+	result := Result{Stop: true}
+	require.NoError(t, (&job{plan: plan}).judge(Secrets, &result, rule.Secrets{}, []string{"Look at this."}, "good"))
+	require.Equal(t, Warned, result.Outcome)
+	require.Equal(t, "Look at this.", result.Summary)
+	require.False(t, result.Stop)
+	report := Report{Gates: []Gate{Secrets}, Results: []Result{result}}
+	require.True(t, report.Passed())
+	require.Equal(t, Continue, report.Decide(MaxTries))
+	require.Empty(t, report.Feedback())
+	require.Equal(t, artifact.GateResult{Gate: "secrets", Outcome: "warned", Summary: "Look at this.", NotChecked: []string{}}, report.Handoff().Results[0])
+
+	// Others rely on these.
+	_, err = made("changed_files", files)
+	require.ErrorContains(t, err, "cannot only warn")
+	_, err = made("tests", files, []string{"build", "lint", "tests"})
+	require.ErrorContains(t, err, "cannot only warn")
+
+	var warn []string
+	for name, gate := range shipped(t) {
+		if gate.OnFailure == definition.Warn {
+			warn = append(warn, name)
+		}
+	}
+	require.ElementsMatch(t, []string{"changed_lines", "only_tests"}, warn)
+}
+
 func (w world) result(check func(*job) (Result, error), before, after string, work Work) Result {
 	w.t.Helper()
 	j := w.job(w.tree(before), w.tree(after))
@@ -146,7 +184,7 @@ func TestChangedLines(t *testing.T) {
 	} {
 		w.git("checkout", "--quiet", "--force", base)
 		result := w.result(count, base, w.commit(test.change), Work{})
-		require.Equal(t, test.good, result.Outcome.Good(), "%s: %s", name, result.Summary)
+		require.Equal(t, map[bool]Outcome{true: Passed, false: Warned}[test.good], result.Outcome, "%s: %s", name, result.Summary)
 		require.Contains(t, result.Summary, test.says, name)
 		require.False(t, result.Stop, name)
 	}
@@ -162,12 +200,12 @@ func TestOnlyTests(t *testing.T) {
 		says   string
 	}{
 		"a new test":            {map[string]string{"b_test.go": "b\n"}, true, "1 changed files"},
-		"code too":              {map[string]string{"b_test.go": "b\n", "a.go": "b\n"}, false, "These files are no tests: a.go."},
+		"code too":              {map[string]string{"b_test.go": "b\n", "a.go": "b\n"}, false, "which are none: a.go."},
 		"nothing but a removal": {map[string]string{"a.go": ""}, false, "The change has no test."},
 	} {
 		w.git("checkout", "--quiet", "--force", base)
 		result := w.result(check, base, w.commit(test.change), Work{})
-		require.Equal(t, test.good, result.Outcome.Good(), name)
+		require.Equal(t, map[bool]Outcome{true: Passed, false: Warned}[test.good], result.Outcome, name)
 		require.Contains(t, result.Summary, test.says, name)
 	}
 }

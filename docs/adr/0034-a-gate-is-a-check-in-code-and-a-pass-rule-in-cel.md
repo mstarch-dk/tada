@@ -39,6 +39,8 @@ That a quarantined failure is marked is code and not a part of the rule, so no d
 
 *Note 2026-12-25: a gate definition can have a second expression, `when`, that says whether the gate applies ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). It is compiled like `pass`, but sees the work and numbers of changed paths, and no result. A name in it that is no type of work refuses the definitions. A check that others need, or that shares a sandbox, always applies and can have none.*
 
+*Note 2026-12-25, decided by the owner: a definition can also have `on_failure: warn`. The change then goes on although it does not meet the rule. The gate ends as `warned`, and the reviewer and the approver see it. It is for rules of thumb, about which a tool cannot know what a task needs. Without the field, a gate blocks as before. A check that others need, or that shares a sandbox, can only block. Whether a person may approve in spite of a gate that blocks, and which of the nine gates of phase 1 should only warn, is not decided.*
+
 ## Consequences
 
 - **A new gate** is a type for its result, a check in the registry of [internal/gates](../../internal/gates/README.md#add-a-gate), and a definition. This is how 21.8 [Test integrity], 21.11 [Coverage], 21.12 [Dependencies] and 21.16 [Traceability] plug in. Their thresholds can be in the rule.
