@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T11:32:02Z'
+updated_date: '2026-12-25T11:46:12Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T11:32:02.377Z'
+  content: '2026-12-25T11:46:12.936Z'
 labels:
   - promotion
   - security
@@ -106,6 +106,8 @@ Each one leaves tada working. Nothing opens without an approval before the last 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 21.12 [Dependency and licence gate] has to exist first, by decision of the owner: in auto its checks decide about a new package.
+
+2026-12-25, part 1 of 4 (https://github.com/mstarch-dk/tada/pull/134): the permission, its conditions and the public items are built. Nothing opens without an approval yet. Decided on the way: the mark public needs the role approver, because the approval is what kept private text from GitHub until now. The rule for public items follows the permission and not its conditions, so that a run cannot read everything while a condition is lost. For part 4: a run without an approval must have begun after the permission, and its item must still be public when the pull request opens. Migration 00041 leaves 00040 to 21.32 [Approving in spite of gates]: if this one is merged first, 21.32 needs a higher number.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -110,7 +110,7 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
 	}
 	if mode = cmp.Or(mode, Manual); mode != Manual {
-		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
+		return refuse(ErrRefused, "tada cannot work in the mode %q yet, only in %s", mode, Manual)
 	}
 	if err := NotWaiting(ctx, q, item.ID); err != nil {
 		return err

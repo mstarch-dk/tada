@@ -31,7 +31,7 @@ All commands of the client of tada (Think, Architect, Develop, Assure), by what 
 | `tada item view <number>` | Everything about an item | viewer |
 | `tada item history <number>` | Who changed what, and when | viewer |
 | `tada item create <title>` | Adds an item | operator |
-| `tada item edit <number>...` | Changes one item, or the same in several | operator |
+| `tada item edit <number>...` | Changes one item, or the same in several. `--public` [marks it as public](../admin/unattended.md#mark-an-item-as-public) | operator; approver for `--public` |
 | `tada item take <number>` | You work on it, so that nobody else begins it | operator |
 | `tada item ask <number> <question>` | Asks something about an item | operator |
 | `tada item answer <number> <question number> <answer>` | Answers such a question | operator |
@@ -71,7 +71,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada status` | Which runs work, wait, or ask a person something, and what is paused | viewer |
+| `tada status` | Which runs work, wait, or ask a person something, what is paused, and which repositories may work without an approval | viewer |
 | `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
 | `tada show <run id>` | Why it ended, what it cost, and where its results are. If it waits for a person: its plan and its questions | viewer |
 | `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something | operator |
@@ -120,6 +120,9 @@ Commands that read have `--json` for programs.
 | `tada people` | Everybody who tried to log in, with their id | admin |
 | `tada role grant <person id> <role>` | Gives a role | admin |
 | `tada role revoke <person id> <role>` | Takes a role away, from the next request on | admin |
+| `tada unattended` | [Which repositories may work without an approval](../admin/unattended.md), and what is missing | viewer |
+| `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it. You confirm two things that you looked up on GitHub | admin |
+| `tada unattended end <owner/name> <reason>` | Lets every change need an approval again | operator |
 | `tada models` | The model of each role, and the models that tada knows | viewer |
 | `tada models set <role> <model> [<owner/name>]` | [Sets the model of a role](../admin/models.md), for all repositories or for one | admin |
 | `tada models unset <role> [<owner/name>]` | Removes that setting | admin |
