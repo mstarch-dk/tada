@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T11:37:46Z'
-updated_date: '2026-12-25T11:38:47Z'
+updated_date: '2026-12-25T11:41:28Z'
 field_updated_at:
   status: '2026-12-25T11:37:57.775Z'
   assignee: '2026-12-25T11:37:57.775Z'
-  content: '2026-12-25T11:38:47.425Z'
+  content: '2026-12-25T11:41:28.128Z'
 labels:
   - documentation
 dependencies:
@@ -29,6 +29,8 @@ workflow_history:
   - at: '2026-12-25T11:37:57Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T11:41:28Z'
+    checked: {ac: [2, 3, 4]}
 ---
 
 ## Description
@@ -40,9 +42,9 @@ make docs-site builds a site that only somebody with a checkout, Go and Docker c
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A push to main that changes a document publishes the site, and a change of backlog/ alone does not
-- [ ] #2 A pull request that changes the generator, the diagram script or the workflow builds the site without publishing it
-- [ ] #3 Only the publishing job has write permissions, and every action is pinned by commit
-- [ ] #4 The documentation names the address and says how the site is published
+- [x] #2 A pull request that changes the generator, the diagram script or the workflow builds the site without publishing it
+- [x] #3 Only the publishing job has write permissions, and every action is pinned by commit
+- [x] #4 The documentation names the address and says how the site is published
 - [ ] #5 On the published site, search, diagrams, dark mode, a page below repo/, a link to code and a narrow screen work
 <!-- AC:END -->
 
@@ -60,4 +62,6 @@ make docs-site builds a site that only somebody with a checkout, Go and Docker c
 
 <!-- SECTION:NOTES:BEGIN -->
 Crawled the local site below /tada/, as Pages serves it: 205 addresses, none broken. The diagrams in docs/architecture stay as they are: Pages shows documents of the repository, and no part of tada connects to it.
+
+The site was built on a runner of GitHub in 1m16s, without publishing. make check passed on 58fd903 with an empty XDG_CONFIG_HOME. Without that, TestMessage in cmd/tada fails on a machine where tada is logged in as an assistant, because it reads the saved login; main has the same fault. Open: turn on Pages after the merge, then criteria 1 and 5.
 <!-- SECTION:NOTES:END -->
