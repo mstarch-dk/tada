@@ -85,6 +85,7 @@ func itemLine(i *tadav1.BacklogItem) string {
 		}
 	}
 	add(i.ForPerson, "for a person")
+	add(i.Public, "public")
 	add(i.Children > 0, "%d children", i.Children)
 	add(i.Blocked, "waits for %s", waitsForWhat(i))
 	add(i.TakenBy != "", "taken by %s", i.TakenBy)
@@ -171,6 +172,9 @@ func printDetails(to io.Writer, d *tadav1.BacklogItemDetails) {
 	}
 	if i.ForPerson {
 		field("For a person", "yes, so tada does not begin it")
+	}
+	if i.Public {
+		field("Public", "yes, so what is in it may become known to everybody")
 	}
 	field("Type", i.Type)
 	field("Priority", i.Priority)

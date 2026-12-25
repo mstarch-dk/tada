@@ -94,7 +94,9 @@ INSERT INTO item_pulls (repository_id, pull_request_number, item_number, complet
 INSERT INTO run_waits (run_id, number, step_id, kind) VALUES (id(1), 1, id(1), 'plan');
 INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), now(), now());
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
-INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));`
+INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));
+INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES (id(1), now(), false, '{}');
+INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)

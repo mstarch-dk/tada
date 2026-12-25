@@ -80,8 +80,11 @@ type BacklogItem struct {
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,31,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The items that it waited for: those that are done.
 	FinishedBlockers []string `protobuf:"bytes,32,rep,name=finished_blockers,json=finishedBlockers,proto3" json:"finished_blockers,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// A person said that everybody may read what is in it. Where tada works
+	// without an approval on a public repository, agents get no other item.
+	Public        bool `protobuf:"varint,33,opt,name=public,proto3" json:"public,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BacklogItem) Reset() {
@@ -336,6 +339,13 @@ func (x *BacklogItem) GetFinishedBlockers() []string {
 		return x.FinishedBlockers
 	}
 	return nil
+}
+
+func (x *BacklogItem) GetPublic() bool {
+	if x != nil {
+		return x.Public
+	}
+	return false
 }
 
 // BacklogItemDetails is everything about an item except its history. The texts
@@ -1920,7 +1930,10 @@ type ItemChange struct {
 	Comments  []string `protobuf:"bytes,31,rep,name=comments,proto3" json:"comments,omitempty"`
 	Questions []string `protobuf:"bytes,32,rep,name=questions,proto3" json:"questions,omitempty"`
 	// By the number of the question.
-	Answers       map[int32]string `protobuf:"bytes,33,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Answers map[int32]string `protobuf:"bytes,33,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Only a person can set it, for what they have read. A change of the texts by
+	// somebody else ends it.
+	Public        *bool `protobuf:"varint,34,opt,name=public,proto3,oneof" json:"public,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2184,6 +2197,13 @@ func (x *ItemChange) GetAnswers() map[int32]string {
 		return x.Answers
 	}
 	return nil
+}
+
+func (x *ItemChange) GetPublic() bool {
+	if x != nil && x.Public != nil {
+		return *x.Public
+	}
+	return false
 }
 
 type ListChange struct {
@@ -4143,7 +4163,7 @@ var File_tada_v1_backlog_proto protoreflect.FileDescriptor
 
 const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\n" +
-	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\b\n" +
+	"\x15tada/v1/backlog.proto\x12\atada.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\b\n" +
 	"\vBacklogItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
@@ -4180,7 +4200,8 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"created_at\x18\x1e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x1f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12+\n" +
-	"\x11finished_blockers\x18  \x03(\tR\x10finishedBlockersB\a\n" +
+	"\x11finished_blockers\x18  \x03(\tR\x10finishedBlockers\x12\x16\n" +
+	"\x06public\x18! \x01(\bR\x06publicB\a\n" +
 	"\x05_rank\"\xb6\x06\n" +
 	"\x12BacklogItemDetails\x12(\n" +
 	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item\x12 \n" +
@@ -4327,7 +4348,7 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x05steps\x18\x01 \x03(\v2\x11.tada.v1.FlowStepR\x05steps\x12*\n" +
 	"\x05stuck\x18\x02 \x03(\v2\x14.tada.v1.BacklogItemR\x05stuck\"6\n" +
 	"\bFlowStep\x12*\n" +
-	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\"\xa7\f\n" +
+	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\"\xcf\f\n" +
 	"\n" +
 	"ItemChange\x12\x19\n" +
 	"\x05title\x18\x01 \x01(\tH\x00R\x05title\x88\x01\x01\x12%\n" +
@@ -4368,7 +4389,9 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x12definition_of_done\x18\x1e \x01(\v2\x18.tada.v1.ChecklistChangeR\x10definitionOfDone\x12\x1a\n" +
 	"\bcomments\x18\x1f \x03(\tR\bcomments\x12\x1c\n" +
 	"\tquestions\x18  \x03(\tR\tquestions\x12:\n" +
-	"\aanswers\x18! \x03(\v2 .tada.v1.ItemChange.AnswersEntryR\aanswers\x1a:\n" +
+	"\aanswers\x18! \x03(\v2 .tada.v1.ItemChange.AnswersEntryR\aanswers\x12\x1b\n" +
+	"\x06public\x18\" \x01(\bH\n" +
+	"R\x06public\x88\x01\x01\x1a:\n" +
 	"\fAnswersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\b\n" +
@@ -4382,7 +4405,8 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\n" +
 	"_milestoneB\b\n" +
 	"\x06_stateB\t\n" +
-	"\a_parent\"P\n" +
+	"\a_parentB\t\n" +
+	"\a_public\"P\n" +
 	"\n" +
 	"ListChange\x12\x18\n" +
 	"\areplace\x18\x01 \x01(\bR\areplace\x12\x10\n" +

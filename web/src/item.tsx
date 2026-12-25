@@ -197,6 +197,7 @@ function Facts({ item, save, busy, details, milestones }: Editable & { details: 
         <Field name="Milestone">{item.milestone ? <Text>{milestone?.title ?? item.milestone}</Text> : notSet}</Field>
         <Field name="Due">{item.dueDate ? <Text>{item.dueDate}</Text> : notSet}</Field>
         <Field name="Who can do it">{item.forPerson ? "only a person" : "a person or tada"}</Field>
+        <Field name="Who may read it">{item.public ? "everybody: tada may show it on GitHub" : "the people of tada"}</Field>
         <Field name="Assigned to">{item.assignees.length > 0 ? <Text>{item.assignees.join(", ")}</Text> : "nobody"}</Field>
         <Field name="Taken by">
           {item.takenBy ? (
@@ -232,7 +233,7 @@ function Facts({ item, save, busy, details, milestones }: Editable & { details: 
 }
 
 const factsOf = (item: BacklogItem) => ({
-  type: item.type, priority: item.priority, milestone: item.milestone, dueDate: item.dueDate, rank: item.rank === undefined ? "" : String(item.rank), forPerson: item.forPerson,
+  type: item.type, priority: item.priority, milestone: item.milestone, dueDate: item.dueDate, rank: item.rank === undefined ? "" : String(item.rank), forPerson: item.forPerson, public: item.public,
   labels: item.labels.join("\n"), assignees: item.assignees.join("\n"),
 });
 
@@ -250,6 +251,7 @@ function FactsEditor({ item, save, busy, milestones, onClose }: Editable & { sav
     };
     for (const name of ["type", "priority", "milestone", "dueDate"] as const) if (facts[name] !== from[name]) change[name] = facts[name];
     if (facts.forPerson !== from.forPerson) change.forPerson = facts.forPerson;
+    if (facts.public !== from.public) change.public = facts.public;
     if (await save(change)) onClose();
   };
   const shown = (of: typeof facts) => Object.entries(of).map(([name, value]) => `${name}: ${String(value).replaceAll("\n", ", ")}`).join("\n");
@@ -271,6 +273,9 @@ function FactsEditor({ item, save, busy, milestones, onClose }: Editable & { sav
       </label>
       <label className="check">
         <input type="checkbox" checked={facts.forPerson} onChange={(e) => set({ forPerson: e.target.checked })} /> Only a person can do it: tada must not begin it
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={facts.public} onChange={(e) => set({ public: e.target.checked })} /> Public: everybody may read its texts, notes, questions and answers
       </label>
       <label>
         Labels <span className="note">One in each line</span>

@@ -778,7 +778,7 @@ func (q *Queries) ListHistory(ctx context.Context, arg ListHistoryParams) ([]Lis
 }
 
 const listItems = `-- name: ListItems :many
-SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.labels,
+SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.public, w.labels,
        w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.decline_reason, w.taken_at,
        coalesce(m.key, '')::text AS milestone, coalesce(up.number, '')::text AS parent,
        coalesce(t.kind, '')::text AS taken_kind, coalesce(tp.login, '')::text AS taken_login, coalesce(t.name, '')::text AS taken_name, t.run_id AS taken_run,
@@ -854,6 +854,7 @@ type ListItemsRow struct {
 	Rank             pgtype.Float8
 	DueDate          pgtype.Date
 	ForPerson        bool
+	Public           bool
 	Labels           []string
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
@@ -919,6 +920,7 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 			&i.Rank,
 			&i.DueDate,
 			&i.ForPerson,
+			&i.Public,
 			&i.Labels,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1204,7 +1206,7 @@ func (q *Queries) LockBacklog(ctx context.Context, repositoryID pgtype.UUID) (Ba
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned FROM work_items WHERE id = $1 FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public FROM work_items WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error) {
@@ -1245,6 +1247,7 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error
 		&i.ReleaseType,
 		&i.ReleaseMode,
 		&i.Planned,
+		&i.Public,
 	)
 	return i, err
 }
@@ -1478,11 +1481,11 @@ func (q *Queries) UpdateBacklog(ctx context.Context, arg UpdateBacklogParams) er
 
 const updateItem = `-- name: UpdateItem :exec
 UPDATE work_items SET state = $1, type = $2, title = $3, body = $4, parent_id = $5, milestone_id = $6,
-    for_person = $7, labels = $8, priority = $9, rank = $10, due_date = $11,
-    plan = $12, notes = $13, final_summary = $14, "references" = $15, documentation = $16,
-    decisions = $17, changed_files = $18, decline_reason = $19,
-    released_at = $20, released_by = $21, release_type = $22, release_mode = $23
-WHERE id = $24
+    for_person = $7, public = $8, labels = $9, priority = $10, rank = $11, due_date = $12,
+    plan = $13, notes = $14, final_summary = $15, "references" = $16, documentation = $17,
+    decisions = $18, changed_files = $19, decline_reason = $20,
+    released_at = $21, released_by = $22, release_type = $23, release_mode = $24
+WHERE id = $25
 `
 
 type UpdateItemParams struct {
@@ -1493,6 +1496,7 @@ type UpdateItemParams struct {
 	ParentID      pgtype.UUID
 	MilestoneID   pgtype.UUID
 	ForPerson     bool
+	Public        bool
 	Labels        []string
 	Priority      pgtype.Text
 	Rank          pgtype.Float8
@@ -1522,6 +1526,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) error {
 		arg.ParentID,
 		arg.MilestoneID,
 		arg.ForPerson,
+		arg.Public,
 		arg.Labels,
 		arg.Priority,
 		arg.Rank,

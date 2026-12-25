@@ -44,6 +44,9 @@ type Keeper struct {
 	// the backlog; five minutes if it is zero (ADR-0038). Something may wait for
 	// a completed item, so an hour would be long.
 	Items time.Duration
+	// Look is how often GitHub is asked whether a repository may work without an
+	// approval; five minutes if it is zero (ADR-0040).
+	Look time.Duration
 
 	// at is for tests, which change something or stop at the last moment.
 	at func(point) error
@@ -148,6 +151,7 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return err
 	}
+	k.look(ctx, repository, syncer.Clone())
 	// After the promotions, and also when one of them failed: what became of the
 	// merged changes (outcome.go), and which items people have finished (items.go).
 	defer func() {

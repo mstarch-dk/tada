@@ -64,6 +64,8 @@ erDiagram
   failure_checks
   plan_versions
   run_waits
+  product_looks
+  unattended_permissions
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -82,6 +84,7 @@ erDiagram
   people |o--o{ role_models : "set_by"
   people |o--o{ run_classifications : "person_id"
   people |o--o{ run_waits : "answered_by"
+  people ||--o{ unattended_permissions : "allowed_by"
   repositories ||--o{ work_items : "repository_id"
   repositories ||--o{ promotions : "repository_id"
   repositories |o--o{ events : "repository_id"
@@ -98,6 +101,8 @@ erDiagram
   repositories ||--o{ item_pulls : "repository_id"
   repositories ||--o| item_pull_watch : "repository_id"
   repositories |o--o{ role_models : "repository_id"
+  repositories ||--o| product_looks : "repository_id"
+  repositories ||--o| unattended_permissions : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -166,7 +171,7 @@ erDiagram
 | `people` | Who logged in, by the issuer and subject of their login | **id**, issuer, subject, login, created_at |
 | `role_bindings` | What a person may do. Without a row: nothing | **person_id** → people, **role**, granted_by → people, created_at |
 | `repositories` | A repository on staging and product, and which model providers may see its code | **id**, staging_name, product_name, data_level, data_level_set_by, data_level_set_at, data_level_reason, created_at, paused_at, paused_reason, failures_count_from, start_settings |
-| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned |
+| `work_items` | The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada | **id**, repository_id → item_numbers, type, state, title, body, source_url, created_by → people, created_at, updated_at, number, version, parent_id → work_items, milestone_id → milestones, for_person, labels, priority, rank, due_date, plan, notes, final_summary, references, documentation, decisions, changed_files, decline_reason, taken_by → actors, taken_at, released_at, released_by → people, release_type, release_mode, planned, public |
 | `runs` | One way from a work item to a promotion, with its text and cost limit | **id**, work_item_id → work_items, status, title, body, base_commit, cost_limit_microeuro, started_by → people, end_reason, created_at, ended_at, settings, staging_commit, staging_tree, withdrawn_at, withdrawn_reason, admitted_at, deadline, step_limit, try_seconds, quiet_seconds, transcript_deleted_at, backlog, pull_packages, end_kind, waits |
 | `steps` | One attempt at one step of a run. Each new sandbox is a new attempt | **id**, run_id → runs, name, attempt, status, end_reason, started_at, ended_at, untrusted, cost_limit_microeuro, call_limit, only_plan |
 | `run_manifests` | Everything that decided how an agent step behaved: versions, model, hashes | **step_id** → steps, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256, agents_md_sha256, tool_versions, created_at, definitions |
@@ -219,6 +224,8 @@ erDiagram
 | `failure_checks` | Failed runs for which no rule had a class, and whether a model was asked | **run_id** → runs, rules_sha256, checked_at, asked_at, question_run_id → runs, problem |
 | `plan_versions` | Each version of the plan of an agent that tada saw while the agent worked. The last one is also the artifact plan. The text is from the agent and not trusted | **step_id** → steps, **number**, seen_at, sha256, content, problem |
 | `run_waits` | Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved |
+| `product_looks` | Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last | **repository_id** → repositories, looked_at, private, rules_changed_at, obstacles, failure, failed_at |
+| `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | **repository_id** → repositories, allowed_at, allowed_by → people, reason, private |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

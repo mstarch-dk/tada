@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/control.proto.
  */
 export const file_tada_v1_control: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL2NvbnRyb2wucHJvdG8SB3RhZGEudjEiDAoKRXZlcnl0aGluZyISChBHZXRTdGF0dXNSZXF1ZXN0IokCChFHZXRTdGF0dXNSZXNwb25zZRIeCgZwYXVzZXMYASADKAsyDi50YWRhLnYxLlBhdXNlEiIKBmFjdGl2ZRgCIAMoCzISLnRhZGEudjEuQWN0aXZlUnVuEiQKB3dhaXRpbmcYAyADKAsyEy50YWRhLnYxLldhaXRpbmdSdW4SFAoMcnVuc19hdF9vbmNlGAQgASgFEhcKD3NwZW50X21pY3JvZXVybxgFIAEoAxIaChJyZXNlcnZlZF9taWNyb2V1cm8YBiABKAMSGwoTZGF5X2xpbWl0X21pY3JvZXVybxgHIAEoAxIiCgZhc2tpbmcYCCADKAsyEi50YWRhLnYxLkFza2luZ1J1biJ2CglBc2tpbmdSdW4SDgoGcnVuX2lkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDAoEaXRlbRgDIAEoCRIMCgRraW5kGAQgASgJEikKBXNpbmNlGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJWCgVQYXVzZRISCgpyZXBvc2l0b3J5GAEgASgJEikKBXNpbmNlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YAyABKAkiWgoJQWN0aXZlUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJACgpXYWl0aW5nUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEg4KBnJlYXNvbhgDIAEoCSJ6CgtTdG9wUmVxdWVzdBIQCgZydW5faWQYASABKAlIABIUCgpyZXBvc2l0b3J5GAIgASgJSAASKQoKZXZlcnl0aGluZxgDIAEoCzITLnRhZGEudjEuRXZlcnl0aGluZ0gAEg4KBnJlYXNvbhgEIAEoCUIICgZ0YXJnZXQiHwoMU3RvcFJlc3BvbnNlEg8KB3J1bl9pZHMYASADKAkiagoNUmVzdW1lUmVxdWVzdBIUCgpyZXBvc2l0b3J5GAEgASgJSAASKQoKZXZlcnl0aGluZxgCIAEoCzITLnRhZGEudjEuRXZlcnl0aGluZ0gAEg4KBnJlYXNvbhgDIAEoCUIICgZ0YXJnZXQiEAoOUmVzdW1lUmVzcG9uc2UyygEKDkNvbnRyb2xTZXJ2aWNlEkQKCUdldFN0YXR1cxIZLnRhZGEudjEuR2V0U3RhdHVzUmVxdWVzdBoaLnRhZGEudjEuR2V0U3RhdHVzUmVzcG9uc2UiABI1CgRTdG9wEhQudGFkYS52MS5TdG9wUmVxdWVzdBoVLnRhZGEudjEuU3RvcFJlc3BvbnNlIgASOwoGUmVzdW1lEhYudGFkYS52MS5SZXN1bWVSZXF1ZXN0GhcudGFkYS52MS5SZXN1bWVSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMQ29udHJvbFByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChV0YWRhL3YxL2NvbnRyb2wucHJvdG8SB3RhZGEudjEiDAoKRXZlcnl0aGluZyISChBHZXRTdGF0dXNSZXF1ZXN0IrICChFHZXRTdGF0dXNSZXNwb25zZRIeCgZwYXVzZXMYASADKAsyDi50YWRhLnYxLlBhdXNlEiIKBmFjdGl2ZRgCIAMoCzISLnRhZGEudjEuQWN0aXZlUnVuEiQKB3dhaXRpbmcYAyADKAsyEy50YWRhLnYxLldhaXRpbmdSdW4SFAoMcnVuc19hdF9vbmNlGAQgASgFEhcKD3NwZW50X21pY3JvZXVybxgFIAEoAxIaChJyZXNlcnZlZF9taWNyb2V1cm8YBiABKAMSGwoTZGF5X2xpbWl0X21pY3JvZXVybxgHIAEoAxIiCgZhc2tpbmcYCCADKAsyEi50YWRhLnYxLkFza2luZ1J1bhInCgp1bmF0dGVuZGVkGAkgAygLMhMudGFkYS52MS5VbmF0dGVuZGVkIuEBCgpVbmF0dGVuZGVkEhIKCnJlcG9zaXRvcnkYASABKAkSDwoHcHJvZHVjdBgCIAEoCRIPCgdhbGxvd2VkGAMgASgIEhIKCmFsbG93ZWRfYnkYBCABKAkSLgoKYWxsb3dlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAYgASgJEg8KB21pc3NpbmcYByADKAkSGQoRb25seV9wdWJsaWNfaXRlbXMYCCABKAgSHQoVcmVsZWFzZWRfd2l0aG91dF9tYXJrGAkgASgFIm8KFkFsbG93VW5hdHRlbmRlZFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZyZWFzb24YAiABKAkSGgoSY29uZmlybV9leGNlcHRpb25zGAMgASgIEhUKDWNvbmZpcm1fdG9rZW4YBCABKAgiQgoXQWxsb3dVbmF0dGVuZGVkUmVzcG9uc2USJwoKdW5hdHRlbmRlZBgBIAEoCzITLnRhZGEudjEuVW5hdHRlbmRlZCI6ChRFbmRVbmF0dGVuZGVkUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBnJlYXNvbhgCIAEoCSIXChVFbmRVbmF0dGVuZGVkUmVzcG9uc2UidgoJQXNraW5nUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEgwKBGl0ZW0YAyABKAkSDAoEa2luZBgEIAEoCRIpCgVzaW5jZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiVgoFUGF1c2USEgoKcmVwb3NpdG9yeRgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAMgASgJIloKCUFjdGl2ZVJ1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIpCgVzaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQAoKV2FpdGluZ1J1bhIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIOCgZyZWFzb24YAyABKAkiegoLU3RvcFJlcXVlc3QSEAoGcnVuX2lkGAEgASgJSAASFAoKcmVwb3NpdG9yeRgCIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAyABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YBCABKAlCCAoGdGFyZ2V0Ih8KDFN0b3BSZXNwb25zZRIPCgdydW5faWRzGAEgAygJImoKDVJlc3VtZVJlcXVlc3QSFAoKcmVwb3NpdG9yeRgBIAEoCUgAEikKCmV2ZXJ5dGhpbmcYAiABKAsyEy50YWRhLnYxLkV2ZXJ5dGhpbmdIABIOCgZyZWFzb24YAyABKAlCCAoGdGFyZ2V0IhAKDlJlc3VtZVJlc3BvbnNlMvQCCg5Db250cm9sU2VydmljZRJECglHZXRTdGF0dXMSGS50YWRhLnYxLkdldFN0YXR1c1JlcXVlc3QaGi50YWRhLnYxLkdldFN0YXR1c1Jlc3BvbnNlIgASNQoEU3RvcBIULnRhZGEudjEuU3RvcFJlcXVlc3QaFS50YWRhLnYxLlN0b3BSZXNwb25zZSIAEjsKBlJlc3VtZRIWLnRhZGEudjEuUmVzdW1lUmVxdWVzdBoXLnRhZGEudjEuUmVzdW1lUmVzcG9uc2UiABJWCg9BbGxvd1VuYXR0ZW5kZWQSHy50YWRhLnYxLkFsbG93VW5hdHRlbmRlZFJlcXVlc3QaIC50YWRhLnYxLkFsbG93VW5hdHRlbmRlZFJlc3BvbnNlIgASUAoNRW5kVW5hdHRlbmRlZBIdLnRhZGEudjEuRW5kVW5hdHRlbmRlZFJlcXVlc3QaHi50YWRhLnYxLkVuZFVuYXR0ZW5kZWRSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMQ29udHJvbFByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.Everything
@@ -91,6 +91,13 @@ export type GetStatusResponse = Message<"tada.v1.GetStatusResponse"> & {
    * @generated from field: repeated tada.v1.AskingRun asking = 8;
    */
   asking: AskingRun[];
+
+  /**
+   * Every repository, also those without the permission.
+   *
+   * @generated from field: repeated tada.v1.Unattended unattended = 9;
+   */
+  unattended: Unattended[];
 };
 
 /**
@@ -99,6 +106,164 @@ export type GetStatusResponse = Message<"tada.v1.GetStatusResponse"> & {
  */
 export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_control, 2);
+
+/**
+ * Unattended says whether a repository may work without an approval in tada.
+ *
+ * @generated from message tada.v1.Unattended
+ */
+export type Unattended = Message<"tada.v1.Unattended"> & {
+  /**
+   * The repository in staging, and on GitHub.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string product = 2;
+   */
+  product: string;
+
+  /**
+   * The owner allowed it. It counts only while nothing is missing.
+   *
+   * @generated from field: bool allowed = 3;
+   */
+  allowed: boolean;
+
+  /**
+   * @generated from field: string allowed_by = 4;
+   */
+  allowedBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp allowed_at = 5;
+   */
+  allowedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string reason = 6;
+   */
+  reason: string;
+
+  /**
+   * What forbids it now, for a person.
+   *
+   * @generated from field: repeated string missing = 7;
+   */
+  missing: string[];
+
+  /**
+   * Agents get only items that are marked as public.
+   *
+   * @generated from field: bool only_public_items = 8;
+   */
+  onlyPublicItems: boolean;
+
+  /**
+   * Released items that cannot begin, because they have no such mark.
+   *
+   * @generated from field: int32 released_without_mark = 9;
+   */
+  releasedWithoutMark: number;
+};
+
+/**
+ * Describes the message tada.v1.Unattended.
+ * Use `create(UnattendedSchema)` to create a new message.
+ */
+export const UnattendedSchema: GenMessage<Unattended> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 3);
+
+/**
+ * @generated from message tada.v1.AllowUnattendedRequest
+ */
+export type AllowUnattendedRequest = Message<"tada.v1.AllowUnattendedRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * What the app of tada cannot see on GitHub, and the owner looked up. Only
+   * administrators have exceptions from the rules on main.
+   *
+   * @generated from field: bool confirm_exceptions = 3;
+   */
+  confirmExceptions: boolean;
+
+  /**
+   * The token of GitHub Actions may only read, unless a workflow says otherwise.
+   *
+   * @generated from field: bool confirm_token = 4;
+   */
+  confirmToken: boolean;
+};
+
+/**
+ * Describes the message tada.v1.AllowUnattendedRequest.
+ * Use `create(AllowUnattendedRequestSchema)` to create a new message.
+ */
+export const AllowUnattendedRequestSchema: GenMessage<AllowUnattendedRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 4);
+
+/**
+ * @generated from message tada.v1.AllowUnattendedResponse
+ */
+export type AllowUnattendedResponse = Message<"tada.v1.AllowUnattendedResponse"> & {
+  /**
+   * @generated from field: tada.v1.Unattended unattended = 1;
+   */
+  unattended?: Unattended | undefined;
+};
+
+/**
+ * Describes the message tada.v1.AllowUnattendedResponse.
+ * Use `create(AllowUnattendedResponseSchema)` to create a new message.
+ */
+export const AllowUnattendedResponseSchema: GenMessage<AllowUnattendedResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 5);
+
+/**
+ * @generated from message tada.v1.EndUnattendedRequest
+ */
+export type EndUnattendedRequest = Message<"tada.v1.EndUnattendedRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.EndUnattendedRequest.
+ * Use `create(EndUnattendedRequestSchema)` to create a new message.
+ */
+export const EndUnattendedRequestSchema: GenMessage<EndUnattendedRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 6);
+
+/**
+ * @generated from message tada.v1.EndUnattendedResponse
+ */
+export type EndUnattendedResponse = Message<"tada.v1.EndUnattendedResponse"> & {
+};
+
+/**
+ * Describes the message tada.v1.EndUnattendedResponse.
+ * Use `create(EndUnattendedResponseSchema)` to create a new message.
+ */
+export const EndUnattendedResponseSchema: GenMessage<EndUnattendedResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_control, 7);
 
 /**
  * @generated from message tada.v1.AskingRun
@@ -139,7 +304,7 @@ export type AskingRun = Message<"tada.v1.AskingRun"> & {
  * Use `create(AskingRunSchema)` to create a new message.
  */
 export const AskingRunSchema: GenMessage<AskingRun> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 3);
+  messageDesc(file_tada_v1_control, 8);
 
 /**
  * @generated from message tada.v1.Pause
@@ -168,7 +333,7 @@ export type Pause = Message<"tada.v1.Pause"> & {
  * Use `create(PauseSchema)` to create a new message.
  */
 export const PauseSchema: GenMessage<Pause> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 4);
+  messageDesc(file_tada_v1_control, 9);
 
 /**
  * @generated from message tada.v1.ActiveRun
@@ -195,7 +360,7 @@ export type ActiveRun = Message<"tada.v1.ActiveRun"> & {
  * Use `create(ActiveRunSchema)` to create a new message.
  */
 export const ActiveRunSchema: GenMessage<ActiveRun> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 5);
+  messageDesc(file_tada_v1_control, 10);
 
 /**
  * @generated from message tada.v1.WaitingRun
@@ -222,7 +387,7 @@ export type WaitingRun = Message<"tada.v1.WaitingRun"> & {
  * Use `create(WaitingRunSchema)` to create a new message.
  */
 export const WaitingRunSchema: GenMessage<WaitingRun> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 6);
+  messageDesc(file_tada_v1_control, 11);
 
 /**
  * @generated from message tada.v1.StopRequest
@@ -262,7 +427,7 @@ export type StopRequest = Message<"tada.v1.StopRequest"> & {
  * Use `create(StopRequestSchema)` to create a new message.
  */
 export const StopRequestSchema: GenMessage<StopRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 7);
+  messageDesc(file_tada_v1_control, 12);
 
 /**
  * @generated from message tada.v1.StopResponse
@@ -279,7 +444,7 @@ export type StopResponse = Message<"tada.v1.StopResponse"> & {
  * Use `create(StopResponseSchema)` to create a new message.
  */
 export const StopResponseSchema: GenMessage<StopResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 8);
+  messageDesc(file_tada_v1_control, 13);
 
 /**
  * @generated from message tada.v1.ResumeRequest
@@ -313,7 +478,7 @@ export type ResumeRequest = Message<"tada.v1.ResumeRequest"> & {
  * Use `create(ResumeRequestSchema)` to create a new message.
  */
 export const ResumeRequestSchema: GenMessage<ResumeRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 9);
+  messageDesc(file_tada_v1_control, 14);
 
 /**
  * @generated from message tada.v1.ResumeResponse
@@ -326,7 +491,7 @@ export type ResumeResponse = Message<"tada.v1.ResumeResponse"> & {
  * Use `create(ResumeResponseSchema)` to create a new message.
  */
 export const ResumeResponseSchema: GenMessage<ResumeResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_control, 10);
+  messageDesc(file_tada_v1_control, 15);
 
 /**
  * ControlService stops runs, and shows why runs wait. The same stops work on the
@@ -364,6 +529,27 @@ export const ControlService: GenService<{
     methodKind: "unary";
     input: typeof ResumeRequestSchema;
     output: typeof ResumeResponseSchema;
+  },
+  /**
+   * AllowUnattended lets a repository work without an approval in tada
+   * (ADR-0040). It is refused while GitHub does not meet the conditions.
+   *
+   * @generated from rpc tada.v1.ControlService.AllowUnattended
+   */
+  allowUnattended: {
+    methodKind: "unary";
+    input: typeof AllowUnattendedRequestSchema;
+    output: typeof AllowUnattendedResponseSchema;
+  },
+  /**
+   * EndUnattended takes that back. Every change then needs an approval again.
+   *
+   * @generated from rpc tada.v1.ControlService.EndUnattended
+   */
+  endUnattended: {
+    methodKind: "unary";
+    input: typeof EndUnattendedRequestSchema;
+    output: typeof EndUnattendedResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_control, 0);
