@@ -1,12 +1,15 @@
 ---
 id: TASK-21.23
 title: General pipeline for all supported types, as a definition
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T11:36:23Z'
+updated_date: '2026-12-25T12:14:38Z'
 field_updated_at:
-  content: '2026-12-25T11:36:23.853Z'
+  status: '2026-12-25T12:10:12.898Z'
+  assignee: '2026-12-25T12:10:12.898Z'
+  content: '2026-12-25T12:14:38.107Z'
 labels:
   - phase-2
   - definitions
@@ -32,6 +35,9 @@ ordinal: 67230
 workflow_history:
   - at: '2026-12-22T07:39:43Z'
     status: To Do
+  - at: '2026-12-25T12:10:12Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -54,6 +60,84 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 - [ ] #8 docs/architecture/pipeline.md shows the new flow
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+**State: proposed on 2026-12-25. Nothing is built before the owner approves it.** The plan was made at 85a1517, with pull requests 132 (21.32 [Approve in spite of gates]) and 134 (30.2 [Work without an approval], part 1 of 4) open as drafts.
+
+## What it becomes
+
+A new pipeline `work` runs beside `bugfix`. One definition handles all four types: bug fix, small feature, test addition and refactoring.
+
+1. **Try, at most three times:** the agent works with its plan and may ask a person. The gates that apply to the type and the change follow. When they pass, the reviewer looks. A finding that blocks is a failed try, and the agent gets the findings for the next one.
+2. **Approval:** a person sees the item, plan, diff, gates and findings.
+3. **Promotion:** the pull request on GitHub, merged by a person, as today.
+
+`bugfix` keeps its definition, and recorded histories of it must still replay.
+
+## Design
+
+**Definitions.** `work.yaml` with the four types, and an own agent and prompt with the role `implementer`, because the present prompt says "Fix the bug". The pipeline schema gets the types `small_feature`, `test_addition` and `refactoring`.
+
+**Reviewer.** It gets the plan as an optional input, and the criteria through the gate results. For each warning of a gate (`changed_lines`, `only_tests`) it gives an answer. A missing answer is shown as "not checked"; 30.3 and 30.4 decide what that means in mode auto. If no usable review comes back, tada tries once more in a new sandbox. No review is never a pass.
+
+**Staging moves while a person decides.** The gates judge the combination again, as today. The reviewer does not run again, because the change is the same, and the page says which state it looked at. The code now forgets the gates at each agent step. Only an agent that changes files may do that, otherwise a reviewer after the gates would switch this protection off.
+
+**Promotion.** At delivery tada stores in the database which gates were required, which did not apply and why, that a reviewer was required, and its result without the text. Promotion asks for exactly these. A minimum stays in the code, so that a definition cannot remove it: the gates that always apply under ADR-0039, and `reproduction` for a confirmed bug fix. A run without this record keeps today's rule. The pull request names the gates that did not apply, with the reason, and the numbers of criteria that the reviewer doubts. The text of findings stays off GitHub until 30.3.
+
+**Guides.** One text per type, versioned and signed like the other definitions and named in the manifest of the run. They lie in the sandbox outside the repository, and the prompt says where. This needs a fifth kind of definition, `guide`, with a note on ADR-0030. No gate reads them.
+
+**Type of work.** A person confirms it at release. A run started by hand with `work` needs `--type`. `runs.work_type` comes from 21.14 [Check before release] and is used here, not built twice.
+
+**Auto-start.** The setting per repository gets `pipeline=work`; the default stays `bugfix`. The three new types can be released only where the repository uses `work`.
+
+## Steps, each one pull request
+
+| Step | Content | Starts | Files shared with open work |
+|---|---|---|---|
+| A | Guides, definitions of `work`, schemas, inputs and answers of the reviewer. Nothing uses `work` yet | after approval | 132: `internal/definition/definition.go`, artifact schema and types. These parts of A wait for 132; guides, prompts and agents do not |
+| B | Reviewer as a step of the workflow, findings to the next try, `--pipeline work --type`, scripts per role for the fake model, recorded histories v5 | after A, 132 and `runs.work_type` of 21.14 | 132: `internal/bugfix/{pipeline,activities,workflow}.go`, `dev/e2e/flow_test.go`. 134: `internal/bugfix/api.go` |
+| C | Promotion by the gates that applied and the reviewer, approval in spite of the reviewer if question 1 is yes, page, command line and text of the pull request | after B, 132 and 134 | 132 and 134: `internal/promotion/{change,keeper}.go`. 132: `api.go`, `outcome` proto, web |
+| D | The three types can be released, choice of `work` for auto-start, scenarios on compose and kind, estimate of cost | after C, 134 and 21.14 | 134: `internal/backlog/{edit,release}.go`, `db/queries/backlog.sql`. 21.14: `internal/backlog/release.go`, `web/src/release.tsx` |
+
+`work` can be started from B, but only with the fake model until C is in: before that, promotion refuses it, since it still demands all nine gates.
+
+Migrations (C and D) take their number when their draft pull request opens. On 2026-12-25 main has up to 00039, 132 uses 00040, 134 uses 00041, and 21.14 plans one.
+
+Each step updates its diagram and guides in the same change, and needs one passed `make check`.
+
+## Criteria and what shows them
+
+| Criterion | Step | Test |
+|---|---|---|
+| 1 one definition for four types | A, B, C | workflow test per type, from start to promotion, with the fake model |
+| 2 release and auto-start | D | database tests of release and auto-start, with `bugfix` and with `work` |
+| 3 reviewer, finding is a failed try | A, B | a script that blocks first and passes second; the second try gets the finding; histories v1 to v4 still replay |
+| 4 promotion by what applied | C | a refactoring without `reproduction` passes; a missing gate, a missing review and a definition without an always-gate are refused |
+| 5 guides | A | the guide is in the sandbox and the manifest; the gates give the same result without it |
+| 6 scenarios of section 17 | D | table of scenario, test and result, on compose and kind |
+| 7 cost | D | estimate from recorded runs, beside the limits of ADR-0026 |
+| 8 `pipeline.md` | B, C | flow in the diagram, checked in review |
+
+Scenarios left out, with the reason in the table: the frozen reproduction test (21.9), comments on the pull request (21.19) and the merge queue.
+
+## Cost, first estimate
+
+This is arithmetic from recorded baseline runs. There is no recording of the reviewer with a real model.
+
+- Implementer, Mistral: median €0.05 per task, highest €0.40, in 15 runs.
+- Sonnet on two tasks of similar size: about €0.33 and €0.42. This stands in for the reviewer, whose budget is €0.80.
+- One try with one review: about €0.40 to €0.50. Three rounds: about €1.20 to €1.50.
+- Worst case by budgets: 3 × €0.40 + 3 × €0.80 = €3.60. The limit of €2 per run ends it before that.
+- Worst case in time: 330 minutes. The limit of 4 hours ends it before that.
+
+**A run with two reviews can reach €1, and that amount pauses the whole repository today.** See question 3. Building and testing this task costs no money: everything runs with the fake model. Real figures come with 21.28 [Comparison with the bug-fix flow].
+
+## Not in this task
+
+Runs with a real model (after 21.24 [Security review]), mode auto and findings on GitHub (30.3, 30.4), and removing `bugfix`.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
@@ -63,3 +147,40 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 
 2026-12-25, from 21.16 [Acceptance traceability]: gate-results version 4 has the criteria with their tests, and review-findings version 2 the judgement of the reviewer. The delivery already reads that judgement if a reviewer looked at the same tree. The pull request knows only the result of the gate criteria: add the judgement there when a reviewer joins the pipeline.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-25T12:14:37Z by @claude
+
+> May a person approve a change in spite of the reviewer?
+> A finding that blocks first sends the agent back. The question is about the last try, when the finding still stands.
+> - Yes (recommended): with a written reason and under the rules of 21.32 [Approve in spite of gates]. The pull request says so, without the text of the finding. A wrong finding then does not cost a whole run.
+> - No: the run ends as failed.
+
+### Q2
+
+Asked 2026-12-25T12:14:37Z by @claude
+
+> May a person also approve when there is no usable review, for example because the provider is away or the budget is used up?
+> - Yes (recommended): in the same way, shown as "no reviewer has looked" and never as a pass.
+> - No: the run ends as failed and has to be started again.
+
+### Q3
+
+Asked 2026-12-25T12:14:37Z by @claude
+
+> A run that costs €1 pauses the whole repository today. A normal run of the new pipeline with two reviews can reach that. What should the amount be?
+> - €1.50 (recommended): set before the first real run. The limit of €2 per run stays.
+> - Keep €1 until 30.3 changes what happens at that amount: some normal runs will pause the repository.
+> This does not hold up the building.
+
+### Q4
+
+Asked 2026-12-25T12:14:38Z by @claude
+
+> Do you approve the plan, with four pull requests in the order A, B, C, D?
+> Recommended: yes. The parts of A that share no file with pull request 132 start now, the rest waits for the merges named in the plan.
+<!-- SECTION:QUESTIONS:END -->
