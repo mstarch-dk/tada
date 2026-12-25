@@ -7,6 +7,8 @@ An agentic software-delivery platform: you describe work, agents do it in sandbo
 
 ## Documentation
 
+Read it as a site, with a search: **<https://mstarch-dk.github.io/tada/>**. Or here:
+
 | You want to | Read |
 | --- | --- |
 | Have software built with tada | [Contents for users](docs/guide/README.md) |

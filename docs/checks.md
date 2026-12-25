@@ -11,6 +11,14 @@ GitHub Actions runs [.github/workflows/ci.yml](../.github/workflows/ci.yml) on e
 | `make secrets` | gitleaks finds a secret anywhere in the git history, in every fetched branch. A proven false positive goes in [.gitleaksignore](../.gitleaksignore), with the reason |
 | `make test` | a unit test fails, a package does not compile, an image has no digest, or a workflow no longer replays a recorded history. Skipped when only `docs/`, `backlog/`, `plans/` or Markdown files changed |
 
+### The documentation site
+
+[.github/workflows/docs.yml](../.github/workflows/docs.yml) runs `make docs-site` and publishes the result on <https://mstarch-dk.github.io/tada/>.
+
+- **It publishes** after a push to `main` that changes a Markdown file outside `backlog/`, a file in `docs/`, or the tool that makes the site. To start it by hand: `gh workflow run docs.yml`.
+- **It only builds** for a pull request that changes the tool or the workflow.
+- **It fails** when a link leads to a file that does not exist, or a diagram cannot be drawn. The published site then stays as it was.
+
 ## Before you push
 
 **Run the other checks yourself.** CI does not run them. Commit first, and merge `main`:
