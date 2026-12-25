@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/change.proto.
  */
 export const file_tada_v1_change: GenFile = /*@__PURE__*/
-  fileDesc("ChR0YWRhL3YxL2NoYW5nZS5wcm90bxIHdGFkYS52MSIiChBHZXRDaGFuZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKJBAoRR2V0Q2hhbmdlUmVzcG9uc2USEgoKcmVwb3NpdG9yeRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEg0KBXRpdGxlGAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkSDAoEdHJlZRgFIAEoCRIQCghwcm9ibGVtcxgGIAMoCRITCgtleHBsYW5hdGlvbhgHIAEoCRIjCgVmaWxlcxgIIAMoCzIULnRhZGEudjEuQ2hhbmdlZEZpbGUSDAoEZGlmZhgJIAEoCRIiCgVnYXRlcxgKIAMoCzITLnRhZGEudjEuR2F0ZVJlc3VsdBIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJwdWxsX3JlcXVlc3RfdGl0bGUYDCABKAkSGQoRcHVsbF9yZXF1ZXN0X2JvZHkYDSABKAkSIwoIZGVjaXNpb24YDiABKAsyES50YWRhLnYxLkRlY2lzaW9uEiUKCXByb21vdGlvbhgPIAEoCzISLnRhZGEudjEuUHJvbW90aW9uEioKDGNsb3Npbmdfbm90ZRgQIAEoCzIULnRhZGEudjEuQ2xvc2luZ05vdGUSKwoMZGVwZW5kZW5jaWVzGBEgASgLMhUudGFkYS52MS5EZXBlbmRlbmNpZXMSLAoNY2hhbmdlZF90ZXN0cxgSIAEoCzIVLnRhZGEudjEuQ2hhbmdlZFRlc3RzIlUKDENoYW5nZWRUZXN0cxIjCgV0ZXN0cxgBIAMoCzIULnRhZGEudjEuQ2hhbmdlZFRlc3QSIAoHcmVuYW1lcxgCIAMoCzIPLnRhZGEudjEuUmVuYW1lIjAKBlJlbmFtZRILCgNvbGQYASABKAkSCwoDbmV3GAIgASgJEgwKBGZpbGUYAyABKAkiaAoLQ2hhbmdlZFRlc3QSDAoEZmlsZRgBIAEoCRIMCgRuYW1lGAIgASgJEgsKA2hvdxgDIAEoCRINCgVjYXVzZRgEIAEoCRIRCgljcml0ZXJpb24YBSABKAUSDgoGcmVhc29uGAYgASgJIjUKDERlcGVuZGVuY2llcxIlCghwYWNrYWdlcxgBIAMoCzITLnRhZGEudjEuRGVwZW5kZW5jeSKYAQoKRGVwZW5kZW5jeRIOCgZzeXN0ZW0YASABKAkSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEg4KBmJlZm9yZRgEIAMoCRIOCgZkaXJlY3QYBSABKAgSDwoHbGljZW5jZRgGIAEoCRIRCglwdWJsaXNoZWQYByABKAkSFwoPdnVsbmVyYWJpbGl0aWVzGAggAygJIkEKC0Nsb3NpbmdOb3RlEgwKBGRvbmUYASABKAkSDwoHZGVjaWRlZBgCIAEoCRITCgtub3RfY2hlY2tlZBgDIAEoCSLXAQoLQ2hhbmdlZEZpbGUSDAoEcGF0aBgBIAEoCRIMCgRraW5kGAIgASgJEhMKC2FkZGVkX2xpbmVzGAMgASgFEhUKDXJlbW92ZWRfbGluZXMYBCABKAUSDgoGYmluYXJ5GAUgASgIEhAKCG9sZF9zaXplGAYgASgDEgwKBHNpemUYByABKAMSDAoEdHlwZRgIIAEoCRIPCgdwcm9ncmFtGAkgASgIEhEKCW5vdF9zaG93bhgKIAEoCRIOCgZ1bnNlZW4YCyABKAgSDgoGc2hhMjU2GAwgASgJIkMKFUdldENoYW5nZWRGaWxlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdHJlZRgCIAEoCRIMCgRwYXRoGAMgASgJIkAKFkdldENoYW5nZWRGaWxlUmVzcG9uc2USDwoHY29udGVudBgBIAEoDBIVCg1pc19kaWZmZXJlbmNlGAIgASgIIlEKCkdhdGVSZXN1bHQSDAoEZ2F0ZRgBIAEoCRIPCgdvdXRjb21lGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSEwoLbm90X2NoZWNrZWQYBCADKAkifgoIRGVjaXNpb24SEAoIZGVjaXNpb24YASABKAkSDgoGcmVhc29uGAIgASgJEg0KBWxvZ2luGAMgASgJEi4KCmRlY2lkZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWV4Y2VwdGlvbhgFIAEoCCI4CglQcm9tb3Rpb24SDgoGc3RhdHVzGAEgASgJEhsKE3B1bGxfcmVxdWVzdF9udW1iZXIYAiABKAUiVAoUQXBwcm92ZUNoYW5nZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRyZWUYAiABKAkSDgoGcmVhc29uGAMgASgJEg4KBnVuc2VlbhgEIAEoBSIqChVBcHByb3ZlQ2hhbmdlUmVzcG9uc2USEQoJZXhjZXB0aW9uGAEgASgIIkMKE1JlamVjdENoYW5nZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRyZWUYAiABKAkSDgoGcmVhc29uGAMgASgJIhYKFFJlamVjdENoYW5nZVJlc3BvbnNlMssCCg1DaGFuZ2VTZXJ2aWNlEkQKCUdldENoYW5nZRIZLnRhZGEudjEuR2V0Q2hhbmdlUmVxdWVzdBoaLnRhZGEudjEuR2V0Q2hhbmdlUmVzcG9uc2UiABJTCg5HZXRDaGFuZ2VkRmlsZRIeLnRhZGEudjEuR2V0Q2hhbmdlZEZpbGVSZXF1ZXN0Gh8udGFkYS52MS5HZXRDaGFuZ2VkRmlsZVJlc3BvbnNlIgASUAoNQXBwcm92ZUNoYW5nZRIdLnRhZGEudjEuQXBwcm92ZUNoYW5nZVJlcXVlc3QaHi50YWRhLnYxLkFwcHJvdmVDaGFuZ2VSZXNwb25zZSIAEk0KDFJlamVjdENoYW5nZRIcLnRhZGEudjEuUmVqZWN0Q2hhbmdlUmVxdWVzdBodLnRhZGEudjEuUmVqZWN0Q2hhbmdlUmVzcG9uc2UiAEJ/Cgtjb20udGFkYS52MUILQ2hhbmdlUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChR0YWRhL3YxL2NoYW5nZS5wcm90bxIHdGFkYS52MSIiChBHZXRDaGFuZ2VSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKuBAoRR2V0Q2hhbmdlUmVzcG9uc2USEgoKcmVwb3NpdG9yeRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEg0KBXRpdGxlGAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkSDAoEdHJlZRgFIAEoCRIQCghwcm9ibGVtcxgGIAMoCRITCgtleHBsYW5hdGlvbhgHIAEoCRIjCgVmaWxlcxgIIAMoCzIULnRhZGEudjEuQ2hhbmdlZEZpbGUSDAoEZGlmZhgJIAEoCRIiCgVnYXRlcxgKIAMoCzITLnRhZGEudjEuR2F0ZVJlc3VsdBIWCg5jb3N0X21pY3JvZXVybxgLIAEoAxIaChJwdWxsX3JlcXVlc3RfdGl0bGUYDCABKAkSGQoRcHVsbF9yZXF1ZXN0X2JvZHkYDSABKAkSIwoIZGVjaXNpb24YDiABKAsyES50YWRhLnYxLkRlY2lzaW9uEiUKCXByb21vdGlvbhgPIAEoCzISLnRhZGEudjEuUHJvbW90aW9uEioKDGNsb3Npbmdfbm90ZRgQIAEoCzIULnRhZGEudjEuQ2xvc2luZ05vdGUSKwoMZGVwZW5kZW5jaWVzGBEgASgLMhUudGFkYS52MS5EZXBlbmRlbmNpZXMSLAoNY2hhbmdlZF90ZXN0cxgSIAEoCzIVLnRhZGEudjEuQ2hhbmdlZFRlc3RzEiMKCGNyaXRlcmlhGBMgASgLMhEudGFkYS52MS5Dcml0ZXJpYSJaCghDcml0ZXJpYRIpCghjcml0ZXJpYRgBIAMoCzIXLnRhZGEudjEuU2hvd25Dcml0ZXJpb24SDwoHdW5rbm93bhgCIAMoBRISCgp0b19jb25maXJtGAMgASgFIqkBCg5TaG93bkNyaXRlcmlvbhIOCgZudW1iZXIYASABKAUSDAoEdGV4dBgCIAEoCRINCgVzaG93bhgDIAEoCBILCgN3aHkYBCABKAkSDAoEc2FpZBgFIAEoCRIlCgV0ZXN0cxgGIAMoCzIWLnRhZGEudjEuQ3JpdGVyaW9uVGVzdBIoCgZyZXZpZXcYByABKAsyGC50YWRhLnYxLkNyaXRlcmlvblJldmlldyJZCg1Dcml0ZXJpb25UZXN0EgwKBGZpbGUYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZyZXN1bHQYAyABKAkSCwoDd2h5GAQgASgJEg8KB29uX21haW4YBSABKAgiNAoPQ3JpdGVyaW9uUmV2aWV3EgwKBGZpdHMYASABKAgSEwoLZXhwbGFuYXRpb24YAiABKAkiVQoMQ2hhbmdlZFRlc3RzEiMKBXRlc3RzGAEgAygLMhQudGFkYS52MS5DaGFuZ2VkVGVzdBIgCgdyZW5hbWVzGAIgAygLMg8udGFkYS52MS5SZW5hbWUiMAoGUmVuYW1lEgsKA29sZBgBIAEoCRILCgNuZXcYAiABKAkSDAoEZmlsZRgDIAEoCSJoCgtDaGFuZ2VkVGVzdBIMCgRmaWxlGAEgASgJEgwKBG5hbWUYAiABKAkSCwoDaG93GAMgASgJEg0KBWNhdXNlGAQgASgJEhEKCWNyaXRlcmlvbhgFIAEoBRIOCgZyZWFzb24YBiABKAkiNQoMRGVwZW5kZW5jaWVzEiUKCHBhY2thZ2VzGAEgAygLMhMudGFkYS52MS5EZXBlbmRlbmN5IpgBCgpEZXBlbmRlbmN5Eg4KBnN5c3RlbRgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSDgoGYmVmb3JlGAQgAygJEg4KBmRpcmVjdBgFIAEoCBIPCgdsaWNlbmNlGAYgASgJEhEKCXB1Ymxpc2hlZBgHIAEoCRIXCg92dWxuZXJhYmlsaXRpZXMYCCADKAkiQQoLQ2xvc2luZ05vdGUSDAoEZG9uZRgBIAEoCRIPCgdkZWNpZGVkGAIgASgJEhMKC25vdF9jaGVja2VkGAMgASgJItcBCgtDaGFuZ2VkRmlsZRIMCgRwYXRoGAEgASgJEgwKBGtpbmQYAiABKAkSEwoLYWRkZWRfbGluZXMYAyABKAUSFQoNcmVtb3ZlZF9saW5lcxgEIAEoBRIOCgZiaW5hcnkYBSABKAgSEAoIb2xkX3NpemUYBiABKAMSDAoEc2l6ZRgHIAEoAxIMCgR0eXBlGAggASgJEg8KB3Byb2dyYW0YCSABKAgSEQoJbm90X3Nob3duGAogASgJEg4KBnVuc2VlbhgLIAEoCBIOCgZzaGEyNTYYDCABKAkiQwoVR2V0Q2hhbmdlZEZpbGVSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgR0cmVlGAIgASgJEgwKBHBhdGgYAyABKAkiQAoWR2V0Q2hhbmdlZEZpbGVSZXNwb25zZRIPCgdjb250ZW50GAEgASgMEhUKDWlzX2RpZmZlcmVuY2UYAiABKAgiUQoKR2F0ZVJlc3VsdBIMCgRnYXRlGAEgASgJEg8KB291dGNvbWUYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRITCgtub3RfY2hlY2tlZBgEIAMoCSJ+CghEZWNpc2lvbhIQCghkZWNpc2lvbhgBIAEoCRIOCgZyZWFzb24YAiABKAkSDQoFbG9naW4YAyABKAkSLgoKZGVjaWRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJZXhjZXB0aW9uGAUgASgIIjgKCVByb21vdGlvbhIOCgZzdGF0dXMYASABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgCIAEoBSJnChRBcHByb3ZlQ2hhbmdlUmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEdHJlZRgCIAEoCRIOCgZyZWFzb24YAyABKAkSDgoGdW5zZWVuGAQgASgFEhEKCW5vdF9zaG93bhgFIAEoBSIqChVBcHByb3ZlQ2hhbmdlUmVzcG9uc2USEQoJZXhjZXB0aW9uGAEgASgIIkMKE1JlamVjdENoYW5nZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRyZWUYAiABKAkSDgoGcmVhc29uGAMgASgJIhYKFFJlamVjdENoYW5nZVJlc3BvbnNlMssCCg1DaGFuZ2VTZXJ2aWNlEkQKCUdldENoYW5nZRIZLnRhZGEudjEuR2V0Q2hhbmdlUmVxdWVzdBoaLnRhZGEudjEuR2V0Q2hhbmdlUmVzcG9uc2UiABJTCg5HZXRDaGFuZ2VkRmlsZRIeLnRhZGEudjEuR2V0Q2hhbmdlZEZpbGVSZXF1ZXN0Gh8udGFkYS52MS5HZXRDaGFuZ2VkRmlsZVJlc3BvbnNlIgASUAoNQXBwcm92ZUNoYW5nZRIdLnRhZGEudjEuQXBwcm92ZUNoYW5nZVJlcXVlc3QaHi50YWRhLnYxLkFwcHJvdmVDaGFuZ2VSZXNwb25zZSIAEk0KDFJlamVjdENoYW5nZRIcLnRhZGEudjEuUmVqZWN0Q2hhbmdlUmVxdWVzdBodLnRhZGEudjEuUmVqZWN0Q2hhbmdlUmVzcG9uc2UiAEJ/Cgtjb20udGFkYS52MUILQ2hhbmdlUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.GetChangeRequest
@@ -147,6 +147,14 @@ export type GetChangeResponse = Message<"tada.v1.GetChangeResponse"> & {
    * @generated from field: tada.v1.ChangedTests changed_tests = 18;
    */
   changedTests?: ChangedTests | undefined;
+
+  /**
+   * What the item asks for, and the tests that show it. Not set: no gate looked
+   * at the criteria. Empty: the item has none.
+   *
+   * @generated from field: tada.v1.Criteria criteria = 19;
+   */
+  criteria?: Criteria | undefined;
 };
 
 /**
@@ -155,6 +163,167 @@ export type GetChangeResponse = Message<"tada.v1.GetChangeResponse"> & {
  */
 export const GetChangeResponseSchema: GenMessage<GetChangeResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_change, 1);
+
+/**
+ * @generated from message tada.v1.Criteria
+ */
+export type Criteria = Message<"tada.v1.Criteria"> & {
+  /**
+   * @generated from field: repeated tada.v1.ShownCriterion criteria = 1;
+   */
+  criteria: ShownCriterion[];
+
+  /**
+   * Numbers that the plan of the agent names and the item does not have.
+   *
+   * @generated from field: repeated int32 unknown = 2;
+   */
+  unknown: number[];
+
+  /**
+   * How many criteria the approver must confirm, because no test shows them. 0
+   * in a mode where they are only listed.
+   *
+   * @generated from field: int32 to_confirm = 3;
+   */
+  toConfirm: number;
+};
+
+/**
+ * Describes the message tada.v1.Criteria.
+ * Use `create(CriteriaSchema)` to create a new message.
+ */
+export const CriteriaSchema: GenMessage<Criteria> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 2);
+
+/**
+ * ShownCriterion is one acceptance criterion of the item, and what shows it.
+ *
+ * @generated from message tada.v1.ShownCriterion
+ */
+export type ShownCriterion = Message<"tada.v1.ShownCriterion"> & {
+  /**
+   * @generated from field: int32 number = 1;
+   */
+  number: number;
+
+  /**
+   * From the backlog, as it was when the gates ran.
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * Every test that the plan names for it exists and passed, and no reviewer
+   * found that they do not fit.
+   *
+   * @generated from field: bool shown = 3;
+   */
+  shown: boolean;
+
+  /**
+   * Why it is not shown. Empty: it is.
+   *
+   * @generated from field: string why = 4;
+   */
+  why: string;
+
+  /**
+   * What the agent says about a criterion without a test. Nobody has checked it.
+   *
+   * @generated from field: string said = 5;
+   */
+  said: string;
+
+  /**
+   * @generated from field: repeated tada.v1.CriterionTest tests = 6;
+   */
+  tests: CriterionTest[];
+
+  /**
+   * Not set: no reviewer judged whether the tests fit the criterion.
+   *
+   * @generated from field: tada.v1.CriterionReview review = 7;
+   */
+  review?: CriterionReview | undefined;
+};
+
+/**
+ * Describes the message tada.v1.ShownCriterion.
+ * Use `create(ShownCriterionSchema)` to create a new message.
+ */
+export const ShownCriterionSchema: GenMessage<ShownCriterion> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 3);
+
+/**
+ * CriterionTest is a test that the plan of the agent names for a criterion.
+ *
+ * @generated from message tada.v1.CriterionTest
+ */
+export type CriterionTest = Message<"tada.v1.CriterionTest"> & {
+  /**
+   * @generated from field: string file = 1;
+   */
+  file: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * passed, failed, skipped, missing or unclear.
+   *
+   * @generated from field: string result = 3;
+   */
+  result: string;
+
+  /**
+   * Empty: it passed.
+   *
+   * @generated from field: string why = 4;
+   */
+  why: string;
+
+  /**
+   * The product has this test already.
+   *
+   * @generated from field: bool on_main = 5;
+   */
+  onMain: boolean;
+};
+
+/**
+ * Describes the message tada.v1.CriterionTest.
+ * Use `create(CriterionTestSchema)` to create a new message.
+ */
+export const CriterionTestSchema: GenMessage<CriterionTest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 4);
+
+/**
+ * CriterionReview is the opinion of an agent that did not make the change.
+ *
+ * @generated from message tada.v1.CriterionReview
+ */
+export type CriterionReview = Message<"tada.v1.CriterionReview"> & {
+  /**
+   * @generated from field: bool fits = 1;
+   */
+  fits: boolean;
+
+  /**
+   * @generated from field: string explanation = 2;
+   */
+  explanation: string;
+};
+
+/**
+ * Describes the message tada.v1.CriterionReview.
+ * Use `create(CriterionReviewSchema)` to create a new message.
+ */
+export const CriterionReviewSchema: GenMessage<CriterionReview> = /*@__PURE__*/
+  messageDesc(file_tada_v1_change, 5);
 
 /**
  * @generated from message tada.v1.ChangedTests
@@ -179,7 +348,7 @@ export type ChangedTests = Message<"tada.v1.ChangedTests"> & {
  * Use `create(ChangedTestsSchema)` to create a new message.
  */
 export const ChangedTestsSchema: GenMessage<ChangedTests> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 2);
+  messageDesc(file_tada_v1_change, 6);
 
 /**
  * Rename of something that the product declares.
@@ -212,7 +381,7 @@ export type Rename = Message<"tada.v1.Rename"> & {
  * Use `create(RenameSchema)` to create a new message.
  */
 export const RenameSchema: GenMessage<Rename> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 3);
+  messageDesc(file_tada_v1_change, 7);
 
 /**
  * ChangedTest existed before the change.
@@ -265,7 +434,7 @@ export type ChangedTest = Message<"tada.v1.ChangedTest"> & {
  * Use `create(ChangedTestSchema)` to create a new message.
  */
 export const ChangedTestSchema: GenMessage<ChangedTest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 4);
+  messageDesc(file_tada_v1_change, 8);
 
 /**
  * @generated from message tada.v1.Dependencies
@@ -284,7 +453,7 @@ export type Dependencies = Message<"tada.v1.Dependencies"> & {
  * Use `create(DependenciesSchema)` to create a new message.
  */
 export const DependenciesSchema: GenMessage<Dependencies> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 5);
+  messageDesc(file_tada_v1_change, 9);
 
 /**
  * Dependency is one version of a package that the product does not have yet.
@@ -348,7 +517,7 @@ export type Dependency = Message<"tada.v1.Dependency"> & {
  * Use `create(DependencySchema)` to create a new message.
  */
 export const DependencySchema: GenMessage<Dependency> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 6);
+  messageDesc(file_tada_v1_change, 10);
 
 /**
  * ClosingNote is what the agent wrote at the end of its work. Nobody has checked
@@ -380,7 +549,7 @@ export type ClosingNote = Message<"tada.v1.ClosingNote"> & {
  * Use `create(ClosingNoteSchema)` to create a new message.
  */
 export const ClosingNoteSchema: GenMessage<ClosingNote> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 7);
+  messageDesc(file_tada_v1_change, 11);
 
 /**
  * @generated from message tada.v1.ChangedFile
@@ -468,7 +637,7 @@ export type ChangedFile = Message<"tada.v1.ChangedFile"> & {
  * Use `create(ChangedFileSchema)` to create a new message.
  */
 export const ChangedFileSchema: GenMessage<ChangedFile> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 8);
+  messageDesc(file_tada_v1_change, 12);
 
 /**
  * @generated from message tada.v1.GetChangedFileRequest
@@ -497,7 +666,7 @@ export type GetChangedFileRequest = Message<"tada.v1.GetChangedFileRequest"> & {
  * Use `create(GetChangedFileRequestSchema)` to create a new message.
  */
 export const GetChangedFileRequestSchema: GenMessage<GetChangedFileRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 9);
+  messageDesc(file_tada_v1_change, 13);
 
 /**
  * @generated from message tada.v1.GetChangedFileResponse
@@ -521,7 +690,7 @@ export type GetChangedFileResponse = Message<"tada.v1.GetChangedFileResponse"> &
  * Use `create(GetChangedFileResponseSchema)` to create a new message.
  */
 export const GetChangedFileResponseSchema: GenMessage<GetChangedFileResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 10);
+  messageDesc(file_tada_v1_change, 14);
 
 /**
  * @generated from message tada.v1.GateResult
@@ -553,7 +722,7 @@ export type GateResult = Message<"tada.v1.GateResult"> & {
  * Use `create(GateResultSchema)` to create a new message.
  */
 export const GateResultSchema: GenMessage<GateResult> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 11);
+  messageDesc(file_tada_v1_change, 15);
 
 /**
  * @generated from message tada.v1.Decision
@@ -594,7 +763,7 @@ export type Decision = Message<"tada.v1.Decision"> & {
  * Use `create(DecisionSchema)` to create a new message.
  */
 export const DecisionSchema: GenMessage<Decision> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 12);
+  messageDesc(file_tada_v1_change, 16);
 
 /**
  * @generated from message tada.v1.Promotion
@@ -618,7 +787,7 @@ export type Promotion = Message<"tada.v1.Promotion"> & {
  * Use `create(PromotionSchema)` to create a new message.
  */
 export const PromotionSchema: GenMessage<Promotion> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 13);
+  messageDesc(file_tada_v1_change, 17);
 
 /**
  * @generated from message tada.v1.ApproveChangeRequest
@@ -650,6 +819,14 @@ export type ApproveChangeRequest = Message<"tada.v1.ApproveChangeRequest"> & {
    * @generated from field: int32 unseen = 4;
    */
   unseen: number;
+
+  /**
+   * to_confirm of the criteria that the person saw. The person confirms with it
+   * that the change may go on without a test for them; another number is refused.
+   *
+   * @generated from field: int32 not_shown = 5;
+   */
+  notShown: number;
 };
 
 /**
@@ -657,7 +834,7 @@ export type ApproveChangeRequest = Message<"tada.v1.ApproveChangeRequest"> & {
  * Use `create(ApproveChangeRequestSchema)` to create a new message.
  */
 export const ApproveChangeRequestSchema: GenMessage<ApproveChangeRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 14);
+  messageDesc(file_tada_v1_change, 18);
 
 /**
  * @generated from message tada.v1.ApproveChangeResponse
@@ -674,7 +851,7 @@ export type ApproveChangeResponse = Message<"tada.v1.ApproveChangeResponse"> & {
  * Use `create(ApproveChangeResponseSchema)` to create a new message.
  */
 export const ApproveChangeResponseSchema: GenMessage<ApproveChangeResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 15);
+  messageDesc(file_tada_v1_change, 19);
 
 /**
  * @generated from message tada.v1.RejectChangeRequest
@@ -701,7 +878,7 @@ export type RejectChangeRequest = Message<"tada.v1.RejectChangeRequest"> & {
  * Use `create(RejectChangeRequestSchema)` to create a new message.
  */
 export const RejectChangeRequestSchema: GenMessage<RejectChangeRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 16);
+  messageDesc(file_tada_v1_change, 20);
 
 /**
  * @generated from message tada.v1.RejectChangeResponse
@@ -714,7 +891,7 @@ export type RejectChangeResponse = Message<"tada.v1.RejectChangeResponse"> & {
  * Use `create(RejectChangeResponseSchema)` to create a new message.
  */
 export const RejectChangeResponseSchema: GenMessage<RejectChangeResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_change, 17);
+  messageDesc(file_tada_v1_change, 21);
 
 /**
  * ChangeService is for the person who decides whether a change in staging goes

@@ -83,6 +83,41 @@ func TestPrintChange(t *testing.T) {
 	assert.NotContains(t, text, "tada approve")
 }
 
+// TestPrintCriteria: each criterion has its test and the result of it, and the
+// command that approves says what no test shows.
+func TestPrintCriteria(t *testing.T) {
+	c := &tadav1.GetChangeResponse{
+		Tree: "abc", Files: []*tadav1.ChangedFile{{Path: "logo.png", Unseen: true}},
+		Gates: []*tadav1.GateResult{{Gate: "criteria", Outcome: "warned", Summary: "Without one: 2, 3."}},
+		Criteria: &tadav1.Criteria{ToConfirm: 2, Unknown: []int32{8, 9}, Criteria: []*tadav1.ShownCriterion{
+			{Number: 1, Text: "Totals are right\x1b", Shown: true, Tests: []*tadav1.CriterionTest{{File: "a_test.go", Name: "TestA", Result: "passed", OnMain: true}}},
+			{Number: 2, Text: "It is fast", Why: "The plan says that no test shows it.", Said: "Look at the time\u202e"},
+			{Number: 3, Text: "It is safe", Why: "The tests do not fit.", Tests: []*tadav1.CriterionTest{{File: "b_test.go", Name: "TestB", Result: "skipped", Why: "It was skipped."}}, Review: &tadav1.CriterionReview{Explanation: "It checks nothing"}},
+		}},
+	}
+	show := func() string {
+		var b strings.Builder
+		printChange(&b, "run-1", c)
+		return b.String()
+	}
+	text := show()
+	for _, want := range []string{
+		"  1. Totals are right<U+001B>\n     shown by\n       a_test.go::TestA: passed (the product has this test already)\n     No reviewer judged",
+		"  2. It is fast\n     NOT SHOWN: The plan says that no test shows it.\n     The agent says: Look at the time<U+202E>\n",
+		"b_test.go::TestB: skipped. It was skipped.\n     The reviewer, also an agent, finds that the tests DO NOT FIT: It checks nothing\n",
+		"does not have: 8 9", "tada approve --unseen 1 --not-shown 2 run-1 abc\n",
+	} {
+		assert.Contains(t, text, want)
+	}
+	assert.NotContains(t, text, "WARNINGS", "the section says it already")
+	c.Criteria = &tadav1.Criteria{}
+	assert.Contains(t, show(), "The item has no acceptance criteria")
+	assert.NotContains(t, show(), "--not-shown")
+	c.Criteria = nil
+	assert.Contains(t, show(), "No gate looked at the acceptance criteria")
+	assert.Contains(t, show(), "WARNINGS")
+}
+
 // TestSaveFile: the file of an agent cannot run and replaces nothing.
 func TestSaveFile(t *testing.T) {
 	mux := http.NewServeMux()

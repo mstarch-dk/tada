@@ -17,6 +17,7 @@ var Results = map[string]any{
 	"build":           Commands{},
 	"lint":            Commands{},
 	"tests":           Tests{},
+	"criteria":        Criteria{},
 	"reproduction":    Reproduction{},
 	"existing_tests":  ExistingTests{},
 }
@@ -152,6 +153,55 @@ type ChangedTest struct {
 
 // ID names the test for people.
 func (t ChangedTest) ID() string {
+	if t.Name == "" {
+		return t.File
+	}
+	return t.File + "::" + t.Name
+}
+
+// Criteria says how the acceptance criteria of the item are shown.
+type Criteria struct {
+	Criteria []Criterion `json:"criteria"`
+	// Unknown are the numbers in the plan that the item does not have.
+	Unknown []int `json:"unknown"`
+}
+
+// Criterion of an item. Text is from the backlog, and the names of the tests are
+// from the plan of the agent.
+type Criterion struct {
+	Number int    `json:"number"`
+	Text   string `json:"text"`
+	// Shown: the plan names tests for it, and each is there and passed.
+	Shown bool        `json:"shown"`
+	Tests []NamedTest `json:"tests"`
+	// Why it is not shown, in the words of tada, and Said what the agent says
+	// about it.
+	Why  string `json:"why"`
+	Said string `json:"said"`
+}
+
+// NamedTest is a test that a plan names.
+type NamedTest struct {
+	File   string `json:"file"`
+	Name   string `json:"name"`
+	Result string `json:"result"`
+	// Why it does not count, in the words of tada. Empty: it passed.
+	Why string `json:"why"`
+	// OnMain: a test with this name ran on main already.
+	OnMain bool `json:"on_main"`
+}
+
+// Results of a NamedTest.
+const (
+	TestPassed  = "passed"
+	TestFailed  = "failed"
+	TestSkipped = "skipped"
+	TestMissing = "missing"
+	TestUnclear = "unclear" // tada cannot tell
+)
+
+// ID names the test for people.
+func (t NamedTest) ID() string {
 	if t.Name == "" {
 		return t.File
 	}

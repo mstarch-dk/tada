@@ -117,6 +117,15 @@ type ReviewFindings struct {
 	Summary    string    `json:"summary"`
 	Findings   []Finding `json:"findings"`
 	NotChecked []string  `json:"not_checked"`
+	// Criteria are those of the work item whose tests the reviewer has judged.
+	Criteria []CriterionReview `json:"criteria,omitempty"`
+}
+
+// CriterionReview says whether the tests of a criterion fit it.
+type CriterionReview struct {
+	Criterion   int    `json:"criterion"`
+	Fits        bool   `json:"fits"`
+	Explanation string `json:"explanation"`
 }
 
 // Finding of a reviewer. File and Line are empty for one about the whole change.
@@ -134,6 +143,24 @@ type GateResults struct {
 	Tree    string       `json:"tree"`
 	Results []GateResult `json:"results"`
 	NotRun  []string     `json:"not_run,omitempty"` // because one before them failed
+	// Criteria of the work item, if a gate looked at them.
+	Criteria []CriterionResult `json:"criteria,omitempty"`
+}
+
+// CriterionResult says how a criterion is shown. The text is from the backlog,
+// and the tests are those that the plan of the agent names.
+type CriterionResult struct {
+	Criterion int          `json:"criterion"`
+	Text      string       `json:"text"`
+	Shown     bool         `json:"shown"`
+	Why       string       `json:"why,omitempty"` // it is not
+	Tests     []TestResult `json:"tests"`
+}
+
+// TestResult is how a test went that a plan names.
+type TestResult struct {
+	TestRef
+	Result string `json:"result"` // passed, failed, skipped, missing or unclear
 }
 
 // GateResult is the decision of one gate.

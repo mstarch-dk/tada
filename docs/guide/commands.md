@@ -90,7 +90,7 @@ Commands that read have `--json` for programs.
 | --- | --- | --- |
 | `tada review <run id>` | Shows a change, and everything that you need to decide about it | viewer |
 | `tada file <run id> <number> <new file>` | Saves a file of a change that the difference does not show. `tada review` has the numbers | viewer |
-| `tada approve [--unseen <number>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show | approver |
+| `tada approve [--unseen <number>] [--not-shown <number>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show, and `--not-shown` the acceptance criteria that no test shows | approver |
 | `tada reject <run id> <tree> <reason>` | Takes the change out of staging, or an approval back | approver |
 | `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days | viewer |
 

@@ -19,6 +19,14 @@ The independent reviewer of tada (Think, Architect, Develop, Assure): an agent o
 - **Show findings only with `Text`.** The agent read text of strangers, so its answer can have anything in it.
 - **Never send findings to GitHub** unless a person has approved that text. `TestNoWayToGitHub` fails if the code that writes there imports this package or the artifacts.
 
+## The tests of the criteria
+
+If `gate-results` has criteria that tests show, the task names these tests, and the agent says for each criterion whether they fit. Without such criteria the task has no word about it.
+
+- **It can only take away.** A criterion whose tests do not fit counts as not shown. One without a test stays so, whatever the agent says.
+- **Two answers about one criterion:** the one that doubts counts. No answer goes to `not_checked`.
+- **It stops nothing.** Tests that do not fit are no fault of the change; the approver sees the opinion.
+
 ## In the sandbox
 
 | Path | What it is |

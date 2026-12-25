@@ -220,6 +220,12 @@ func TestReleased(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, change.Msg.ClosingNote)
 	assert.Equal(t, "A size of zero.", change.Msg.ClosingNote.NotChecked)
+	// Each criterion of the item, as the backlog has it. No test shows them, so a person confirms them.
+	require.NotNil(t, change.Msg.Criteria)
+	assert.EqualValues(t, 2, change.Msg.Criteria.ToConfirm)
+	require.Len(t, change.Msg.Criteria.Criteria, 2)
+	assert.NotEmpty(t, change.Msg.Criteria.Criteria[0].Text)
+	assert.False(t, change.Msg.Criteria.Criteria[0].Shown)
 	assert.Contains(t, change.Msg.ClosingNote.Decided, "It rounds up, because")
 	assert.Empty(t, w.text(t, "SELECT final_summary FROM agent_items WHERE id = $1", id))
 	item = get()

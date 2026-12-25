@@ -482,6 +482,7 @@ func TestStart(t *testing.T) {
 	assert.Equal(t, []string{
 		"implement 1 reads answers of nothing", "implement 1 reads gate-results of nothing", "implement 1 reads plan of nothing", "implement 1 reads work-item of nothing", "implement 1 writes diff untrusted", "implement 1 writes plan untrusted",
 		"gates 1 reads diff of implement 1", "gates 1 reads plan of implement 1", "gates 1 writes gate-results untrusted",
+		"deliver 1 reads review-findings of nothing",
 	}, w.handed(t, run))
 	// The budget of the agent, and the one of the pipeline.
 	assert.Equal(t, 1, w.count(t, "SELECT count(*) FROM steps WHERE run_id = $1 AND name = 'implement' AND call_limit = 150 AND cost_limit_microeuro = 2000000", run))
@@ -624,6 +625,7 @@ func TestOtherPipeline(t *testing.T) {
 		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
 		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
 		"late 1 reads diff of polish 1", "late 1 writes gate-results untrusted",
+		"deliver 1 reads review-findings of nothing",
 	}, w.handed(t, run))
 	for step, gates := range map[string]string{"early": "changed_files,secrets", "late": "build,changed_files,lint,tests"} {
 		assert.Equal(t, gates, w.text(t, `SELECT string_agg(g.gate, ',' ORDER BY g.gate COLLATE "C") FROM gate_results g JOIN steps s ON s.id = g.step_id WHERE s.run_id = $1 AND s.name = $2`, run, step))

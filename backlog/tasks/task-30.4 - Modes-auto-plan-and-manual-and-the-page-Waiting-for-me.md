@@ -4,9 +4,9 @@ title: Modes auto, plan and manual, and the page Waiting for me
 status: To Do
 assignee: []
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-23T20:38:54Z'
+updated_date: '2026-12-25T11:36:24Z'
 field_updated_at:
-  content: '2026-12-23T20:38:54.995Z'
+  content: '2026-12-25T11:36:24.157Z'
 labels:
   - pipeline
   - ui
@@ -52,4 +52,6 @@ The operator decides per item how much tada involves them. The mode says where t
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: the answers to questions of a run came from 21.21 [UI for intake], which is archived.
+
+2026-12-25, from 21.16 [Acceptance traceability]: give the mode of a run to the approval in Change.mode (internal/promotion/criteria.go), which says manual for every change today. toConfirm and the text on the pull request follow it already for auto and plan.
 <!-- SECTION:NOTES:END -->

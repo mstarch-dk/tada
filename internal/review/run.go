@@ -127,7 +127,7 @@ func (r *Reviewer) Review(ctx context.Context, job Job) (result Result, err erro
 		Context: job.Context, Task: result.Task,
 		Output: &agentrun.Output{File: OutputFile, Take: func(ctx context.Context, content []byte) (string, error) {
 			result.Output = content
-			findings, err := Read(content, in.Diff.Tree)
+			findings, err := Read(content, in.Gates)
 			if errors.Is(err, ErrUnusable) {
 				return err.Error(), nil
 			}
