@@ -52,6 +52,19 @@ type Job struct {
 	Context map[string]string
 	// For the manifest.
 	GatewayMode, DataLevel string
+	Definitions            []agentrun.Definition
+	// Limits of the run that are below the budget of the agent. 0 for none.
+	MaxSteps          int
+	MaxTime, MaxQuiet time.Duration
+	Until             time.Time // the end of the whole run; zero for none
+}
+
+// lower returns the limit of a run if it has one below the budget.
+func lower[T int | time.Duration](budget, limit T) T {
+	if limit > 0 {
+		return min(budget, limit)
+	}
+	return budget
 }
 
 // Check refuses a definition that this step cannot follow, so that nothing in it
@@ -109,9 +122,10 @@ func (r *Reviewer) Review(ctx context.Context, job Job) (result Result, err erro
 	if err != nil {
 		return Result{}, err
 	}
-	limit := time.Duration(r.Agent.Budget.Minutes) * time.Minute
+	budget := r.Agent.Budget
+	limit := lower(time.Duration(budget.Minutes)*time.Minute, job.MaxTime)
 	result.Outcome, err = r.Runs.Run(ctx, agentrun.Attempt{
-		Step: job.Step, Executor: r.Agent.Executor, Model: r.Agent.Model.Primary, GatewayMode: job.GatewayMode, DataLevel: job.DataLevel,
+		Step: job.Step, Executor: r.Agent.Executor, Model: r.Agent.Model.Primary, GatewayMode: job.GatewayMode, DataLevel: job.DataLevel, Definitions: job.Definitions,
 		// Without an address of a repository, the sandbox reaches no git host.
 		Environment: agentrun.Environment{
 			Spec: job.Snapshot.Sandbox(limit, false), Hash: job.Snapshot.SHA256(), Copy: environment.Checkout,
@@ -138,7 +152,8 @@ func (r *Reviewer) Review(ctx context.Context, job Job) (result Result, err erro
 			}
 			return "", err
 		}},
-		MaxSteps: r.Agent.Budget.ModelCalls, MaxTime: limit, MaxQuiet: time.Duration(r.Agent.Budget.QuietMinutes) * time.Minute,
+		MaxSteps: lower(budget.ModelCalls, job.MaxSteps), MaxTime: limit, MaxQuiet: lower(time.Duration(budget.QuietMinutes)*time.Minute, job.MaxQuiet),
+		Until: job.Until,
 	})
 	return result, err
 }

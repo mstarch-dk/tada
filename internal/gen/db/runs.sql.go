@@ -233,7 +233,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, r.waits,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, r.waits, coalesce(r.work_type, '')::text AS work_type,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -260,6 +260,7 @@ type GetRunRow struct {
 	Deadline      pgtype.Timestamptz
 	PullPackages  bool
 	Waits         string
+	WorkType      string
 	WorkItemID    pgtype.UUID
 	WorkItemState string
 	SourceUrl     pgtype.Text
@@ -290,6 +291,7 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.Deadline,
 		&i.PullPackages,
 		&i.Waits,
+		&i.WorkType,
 		&i.WorkItemID,
 		&i.WorkItemState,
 		&i.SourceUrl,
@@ -573,18 +575,24 @@ func (q *Queries) ReleaseWorkItem(ctx context.Context, id pgtype.UUID) error {
 }
 
 const setStaging = `-- name: SetStaging :exec
-UPDATE runs SET staging_commit = $2, staging_tree = $3 WHERE id = $1 AND ended_at IS NULL
+UPDATE runs SET staging_commit = $2, staging_tree = $3, review = $4 WHERE id = $1 AND ended_at IS NULL
 `
 
 type SetStagingParams struct {
 	ID            pgtype.UUID
 	StagingCommit pgtype.Text
 	StagingTree   pgtype.Text
+	Review        pgtype.Text
 }
 
 // The change of the run: the end of its branch on Forgejo.
 func (q *Queries) SetStaging(ctx context.Context, arg SetStagingParams) error {
-	_, err := q.db.Exec(ctx, setStaging, arg.ID, arg.StagingCommit, arg.StagingTree)
+	_, err := q.db.Exec(ctx, setStaging,
+		arg.ID,
+		arg.StagingCommit,
+		arg.StagingTree,
+		arg.Review,
+	)
 	return err
 }
 

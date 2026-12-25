@@ -60,7 +60,8 @@ func (s Settings) choose(ctx context.Context, q *db.Queries, set *definition.Set
 		}
 		chosen[main] = s.Model
 	}
-	for _, role := range slices.Sorted(maps.Keys(chosen)) {
+	named := slices.Concat(slices.Collect(maps.Keys(chosen)), slices.Collect(maps.Keys(s.Executors)), slices.Collect(maps.Keys(s.FakeScripts)))
+	for _, role := range slices.Sorted(slices.Values(named)) {
 		if !slices.ContainsFunc(agents, func(a definition.Agent) bool { return a.Role == role }) {
 			return s, unusablef("the pipeline %s has no agent with the role %q", s.pipeline(), role)
 		}

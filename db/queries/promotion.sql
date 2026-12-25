@@ -1,6 +1,6 @@
 -- name: GetChange :one
 -- The change of a run, for the person who decides about it and for integrations.
-SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.withdrawn_reason, r.work_item_id, r.ended_at,
+SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro

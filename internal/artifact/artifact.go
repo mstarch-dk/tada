@@ -257,19 +257,38 @@ func (s *Store) Read(ctx context.Context, run, step, id uuid.UUID) (Ref, json.Ra
 	if i < 0 {
 		return Ref{}, nil, ErrRefused
 	}
-	object, err := s.Objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(Bucket), Key: aws.String(rows[i].ObjectKey)})
+	data, err := s.content(ctx, id, rows[i].ObjectKey, rows[i].Sha256)
 	if err != nil {
-		return Ref{}, nil, fmt.Errorf("artifact %s: %w", id, err)
+		return Ref{}, nil, err
+	}
+	return ref(rows[i]), data, nil
+}
+
+// Written returns what a step wrote, also after its end. It is for tada itself:
+// a step reads only its inputs, with Read.
+func (s *Store) Written(ctx context.Context, step uuid.UUID, kind definition.Artifact) (json.RawMessage, error) {
+	row, err := db.New(s.Pool).GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pgUUID(step), Type: string(kind)})
+	if err != nil {
+		return nil, fmt.Errorf("the artifact %s of step %s: %w", kind, step, err)
+	}
+	return s.content(ctx, row.ID.Bytes, row.ObjectKey, row.Sha256)
+}
+
+// content reads an object and compares it with its hash.
+func (s *Store) content(ctx context.Context, id uuid.UUID, key, sum string) (json.RawMessage, error) {
+	object, err := s.Objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(Bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, fmt.Errorf("artifact %s: %w", id, err)
 	}
 	defer func() { _ = object.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(object.Body, maxContent+1))
 	if err != nil {
-		return Ref{}, nil, fmt.Errorf("artifact %s: %w", id, err)
+		return nil, fmt.Errorf("artifact %s: %w", id, err)
 	}
-	if hash(data) != rows[i].Sha256 {
-		return Ref{}, nil, fmt.Errorf("the object of artifact %s is not the one that was stored", id)
+	if hash(data) != sum {
+		return nil, fmt.Errorf("the object of artifact %s is not the one that was stored", id)
 	}
-	return ref(rows[i]), data, nil
+	return data, nil
 }
 
 func hash(data []byte) string {

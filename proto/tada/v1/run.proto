@@ -58,6 +58,11 @@ message StartRunRequest {
   // the run ends. plan: once its agent has a plan, before the work. questions:
   // also at each question.
   string waits = 4;
+  // The type of work, which the person who starts the run confirms: bug_fix,
+  // small_feature, test_addition or refactoring. The gates go by it. The pipeline
+  // work needs one, unless the item has one from its release. Empty for every
+  // other pipeline.
+  string work_type = 5;
 }
 
 message RunSettings {
@@ -74,10 +79,15 @@ message RunSettings {
   // For the mode replay: the run whose recording answers.
   string recorded_run_id = 5;
   // What the run does. Empty: it fixes the bug that the item describes. planner:
-  // it turns the specification that the item has into drafts.
+  // it turns the specification that the item has into drafts. work: it does the
+  // work of the type in StartRunRequest, and an independent reviewer looks at it.
   string pipeline = 6;
-  // The same for other roles, by their name.
+  // Another model for a role, by the name of the role.
   map<string, string> models = 7;
+  // Another executor for a role, and another script instead of its model. The
+  // reviewer of a test needs its own.
+  map<string, string> executors = 8;
+  map<string, string> fake_scripts = 9;
 }
 
 message StartRunResponse {

@@ -120,7 +120,7 @@ func TestFlow(t *testing.T) {
 }
 
 func runFlow(source string, flags ...string) []string {
-	return slices.Concat([]string{"run"}, flags, []string{
+	return slices.Concat([]string{"run", "--pipeline", "bugfix"}, flags, []string{
 		"--mode", "fake", "--script", "stockroom-fix-with-secrets", "--source", source,
 		"acme/go-stockroom", "../fixtures/go-stockroom/bug/issue.md",
 	})

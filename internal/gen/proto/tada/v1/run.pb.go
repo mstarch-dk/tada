@@ -208,7 +208,12 @@ type StartRunRequest struct {
 	// Where the run waits for a person. never, or empty: nowhere; with a question,
 	// the run ends. plan: once its agent has a plan, before the work. questions:
 	// also at each question.
-	Waits         string `protobuf:"bytes,4,opt,name=waits,proto3" json:"waits,omitempty"`
+	Waits string `protobuf:"bytes,4,opt,name=waits,proto3" json:"waits,omitempty"`
+	// The type of work, which the person who starts the run confirms: bug_fix,
+	// small_feature, test_addition or refactoring. The gates go by it. The pipeline
+	// work needs one, unless the item has one from its release. Empty for every
+	// other pipeline.
+	WorkType      string `protobuf:"bytes,5,opt,name=work_type,json=workType,proto3" json:"work_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -271,6 +276,13 @@ func (x *StartRunRequest) GetWaits() string {
 	return ""
 }
 
+func (x *StartRunRequest) GetWorkType() string {
+	if x != nil {
+		return x.WorkType
+	}
+	return ""
+}
+
 type RunSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// openhands, or fake:<script> in a development environment.
@@ -286,10 +298,15 @@ type RunSettings struct {
 	// For the mode replay: the run whose recording answers.
 	RecordedRunId string `protobuf:"bytes,5,opt,name=recorded_run_id,json=recordedRunId,proto3" json:"recorded_run_id,omitempty"`
 	// What the run does. Empty: it fixes the bug that the item describes. planner:
-	// it turns the specification that the item has into drafts.
+	// it turns the specification that the item has into drafts. work: it does the
+	// work of the type in StartRunRequest, and an independent reviewer looks at it.
 	Pipeline string `protobuf:"bytes,6,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
-	// The same for other roles, by their name.
-	Models        map[string]string `protobuf:"bytes,7,rep,name=models,proto3" json:"models,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Another model for a role, by the name of the role.
+	Models map[string]string `protobuf:"bytes,7,rep,name=models,proto3" json:"models,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Another executor for a role, and another script instead of its model. The
+	// reviewer of a test needs its own.
+	Executors     map[string]string `protobuf:"bytes,8,rep,name=executors,proto3" json:"executors,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	FakeScripts   map[string]string `protobuf:"bytes,9,rep,name=fake_scripts,json=fakeScripts,proto3" json:"fake_scripts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -369,6 +386,20 @@ func (x *RunSettings) GetPipeline() string {
 func (x *RunSettings) GetModels() map[string]string {
 	if x != nil {
 		return x.Models
+	}
+	return nil
+}
+
+func (x *RunSettings) GetExecutors() map[string]string {
+	if x != nil {
+		return x.Executors
+	}
+	return nil
+}
+
+func (x *RunSettings) GetFakeScripts() map[string]string {
+	if x != nil {
+		return x.FakeScripts
 	}
 	return nil
 }
@@ -1661,13 +1692,14 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"characters\x18\x01 \x01(\x05R\n" +
 	"characters\x12\x1f\n" +
 	"\vcode_points\x18\x02 \x03(\tR\n" +
-	"codePoints\"\x95\x01\n" +
+	"codePoints\"\xb2\x01\n" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
 	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\x12\x18\n" +
 	"\arequest\x18\x03 \x01(\tR\arequest\x12\x14\n" +
-	"\x05waits\x18\x04 \x01(\tR\x05waits\"\xbc\x02\n" +
+	"\x05waits\x18\x04 \x01(\tR\x05waits\x12\x1b\n" +
+	"\twork_type\x18\x05 \x01(\tR\bworkType\"\xc7\x04\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
@@ -1676,8 +1708,16 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"fakeScript\x12&\n" +
 	"\x0frecorded_run_id\x18\x05 \x01(\tR\rrecordedRunId\x12\x1a\n" +
 	"\bpipeline\x18\x06 \x01(\tR\bpipeline\x128\n" +
-	"\x06models\x18\a \x03(\v2 .tada.v1.RunSettings.ModelsEntryR\x06models\x1a9\n" +
+	"\x06models\x18\a \x03(\v2 .tada.v1.RunSettings.ModelsEntryR\x06models\x12A\n" +
+	"\texecutors\x18\b \x03(\v2#.tada.v1.RunSettings.ExecutorsEntryR\texecutors\x12H\n" +
+	"\ffake_scripts\x18\t \x03(\v2%.tada.v1.RunSettings.FakeScriptsEntryR\vfakeScripts\x1a9\n" +
 	"\vModelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a<\n" +
+	"\x0eExecutorsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
+	"\x10FakeScriptsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd9\x01\n" +
 	"\x10StartRunResponse\x12\x15\n" +
@@ -1815,7 +1855,7 @@ func file_tada_v1_run_proto_rawDescGZIP() []byte {
 	return file_tada_v1_run_proto_rawDescData
 }
 
-var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_tada_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_tada_v1_run_proto_goTypes = []any{
 	(*CreateWorkItemRequest)(nil),  // 0: tada.v1.CreateWorkItemRequest
 	(*CreateWorkItemResponse)(nil), // 1: tada.v1.CreateWorkItemResponse
@@ -1840,48 +1880,52 @@ var file_tada_v1_run_proto_goTypes = []any{
 	(*AnswerRunRequest)(nil),       // 20: tada.v1.AnswerRunRequest
 	(*AnswerRunResponse)(nil),      // 21: tada.v1.AnswerRunResponse
 	nil,                            // 22: tada.v1.RunSettings.ModelsEntry
-	nil,                            // 23: tada.v1.StartRunResponse.ModelsEntry
-	nil,                            // 24: tada.v1.AnswerRunRequest.AnswersEntry
-	(*timestamppb.Timestamp)(nil),  // 25: google.protobuf.Timestamp
+	nil,                            // 23: tada.v1.RunSettings.ExecutorsEntry
+	nil,                            // 24: tada.v1.RunSettings.FakeScriptsEntry
+	nil,                            // 25: tada.v1.StartRunResponse.ModelsEntry
+	nil,                            // 26: tada.v1.AnswerRunRequest.AnswersEntry
+	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
 }
 var file_tada_v1_run_proto_depIdxs = []int32{
 	2,  // 0: tada.v1.CreateWorkItemResponse.hidden_text:type_name -> tada.v1.HiddenText
 	4,  // 1: tada.v1.StartRunRequest.settings:type_name -> tada.v1.RunSettings
 	22, // 2: tada.v1.RunSettings.models:type_name -> tada.v1.RunSettings.ModelsEntry
-	2,  // 3: tada.v1.StartRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	23, // 4: tada.v1.StartRunResponse.models:type_name -> tada.v1.StartRunResponse.ModelsEntry
-	13, // 5: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
-	8,  // 6: tada.v1.GetRunResponse.wait:type_name -> tada.v1.RunWait
-	25, // 7: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
-	9,  // 8: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
-	12, // 9: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
-	10, // 10: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
-	11, // 11: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
-	11, // 12: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
-	25, // 13: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	25, // 14: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
-	14, // 15: tada.v1.Step.agent:type_name -> tada.v1.Agent
-	15, // 16: tada.v1.Step.gates:type_name -> tada.v1.StepGate
-	2,  // 17: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
-	24, // 18: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
-	2,  // 19: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
-	0,  // 20: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
-	3,  // 21: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
-	6,  // 22: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
-	16, // 23: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
-	18, // 24: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
-	20, // 25: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
-	1,  // 26: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
-	5,  // 27: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
-	7,  // 28: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
-	17, // 29: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
-	19, // 30: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
-	21, // 31: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
-	26, // [26:32] is the sub-list for method output_type
-	20, // [20:26] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	23, // 3: tada.v1.RunSettings.executors:type_name -> tada.v1.RunSettings.ExecutorsEntry
+	24, // 4: tada.v1.RunSettings.fake_scripts:type_name -> tada.v1.RunSettings.FakeScriptsEntry
+	2,  // 5: tada.v1.StartRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	25, // 6: tada.v1.StartRunResponse.models:type_name -> tada.v1.StartRunResponse.ModelsEntry
+	13, // 7: tada.v1.GetRunResponse.steps:type_name -> tada.v1.Step
+	8,  // 8: tada.v1.GetRunResponse.wait:type_name -> tada.v1.RunWait
+	27, // 9: tada.v1.RunWait.since:type_name -> google.protobuf.Timestamp
+	9,  // 10: tada.v1.RunWait.plan:type_name -> tada.v1.AgentPlan
+	12, // 11: tada.v1.RunWait.questions:type_name -> tada.v1.RunQuestion
+	10, // 12: tada.v1.AgentPlan.criteria:type_name -> tada.v1.PlannedCriterion
+	11, // 13: tada.v1.AgentPlan.changed_tests:type_name -> tada.v1.PlannedTest
+	11, // 14: tada.v1.PlannedCriterion.tests:type_name -> tada.v1.PlannedTest
+	27, // 15: tada.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	27, // 16: tada.v1.Step.ended_at:type_name -> google.protobuf.Timestamp
+	14, // 17: tada.v1.Step.agent:type_name -> tada.v1.Agent
+	15, // 18: tada.v1.Step.gates:type_name -> tada.v1.StepGate
+	2,  // 19: tada.v1.SendMessageResponse.hidden_text:type_name -> tada.v1.HiddenText
+	26, // 20: tada.v1.AnswerRunRequest.answers:type_name -> tada.v1.AnswerRunRequest.AnswersEntry
+	2,  // 21: tada.v1.AnswerRunResponse.hidden_text:type_name -> tada.v1.HiddenText
+	0,  // 22: tada.v1.RunService.CreateWorkItem:input_type -> tada.v1.CreateWorkItemRequest
+	3,  // 23: tada.v1.RunService.StartRun:input_type -> tada.v1.StartRunRequest
+	6,  // 24: tada.v1.RunService.GetRun:input_type -> tada.v1.GetRunRequest
+	16, // 25: tada.v1.RunService.SendMessage:input_type -> tada.v1.SendMessageRequest
+	18, // 26: tada.v1.RunService.InterruptRun:input_type -> tada.v1.InterruptRunRequest
+	20, // 27: tada.v1.RunService.AnswerRun:input_type -> tada.v1.AnswerRunRequest
+	1,  // 28: tada.v1.RunService.CreateWorkItem:output_type -> tada.v1.CreateWorkItemResponse
+	5,  // 29: tada.v1.RunService.StartRun:output_type -> tada.v1.StartRunResponse
+	7,  // 30: tada.v1.RunService.GetRun:output_type -> tada.v1.GetRunResponse
+	17, // 31: tada.v1.RunService.SendMessage:output_type -> tada.v1.SendMessageResponse
+	19, // 32: tada.v1.RunService.InterruptRun:output_type -> tada.v1.InterruptRunResponse
+	21, // 33: tada.v1.RunService.AnswerRun:output_type -> tada.v1.AnswerRunResponse
+	28, // [28:34] is the sub-list for method output_type
+	22, // [22:28] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_run_proto_init() }
@@ -1895,7 +1939,7 @@ func file_tada_v1_run_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_run_proto_rawDesc), len(file_tada_v1_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

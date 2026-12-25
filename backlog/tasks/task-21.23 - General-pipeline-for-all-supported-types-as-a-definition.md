@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T12:23:37Z'
+updated_date: '2026-12-25T17:49:32Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T12:23:37.974Z'
+  content: '2026-12-25T17:49:32.881Z'
 labels:
   - phase-2
   - definitions
@@ -148,6 +148,21 @@ Runs with a real model (after 21.24 [Security review]), mode auto and findings o
 2026-12-25, from 21.16 [Acceptance traceability]: gate-results version 4 has the criteria with their tests, and review-findings version 2 the judgement of the reviewer. The delivery already reads that judgement if a reviewer looked at the same tree. The pull request knows only the result of the gate criteria: add the judgement there when a reviewer joins the pipeline.
 
 Step A, first part (2026-12-25), without the files of pull request 132: the pipeline `work` with its agent `worker` and prompt, the types in the schema, and the plan as an optional input of the reviewer. Nothing can start `work`. The recording of the reviewer got only a new hash of its definition: all tasks in it are unchanged, which its replay shows. Left for step A, after 132: guides as a kind of definition (internal/definition/definition.go), and the answers of the reviewer to warnings (internal/artifact/schema.go and types.go).
+
+Step B (2026-12-25), pull request 137: the pipeline work runs, started by hand with tada start or tada run, --pipeline work --type <type>, and with the fake model only.
+- The reviewer is the workflow ReviewStep after the gates. A finding that blocks is a failed try, and the next agent gets review-findings.
+- No usable review: once more in a new sandbox, then the change goes to staging with runs.review = none. A finding that stands after the last try gives runs.review = blocked. Only passed speaks for the change.
+- Promotion only got stricter: it refuses a change with none or blocked. Step C replaces that refusal by the approval in spite of it (Q1 and Q2), and has to read runs.review.
+- An agent may leave its change as it is and answer the finding in its plan. This try ends as unchanged, and the gates and the reviewer look again.
+- When staging moves, the gates judge again and the reviewer does not; the artifact keeps the tree that it saw.
+- The seed gives the implementer the family of the reviewer, so work needs --model of another family there. Step D or the administrator has to set the models before work is the default.
+- tada run stores its item as a bug, whatever --type says; the type of the run counts for the gates.
+
+Step A is complete (2026-12-25, pull request 135). After 132 was merged it got the guides as a fifth kind of definition, the answer of the reviewer to each warning (review-findings version 3), and on_failure: person for unchanged_tests. make check passed on 505bfd1; the merge of main with 136 after it builds and passes the unit tests. Skipped: kill-test, which is only recommended, because the workflow did not change.
+
+Owner, 2026-12-25: the pipeline work is the default of tada start and tada run; --pipeline bugfix or bug takes the bugfix pipeline. Built in pull request 137. Not changed: the API without a name and auto-start still mean bugfix (auto-start is step D). Until 21.24 [Security review] and step C, a real bug fix needs --pipeline bugfix: the default is live and nothing in the code stops work with a real model.
+
+Owner, 2026-12-25: tada refuses the pipeline work with a real model (modes live and record) until 21.24 [Security review]. It is in Settings.check in internal/bugfix/bugfix.go, for starts by hand and by itself. Remove it when 21.24 is done; the test is TestNoRealModel. This replaces the last sentence of the note before.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

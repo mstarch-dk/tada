@@ -44,7 +44,7 @@ WHERE s.id = @step_id AND s.untrusted IS NOT NULL AND s.status = 'running' AND r
 ON CONFLICT DO NOTHING;
 
 -- name: GetTypedArtifact :one
-SELECT id, type, schema_version, sha256, size_bytes, untrusted FROM artifacts WHERE step_id = $1 AND type = $2;
+SELECT id, type, schema_version, object_key, sha256, size_bytes, untrusted FROM artifacts WHERE step_id = $1 AND type = $2;
 
 -- name: GetStepForArtifacts :one
 SELECT s.run_id, s.untrusted, (r.status = 'running' AND s.status = 'running')::boolean AS active

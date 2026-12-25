@@ -12,13 +12,18 @@ Histories of real runs, with which `TestReplay` checks that a changed workflow s
 | `v3-*.json` | The same four, with typed artifacts and budgets (`Plan.Typed`) |
 | `v4-*.json` | The same four, with the step `ask`, at which they do not wait |
 | `v4-waits.json` | A run that waited for a yes to its plan |
+| `v5-*.json` | The same as version 4, with `ReviewStep` in the worker |
+| `v5-review-passes.json` | The pipeline `work`: the reviewer had no finding |
+| `v5-review-blocks-once.json` | A finding blocked the first try, and the second one passed |
+| `v5-review-stands.json` | The agent did not accept the finding, which stood after the last try |
+| `v5-review-missing.json` | No usable review; `v5-review-missing-review.json` is its workflow `ReviewStep` |
 
 Those of version 1 are from the workflow `BugFix`, which new runs no longer use.
 
 Keep the old files. After a change of the order, add new ones with the next number:
 
 ```bash
-make bugfix-test RUN=TestHistory HISTORIES=$PWD/internal/bugfix/testdata HISTORY_VERSION=v5
+make bugfix-test RUN=TestHistory HISTORIES=$PWD/internal/bugfix/testdata HISTORY_VERSION=v6
 ```
 
 ## Texts of the implementer

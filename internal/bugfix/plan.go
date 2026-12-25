@@ -154,6 +154,9 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 	if only && plan.End == artifact.EndChange && plan.Problem == "" {
 		return endPlan, "", nil // whatever it has changed is not kept
 	}
+	if in.Review.blocks() && len(patch) == 0 && plan.End == artifact.EndChange && plan.Problem == "" {
+		return endUnchanged, "", nil // the agent says why in its plan, and the reviewer looks again
+	}
 	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.Base, problem)
 	return ended, failure, nil
 }

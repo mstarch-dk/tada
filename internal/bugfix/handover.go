@@ -107,7 +107,12 @@ func (a *Activities) inputs(ctx context.Context, in StepInput, step uuid.UUID, r
 		if err != nil {
 			return nil, false, err
 		}
-		if texts[ref.Kind], err = inputText(ref.Kind, content); err != nil {
+		if ref.Kind == definition.ReviewFindings {
+			texts[ref.Kind], err = findingsText(content, in.Head.Tree)
+		} else {
+			texts[ref.Kind], err = inputText(ref.Kind, content)
+		}
+		if err != nil {
 			return nil, false, fmt.Errorf("artifact %s: %w", ref.ID, err)
 		}
 	}
@@ -211,6 +216,13 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	for _, c := range criteria {
 		work.Criteria, work.Texts[int(c.Number)] = append(work.Criteria, int(c.Number)), c.Text
 	}
+	settings, err := parseSettings(run.Settings)
+	if err != nil {
+		return nil, work, err
+	}
+	if settings.Pipeline == workName { // the type that a person confirmed for this run
+		work.Type = run.WorkType
+	}
 	at := slices.IndexFunc(refs, func(ref artifact.Ref) bool { return ref.Kind == definition.Plan })
 	if at < 0 {
 		return plan, work, nil
@@ -226,8 +238,9 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	return plan, work, json.Unmarshal(content, work.Plan)
 }
 
-// reviewed returns what a reviewer found in exactly this tree, or nothing. No
-// shipped pipeline has a reviewer yet (TASK-21.23 [General pipeline]).
+// reviewed returns what the reviewer found in the change, or nothing. In old
+// histories, staging can have moved since then: that was another tree than the one of the delivery, which
+// only the gates have judged.
 func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID) (review artifact.ReviewFindings, err error) {
 	if !in.Plan.Typed {
 		return review, nil
@@ -243,7 +256,7 @@ func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID)
 	if err := json.Unmarshal(content, &review); err != nil {
 		return review, err
 	}
-	if review.Tree != in.Tree { // it judged an earlier try
+	if in.Review == nil || in.Review.Missing != "" || review.Tree != in.Review.Tree { // it judged an earlier try
 		return artifact.ReviewFindings{}, nil
 	}
 	return review, nil

@@ -320,8 +320,8 @@ func TestAssistantIsRefused(t *testing.T) {
 	}
 	before = count()
 	for _, args := range [][]string{
-		{"start", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", id},
-		{"run", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", c.repository, file},
+		{"start", "--pipeline", "bugfix", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", id},
+		{"run", "--pipeline", "bugfix", "--detach", "--model", "claude-sonnet-5-5", "--mode", "fake", "--script", "s", c.repository, file},
 		{"item", c.repository, file},
 		{"approve", run, tree}, {"reject", run, tree, "no"},
 		{"message", run, "hello"}, {"interrupt", run}, {"transcript", run},

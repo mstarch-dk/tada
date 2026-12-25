@@ -90,7 +90,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 }
 
 const getChange = `-- name: GetChange :one
-SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.withdrawn_reason, r.work_item_id, r.ended_at,
+SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
        r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
@@ -106,6 +106,7 @@ type GetChangeRow struct {
 	Title           string
 	StagingCommit   pgtype.Text
 	StagingTree     pgtype.Text
+	Review          pgtype.Text
 	WithdrawnReason pgtype.Text
 	WorkItemID      pgtype.UUID
 	EndedAt         pgtype.Timestamptz
@@ -130,6 +131,7 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.Title,
 		&i.StagingCommit,
 		&i.StagingTree,
+		&i.Review,
 		&i.WithdrawnReason,
 		&i.WorkItemID,
 		&i.EndedAt,

@@ -40,6 +40,10 @@ const (
 // are those of artifact.Plan.
 const endPlan = "plan"
 
+// endUnchanged is how a try ends that leaves the change as it is, because its
+// agent finds the reviewer wrong.
+const endUnchanged = "unchanged"
+
 // The kinds of a wait: run_waits.kind.
 const (
 	forPlan     = "plan"
@@ -137,6 +141,7 @@ func (r *pipelineRun) sleep(ctx workflow.Context) error {
 		r.Count[stepResume]++
 		r.Next.Plan, r.Next.Head = resumed.Plan, resumed.Head
 		if resumed.Moved {
+			r.Next.Review = nil // it was about the change on the older main
 			return r.do(r.judging, stepBaseline, a.Baseline, nil)
 		}
 		return nil
