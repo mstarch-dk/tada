@@ -42,7 +42,7 @@ flowchart TB
   reproduce["reproducer<br/>writes a failing test"]
   fix["implementer<br/>fixes the bug"]
   gates{"Gates"}
-  staging["Staging"]
+  staging["Change<br/>on its branch"]
   review["reviewer<br/>other model family"]
   approve["Person approves"]
   promote["Promotion<br/>pull request"]
@@ -75,9 +75,9 @@ flowchart TB
   class reproduce,ci planned
 ```
 
-Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. How often the follow-up repeats is not decided. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to staging.
+Yellow boxes are people, red ones are agents in a sandbox. The ways from the gates and from the reviewer back to `implementer` are open twice together, so an agent has three tries in a run. How often the follow-up repeats is not decided. Only the pipeline `work` has the reviewer; in `bugfix`, a change that passed the gates goes straight to the person who approves.
 
-**The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes to staging, and the run keeps `blocked` or `none` instead of `passed`. Nobody can approve such a change yet: a person will be able to, with a reason, when 21.23 [General pipeline] is done.
+**The reviewer never lets a change pass by accident.** A finding that blocks is a failed try, and the next agent gets it. It can also leave its change as it is and say in its plan why the finding is wrong; then the gates and the reviewer look again. If the reviewer leaves nothing that tada can use, it works once more in a new sandbox. After the last try, or without a usable review, the change still goes on to the person, and the run keeps `blocked` or `none` instead of `passed`. Nobody can approve such a change yet: a person will be able to, with a reason, when 21.23 [General pipeline] is done.
 
 **A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
 
@@ -91,11 +91,11 @@ Yellow boxes are people, red ones are agents in a sandbox. The ways from the gat
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
+**Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins.
 
 **The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
 
-**A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
+**A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
 ## Planner
 
@@ -127,7 +127,7 @@ flowchart LR
   class planner,reworker sandbox
 ```
 
-A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each item goes the way of every other one, from the start.
+A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no pull request and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each item goes the way of every other one, from the start.
 
 Until a person approves the plan, they can send a second agent to change it, any number of times. Each round is a run of the pipeline `rework`. It can change only the drafts of that one plan, and the approval ends that at once.
 
@@ -198,7 +198,7 @@ Each red box is a new sandbox that the agent never saw; tada judges the results 
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason. A gate whose definition says `on_failure: warn` ends as `warned` when its rule is not met: the change goes on too, and the reviewer and the approver see why.
 
-**After the last try, a person can approve in spite of four gates** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` say `on_failure: person`. In the last try the gates go on after such a failure, so that the person knows the rest. If nothing else failed, the change goes to staging and waits for the approval like every other one. The result stays `failed`. `changed_files`, `secrets`, `dependencies`, `build` and `tests` always block, and no definition can change that.
+**After the last try, a person can approve in spite of four gates** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` say `on_failure: person`. In the last try the gates go on after such a failure, so that the person knows the rest. If nothing else failed, the change waits for the approval like every other one. The result stays `failed`. `changed_files`, `secrets`, `dependencies`, `build` and `tests` always block, and no definition can change that.
 
 **The type of the work decides which gates apply** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). A definition can have a second rule, `when`. tada asks it without the plan of the agent and then with it, and one yes is enough, so a plan can only add a gate. The report says which gates did not apply, and why.
 
@@ -249,9 +249,6 @@ sequenceDiagram
     Note over P: after 5 rounds,<br/>continues as new
   end
   P->>W: step human_approval: Deliver
-  opt staging has moved
-    P->>W: Baseline, Judge, Deliver
-  end
   P->>W: step promote: End of the run
   Note over I: waits for the approval,<br/>then opens the pull request
 ```

@@ -253,10 +253,9 @@ func TestOneRunCannotReachAnother(t *testing.T) {
 
 	w.commit(t, "ordinary.txt", []byte("a"))
 	for ref, reason := range map[string]string{
-		"refs/heads/main":         "Not allowed to push to protected branch",
-		"refs/heads/staging/main": "Not allowed to push to protected branch",
-		"refs/heads/new":          "Not allowed to push to protected branch",
-		"refs/tags/new":           "is protected",
+		"refs/heads/main": "Not allowed to push to protected branch",
+		"refs/heads/new":  "Not allowed to push to protected branch",
+		"refs/tags/new":   "is protected",
 	} {
 		out, err := w.git("push", "origin", "HEAD:"+ref)
 		require.Error(t, err, ref)

@@ -1,4 +1,4 @@
-// Package promotion brings a change from staging to the product on GitHub, after
+// Package promotion brings a change from Forgejo to the product on GitHub, after
 // a person has approved exactly its tree (threat T20). API is for that person
 // and runs in the service api. Keeper runs in the service integrations, which
 // alone holds the credential for GitHub. See README.md.
@@ -19,7 +19,7 @@ import (
 	"tada/internal/gen/db"
 )
 
-// Change is a change in staging with everything that decides whether it may go
+// Change is the change of a run with everything that decides whether it may go
 // to the product.
 type Change struct {
 	db.GetChangeRow
@@ -45,11 +45,13 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	problem := func(format string, args ...any) { c.Problems = append(c.Problems, fmt.Sprintf(format, args...)) }
 	switch {
 	case c.WithdrawnReason.Valid:
-		problem("The change has left staging: %s", c.WithdrawnReason.String)
+		problem("The change was withdrawn: %s", c.WithdrawnReason.String)
 	case c.Status != "succeeded":
-		problem("The run is %s, so it has no finished change in staging.", c.Status)
+		problem("The run is %s, so it has no finished change.", c.Status)
 	case !c.StagingTree.Valid:
-		problem("The run has no change in staging.")
+		problem("The run has no change.")
+	case !c.SideBySide:
+		problem("The change stands in staging/main, together with others, and tada promotes only changes that stand alone now. Reject it and start a new run.")
 	case c.WorkItemState != "in_progress":
 		problem("The work item is %s.", c.WorkItemState)
 	}
@@ -193,7 +195,7 @@ func pullRequest(c Change) (title, body string) {
 	for _, result := range c.Results {
 		names[result.Outcome] = append(names[result.Outcome], "`"+result.Gate+"`")
 	}
-	fmt.Fprintf(&b, "| Passed in staging | %s |\n", strings.Join(names[string(gates.Passed)], ", "))
+	fmt.Fprintf(&b, "| Passed in tada | %s |\n", strings.Join(names[string(gates.Passed)], ", "))
 	if quarantined := names[string(gates.Quarantined)]; len(quarantined) > 0 {
 		fmt.Fprintf(&b, "| Only a test that is known to be unstable failed | %s |\n", strings.Join(quarantined, ", "))
 	}
@@ -203,7 +205,7 @@ func pullRequest(c Change) (title, body string) {
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
-	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` moves, tada closes this pull request.\n")
+	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` has moved, bring the branch up to date with the button of GitHub before the merge: only GitHub's checks then see both together.\n")
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
 }
 

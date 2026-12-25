@@ -154,7 +154,7 @@ func TestPullRequestText(t *testing.T) {
 	require.Empty(t, itemLines(body), "the merge finishes the item of tada, and not a line")
 	require.Contains(t, body, run.String())
 	require.Contains(t, body, "`abc`")
-	require.Contains(t, body, "| Passed in staging | `tests` |")
+	require.Contains(t, body, "| Passed in tada | `tests` |")
 	require.Contains(t, body, "unstable failed | `existing_tests` |")
 	require.Contains(t, body, "| Only warned, so look at it | `changed_lines` |")
 	require.NotContains(t, body, "Look first")

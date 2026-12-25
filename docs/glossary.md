@@ -40,7 +40,7 @@ What the words mean in tada. A word can mean something else in another product.
 | **Closing note** | What the agent says at the end: what it did and decided, and what it did not check |
 | **Tree** | The exact content of all files, as a hash. An approval counts for one tree, and for nothing that is changed later |
 | **Staging** | The copy of the product on Forgejo, where changes of agents wait for the decision ([picture](architecture/promotion.md)) |
-| **Promotion** | The way of an approved change from staging to a pull request on GitHub |
+| **Promotion** | The way of an approved change from its branch on Forgejo to a pull request on GitHub |
 | **Product** | The real repository on GitHub |
 
 ## Rules and rights

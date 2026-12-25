@@ -37,7 +37,7 @@ type CreatePromotionParams struct {
 }
 
 // The keys of the table refuse a tree that nobody approved, and a second
-// promotion in the repository.
+// promotion of the run.
 func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams) error {
 	_, err := q.db.Exec(ctx, createPromotion, arg.StagingCommit, arg.Branch, arg.ApprovalID)
 	return err
@@ -51,39 +51,6 @@ FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id
 func (q *Queries) FinishWorkItem(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, finishWorkItem, id)
 	return err
-}
-
-const getActivePromotion = `-- name: GetActivePromotion :one
-SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
-FROM promotions p JOIN runs r ON r.id = p.run_id
-WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
-`
-
-type GetActivePromotionRow struct {
-	ID                pgtype.UUID
-	RunID             pgtype.UUID
-	TreeHash          string
-	Status            string
-	PullRequestNumber pgtype.Int4
-	Branch            string
-	Withdrawn         bool
-	WithdrawnReason   pgtype.Text
-}
-
-func (q *Queries) GetActivePromotion(ctx context.Context, repositoryID pgtype.UUID) (GetActivePromotionRow, error) {
-	row := q.db.QueryRow(ctx, getActivePromotion, repositoryID)
-	var i GetActivePromotionRow
-	err := row.Scan(
-		&i.ID,
-		&i.RunID,
-		&i.TreeHash,
-		&i.Status,
-		&i.PullRequestNumber,
-		&i.Branch,
-		&i.Withdrawn,
-		&i.WithdrawnReason,
-	)
-	return i, err
 }
 
 const getApproval = `-- name: GetApproval :one
@@ -125,6 +92,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
+       r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -148,6 +116,8 @@ type GetChangeRow struct {
 	RepositoryID    pgtype.UUID
 	StagingName     string
 	ProductName     string
+	BaseCommit      pgtype.Text
+	SideBySide      bool
 	CostMicroeuro   int64
 }
 
@@ -171,6 +141,8 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.RepositoryID,
 		&i.StagingName,
 		&i.ProductName,
+		&i.BaseCommit,
+		&i.SideBySide,
 		&i.CostMicroeuro,
 	)
 	return i, err
@@ -247,6 +219,33 @@ func (q *Queries) GetOrigin(ctx context.Context, id pgtype.UUID) (GetOriginRow, 
 	return i, err
 }
 
+const getPlaces = `-- name: GetPlaces :one
+SELECT (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes c WHERE c.repository_id = p.id) AS open_changes,
+       (SELECT count(*) FROM promotions m WHERE m.repository_id = p.id AND m.status IN ('opening', 'open')) AS promotions,
+       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting
+FROM repositories p WHERE p.id = $1
+`
+
+type GetPlacesRow struct {
+	SideBySide  bool
+	OpenChanges int64
+	Promotions  int64
+	Waiting     []string
+}
+
+// How many changes of a repository are open or can still get there.
+func (q *Queries) GetPlaces(ctx context.Context, id pgtype.UUID) (GetPlacesRow, error) {
+	row := q.db.QueryRow(ctx, getPlaces, id)
+	var i GetPlacesRow
+	err := row.Scan(
+		&i.SideBySide,
+		&i.OpenChanges,
+		&i.Promotions,
+		&i.Waiting,
+	)
+	return i, err
+}
+
 const getPromotion = `-- name: GetPromotion :one
 SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
@@ -292,17 +291,67 @@ func (q *Queries) GiveToPerson(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
-const hadStaging = `-- name: HadStaging :one
-SELECT EXISTS (SELECT FROM runs r JOIN work_items w ON w.id = r.work_item_id
-    WHERE w.repository_id = $1 AND r.staging_commit IS NOT NULL)::boolean
+const goSideBySide = `-- name: GoSideBySide :execrows
+UPDATE repositories p SET side_by_side_at = now()
+WHERE p.id = $1 AND p.side_by_side_at IS NULL
+  AND NOT EXISTS (SELECT FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works)
 `
 
-// A staging that is gone must be repaired and not made anew: it had changes.
-func (q *Queries) HadStaging(ctx context.Context, repositoryID pgtype.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hadStaging, repositoryID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
+// Once nothing waits in staging/main any more. A run that still works there
+// cannot deliver: its base is not on the main of the product.
+func (q *Queries) GoSideBySide(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, goSideBySide, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listActivePromotions = `-- name: ListActivePromotions :many
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+FROM promotions p JOIN runs r ON r.id = p.run_id
+WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
+ORDER BY p.created_at, p.id
+`
+
+type ListActivePromotionsRow struct {
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	TreeHash          string
+	Status            string
+	PullRequestNumber pgtype.Int4
+	Branch            string
+	Withdrawn         bool
+	WithdrawnReason   pgtype.Text
+}
+
+func (q *Queries) ListActivePromotions(ctx context.Context, repositoryID pgtype.UUID) ([]ListActivePromotionsRow, error) {
+	rows, err := q.db.Query(ctx, listActivePromotions, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActivePromotionsRow
+	for rows.Next() {
+		var i ListActivePromotionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.TreeHash,
+			&i.Status,
+			&i.PullRequestNumber,
+			&i.Branch,
+			&i.Withdrawn,
+			&i.WithdrawnReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRepositories = `-- name: ListRepositories :many
@@ -387,32 +436,26 @@ func (q *Queries) ListResultsForTree(ctx context.Context, arg ListResultsForTree
 }
 
 const listWaitingChanges = `-- name: ListWaitingChanges :many
-SELECT r.id, r.staging_tree::text AS staging_tree
-FROM runs r JOIN work_items w ON w.id = r.work_item_id
+SELECT r.id FROM runs r JOIN work_items w ON w.id = r.work_item_id
 WHERE w.repository_id = $1 AND r.status = 'succeeded' AND r.staging_tree IS NOT NULL AND r.withdrawn_at IS NULL
-  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status = 'merged')
-ORDER BY r.created_at
+  AND NOT EXISTS (SELECT FROM promotions p WHERE p.run_id = r.id AND p.status IN ('opening', 'open', 'merged'))
+ORDER BY r.created_at, r.id
 `
 
-type ListWaitingChangesRow struct {
-	ID          pgtype.UUID
-	StagingTree string
-}
-
-// What should be in staging.
-func (q *Queries) ListWaitingChanges(ctx context.Context, repositoryID pgtype.UUID) ([]ListWaitingChangesRow, error) {
+// The changes without a pull request, the oldest first.
+func (q *Queries) ListWaitingChanges(ctx context.Context, repositoryID pgtype.UUID) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listWaitingChanges, repositoryID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListWaitingChangesRow
+	var items []pgtype.UUID
 	for rows.Next() {
-		var i ListWaitingChangesRow
-		if err := rows.Scan(&i.ID, &i.StagingTree); err != nil {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -425,7 +468,7 @@ SELECT withdrawn_at IS NULL AS waiting FROM runs WHERE id = $1 FOR UPDATE
 `
 
 // Two decisions about one change wait for each other, and a decision waits for
-// integrations, which may take the change out of staging.
+// integrations, which may withdraw the change.
 func (q *Queries) LockChange(ctx context.Context, id pgtype.UUID) (interface{}, error) {
 	row := q.db.QueryRow(ctx, lockChange, id)
 	var waiting interface{}
@@ -507,7 +550,7 @@ type WithdrawChangeParams struct {
 	ID     pgtype.UUID
 }
 
-// The change leaves staging at the next synchronisation.
+// Nothing is promoted any more, and integrations closes the pull request, if there is one.
 func (q *Queries) WithdrawChange(ctx context.Context, arg WithdrawChangeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, withdrawChange, arg.Reason, arg.ID)
 	if err != nil {

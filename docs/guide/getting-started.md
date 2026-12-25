@@ -65,7 +65,7 @@ The command follows the run until it ends. Ctrl-C ends only the following, not t
 
 ## 5. Decide
 
-When the change is in staging, an approver decides. On the pages: *Runs*, the run, and then *Decision* at the end. On the command line:
+When the change is finished, an approver decides. On the pages: *Runs*, the run, and then *Decision* at the end. On the command line:
 
 ```bash
 tada review <run id>

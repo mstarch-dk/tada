@@ -76,8 +76,8 @@ type Flow struct {
 	Reviewers []string `json:",omitempty"`
 }
 
-// Pipeline leads a run through the steps of its definition, to staging or to a
-// person. A change of it, of AgentStep, of ReviewStep or of internal/interpreter must still
+// Pipeline leads a run through the steps of its definition, to a change
+// or to a person. A change of it, of AgentStep, of ReviewStep or of internal/interpreter must still
 // replay the recorded histories in testdata.
 func Pipeline(ctx workflow.Context, in PipelineInput) error {
 	progress, more, err := interpret(ctx, in)
@@ -247,9 +247,10 @@ func rounds(steps []definition.Step, id string) int {
 	return 0
 }
 
-// approval puts the tree that passed in staging, where a person can approve it.
-// Nobody waits here: the decision is in the database, and the next step is
-// always promote.
+// approval makes the tree that passed the change of the run, which a person can
+// approve. Nobody waits here: the decision is in the database, and the next step
+// is always promote. The loop is only for histories from before every change
+// stood alone, in which staging could move: Deliver never says so any more.
 func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ int) (interpreter.Result, error) {
 	var a *Activities
 	for updates := 0; ; updates++ {

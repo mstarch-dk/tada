@@ -39,6 +39,14 @@ message GetStatusResponse {
   repeated AskingRun asking = 8;
   // Every repository, also those without the permission.
   repeated Unattended unattended = 9;
+  // Repositories in which no run that changes code begins, without a pause.
+  repeated HeldRepository held = 10;
+}
+
+message HeldRepository {
+  string repository = 1;
+  // As many changes are open as allowed, or some still wait in staging/main.
+  string reason = 2;
 }
 
 // Unattended says whether a repository may work without an approval in tada.

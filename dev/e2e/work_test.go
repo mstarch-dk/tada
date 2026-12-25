@@ -16,7 +16,7 @@ const workSource = "http://e2e.invalid/work"
 
 // TestWork leads an item through the pipeline work, with OpenHands as the
 // implementer and as the reviewer, each with a script of its own. It is not
-// parallel: its change is the one of TestFlow, and both would not fit in staging.
+// parallel: tada lets two runs work at once, and the parallel tests use both.
 func TestWork(t *testing.T) {
 	tada := newClient(t)
 	_, err := tada("login", "--dev", "operator")
@@ -46,11 +46,10 @@ func TestWork(t *testing.T) {
 	require.NoError(t, conn.QueryRow(t.Context(), "SELECT staging_tree FROM runs WHERE id = $1", id).Scan(&tree))
 	_, err = tada("reject", id, tree, "only a test")
 	require.NoError(t, err)
-	waitForNone(t, conn, workSource)
 }
 
 // clearEarlier removes what a suite that was broken off has left: its runs can
-// wait in the queue, begin now, and bring the same new test to staging. Only one
+// wait in the queue, begin now, and take the places of the new ones. Only one
 // suite at a time has the stack, and the parallel tests have not begun.
 func clearEarlier(t *testing.T, conn *pgx.Conn, tada func(...string) (string, error)) {
 	t.Helper()

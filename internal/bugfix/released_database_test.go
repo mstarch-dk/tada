@@ -200,8 +200,18 @@ func TestReleasedStarts(t *testing.T) {
 	w.limits("runs-at-once=5", "day-cost=3")
 	w.release(w.operator, w.item("paid", backlog.Change{}), w.item("paid too", backlog.Change{}))
 	require.Equal(t, []string{"paid"}, w.start(), "twice €2 do not fit into €3")
-	w.limits("day-cost=10")
+	w.limits("day-cost=1000")
 	require.Equal(t, []string{"paid too"}, w.start())
+
+	// Not more than ten changes are open: at the limit no new item begins.
+	w.limits("runs-at-once=20")
+	var more []uuid.UUID
+	for i := range runcontrol.MaxOpenChanges {
+		more = append(more, w.item(fmt.Sprint("more ", i), backlog.Change{}))
+	}
+	w.release(w.operator, more...)
+	require.Len(t, w.start(), runcontrol.MaxOpenChanges-2)
+	require.Empty(t, w.start())
 }
 
 // TestReleasedOnce: many workers at the same time, and again after a restart,

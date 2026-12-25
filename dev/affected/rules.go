@@ -186,10 +186,6 @@ var checks = []check{
 		paths: append([]string{"deploy/helm/tada-deps/charts/forgejo/", "deploy/helm/values-kind.yaml"}, protectedPaths...),
 	},
 	{
-		name: "staging-test", run: []string{"staging-test"}, image: "forgejo/forgejo:",
-		paths: append([]string{"internal/stagingsync/", "dev/staging/", "docs/runbooks/repair-staging.md"}, protectedPaths...),
-	},
-	{
 		// The prototype of TASK-30.1. It goes when TASK-30.2 has built the real
 		// one. Not for a new image of Forgejo: nothing in use depends on it.
 		name: "side-by-side-test", run: []string{"side-by-side-test"},
@@ -198,8 +194,8 @@ var checks = []check{
 	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
-			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/stagingsync/sync.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql",
-			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql",
+			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_changes_side_by_side.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{
@@ -303,7 +299,7 @@ var checks = []check{
 // bugfixFlow are the worker and the bug-fix flow.
 var bugfixFlow = []string{
 	"internal/bugfix/", "internal/interpreter/", "definitions/pipelines/", "internal/gitclone/", "cmd/orchestrator-worker/", "dev/bugfix/", "dev/fakes/agent/",
-	"internal/stagingsync/sync.go", "internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
+	"internal/runcontrol/", "db/queries/runs.sql", "db/queries/run_controls.sql",
 }
 
 // services are the programs in the image of the services, which the local

@@ -35,8 +35,8 @@ const maxReviews = 2
 type Review struct {
 	Step    string
 	Attempt int
-	// Tree that the reviewer saw. It stays when staging moves and the gates judge
-	// another one.
+	// Tree that the reviewer saw. In old histories, staging can move, and then
+	// the gates judge another one.
 	Tree string `json:",omitempty"`
 	// Blocks is the number of findings that block.
 	Blocks int `json:",omitempty"`
@@ -187,7 +187,7 @@ func (a *Activities) lookAt(ctx context.Context, in StepInput, step uuid.UUID, r
 	if err != nil {
 		return outcome, err
 	}
-	c, _, remove, err := a.clone(ctx, a.remote(run.StagingName, StagingBranch), a.remote(run.StagingName, runcreds.Branch(in.Run)))
+	c, _, remove, err := a.clone(ctx, a.remote(run.StagingName, mainBranch), a.remote(run.StagingName, runcreds.Branch(in.Run)))
 	if err != nil {
 		return outcome, err
 	}

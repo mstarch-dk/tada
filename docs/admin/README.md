@@ -62,7 +62,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 | tada paused a repository | [Why, and how to resume](../runbooks/stop-runs.md#when-tada-paused-a-repository-itself) |
 | An update failed, or tada does not start | [When something is wrong](../runbooks/update-pilot.md#when-something-is-wrong) |
 | The platform server is lost | [Restore it](../runbooks/restore-pilot.md) |
-| Staging is damaged | [Repair it](../runbooks/repair-staging.md) |
+| `tada status` says `HELD`, or the history of a product was rewritten | [Changes side by side](../runbooks/changes-side-by-side.md) |
 | The rules of a git host differ | [Set them again](../runbooks/protected-paths.md) |
 | Nobody can log in | [Access](access.md#when-nobody-can-log-in) |
 | A mail with an alert came | [All alerts](alerts.md): what each means, how urgent it is, and what to do first |

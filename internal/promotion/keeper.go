@@ -19,19 +19,22 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
-	"tada/internal/stagingsync"
+	"tada/internal/runcontrol"
+	"tada/internal/runcreds"
 )
 
-// stagingBranch is bugfix.StagingBranch.
-const stagingBranch = "staging/main"
+// ErrProductRewritten: the product's main no longer contains the commits that
+// its copy on Forgejo has. A person must say what is right.
+var ErrProductRewritten = errors.New("the history of the product was rewritten")
 
-// Keeper keeps staging and product in step, and promotes what a person approved.
+// Keeper copies the product's main to Forgejo, where runs start, promotes what a
+// person approved, and follows the open pull requests. Each change stands alone.
 // Its state is in Postgres and on the two hosts, so it can stop at any point
 // and go on with the next round.
 type Keeper struct {
 	Pool   *pgxpool.Pool
 	GitHub GitHub
-	// Forgejo is the address of staging, and Token that of tada-bot.
+	// Forgejo has the branches of the runs. Token is that of tada-bot.
 	Forgejo, Token string
 	// Dir has one clone for each repository. It can be deleted at any time.
 	Dir string
@@ -145,17 +148,15 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if f, err := os.OpenFile(filepath.Join(dir, "born"), os.O_CREATE|os.O_EXCL, 0o600); err == nil {
 		_ = f.Close()
 	}
-	syncer, err := stagingsync.Open(ctx, dir, gitclone.Remote{
-		URL: k.Forgejo + "/" + repository.StagingName + ".git", Branch: stagingBranch, User: "tada-bot", Token: k.Token,
-	}, product)
+	clone, err := gitclone.Open(ctx, dir, product, k.staging(repository, "main"))
 	if err != nil {
 		return err
 	}
-	k.look(ctx, repository, syncer.Clone())
+	k.look(ctx, repository, clone)
 	// After the promotions, and also when one of them failed: what became of the
 	// merged changes (outcome.go), and which items people have finished (items.go).
 	defer func() {
-		if failed := k.watch(ctx, repository, syncer.Clone()); failed != nil {
+		if failed := k.watch(ctx, repository, clone); failed != nil {
 			err = errors.Join(err, fmt.Errorf("outcomes: %w", failed))
 		}
 		if failed := k.items(ctx, repository); failed != nil {
@@ -163,119 +164,152 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 		}
 	}()
 
-	// The list comes before staging: a change that arrives in between is then
-	// not taken for one that has left.
-	expected, err := q.ListWaitingChanges(ctx, repository.ID)
+	main, copied := k.copyMain(ctx, repository, clone, product)
+	// Also if main was rewritten: a merge or a rejection still counts.
+	active, err := q.ListActivePromotions(ctx, repository.ID)
 	if err != nil {
-		return err
+		return errors.Join(copied, err)
 	}
-	result, err := syncer.Sync(ctx, func(ctx context.Context, id string) (stagingsync.Promotion, error) {
-		return k.lookup(ctx, repository, syncer, id)
-	})
-	if errors.Is(err, stagingsync.ErrNoBranch) {
-		had, failed := q.HadStaging(ctx, repository.ID)
-		if failed != nil || had {
-			return errors.Join(err, failed) // docs/runbooks/repair-staging.md
+	r := round{k, repository, clone, main}
+	problems := []error{copied}
+	for _, promotion := range active {
+		if promotion.Status == "opening" && !promotion.Withdrawn && copied != nil {
+			continue
 		}
-		// Before the first run, so that it starts at the product of now.
-		_, err := syncer.Create(ctx)
-		return err
+		problems = append(problems, about(promotion.RunID, r.follow(ctx, promotion)))
 	}
-	if errors.Is(err, stagingsync.ErrDamaged) || errors.Is(err, stagingsync.ErrProductRewritten) {
-		// A person must repair this. Until then, close at least what is withdrawn.
-		promotion, failed := q.GetActivePromotion(ctx, repository.ID)
-		if failed == nil && promotion.Withdrawn {
-			failed = k.giveUp(ctx, repository, syncer, promotion)
-		}
-		if isNoRows(failed) {
-			failed = nil
-		}
-		return errors.Join(err, failed)
+	if copied != nil {
+		return errors.Join(problems...)
 	}
-	if err != nil {
-		return err
+	ready, err := k.sideBySide(ctx, repository)
+	if err != nil || !ready {
+		return errors.Join(append(problems, err)...)
 	}
-	for _, change := range expected {
-		if err := k.compare(ctx, change, result); err != nil {
-			return err
-		}
+	waiting, err := q.ListWaitingChanges(ctx, repository.ID)
+	problems = append(problems, err)
+	for _, run := range waiting {
+		problems = append(problems, about(run, r.next(ctx, run.Bytes)))
 	}
-	busy, err := k.active(ctx, repository, syncer)
-	if err != nil || busy {
-		return err
-	}
-	return k.next(ctx, repository, syncer, result.After)
+	return errors.Join(problems...)
 }
 
-// lookup says what became of a change, for the synchronisation. It asks GitHub
-// each time, because only the state of now may take a change out of staging.
-func (k *Keeper) lookup(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, id string) (stagingsync.Promotion, error) {
-	waiting, closed := stagingsync.Promotion{}, stagingsync.Promotion{State: stagingsync.Closed}
-	run, err := uuid.Parse(id)
-	if err != nil {
-		return waiting, nil
+// round is one look at one repository.
+type round struct {
+	*Keeper
+	repository db.ListRepositoriesRow
+	clone      *gitclone.Clone
+	main       string // of the product
+}
+
+// about names the run of a problem. One change does not stop the others.
+func about(run pgtype.UUID, err error) error {
+	if err == nil {
+		return nil
 	}
+	return fmt.Errorf("run %s: %w", uuid.UUID(run.Bytes), err)
+}
+
+func (k *Keeper) staging(repository db.ListRepositoriesRow, branch string) gitclone.Remote {
+	return gitclone.Remote{URL: k.Forgejo + "/" + repository.StagingName + ".git", Branch: branch, User: "tada-bot", Token: k.Token}
+}
+
+// copyMain brings main on Forgejo to the commit of the product, and returns that.
+// It never forces, so the copy only moves forward.
+func (k *Keeper) copyMain(ctx context.Context, repository db.ListRepositoriesRow, clone *gitclone.Clone, product gitclone.Remote) (string, error) {
+	tip, err := clone.Fetch(ctx, product, "refs/sync/product")
+	if err != nil {
+		return "", err
+	}
+	mirror := k.staging(repository, "main")
+	switch old, err := clone.Fetch(ctx, mirror, "refs/sync/copy"); {
+	case errors.Is(err, gitclone.ErrNoBranch): // a new repository
+	case err != nil:
+		return "", err
+	case old == tip:
+		return tip, nil
+	default:
+		if kept, err := clone.IsAncestor(ctx, old, tip); err != nil {
+			return "", err
+		} else if !kept {
+			return "", fmt.Errorf("%w: %s on Forgejo is not in %s, see docs/runbooks/changes-side-by-side.md", ErrProductRewritten, old, tip)
+		}
+	}
+	return tip, clone.Push(ctx, mirror, tip)
+}
+
+// sideBySide says whether each change of the repository stands alone. One from
+// before that first has to finish what waits in staging/main.
+func (k *Keeper) sideBySide(ctx context.Context, repository db.ListRepositoriesRow) (bool, error) {
 	q := db.New(k.Pool)
-	change, err := q.GetChange(ctx, pgUUID(run))
-	if isNoRows(err) {
-		// Not in this database. It stays, and nothing after it is promoted.
-		log.Printf("promotion: %s has the change %s in staging, which tada does not know", repository.StagingName, id)
-		return waiting, nil
+	places, err := q.GetPlaces(ctx, repository.ID)
+	if err != nil || places.SideBySide {
+		return places.SideBySide, err
 	}
+	var count int64
+	err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		if count, err = q.GoSideBySide(ctx, repository.ID); err != nil || count == 0 {
+			return err
+		}
+		return q.WriteEvent(ctx, db.WriteEventParams{Type: "repository.side_by_side", Service: "integrations", RepositoryID: repository.ID, Data: []byte("{}")})
+	})
 	if err != nil {
-		return waiting, err
+		return false, err
 	}
-	promotion, err := q.GetPromotion(ctx, pgUUID(run))
-	if err != nil && !isNoRows(err) {
-		return waiting, err
+	if count == 0 {
+		log.Printf("promotion: %s: no run begins and nothing is promoted, because changes still wait in staging/main: %q", repository.StagingName, places.Waiting)
 	}
-	if err == nil && promotion.Status == "open" {
-		pull, err := k.GitHub.Pull(ctx, repository.ProductName, promotion.PullRequestNumber.Int32)
-		if err != nil {
-			return waiting, err
-		}
-		why := ""
-		switch {
-		case pull.Merged && pull.Base.Ref == "main":
-			return k.merged(ctx, repository, syncer, change, promotion.ID, pull)
-		case pull.Merged:
-			why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
-		case pull.State == "closed":
-			why = "the pull request was closed on GitHub without a merge"
-		case pull.Base.Ref != "main":
-			why = "somebody changed the pull request to the branch " + pull.Base.Ref
-			// The next step of this round closes it.
-			err := pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error { return withdraw(ctx, db.New(tx), change, why) })
-			return closed, err
-		}
-		if why != "" {
-			if err := k.remove(ctx, repository.ProductName, syncer, promotion.Branch); err != nil {
-				return waiting, err
-			}
-			return closed, k.closed(ctx, change, promotion.ID, why)
-		}
-	}
+	return count > 0, nil
+}
+
+// follow goes on with one promotion.
+func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow) error {
 	switch {
-	case err == nil && promotion.Status == "merged":
-		return stagingsync.Promotion{State: stagingsync.Merged, MergeCommit: promotion.MergeCommits[len(promotion.MergeCommits)-1]}, nil
-	case change.WithdrawnReason.Valid, change.EndedAt.Valid && change.Status != "succeeded":
-		return closed, nil
+	case promotion.Withdrawn:
+		return r.giveUp(ctx, promotion)
+	case promotion.Status == "opening":
+		return r.promote(ctx, promotion.RunID.Bytes, promotion.ID, promotion.TreeHash, promotion.Branch)
 	}
-	return waiting, nil
+	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, promotion.PullRequestNumber.Int32)
+	if err != nil {
+		return err
+	}
+	change, err := db.New(r.Pool).GetChange(ctx, promotion.RunID)
+	if err != nil {
+		return err
+	}
+	why := ""
+	switch {
+	case pull.Merged && pull.Base.Ref == "main":
+		return r.merged(ctx, change, promotion.ID, pull)
+	case pull.Merged:
+		why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
+	case pull.State == "closed":
+		why = "the pull request was closed on GitHub without a merge"
+	case pull.Base.Ref != "main":
+		// The next round closes it.
+		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
+	default:
+		return nil // a person merges or closes it
+	}
+	if err := r.remove(ctx, promotion.Branch); err != nil {
+		return err
+	}
+	return r.closed(ctx, change, promotion.ID, why)
 }
 
 // merged records the end that everybody wants.
 // Every commit that the merge put on main is recorded, so that a revert of any
 // of them is linked to the promotion (outcome.go).
-func (k *Keeper) merged(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, change db.GetChangeRow, promotion pgtype.UUID, pull Pull) (stagingsync.Promotion, error) {
+func (r round) merged(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, pull Pull) error {
 	if pull.MergeCommit == "" || pull.MergedAt == nil {
-		return stagingsync.Promotion{}, fmt.Errorf("pull request %d was merged, but GitHub does not say where", pull.Number)
+		return fmt.Errorf("pull request %d was merged, but GitHub does not say where", pull.Number)
 	}
-	commits, err := k.mergeCommits(ctx, syncer.Clone(), repository.ProductName, pull)
+	commits, err := r.mergeCommits(ctx, r.clone, r.repository.ProductName, pull)
 	if err != nil {
-		return stagingsync.Promotion{}, err
+		return err
 	}
-	err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		count, err := q.MergePromotion(ctx, db.MergePromotionParams{
 			ID: promotion, PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}, MergeCommits: commits,
@@ -287,7 +321,6 @@ func (k *Keeper) merged(ctx context.Context, repository db.ListRepositoriesRow, 
 		return errors.Join(q.FinishWorkItem(ctx, change.ID), q.StartOutcome(ctx, promotion),
 			event(ctx, q, change, "promotion.merged", map[string]any{"pull_request": pull.Number, "merge_commit": pull.MergeCommit, "commits": len(commits)}))
 	})
-	return stagingsync.Promotion{State: stagingsync.Merged, MergeCommit: pull.MergeCommit}, err
 }
 
 // closed ends a promotion without a merge, and gives the change to a person.
@@ -305,6 +338,12 @@ func (k *Keeper) closed(ctx context.Context, change db.GetChangeRow, promotion p
 		}
 		return withdraw(ctx, q, change, why)
 	})
+}
+
+// withdraw gives a change to a person. If it has a pull request, a later step
+// closes that.
+func (k *Keeper) withdraw(ctx context.Context, change db.GetChangeRow, why string) error {
+	return pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error { return withdraw(ctx, db.New(tx), change, why) })
 }
 
 func withdraw(ctx context.Context, q *db.Queries, change db.GetChangeRow, why string) error {
@@ -325,68 +364,62 @@ func event(ctx context.Context, q *db.Queries, change db.GetChangeRow, kind stri
 	})
 }
 
-// compare withdraws a change that is no longer what the gates judged. Its
-// results and its approval belong to another tree.
-func (k *Keeper) compare(ctx context.Context, expected db.ListWaitingChangesRow, result stagingsync.Result) error {
-	id := uuid.UUID(expected.ID.Bytes).String()
-	is := func(c stagingsync.Change) bool { return c.ID == id }
-	if slices.ContainsFunc(result.Merged, is) || slices.ContainsFunc(result.Closed, is) {
-		return nil
-	}
-	why := ""
-	if at := slices.IndexFunc(result.After.Changes, is); at >= 0 {
-		if result.After.Changes[at].Tree == expected.StagingTree {
-			return nil
-		}
-		why = "the product or a change before this one moved, so the gates have not seen what is in staging now (tree " + result.After.Changes[at].Tree + "); start a new run"
-	} else {
-		why = "the change is no longer in staging, although nobody merged it; a branch conflict/" + id + "/ on Forgejo says whether it did not fit"
-		for _, conflict := range result.Conflicts {
-			if conflict.ID == id {
-				why = fmt.Sprintf("the change does not fit on the product any more; both changed %q, see the branch %s on Forgejo", conflict.Files, conflict.Branch)
-			}
-		}
-		if slices.ContainsFunc(result.Empty, is) {
-			why = "the product already has the same change"
-		}
-	}
-	return pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
-		q := db.New(tx)
-		change, err := q.GetChange(ctx, expected.ID)
-		if err != nil {
-			return err
-		}
-		return withdraw(ctx, q, change, why)
-	})
-}
-
-// active goes on with the promotion of the repository, if it has one. While it
-// is there, no other one begins.
-func (k *Keeper) active(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer) (bool, error) {
-	promotion, err := db.New(k.Pool).GetActivePromotion(ctx, repository.ID)
-	if isNoRows(err) {
-		return false, nil
+// fits says why a change cannot go to the main of now, or nothing if it can. Its
+// results and its approval belong to its own tree, so they stay when main moves.
+func (r round) fits(ctx context.Context, change db.GetChangeRow) (string, error) {
+	id := uuid.UUID(change.ID.Bytes)
+	head, err := r.clone.Fetch(ctx, r.staging(r.repository, runcreds.Branch(id)), "refs/sync/run")
+	if errors.Is(err, gitclone.ErrNoBranch) {
+		return "the branch of the run is gone from Forgejo; start a new run", nil
 	}
 	if err != nil {
-		return true, err
+		return "", err
 	}
-	if promotion.Withdrawn {
-		return true, k.giveUp(ctx, repository, syncer, promotion)
+	read, err := r.clone.Read(ctx, head)
+	if err != nil {
+		return "", err
 	}
-	if promotion.Status == "opening" {
-		return true, k.promote(ctx, repository, syncer, promotion.RunID.Bytes, promotion.ID, promotion.TreeHash, promotion.Branch)
+	if head != change.StagingCommit.String || read.Tree != change.StagingTree.String {
+		return "the branch of the run is not what the gates have seen; start a new run", nil
 	}
-	return true, nil // a person merges or closes it
+	base := change.BaseCommit.String
+	for _, holder := range []string{r.main, head} {
+		// A commit that is not here at all is an error with this code.
+		if holds, err := r.clone.IsAncestor(ctx, base, holder); err != nil && !isMissing(err) {
+			return "", err
+		} else if !holds {
+			return "the change was not made on the main of the product; start a new run", nil
+		}
+	}
+	tree, files, err := r.clone.Merge(ctx, base, r.main, head)
+	if err != nil {
+		return "", err
+	}
+	if len(files) > 0 {
+		return fmt.Sprintf("the change does not fit on the product any more; both changed %q; start a new run", slices.Compact(files)), nil
+	}
+	now, err := r.clone.Read(ctx, r.main)
+	if err != nil {
+		return "", err
+	}
+	if tree == now.Tree {
+		return "the product already has the same change", nil
+	}
+	return "", nil
 }
 
-// giveUp closes what is on GitHub for a change that has left staging.
-func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, promotion db.GetActivePromotionRow) error {
-	change, err := db.New(k.Pool).GetChange(ctx, promotion.RunID)
+func isMissing(err error) bool {
+	var failed *gitclone.Error
+	return errors.As(err, &failed) && failed.Code == 128
+}
+
+// giveUp closes what is on GitHub for a change that was withdrawn.
+func (r round) giveUp(ctx context.Context, promotion db.ListActivePromotionsRow) error {
+	change, err := db.New(r.Pool).GetChange(ctx, promotion.RunID)
 	if err != nil {
 		return err
 	}
-	branch := promotion.Branch
-	pull, err := k.pull(ctx, repository.ProductName, branch, promotion.PullRequestNumber)
+	pull, err := r.pull(ctx, promotion.Branch, promotion.PullRequestNumber)
 	if err != nil {
 		return err
 	}
@@ -394,82 +427,83 @@ func (k *Keeper) giveUp(ctx context.Context, repository db.ListRepositoriesRow, 
 	case pull == nil:
 	case pull.Merged && pull.Base.Ref == "main":
 		// A person was faster. The product has it, so that is what counts.
-		_, err := k.merged(ctx, repository, syncer, change, promotion.ID, *pull)
-		return err
+		return r.merged(ctx, change, promotion.ID, *pull)
 	case pull.State == "open":
-		if err := k.GitHub.ClosePull(ctx, repository.ProductName, *pull, promotion.WithdrawnReason.String); err != nil {
+		if err := r.GitHub.ClosePull(ctx, r.repository.ProductName, *pull, promotion.WithdrawnReason.String); err != nil {
 			return err
 		}
 	}
-	if err := k.remove(ctx, repository.ProductName, syncer, branch); err != nil {
+	if err := r.remove(ctx, promotion.Branch); err != nil {
 		return err
 	}
-	return k.closed(ctx, change, promotion.ID, promotion.WithdrawnReason.String)
+	return r.closed(ctx, change, promotion.ID, promotion.WithdrawnReason.String)
 }
 
 // remove deletes the branch of a change that is not promoted. Without it, nobody
 // can open its pull request again, which tada would not notice.
-func (k *Keeper) remove(ctx context.Context, product string, syncer *stagingsync.Syncer, branch string) error {
-	remote, err := k.GitHub.Remote(ctx, product, branch)
+func (r round) remove(ctx context.Context, branch string) error {
+	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
-	return syncer.Clone().Replace(ctx, remote, "")
+	return r.clone.Replace(ctx, remote, "")
 }
 
-func (k *Keeper) pull(ctx context.Context, product, branch string, number pgtype.Int4) (*Pull, error) {
+func (r round) pull(ctx context.Context, branch string, number pgtype.Int4) (*Pull, error) {
 	if !number.Valid {
-		return k.GitHub.FindPull(ctx, product, branch)
+		return r.GitHub.FindPull(ctx, r.repository.ProductName, branch)
 	}
-	pull, err := k.GitHub.Pull(ctx, product, number.Int32)
+	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, number.Int32)
 	return &pull, err
 }
 
-// next begins the promotion of the first change, if a person approved it. The
-// later ones wait: their trees contain this one.
-func (k *Keeper) next(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, staging stagingsync.Staging) error {
-	if len(staging.Changes) == 0 {
-		return nil
-	}
-	first := staging.Changes[0]
-	run, err := uuid.Parse(first.ID)
-	if err != nil {
-		return nil // reported by lookup
-	}
-	q := db.New(k.Pool)
-	approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: first.Tree})
-	if isNoRows(err) || err == nil && approval.Decision != "approved" {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
+// next begins the promotion of a change, if a person approved it.
+func (r round) next(ctx context.Context, run uuid.UUID) error {
+	q := db.New(r.Pool)
 	change, err := Load(ctx, q, run)
 	if err != nil {
 		return err
 	}
+	if why, err := r.fits(ctx, change.GetChangeRow); err != nil {
+		return err
+	} else if why != "" {
+		return r.withdraw(ctx, change.GetChangeRow, why)
+	}
+	if change.Approval == nil || change.Approval.Decision != "approved" {
+		return nil
+	}
 	if obstacles := change.obstacles(); len(obstacles) > 0 {
 		// api did not allow the approval with these, so something has changed.
-		return fmt.Errorf("the approved change %s is not promoted: %q", run, obstacles)
+		return fmt.Errorf("the approved change is not promoted: %q", obstacles)
 	}
-	if held, err := k.held(ctx, repository, run); err != nil || held {
+	if held, err := r.held(ctx, r.repository, run); err != nil || held {
 		return err
 	}
-	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: first.Commit, Branch: Branch(run, change.ItemNumber), ApprovalID: approval.ID}); err != nil {
+	// Whoever lets a run begin counts this change already. This is for the case
+	// that they did not.
+	places, err := q.GetPlaces(ctx, r.repository.ID)
+	if err != nil {
+		return err
+	}
+	if places.Promotions >= runcontrol.MaxOpenChanges {
+		log.Printf("promotion: the change %s waits: %s has %d open pull requests", run, r.repository.StagingName, places.Promotions)
+		return nil
+	}
+	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: change.StagingCommit.String, Branch: Branch(run, change.ItemNumber), ApprovalID: change.Approval.ID}); err != nil {
 		return err
 	}
 	promotion, err := q.GetPromotion(ctx, pgUUID(run))
 	if err != nil {
 		return err // also when the change was withdrawn just now
 	}
-	return k.promote(ctx, repository, syncer, run, promotion.ID, promotion.TreeHash, promotion.Branch)
+	return r.promote(ctx, run, promotion.ID, promotion.TreeHash, promotion.Branch)
 }
 
 // promote opens the pull request for the approved tree. Every step can be
 // repeated. Before the approval, nothing here runs, so that nothing of a change
 // reaches GitHub.
-func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow, syncer *stagingsync.Syncer, run uuid.UUID, promotion pgtype.UUID, tree, branch string) error {
-	q := db.New(k.Pool)
+func (r round) promote(ctx context.Context, run uuid.UUID, promotion pgtype.UUID, tree, branch string) error {
+	q := db.New(r.Pool)
 	change, err := Load(ctx, q, run)
 	if err != nil {
 		return err
@@ -477,59 +511,63 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 	if obstacles := change.obstacles(); change.StagingTree.String != tree || len(obstacles) > 0 {
 		return fmt.Errorf("the change %s is not promoted: %q", run, obstacles)
 	}
-	if err := k.reach(recorded); err != nil {
+	if err := r.reach(recorded); err != nil {
 		return err
 	}
-	pull, err := k.GitHub.FindPull(ctx, repository.ProductName, branch)
+	pull, err := r.GitHub.FindPull(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
 	if pull == nil {
-		if held, err := k.held(ctx, repository, run); err != nil || held {
+		if held, err := r.held(ctx, r.repository, run); err != nil || held {
 			return err
 		}
-		if err := k.push(ctx, repository.ProductName, syncer, run, branch, tree, commitMessage(run, change.ItemNumber)); err != nil {
-			return stale(run, err)
+		// Again, because this can be a later round than the one that began.
+		if why, err := r.fits(ctx, change.GetChangeRow); err != nil {
+			return err
+		} else if why != "" {
+			return r.withdraw(ctx, change.GetChangeRow, why) // the next round cleans up
 		}
-		if err := k.reach(pushed); err != nil {
+		if err := r.push(ctx, change, branch, tree); err != nil {
 			return err
 		}
-		// The last look: at the product, at staging, and at what is on GitHub.
-		if err := k.check(ctx, repository.ProductName, syncer, run, branch, tree); err != nil {
-			return stale(run, err)
+		if err := r.reach(pushed); err != nil {
+			return err
+		}
+		// The last look, at what is on GitHub.
+		if err := r.check(ctx, change, branch, tree); err != nil {
+			return err
 		}
 		if now, err := q.GetChange(ctx, pgUUID(run)); err != nil || now.WithdrawnReason.Valid {
 			return err // an approver took it back; the next round cleans up
 		}
-		if held, err := k.held(ctx, repository, run); err != nil || held {
+		if held, err := r.held(ctx, r.repository, run); err != nil || held {
 			return err // the branch stays, and a round after the pause goes on
 		}
 		title, body := pullRequest(change)
-		made, err := k.GitHub.OpenPull(ctx, repository.ProductName, branch, title, body)
+		made, err := r.GitHub.OpenPull(ctx, r.repository.ProductName, branch, title, body)
 		if err != nil {
 			return err
 		}
 		pull = &made
 	} else if pull.State == "open" {
 		// From before a stop, or a person opened it from tada's branch.
-		err := k.check(ctx, repository.ProductName, syncer, run, branch, tree)
+		err := r.check(ctx, change, branch, tree)
 		if err == nil && pull.Base.Ref != "main" {
 			err = fmt.Errorf("%w: its pull request goes to the branch %s", errOther, pull.Base.Ref)
 		}
 		if errors.Is(err, errOther) {
 			// The next round closes it.
-			return pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
-				return withdraw(ctx, db.New(tx), change.GetChangeRow, "somebody opened a pull request that is not what was approved: "+err.Error())
-			})
+			return r.withdraw(ctx, change.GetChangeRow, "somebody opened a pull request that is not what was approved: "+err.Error())
 		}
 		if err != nil {
-			return stale(run, err)
+			return err
 		}
 	}
-	if err := k.reach(opened); err != nil {
+	if err := r.reach(opened); err != nil {
 		return err
 	}
-	return pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		count, err := q.OpenPromotion(ctx, db.OpenPromotionParams{ID: promotion, PullRequestNumber: pgtype.Int4{Int32: pull.Number, Valid: true}})
 		if err != nil || count == 0 {
@@ -550,59 +588,59 @@ func (k *Keeper) held(ctx context.Context, repository db.ListRepositoriesRow, ru
 	return pause.Paused, err
 }
 
-// stale is no problem of the service: the next round synchronises, and gives the
-// change to a person if its tree is another one.
-func stale(run uuid.UUID, err error) error {
-	if errors.Is(err, stagingsync.ErrStale) || errors.Is(err, stagingsync.ErrNotFirst) {
-		log.Printf("promotion: the change %s waits: %v", run, err)
-		return nil
-	}
-	return err
-}
-
-// push puts one commit with the approved tree on a branch of the product.
-func (k *Keeper) push(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree, message string) error {
-	commit, err := syncer.Prepare(ctx, run.String(), tree, message)
+// push puts one commit on a branch of the product: the approved tree, on the
+// main that the change was made on. So its difference is what the person saw,
+// also when main has moved since.
+func (r round) push(ctx context.Context, change Change, branch, tree string) error {
+	head, err := r.clone.Read(ctx, change.StagingCommit.String)
 	if err != nil {
 		return err
 	}
-	remote, err := k.GitHub.Remote(ctx, product, branch)
+	if head.Tree != tree {
+		return fmt.Errorf("the change has the tree %s, and not the approved tree %s", head.Tree, tree)
+	}
+	// The same change always gives the same commit.
+	hash, err := r.clone.Write(ctx, tree, commitMessage(change.ID.Bytes, change.ItemNumber), head.Date, head.Date, change.BaseCommit.String)
 	if err != nil {
 		return err
 	}
-	if err := syncer.Clone().Replace(ctx, remote, commit.Hash); err != nil || !k.GitHub.Tokens.Signs() {
-		return err
-	}
-	signed, err := k.GitHub.Sign(ctx, product, commit)
+	commit, err := r.clone.Read(ctx, hash)
 	if err != nil {
 		return err
 	}
-	return k.GitHub.SetBranch(ctx, product, branch, signed)
+	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
+	if err != nil {
+		return err
+	}
+	if err := r.clone.Replace(ctx, remote, commit.Hash); err != nil || !r.GitHub.Tokens.Signs() {
+		return err
+	}
+	signed, err := r.GitHub.Sign(ctx, r.repository.ProductName, commit)
+	if err != nil {
+		return err
+	}
+	return r.GitHub.SetBranch(ctx, r.repository.ProductName, branch, signed)
 }
 
 // errOther means that GitHub has something else than what was approved.
 var errOther = errors.New("not the approved change")
 
-// check compares again, now with what GitHub has.
-func (k *Keeper) check(ctx context.Context, product string, syncer *stagingsync.Syncer, run uuid.UUID, branch, tree string) error {
-	want, err := syncer.Prepare(ctx, run.String(), tree, "Compare") // only its parents
+// check compares what GitHub has with what was approved.
+func (r round) check(ctx context.Context, change Change, branch, tree string) error {
+	remote, err := r.GitHub.Remote(ctx, r.repository.ProductName, branch)
 	if err != nil {
 		return err
 	}
-	remote, err := k.GitHub.Remote(ctx, product, branch)
+	hash, err := r.clone.Fetch(ctx, remote, "refs/sync/promotion")
 	if err != nil {
 		return err
 	}
-	hash, err := syncer.Clone().Fetch(ctx, remote, "refs/sync/promotion")
+	got, err := r.clone.Read(ctx, hash)
 	if err != nil {
 		return err
 	}
-	got, err := syncer.Clone().Read(ctx, hash)
-	if err != nil {
-		return err
-	}
-	if got.Tree != tree || !slices.Equal(got.Parents, want.Parents) {
-		return fmt.Errorf("%w: the branch %s has the tree %s on %v, and not the approved tree %s on %v", errOther, branch, got.Tree, got.Parents, tree, want.Parents)
+	if want := []string{change.BaseCommit.String}; got.Tree != tree || !slices.Equal(got.Parents, want) {
+		return fmt.Errorf("%w: the branch %s has the tree %s on %v, and not the approved tree %s on %v", errOther, branch, got.Tree, got.Parents, tree, want)
 	}
 	return nil
 }
