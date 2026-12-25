@@ -4,9 +4,9 @@ title: General pipeline for all supported types, as a definition
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T10:02:52Z'
+updated_date: '2026-12-25T11:36:23Z'
 field_updated_at:
-  content: '2026-12-25T10:02:52.939Z'
+  content: '2026-12-25T11:36:23.853Z'
 labels:
   - phase-2
   - definitions
@@ -60,4 +60,6 @@ The plan and the other ways for a run to end are 21.29 [Plan with the change]; t
 2026-12-23: 21.11, 21.12 and 21.13 no longer hold it up, because ADR-0039 does not need them at the start. The plan and the ends of a run moved to 21.29.
 
 2026-12-25, from 21.27 [Checks by type]: the gates changed_lines and only_tests only warn (outcome warned). In the mode auto, the reviewer has to answer each warning; build that here (ADR-0039).
+
+2026-12-25, from 21.16 [Acceptance traceability]: gate-results version 4 has the criteria with their tests, and review-findings version 2 the judgement of the reviewer. The delivery already reads that judgement if a reviewer looked at the same tree. The pull request knows only the result of the gate criteria: add the judgement there when a reviewer joins the pipeline.
 <!-- SECTION:NOTES:END -->
