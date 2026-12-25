@@ -475,8 +475,10 @@ func TestExistingTests(t *testing.T) {
 	require.Equal(t, []string{"example.com/stockroom/internal/inventory.TestRemoveMoreThanInStock"}, existing.Comparison[0].LeftOut, "TestRemove did not change, so it ran")
 	require.Contains(t, existing.Summary, "Left out, because they changed and the plan names a criterion for them (1): "+inventory+"::TestRemoveMoreThanInStock.")
 
-	// Without the plan, the same commit does not get through.
-	require.Equal(t, []Gate{ExistingTests}, failed(l.past(commit)))
+	// Without a type and a plan, every gate applies and nothing is left out.
+	report = l.past(commit)
+	require.Equal(t, []Gate{Reproduction, ExistingTests}, failed(report))
+	require.Contains(t, of(report, ExistingTests).Summary, "inventory.TestRemoveMoreThanInStock")
 }
 
 var errBroken = errors.New("the daemon is gone")
