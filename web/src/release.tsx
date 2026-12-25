@@ -5,6 +5,7 @@ import { Choice } from "./edit";
 import type { BacklogItemDetails } from "./gen/tada/v1/backlog_pb";
 import type { ForeseenRequest, PreviewReleaseResponse, ReleasePreview } from "./gen/tada/v1/release_pb";
 import { AnswerForm, RequestEntry, type SendAnswer } from "./requests";
+import { Costs, Duplicates, RefusedWorkForm } from "./releasecheck";
 import { Block, Text } from "./text";
 import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
 
@@ -83,7 +84,8 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const now = (i: ReleasePreview) => textOf(i.details!, data.parents);
   const isChosen = (i: ReleasePreview) => !i.refused && accepted?.[i.details!.item!.number] === now(i);
   const isChanged = (i: ReleasePreview) => accepted?.[i.details!.item!.number] !== undefined && !isChosen(i) && !i.refused;
-  const typeOf = (i: ReleasePreview) => types[i.details!.item!.number] ?? (i.details!.item!.type === "bug" && data.types.includes("bug_fix") ? "bug_fix" : "");
+  const typeOf = (i: ReleasePreview) => types[i.details!.item!.number] ?? (data.types.includes(i.type) ? i.type : "");
+  const lacksCriteria = (i: ReleasePreview) => data.typesWithCriteria.includes(typeOf(i)) && i.details!.acceptanceCriteria.length === 0;
   const chosen = data.items.filter(isChosen);
   const accept = (i: ReleasePreview, on: boolean) => {
     const { [i.details!.item!.number]: _, ...others } = accepted ?? {};
@@ -112,6 +114,11 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
       setReleased(items.length);
       setAccepted({});
     });
+  const overrule = async (i: ReleasePreview, reason: string) => {
+    const { number, version } = i.details!.item!;
+    const rules = i.refusedWork.filter((r) => !r.overruled).map((r) => r.rule);
+    if (await write(() => api.release.overruleRules({ repository, number, version, rules, reason }))) accept(i, true);
+  };
   const answer = (number: number, version: number, reply: "yes" | "no", reason: string) => api.backlog.answerRequest({ repository, number, version, answer: reply, reason });
   const answerForeseen = (f: ForeseenRequest): SendAnswer => (reply, reason) =>
     write(async () => {
@@ -166,6 +173,9 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
                   It cannot be released: <Text>{i.refused}</Text>
                 </p>
               )}
+              {isChosen(i) && lacksCriteria(i) && <p className="warning">It has no acceptance criteria, and this type needs them.</p>}
+              <RefusedWorkForm item={i} busy={busy} onOverrule={(reason) => overrule(i, reason)} />
+              <Duplicates repository={repository} item={i} />
               {isChanged(i) && (
                 <p className="warning" role="alert">
                   Its text or that of its parent changed since you opened this page. Read it again before you tick it.
@@ -204,8 +214,9 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
           ))}
         </Section>
       )}
+      {data.cost && <Costs cost={data.cost} types={chosen.map(typeOf)} />}
       <div className="actions">
-        <button className="primary" disabled={busy || chosen.length === 0 || chosen.some((i) => !typeOf(i))} onClick={release}>
+        <button className="primary" disabled={busy || chosen.length === 0 || chosen.some((i) => !typeOf(i) || lacksCriteria(i))} onClick={release}>
           Release {chosen.length} {chosen.length === 1 ? "item" : "items"}
         </button>
         <button disabled={busy} onClick={reload}>

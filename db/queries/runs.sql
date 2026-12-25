@@ -19,8 +19,8 @@ UPDATE work_items SET state = 'in_progress', taken_by = actor_id('tada', NULL, N
 
 -- name: CreateRun :exec
 -- With the limits of now, which the run then keeps.
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, @waits, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, @waits, sqlc.narg(work_type), c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c;
 
 -- name: GetRun :one

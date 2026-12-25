@@ -266,6 +266,35 @@ func TestReleasedFails(t *testing.T) {
 	require.True(t, w.get(depends).Released)
 }
 
+// TestReleasedRefusedWork: criterion 2 of TASK-21.14, for a start by hand,
+// which needs no release. It also keeps the type of work for the estimate.
+func TestReleasedRefusedWork(t *testing.T) {
+	w := newReleased(t)
+	id := w.item("Add a migration", backlog.Change{})
+	begin := func(pipeline string) (uuid.UUID, error) {
+		run := uuid.New()
+		return run, pgx.BeginFunc(t.Context(), w.Pool, func(tx pgx.Tx) error {
+			_, _, err := start(t.Context(), db.New(tx), shipped(t), beginning{
+				Service: "api", Person: w.operator.ID, Item: id, Run: run,
+				Settings: Settings{Executor: "openhands", GatewayMode: "fake", FakeScript: "x", Pipeline: pipeline},
+			})
+			return err
+		})
+	}
+	_, err := begin("")
+	require.ErrorContains(t, err, "work that tada does not do")
+	require.Zero(t, w.count("runs WHERE work_item_id = $1", id), "nothing was paid")
+	require.NoError(t, w.RuleIsWrong(t.Context(), backlog.Person(w.operator), id, w.get(id).Version, []string{"R1"}, "birds"))
+	run, err := begin("")
+	require.NoError(t, err)
+	require.Equal(t, 1, w.count("runs WHERE id = $1 AND work_type = 'bug_fix'", run))
+
+	id = w.item("Plan the migration, and change the login", backlog.Change{})
+	run, err = begin(backlog.Planner)
+	require.NoError(t, err, "a plan splits such work, and gives it to a person")
+	require.Equal(t, 1, w.count("runs WHERE id = $1 AND work_type IS NULL", run))
+}
+
 // TestReleasedIsTheOnlyWay: criterion 5, with an import, an assistant and a run.
 func TestReleasedIsTheOnlyWay(t *testing.T) {
 	w := newReleased(t)

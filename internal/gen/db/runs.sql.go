@@ -32,8 +32,8 @@ func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text
 }
 
 const createRun = `-- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, work_type, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c
 `
 
@@ -46,6 +46,7 @@ type CreateRunParams struct {
 	StartedBy  pgtype.UUID
 	Settings   []byte
 	Waits      string
+	WorkType   pgtype.Text
 }
 
 // With the limits of now, which the run then keeps.
@@ -59,6 +60,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 		arg.StartedBy,
 		arg.Settings,
 		arg.Waits,
+		arg.WorkType,
 	)
 	return err
 }

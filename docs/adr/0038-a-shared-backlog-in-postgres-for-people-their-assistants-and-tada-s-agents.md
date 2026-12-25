@@ -213,6 +213,7 @@ It is released, not for a person, not taken, every request that it waits for has
 - *An administrator on the server switches the start on for each repository, with the agent and model to use. Until then nothing starts by itself.*
 - *A release covers the text of the parent too, because the agent gets it. The page shows it, and a change of it by an assistant or agent ends the release of the items below.*
 - *An epic is not released itself. The release of an epic is that of the open items in it at that moment; one that is added later needs its own.*
+- *Note 2026-12-25 (21.14): the release also refuses an item without a description, a feature without criteria, and [work of a refused type](0006-supported-and-refused-task-types-for-the-mvp.md#how-it-is-enforced). A person who changes a released text to one of these ends its release.*
 - *tada foresees requests by fixed rules, without a model: the text names a protected file, or a registry that the mirror does not have. If nobody answers them on the page, the release raises them.*
 - *An agent asks with the tool `ask`. Its requests always count as widening, so an administrator answers. The item keeps its release, and the next run gets the answer.*
 - *If the person who released an item may not do that any more when it would begin, the release ends.*

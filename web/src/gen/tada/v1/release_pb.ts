@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/release.proto.
  */
 export const file_tada_v1_release: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSKCAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscyJPCg5SZWxlYXNlUHJldmlldxIsCgdkZXRhaWxzGAEgASgLMhsudGFkYS52MS5CYWNrbG9nSXRlbURldGFpbHMSDwoHcmVmdXNlZBgCIAEoCSJBCg9Gb3Jlc2VlblJlcXVlc3QSEAoIcXVlc3Rpb24YASABKAkSDgoGcmVhc29uGAIgASgJEgwKBGl0ZW0YAyABKAkiTgoTUmVsZWFzZUl0ZW1zUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEiMKBWl0ZW1zGAIgAygLMhQudGFkYS52MS5JdGVtUmVsZWFzZSJUCgtJdGVtUmVsZWFzZRIOCgZudW1iZXIYASABKAkSDwoHdmVyc2lvbhgCIAEoBRIMCgR0eXBlGAMgASgJEhYKDnBhcmVudF92ZXJzaW9uGAQgASgFIjsKFFJlbGVhc2VJdGVtc1Jlc3BvbnNlEiMKBWl0ZW1zGAEgAygLMhQudGFkYS52MS5CYWNrbG9nSXRlbSJIChFFbmRSZWxlYXNlUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoCRIPCgd2ZXJzaW9uGAMgASgFIjgKEkVuZFJlbGVhc2VSZXNwb25zZRIiCgRpdGVtGAEgASgLMhQudGFkYS52MS5CYWNrbG9nSXRlbTL9AQoOUmVsZWFzZVNlcnZpY2USUwoOUHJldmlld1JlbGVhc2USHi50YWRhLnYxLlByZXZpZXdSZWxlYXNlUmVxdWVzdBofLnRhZGEudjEuUHJldmlld1JlbGVhc2VSZXNwb25zZSIAEk0KDFJlbGVhc2VJdGVtcxIcLnRhZGEudjEuUmVsZWFzZUl0ZW1zUmVxdWVzdBodLnRhZGEudjEuUmVsZWFzZUl0ZW1zUmVzcG9uc2UiABJHCgpFbmRSZWxlYXNlEhoudGFkYS52MS5FbmRSZWxlYXNlUmVxdWVzdBobLnRhZGEudjEuRW5kUmVsZWFzZVJlc3BvbnNlIgBCgAEKC2NvbS50YWRhLnYxQgxSZWxlYXNlUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_tada_v1_backlog]);
+  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSLDAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIbChN0eXBlc193aXRoX2NyaXRlcmlhGAggAygJEiIKBGNvc3QYCSABKAsyFC50YWRhLnYxLlJlbGVhc2VDb3N0IqoBCgtSZWxlYXNlQ29zdBINCgVtb2RlbBgBIAEoCRIoCgllc3RpbWF0ZXMYAiADKAsyFS50YWRhLnYxLkNvc3RFc3RpbWF0ZRIbChNydW5fbGltaXRfbWljcm9ldXJvGAMgASgDEhsKE2RheV9saW1pdF9taWNyb2V1cm8YBCABKAMSGgoSZGF5X2xlZnRfbWljcm9ldXJvGAUgASgDEgwKBGZyZWUYBiABKAgicgoMQ29zdEVzdGltYXRlEgwKBHR5cGUYASABKAkSDAoEcnVucxgCIAEoBRIYChBtZWRpYW5fbWljcm9ldXJvGAMgASgDEhkKEWhpZ2hlc3RfbWljcm9ldXJvGAQgASgDEhEKCWVsc2V3aGVyZRgFIAEoCCKjAQoOUmVsZWFzZVByZXZpZXcSLAoHZGV0YWlscxgBIAEoCzIbLnRhZGEudjEuQmFja2xvZ0l0ZW1EZXRhaWxzEg8KB3JlZnVzZWQYAiABKAkSDAoEdHlwZRgDIAEoCRIqCgxyZWZ1c2VkX3dvcmsYBCADKAsyFC50YWRhLnYxLlJlZnVzZWRXb3JrEhgKEG92ZXJydWxlZF9yZWFzb24YBSABKAkiTgoLUmVmdXNlZFdvcmsSDAoEcnVsZRgBIAEoCRINCgVmb3VuZBgCIAEoCRIPCgdtZXNzYWdlGAMgASgJEhEKCW92ZXJydWxlZBgEIAEoCCJqChRPdmVycnVsZVJ1bGVzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoCRIPCgd2ZXJzaW9uGAMgASgFEg0KBXJ1bGVzGAQgAygJEg4KBnJlYXNvbhgFIAEoCSI7ChVPdmVycnVsZVJ1bGVzUmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0iQQoPRm9yZXNlZW5SZXF1ZXN0EhAKCHF1ZXN0aW9uGAEgASgJEg4KBnJlYXNvbhgCIAEoCRIMCgRpdGVtGAMgASgJIk4KE1JlbGVhc2VJdGVtc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIjCgVpdGVtcxgCIAMoCzIULnRhZGEudjEuSXRlbVJlbGVhc2UiVAoLSXRlbVJlbGVhc2USDgoGbnVtYmVyGAEgASgJEg8KB3ZlcnNpb24YAiABKAUSDAoEdHlwZRgDIAEoCRIWCg5wYXJlbnRfdmVyc2lvbhgEIAEoBSI7ChRSZWxlYXNlSXRlbXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0iSAoRRW5kUmVsZWFzZVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBSI4ChJFbmRSZWxlYXNlUmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0yzwIKDlJlbGVhc2VTZXJ2aWNlElMKDlByZXZpZXdSZWxlYXNlEh4udGFkYS52MS5QcmV2aWV3UmVsZWFzZVJlcXVlc3QaHy50YWRhLnYxLlByZXZpZXdSZWxlYXNlUmVzcG9uc2UiABJNCgxSZWxlYXNlSXRlbXMSHC50YWRhLnYxLlJlbGVhc2VJdGVtc1JlcXVlc3QaHS50YWRhLnYxLlJlbGVhc2VJdGVtc1Jlc3BvbnNlIgASUAoNT3ZlcnJ1bGVSdWxlcxIdLnRhZGEudjEuT3ZlcnJ1bGVSdWxlc1JlcXVlc3QaHi50YWRhLnYxLk92ZXJydWxlUnVsZXNSZXNwb25zZSIAEkcKCkVuZFJlbGVhc2USGi50YWRhLnYxLkVuZFJlbGVhc2VSZXF1ZXN0GhsudGFkYS52MS5FbmRSZWxlYXNlUmVzcG9uc2UiAEKAAQoLY29tLnRhZGEudjFCDFJlbGVhc2VQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_tada_v1_backlog]);
 
 /**
  * @generated from message tada.v1.PreviewReleaseRequest
@@ -91,6 +91,18 @@ export type PreviewReleaseResponse = Message<"tada.v1.PreviewReleaseResponse"> &
    * @generated from field: repeated tada.v1.BacklogItemDetails parents = 7;
    */
   parents: BacklogItemDetails[];
+
+  /**
+   * The types of work that need acceptance criteria.
+   *
+   * @generated from field: repeated string types_with_criteria = 8;
+   */
+  typesWithCriteria: string[];
+
+  /**
+   * @generated from field: tada.v1.ReleaseCost cost = 9;
+   */
+  cost?: ReleaseCost | undefined;
 };
 
 /**
@@ -99,6 +111,105 @@ export type PreviewReleaseResponse = Message<"tada.v1.PreviewReleaseResponse"> &
  */
 export const PreviewReleaseResponseSchema: GenMessage<PreviewReleaseResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_release, 1);
+
+/**
+ * ReleaseCost is what the items will probably cost, against the limits. All sums
+ * are in millionths of a euro.
+ *
+ * @generated from message tada.v1.ReleaseCost
+ */
+export type ReleaseCost = Message<"tada.v1.ReleaseCost"> & {
+  /**
+   * The model of the agent that does the work. Empty: none is set.
+   *
+   * @generated from field: string model = 1;
+   */
+  model: string;
+
+  /**
+   * One for each of PreviewReleaseResponse.types.
+   *
+   * @generated from field: repeated tada.v1.CostEstimate estimates = 2;
+   */
+  estimates: CostEstimate[];
+
+  /**
+   * A run that reaches it ends.
+   *
+   * @generated from field: int64 run_limit_microeuro = 3;
+   */
+  runLimitMicroeuro: bigint;
+
+  /**
+   * For all runs within 24 hours. Nothing begins that could go over it.
+   *
+   * @generated from field: int64 day_limit_microeuro = 4;
+   */
+  dayLimitMicroeuro: bigint;
+
+  /**
+   * @generated from field: int64 day_left_microeuro = 5;
+   */
+  dayLeftMicroeuro: bigint;
+
+  /**
+   * tada starts runs in this repository without a paid model.
+   *
+   * @generated from field: bool free = 6;
+   */
+  free: boolean;
+};
+
+/**
+ * Describes the message tada.v1.ReleaseCost.
+ * Use `create(ReleaseCostSchema)` to create a new message.
+ */
+export const ReleaseCostSchema: GenMessage<ReleaseCost> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 2);
+
+/**
+ * CostEstimate is for one item, from the last runs of this type with this model.
+ *
+ * @generated from message tada.v1.CostEstimate
+ */
+export type CostEstimate = Message<"tada.v1.CostEstimate"> & {
+  /**
+   * @generated from field: string type = 1;
+   */
+  type: string;
+
+  /**
+   * How many runs it comes from, at most 20. 0: there are too few, so there is no
+   * estimate.
+   *
+   * @generated from field: int32 runs = 2;
+   */
+  runs: number;
+
+  /**
+   * @generated from field: int64 median_microeuro = 3;
+   */
+  medianMicroeuro: bigint;
+
+  /**
+   * @generated from field: int64 highest_microeuro = 4;
+   */
+  highestMicroeuro: bigint;
+
+  /**
+   * From the runs of all repositories, because this one has too few.
+   *
+   * @generated from field: bool elsewhere = 5;
+   */
+  elsewhere: boolean;
+};
+
+/**
+ * Describes the message tada.v1.CostEstimate.
+ * Use `create(CostEstimateSchema)` to create a new message.
+ */
+export const CostEstimateSchema: GenMessage<CostEstimate> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 3);
 
 /**
  * @generated from message tada.v1.ReleasePreview
@@ -110,11 +221,33 @@ export type ReleasePreview = Message<"tada.v1.ReleasePreview"> & {
   details?: BacklogItemDetails | undefined;
 
   /**
-   * Why the item cannot be released, or empty.
+   * Why the item cannot be released, or empty. It names everything that is missing.
    *
    * @generated from field: string refused = 2;
    */
   refused: string;
+
+  /**
+   * The type of work that the type of the item stands for. Empty: a person has to
+   * say what it is.
+   *
+   * @generated from field: string type = 3;
+   */
+  type: string;
+
+  /**
+   * What fixed rules recognise as work that tada does not do.
+   *
+   * @generated from field: repeated tada.v1.RefusedWork refused_work = 4;
+   */
+  refusedWork: RefusedWork[];
+
+  /**
+   * What a person said about the rules that are overruled.
+   *
+   * @generated from field: string overruled_reason = 5;
+   */
+  overruledReason: string;
 };
 
 /**
@@ -122,7 +255,105 @@ export type ReleasePreview = Message<"tada.v1.ReleasePreview"> & {
  * Use `create(ReleasePreviewSchema)` to create a new message.
  */
 export const ReleasePreviewSchema: GenMessage<ReleasePreview> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 2);
+  messageDesc(file_tada_v1_release, 4);
+
+/**
+ * @generated from message tada.v1.RefusedWork
+ */
+export type RefusedWork = Message<"tada.v1.RefusedWork"> & {
+  /**
+   * The type of ADR-0006, such as R1.
+   *
+   * @generated from field: string rule = 1;
+   */
+  rule: string;
+
+  /**
+   * The words of the item that the rule found.
+   *
+   * @generated from field: string found = 2;
+   */
+  found: string;
+
+  /**
+   * The fixed message of ADR-0006.
+   *
+   * @generated from field: string message = 3;
+   */
+  message: string;
+
+  /**
+   * A person said that the rule is wrong for this text, so it holds nothing back.
+   *
+   * @generated from field: bool overruled = 4;
+   */
+  overruled: boolean;
+};
+
+/**
+ * Describes the message tada.v1.RefusedWork.
+ * Use `create(RefusedWorkSchema)` to create a new message.
+ */
+export const RefusedWorkSchema: GenMessage<RefusedWork> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 5);
+
+/**
+ * @generated from message tada.v1.OverruleRulesRequest
+ */
+export type OverruleRulesRequest = Message<"tada.v1.OverruleRulesRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string number = 2;
+   */
+  number: string;
+
+  /**
+   * The version that the person has read.
+   *
+   * @generated from field: int32 version = 3;
+   */
+  version: number;
+
+  /**
+   * Of RefusedWork.rule.
+   *
+   * @generated from field: repeated string rules = 4;
+   */
+  rules: string[];
+
+  /**
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message tada.v1.OverruleRulesRequest.
+ * Use `create(OverruleRulesRequestSchema)` to create a new message.
+ */
+export const OverruleRulesRequestSchema: GenMessage<OverruleRulesRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 6);
+
+/**
+ * @generated from message tada.v1.OverruleRulesResponse
+ */
+export type OverruleRulesResponse = Message<"tada.v1.OverruleRulesResponse"> & {
+  /**
+   * @generated from field: tada.v1.BacklogItem item = 1;
+   */
+  item?: BacklogItem | undefined;
+};
+
+/**
+ * Describes the message tada.v1.OverruleRulesResponse.
+ * Use `create(OverruleRulesResponseSchema)` to create a new message.
+ */
+export const OverruleRulesResponseSchema: GenMessage<OverruleRulesResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 7);
 
 /**
  * @generated from message tada.v1.ForeseenRequest
@@ -151,7 +382,7 @@ export type ForeseenRequest = Message<"tada.v1.ForeseenRequest"> & {
  * Use `create(ForeseenRequestSchema)` to create a new message.
  */
 export const ForeseenRequestSchema: GenMessage<ForeseenRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 3);
+  messageDesc(file_tada_v1_release, 8);
 
 /**
  * @generated from message tada.v1.ReleaseItemsRequest
@@ -173,7 +404,7 @@ export type ReleaseItemsRequest = Message<"tada.v1.ReleaseItemsRequest"> & {
  * Use `create(ReleaseItemsRequestSchema)` to create a new message.
  */
 export const ReleaseItemsRequestSchema: GenMessage<ReleaseItemsRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 4);
+  messageDesc(file_tada_v1_release, 9);
 
 /**
  * @generated from message tada.v1.ItemRelease
@@ -211,7 +442,7 @@ export type ItemRelease = Message<"tada.v1.ItemRelease"> & {
  * Use `create(ItemReleaseSchema)` to create a new message.
  */
 export const ItemReleaseSchema: GenMessage<ItemRelease> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 5);
+  messageDesc(file_tada_v1_release, 10);
 
 /**
  * @generated from message tada.v1.ReleaseItemsResponse
@@ -228,7 +459,7 @@ export type ReleaseItemsResponse = Message<"tada.v1.ReleaseItemsResponse"> & {
  * Use `create(ReleaseItemsResponseSchema)` to create a new message.
  */
 export const ReleaseItemsResponseSchema: GenMessage<ReleaseItemsResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 6);
+  messageDesc(file_tada_v1_release, 11);
 
 /**
  * @generated from message tada.v1.EndReleaseRequest
@@ -255,7 +486,7 @@ export type EndReleaseRequest = Message<"tada.v1.EndReleaseRequest"> & {
  * Use `create(EndReleaseRequestSchema)` to create a new message.
  */
 export const EndReleaseRequestSchema: GenMessage<EndReleaseRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 7);
+  messageDesc(file_tada_v1_release, 12);
 
 /**
  * @generated from message tada.v1.EndReleaseResponse
@@ -272,7 +503,7 @@ export type EndReleaseResponse = Message<"tada.v1.EndReleaseResponse"> & {
  * Use `create(EndReleaseResponseSchema)` to create a new message.
  */
 export const EndReleaseResponseSchema: GenMessage<EndReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 8);
+  messageDesc(file_tada_v1_release, 13);
 
 /**
  * ReleaseService lets a person release items to tada, which then starts them by
@@ -302,6 +533,18 @@ export const ReleaseService: GenService<{
     methodKind: "unary";
     input: typeof ReleaseItemsRequestSchema;
     output: typeof ReleaseItemsResponseSchema;
+  },
+  /**
+   * OverruleRules stores that a person has read an item, and that it is not the
+   * refused work that rules found in it. It ends when the text changes, and the
+   * gate on the changed files stays as it is (ADR-0006).
+   *
+   * @generated from rpc tada.v1.ReleaseService.OverruleRules
+   */
+  overruleRules: {
+    methodKind: "unary";
+    input: typeof OverruleRulesRequestSchema;
+    output: typeof OverruleRulesResponseSchema;
   },
   /**
    * EndRelease takes a release back. A run that has begun goes on.

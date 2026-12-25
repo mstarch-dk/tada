@@ -134,6 +134,9 @@ type Backlog struct {
 	// itself, or nothing. bugfix.Obstacle does it. Only for PreviewRelease; nil if
 	// nobody asks.
 	Obstacle func(ctx context.Context, q *db.Queries, repository pgtype.UUID, settings []byte, dataLevel string) string
+	// Model is the one of the agent that does the work in a repository, or nothing.
+	// bugfix.Model does it. Only for the estimate of PreviewRelease, too.
+	Model func(ctx context.Context, q *db.Queries, repository pgtype.UUID) string
 }
 
 // write makes changes of an actor in one backlog. Only one happens at a time in

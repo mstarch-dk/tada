@@ -13,6 +13,10 @@ service ReleaseService {
   // ReleaseItems releases all of the items, or none if one refuses it. It raises
   // the requests that tada foresees, unless they exist.
   rpc ReleaseItems(ReleaseItemsRequest) returns (ReleaseItemsResponse) {}
+  // OverruleRules stores that a person has read an item, and that it is not the
+  // refused work that rules found in it. It ends when the text changes, and the
+  // gate on the changed files stays as it is (ADR-0006).
+  rpc OverruleRules(OverruleRulesRequest) returns (OverruleRulesResponse) {}
   // EndRelease takes a release back. A run that has begun goes on.
   rpc EndRelease(EndReleaseRequest) returns (EndReleaseResponse) {}
 }
@@ -39,12 +43,75 @@ message PreviewReleaseResponse {
   bool may_pull_packages = 6;
   // The parents of the items. The agents get their title and description too.
   repeated BacklogItemDetails parents = 7;
+  // The types of work that need acceptance criteria.
+  repeated string types_with_criteria = 8;
+  ReleaseCost cost = 9;
+}
+
+// ReleaseCost is what the items will probably cost, against the limits. All sums
+// are in millionths of a euro.
+message ReleaseCost {
+  // The model of the agent that does the work. Empty: none is set.
+  string model = 1;
+  // One for each of PreviewReleaseResponse.types.
+  repeated CostEstimate estimates = 2;
+  // A run that reaches it ends.
+  int64 run_limit_microeuro = 3;
+  // For all runs within 24 hours. Nothing begins that could go over it.
+  int64 day_limit_microeuro = 4;
+  int64 day_left_microeuro = 5;
+  // tada starts runs in this repository without a paid model.
+  bool free = 6;
+}
+
+// CostEstimate is for one item, from the last runs of this type with this model.
+message CostEstimate {
+  string type = 1;
+  // How many runs it comes from, at most 20. 0: there are too few, so there is no
+  // estimate.
+  int32 runs = 2;
+  int64 median_microeuro = 3;
+  int64 highest_microeuro = 4;
+  // From the runs of all repositories, because this one has too few.
+  bool elsewhere = 5;
 }
 
 message ReleasePreview {
   BacklogItemDetails details = 1;
-  // Why the item cannot be released, or empty.
+  // Why the item cannot be released, or empty. It names everything that is missing.
   string refused = 2;
+  // The type of work that the type of the item stands for. Empty: a person has to
+  // say what it is.
+  string type = 3;
+  // What fixed rules recognise as work that tada does not do.
+  repeated RefusedWork refused_work = 4;
+  // What a person said about the rules that are overruled.
+  string overruled_reason = 5;
+}
+
+message RefusedWork {
+  // The type of ADR-0006, such as R1.
+  string rule = 1;
+  // The words of the item that the rule found.
+  string found = 2;
+  // The fixed message of ADR-0006.
+  string message = 3;
+  // A person said that the rule is wrong for this text, so it holds nothing back.
+  bool overruled = 4;
+}
+
+message OverruleRulesRequest {
+  string repository = 1;
+  string number = 2;
+  // The version that the person has read.
+  int32 version = 3;
+  // Of RefusedWork.rule.
+  repeated string rules = 4;
+  string reason = 5;
+}
+
+message OverruleRulesResponse {
+  BacklogItem item = 1;
 }
 
 message ForeseenRequest {

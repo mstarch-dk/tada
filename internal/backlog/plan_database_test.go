@@ -178,7 +178,7 @@ func TestPlanWithFaults(t *testing.T) {
 	require.ErrorContains(t, w.release(loose), "has no criteria")
 	p, err := w.PreviewRelease(t.Context(), w.operator, w.repository, []string{w.get(loose).Number})
 	require.NoError(t, err)
-	require.Contains(t, p.Items[0].Refused, "has no criteria")
+	require.Contains(t, p.Items[0].Refused, "has no acceptance criteria")
 	require.ErrorIs(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(loose)), ErrRefused)
 	require.NoError(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(other)))
 	require.NoError(t, w.edit(w.operator, loose, Change{Criteria: Checklist{Add: []string{"It works"}}}))

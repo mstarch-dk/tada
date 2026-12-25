@@ -430,6 +430,19 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 	}); err != nil {
 		return err
 	}
+	// A person accepts a text by writing it, but the rules for a release hold for it
+	// too. A run that works goes on.
+	if item.ReleasedAt.Valid && item.State == Ready && (texts || item.Type != before.Type) {
+		why, err := noLonger(ctx, q, item)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			if err := errors.Join(b.endRelease(ctx, q, a, &item, why), updateRelease(ctx, q, item)); err != nil {
+				return err
+			}
+		}
+	}
 	if err := relations(ctx, q, item, c); err != nil {
 		return err
 	}
