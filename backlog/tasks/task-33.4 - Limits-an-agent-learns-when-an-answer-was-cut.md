@@ -1,13 +1,13 @@
 ---
 id: TASK-33.4
 title: 'Limits: an agent learns when an answer was cut'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T18:39:34Z'
-updated_date: '2026-12-25T20:25:47Z'
+updated_date: '2026-12-25T20:34:13Z'
 field_updated_at:
-  status: '2026-12-25T19:20:45.011Z'
+  status: '2026-12-25T20:34:13.720Z'
   assignee: '2026-12-25T19:20:45.011Z'
   content: '2026-12-25T20:25:47.717Z'
 labels:
@@ -31,6 +31,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-25T19:36:48Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-25T20:34:13Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
