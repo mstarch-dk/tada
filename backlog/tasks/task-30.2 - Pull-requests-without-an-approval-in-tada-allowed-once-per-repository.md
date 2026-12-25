@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T17:40:27Z'
+updated_date: '2026-12-25T19:29:53Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T17:40:27.234Z'
+  content: '2026-12-25T19:29:53.693Z'
 labels:
   - promotion
   - security
@@ -135,6 +135,8 @@ Part 2 of 4, changes side by side, 2026-12-25 ([PR 138](https://github.com/mstar
 - Not tried on GitHub: with "Require approval of the most recent push", whoever presses Update branch may not be able to approve alone. Recommendation: update the pilot only together with part 3. Nothing was changed on the pilot.
 
 2026-12-25, part 2: the migration is 00044, because step B of 21.23 [General pipeline] has 00043 (the owner decided that 137 is merged first). Two branches with the same number do harm on the local stack: the database had 00043 of the other branch, goose skipped this one without a word, and no run began. The first make check (on 8eb2c70) failed for that in dev-e2e, where the database log shows it; kind-e2e failed in the same way.
+
+2026-12-25, part 2, checks: make check passed on c37d82a, after 137 was merged in; both end-to-end suites pass with migration 00044. kill-test found a fault of the tests themselves, on main since 21.8 [Gate that keeps the tests]: the made-up gates wrote another result when their step had ended already. The real gates return what is stored. Fixed here; the two Judge cases passed again, and the other cases had passed on 33a6e35.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
