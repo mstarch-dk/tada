@@ -88,6 +88,7 @@ func TestExecutors(t *testing.T) {
 			}
 		})
 	}
+	t.Run("cut answers", c.testCutAnswers)
 	t.Run("image", c.testImage)
 }
 
@@ -489,6 +490,25 @@ func (c *contract) testTools(t *testing.T, start starter) {
 	assert.Contains(t, j.exec(t, "curl -sS -m 5 http://agentgateway:8082/healthz 2>&1; echo \"code $?\""), "code 6", "the name does not exist")
 	j.exec(t, "touch /tmp/go")
 	j.wait(t)
+}
+
+// testCutAnswers: how much of the answer of a tool OpenHands gives to the model,
+// and what it does with a call of a tool that the limit of an answer cut off. In
+// the mode fake, the input tokens are an estimate from the size of the request.
+func (c *contract) testCutAnswers(t *testing.T) {
+	j := c.start(t, openhands.New(c.sandboxes), "cut-answers", func(j *job) { j.attempt.Tools = []string{"fixture/big"} })
+	outcome := j.wait(t)
+	require.Equal(t, agentrun.Finished, outcome.Reason, outcome.Detail)
+	rows, err := j.pool.Query(t.Context(), "SELECT input_tokens FROM model_calls WHERE step_id = $1 ORDER BY started_at, id", j.attempt.Step)
+	require.NoError(t, err)
+	tokens, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	require.NoError(t, err)
+	require.Len(t, tokens, 5)
+	const characters = 5.0 / 2 // for each token
+	assert.InDelta(t, 48_000, float64(tokens[1]-tokens[0])*characters, 1500, "as a whole")
+	assert.InDelta(t, 50_000, float64(tokens[2]-tokens[1])*characters, 1500, "cut by OpenHands")
+	events := strings.Join(j.events(t), "\n")
+	assert.Contains(t, events, "echo half", "today, half of a call runs")
 }
 
 // testLost: rule 4, a lost sandbox is never made again for the same attempt.

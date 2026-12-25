@@ -1,0 +1,7 @@
+[
+  [{"type": "tool_use", "name": "big", "input": {"bytes": 48000}}],
+  [{"type": "tool_use", "name": "big", "input": {"bytes": 200000}}],
+  {"content": [{"type": "tool_use", "name": "terminal", "input": {"command": "echo half >> half.txt"}}], "stop_reason": "max_tokens"},
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "echo once >> once.txt"}}],
+  "I have done the call again."
+]

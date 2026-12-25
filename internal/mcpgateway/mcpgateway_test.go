@@ -103,6 +103,15 @@ func TestCheckResult(t *testing.T) {
 	}
 }
 
+// TestLongResult: OpenHands shows a model at most 50,000 characters of an answer.
+func TestLongResult(t *testing.T) {
+	c, err := checkResult(json.RawMessage(`{"content":[{"type":"text","text":"`+strings.Repeat("x", 120_000)+`"}]}`), true)
+	require.NoError(t, err)
+	require.Equal(t, "succeeded", c.Status)
+	require.Empty(t, c.Flags, "today, nothing says that the model does not see all of it")
+	require.Greater(t, len(c.Result), 120_000)
+}
+
 func TestReadSaid(t *testing.T) {
 	run, step := uuid.NewString(), uuid.NewString()
 	for name, test := range map[string]struct {
