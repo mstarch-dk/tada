@@ -13,7 +13,7 @@ import (
 	"tada/internal/gates/rule"
 )
 
-const passed, failed, skipped = environment.Passed, environment.Failed, environment.Skipped
+const didPass, didFail, wasSkipped = environment.Passed, environment.Failed, environment.Skipped
 
 // ranWith is what the gate tests found: the outcomes of one command, and which
 // tests are new.
@@ -57,11 +57,11 @@ func TestCriteriaTests(t *testing.T) {
 		"tests/a.test.ts": "test('a')\n", "README.md": "TestA\n",
 	})
 	ran := ranWith(environment.Outcomes{
-		"example.com/x/shop.TestA": passed, "example.com/x/shop.TestOff": skipped, "example.com/x/shop.TestBad": failed, "example.com/x/shop.TestSystem": passed,
-		"example.com/x/shop.TestTable": passed, "example.com/x/shop.TestTable/no_page": passed, "example.com/x/shop.TestTable/late": skipped,
-		"example.com/x/shop.TestTableau": failed,
-		"tests.test_x.test_a[1]":         passed, "tests.test_x.test_a[2]": passed, "tests.test_x.TestShop.test_b": passed, "api.tests.test_x.test_a": failed, "api.tests.test_x.TestShop.test_b": passed,
-		"test_y.test_a": passed,
+		"example.com/x/shop.TestA": didPass, "example.com/x/shop.TestOff": wasSkipped, "example.com/x/shop.TestBad": didFail, "example.com/x/shop.TestSystem": didPass,
+		"example.com/x/shop.TestTable": didPass, "example.com/x/shop.TestTable/no_page": didPass, "example.com/x/shop.TestTable/late": wasSkipped,
+		"example.com/x/shop.TestTableau": didFail,
+		"tests.test_x.test_a[1]":         didPass, "tests.test_x.test_a[2]": didPass, "tests.test_x.TestShop.test_b": didPass, "api.tests.test_x.test_a": didFail, "api.tests.test_x.TestShop.test_b": didPass,
+		"test_y.test_a": didPass,
 	}, "example.com/x/shop.TestA")
 	for name, test := range map[string]struct {
 		test, result string
@@ -121,7 +121,7 @@ func TestCriteriaTests(t *testing.T) {
 func TestCriteria(t *testing.T) {
 	w := newWorld(t)
 	commit := w.commit(map[string]string{"go.mod": "module x\n", "a_test.go": "package x\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"})
-	ran := ranWith(environment.Outcomes{"x.TestA": passed})
+	ran := ranWith(environment.Outcomes{"x.TestA": didPass})
 	good := planned()
 	good.Criteria = []artifact.PlanCriterion{
 		{Criterion: 0, NotShown: "x"}, {Criterion: 1, Tests: refs("a_test.go TestA")}, {Criterion: 2, NotShown: "Only a person\ncan see it"},
@@ -180,9 +180,9 @@ func TestCriteria(t *testing.T) {
 func TestManyClaims(t *testing.T) {
 	w := newWorld(t)
 	commit := w.commit(map[string]string{"go.mod": "module x\n", "a_test.go": "package x\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"})
-	outcomes := environment.Outcomes{"x.TestA": passed, strings.Repeat("/", maxNames): passed}
+	outcomes := environment.Outcomes{"x.TestA": didPass, strings.Repeat("/", maxNames): didPass}
 	for i := range 20000 {
-		outcomes["x.TestA/"+strings.Repeat("[", i%40)+string(rune('a'+i%26))] = passed
+		outcomes["x.TestA/"+strings.Repeat("[", i%40)+string(rune('a'+i%26))] = didPass
 	}
 	work := Work{Type: "bug_fix", Plan: planned()}
 	for i := range 100 {
