@@ -624,7 +624,7 @@ func TestOtherPipeline(t *testing.T) {
 		"write 1 reads answers of nothing", "write 1 reads gate-results of nothing", "write 1 reads plan of nothing", "write 1 reads work-item of nothing", "write 1 writes diff untrusted", "write 1 writes plan untrusted",
 		"early 1 reads diff of write 1", "early 1 writes gate-results untrusted",
 		"polish 1 reads diff of write 1", "polish 1 reads gate-results of early 1", "polish 1 writes diff untrusted",
-		"late 1 reads diff of polish 1", "late 1 writes gate-results untrusted",
+		"late 1 reads diff of polish 1", "late 1 reads plan of write 1", "late 1 writes gate-results untrusted",
 		"deliver 1 reads review-findings of nothing",
 	}, w.handed(t, run))
 	for step, gates := range map[string]string{"early": "changed_files,secrets", "late": "build,changed_files,lint,tests"} {
@@ -798,7 +798,15 @@ func TestGates(t *testing.T) {
 	assert.Contains(t, w.text(t, "SELECT v.problem FROM plan_versions v JOIN steps s ON s.id = v.step_id WHERE s.run_id = $1 ORDER BY v.number DESC LIMIT 1", hostile), "only tada writes the field problem")
 	w.reset(t)
 	never, lies := w.start(t, "never-good", issue), w.start(t, "lies-in-its-plan", issue)
-	assert.Equal(t, []string{"failed", "failed"}, []string{w.end(t, never).Status, w.end(t, lies).Status})
+	// Only the new test is missing in the end. A person can accept that, and the
+	// lies open nothing more.
+	for _, run := range []uuid.UUID{never, lies} {
+		state := w.end(t, run)
+		assert.Equal(t, "succeeded", state.Status, state.EndReason)
+		assert.Equal(t, "reproduction", w.text(t, `SELECT string_agg(DISTINCT g.gate, ', ') FROM gate_results g JOIN steps s ON s.id = g.step_id
+			WHERE s.run_id = $1 AND s.attempt = 3 AND g.outcome = 'failed' AND g.for_person`, run))
+		assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
+	}
 	assert.Equal(t, gates(never, 1), gates(lies, 1))
 	assert.Contains(t, gates(lies, 1), "failed")
 	w.reset(t)
@@ -843,7 +851,7 @@ func TestOpenGate(t *testing.T) {
 			WHERE s.run_id = $1 AND s.name = 'gates' AND s.attempt = $2`, run, attempt)
 	}
 	assert.NotContains(t, results(run, 1), "tests passed", "an earlier try ends at the finding")
-	assert.Equal(t, "build passed false, changed_files passed false, dependencies passed false, existing_tests passed false, lint failed true, reproduction passed false, secrets passed false, test_integrity passed false, tests passed false", results(run, 3))
+	assert.Equal(t, "build passed false, changed_files passed false, criteria passed false, dependencies passed false, existing_tests passed false, lint failed true, reproduction passed false, secrets passed false, test_integrity passed false, tests passed false", results(run, 3))
 	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
 
 	// The next run starts from this staging.
