@@ -131,7 +131,7 @@ A good answer says first what is ready for tonight, then what is not and what it
 
 1. read_change for the difference, the gates and the problems, and read_item for what was asked.
 2. read_gate for each gate that did not pass. read_changed_file for each file that the difference leaves out.
-3. Compare the difference with the criteria, one by one. Do it yourself: what the agent says about its work is a claim, and not checked.
+3. Compare the difference with the criteria, one by one. Do it yourself: what the agent says about its work is a claim, and not checked. criteria in read_change has the tests that the agent named for each one, and whether they passed. Read these tests: would they fail if the criterion were not met? Name every criterion that is not shown, because I have to confirm it.
 
 A good answer is short: what the change does, which criterion is shown by what, what the gates did not check, changed tests and new packages, and what speaks against a yes, with file and line. Say which parts were cut or not read. Then take my questions.` + decisionIsMine, nil
 		},
