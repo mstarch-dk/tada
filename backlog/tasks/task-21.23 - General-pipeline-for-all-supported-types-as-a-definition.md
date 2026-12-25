@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T18:08:42Z'
+updated_date: '2026-12-25T18:36:12Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T18:08:42.923Z'
+  content: '2026-12-25T18:36:12.691Z'
 labels:
   - phase-2
   - definitions
@@ -171,6 +171,8 @@ Step C, phase 1 (2026-12-25), pull request 139, without the files of pull reques
 Left for phase 2, after 138: fill and store the record and the review at delivery (migration 00045), call judge in Load, put the texts pullInSpiteOf, pullDoubts and pullNotApplied into the pull request, the tests from start to promotion, and the guides and diagrams. Only runs of the pipeline work get a record, so bugfix keeps its rule.
 
 Owner, 2026-12-25: the fixed minimum of step C also has the check dependencies, and not test_integrity. So it is changed_files, secrets, dependencies, build, lint, tests, existing_tests, a reviewer, and reproduction for a bug fix. This replaces "the six always-checks" in the note on phase 1. Phase 2 adds a note to ADR-0039.
+
+Step C and threat T20 (2026-12-25): code that writes to GitHub cannot read the findings, and TestNoWayToGitHub in internal/review guards that. So internal/promotion knows only the result, the gates that did not apply and the numbers of doubted criteria. review.Show adds the text for the approver. Phase 2 stores the findings as an object of their own and not in promotion.Evidence, and calls review.Show in the service api, around promotion.API.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -1,51 +1,27 @@
 package promotion
 
 import (
-	"slices"
-
-	"tada/internal/artifact"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
-// reviewMessage is what a person sees of the reviewer. result is runs.review, and
-// found what the reviewer wrote, or nil if that is not stored. Nil if the run has
-// neither a result nor a record that asks for one.
-func reviewMessage(required *Requirements, result string, found *artifact.ReviewFindings, results []db.ListResultsForTreeRow, open []string) *tadav1.Review {
+// reviewMessage is what this package knows of the reviewer: the result, and which
+// warnings need an answer. This code writes to GitHub, so it never gets the
+// findings (threat T20). review.Show adds them for a person, in the service api.
+// Nil if the run has neither a result nor a record that asks for one.
+func reviewMessage(required *Requirements, result string, results []db.ListResultsForTreeRow, open []string) *tadav1.Review {
 	if result == "" && (required == nil || !required.Reviewer) {
 		return nil
 	}
 	if result != reviewPassed && result != reviewBlocked {
-		result, found = reviewNone, nil // never shown as a pass
+		result = reviewNone // never shown as a pass
 	}
-	if found == nil {
-		found = &artifact.ReviewFindings{}
-	}
-	review := &tadav1.Review{Result: result, Tree: found.Tree, Summary: found.Summary, NotChecked: found.NotChecked, InSpiteOf: openReview(open)}
-	for _, f := range found.Findings {
-		review.Findings = append(review.Findings, &tadav1.ReviewFinding{
-			Severity: f.Severity, Blocks: f.Blocks, Title: f.Title, Explanation: f.Explanation, File: f.File, Line: int32(f.Line), //nolint:gosec // of a file of at most 10 MB
-		})
-	}
-	slices.SortStableFunc(review.Findings, func(a, b *tadav1.ReviewFinding) int {
-		switch {
-		case a.Blocks == b.Blocks:
-			return 0
-		case a.Blocks:
-			return -1
-		}
-		return 1
-	})
+	review := &tadav1.Review{Result: result, InSpiteOf: openReview(open)}
 	for _, r := range results {
-		if gates.Outcome(r.Outcome) != gates.Warned {
-			continue
+		if gates.Outcome(r.Outcome) == gates.Warned {
+			review.Warnings = append(review.Warnings, &tadav1.WarningAnswer{Gate: r.Gate})
 		}
-		answer := &tadav1.WarningAnswer{Gate: r.Gate}
-		if at := slices.IndexFunc(found.Warnings, func(w artifact.WarningReview) bool { return w.Gate == r.Gate }); at >= 0 {
-			answer.Answered, answer.Acceptable, answer.Explanation = true, found.Warnings[at].Acceptable, found.Warnings[at].Explanation
-		}
-		review.Warnings = append(review.Warnings, answer)
 	}
 	return review
 }
