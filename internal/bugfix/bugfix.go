@@ -1,6 +1,6 @@
-// Package bugfix leads a work item to a change in staging: a person starts a
-// run on the accepted text, an agent works in a sandbox, tada commits, the gates
-// judge, and what passes goes to staging. The order, the gates, the prompt and the
+// Package bugfix leads a work item to a change that a person can approve: a
+// person starts a run on the accepted text, an agent works in a sandbox, tada
+// commits to the branch of the run, and the gates judge. The order, the gates, the prompt and the
 // budgets come from definitions. See README.md.
 package bugfix
 
@@ -30,11 +30,11 @@ const (
 	// gateAttempts is how often gates are called that break, or lose their worker.
 	gateAttempts = 3
 	maxLost      = 2 // sandboxes that were lost without a fault of the agent
-	maxUpdates   = 3 // times that another change was faster in staging
+	maxUpdates   = 3 // only for old histories: times that another change was faster in staging
 )
 
-// StagingBranch has the product and the changes that wait for their promotion.
-const StagingBranch = "staging/main"
+// mainBranch on Forgejo is a copy of the product's main (internal/promotion).
+const mainBranch = "main"
 
 // Settings are what a person chose for a run. They are in runs.settings.
 type Settings struct {

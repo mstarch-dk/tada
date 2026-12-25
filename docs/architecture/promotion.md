@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** A change that passed the gates gets to staging with `internal/stagingsync`, which the [bug-fix flow](../../internal/bugfix/README.md) uses. `integrations` keeps staging in step with the product and opens the pull request for a change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. It also reads which items of the backlog the merged pull requests of people complete. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** Each change is made on the product's `main` alone, on a branch of its own on Forgejo ([bug-fix flow](../../internal/bugfix/README.md)). `integrations` copies the product's `main` there and opens a pull request for each change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. It also reads which items of the backlog the merged pull requests of people complete. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 
@@ -8,29 +8,34 @@
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart TB
   subgraph staging_layer["forgejo: work in progress"]
-    scratch["Scratch branch"]
-    staging["staging/main"]
+    copy["main<br/>copy of the product"]
+    one["Branch of run A"]
+    two["Branch of run B"]
   end
   subgraph product_layer["GitHub: product"]
-    pr["Promotion<br/>pull request"]
     main["main"]
+    pr1["Pull request A"]
+    pr2["Pull request B"]
   end
 
-  scratch -->|"gates"| staging
-  staging -->|"same tree"| pr
-  pr -->|"GitHub CI"| main
-  main -->|"reset, replay"| staging
+  main -->|"copy"| copy
+  copy -->|"begin"| one
+  copy -->|"begin"| two
+  one -->|"gates, approval:<br/>same tree"| pr1
+  two -->|"gates, approval:<br/>same tree"| pr2
+  pr1 -->|"GitHub CI,<br/>merge"| main
+  pr2 -->|"GitHub CI,<br/>merge"| main
 
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class scratch,staging store
-  class pr,main external
+  class copy,one,two store
+  class pr1,pr2,main external
 ```
 
-A run's branch enters staging through the merge queue, where the gates run on the rebased tip. Only the tree that was tested is promoted. After a promotion, staging is reset to GitHub's `main`, the source of truth, and what is not promoted yet is replayed on top.
+GitHub's `main` is the source of truth. A run begins at the copy of it, and only the tree that was tested and approved is promoted.
 
-Gates in staging decide **whether to promote**. CI on GitHub decides **whether the change is good for the product**. When they disagree, tada records a `ci_divergence`.
+Gates in tada decide **whether to promote**. CI on GitHub decides **whether the change is good for the product**. When they disagree, tada records a `ci_divergence`.
 
 ## Who may write where
 
@@ -38,12 +43,12 @@ Decided in [ADR-0016](../adr/0016-protected-paths-and-dogfooding-rules.md). The 
 
 | Branch | Who writes | Protected paths |
 | --- | --- | --- |
-| Scratch branch of a run | Only the agent of that run | The push is refused by Forgejo |
-| `staging/main` and all others | Only tada's services | Come only from GitHub's `main`, when a person changed them |
+| Branch of a run | Only the agent of that run, and tada | The push is refused by Forgejo |
+| `main` on Forgejo and all others | Only tada's services | Come only from GitHub's `main`, when a person changed them |
 | `platform-config`, on Forgejo | Only the owner, and `main` only by a pull request | The whole repository; tada's services only read it |
 | GitHub, `main` | Nobody directly; a pull request with approval | The owner must approve |
 
-Forgejo refuses a force push to any of these branches, administrators included. That is why a reset is a new commit.
+Forgejo refuses a force push to any of these branches, administrators included. So the copy of `main` only moves forward.
 
 ## How a definition gets to tada
 
@@ -82,31 +87,37 @@ flowchart LR
 - **Nobody can change or delete a version.** The highest number is the current one.
 - **Runs still use the definitions in the binary of tada.** The manifest names the hash of each, and the newest version with the same text.
 
-## How staging is reset
+## Each change stands alone
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
 flowchart LR
-  old["Old staging"] --> reset["Reset<br/>tree of the product"]
-  product["Commit on<br/>GitHub main"] -->|"last parent"| reset
-  reset --> a["Change A"]
-  a --> b["Change B"]
-  b --- tip(["staging/main"])
-  a -->|"same tree"| pr["Promotion<br/>pull request"]
+  m1["main<br/>of before"] --> m2["Merge<br/>of A"]
+  m2 --> m3["main<br/>of now"]
+  m1 --> a["Change A"]
+  a -->|"merged"| m2
+  m1 --> b["Change B<br/>approved tree"]
+  b --> up["Update branch,<br/>by a person"]
+  m3 --> up
+  up -->|"CI, merge"| later["main<br/>with A and B"]
+  m3 --> later
 
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class old,reset,a,b,tip store
-  class product,pr external
+  class m1,m2,m3,a,b,later external
+  class up person
 ```
 
-- **Staging is the product's `main` plus the changes that wait, one commit for each.** tada calculates it again when the product moves, and publishes everything with one ordinary push: all of it or nothing.
-- **The history says what staging consists of.** The reset has the product's commit as last parent, and each change has its id. A commit that does not fit this format is damage: tada then changes and promotes nothing, and a person follows [repair-staging.md](../runbooks/repair-staging.md).
-- **Only the first change can be promoted.** The tree of B contains A too, so nobody tested B alone. When A is merged and nothing else happened, the tree of B stays the same and its gate results still count.
+- **No change contains another one.** Its pull request is one commit, with the approved tree, on the `main` where its run began. So people see only its own difference, and can merge in any order.
+- **Results and an approval belong to the tree of the change,** and stay when `main` moves.
+- **When `main` has moved,** GitHub asks for a branch that is up to date before the merge. A person presses *Update branch* on the pull request, and GitHub's CI tests both together. tada's gates do not do that yet; it is part 3 of TASK-30.2 [Pull requests without an approval].
+- **A change that no longer fits** goes to a person before it has a pull request: when both changed the same place, or when the product already has it. An open pull request stays open, and GitHub shows the conflict.
+- **At most ten changes of a repository are open.** Runs that work and changes that wait for a decision count too, so an approval never waits for a place. At the limit, no new item begins. Runs of a script or a recording and plans do not count, because they never get to GitHub.
 - **A change counts as merged when its pull request says so.** After a squash or a rebase, no hash shows it.
-- **A conflict leaves staging, and the other changes go on.** The branch `conflict/<change>/<commit>` on Forgejo has staging as first parent, the change as second parent, and markers in the files. It is deleted with the run ([ADR-0029](../adr/0029-delete-the-branches-of-deleted-runs-while-no-run-can-write.md)).
-- If somebody rewrote the history of GitHub's `main`, tada stops and asks a person.
+- **If somebody rewrote the history of GitHub's `main`,** tada opens nothing more there and asks a person ([what to do](../runbooks/changes-side-by-side.md#the-product-was-rewritten)).
+- **A repository from before 2026-12-25** first [finishes what waits in `staging/main`](../runbooks/changes-side-by-side.md#go-over-from-stagingmain). Until then, no run begins there.
 
 ## A person commits at a bad moment
 
@@ -121,34 +132,35 @@ sequenceDiagram
 
   Note over F: gates passed for this tree
   H->>I: approve this tree, in tada
-  I->>G: push a branch with this tree
-  I->>F: the same tree in staging?
-  I->>G: main and branch as expected?
-  I->>G: open pull request
-  G->>G: run CI
-  alt nobody commits to main
+  I->>G: main of now?
+  I->>F: copy it
+  alt the change does not fit any more
+    Note over I,H: the work item goes to a person
+  else it fits
+    I->>F: the same tree on the branch of the run?
+    I->>G: push a branch with this tree
+    I->>G: the branch as expected?
+    I->>G: open pull request
+    opt main moves afterwards
+      H->>G: Update branch
+    end
+    G->>G: run CI
     H->>G: merge
     I->>G: what became of it?
-    I->>F: replay the rest
-  else a person commits to main
-    I->>F: reset and replay
-    Note over F,I: another tree: the approval is worth nothing
-    I->>G: close pull request
-    Note over I,H: the work item goes to a person
   end
 ```
 
-If something differs at the comparison (steps 3 and 4), no pull request opens. The comparison asks both hosts at that moment, so it does not depend on how often tada looks at GitHub.
+If the branch of the run or the branch on GitHub has something else than the approved tree, no pull request opens. The comparison asks both hosts at that moment.
 
-**A pause of the repository or of everything** stops this before step 2 and again before step 5, until somebody [resumes it](../runbooks/stop-runs.md). What is open already goes on.
+**A pause of the repository or of everything** stops this before step 5 and again before step 7, until somebody [resumes it](../runbooks/stop-runs.md). What is open already goes on.
 
-**The gates do not run again by themselves yet.** A change with a new tree leaves staging, and its work item goes to a person, who can start a new run.
+**The gates do not run again by themselves yet.** When `main` moves after the pull request was opened, only GitHub's CI sees both together. So GitHub must refuse the merge until the branch is up to date. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
 
-The comparison cannot help when the person commits *after* the pull request was opened. Then GitHub must refuse the merge until the branch is up to date. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
+**One thing is not tried on GitHub:** the rules also want an approval of the most recent push by somebody else than who pushed. Whoever presses *Update branch* may count as that person, and then cannot approve the merge alone.
 
 Webhooks come in phase 3. Until then, tada asks GitHub once a minute.
 
-The plan calls the part that resets staging the *sync controller*. It is in `integrations`, because only this service may hold the credential for GitHub.
+The plan calls the part that copies `main` the *sync controller*. It is in `integrations`, because only this service may hold the credential for GitHub.
 
 ## Who decides, and on what
 
@@ -157,9 +169,9 @@ The plan calls the part that resets staging the *sync controller*. It is in `int
 - **An approval can accept a gate that failed** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)): `lint`, `test_integrity`, `existing_tests` or `reproduction`, after the last try of the agent. It names exactly the gates that failed and has a reason. Both are stored, and the pull request shows them. The promotion compares the gates again.
 - **Not possible to approve:** a tree for which any other gate did not pass, and a run in which a script or a recording took the place of the model.
 - **Every type of file can be approved** ([ADR-0042](../adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
-- **A rejection needs a reason.** The change leaves staging and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
+- **A rejection needs a reason.** The change is withdrawn and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
 - **The owner can [allow a repository to work without an approval](../admin/unattended.md).** The permission and its conditions are built, and nothing uses them yet: every change still needs this decision.
-- Before the approval, no branch of the change is on GitHub. Afterwards, one promotion at a time for each repository.
+- Before the approval, no branch of the change is on GitHub. Afterwards, each change has its own pull request, at most ten for each repository.
 
 ### The conditions for work without an approval
 

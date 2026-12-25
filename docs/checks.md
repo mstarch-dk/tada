@@ -45,7 +45,7 @@ The quick checks are `test`, `generate-check`, `lint`, `helm-lint`, `supply-chai
 | `make artifacts-test` | a step reads an artifact that its definition does not name or that belongs to another run, or an artifact can be changed. Needs Docker |
 | `make credentials-test` | the credentials of a run reach another run or outlive their own, or the commands to [change the signing key](runbooks/change-run-token-key.md) do not work. Needs Docker |
 | `make definitions-test` | a version of the definitions gets into Postgres without the owner's signature or a merge, or changes there unnoticed. Needs Docker |
-| `make staging-test` | staging and product get out of step, or the commands in the [repair procedure](runbooks/repair-staging.md) do not work. Needs Docker |
+| `make promotion-test` | something else than the approved tree gets to the product, a change blocks another one, more than ten are open, or the way [over from `staging/main`](runbooks/changes-side-by-side.md) does not work. Needs Docker |
 | `make sandbox-test` | a sandbox reaches what it must not, a limit does not hold, or something is left after a crash. Run it with `SANDBOX_RUNTIME=runsc` and with `SANDBOX_PROXY=1` too. Needs Docker |
 | `make agentrun-test` | an agent breaks the contract: it starts twice, loses events, follows files of the branch or cannot be stopped. Run it with `SANDBOX_RUNTIME=runsc` too. Needs Docker and about 4 GB of images |
 | `make bugfix-test` | a malicious issue gets a secret out, failed gates do not go back to the agent, or a stop or limit leaves something running. Needs Docker and about 7 minutes; `RUN=TestStart` is one test |

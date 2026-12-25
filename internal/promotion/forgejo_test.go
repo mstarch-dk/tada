@@ -1,6 +1,6 @@
 //go:build promotion
 
-// The way from staging to the product, on two real Forgejos with the branch
+// The way from the branch of a run to the product, on two real Forgejos with the branch
 // rules of dev/seed, a Postgres and a MinIO. Run them with `make
 // promotion-test`, which starts throwaway ones.
 //
@@ -32,7 +32,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
@@ -43,7 +42,9 @@ import (
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
-	"tada/internal/stagingsync"
+	"tada/internal/gitclone"
+	"tada/internal/runcontrol"
+	"tada/internal/runcreds"
 )
 
 const (
@@ -135,7 +136,7 @@ type files map[string]string
 
 var repositories atomic.Int64
 
-// world is a repository in staging and on the product, with the two services.
+// world is a repository in Forgejo and on the product, with the two services.
 type world struct {
 	name, path   string
 	id           uuid.UUID
@@ -143,8 +144,8 @@ type world struct {
 	staging      host   // tada-bot
 	person       host   // at the product
 	productBot   host
-	syncer       *stagingsync.Syncer
-	fixtures     *pgxpool.Pool // with all rights
+	clone        *gitclone.Clone // of Forgejo, as the worker has it
+	fixtures     *pgxpool.Pool   // with all rights
 	keeper       *Keeper
 	api          string
 	approver     tadav1connect.ChangeServiceClient
@@ -199,11 +200,9 @@ func newWorld(t *testing.T) *world {
 	require.NoError(t, w.fixtures.QueryRow(ctx, `INSERT INTO people (issuer, subject, login) VALUES ('test', $1, 'starter') RETURNING id`, name).Scan(&w.startedBy))
 
 	var err error
-	w.syncer, err = stagingsync.Open(ctx, filepath.Join(t.TempDir(), "clone"),
-		stagingsync.Remote{URL: w.staging.url + "/" + org + "/" + name + ".git", Branch: stagingBranch, User: bot, Token: w.staging.token},
-		stagingsync.Remote{URL: w.productBot.url + "/" + org + "/" + name + ".git", Branch: "main", User: bot, Token: w.productBot.token})
+	w.clone, err = gitclone.Open(ctx, filepath.Join(t.TempDir(), "clone"), w.keeper.staging(w.row(), "main"))
 	require.NoError(t, err)
-	w.round(t) // makes the staging branch
+	w.round(t) // makes main on Forgejo
 	return w
 }
 
@@ -258,8 +257,8 @@ func (w *world) write(t *testing.T, message string, change files) string {
 }
 
 type change struct {
-	run uuid.UUID
-	stagingsync.Change
+	run          uuid.UUID
+	Commit, Tree string
 }
 
 // origin says who did the work of a run.
@@ -267,32 +266,30 @@ type origin struct{ mode, provider, executor string }
 
 var realModel = origin{"live", "mistral", "codex"}
 
-// deliver brings a change to staging and writes the rows that a finished run
-// leaves behind.
+// deliver pushes the branch of a run, which begins at main on Forgejo, and writes
+// the rows that a finished run leaves behind.
 func (w *world) deliver(t *testing.T, from origin, content files) change {
 	t.Helper()
 	ctx, run := t.Context(), uuid.New()
-	now, err := w.syncer.Read(ctx)
+	base := w.checkoutCopy(t)
+	c := change{run, w.write(t, "work of an agent", content), ""}
+	c.Tree = git(t, w.dir, "rev-parse", "HEAD^{tree}")
+	git(t, w.dir, "push", "--quiet", w.staging.git(w.name), "HEAD:refs/heads/"+runcreds.Branch(run))
+	_, err := w.clone.Fetch(ctx, w.keeper.staging(w.row(), runcreds.Branch(run)), "refs/test/run")
 	require.NoError(t, err)
-	git(t, w.dir, "fetch", "--quiet", w.staging.git(w.name), stagingBranch)
-	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-	git(t, w.dir, "push", "--quiet", w.staging.git(w.name), w.write(t, "work of an agent", content)+":refs/heads/run/"+run.String())
-	added, conflicts, err := w.syncer.Add(ctx, run.String(), "run/"+run.String(), now.Tip)
-	require.NoError(t, err)
-	require.Empty(t, conflicts)
 
 	code, checked := uuid.New(), uuid.New()
 	w.exec(t, `INSERT INTO work_items (id, repository_id, type, state, title, body, created_by, source_url)
 		VALUES ($1, $2, 'bug_fix', 'in_progress', 'A wrong total', 'b', $3, 'https://github.com/acme/x/issues/1')`, run, w.id, w.startedBy)
 	w.exec(t, `INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by, ended_at, staging_commit, staging_tree)
-		VALUES ($1, $1, 'succeeded', 'A wrong total', 'b', $2, 1000000, $3, now(), $4, $5)`, run, now.Tip, w.startedBy, added.Commit, added.Tree)
+		VALUES ($1, $1, 'succeeded', 'A wrong total', 'b', $2, 1000000, $3, now(), $4, $5)`, run, base, w.startedBy, c.Commit, c.Tree)
 	w.exec(t, `INSERT INTO steps (id, run_id, name, status, ended_at) VALUES ($1, $3, 'code', 'succeeded', now()), ($2, $3, 'gates', 'succeeded', now())`, code, checked, run)
 	if from != (origin{}) {
 		w.exec(t, `INSERT INTO run_manifests (step_id, tada_version, executor, executor_version, model, gateway_mode, data_level, image_digest, environment_sha256, prompt_sha256)
 			VALUES ($1, 'v', $2, 'v', 'm', $3, 'eu', 'd', repeat('a', 64), repeat('a', 64))`, code, from.executor, from.mode)
 		w.exec(t, `INSERT INTO model_calls (step_id, provider, endpoint, model, status, ended_at, cost_microeuro) VALUES ($1, $2, 'e', 'm', 'succeeded', now(), 250000)`, code, from.provider)
 	}
-	evidence, err := Describe(ctx, w.syncer.Clone(), added.Commit, "The total is right.\nBefore: 3\nAfter: 4")
+	evidence, err := Describe(ctx, w.clone, base, c.Commit, "The total is right.\nBefore: 3\nAfter: 4")
 	require.NoError(t, err)
 	evidence.Note = &backlog.ClosingNote{Step: code, Done: "Rounds once", Decided: "Late, for the cents", NotChecked: "Other currencies"}
 	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $2, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run)
@@ -300,9 +297,17 @@ func (w *world) deliver(t *testing.T, from origin, content files) change {
 	require.NoError(t, evidence.Store(ctx, db.New(w.fixtures), storage(t, "orchestrator-worker"), bucket, run, checked))
 	for _, gate := range gates.All {
 		w.exec(t, `INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
-			SELECT $1, $2, $3, 'passed', 'ok', '{"the speed"}', id FROM artifacts WHERE step_id = $1`, checked, string(gate), added.Tree)
+			SELECT $1, $2, $3, 'passed', 'ok', '{"the speed"}', id FROM artifacts WHERE step_id = $1`, checked, string(gate), c.Tree)
 	}
-	return change{run, added}
+	return c
+}
+
+// checkoutCopy checks out main on Forgejo and returns its commit.
+func (w *world) checkoutCopy(t *testing.T) string {
+	t.Helper()
+	git(t, w.dir, "fetch", "--quiet", w.staging.git(w.name), "main")
+	git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+	return git(t, w.dir, "rev-parse", "HEAD")
 }
 
 // noteForAgents is what other agents could read of the closing note of a change.
@@ -324,7 +329,11 @@ func (w *world) round(t *testing.T) {
 
 // tryRound does what the service does each minute, for this repository only.
 func (w *world) tryRound(t *testing.T) error {
-	return w.keeper.repository(t.Context(), db.ListRepositoriesRow{ID: pgUUID(w.id), StagingName: org + "/" + w.name, ProductName: org + "/" + w.name})
+	return w.keeper.repository(t.Context(), w.row())
+}
+
+func (w *world) row() db.ListRepositoriesRow {
+	return db.ListRepositoriesRow{ID: pgUUID(w.id), StagingName: org + "/" + w.name, ProductName: org + "/" + w.name}
 }
 
 // commit puts a change of a person on the product, through a pull request.
@@ -406,15 +415,23 @@ func (w *world) events(t *testing.T, c change) string {
 	return w.text(t, `SELECT coalesce(string_agg(type, ' ' ORDER BY id), '') FROM events WHERE run_id = $1`, c.run)
 }
 
+// waiting are the changes that can still get a pull request.
 func (w *world) waiting(t *testing.T) []string {
 	t.Helper()
-	now, err := w.syncer.Read(t.Context())
+	runs, err := db.New(w.fixtures).ListWaitingChanges(t.Context(), pgUUID(w.id))
 	require.NoError(t, err)
 	ids := []string{}
-	for _, c := range now.Changes {
-		ids = append(ids, c.ID)
+	for _, run := range runs {
+		ids = append(ids, uuid.UUID(run.Bytes).String())
 	}
 	return ids
+}
+
+// reject says no to a change, whatever became of it.
+func (w *world) reject(t *testing.T, c change) {
+	t.Helper()
+	_, err := w.approver.RejectChange(t.Context(), connect.NewRequest(&tadav1.RejectChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: "a mistake"}))
+	require.NoError(t, err)
 }
 
 // TestPromotion is the whole way, with every decision that a person makes.
@@ -693,20 +710,48 @@ func TestCriteriaWithoutTest(t *testing.T) {
 	require.Equal(t, "1", w.text(t, `SELECT data->>'not_shown' FROM events WHERE run_id = $1 AND type = 'change.approved'`, c.run))
 }
 
-// TestStagingIsGone: a staging that had changes is repaired by a person, and not
-// made anew without them.
-func TestStagingIsGone(t *testing.T) {
+// TestCopyOfMain: main on Forgejo follows the product with ordinary pushes. If
+// it has something that the product has not, nothing new opens, and what a person
+// does with the open pull requests still counts.
+func TestCopyOfMain(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
-	// Another repository on Forgejo, which has no staging: this one refuses to
-	// delete its own.
-	row := db.ListRepositoriesRow{ID: pgUUID(w.id), StagingName: org + "/go-stockroom", ProductName: org + "/" + w.name}
-	require.ErrorIs(t, w.keeper.repository(t.Context(), row), stagingsync.ErrNoBranch)
-	w.requireStates(t, c, "", "in_progress")
+	w.commit(t, files{"notes.txt": "by a person\n"})
+	w.round(t)
+	require.Equal(t, w.main(t, 1)[0], w.checkoutCopy(t))
+
+	open := w.deliver(t, realModel, files{"a.txt": "a\n"})
+	w.approve(t, open)
+	w.round(t)
+	approved := w.deliver(t, realModel, files{"b.txt": "b\n"})
+	w.approve(t, approved)
+
+	// As after a push by force to the product, which its rules refuse here.
+	w.checkoutCopy(t)
+	w.write(t, "no longer on the product", files{"old.txt": "old\n"})
+	git(t, w.dir, "push", "--quiet", w.staging.git(w.name), "HEAD:refs/heads/main")
+	w.merge(t, w.number(t, open))
+	require.ErrorIs(t, w.tryRound(t), ErrProductRewritten)
+	w.requireStates(t, open, "merged", "done")
+	w.requireStates(t, approved, "", "in_progress")
+	require.Len(t, w.pulls(t), 1)
+
+	// The commands of docs/runbooks/changes-side-by-side.md.
+	rules := w.path + "/branch_protections"
+	admin := host{w.staging.url, admin, env(t, "FORGEJO_ADMIN_TOKEN")}
+	var rule object
+	admin.must(t, "GET", rules+"/**", nil, &rule)
+	git(t, w.dir, "fetch", "--quiet", "origin", "main")
+	_, err := tryGit(w.dir, "push", "--quiet", "--force", admin.git(w.name), "FETCH_HEAD:refs/heads/main")
+	require.Error(t, err, "the rule refuses it")
+	require.NoError(t, admin.call(t.Context(), "DELETE", rules+"/**", nil, nil))
+	git(t, w.dir, "push", "--quiet", "--force", admin.git(w.name), "FETCH_HEAD:refs/heads/main")
+	admin.must(t, "POST", rules, rule, nil)
+	w.round(t)
+	w.requireStates(t, approved, "open", "in_progress")
 }
 
-// TestReject takes the change out of staging and gives it to a person.
+// TestReject gives the change to a person.
 func TestReject(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -723,83 +768,122 @@ func TestReject(t *testing.T) {
 	require.Contains(t, w.text(t, `SELECT data::text FROM events WHERE run_id = $1 AND type = 'change.rejected'`, c.run), "The rounding is wrong")
 
 	w.round(t)
-	require.Empty(t, w.waiting(t), "it left staging")
+	require.Empty(t, w.waiting(t))
 	require.Empty(t, w.branches(t))
 	_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree}))
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "nobody can approve it any more")
 }
 
-// TestChangedAfterApproval moves the product or staging at each moment between
-// the approval and the pull request. Each time, no pull request opens and the
-// change goes to a person.
-func TestChangedAfterApproval(t *testing.T) {
+// TestProductMoves: main moves at each moment between the approval and the pull
+// request. If the change still fits, its approval counts, and the pull request
+// has exactly the approved tree. If not, a person gets the change.
+func TestProductMoves(t *testing.T) {
 	t.Parallel()
-	for _, when := range []point{"", recorded, pushed} {
-		for _, what := range []string{"product", "staging", "branch"} {
-			if what == "branch" && when != pushed {
-				continue
-			}
-			t.Run(fmt.Sprintf("%s at %q", what, when), func(t *testing.T) {
+	mine := strings.Replace(lines, "one", "ONE", 1)
+	for _, when := range []point{"approved", recorded, pushed} {
+		for what, theirs := range map[string]string{
+			"fits": strings.Replace(lines, "seven", "SEVEN", 1), "conflict": strings.Replace(lines, "one", "1", 1), "same": mine,
+		} {
+			t.Run(fmt.Sprintf("%s, %s", when, what), func(t *testing.T) {
 				t.Parallel()
 				w := newWorld(t)
-				c := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
+				c := w.deliver(t, realModel, files{"prices.txt": mine})
 				w.approve(t, c)
-				move := func() {
-					switch what {
-					case "product":
-						w.commit(t, files{"prices.txt": strings.Replace(lines, "seven", "SEVEN", 1)})
-					case "staging":
-						// As if the synchronisation of the worker had moved it.
-						w.commit(t, files{"notes.txt": "by a person\n"})
-						_, err := w.syncer.Sync(t.Context(), func(context.Context, string) (stagingsync.Promotion, error) { return stagingsync.Promotion{}, nil })
-						require.NoError(t, err)
-					case "branch":
-						git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
-						git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-						w.write(t, "smuggled", files{"notes.txt": "smuggled\n"})
-						git(t, w.dir, "push", "--quiet", w.productBot.git(w.name), "HEAD:refs/heads/"+w.branch(t, c))
-					}
-				}
-				done := false
+				base := w.main(t, 1)[0]
+				killed := errors.New("killed")
 				w.keeper.at = func(p point) error {
-					if p == when && !done {
-						done = true
-						move()
+					if p == when {
+						return killed
 					}
 					return nil
 				}
-				if when == "" {
-					done = true
-					move()
+				if when != "approved" {
+					require.ErrorIs(t, w.tryRound(t), killed)
 				}
-				err := w.tryRound(t)
-				require.True(t, done)
-				require.Empty(t, w.pulls(t), "no pull request with something else than the approved tree")
-				if what == "branch" {
-					require.ErrorContains(t, err, "and not the approved tree")
-					w.round(t) // sets the branch again
+				w.keeper.at = nil
+				w.commit(t, files{"prices.txt": theirs})
+				w.round(t)
+				w.round(t)
+				if what == "fits" {
 					w.requireStates(t, c, "open", "in_progress")
 					require.Len(t, w.pulls(t), 1)
 					git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
-					require.Equal(t, c.Tree, git(t, w.dir, "rev-parse", "FETCH_HEAD^{tree}"))
+					require.Equal(t, []string{c.Tree, base}, strings.Fields(git(t, w.dir, "log", "-1", "--format=%T %P", "FETCH_HEAD")), "the approved tree, on the main of before")
+					w.updateBranch(t, w.number(t, c))
+					w.merge(t, w.number(t, c))
+					w.round(t)
+					w.requireStates(t, c, "merged", "done")
+					require.Equal(t, strings.TrimSpace(strings.Replace(mine, "seven", "SEVEN", 1)), git(t, w.dir, "show", w.main(t, 1)[0]+":prices.txt"))
 					return
 				}
-				require.NoError(t, err)
-				w.round(t)
-				w.round(t)
-				if when == "" {
-					w.requireStates(t, c, "", "needs_person")
-				} else {
-					w.requireStates(t, c, "closed", "needs_person")
+				promotion := "closed"
+				if when == "approved" {
+					promotion = ""
 				}
+				w.requireStates(t, c, promotion, "needs_person")
+				why := map[string]string{"conflict": `both changed ["prices.txt"]`, "same": "already has the same change"}[what]
+				require.Contains(t, w.text(t, `SELECT withdrawn_reason FROM runs WHERE id = $1`, c.run), why)
 				require.Empty(t, w.pulls(t))
 				require.Empty(t, w.branches(t), "the branch is gone from the product")
 				require.Empty(t, w.waiting(t))
-				_, err = w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree}))
+				_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree}))
 				require.ErrorContains(t, err, "start a new run")
 			})
 		}
 	}
+}
+
+// updateBranch is the button "Update branch" of a pull request, pressed by a person.
+func (w *world) updateBranch(t *testing.T, number int32) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		return w.person.call(t.Context(), "POST", fmt.Sprintf("%s/pulls/%d/update", w.path, number), nil, nil) == nil
+	}, 20*time.Second, 200*time.Millisecond)
+}
+
+// TestOtherBranch: somebody pushes to the branch of the run, or to that on the
+// product. No pull request opens with something else than the approved tree.
+func TestOtherBranch(t *testing.T) {
+	t.Parallel()
+	smuggle := func(t *testing.T, w *world, from, to string) {
+		git(t, w.dir, "fetch", "--quiet", from, to)
+		git(t, w.dir, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+		w.write(t, "smuggled", files{"notes.txt": "smuggled\n"})
+		git(t, w.dir, "push", "--quiet", from, "HEAD:"+to)
+	}
+	t.Run("on the product", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t)
+		c := w.deliver(t, realModel, files{"a.txt": "a\n"})
+		w.approve(t, c)
+		done := false
+		w.keeper.at = func(p point) error {
+			if p == pushed && !done {
+				done = true
+				smuggle(t, w, w.productBot.git(w.name), "refs/heads/"+w.branch(t, c))
+			}
+			return nil
+		}
+		require.ErrorContains(t, w.tryRound(t), "and not the approved tree")
+		require.True(t, done)
+		require.Empty(t, w.pulls(t))
+		w.round(t) // sets the branch again
+		w.requireStates(t, c, "open", "in_progress")
+		require.Len(t, w.pulls(t), 1)
+		git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, c))
+		require.Equal(t, c.Tree, git(t, w.dir, "rev-parse", "FETCH_HEAD^{tree}"))
+	})
+	t.Run("on Forgejo", func(t *testing.T) {
+		t.Parallel()
+		w := newWorld(t)
+		c := w.deliver(t, realModel, files{"a.txt": "a\n"})
+		w.approve(t, c)
+		smuggle(t, w, w.staging.git(w.name), "refs/heads/"+runcreds.Branch(c.run))
+		w.round(t)
+		w.requireStates(t, c, "", "needs_person")
+		require.Contains(t, w.text(t, `SELECT withdrawn_reason FROM runs WHERE id = $1`, c.run), "not what the gates have seen")
+		require.Empty(t, w.branches(t))
+	})
 }
 
 // TestStops ends the service at each point. The next one goes on, and there is
@@ -831,7 +915,7 @@ func TestStops(t *testing.T) {
 }
 
 // TestTakenBack ends an approval at each point. Afterwards nothing of the change
-// is on the product, and the next change is free.
+// is on the product.
 func TestTakenBack(t *testing.T) {
 	t.Parallel()
 	for _, when := range []point{recorded, pushed, opened, "open"} {
@@ -956,7 +1040,7 @@ func TestPausedWithOpenPull(t *testing.T) {
 		w.merge(t, w.pulls(t)[0].Number)
 		w.round(t)
 		w.requireStates(t, c, "merged", "done")
-		require.Empty(t, w.waiting(t), "staging follows the product")
+		require.Empty(t, w.waiting(t))
 	})
 	t.Run("taken back", func(t *testing.T) {
 		w, c := begin(t, "")
@@ -1087,72 +1171,120 @@ func TestOlderBranch(t *testing.T) {
 	require.Empty(t, w.branches(t))
 }
 
-// TestOneAtATime: the tree of the second change contains the first one, so it
-// waits until the first one is on the product.
-func TestOneAtATime(t *testing.T) {
+// TestSideBySide: changes have pull requests at the same time, whatever became of
+// the others. A merge leaves the others open, with their approvals.
+func TestSideBySide(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	first := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
-	second := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	second := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "seven", "SEVEN", 1)})
+	third := w.deliver(t, realModel, files{"notes.txt": "third\n"})
+	w.approve(t, third)
+	w.round(t)
+	w.requireStates(t, third, "open", "in_progress")
 	w.approve(t, second)
 	w.round(t)
-	require.Empty(t, w.branches(t), "the second one waits for the first, which nobody approved")
-	w.approve(t, first)
-	w.round(t)
-	w.round(t)
-	pulls := w.pulls(t)
-	require.Len(t, pulls, 1)
-	require.Equal(t, w.branch(t, first), pulls[0].Head.Ref)
+	w.requireStates(t, second, "open", "in_progress")
+	w.requireStates(t, first, "", "in_progress") // nobody has approved it
+	require.Len(t, w.pulls(t), 2)
+	git(t, w.dir, "fetch", "--quiet", "origin", "refs/heads/"+w.branch(t, second))
+	require.Equal(t, "prices.txt", git(t, w.dir, "diff", "--name-only", "FETCH_HEAD^", "FETCH_HEAD"), "only its own difference")
 
-	// Another process cannot begin a second one: the lock is taken, and the
-	// database refuses it.
+	// The database refuses a second open promotion of the same change.
+	w.exec(t, `INSERT INTO approvals (run_id, tree_hash, decision, is_exception, decided_by) VALUES ($1, repeat('d', 40), 'approved', false, $2)`, second.run, w.startedBy)
+	_, err := w.fixtures.Exec(t.Context(), `INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, branch)
+		SELECT run_id, id, tree_hash, repeat('d', 40), $2, 'tada/x' FROM approvals WHERE run_id = $1 AND tree_hash = repeat('d', 40)`, second.run, w.id)
+	require.ErrorContains(t, err, "one_active_promotion_for_each_run")
+
+	// Another process does nothing meanwhile: the lock is taken.
 	conn, err := w.fixtures.Acquire(t.Context())
 	require.NoError(t, err)
 	free, err := db.New(conn).TryLockRepository(t.Context(), w.id.String())
 	require.NoError(t, err)
 	require.True(t, free)
-	w.merge(t, pulls[0].Number)
+	w.merge(t, w.number(t, third))
 	w.round(t)
-	w.requireStates(t, first, "open", "in_progress")
+	w.requireStates(t, third, "open", "in_progress")
 	require.NoError(t, db.New(conn).UnlockRepository(t.Context(), w.id.String()))
 	conn.Release()
-	approval := uuid.MustParse(w.text(t, `SELECT id::text FROM approvals WHERE run_id = $1`, second.run))
-	err = pgx.BeginFunc(t.Context(), w.fixtures, func(tx pgx.Tx) error {
-		return db.New(tx).CreatePromotion(t.Context(), db.CreatePromotionParams{StagingCommit: second.Commit, Branch: w.branch(t, second), ApprovalID: pgUUID(approval)})
-	})
-	require.ErrorContains(t, err, "one_promotion_at_a_time")
 
-	// The merge gives main the tree on which the second one was tested, so its
-	// approval still counts.
 	w.round(t)
-	w.requireStates(t, first, "merged", "done")
-	w.round(t)
+	w.requireStates(t, third, "merged", "done")
 	w.requireStates(t, second, "open", "in_progress")
-	require.Len(t, w.pulls(t), 2)
+	w.approve(t, first) // on what a person saw before the merge
+	w.round(t)
+	w.requireStates(t, first, "open", "in_progress")
+	for _, c := range []change{second, first} {
+		w.updateBranch(t, w.number(t, c))
+		w.merge(t, w.number(t, c))
+		w.round(t)
+		w.requireStates(t, c, "merged", "done")
+	}
+	require.Equal(t, w.main(t, 1)[0], w.checkoutCopy(t))
+	content, err := os.ReadFile(filepath.Join(w.dir, "prices.txt"))
+	require.NoError(t, err)
+	require.Equal(t, strings.NewReplacer("one", "ONE", "seven", "SEVEN").Replace(lines), string(content))
 }
 
-// TestProductMovesLater: nobody tested what a merge would give now, so tada
-// closes its pull request.
-func TestProductMovesLater(t *testing.T) {
+// TestTenAtMost: an approved change waits while as many pull requests are open as
+// a person should have to read.
+func TestTenAtMost(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	c := w.deliver(t, realModel, files{"prices.txt": strings.Replace(lines, "one", "ONE", 1)})
-	w.approve(t, c)
+	var changes []change
+	for i := range runcontrol.MaxOpenChanges + 1 {
+		c := w.deliver(t, realModel, files{fmt.Sprintf("%d.txt", i): "x\n"})
+		w.approve(t, c)
+		changes = append(changes, c)
+	}
+	last := changes[runcontrol.MaxOpenChanges]
 	w.round(t)
-	w.requireStates(t, c, "open", "in_progress")
-	w.commit(t, files{"prices.txt": strings.Replace(lines, "seven", "SEVEN", 1)})
+	require.Len(t, w.pulls(t), runcontrol.MaxOpenChanges)
+	w.requireStates(t, last, "", "in_progress")
+	w.reject(t, changes[0])
 	w.round(t)
-	w.round(t)
-	w.requireStates(t, c, "closed", "needs_person")
-	pulls := w.pulls(t)
-	require.Len(t, pulls, 1)
-	require.Equal(t, "closed", pulls[0].State)
-	require.Contains(t, pulls[0].Body, "tada closed this pull request")
-	require.Empty(t, w.waiting(t))
+	w.requireStates(t, last, "open", "in_progress")
 }
 
-// TestClosedByAPerson and a conflict with the product both give the change to a
-// person.
+// TestGoingOver: a repository from before migration 00043 begins the new way when
+// nothing waits in staging/main any more. A made-up change stops nothing.
+func TestGoingOver(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	open := w.deliver(t, realModel, files{"a.txt": "a\n"})
+	w.approve(t, open)
+	w.round(t)
+	waits, old := w.deliver(t, realModel, files{"b.txt": "b\n"}), w.deliver(t, realModel, files{"c.txt": "c\n"})
+	w.exec(t, `UPDATE runs SET settings = '{"gateway_mode": "fake"}', base_commit = $2 WHERE id = $1`, old.run, old.Commit) // on another change
+	w.exec(t, `UPDATE repositories SET side_by_side_at = NULL WHERE id = $1`, w.id)
+	ready := func() string {
+		return w.text(t, `SELECT (side_by_side_at IS NOT NULL)::text FROM repositories WHERE id = $1`, w.id)
+	}
+	w.round(t)
+	require.Equal(t, "false", ready())
+	_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: waits.run.String(), Tree: waits.Tree}))
+	require.ErrorContains(t, err, "stands in staging/main")
+	places, err := db.New(w.fixtures).GetPlaces(t.Context(), pgUUID(w.id))
+	require.NoError(t, err)
+	require.Equal(t, []string{w.itemNumber(t, open), w.itemNumber(t, waits)}, places.Waiting)
+
+	w.reject(t, waits)
+	w.round(t)
+	require.Equal(t, "false", ready(), "its pull request is still open")
+	w.merge(t, w.number(t, open))
+	w.round(t)
+	w.requireStates(t, open, "merged", "done")
+	require.Equal(t, "true", ready())
+	require.Equal(t, "1", w.text(t, `SELECT count(*)::text FROM events WHERE repository_id = $1 AND type = 'repository.side_by_side'`, w.id))
+	w.requireStates(t, old, "", "needs_person")
+
+	next := w.deliver(t, realModel, files{"b.txt": "b\n"})
+	w.approve(t, next)
+	w.round(t)
+	w.requireStates(t, next, "open", "in_progress")
+}
+
+// TestClosedByAPerson: who closes a pull request gives the change to a person.
 func TestClosedByAPerson(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -1164,12 +1296,6 @@ func TestClosedByAPerson(t *testing.T) {
 	w.requireStates(t, c, "closed", "needs_person")
 	require.Empty(t, w.waiting(t))
 	require.Empty(t, w.noteForAgents(t, c), "a closed pull request is a no too")
-
-	other := w.deliver(t, realModel, files{"notes.txt": "third\n"})
-	w.commit(t, files{"notes.txt": "by a person\n"})
-	w.round(t)
-	w.requireStates(t, other, "", "needs_person")
-	require.Contains(t, w.text(t, `SELECT withdrawn_reason FROM runs WHERE id = $1`, other.run), `both changed ["notes.txt"]`)
 }
 
 // TestStorageRights: api reads what an approver sees and nothing else.
@@ -1211,7 +1337,7 @@ func TestLook(t *testing.T) {
 	seen := w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id)
 	broken := *w.keeper
 	broken.GitHub.API = "http://127.0.0.1:1"
-	broken.look(t.Context(), db.ListRepositoriesRow{ID: pgUUID(w.id), ProductName: org + "/" + w.name}, w.syncer.Clone())
+	broken.look(t.Context(), db.ListRepositoriesRow{ID: pgUUID(w.id), ProductName: org + "/" + w.name}, w.clone)
 	require.Equal(t, seen, w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id))
 	require.Contains(t, w.text(t, "SELECT failure FROM product_looks WHERE repository_id = $1", w.id), "log of integrations")
 	w.round(t)

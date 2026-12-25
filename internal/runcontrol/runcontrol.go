@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -80,8 +81,9 @@ func Admit(ctx context.Context, pool *pgxpool.Pool) (admitted []uuid.UUID, err e
 		if err != nil {
 			return err
 		}
+		begun := map[pgtype.UUID]int64{} // since the list was read
 		for _, run := range waiting {
-			if why(c, use, run) != "" {
+			if why(c, use, run) != "" || holds(run.SideBySide, run.CanBecomePull, run.OpenChanges+begun[run.RepositoryID], nil) != "" {
 				continue
 			}
 			count, err := admit(ctx, q, c, run.ID)
@@ -92,6 +94,9 @@ func Admit(ctx context.Context, pool *pgxpool.Pool) (admitted []uuid.UUID, err e
 				continue
 			}
 			admitted = append(admitted, run.ID.Bytes)
+			if run.CanBecomePull {
+				begun[run.RepositoryID]++
+			}
 			if use.Active++; run.Paid {
 				use.ReservedMicroeuro += run.CostLimitMicroeuro
 			}
@@ -129,7 +134,7 @@ func Next(ctx context.Context, pool *pgxpool.Pool, skip []uuid.UUID, begin func(
 			return err
 		}
 		for _, row := range rows {
-			if why(c, use, db.ListWaitingRunsRow{Paid: row.Paid, CostLimitMicroeuro: c.RunCostMicroeuro}) != "" {
+			if why(c, use, db.ListWaitingRunsRow{Paid: row.Paid, CostLimitMicroeuro: c.RunCostMicroeuro}) != "" || holds(row.SideBySide, row.CanBecomePull, row.OpenChanges, nil) != "" {
 				continue
 			}
 			item = row.ID.Bytes
@@ -257,6 +262,25 @@ func why(c db.RunControl, use db.GetUseRow, run db.ListWaitingRunsRow) string {
 	case run.Paid && use.SpentMicroeuro+use.ReservedMicroeuro+run.CostLimitMicroeuro > c.DayCostMicroeuro:
 		return fmt.Sprintf("the limit of %s for 24 hours: %s are spent, active runs may still spend %s, and this one %s",
 			Euro(c.DayCostMicroeuro), Euro(use.SpentMicroeuro), Euro(use.ReservedMicroeuro), Euro(run.CostLimitMicroeuro))
+	}
+	return ""
+}
+
+// MaxOpenChanges is how many changes of a repository can be pull requests at the
+// same time (ADR-0040). Runs that work and changes that wait for a decision
+// count too, so that an approval never has to wait for a place.
+const MaxOpenChanges = 10
+
+// holds says why no run begins in a repository although nothing is paused, or
+// nothing if one may. waiting are the items whose changes are in staging/main.
+func holds(sideBySide, canBecomePull bool, open int64, waiting []string) string {
+	switch {
+	case !sideBySide && len(waiting) > 0:
+		return fmt.Sprintf("changes of %s still wait in staging/main: merge or reject them first (docs/runbooks/changes-side-by-side.md)", strings.Join(waiting, ", "))
+	case !sideBySide:
+		return "integrations has not looked yet whether changes still wait in staging/main (docs/runbooks/changes-side-by-side.md)"
+	case canBecomePull && open >= MaxOpenChanges:
+		return fmt.Sprintf("%d changes are open: runs that work, changes that wait for a decision, and pull requests. The limit is %d, so merge, close or reject some", open, MaxOpenChanges)
 	}
 	return ""
 }

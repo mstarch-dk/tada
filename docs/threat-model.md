@@ -152,7 +152,7 @@ flowchart TB
 | 8, 9 | Prompts with private code; model output | 8: run token. 9: provider key | T07, T09 |
 | 10, 11 | Tool arguments and results | 10: run token. 11: key of the server | T04, T05, T08 |
 | 12 | Fetch; push to the run's own branch | Run token for one repository | T06, T20 |
-| 13, 14 | Merges to staging; the tree to promote | Service token | T17, T20 |
+| 13, 14 | The copy of `main`; the tree to promote | Service token | T17, T20 |
 | 15 | Names and versions out; packages, and what deps.dev knows about them, in | None; only runs that may pull packages reach it, and `orchestrator-worker` for the gate on new packages | T10, T15 |
 | 16 | Tool lists, calls and results, for a decision | A key that only the two services have | T05, T24 |
 | 17 | Names, descriptions and schemas of tools | Key of the server | T05 |
@@ -353,7 +353,7 @@ Transcripts, logs, traces and recorded activities hold everything an agent saw. 
 A run reads or changes another run's branch, artifacts, gateway calls or sandbox. Today the seeded bot has a single long-lived token with write access to *all* repositories.
 
 - **Mitigation:** Forgejo 15 can limit a token to chosen repositories, but not to a branch. So a run gets a token for one repository, and its own Forgejo user, which the rule of its branch names ([ADR-0016](adr/0016-protected-paths-and-dogfooding-rules.md)). Tokens for tada's services are signed, valid for one service and at most 2 hours ([ADR-0019](adr/0019-dex-for-people-and-own-credentials-for-each-run.md)). Object storage is reached through the platform, with paths taken from the run token. Sandboxes cannot reach each other. When the run ends, also when it crashed, its Forgejo user is blocked and the services refuse its tokens.
-- **Test:** With the token of run A: push to B's branch and to `staging/main`, clone another repository, get B's artifact, connect to B's sandbox. Use a token at another service, after its expiry, and after the end of run A. All are refused. `make credentials-test` shows this for the branches, the other repository and the tokens. `make artifacts-test` (`TestOneRunCannotReadAnother`) shows it for an artifact of B, also with a step of B in a token of A. No service gives sandboxes this access yet ([ADR-0033](adr/0033-a-step-gets-its-inputs-when-it-begins.md)). The sandboxes are part of `make sandbox-test`.
+- **Test:** With the token of run A: push to B's branch and to `main`, clone another repository, get B's artifact, connect to B's sandbox. Use a token at another service, after its expiry, and after the end of run A. All are refused. `make credentials-test` shows this for the branches, the other repository and the tokens. `make artifacts-test` (`TestOneRunCannotReadAnother`) shows it for an artifact of B, also with a step of B in a token of A. No service gives sandboxes this access yet ([ADR-0033](adr/0033-a-step-gets-its-inputs-when-it-begins.md)). The sandboxes are part of `make sandbox-test`.
 
 ### Supply chain
 
@@ -410,11 +410,11 @@ The platform reads what a sandbox made: an archive with `../` paths or symbolic 
 
 What reaches the product is not what was tested and approved: a push after approval, a rebase, a race, or a direct call to the promotion code.
 
-- **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change makes both invalid. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too: only tada's services write to it.
+- **Mitigation:** Evidence and approval belong to a tree hash, and promotion compares the hash just before it pushes. Any change of the tree makes both invalid. If only `main` of the product moved, both stay: the change is still what was approved, and GitHub refuses the merge until its CI has seen both together. Only `integrations` can write to GitHub, and its app cannot bypass branch protection or approve its own pull request. Staging's `main` is protected too: only tada's services write to it.
 - **Built (TASK-12.12 [Promotion to GitHub]):** all of it in [internal/promotion](../internal/promotion/README.md), against the local stand-in for GitHub. Only a person with the role approver decides, with a login of the last hour, and about one tree. A run in which no real model worked cannot be approved.
 - **Built (TASK-21.32 [Approving in spite of a gate]):** an approval in spite of a gate names exactly the gates that failed for this tree. The promotion compares them again just before it opens the pull request, and refuses if they differ ([ADR-0046](adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)).
 - **Remaining:** GitHub's right to push a branch includes the right to merge. So only the rules on `main` stop the token of the app, and tada cannot check that they are there. [ADR-0025](adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) lists them; on a test repository they stopped the app also after an approval. tada does not notice a person's push to its pull request; the rules must dismiss the approval.
-- **Test:** Change the tree between approval and promotion, also at the same moment: refused. `make promotion-test` does this at each step, on staging, the product and the branch. *Later, on a test repository:* merge with the app's token, before and after an approval: GitHub refuses.
+- **Test:** Change the tree between approval and promotion, also at the same moment: refused. `make promotion-test` does this at each step, on both hosts. *Later, on a test repository:* merge with the app's token, before and after an approval: GitHub refuses.
 
 #### T21 Webhook spoofing and replay
 

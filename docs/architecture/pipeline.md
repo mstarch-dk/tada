@@ -42,7 +42,7 @@ flowchart TB
   reproduce["reproducer<br/>writes a failing test"]
   fix["implementer<br/>fixes the bug"]
   gates{"Gates"}
-  staging["Staging"]
+  staging["Change<br/>on its branch"]
   review["reviewer<br/>other model family"]
   approve["Person approves"]
   promote["Promotion<br/>pull request"]
@@ -89,11 +89,11 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
 
-**If another change gets to staging while the gates run,** they judge the change again, together with the newer staging. If it fails only then, a person takes over, because the agent has not seen the other change.
+**Runs do not wait for each other.** Each change is made and judged on the product's `main` alone, and has [its own pull request](promotion.md#each-change-stands-alone). At most ten are open in a repository; then no new item begins.
 
 **The closing note of the agent** stands beside the change: what it did, what it decided and why, and what it did not check. If there is none, the page says so. The approval also shows it to later agents; a rejection does not.
 
-**A rejected approval goes to a person.** The change leaves staging, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
+**A rejected approval goes to a person.** The change is withdrawn, its reason is stored, and the work item becomes `needs_person`. The agent does not try again by itself, because a person must first say what was wrong with the text or the result.
 
 ## Planner
 
@@ -125,7 +125,7 @@ flowchart LR
   class planner,reworker sandbox
 ```
 
-A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no staging and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each item goes the way of every other one, from the start.
+A pipeline of its own turns a specification into an epic with drafts. It changes no code, so it has no gates, no pull request and no approval. The check looks whether each part of the specification has an item or a reason why not, whether items are small and have criteria, and makes refused work a task for a person. A plan with faults is stored too, with the faults first, and the agent can correct it until its run ends ([rules](../../internal/backlog/README.md#what-agents-may-write)). Nothing is released: each item goes the way of every other one, from the start.
 
 Until a person approves the plan, they can send a second agent to change it, any number of times. Each round is a run of the pipeline `rework`. It can change only the drafts of that one plan, and the approval ends that at once.
 
@@ -240,9 +240,6 @@ sequenceDiagram
     Note over P: after 5 rounds,<br/>continues as new
   end
   P->>W: step human_approval: Deliver
-  opt staging has moved
-    P->>W: Baseline, Judge, Deliver
-  end
   P->>W: step promote: End of the run
   Note over I: waits for the approval,<br/>then opens the pull request
 ```

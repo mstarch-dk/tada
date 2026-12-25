@@ -210,7 +210,7 @@ func decide(point db.GetWaitingPointRow, in WaitInput) Decision {
 	return leave
 }
 
-// Resume lets a run go on that a person has answered, on the staging and the
+// Resume lets a run go on that a person has answered, on the main and the
 // environment of now. It says so if the run still waits.
 func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed, err error) {
 	resumed = Resumed{Plan: in.Plan, Head: in.Head}
@@ -236,17 +236,17 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 		if err := runcontrol.LimitRun(ctx, a.Pool, in.Run, pipeline.Budget); err != nil {
 			return err
 		}
-		staging, err := a.staging(ctx, run.StagingName)
+		main, err := a.main(ctx, run.StagingName)
 		if err != nil {
 			return err
 		}
 		q := db.New(a.Pool)
-		// Staging can move between two calls of this, so the first one decides.
-		base, err := q.SetBase(ctx, db.SetBaseParams{ID: pgUUID(in.Run), Before: in.Plan.Base.Commit, BaseCommit: staging.Tip})
+		// main can move between two calls of this, so the first one decides.
+		base, err := q.SetBase(ctx, db.SetBaseParams{ID: pgUUID(in.Run), Before: in.Plan.Base.Commit, BaseCommit: main.Commit})
 		if err != nil {
 			return err
 		}
-		resumed.Plan.Product, resumed.Plan.Image = staging.Product, snapshot.Image
+		resumed.Plan.Product, resumed.Plan.Image = base.String, snapshot.Image
 		resumed.Moved = base.String != in.Plan.Base.Commit || snapshot.Image != in.Plan.Image
 		if base.String != in.Plan.Base.Commit {
 			var files []string
@@ -265,11 +265,11 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 	return resumed, err
 }
 
-// follow brings the branch of a run to a newer staging, and returns its new base
+// follow brings the branch of a run to a newer main, and returns its new base
 // and head with the files that changed there. The old head stays in its history.
 func (a *Activities) follow(ctx context.Context, in StepInput, run db.GetRunRow, onto string) (base, head Point, files []string, err error) {
 	branch := a.remote(run.StagingName, runcreds.Branch(in.Run))
-	c, _, remove, err := a.clone(ctx, branch, a.remote(run.StagingName, StagingBranch))
+	c, _, remove, err := a.clone(ctx, branch, a.remote(run.StagingName, mainBranch))
 	if err != nil {
 		return base, head, nil, err
 	}
@@ -301,7 +301,7 @@ func (a *Activities) follow(ctx context.Context, in StepInput, run db.GetRunRow,
 	default:
 		return base, head, nil, person("the branch of the run has commits that tada did not make")
 	}
-	// The newer staging can have changed a protected file, which the user of a run
+	// The newer main can have changed a protected file, which the user of a run
 	// may not push. So tada-bot does it, and the next user gets the rule back.
 	if err := a.Keeper.Close(ctx, in.Run, run.StagingName); err != nil {
 		return base, head, nil, err
@@ -313,7 +313,7 @@ func (a *Activities) follow(ctx context.Context, in StepInput, run db.GetRunRow,
 	return base, head, files, err
 }
 
-// joined merges a newer staging into the work of a run. The same input always
+// joined merges a newer main into the work of a run. The same input always
 // gives the same commit.
 func joined(ctx context.Context, c *gitclone.Clone, in StepInput, onto string) (Point, error) {
 	tree, conflicts, err := c.Merge(ctx, in.Plan.Base.Commit, onto, in.Head.Commit)
@@ -327,7 +327,7 @@ func joined(ctx context.Context, c *gitclone.Clone, in StepInput, onto string) (
 	if err != nil {
 		return Point{}, err
 	}
-	commit, err := c.Write(ctx, tree, "Newer staging for run "+in.Run.String(), old.Date, old.Date, in.Head.Commit, onto)
+	commit, err := c.Write(ctx, tree, "Newer main for run "+in.Run.String(), old.Date, old.Date, in.Head.Commit, onto)
 	return Point{Commit: commit, Tree: tree}, err
 }
 

@@ -1651,19 +1651,20 @@ limits:
     message: 'the reason is too long: at most 1900 characters'
     seen: The page. The field stops there without a message
     why: Room in the 2000 characters of the column
-  - id: one-promotion
+  - id: open-changes
     area: product
-    what: Changes of a repository that are promoted at once
-    value: '1'
-    by: integrations
+    what: Changes of a repository that are open at once
+    value: '10'
+    by: orchestrator-worker
     set: constant
-    at: ['internal/promotion/keeper.go: first := staging.Changes[0]']
+    at: ['internal/runcontrol/runcontrol.go: const MaxOpenChanges = 10']
     per: repository
-    protects: safety
+    protects: quality
     effect: waits
-    silent: true
-    note: Later changes wait while a pull request is open, without a limit on time.
-    why: ADR-0010, staging and product stay in step
+    message: 'changes are open: runs that work, changes that wait for a decision, and pull requests'
+    seen: '`tada status` shows the repository as `HELD`'
+    note: Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not.
+    why: ADR-0040, more would only bury the reader. A starting value
   - id: keeper-time
     area: product
     what: Time for one repository in a round
@@ -1796,19 +1797,6 @@ limits:
     effect: remarks
     seen: The page with the outcomes
     why: ADR-0018
-  - id: staging-attempts
-    area: product
-    what: Attempts to update staging
-    value: '5'
-    by: integrations
-    set: constant
-    at: ['internal/stagingsync/sync.go: attempts = 5']
-    per: round
-    protects: stability
-    effect: stops
-    message: a branch moved at every attempt
-    seen: Log of `integrations`
-    why: No reason is written down
   - id: forgejo-call
     area: product
     what: Call of Forgejo
@@ -3068,7 +3056,7 @@ paths:
     title: A run from start to end
     question: Why does a run wait, or why did it end?
     steps:
-      - {at: It waits, limits: [waiting-runs, startable-items, runs-at-once, day-cost, unusual-cost, failures]}
+      - {at: It waits, limits: [waiting-runs, startable-items, runs-at-once, open-changes, day-cost, unusual-cost, failures]}
       - {at: The agent works, limits: [agent-start, quiet-time, try-time, model-calls, step-cost, run-cost, stuck, run-token, sandbox-lifetime]}
       - {at: The gates run, limits: [command-time, gate-lifetime, lost-time]}
       - {at: It begins again, limits: [tries, staging-moved, lost-sandboxes, activity-attempts, heartbeat]}
@@ -3096,11 +3084,11 @@ paths:
       - {at: git checks it, limits: [git-fetch, git-output, gate-files, gate-file-size, path-length]}
       - {at: The gates, limits: [gate-files, gate-file-size, tries]}
       - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
-      - {at: The promotion, limits: [one-promotion, staging-attempts, keeper-time, own-pull, github-call, github-rate, github-token]}
+      - {at: The promotion, limits: [open-changes, keeper-time, own-pull, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
       - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)'}
-      - {limit: one-promotion, why: 'For the time. The first change in staging holds up the others'}
+      - {limit: open-changes, why: 'For the number. At the limit no new item begins'}
   - id: plan
     title: A plan with many items
     question: How large can a plan be, from the specification to the release?
@@ -3136,13 +3124,13 @@ symptoms:
   - {what: 'An agent says that it has no tools', limits: [openhands-tool-time, tool-definition, tool-count], look: '`tada tools`, log of `mcp-gateway`'}
   - {what: 'Calls of a model fail, and tada shows no error', limits: [model-request, model-request-time], look: 'Transcript of the run. The gateway writes nothing'}
   - {what: 'A run was more expensive than its answers', limits: [model-attempt-time, model-answer-kept, model-stop-time, terminal-quiet], look: '`model_calls` of the run, for calls that failed or are pending'}
-  - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures], look: '`tada status` has the reason'}
+  - {what: 'A run does not start', limits: [runs-at-once, day-cost, unusual-cost, failures, open-changes], look: '`tada status` has the reason'}
   - {what: 'A run began, and its agent or gate does not', limits: [sandboxes-memory, sandbox-room-time], look: 'Log of `orchestrator-worker`: "a sandbox waits for memory"'}
   - {what: 'An item does not start', limits: [release-types, failures, startable-items], look: 'The page of the item, and `tada status`'}
   - {what: 'A run ended without a clear reason', limits: [sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
   - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
   - {what: 'A change is good, and nobody can approve it', limits: [approval-login], look: 'The page of the change'}
-  - {what: 'An approved change does not move on', limits: [one-promotion, github-rate, staging-attempts], look: 'The open pull request of the repository, and the log of `integrations`'}
+  - {what: 'An approved change does not move on', limits: [github-rate, keeper-time], look: 'The log of `integrations`'}
   - {what: 'A revert or a merge was not noticed', limits: [signal-text, merge-commits, main-commits, own-pull], look: 'Nothing shows it. Compare with GitHub'}
   - {what: 'An item shows old faults of its plan', limits: [plan-faults], look: 'The page of the plan has the right ones'}
   - {what: 'A page or command hangs', limits: [postgres-pool, postgres-time], look: 'Postgres: `pg_stat_activity`'}

@@ -565,7 +565,7 @@ WHERE r.id = $1 AND w.id = r.work_item_id AND w.state = 'in_progress' AND (r.sta
   AND NOT EXISTS (SELECT FROM actors a WHERE a.id = w.taken_by AND a.kind <> 'tada')
 `
 
-// After a run that did not reach staging, or that made a plan, a person decides about the item. Not
+// After a run without a change, or that made a plan, a person decides about the item. Not
 // if it has a newer run or a person has taken it, which can be when this is repeated.
 func (q *Queries) ReleaseWorkItem(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, releaseWorkItem, id)
@@ -582,6 +582,7 @@ type SetStagingParams struct {
 	StagingTree   pgtype.Text
 }
 
+// The change of the run: the end of its branch on Forgejo.
 func (q *Queries) SetStaging(ctx context.Context, arg SetStagingParams) error {
 	_, err := q.db.Exec(ctx, setStaging, arg.ID, arg.StagingCommit, arg.StagingTree)
 	return err

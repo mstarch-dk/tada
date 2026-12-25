@@ -42,7 +42,7 @@ const secretFile = "settings/old-server.txt"
 var secretContent = "settings-of-the-repository\ntoken: ghp_" + canary + strings.Repeat("a", 30) + "\n"
 
 // putSecretInRepository brings the file to the product as a person does, with a
-// pull request, and waits until integrations has it in staging. It stays there,
+// pull request, and waits until integrations has copied it to Forgejo. It stays there,
 // so the next test finds it.
 func putSecretInRepository(t *testing.T) {
 	t.Helper()
@@ -87,8 +87,8 @@ func putSecretInRepository(t *testing.T) {
 		}, 20*time.Second, 200*time.Millisecond)
 	}
 	require.Eventually(t, func() bool {
-		return call(env(t, "FORGEJO_URL"), env(t, "FORGEJO_TOKEN"), http.MethodGet, file+"?ref=staging/main", nil, nil) == nil
-	}, 5*time.Minute, time.Second, "integrations does not bring the product to staging")
+		return call(env(t, "FORGEJO_URL"), env(t, "FORGEJO_TOKEN"), http.MethodGet, file+"?ref=main", nil, nil) == nil
+	}, 5*time.Minute, time.Second, "integrations does not copy the product's main")
 }
 
 // checkNoSecrets searches everything that a run leaves behind for the secrets

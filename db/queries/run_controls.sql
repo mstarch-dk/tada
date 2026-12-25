@@ -27,13 +27,23 @@ SELECT (SELECT count(*) FROM active) AS active,
 -- name: ListWaitingRuns :many
 -- The oldest first, and those of paused repositories last.
 SELECT r.id, r.created_at, r.cost_limit_microeuro, (coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
-       p.staging_name, p.paused_at, p.paused_reason
+       p.id AS repository_id, p.staging_name, p.paused_at, p.paused_reason, can_become_pull(r.settings)::boolean AS can_become_pull,
+       (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
 WHERE r.status = 'queued' AND r.admitted_at IS NULL
 ORDER BY p.paused_at IS NOT NULL, r.created_at, r.id
 LIMIT 100;
+
+-- name: ListHeldRepositories :many
+-- Where no run that changes code begins, whatever the pauses: changes still wait
+-- in staging/main, or as many are open as a person should have to read.
+SELECT p.staging_name, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, o.open_changes,
+       ARRAY(SELECT c.item_number FROM open_changes c WHERE c.repository_id = p.id AND NOT c.works ORDER BY c.run_id LIMIT 20)::text[] AS waiting
+FROM repositories p CROSS JOIN LATERAL (SELECT count(*) AS open_changes FROM open_changes c WHERE c.repository_id = p.id) o
+WHERE p.side_by_side_at IS NULL OR o.open_changes >= @most::bigint
+ORDER BY p.staging_name;
 
 -- name: AdmitRun :execrows
 -- The right to pull packages is the one of now, of the person who started the

@@ -235,12 +235,12 @@ func TestRefused(t *testing.T) {
 			"UPDATE approvals SET tree_hash = repeat('c', 40) WHERE id = id(1)"},
 		{"promote the same approval twice", "promotions_approval_id_key",
 			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, status) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "', id(1), 'closed')"},
-		{"two promotions at a time in one repository", "one_promotion_at_a_time",
+		{"two promotions of one run at a time", "one_active_promotion_for_each_run",
 			`WITH second AS (INSERT INTO approvals (run_id, tree_hash, decision, is_exception, decided_by)
 				VALUES (id(1), repeat('d', 40), 'approved', true, id(1)) RETURNING id)
 			INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id)
 				SELECT id(1), id, repeat('d', 40), repeat('d', 40), id(1) FROM second`},
-		{"take a change out of staging without a reason", "withdrawn_has_reason",
+		{"withdraw a change without a reason", "withdrawn_has_reason",
 			"UPDATE runs SET withdrawn_at = now()"},
 		{"reject without a reason", "rejection_has_reason",
 			"UPDATE approvals SET reason = NULL WHERE id = id(2)"},

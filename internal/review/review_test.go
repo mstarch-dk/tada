@@ -215,7 +215,7 @@ func TestStarter(t *testing.T) {
 // TestNoWayToGitHub: nothing that writes to GitHub can read findings. Who
 // changes that has to show them in the approval first (threat T20).
 func TestNoWayToGitHub(t *testing.T) {
-	for _, dir := range []string{"../promotion", "../stagingsync", "../../cmd/integrations"} {
+	for _, dir := range []string{"../promotion", "../../cmd/integrations"} {
 		found := 0
 		require.NoError(t, filepath.WalkDir(dir, func(name string, entry fs.DirEntry, err error) error {
 			if err != nil || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {

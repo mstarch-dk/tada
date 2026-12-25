@@ -22,8 +22,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"tada/internal/stagingsync"
 )
 
 // Each test that leads a work item to an agent has a source of its own, so that
@@ -36,12 +34,10 @@ const (
 
 // besideFlow is held by a test while it has a run. tada lets two runs work at
 // once (runs_at_once in run_controls): one is that of TestFlow, and the others
-// take turns, so that none waits in the queue. They begin while the change of
-// TestFlow is not in staging: with it, the tests of staging would run again
-// first, which takes about 20 seconds.
+// take turns, so that none waits in the queue.
 var besideFlow sync.Mutex
 
-// TestFlow leads a work item to staging with one command: the api and the
+// TestFlow leads a work item to a change with one command: the api and the
 // worker of the stack, OpenHands in a sandbox, and a script in place of the
 // model. No key and no model is needed: the gateway has none, and in kind no
 // pod of the stack reaches an address outside it during the run. The agent sees
@@ -96,7 +92,7 @@ func TestFlow(t *testing.T) {
 	checkNoSecrets(t, tada, conn, id, since, trace)
 
 	// A person looks at it. No model did the work, so not even an approver can
-	// send it to the product. A rejection takes it out of staging.
+	// send it to the product. A rejection gives the item to a person.
 	text, err = tada("review", id)
 	require.NoError(t, err)
 	for _, part := range []string{"== Difference", "+func TestLastPageMayBeShorter", "existing_tests", "A script or a recording did a part of this work"} {
@@ -121,7 +117,6 @@ func TestFlow(t *testing.T) {
 	_, err = tada("reject", id, tree, "only a test")
 	require.NoError(t, err)
 	checkAccepted(t, conn, id, "succeeded", "needs_person")
-	waitForNone(t, conn, flowSource)
 }
 
 func runFlow(source string, flags ...string) []string {
@@ -261,7 +256,6 @@ func TestStopWorkingAgent(t *testing.T) {
 		return strings.TrimSpace(out) != ""
 	}
 	for _, onServer := range []bool{false, true} {
-		waitForNone(t, conn, flowSource)
 		text, err := tada(runFlow(stopSource, "--detach")...)
 		require.NoError(t, err)
 		id := runID(t, text)
@@ -360,16 +354,13 @@ func checkAccepted(t *testing.T, conn *pgx.Conn, id, status, item string) {
 	assert.Equal(t, item, gotItem)
 }
 
-// takeBack withdraws what the test with this source has put in staging before.
-// The running service integrations then takes it out, and makes the branch if
-// there is none.
+// takeBack withdraws the changes of earlier runs of the test with this source.
 func takeBack(t *testing.T, conn *pgx.Conn, source string) {
 	t.Helper()
 	unpause(t, conn)
 	_, err := conn.Exec(t.Context(), `UPDATE runs r SET withdrawn_at = now(), withdrawn_reason = 'an earlier end-to-end test'
 		FROM work_items w WHERE w.id = r.work_item_id AND w.source_url = $1 AND r.withdrawn_at IS NULL AND r.ended_at IS NOT NULL`, source)
 	require.NoError(t, err)
-	waitForNone(t, conn, source)
 }
 
 // unpause: earlier failures can have paused the repository.
@@ -377,30 +368,6 @@ func unpause(t *testing.T, conn *pgx.Conn) {
 	t.Helper()
 	_, err := conn.Exec(t.Context(), "UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now() WHERE staging_name = 'acme/go-stockroom'")
 	require.NoError(t, err)
-}
-
-// waitForNone waits until no change of the test with this source is in staging.
-func waitForNone(t *testing.T, conn *pgx.Conn, source string) {
-	t.Helper()
-	remote := stagingsync.Remote{URL: env(t, "FORGEJO_URL") + "/acme/go-stockroom.git", Branch: "staging/main", User: "tada-bot", Token: env(t, "FORGEJO_TOKEN")}
-	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote, remote)
-	require.NoError(t, err)
-	var last error
-	defer func() { t.Logf("the last look at staging: %v", last) }()
-	require.Eventually(t, func() bool {
-		now, err := syncer.Read(t.Context())
-		if last = err; err != nil {
-			return false
-		}
-		ids := []string{}
-		for _, change := range now.Changes {
-			ids = append(ids, change.ID)
-		}
-		var mine int
-		last = conn.QueryRow(t.Context(), `SELECT count(*) FROM runs r JOIN work_items w ON w.id = r.work_item_id
-			WHERE r.id::text = ANY($1) AND w.source_url = $2`, ids, source).Scan(&mine)
-		return last == nil && mine == 0
-	}, 5*time.Minute, time.Second, "integrations does not keep staging in step") // it may still be compiling
 }
 
 // checkTrace finds the spans of all services in one trace, whose id is that of

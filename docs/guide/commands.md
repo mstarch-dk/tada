@@ -72,7 +72,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada status` | Which runs work, wait, or ask a person something, what is paused, and which repositories may work without an approval | viewer |
+| `tada status` | Which runs work, wait, or ask a person something, what is paused, where nothing new begins and why, and which repositories may work without an approval | viewer |
 | `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
 | `tada show <run id>` | Why it ended, what it cost, and where its results are. If it waits for a person: its plan and its questions | viewer |
 | `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something | operator |
@@ -92,7 +92,7 @@ Commands that read have `--json` for programs.
 | `tada review <run id>` | Shows a change, and everything that you need to decide about it | viewer |
 | `tada file <run id> <number> <new file>` | Saves a file of a change that the difference does not show. `tada review` has the numbers | viewer |
 | `tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]` | Lets tada open a pull request for exactly this tree. `--unseen` confirms the files that the difference does not show, and `--not-shown` the acceptance criteria that no test shows. `--in-spite-of` [accepts checks that failed](decide.md#accept-a-check-that-failed), and then needs a reason | approver |
-| `tada reject <run id> <tree> <reason>` | Takes the change out of staging, or an approval back | approver |
+| `tada reject <run id> <tree> <reason>` | Withdraws the change, or takes an approval back | approver |
 | `tada outcomes [owner/name]` | The share of merged changes that were reverted within 30 days, and how often each check that failed was accepted | viewer |
 
 ## Learn from failures

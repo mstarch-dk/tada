@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T11:46:12Z'
+updated_date: '2026-12-25T15:32:09Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T11:46:12.936Z'
+  content: '2026-12-25T15:32:09.531Z'
 labels:
   - promotion
   - security
@@ -100,6 +100,20 @@ Each one leaves tada working. Nothing opens without an approval before the last 
 | 6 | Each for its part, complete with 4 |
 
 `make check` once for each pull request. Each updates its docs, runbooks and diagrams, and ADR-0010 and 0040 get dated notes.
+
+### Part 2 in detail, checked against the code of 66c8068 on 2026-12-25
+
+| Point | How |
+| --- | --- |
+| main on Forgejo | `integrations` copies the product's main there in each round, with an ordinary push. If the product's history was rewritten, the push is refused, nothing new opens there, and the log says so. `internal/stagingsync` goes away |
+| A run | Starts at main on Forgejo. Its last commit and tree are the delivery (runs.staging_commit and staging_tree keep their names). `Deliver` publishes nothing and never sends the gates again. The loop for a staging that moved stays in the workflow only so that recorded histories replay |
+| A pull request | One commit with exactly the approved tree on the main that the run began from. So its difference on GitHub is what the person approved, also when main has moved since |
+| main moves | A change that waits and still fits stays as it is, with its results and its approval. One that conflicts, or that main has already, goes to a person, as today. **An open pull request stays open.** GitHub refuses the merge until the branch is up to date. Until part 3, a person does that with the button on GitHub |
+| Ten | Places of a repository: runs that work, changes that wait for a decision, and open pull requests. So an approval always leads to a pull request, and ten is never exceeded. A run that waits for an answer has no place. Runs with a made-up model or agent, and those that only plan, never become a pull request and do not count. The keeper checks the number again before it opens one. `tada status` says when a repository is full |
+| Going over | A repository has a time since when its changes stand alone, empty for each one from before migration 00043. `integrations` sets it when nothing real waits in staging/main any more. Until then no run begins there, no change can be approved or promoted, and `tada status` names the items to merge or reject. Pull requests that are open are followed |
+| Runs from before | One that waits for an answer goes on from the new main. One that works while the version changes goes to a person, because its base is not on main. So: pause, let runs end, then update |
+
+The index is one active promotion for each run. Migration 00043; step B of 21.23 [General pipeline] has not taken it yet.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

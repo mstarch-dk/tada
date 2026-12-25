@@ -1,6 +1,6 @@
 # internal/bugfix
 
-The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work item to a change in staging, or to a person. The picture is in [pipeline.md](../../docs/architecture/pipeline.md).
+The bug-fix flow of tada (Think, Architect, Develop, Assure): it leads one work item to a change that waits for a decision, or to a person. The picture is in [pipeline.md](../../docs/architecture/pipeline.md).
 
 ```bash
 go run ./cmd/tada run acme/go-stockroom issue.md
@@ -12,14 +12,14 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | --- | --- |
 | (waiting) | The run is only a row in the database. The worker lets it begin when nothing is paused and the limits allow it ([runcontrol](../runcontrol/runcontrol.go)) |
 | `Definition` | Returns the pipeline once for the whole run, or says what this version cannot do in it |
-| `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
-| `baseline` | The gates look at staging without the change |
+| `Start` | Asks whether sandboxes may start, fixes the commit of `main` on which the run works, a copy of the product's, finds the snapshot, and makes the branch `run/<run id>` |
+| `baseline` | The gates look at `main` without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
 | `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed |
-| `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
-| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
+| `deliver` | The step `human_approval`. The change is the end of the run's branch, with the tree that passed. It stands alone: other changes and a newer `main` do not matter here. Stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
+| `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` until the merge, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
 
 ## The plan of the agent
 
@@ -49,7 +49,7 @@ If the condition does not hold, the run fails and a person gets the item. Such a
 2. **`Wait` lets go of everything in one transaction:** the run is `waiting`, without a place, a deadline or a sign of life, its item is in `needs_info` with the questions, and its release stays. Its tokens end because it is not active, and it gives up its Forgejo user. The rule of its branch goes too, so only tada can push there. The sandbox is already removed.
 3. **The workflow sleeps without a timer,** until the signal `wake`. It survives an update of the worker, and costs nothing. The signal says nothing: `Resume` looks in the database whether there is an answer, so a stray one has no effect.
 4. **`AnswerRun` stores the answer and puts the run back in line.** It must name the version of the item that the person read. The run then waits for a place like every other one, and `Begin` sends the signal. If that is lost, the next look sends it again.
-5. **`Resume` looks whether staging moved.** Then it fixes the new commit, brings the branch forward, by a merge if there is work on it, and has the baseline made again. A conflict goes to a person.
+5. **`Resume` looks whether `main` moved.** Then it fixes the new commit, brings the branch forward, by a merge if there is work on it, and has the baseline made again. A conflict goes to a person.
 6. **A new agent works,** in a new sandbox with new credentials. The input `answers` has the questions, the answers, the names of the files that differ, and the order to check the plan again.
 
 The time and the money of a run are limits on its work. The time starts anew after a wait, and the money that it has spent counts on. An agent in a run that waits has no tool `ask`, which would end the run.
@@ -57,14 +57,14 @@ The time and the money of a run are limits on its work. The time starts anew aft
 | `waits` | After the plan | A question before the work | A question during the work |
 | --- | --- | --- | --- |
 | `never` | Goes on in the same session | Ends the run | Ends the run |
-| `plan` | Waits | Waits | Ends the run, unless staging moved since the plan |
+| `plan` | Waits | Waits | Ends the run, unless `main` moved since the plan |
 | `questions` | Waits | Waits | Waits |
 
 **For 21.18 [Live steering]:** `runcontrol.Wait` and `GoOn` know nothing of questions. Whoever hands a run to a person can use them with another kind of wait, and `Resume` already takes over what is on the branch then.
 
 ## The planner
 
-`tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or staging, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. If the agent fails after it stored one, the run has failed too, but the plan stays and the reason names it. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
+`tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or delivery, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. If the agent fails after it stored one, the run has failed too, but the plan stays and the reason names it. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
 
 `tada rework` starts a run with the pipeline [rework.yaml](../../definitions/pipelines/rework.yaml), which has the same steps. Its item is the specification, also when a person names the epic. The request of the person is stored with the round when the run begins. The agent gets it as the artifact `request`, and the plan with its faults and the earlier rounds as `drafts`. A run that changed nothing has failed.
 
@@ -92,7 +92,7 @@ The [promotion](../promotion/README.md) follows these rules, and so must everyth
 
 - **A pause of the repository or of everything lets nothing new begin.** No new pull request opens on GitHub while one of them holds. The promotion asks `GetPause` in [run_controls.sql](../../db/queries/run_controls.sql) before each step that others can see, and goes on after the pause.
 - **What is outside already stays.** An open pull request is not closed, and following it goes on: it costs nothing and cannot harm.
-- **A run in staging has ended and cannot be stopped.** Whoever does not want its change rejects it at the approval.
+- **A run with a change has ended and cannot be stopped.** Whoever does not want its change rejects it at the approval.
 - **A stop never approves and never reverts anything.**
 
 ## Change the workflow
@@ -111,7 +111,7 @@ go test ./internal/bugfix                  # the order with fake activities, and
 make bugfix-test                           # about 7 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
-make bugfix-test RUN=TestWaits             # a run waits, the worker dies, and staging moves
+make bugfix-test RUN=TestWaits             # a run waits, the worker dies, and main moves
 make backlog-test RUN=TestWaiting          # places, versions, assistants and stops of a run that waits
 make backlog-test RUN=TestModels           # which models a run gets, and what is refused
 make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database; TestReworkRun for a round

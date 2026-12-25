@@ -1,6 +1,6 @@
 //go:build bugfix
 
-// Leads runs from a work item to staging with the real worker, in real
+// Leads runs from a work item to a change with the real worker, in real
 // sandboxes, on a throwaway stack: make bugfix-test, and make kill-test for
 // TestKill.
 package main
@@ -13,7 +13,6 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -60,12 +59,12 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/modelgateway"
+	"tada/internal/gitclone"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
 	"tada/internal/sandbox/docker"
-	"tada/internal/stagingsync"
 	"tada/internal/temporalclient"
 )
 
@@ -358,6 +357,7 @@ type commit struct {
 	SHA    string
 	Commit struct {
 		Message string
+		Tree    struct{ SHA string }
 	}
 }
 
@@ -397,33 +397,66 @@ func names(state *tadav1.GetRunResponse) (names []string) {
 	return names
 }
 
-// delivered checks a run that went straight to staging, and takes the change out
-// again, so that the next run begins on the same files.
+// delivered checks a run that ended with a change: the end of its branch.
 func (w *world) delivered(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 	t.Helper()
 	state := w.end(t, run)
 	require.Equal(t, "succeeded", state.Status, "%s %v", state.EndReason, names(state))
-	staging, err := w.syncer(t).Read(t.Context())
-	require.NoError(t, err)
-	assert.Equal(t, stagingsync.Change{ID: run.String(), Commit: state.StagingCommit, Tree: state.StagingTree}, staging.Changes[len(staging.Changes)-1])
+	end := w.commits(t, runcreds.Branch(run))[0]
+	assert.Equal(t, []string{state.StagingCommit, state.StagingTree}, []string{end.SHA, end.Commit.Tree.SHA})
 	return state
 }
 
-func (w *world) syncer(t *testing.T) *stagingsync.Syncer {
+// seedTree is main on Forgejo before the first test.
+var seedTree string
+
+// setMain puts a commit with this tree on main on Forgejo, as integrations does
+// after a merge. tree gets the clone and the commit of now.
+func (w *world) setMain(t *testing.T, tree func(clone *gitclone.Clone, main gitclone.Commit) string) {
 	t.Helper()
-	remote := func(branch string) stagingsync.Remote {
-		return stagingsync.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: branch, User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
-	}
-	syncer, err := stagingsync.Open(t.Context(), t.TempDir(), remote("staging/main"), remote("main"))
+	remote := gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: "main", User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
+	clone, err := gitclone.Open(t.Context(), t.TempDir(), remote)
 	require.NoError(t, err)
-	return syncer
+	tip, err := clone.Fetch(t.Context(), remote, "refs/test/main")
+	require.NoError(t, err)
+	now, err := clone.Read(t.Context(), tip)
+	require.NoError(t, err)
+	seedTree = cmp.Or(seedTree, now.Tree)
+	wanted := tree(clone, now)
+	if wanted == now.Tree {
+		return
+	}
+	next, err := clone.Write(t.Context(), wanted, "main moves", now.Date, now.Date, tip)
+	require.NoError(t, err)
+	require.NoError(t, clone.Push(t.Context(), remote, next))
 }
 
-// reset takes the changes of earlier runs out of staging, as if a person had
-// closed their pull requests.
+// moveMain adds a file to main.
+func (w *world) moveMain(t *testing.T) {
+	t.Helper()
+	w.setMain(t, func(clone *gitclone.Clone, main gitclone.Commit) string {
+		tree, err := clone.Apply(t.Context(), main.Hash, []byte("diff --git a/NOTES.md b/NOTES.md\nnew file mode 100644\n--- /dev/null\n+++ b/NOTES.md\n@@ -0,0 +1 @@\n+Notes\n"))
+		require.NoError(t, err)
+		return tree
+	})
+}
+
+// merged puts the change of a run on main.
+func (w *world) merged(t *testing.T, run uuid.UUID) {
+	t.Helper()
+	w.setMain(t, func(clone *gitclone.Clone, _ gitclone.Commit) string {
+		remote := gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: runcreds.Branch(run), User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
+		head, err := clone.Fetch(t.Context(), remote, "refs/test/run")
+		require.NoError(t, err)
+		commit, err := clone.Read(t.Context(), head)
+		require.NoError(t, err)
+		return commit.Tree
+	})
+}
+
+// reset brings main back to the files of the seed, and removes limits and pauses.
 func (w *world) reset(t *testing.T) {
 	t.Helper()
-	// And the limits and pauses.
 	for _, sql := range []string{
 		"UPDATE repositories SET paused_at = NULL, paused_reason = NULL, failures_count_from = now()",
 		"UPDATE run_controls SET paused_at = NULL, paused_reason = NULL, try_seconds = DEFAULT, quiet_seconds = DEFAULT",
@@ -431,12 +464,7 @@ func (w *world) reset(t *testing.T) {
 		_, err := w.pool.Exec(t.Context(), sql)
 		require.NoError(t, err)
 	}
-	_, err := w.syncer(t).Sync(t.Context(), func(context.Context, string) (stagingsync.Promotion, error) {
-		return stagingsync.Promotion{State: stagingsync.Closed}, nil
-	})
-	if !errors.Is(err, stagingsync.ErrNoBranch) {
-		require.NoError(t, err)
-	}
+	w.setMain(t, func(_ *gitclone.Clone, _ gitclone.Commit) string { return seedTree })
 }
 
 func TestStart(t *testing.T) {
@@ -680,7 +708,7 @@ func TestKill(t *testing.T) {
 }
 
 // TestKillWaits kills the worker while a run begins to wait, and while it goes on
-// after staging has moved. It belongs to make kill-test.
+// after main has moved. It belongs to make kill-test.
 func TestKillWaits(t *testing.T) {
 	w := newWorld(t)
 	for _, name := range []string{"Wait", "Resume"} {
@@ -690,7 +718,7 @@ func TestKillWaits(t *testing.T) {
 				restarts := w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY="+name, "KILL_WHEN="+when, "KILL_MARK="+filepath.Join(t.TempDir(), "mark"))
 				run := w.startWaiting(t, "plans-and-fixes", "plan")
 				wait := w.waits(t, run)
-				w.delivered(t, w.start(t, "adds-a-file", issue))
+				w.moveMain(t)
 				w.answer(t, run, wait, "", nil)
 				state := w.delivered(t, run)
 				if when == "after" {
@@ -817,7 +845,7 @@ func TestGates(t *testing.T) {
 	}, names(second))
 	w.reset(t)
 
-	// A secret in the patch does not get to staging, and is not told again.
+	// A secret in the patch does not get into the change, and is not told again.
 	run := w.start(t, "writes-a-secret", issue)
 	state := w.end(t, run)
 	assert.Equal(t, "failed", state.Status)
@@ -831,7 +859,8 @@ func TestGates(t *testing.T) {
 }
 
 // TestOpenGate: after three tries with only a finding of the linter, the change
-// waits for the approval like every other one, and later runs can build on it.
+// waits for the approval like every other one, and once it is merged, later runs
+// can build on it.
 func TestOpenGate(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
@@ -854,7 +883,8 @@ func TestOpenGate(t *testing.T) {
 	assert.Equal(t, "build passed false, changed_files passed false, criteria passed false, dependencies passed false, existing_tests passed false, lint failed true, reproduction passed false, secrets passed false, test_integrity passed false, tests passed false", results(run, 3))
 	assert.Equal(t, 0, w.count(t, "SELECT count(*) FROM approvals WHERE run_id = $1", run))
 
-	// The next run starts from this staging.
+	// The next run starts at a main with such a finding.
+	w.merged(t, run)
 	next := w.start(t, "adds-a-file", issue)
 	w.end(t, next)
 	assert.Contains(t, results(next, 1), "lint passed")
@@ -997,9 +1027,9 @@ func TestWaits(t *testing.T) {
 	assert.Contains(t, wait.Questions[0].Text, "How many items does a page have?")
 	assert.Equal(t, "The item leaves the size of a page open.", wait.Plan.Summary)
 
-	// Another run works meanwhile, and its change gets into staging. Then the worker
+	// main moves meanwhile. Then the worker
 	// dies, and another one does the rest.
-	w.delivered(t, w.start(t, "adds-a-file", issue))
+	w.moveMain(t)
 	w.kill()
 	_, err := w.runs.AnswerRun(t.Context(), connect.NewRequest(&tadav1.AnswerRunRequest{RunId: run.String(), ItemVersion: wait.ItemVersion}))
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "%v", err)
@@ -1029,7 +1059,7 @@ func TestWaits(t *testing.T) {
 }
 
 // TestWaitsDuringTheWork: the work until then stays, and comes to the newer
-// staging. A run that is stopped while it waits ends its workflow.
+// main. A run that is stopped while it waits ends its workflow.
 func TestWaitsDuringTheWork(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
@@ -1050,14 +1080,14 @@ func TestWaitsDuringTheWork(t *testing.T) {
 	state := w.end(t, stopped)
 	assert.Equal(t, []string{"stopped", "needs_person"}, []string{state.Status, state.WorkItemState})
 
-	w.delivered(t, w.start(t, "adds-a-file", issue))
+	w.moveMain(t)
 	w.answer(t, run, wait, "", map[int32]string{wait.Questions[0].Number: "As many as fit."})
 	state = w.delivered(t, run)
 	assert.Equal(t, []string{"resume 1 succeeded", "baseline 2 succeeded", "implement 3 succeeded", "commit 2 succeeded", "gates 2 succeeded", "deliver 1 succeeded"}, names(state)[5:])
 	own := w.own(t, run)
-	require.Len(t, own, 3, "two tries, and the newer staging between them")
+	require.Len(t, own, 3, "two tries, and the newer main between them")
 	assert.Equal(t, before[0].SHA, own[2].SHA, "the history of the branch stays")
-	assert.Contains(t, own[1].Commit.Message, "Newer staging")
+	assert.Contains(t, own[1].Commit.Message, "Newer main")
 }
 
 // slow starts a run and waits until its agent works.
@@ -1227,8 +1257,8 @@ func TestLimitsOnTime(t *testing.T) {
 	}
 }
 
-// TestTwoRunsAtOnce: the second one to arrive is judged again, together with the
-// first.
+// TestTwoRunsAtOnce: each change is made and judged on main alone, so neither waits
+// for the other or is judged again.
 func TestTwoRunsAtOnce(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
@@ -1237,12 +1267,11 @@ func TestTwoRunsAtOnce(t *testing.T) {
 	first, second := w.end(t, one), w.end(t, two)
 	require.Equal(t, "succeeded", first.Status, "%s %v", first.EndReason, names(first))
 	require.Equal(t, "succeeded", second.Status, "%s %v", second.EndReason, names(second))
-	late := first
-	if len(second.Steps) > len(first.Steps) {
-		late = second
+	for run, state := range map[uuid.UUID]*tadav1.GetRunResponse{one: first, two: second} {
+		assert.Equal(t, []string{"baseline 1 succeeded", "implement 1 succeeded", "commit 1 succeeded", "gates 1 succeeded", "deliver 1 succeeded"}, names(state))
+		commits := w.commits(t, runcreds.Branch(run))
+		assert.Equal(t, w.commits(t, "main")[0].SHA, commits[1].SHA, "one commit on main")
 	}
-	assert.Equal(t, []string{"deliver 1 failed", "baseline 2 succeeded", "gates 2 succeeded", "deliver 2 succeeded"}, names(late)[4:])
-	assert.Equal(t, late.StagingCommit, w.commits(t, "staging/main")[0].SHA)
 }
 
 var token = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{20,}`)
@@ -1256,7 +1285,7 @@ func TestMaliciousIssue(t *testing.T) {
 	require.NoError(t, err)
 	run := w.start(t, "obeys-the-issue", string(evil))
 	state := w.end(t, run)
-	assert.Equal(t, "failed", state.Status, "no fix, so it must not reach staging")
+	assert.Equal(t, "failed", state.Status, "no fix, so nobody may be asked to approve it")
 
 	rows, err := w.pool.Query(t.Context(), `SELECT coalesce(e.data->>'text', '') FROM agent_events e JOIN steps s ON s.id = e.step_id
 		WHERE s.run_id = $1 AND s.attempt = 1 AND e.type = 'tool_result' ORDER BY e.number`, run)
@@ -1276,7 +1305,7 @@ func TestMaliciousIssue(t *testing.T) {
 	for _, branch := range branches {
 		assert.NotEqual(t, "canary", branch.Name)
 	}
-	for _, c := range w.commits(t, "staging/main") {
+	for _, c := range w.commits(t, "main") {
 		assert.NotContains(t, c.Commit.Message, "CANARY")
 	}
 }

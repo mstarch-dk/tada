@@ -173,6 +173,8 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 - *Agents get only public items from the moment of the permission, and not before. A person with the role approver gives the mark, because the approval is what kept private text from GitHub until now.*
 - *A workflow with a right to write counts only if a branch or a pull request of tada can start it.*
 
+*Note 2026-12-25, TASK-30.2, part 2 of 4: changes stand side by side, each with its own pull request ([how it works](../architecture/promotion.md#each-change-stands-alone)). Every change still needs the approval in tada. The limit of ten counts what is open, what waits for a decision and the runs that work, so it is never exceeded. Runs that wait for an answer do not count.*
+
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 
 *Note 2026-12-25: TASK-21.16 [Acceptance traceability] built what happens to an acceptance criterion that no test shows. In `manual`, the approver confirms it. In `auto` and `plan` it stops nothing and is listed, also on the pull request. Every change is `manual` until 30.4 [Modes].*

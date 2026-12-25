@@ -89,7 +89,7 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 		return bugfix.Verdict{}, ctx.Err()
 	case <-time.After(time.Second):
 	}
-	// Until two runs are this far, for a test in which both want to staging.
+	// Until two runs are this far, for a test in which both work at once.
 	for since := os.Getenv("QUICK_GATES_BOTH_SINCE"); since != ""; time.Sleep(200 * time.Millisecond) {
 		var runs int
 		if err := g.pool.QueryRow(ctx, "SELECT count(DISTINCT run_id) FROM steps WHERE name = 'gates' AND started_at > $1::text::timestamptz", since).Scan(&runs); err != nil {

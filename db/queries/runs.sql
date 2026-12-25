@@ -64,6 +64,7 @@ ON CONFLICT (run_id, name, attempt) DO NOTHING;
 SELECT id, status, end_reason FROM steps WHERE run_id = $1 AND name = $2 AND attempt = $3;
 
 -- name: SetStaging :exec
+-- The change of the run: the end of its branch on Forgejo.
 UPDATE runs SET staging_commit = $2, staging_tree = $3 WHERE id = $1 AND ended_at IS NULL;
 
 -- name: EndRun :execrows
@@ -73,7 +74,7 @@ UPDATE runs SET status = $2, end_reason = $3, end_kind = $4, ended_at = now() WH
 UPDATE steps SET status = 'stopped', end_reason = 'the run has ended', ended_at = now() WHERE run_id = $1 AND status = 'running';
 
 -- name: ReleaseWorkItem :exec
--- After a run that did not reach staging, or that made a plan, a person decides about the item. Not
+-- After a run without a change, or that made a plan, a person decides about the item. Not
 -- if it has a newer run or a person has taken it, which can be when this is repeated.
 UPDATE work_items w SET state = 'needs_person', updated_at = now()
 FROM runs r
