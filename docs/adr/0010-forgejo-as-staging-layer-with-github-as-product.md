@@ -22,7 +22,7 @@ Plan v3: [section 5, Git layering, promotion and reconciliation](../../plans/01-
 
 ## Result of the prototype
 
-*Added on 2026-12-20, TASK-12.11. `internal/stagingsync` and its tests are the evidence: `make staging-test` runs them on two real Forgejos with the rules of ADR-0016.*
+*Added on 2026-12-20, TASK-12.11. `internal/stagingsync` and its tests were the evidence, on two real Forgejos with the rules of ADR-0016. Both are gone since 2026-12-25, see the last note of this section.*
 
 **The owner decided on 2026-12-20 to go on with the two layers,** knowing the four rules and the gaps below.
 
@@ -33,9 +33,9 @@ Plan v3: [section 5, Git layering, promotion and reconciliation](../../plans/01-
 | A person commits to the product while a change is being promoted | Staging has both. The change has a new tree, so its gate results and approval no longer count, and the database refuses to promote it |
 | Merge commit, squash, rebase; also with a person's edits in the pull request | Staging is correct after each. The merged change is not applied twice |
 | A conflict | The change leaves staging, the others go on. A branch on Forgejo keeps both sides, with markers in the files |
-| A damaged staging | tada stops. [repair-staging.md](../runbooks/repair-staging.md) repairs it with an ordinary push; the test follows its commands |
+| A damaged staging | tada stops. A runbook repaired it with an ordinary push; the test followed its commands |
 
-**Staging is reset with a new commit, and no rule is ever lifted.** The commit has the product's tree and both histories as parents ([picture](../architecture/promotion.md#how-staging-is-reset)). The other way was tried too. While the rule was lifted, the token of `tada-agent` could overwrite `staging/main`. It would also need the administrator credential for every reset, and the old staging would disappear from the history.
+**Staging is reset with a new commit, and no rule is ever lifted.** The commit has the product's tree and both histories as parents. The other way was tried too. While the rule was lifted, the token of `tada-agent` could overwrite `staging/main`. It would also need the administrator credential for every reset, and the old staging would disappear from the history.
 
 This adds four rules:
 
@@ -57,6 +57,8 @@ This adds four rules:
 | GitHub removes its limits, or another host is needed | Not met |
 
 *Note 2026-12-22, decided and not built yet: each change gets its own pull request, made and checked on the product's `main` alone, so the rule of one promotion at a time ends ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). A prototype comes first. Until then, everything here holds.*
+
+*Note 2026-12-25, TASK-30.2 [Pull requests without an approval], part 2 of 4: built. `main` on Forgejo is a plain copy of the product's `main`, each run begins there, and each approved change has its own pull request ([picture](../architecture/promotion.md#each-change-stands-alone)). `staging/main`, its reset and its repair are gone, and with them rules 1 and 4 of the result above. Rules 2 and 3 hold. Results and the approval belong to the tree of the change and stay when `main` moves; until part 3, only GitHub's CI tests a change together with a newer `main`.*
 
 ## Note 2026-12-22: independent changes, and a prepared row for the merges
 

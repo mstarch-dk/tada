@@ -425,3 +425,74 @@ func TestTarget(t *testing.T) {
 	}
 	require.Empty(t, w.text("SELECT paused_reason FROM run_controls"))
 }
+
+// TestOpenChanges: at most ten changes of a repository are open. Whoever works
+// has its place already, also when many workers let runs begin.
+func TestOpenChanges(t *testing.T) {
+	w := newWorld(t)
+	require.NoError(t, SetLimits(t.Context(), w.pool, []string{"runs-at-once=20", "day-cost=1000"}, tester, "test"))
+	place := func(run uuid.UUID) { // it ends with a change that waits for a decision
+		w.exec("UPDATE runs SET staging_commit = repeat('b', 40), staging_tree = repeat('c', 40) WHERE id = $1", run)
+		w.finish(run, "succeeded")
+		w.exec("UPDATE repositories SET paused_at = NULL, paused_reason = NULL")
+	}
+	var changes []uuid.UUID
+	for range MaxOpenChanges - 2 {
+		changes = append(changes, w.queue("acme/a", "live"))
+	}
+	require.Len(t, w.admit(), MaxOpenChanges-2)
+	for _, run := range changes {
+		place(run)
+	}
+	for range 5 {
+		w.queue("acme/a", "live")
+	}
+	last := w.queue("acme/a", "live")
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var admitted []uuid.UUID
+	for range 8 {
+		wg.Go(func() {
+			runs, err := Admit(context.Background(), w.pool)
+			mu.Lock()
+			defer mu.Unlock()
+			if admitted = append(admitted, runs...); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	require.Len(t, admitted, 2, "two places were left")
+	require.Contains(t, w.reason(last), "10 changes are open")
+	s, err := GetStatus(t.Context(), w.pool)
+	require.NoError(t, err)
+	require.Len(t, s.Held, 1)
+	require.Equal(t, "acme/a", s.Held[0].Repository)
+
+	other, madeUp := w.queue("acme/b", "live"), w.queue("acme/a", "fake")
+	require.ElementsMatch(t, []uuid.UUID{other, madeUp}, w.admit(), "another repository, and a run that can never become a pull request")
+
+	w.exec("UPDATE runs SET withdrawn_at = now(), withdrawn_reason = 'rejected' WHERE id = $1", changes[0])
+	w.finish(admitted[0], "stopped") // without a change
+	require.Len(t, w.admit(), 2)
+	require.Empty(t, w.admit())
+}
+
+// TestBeforeSideBySide: no run begins while a repository has not gone over.
+func TestBeforeSideBySide(t *testing.T) {
+	w := newWorld(t)
+	run := w.queue("acme/a", "live")
+	require.Equal(t, []uuid.UUID{run}, w.admit())
+	w.exec("UPDATE runs SET staging_commit = repeat('b', 40), staging_tree = repeat('c', 40) WHERE id = $1", run)
+	w.finish(run, "succeeded")
+	w.exec("UPDATE repositories SET side_by_side_at = NULL")
+	next := w.queue("acme/a", "live")
+	require.Empty(t, w.admit())
+	require.Contains(t, w.reason(next), "staging/main")
+	s, err := GetStatus(t.Context(), w.pool)
+	require.NoError(t, err)
+	require.Len(t, s.Held, 1)
+	require.Contains(t, s.Held[0].Reason, w.text("SELECT number FROM work_items WHERE id = $1", run))
+	w.exec("UPDATE repositories SET side_by_side_at = now()")
+	require.Equal(t, []uuid.UUID{next}, w.admit())
+}

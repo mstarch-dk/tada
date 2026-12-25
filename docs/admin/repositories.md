@@ -51,7 +51,7 @@ On GitHub: *Settings → Applications → Installed GitHub Apps → Configure �
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then makes the staging branch from the product.
+Make an empty repository on Forgejo, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
 
 ## 5. Tell tada about it
 

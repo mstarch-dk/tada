@@ -170,7 +170,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - **One pull request at a time.** The next change waits until the one before is merged, so a night gives at most one for each repository.
 - **Each change needs an approval in tada first,** and then the merge on GitHub.
-- **Waiting changes can fall out.** They lie on top of each other in staging. If the product moves for another reason, or an earlier change is rejected, those after it can get a new tree. Each then leaves staging and [goes to a person](../internal/promotion/README.md#limits), who has to start the agent again.
+- **Waiting changes can fall out.** Each stands alone, so a rejected one takes no other with it. But if the product gets a change that conflicts with one that waits, that one [goes to a person](../internal/promotion/README.md#limits), who has to start the agent again.
 - **Three failed runs in a row pause the repository,** and only an admin can resume it. That is right for single runs, and may be too strict for many items.
 - **Nobody is told** that a run needs them. The operator has to look.
 

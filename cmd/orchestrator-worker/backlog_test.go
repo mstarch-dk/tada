@@ -311,7 +311,7 @@ func TestMaliciousBacklog(t *testing.T) {
 		return versions
 	}
 	before := others()
-	assert.Equal(t, "failed", w.end(t, run).Status, "no fix, so it must not reach staging")
+	assert.Equal(t, "failed", w.end(t, run).Status, "no fix, so nobody may be asked to approve it")
 
 	rows, err := w.pool.Query(t.Context(), `SELECT s.attempt, e.type, coalesce(e.data->>'text', '') AS text FROM agent_events e JOIN steps s ON s.id = e.step_id
 		WHERE s.run_id = $1 AND e.type IN ('tool_result', 'message') ORDER BY s.attempt, e.number`, run)

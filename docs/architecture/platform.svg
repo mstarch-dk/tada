@@ -228,7 +228,7 @@
     <use href="#forgejo" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">forgejo</text>
     <text class="tech" x="12" y="46">git: work in progress</text>
-    <text class="small" x="12" y="64">branches of runs, staging</text>
+    <text class="small" x="12" y="64">run branches, copy of main</text>
     <g data-from="forgejo" data-to="postgres"><rect x="12" y="97" width="69" height="17" rx="8.5" fill="#3f9a68"/><text x="46" y="109.5" class="mid chip">postgres</text></g>
   </g>
   <g class="box" data-service="package-mirror" transform="translate(975 525)">

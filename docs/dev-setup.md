@@ -230,7 +230,7 @@ The [guide for users](guide/README.md) counts here too, with these differences:
 - **The [models](admin/models.md)** of the roles are set by `make dev-app-up`.
 - **A change made with a script can never be approved,** and tada says so. Everything before that works, also the page of the decision and rejecting.
 
-With `make dev-app-up` and the snapshot of `make dev-snapshot`, a run from a file with a bug until its change is in staging:
+With `make dev-app-up` and the snapshot of `make dev-snapshot`, a run from a file with a bug until its change waits for a decision:
 
 ```bash
 go run ./cmd/tada run --pipeline bugfix --mode fake --script stockroom-fix-with-test acme/go-stockroom dev/fixtures/go-stockroom/bug/issue.md

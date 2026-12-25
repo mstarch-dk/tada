@@ -212,7 +212,9 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 
 const listStartableItems = `-- name: ListStartableItems :many
 
-SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid
+SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,
+       can_become_pull(p.start_settings)::boolean AS can_become_pull, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       (SELECT count(*) FROM open_changes o WHERE o.repository_id = p.id) AS open_changes
 FROM item_readiness r
 JOIN work_items w ON w.id = r.item_id
 JOIN repositories p ON p.id = w.repository_id
@@ -228,6 +230,9 @@ type ListStartableItemsRow struct {
 	RepositoryID  pgtype.UUID
 	StartSettings []byte
 	Paid          bool
+	CanBecomePull bool
+	SideBySide    bool
+	OpenChanges   int64
 }
 
 // Starting released items (ADR-0038), and giving one back that needs an answer.
@@ -247,6 +252,9 @@ func (q *Queries) ListStartableItems(ctx context.Context, skip []pgtype.UUID) ([
 			&i.RepositoryID,
 			&i.StartSettings,
 			&i.Paid,
+			&i.CanBecomePull,
+			&i.SideBySide,
+			&i.OpenChanges,
 		); err != nil {
 			return nil, err
 		}

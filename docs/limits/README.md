@@ -132,7 +132,7 @@ Why does a run wait, or why did it end?
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
 flowchart TB
-  s0["<b>It waits</b><br/>Waiting runs that are looked at together: 100<br/>Released items that are looked at together: 100<br/>Cost of all runs in 24 hours: €10<br/>Cost of a run that pauses its repository: €1<br/>Runs in a row that fail: 3"]
+  s0["<b>It waits</b><br/>Waiting runs that are looked at together: 100<br/>Released items that are looked at together: 100<br/>Changes of a repository that are open at once: 10<br/>Cost of all runs in 24 hours: €10<br/>Cost of a run that pauses its repository: €1<br/>Runs in a row that fail: 3"]
   s1["<b>The agent works</b><br/>Time until the server of the agent starts: 3 min<br/>Time of one try: 45 min, reviewer 40 min<br/>Calls of a model in one try: 150, planner 100, reviewer 60<br/>Cost of one try of an agent: €2, reviewer €0.80<br/>Times that the agent repeats itself: 4, with an error 3<br/>Lifetime of a run token: 2 h<br/>Lifetime of the sandbox of an agent: try + 30 min"]
   s0 --> s1
   s2["<b>The gates run</b><br/>Time of one command of a gate: 30 min for market-radar<br/>Lifetime of the sandbox of a gate: up to 270 min"]
@@ -151,7 +151,7 @@ flowchart TB
 
 | Step | Limits, in order |
 | --- | --- |
-| It waits | [Waiting runs that are looked at together: 100](#waiting-runs)<br/>[Released items that are looked at together: 100](#startable-items)<br/>[Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures) |
+| It waits | [Waiting runs that are looked at together: 100](#waiting-runs)<br/>[Released items that are looked at together: 100](#startable-items)<br/>[Runs at the same time: 2](#runs-at-once)<br/>[Changes of a repository that are open at once: 10](#open-changes)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures) |
 | The agent works | [Time until the server of the agent starts: 3 min](#agent-start)<br/>[Time without an event of the agent: 20 min](#quiet-time)<br/>[Time of one try: 45 min, reviewer 40 min](#try-time)<br/>[Calls of a model in one try: 150, planner 100, reviewer 60](#model-calls)<br/>[Cost of one try of an agent: €2, reviewer €0.80](#step-cost)<br/>**[Cost of a run: €2](#run-cost)**<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Lifetime of a run token: 2 h](#run-token)<br/>[Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime) |
 | The gates run | [Time of one command of a gate: 30 min for market-radar](#command-time)<br/>[Lifetime of the sandbox of a gate: up to 270 min](#gate-lifetime)<br/>[Time without a sign of life of a run: 90 min](#lost-time) |
 | It begins again | [Tries of the agent until the gates pass: 3](#tries)<br/>[Times that another change was faster in staging: 3](#staging-moved)<br/>[Sandboxes that a run may lose: 2](#lost-sandboxes)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts)<br/>[Time after which a worker counts as gone: 30 s](#heartbeat) |
@@ -205,12 +205,12 @@ flowchart TB
   s1 --> s2
   s3["<b>A person decides</b><br/>Explanation of the agent for the approval: 8000 characters<br/>Stored evidence of a change: 16 MiB<br/>Age of the login for an approval: 1 h<br/>Reason of a decision: 1900 characters"]
   s2 --> s3
-  s4["<b>The promotion</b><br/>Attempts to update staging: 5<br/>Time for one repository in a round: 10 min<br/>Pull requests searched for its own: the newest 50<br/>Call of GitHub: 30 s, answer 16 MiB<br/>Calls of GitHub: 5000 per hour, 80 new contents per minute<br/>Token of the GitHub App: 1 h, renewed when 10 min are left"]
+  s4["<b>The promotion</b><br/>Time for one repository in a round: 10 min<br/>Pull requests searched for its own: the newest 50<br/>Call of GitHub: 30 s, answer 16 MiB<br/>Calls of GitHub: 5000 per hour, 80 new contents per minute<br/>Token of the GitHub App: 1 h, renewed when 10 min are left"]
   s3 --> s4
   s5["<b>After the merge</b><br/>Pull requests that changed since the last look: 1000<br/>New commits on main in one look: 10,000<br/>Commits of a merge that are read: 250<br/>Text searched for reverts and items: 64 KiB, 20 targets<br/>Time in which a revert counts: 30 days"]
   s4 --> s5
   s3 -.- e0["Difference on the page of a change: 1 MiB"]:::counts
-  s4 -.- e1["Changes of a repository that are promoted at once: 1"]:::also
+  s4 -.- e1["Changes of a repository that are open at once: 10"]:::also
   classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
   classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
 ```
@@ -221,11 +221,11 @@ flowchart TB
 | git checks it | [Data that git fetches: 2 GiB](#git-fetch)<br/>[Output of one command of git, also a patch: 64 MiB](#git-output)<br/>[Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Path of a file: 1000 bytes, one part 200](#path-length) |
 | The gates | [Files in a change: 2000](#gate-files)<br/>[Changed files: 10 MiB each, 32 MiB together](#gate-file-size)<br/>[Tries of the agent until the gates pass: 3](#tries) |
 | A person decides | **[Difference on the page of a change: 1 MiB](#approval-diff)**<br/>[Explanation of the agent for the approval: 8000 characters](#explanation)<br/>[Stored evidence of a change: 16 MiB](#evidence-object)<br/>[Age of the login for an approval: 1 h](#approval-login)<br/>[Reason of a decision: 1900 characters](#decision-reason) |
-| The promotion | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Attempts to update staging: 5](#staging-attempts)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests searched for its own: the newest 50](#own-pull)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
+| The promotion | [Changes of a repository that are open at once: 10](#open-changes)<br/>[Time for one repository in a round: 10 min](#keeper-time)<br/>[Pull requests searched for its own: the newest 50](#own-pull)<br/>[Call of GitHub: 30 s, answer 16 MiB](#github-call)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Token of the GitHub App: 1 h, renewed when 10 min are left](#github-token) |
 | After the merge | [Pull requests that changed since the last look: 1000](#pulls-in-a-look)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Time in which a revert counts: 30 days](#revert-window) |
 
 - **Counts:** [Difference on the page of a change: 1 MiB](#approval-diff). It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)
-- Also: [Changes of a repository that are promoted at once: 1](#one-promotion). For the time. The first change in staging holds up the others
+- Also: [Changes of a repository that are open at once: 10](#open-changes). For the number. At the limit no new item begins
 
 <a id="path-plan"></a>
 ### A plan with many items
@@ -310,13 +310,13 @@ flowchart TB
 | An agent says that it has no tools | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>[Description of a tool: 64 KiB](#tool-definition)<br/>[Tools of one server: 200](#tool-count) | `tada tools`, log of `mcp-gateway` |
 | Calls of a model fail, and tada shows no error | [Request to a model: 8 MiB](#model-request)<br/>[Time to send a request to a model: 1 min](#model-request-time) | Transcript of the run. The gateway writes nothing |
 | A run was more expensive than its answers | [Time of a call, with all attempts at the provider: 10 min](#model-attempt-time)<br/>[Time that an answer is kept that nobody waited for: 2 min](#model-answer-kept)<br/>[Time to finish calls when model-gateway restarts: 12 min](#model-stop-time)<br/>[Time without new output of a command: 30 s](#terminal-quiet) | `model_calls` of the run, for calls that failed or are pending |
-| A run does not start | [Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures) | `tada status` has the reason |
+| A run does not start | [Runs at the same time: 2](#runs-at-once)<br/>[Cost of all runs in 24 hours: €10](#day-cost)<br/>[Cost of a run that pauses its repository: €1](#unusual-cost)<br/>[Runs in a row that fail: 3](#failures)<br/>[Changes of a repository that are open at once: 10](#open-changes) | `tada status` has the reason |
 | A run began, and its agent or gate does not | [Memory of all sandboxes: the server less 1 GiB](#sandboxes-memory)<br/>[Time that a sandbox waits for memory: 1 h](#sandbox-room-time) | Log of `orchestrator-worker`: "a sandbox waits for memory" |
 | An item does not start | [Types of work that tada can do: only bug_fix](#release-types)<br/>[Runs in a row that fail: 3](#failures)<br/>[Released items that are looked at together: 100](#startable-items) | The page of the item, and `tada status` |
 | A run ended without a clear reason | [Lifetime of the sandbox of an agent: try + 30 min](#sandbox-lifetime)<br/>[Times that the agent repeats itself: 4, with an error 3](#stuck)<br/>[Attempts at a step of the workflow: 15, gates 3](#activity-attempts) | The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server |
 | A test fails only in the sandbox | [CPU, memory, processes: 4, 2.5 GiB, 2048 for market-radar](#sandbox-resources)<br/>[Shared memory of a container: 64 MiB](#shm)<br/>[Files in /tmp and in the home directory: 1 GiB each](#sandbox-tmp)<br/>[Connections of a sandbox to one service: 100 at the same time](#forwarder-connections)<br/>[Time of one command of a gate: 30 min for market-radar](#command-time) | Result of the gate |
 | A change is good, and nobody can approve it | [Age of the login for an approval: 1 h](#approval-login) | The page of the change |
-| An approved change does not move on | [Changes of a repository that are promoted at once: 1](#one-promotion)<br/>[Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Attempts to update staging: 5](#staging-attempts) | The open pull request of the repository, and the log of `integrations` |
+| An approved change does not move on | [Calls of GitHub: 5000 per hour, 80 new contents per minute](#github-rate)<br/>[Time for one repository in a round: 10 min](#keeper-time) | The log of `integrations` |
 | A revert or a merge was not noticed | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text)<br/>[Commits of a merge that are read: 250](#merge-commits)<br/>[New commits on main in one look: 10,000](#main-commits)<br/>[Pull requests searched for its own: the newest 50](#own-pull) | Nothing shows it. Compare with GitHub |
 | An item shows old faults of its plan | [Text of an item with its faults: 65,536 characters](#plan-faults) | The page of the plan has the right ones |
 | A page or command hangs | [Connections of one service to Postgres: the number of CPUs, at least 4](#postgres-pool)<br/>[Time of a query, a lock or an open transaction: no limit](#postgres-time) | Postgres: `pg_stat_activity` |
@@ -331,7 +331,6 @@ In the order of the alphabet. … stands for what differs.
 | `` <response clipped> `` | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) |
 | `` [tada: the rest is in the history of the item] `` | [Text before and after a change, on the page of a plan: 10,000 characters](#plan-page-text) |
 | `` [… characters left out] `` | [Text of an event in the transcript: 3000 characters](#event-text) |
-| `` a branch moved at every attempt `` | [Attempts to update staging: 5](#staging-attempts) |
 | `` A changed file may have at most … MB. Too large `` | [Changed files: 10 MiB each, 32 MiB together](#gate-file-size) |
 | `` a message needs a text of at most 64 KB `` | [Message of a person to an agent: 64 KiB](#steer-text) |
 | `` a run may propose at most … items `` | [Items that an agent may propose: 5](#proposals) |
@@ -346,6 +345,7 @@ In the order of the alphabet. … stands for what differs.
 | `` at most … items at once `` | [Items that are changed or released together: 100](#items-at-once) |
 | `` Blob data size exceeds limit. `` | [Input or result of an activity: 2 MiB, warning at 512 KiB](#temporal-payload) |
 | `` Changed, and not only with new assertions or new rows of a table `` | [Work to compare one test before and after a change: 5,000,000 steps](#test-comparison) |
+| `` changes are open: runs that work, changes that wait for a decision, and pull requests `` | [Changes of a repository that are open at once: 10](#open-changes) |
 | `` failed after … retries; model_calls has the error `` | [Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts) |
 | `` File is too large (…MB). Maximum allowed size is 10MB. `` | [File that the agent can edit: 10 MB](#file-edit) |
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
@@ -446,7 +446,6 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Connections of a sandbox to one service: 100 at the same time](#forwarder-connections) | Refuses. The next connection is closed at once. A program in the sandbox sees a broken connection. |
 | [Log of a container: 2 files of 1 MB](#sandbox-log) | Deletes. The oldest lines go. |
 | [Containers with tada's own commands: 1 CPU, 128 MB and 256 processes](#small-containers) | Stops. The sandbox loses its way to the gateways. |
-| [Changes of a repository that are promoted at once: 1](#one-promotion) | Waits. Later changes wait while a pull request is open, without a limit on time. |
 | [Pull requests searched for its own: the newest 50](#own-pull) | Cuts. An older one counts as missing. |
 | [Text searched for reverts and items: 64 KiB, 20 targets](#signal-text) | Cuts. The rest is ignored. |
 | [Commits of a merge that are read: 250](#merge-commits) | Cuts. The rest is ignored. |
@@ -647,7 +646,7 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="evidence-object"></a>Stored evidence of a change | **16 MiB**, change | `api`, constant: [evidence.go](../../internal/promotion/evidence.go) | refuses | As "the object ... is not the one that was stored", which is misleading | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="pull-title"></a>Title of a pull request | **200 characters**, change | `integrations`, constant: [change.go](../../internal/promotion/change.go) | cuts | The title ends with "…" | quality. No reason is written down |  |
 | <a id="decision-reason"></a>Reason of a decision | **1900 characters**, decision | `api`, constant: [api.go](../../internal/promotion/api.go) | refuses: `` the reason is too long: at most 1900 characters `` | The page. The field stops there without a message | stability. Room in the 2000 characters of the column | [A change on its way to the product](#path-change) |
-| <a id="one-promotion"></a>Changes of a repository that are promoted at once | **1**, repository | `integrations`, constant: [keeper.go](../../internal/promotion/keeper.go) | waits<br/>Later changes wait while a pull request is open, without a limit on time. | **tada shows nothing** | safety. ADR-0010, staging and product stay in step | [A change on its way to the product](#path-change) |
+| <a id="open-changes"></a>Changes of a repository that are open at once | **10**, repository | `orchestrator-worker`, constant: [runcontrol.go](../../internal/runcontrol/runcontrol.go) | waits: `` changes are open: runs that work, changes that wait for a decision, and pull requests ``<br/>Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not. | `tada status` shows the repository as `HELD` | quality. ADR-0040, more would only bury the reader. A starting value | [A run from start to end](#path-run)<br/>[A change on its way to the product](#path-change) |
 | <a id="keeper-time"></a>Time for one repository in a round | **10 min**, round | `integrations`, constant: [keeper.go](../../internal/promotion/keeper.go) | stops | Log of `integrations`. The next round tries again | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="github-call"></a>Call of GitHub | **30 s, answer 16 MiB**, call | `integrations`, constant: [github.go](../../internal/promotion/github.go) | stops | Log of `integrations`. An answer that was cut looks like an error of JSON | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="github-rate"></a>Calls of GitHub | **5000 per hour, 80 new contents per minute**, installation of the app | GitHub, service | refuses<br/>tada does not read how long it should wait, and tries again in the next round. | Log of `integrations`, status 403 or 429 | stability. Chosen by GitHub | [A change on its way to the product](#path-change) |
@@ -658,7 +657,6 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="pulls-in-a-look"></a>Pull requests that changed since the last look | **1000**, look | `integrations`, constant: [outcome.go](../../internal/promotion/outcome.go) | stops: `` more than … pull requests changed since … `` | Log of `integrations`, in each round | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="main-commits"></a>New commits on main in one look | **10,000**, look | `integrations`, constant: [outcome.go](../../internal/promotion/outcome.go) | cuts<br/>The oldest are left out, and main counts as read. | **tada shows nothing** | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="revert-window"></a>Time in which a revert counts | **30 days**, merge | `integrations`, constant: [outcome.go](../../internal/promotion/outcome.go) | remarks | The page with the outcomes | quality. ADR-0018 | [A change on its way to the product](#path-change) |
-| <a id="staging-attempts"></a>Attempts to update staging | **5**, round | `integrations`, constant: [sync.go](../../internal/stagingsync/sync.go) | stops: `` a branch moved at every attempt `` | Log of `integrations` | stability. No reason is written down | [A change on its way to the product](#path-change) |
 | <a id="forgejo-call"></a>Call of Forgejo | **30 s, answer 8 MiB**, call | `orchestrator-worker`, constant: [forgejo.go](../../internal/runcreds/forgejo.go) | stops | Log. An answer that was cut looks like an error of JSON | stability. No reason is written down |  |
 
 ### Backlog and plans

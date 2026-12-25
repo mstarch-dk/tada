@@ -92,5 +92,4 @@ ruff.toml @mstarch-dk
 /images @mstarch-dk
 /db/migrations @mstarch-dk
 /Tiltfile @mstarch-dk
-/internal/stagingsync @mstarch-dk
 /docs/runbooks @mstarch-dk

@@ -373,6 +373,14 @@ type OnlyPublicItem struct {
 	RepositoryID pgtype.UUID
 }
 
+// What is a pull request on the product or can become one without a new run: runs that work, changes that wait for a decision, and open pull requests
+type OpenChange struct {
+	RunID        pgtype.UUID
+	RepositoryID pgtype.UUID
+	ItemNumber   string
+	Works        interface{}
+}
+
 // What became of a merged change. Only certain links count (ADR-0018)
 type OutcomeMetric struct {
 	PromotionID   pgtype.UUID
@@ -526,6 +534,8 @@ type Repository struct {
 	FailuresCountFrom pgtype.Timestamptz
 	// The settings of a run that tada starts by itself, as in runs.settings. NULL: it starts none here
 	StartSettings []byte
+	// Since when each change is made on the main of the product alone. NULL: changes still wait in staging/main, so no run begins and nothing is promoted
+	SideBySideAt pgtype.Timestamptz
 }
 
 // A question to a person that a yes or a no answers, for one item or the repository, with the answer

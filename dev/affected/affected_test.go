@@ -118,14 +118,14 @@ func TestSelection(t *testing.T) {
 		{files("internal/modelgateway/gateway.go"), []string{"gateway-test", "dev-e2e", "agentrun-test"}},
 		{files("internal/hello/workflow.go"), []string{"dev-e2e"}},
 		{files("internal/hello/hello_test.go"), nil},
-		{files("docs/runbooks/repair-staging.md"), []string{"staging-test"}}, // it runs these commands
+		{files("docs/runbooks/changes-side-by-side.md"), []string{"promotion-test"}}, // it runs these commands
 		{files("internal/gen/db/models.go"), []string{"dev-e2e"}},
 		{files("internal/auth/dev.go"), []string{"auth-test", "dev-e2e"}},
 		{files("dev/e2e/login_test.go"), []string{"dev-e2e"}},
 		{files("cmd/api/main.go"), []string{"dev-e2e", "kind-e2e"}},
 		{files("deploy/helm/tada/values.yaml"), []string{"kind-e2e"}},
 		{files("definitions/protected-paths/common.txt"), []string{
-			"dev-e2e", "protected paths on compose", "protected paths on kind", "staging-test", "promotion-test", "protection-test", "credentials-test", "gates-test",
+			"dev-e2e", "protected paths on compose", "protected paths on kind", "promotion-test", "protection-test", "credentials-test", "gates-test",
 		}},
 		{files("something/new.conf"), []string{"dev-e2e", "protected paths on compose", "kind-e2e", "protected paths on kind"}},
 		// Broad files only recommend.
@@ -148,7 +148,7 @@ func TestSelection(t *testing.T) {
 		{changes{files: []string{makefile}, targets: []string{"kind-app"}}, []string{"kind-e2e", "protected paths on kind"}},
 		{changes{files: []string{makefile}, targets: []string{"migrate-up"}}, []string{
 			"gateway-test", "mcp-test", "auth-test", "runcontrol-test", "failures-test", "backlog-test", "audit-test", "recorded-data-test", "overview-test", "artifacts-test", "dev-e2e", "protected paths on compose",
-			"staging-test", "promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test", "kill-test?",
+			"promotion-test", "definitions-test", "credentials-test", "agentrun-test", "bugfix-test", "gates-test", "environment-test", "kill-test?",
 		}},
 		{changes{files: []string{makefile}, targets: []string{"pilot-tool"}}, []string{"pilot-test"}},
 		// kind-e2e calls dev/kind/snapshots.sh itself, not the target.
@@ -226,7 +226,7 @@ func TestNewImageSelectsItsChecks(t *testing.T) {
 	require.Equal(t, []string{"mirror-test"}, chosen(header+"+x\n\n+strings.Contains(line, \"@sha256:\")"))
 	digest := "@sha256:" + strings.Repeat("a1", 32)
 	require.Equal(t, []string{"mirror-test", "scan"}, chosen(header+"-image: redis:1"+digest))
-	require.Equal(t, []string{"staging-test", "promotion-test", "protection-test", "definitions-test", "mirror-test", "scan", "credentials-test"},
+	require.Equal(t, []string{"promotion-test", "protection-test", "definitions-test", "mirror-test", "scan", "credentials-test"},
 		chosen(header+"+image: codeberg.org/forgejo/forgejo:15"+digest))
 	// Updates of Dex and OpenHands are tested with what uses them: criterion 3 of TASK-12.19.
 	require.Equal(t, []string{"dev-e2e", "mirror-test", "scan"}, chosen(header+"+image: ghcr.io/dexidp/dex:v2.46.1-distroless"+digest))

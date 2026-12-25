@@ -119,16 +119,13 @@ func (e Evidence) Unseen() int {
 	return count
 }
 
-// Describe compares a commit of staging with the one below it.
-func Describe(ctx context.Context, c *gitclone.Clone, commit, explanation string) (Evidence, error) {
+// Describe compares the end of a run's branch with the main that it began from.
+func Describe(ctx context.Context, c *gitclone.Clone, base, commit, explanation string) (Evidence, error) {
 	head, err := c.Read(ctx, commit)
 	if err != nil {
 		return Evidence{}, err
 	}
-	if len(head.Parents) != 1 {
-		return Evidence{}, fmt.Errorf("commit %s is not a change in staging", commit)
-	}
-	below, err := c.Read(ctx, head.Parents[0])
+	below, err := c.Read(ctx, base)
 	if err != nil {
 		return Evidence{}, err
 	}

@@ -1,6 +1,7 @@
 package runcontrol
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ type Status struct {
 	Active  []Active
 	Waiting []Waiting
 	Asking  []Asking
+	Held    []Held
 	// Every repository, also those that need an approval for each change.
 	Unattended []Unattended
 	// In millionths of a euro, for the last 24 hours.
@@ -37,6 +39,9 @@ type Pause struct {
 	Since      time.Time
 	Reason     string
 }
+
+// Held is a repository in which no run that changes code begins, without a pause.
+type Held struct{ Repository, Reason string }
 
 // Active is a run that has begun.
 type Active struct {
@@ -96,11 +101,18 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 			return err
 		}
 		for _, r := range waiting {
-			reason := why(c, use, r)
+			reason := cmp.Or(why(c, use, r), holds(r.SideBySide, r.CanBecomePull, r.OpenChanges, nil))
 			if reason == "" {
 				reason = "it begins in a few seconds, if a worker runs"
 			}
 			s.Waiting = append(s.Waiting, Waiting{r.ID.Bytes, r.StagingName, reason})
+		}
+		held, err := q.ListHeldRepositories(ctx, MaxOpenChanges)
+		if err != nil {
+			return err
+		}
+		for _, r := range held {
+			s.Held = append(s.Held, Held{r.StagingName, holds(r.SideBySide, true, r.OpenChanges, r.Waiting)})
 		}
 		asking, err := q.ListAskingRuns(ctx)
 		if err != nil {

@@ -50,7 +50,7 @@ tada reject <run id> <tree> "The discount is still ignored for returns"
 
 - **An approval counts for exactly this tree.** If anything changes later, it counts no more.
 - **It merges nothing.** It lets tada open a pull request on GitHub.
-- **Give a reason when you reject,** from which a person can go on. The change leaves staging, and the item goes to a person. No agent tries again by itself.
+- **Give a reason when you reject,** from which a person can go on. The change is withdrawn, and the item goes to a person. No agent tries again by itself.
 - **You can take an approval back** until the merge, also with *reject*. tada then closes its pull request.
 - **If you steered the run,** somebody else has to approve, if there is somebody with that role. If you started it or are alone, you may, and the approval is marked as an exception.
 
@@ -89,12 +89,14 @@ tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only sho
 
 ## After the approval
 
-1. **tada opens the pull request,** within a minute or two. One change of a repository is on its way at a time, and a pause holds it back.
+1. **tada opens the pull request,** within a minute or two, whatever became of other changes. A pause holds it back.
 2. **The CI of the product runs** on GitHub. tada does not react to a failed check or to a review comment.
-3. **A person merges it on GitHub.** tada never can.
+3. **A person merges it on GitHub,** in any order. tada never can. If `main` has moved, GitHub first wants *Update branch* on the pull request: press it, and wait for the CI, which then sees both together.
 4. **tada notices the merge,** and makes the item done.
 
-If the product changes before the merge, the change can get another tree. Then tada closes its pull request and gives the item to a person, who can start a new run.
+**If the product changes, your approval stays.** Only a change that no longer fits goes to a person, who can start a new run. Once the pull request is open, tada leaves it open, and GitHub shows a conflict: solve it there, or close it.
+
+**At most ten changes of a repository are open,** with those that still wait for you. Then nothing new begins until you merge, close or reject some.
 
 *The service that opens pull requests is not on the pilot yet, so no change of tada has reached a real product so far. This part is tested with a stand-in for GitHub and with a test repository.*
 
