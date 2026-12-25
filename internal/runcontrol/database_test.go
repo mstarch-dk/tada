@@ -302,12 +302,12 @@ func TestPauseByItself(t *testing.T) {
 	// An unusual cost, also of a run that succeeded.
 	run := w.queue("acme/c", "live")
 	w.admit()
-	w.spend(run, euro-1, 0)
+	w.spend(run, 3*euro/2-1, 0) // a run with two reviews can cost €1
 	require.Empty(t, w.finish(run, "succeeded"))
 	run = w.queue("acme/c", "live")
 	w.admit()
-	w.spend(run, euro, 0)
-	require.Contains(t, w.finish(run, "succeeded"), "cost €1.00, and €1.00 is unusual")
+	w.spend(run, 3*euro/2, 0)
+	require.Contains(t, w.finish(run, "succeeded"), "cost €1.50, and €1.50 is unusual")
 	require.Empty(t, w.finish(run, "succeeded"), "it can be repeated")
 	require.Equal(t, "1", w.text("SELECT count(*) FROM events WHERE type = 'run.succeeded' AND run_id = $1", run))
 }

@@ -35,7 +35,7 @@ const usage = `usage, for an administrator on the server:
   orchestrator-worker resume repository <owner/name in staging> "who you are, and why"
   orchestrator-worker resume all "who you are, and why"
   orchestrator-worker limits [<name>=<number>... "who you are, and why"]
-  orchestrator-worker auto-start <owner/name in staging> on [mode=live|record] "who you are, and why"
+  orchestrator-worker auto-start <owner/name in staging> on [pipeline=bugfix|work] [mode=live|record] "who you are, and why"
   orchestrator-worker auto-start <owner/name in staging> off "who you are, and why"
   orchestrator-worker patch <run id>`
 
@@ -139,14 +139,18 @@ func (c console) run(args []string) error {
 		if err != nil {
 			return fmt.Errorf("definitions: %w", err)
 		}
-		if err := bugfix.SetAutoStart(ctx, c.pool, set, target.Repository, settings, by, "on the server: "+reason); err != nil {
+		ended, err := bugfix.SetAutoStart(ctx, c.pool, set, target.Repository, settings, by, "on the server: "+reason)
+		if err != nil {
 			return err
 		}
 		if settings == nil {
 			c.say("tada starts nothing by itself in %s any more; runs that work go on", target)
 			return nil
 		}
-		c.say("tada starts released items of %s by itself, with the agent %s (%s) and the models of tada models", target, settings.Executor, settings.GatewayMode)
+		c.say("tada starts released items of %s by itself, with the pipeline %s, the agent %s (%s) and the models of tada models", target, cmp.Or(settings.Pipeline, "bugfix"), settings.Executor, settings.GatewayMode)
+		if len(ended) > 0 {
+			c.say("this pipeline does not do the type of work of these items, so their release has ended: %s", strings.Join(ended, ", "))
+		}
 		return nil
 	case "patch":
 		return c.patch(ctx, at(1))

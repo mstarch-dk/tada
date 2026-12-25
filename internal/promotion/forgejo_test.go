@@ -639,6 +639,11 @@ func TestWhatApplied(t *testing.T) {
 	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(approve(w.as(t, "operator"), "why", inSpiteOfNoReview)))
 	require.NoError(t, approve(w.approver, "I read it line by line", inSpiteOfNoReview))
 
+	counted, err := OutcomeAPI{Pool: w.fixtures}.GetOutcomes(t.Context(), connect.NewRequest(&tadav1.GetOutcomesRequest{Repository: w.row().StagingName}))
+	require.NoError(t, err)
+	require.Len(t, counted.Msg.OpenGates, 1)
+	require.Equal(t, []any{inSpiteOfNoReview, int32(1), int32(1)}, []any{counted.Msg.OpenGates[0].Gate, counted.Msg.OpenGates[0].Open, counted.Msg.OpenGates[0].Approved})
+
 	store("blocked", applied...) // not what the approver accepted
 	require.ErrorContains(t, w.tryRound(t), "this did not pass")
 	require.Empty(t, w.pulls(t))

@@ -21,13 +21,36 @@ import (
 type Choice struct {
 	Number  string
 	Version int32
-	Type    string // one of ReleaseTypes
+	Type    string // one of ReleaseTypes for the repository
 	// Parent is the version of its parent, whose text the agent gets too.
 	Parent int32
 }
 
+// General is the pipeline for every type of work, and any other one does bug fixes.
+const General = "work"
+
+// pipelineOf the runs that tada starts by itself, from repositories.start_settings.
+func pipelineOf(startSettings []byte) string {
+	var settings struct {
+		Pipeline string `json:"pipeline"`
+	}
+	if len(startSettings) > 0 && json.Unmarshal(startSettings, &settings) != nil {
+		return "bugfix" // PreviewRelease says that they cannot be read
+	}
+	return cmp.Or(settings.Pipeline, "bugfix")
+}
+
+// ReleaseTypes are the types of work that can be released in a repository with
+// these repositories.start_settings.
+func ReleaseTypes(startSettings []byte) []string {
+	if pipelineOf(startSettings) == General {
+		return slices.Clone(workTypes)
+	}
+	return []string{"bug_fix"}
+}
+
 // Release lets tada do an item, as it is in this version. Only a person can.
-// workType is one of ReleaseTypes. The mode is Manual when it is empty.
+// workType is one of ReleaseTypes for the repository. The mode is Manual when it is empty.
 func (b Backlog) Release(ctx context.Context, a Actor, id uuid.UUID, version int32, workType, mode string) error {
 	if err := a.decides(auth.ReleaseItem); err != nil {
 		return err
@@ -104,8 +127,15 @@ func MayRead(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
 }
 
 func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode string) error {
-	if !slices.Contains(ReleaseTypes, workType) {
-		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
+	if !slices.Contains(workTypes, workType) {
+		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(workTypes, ", "))
+	}
+	settings, err := q.GetStartSettings(ctx, item.RepositoryID) // SetAutoStart waits for the lock of the backlog
+	if err != nil {
+		return err
+	}
+	if types := ReleaseTypes(settings.StartSettings); !slices.Contains(types, workType) {
+		return refuse(ErrRefused, "in this repository tada does only %s by itself, and not %s. An administrator chooses the pipeline for all types, on the server: orchestrator-worker auto-start … on pipeline=%s", strings.Join(types, ", "), workType, General)
 	}
 	if mode = cmp.Or(mode, Manual); mode != Manual {
 		return refuse(ErrRefused, "tada cannot work in the mode %q yet, only in %s", mode, Manual)
@@ -153,10 +183,6 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	}
 
 	// What tada foresees, it asks now, and not in the middle of a run.
-	settings, err := q.GetStartSettings(ctx, item.RepositoryID)
-	if err != nil {
-		return err
-	}
 	foreseen := foresee(settings.ProductName, item.Number, item.Title, item.Body, acceptance)
 	if len(foreseen) == 0 {
 		return nil
@@ -211,6 +237,32 @@ func (b Backlog) endReleaseOfChildren(ctx context.Context, q *db.Queries, a Acto
 	return nil
 }
 
+// EndOtherReleases follows another choice of the pipeline, in its transaction: a
+// release of a type that these settings cannot do would only fail at each start.
+func (b Backlog) EndOtherReleases(ctx context.Context, q *db.Queries, repository pgtype.UUID, startSettings []byte) (ended []string, err error) {
+	if _, err := q.LockBacklog(ctx, repository); err != nil {
+		return nil, err
+	}
+	items, err := q.ListReleasedOfOtherTypes(ctx, db.ListReleasedOfOtherTypesParams{RepositoryID: repository, Types: ReleaseTypes(startSettings)})
+	if err != nil || len(items) == 0 {
+		return nil, err
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: tada}); err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		why := "tada does not do the type " + item.ReleaseType.String + " by itself here any more"
+		if err := b.endRelease(ctx, q, Tada(), &item, why); err != nil {
+			return nil, err
+		}
+		if err := updateRelease(ctx, q, item); err != nil {
+			return nil, err
+		}
+		ended = append(ended, item.Number)
+	}
+	return ended, nil
+}
+
 func updateRelease(ctx context.Context, q *db.Queries, item db.WorkItem) error {
 	return q.SetRelease(ctx, db.SetReleaseParams{
 		ID: item.ID, State: item.State, ReleasedAt: item.ReleasedAt, ReleasedBy: item.ReleasedBy, ReleaseType: item.ReleaseType, ReleaseMode: item.ReleaseMode,
@@ -256,6 +308,7 @@ func (b Backlog) Starter(ctx context.Context, q *db.Queries, repository, item pg
 // Preview is what a person sees before they release something.
 type Preview struct {
 	Items    []PreviewItem
+	Types    []string     // of work that can be released here
 	Parents  []Details    // of the items; agents get their title and body
 	Requests []Request    // without a yes, and they hold back one of the items
 	Foreseen []NewRequest // tada raises them with the release
@@ -383,6 +436,7 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 			p.Obstacles = append(p.Obstacles, why)
 		}
 	}
+	p.Types = ReleaseTypes(settings.StartSettings)
 	p.MayPull = a.decides(auth.PullPackages) == nil
 	if err := b.alike(ctx, p.Items); err != nil {
 		return p, err

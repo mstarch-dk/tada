@@ -210,6 +210,72 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 	return items, nil
 }
 
+const listReleasedOfOtherTypes = `-- name: ListReleasedOfOtherTypes :many
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public, rule_wrong FROM work_items WHERE repository_id = $1 AND released_at IS NOT NULL AND release_type <> ALL ($2::text[]) ORDER BY id FOR UPDATE
+`
+
+type ListReleasedOfOtherTypesParams struct {
+	RepositoryID pgtype.UUID
+	Types        []string
+}
+
+func (q *Queries) ListReleasedOfOtherTypes(ctx context.Context, arg ListReleasedOfOtherTypesParams) ([]WorkItem, error) {
+	rows, err := q.db.Query(ctx, listReleasedOfOtherTypes, arg.RepositoryID, arg.Types)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkItem
+	for rows.Next() {
+		var i WorkItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepositoryID,
+			&i.Type,
+			&i.State,
+			&i.Title,
+			&i.Body,
+			&i.SourceUrl,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Number,
+			&i.Version,
+			&i.ParentID,
+			&i.MilestoneID,
+			&i.ForPerson,
+			&i.Labels,
+			&i.Priority,
+			&i.Rank,
+			&i.DueDate,
+			&i.Plan,
+			&i.Notes,
+			&i.FinalSummary,
+			&i.References,
+			&i.Documentation,
+			&i.Decisions,
+			&i.ChangedFiles,
+			&i.DeclineReason,
+			&i.TakenBy,
+			&i.TakenAt,
+			&i.ReleasedAt,
+			&i.ReleasedBy,
+			&i.ReleaseType,
+			&i.ReleaseMode,
+			&i.Planned,
+			&i.Public,
+			&i.RuleWrong,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStartableItems = `-- name: ListStartableItems :many
 
 SELECT w.id, w.repository_id, p.start_settings, (coalesce(p.start_settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay'))::boolean AS paid,

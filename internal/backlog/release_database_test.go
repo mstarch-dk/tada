@@ -98,6 +98,17 @@ func TestReleaseSeveral(t *testing.T) {
 	_, err = w.releases(w.operator).PreviewRelease(t.Context(), connect.NewRequest(&tadav1.PreviewReleaseRequest{Repository: w.name(), Numbers: []string{"MR-99"}}))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 
+	// The other types only where the repository has the pipeline for them.
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0}})
+	require.ErrorIs(t, err, ErrRefused)
+	w.exec(`UPDATE repositories SET start_settings = '{"pipeline": "work", "gateway_mode": "fake"}' WHERE id = $1`, w.repository)
+	require.Equal(t, []string{"bug_fix", "small_feature", "test_addition", "refactoring"}, w.preview(w.operator, x.Number).Types)
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "small_feature", 0}})
+	require.ErrorContains(t, err, "acceptance criteria")
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0}})
+	require.NoError(t, err)
+	require.Equal(t, "refactoring", w.get(x.ID).ReleaseType)
+
 	// Taken back, by anybody who may change the backlog: that starts nothing.
 	d := w.get(b)
 	answer, err := w.releases(w.robot).EndRelease(t.Context(), connect.NewRequest(&tadav1.EndReleaseRequest{Repository: w.name(), Number: d.Number, Version: d.Version}))
