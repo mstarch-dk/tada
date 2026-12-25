@@ -2750,6 +2750,22 @@ limits:
     message: 'a specification has 1 to … parts'
     seen: The page or the command, at the start
     why: ADR-0038, a value to start with
+  - id: assistant-answer
+    area: backlog
+    what: Answer of a tool to the assistant of a person
+    value: 48,000 characters
+    compare: 48000 characters
+    by: tada
+    set: constant
+    at: ['cmd/tada/mcp_cut.go: const mostAnswer = 48_000']
+    per: call
+    protects: quality
+    effect: cuts
+    message: The answer was too long
+    message_in: cmd/tada/mcp.go
+    seen: The answer says so, and at each place how much is missing
+    note: The longest texts lose their middle first, and lists lose their end only if that is not enough.
+    why: 'Claude Code moves an answer over 50,000 characters out of the conversation into a file. The rest is for the mark and the line above it'
   - id: plan-texts
     area: backlog
     what: Description of an item in a plan

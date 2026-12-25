@@ -44,6 +44,11 @@ func TestAssistantMay(t *testing.T) {
 		}
 	}
 
+	// More tools for assistants are no more rights (T32).
+	require.Equal(t, []Action{See, ChangeBacklog}, assistantMay)
+	require.Equal(t, ReadTranscript, rules[tadav1connect.TranscriptServiceGetTranscriptProcedure])
+	require.ErrorContains(t, assistant.May(ReadTranscript), "an assistant may not")
+
 	// The release has an RPC, and its action is one that no assistant may do.
 	require.Equal(t, ReleaseItem, rules[tadav1connect.ReleaseServiceReleaseItemsProcedure])
 

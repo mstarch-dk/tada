@@ -109,7 +109,7 @@ Commands that read have `--json` for programs.
 | `tada assistant token <name>` | Makes a token for an assistant, and shows it once | viewer |
 | `tada assistant list` | Your assistants whose token has not ended | viewer |
 | `tada assistant end <name>` | Ends a token at once | viewer |
-| `tada mcp` | Serves the backlog to an assistant, with the token of that assistant | that of its person |
+| `tada mcp` | Serves the backlog to an assistant, and lets it [read runs, plans, changes and requests](../assistants.md#ask-it-about-runs-plans-and-changes), with the token of that assistant | that of its person |
 | `tada agent-instructions` | Tells an assistant how to work with the backlog | none |
 
 ## Administration
