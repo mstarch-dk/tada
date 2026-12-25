@@ -60,9 +60,11 @@ func readRequirements(data []byte) (*Requirements, error) {
 	return &r, nil
 }
 
-// always are the checks that every change needs (ADR-0039). No definition can
-// take one away.
-var always = []gates.Gate{gates.ChangedFiles, gates.Secrets, gates.Build, gates.Lint, gates.Tests, gates.ExistingTests}
+// always are the checks that every change needs. No definition can take one away.
+// They are those of ADR-0039 and, decided by the owner on 2026-12-25,
+// dependencies: the code of a package runs in CI before anybody merges.
+// test_integrity is not among them, also by that decision.
+var always = []gates.Gate{gates.ChangedFiles, gates.Secrets, gates.Dependencies, gates.Build, gates.Lint, gates.Tests, gates.ExistingTests}
 
 // minimum of a type that a person confirmed. Without a type that needs no
 // failing test, the work counts as a bug fix.

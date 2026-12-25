@@ -35,7 +35,7 @@ func without(all []gates.Gate, gate gates.Gate) []gates.Gate {
 }
 
 func TestJudgeWithRecord(t *testing.T) {
-	refactoring := append(slices.Clone(always), gates.Dependencies, gates.TestIntegrity, gates.UnchangedTests)
+	refactoring := append(slices.Clone(always), gates.TestIntegrity, gates.UnchangedTests)
 	bug := append(slices.Clone(always), gates.Reproduction)
 
 	problems, open := judge(record(refactoring...), aTree, "refactoring", reviewPassed, passedGates(refactoring...))
@@ -55,6 +55,9 @@ func TestJudgeWithRecord(t *testing.T) {
 		require.Len(t, problems, 1)
 		require.Contains(t, problems[0], "The check "+string(gate)+" was not part of this run")
 	}
+	require.Contains(t, always, gates.Dependencies)
+	problems, _ = judge(record(always...), aTree, "refactoring", reviewPassed, passedGates(always...))
+	require.Empty(t, problems, "a definition may leave out test_integrity")
 	for _, workType := range []string{"bug_fix", "", "something_new"} {
 		problems, _ = judge(record(always...), aTree, workType, reviewPassed, passedGates(always...))
 		require.Len(t, problems, 1, workType)
