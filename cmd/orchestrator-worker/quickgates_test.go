@@ -20,7 +20,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/bugfix"
-	"tada/internal/gates/rule"
+	"tada/internal/gates"
 	"tada/internal/gen/db"
 )
 
@@ -38,6 +38,11 @@ func (g quickGates) judged(ctx context.Context, change bugfix.Change, tree strin
 	status, reason, results := "succeeded", "", artifact.GateResults{Tree: tree}
 	for _, gate := range slices.Concat(change.Plan.Stages()...) {
 		results.Results = append(results.Results, artifact.GateResult{Gate: string(gate), Outcome: "passed", Summary: "good", NotChecked: []string{}})
+	}
+	for i := range results.Results { // what the real gate would judge with
+		if work := change.Work; results.Results[i].Gate == string(gates.TestIntegrity) && work.Plan != nil {
+			results.Results[i].Summary = fmt.Sprintf("type %q, criteria %v, plan %v", work.Type, work.Criteria, work.Plan.Types)
+		}
 	}
 	if !passed {
 		status, reason = "failed", missing
@@ -105,8 +110,8 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 	return bugfix.Verdict{Passed: true, Tree: tree}, g.judged(ctx, change, tree, true)
 }
 
-func (g quickGates) Dependencies(context.Context, uuid.UUID, string) (*rule.Dependencies, error) {
-	return nil, nil //nolint:nilnil // no gate looked at them
+func (g quickGates) Findings(context.Context, uuid.UUID, string) (gates.Findings, error) {
+	return gates.Findings{}, nil // no gate looked at anything
 }
 
 // Feedback is for runs from before the artifacts, and no test has one.

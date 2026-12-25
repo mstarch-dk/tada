@@ -4,7 +4,7 @@ import { useLoad } from "./api";
 import { Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
-import type { ChangedFile, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
+import type { ChangedFile, ChangedTests, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
@@ -159,9 +159,41 @@ function Packages({ dependencies }: { dependencies?: Dependencies }) {
   );
 }
 
+/** What an agent changed in the tests that were to find its faults. */
+function Tests({ changed }: { changed: ChangedTests }) {
+  return (
+    <ul>
+      {changed.tests.map((t, i) => (
+        <li key={i}>
+          <Text>{t.how}</Text>{" "}
+          <code>
+            <Text>{t.name ? `${t.file}::${t.name}` : t.file}</Text>
+          </code>
+          {t.cause && (
+            <>
+              , through <Text>{t.cause}</Text>
+            </>
+          )}
+          <span className="under">
+            Criterion {t.criterion}: <Text>{t.reason}</Text>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   return (
     <>
+      {change.changedTests && change.changedTests.tests.length > 0 && (
+        <Section
+          title="Look here first: tests of the product that this change alters"
+          note="The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test."
+        >
+          <Tests changed={change.changedTests} />
+        </Section>
+      )}
       <Section title="Effect, in the words of the agent" note="Nobody has checked them. Compare them with the difference.">
         {change.explanation ? <Block>{change.explanation}</Block> : <p>The agent gave no explanation and no example. Read the difference with more care.</p>}
       </Section>

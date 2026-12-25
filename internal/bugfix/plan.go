@@ -22,7 +22,7 @@ import (
 )
 
 // The plan that an agent leaves with its change (ADR-0039). It is a claim of the
-// agent: nothing here or later may leave out a check because of it.
+// agent: nothing here or later may leave out a check because of it, except for a test that gates.AllowedTests allows.
 
 // PlanFile is where an agent writes its plan. It is not in the repository, so it
 // is no part of the change.
@@ -52,10 +52,10 @@ func planFormat(only bool) string {
 
 - "types" has every type of work in your change: %s.
 - "criteria" has each acceptance criterion of the work item once, by its number. If the item has none, use the number 0 for the item as a whole. Leave out "name" if the file is one test.
-- "changed_tests" has each test from before your change that you change or remove. New tests do not belong there.
+- "changed_tests" has each test from before your change that you change or remove, or that uses something that you change, such as a helper. New tests, and new assertions in a test, do not belong there. Write the name as in TestX or TestClass::test_x. Only for a file with data of tests, leave the name out. Such a test may only differ if the acceptance criterion with this number asks for it, and never in a refactoring.
 - A list can be empty, but not missing.
 
-The checks run whatever the file says, and a person reads it.
+Apart from that, the checks run whatever the file says, and a person reads it.
 
 If the task needs no change, or cannot be done as described, leave the repository as it is and write only why. Your work then ends the run:
 

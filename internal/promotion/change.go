@@ -98,7 +98,7 @@ func commitMessage(run uuid.UUID, item string) string {
 
 // pullRequest is what others will see on GitHub. The person sees the same text
 // before the approval. It has no text of the agent: such a text could mention
-// people or close issues.
+// people or close issues. The names of changed tests are from the product.
 func pullRequest(c Change) (title, body string) {
 	title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -111,6 +111,12 @@ func pullRequest(c Change) (title, body string) {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+	for _, result := range c.Results {
+		if tests := gates.ChangedTests(result.Summary); result.Gate == string(gates.TestIntegrity) && tests != "" {
+			tests = strings.NewReplacer("`", "'", "\n", " ", "\r", " ").Replace(tests)
+			fmt.Fprintf(&b, "**Look first at these tests of the product.** The change alters them, because its agent named an acceptance criterion that asks for it: `%s`\n\n", tests)
+		}
+	}
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
 	names := map[string][]string{}
 	for _, result := range c.Results {

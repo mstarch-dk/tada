@@ -55,6 +55,14 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		return
 	}
 
+	if tests := c.ChangedTests.GetTests(); len(tests) > 0 {
+		section("LOOK HERE FIRST: tests of the product that this change alters")
+		line("  The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test.")
+		for _, t := range tests {
+			line("  %s", revealed(changedTest(t)))
+		}
+	}
+
 	section("Effect, in the words of the agent. Nobody has checked them")
 	if c.Explanation == "" {
 		line("The agent gave no explanation and no example. Ask for one, or read the difference with more care.")
@@ -145,6 +153,17 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		line("  tada approve --unseen %d %s %s\n    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen, run, c.Tree, unseen)
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
+}
+
+func changedTest(t *tadav1.ChangedTest) string {
+	text := t.How + " " + t.File
+	if t.Name != "" {
+		text += "::" + t.Name
+	}
+	if t.Cause != "" {
+		text += ", through " + t.Cause
+	}
+	return fmt.Sprintf("%s: criterion %d, %q", text, t.Criterion, t.Reason)
 }
 
 func dependency(p *tadav1.Dependency) string {

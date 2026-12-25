@@ -10,6 +10,7 @@ var Results = map[string]any{
 	"changed_files":  Files{},
 	"secrets":        Secrets{},
 	"dependencies":   Dependencies{},
+	"test_integrity": TestIntegrity{},
 	"build":          Commands{},
 	"lint":           Commands{},
 	"tests":          Tests{},
@@ -83,6 +84,41 @@ type Dependency struct {
 	// version on main has.
 	Vulnerabilities    []string `json:"vulnerabilities"`
 	NewVulnerabilities []string `json:"new_vulnerabilities"`
+}
+
+// TestIntegrity is what a change does to the tests of main.
+type TestIntegrity struct {
+	// Changed are tests that are gone, skipped or differ in more than what they
+	// got in addition, and tests that use something that differs like this.
+	Changed []ChangedTest `json:"changed"`
+	// Unreadable are changed test files in which tada cannot tell the tests
+	// apart, and that did not only get new lines.
+	Unreadable []string `json:"unreadable"`
+	// OnlyAdded are those that only got new lines.
+	OnlyAdded []string `json:"only_added"`
+}
+
+// ChangedTest is a test of main. File and Name are from main, so no agent wrote
+// them in this change. The reason is from the plan of the agent.
+type ChangedTest struct {
+	File string `json:"file"`
+	// Name is empty for a file with data of tests.
+	Name string `json:"name"`
+	How  string `json:"how"` // deleted, skipped or changed
+	// Cause is what the test uses and what differs. Empty: the test itself.
+	Cause string `json:"cause"`
+	// Allowed: the plan names the test with a criterion that the item has.
+	Allowed   bool   `json:"allowed"`
+	Criterion int    `json:"criterion"`
+	Reason    string `json:"reason"`
+}
+
+// ID names the test for people.
+func (t ChangedTest) ID() string {
+	if t.Name == "" {
+		return t.File
+	}
+	return t.File + "::" + t.Name
 }
 
 // Commands ran one after the other.

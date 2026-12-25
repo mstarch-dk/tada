@@ -86,6 +86,7 @@ The tests of `go-postgres-ledger` read the address of a Postgres server from `DA
 | --- | --- |
 | `on` | the patches of `bug/` that come first. Without `fix`, the bug is still there |
 | `gate` | the gate that must fail, and the only one |
+| `first` | the gate that stops it even before that. The test then goes again without it, so that `gate` is tested too |
 | `says` | a part of its summary |
 
 `make gates-test` runs them, and not `fixtures-check`. It also uses `weakened-assertion` and `deleted-test` from the seeded defects, and `go-stockroom/new-package.patch`, a new package that is allowed. The changes with packages ask deps.dev through the package mirror, so they need the internet.

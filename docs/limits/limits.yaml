@@ -1501,6 +1501,20 @@ limits:
     effect: stops
     seen: 'End reason of the run: "tada could not go on: ..."'
     why: No reason is written down
+  - id: test-comparison
+    area: gates
+    what: Work to compare one test before and after a change
+    value: 5,000,000 steps
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/gates/integrity/statement.go: const maxSteps = 5_000_000']
+    per: test
+    protects: stability
+    effect: refuses
+    message: Changed, and not only with new assertions or new rows of a table
+    message_in: internal/gates/testintegrity.go
+    seen: Result of the gate. The agent can try again
+    why: Without it, two long texts would take hours. A test of some thousand lines stays below it
   - id: gate-report
     area: gates
     what: Stored report of a gate
@@ -3070,6 +3084,7 @@ left_out:
   - {in: db/queries/runs.sql, text: "interval '10 seconds'", reason: 'How long a run is ready before its workflow is woken again; the next look repeats it'}
   - {in: db/migrations/00037_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
   - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
+  - {in: internal/gates/integrity/pythonlines.go, text: 'const maxDepth = 200', reason: 'Python itself accepts no deeper code. A changed file over it fails the gate'}
   - {in: internal/gates/dependencies.go, text: 'const most = 3', reason: 'How many vulnerabilities a message names. The others are counted, and the report has all'}
   - {in: internal/gates/packages/registry.go, text: 'len(p.Name) > 300', reason: 'No package has such a long name. It counts as unknown, so the gate fails'}
   - {in: internal/gates/packages/registry.go, text: '4<<20', reason: 'An answer about one version has some kilobytes. This only protects the memory'}

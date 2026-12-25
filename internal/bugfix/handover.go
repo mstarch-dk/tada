@@ -3,6 +3,7 @@ package bugfix
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -177,8 +178,10 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 	return "", err
 }
 
-// plan returns the gates of a step, and fixes its inputs: what one of them reads.
-func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID) (*gates.Plan, error) {
+// plan returns the gates of a step and what they have to know about the work, and
+// fixes the inputs of the step: what one of them reads.
+func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run db.GetRunRow) (*gates.Plan, gates.Work, error) {
+	var work gates.Work
 	inputs := definition.Inputs{definition.Diff: definition.Required}
 	plan, err := gates.Phase1()
 	if len(in.Stages) > 0 {
@@ -188,13 +191,33 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID) (*g
 		inputs = gateInputs(in.Stages, a.Definitions.Gates)
 	}
 	if err != nil || !in.Plan.Typed {
-		return plan, err
+		return plan, work, err
 	}
 	// The gates run the code of the change. It is as trusted as the diff; without
 	// one, nobody knows.
 	_, reads := inputs[definition.Diff]
-	_, _, err = a.begin(ctx, step, inputs, !reads)
-	return plan, err
+	refs, _, err := a.begin(ctx, step, inputs, !reads)
+	if err != nil {
+		return nil, work, err
+	}
+	at := slices.IndexFunc(refs, func(ref artifact.Ref) bool { return ref.Kind == definition.Plan })
+	if at < 0 {
+		return plan, work, nil
+	}
+	_, content, err := a.artifacts().Read(ctx, in.Run, step, refs[at].ID)
+	if err != nil {
+		return nil, work, err
+	}
+	if refs[at].Version < 2 { // a plan from before this one had other fields
+		return plan, work, nil
+	}
+	work.Plan = &artifact.Plan{}
+	if err := json.Unmarshal(content, work.Plan); err != nil {
+		return nil, work, err
+	}
+	// From the backlog, and not from what the agent says about the item.
+	work.Type, work.Criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes)
+	return plan, work, err
 }
 
 func gateInputs(stages [][]string, all map[string]definition.Gate) definition.Inputs {

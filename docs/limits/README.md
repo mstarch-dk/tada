@@ -344,6 +344,7 @@ In the order of the alphabet. … stands for what differs.
 | `` an assistant needs a name of at most 60 characters `` | [Name of an assistant: 60 characters](#assistant-name) |
 | `` at most … items at once `` | [Items that are changed or released together: 100](#items-at-once) |
 | `` Blob data size exceeds limit. `` | [Input or result of an activity: 2 MiB, warning at 512 KiB](#temporal-payload) |
+| `` Changed, and not only with new assertions or new rows of a table `` | [Work to compare one test before and after a change: 5,000,000 steps](#test-comparison) |
 | `` failed after … retries; model_calls has the error `` | [Attempts at a provider: 3, with 2 and 8 s between them](#model-attempts) |
 | `` File is too large (…MB). Maximum allowed size is 10MB. `` | [File that the agent can edit: 10 MB](#file-edit) |
 | `` is empty or larger than 1 MB `` | [Case of an evaluation: patch 1 MiB, title 500 and text 65,536 characters](#eval-patch) |
@@ -623,6 +624,7 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="test-results"></a>File with the results of the tests | **64 MiB, read within 60 s**, command | `orchestrator-worker`, constant: [environment.go](../../internal/environment/environment.go) | refuses: `` the results of the tests are missing or too large ``<br/>Missing, too large and too slow have the same text. | Result of the gate | stability. No reason is written down | [Artifact or snapshot](#path-upload) |
 | <a id="test-names"></a>Names of the tests that run again | **1 MiB**, gate | `orchestrator-worker`, constant: [gates.go](../../internal/gates/gates.go) | refuses: `` the names of the tests are too long or too many `` | Result of the gate | stability. No reason is written down |  |
 | <a id="rule-cost"></a>Work of a rule of a gate | **10,000,000 units of CEL**, rule | `orchestrator-worker`, constant: [rule.go](../../internal/gates/rule/rule.go) | stops | End reason of the run: "tada could not go on: ..." | stability. No reason is written down |  |
+| <a id="test-comparison"></a>Work to compare one test before and after a change | **5,000,000 steps**, test | `orchestrator-worker`, constant: [statement.go](../../internal/gates/integrity/statement.go) | refuses: `` Changed, and not only with new assertions or new rows of a table `` | Result of the gate. The agent can try again | stability. Without it, two long texts would take hours. A test of some thousand lines stays below it |  |
 | <a id="gate-report"></a>Stored report of a gate | **512 MiB**, gate | `orchestrator-worker`, constant: [store.go](../../internal/gates/store.go) | refuses | End reason of the run | stability. No reason is written down | [Artifact or snapshot](#path-upload) |
 
 ### A change on its way to the product

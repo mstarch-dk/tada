@@ -53,6 +53,29 @@ message GetChangeResponse {
   ClosingNote closing_note = 16;
   // The packages that the change adds or changes. Not set: no gate looked at them.
   Dependencies dependencies = 17;
+  // The tests of the product that the change alters, because the plan of the
+  // agent names a criterion for them. A client shows them first. Not set: no gate
+  // looked at them.
+  ChangedTests changed_tests = 18;
+}
+
+message ChangedTests {
+  repeated ChangedTest tests = 1;
+}
+
+// ChangedTest existed before the change.
+message ChangedTest {
+  string file = 1;
+  // Empty: a file with data of tests.
+  string name = 2;
+  // deleted, skipped or changed.
+  string how = 3;
+  // What the test uses and what differs. Empty: the test itself.
+  string cause = 4;
+  // The acceptance criterion that asks for it, in the words of the plan. The
+  // criterion exists. Nobody has checked that it asks for this.
+  int32 criterion = 5;
+  string reason = 6;
 }
 
 message Dependencies {

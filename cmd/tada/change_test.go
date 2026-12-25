@@ -27,6 +27,10 @@ func TestPrintChange(t *testing.T) {
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "Failed, but on the quarantine list (1): TestClock.", NotChecked: []string{"What TestClock covers"}}},
 		PullRequestTitle: "tada: Items missing", PullRequestBody: "An agent did this",
 		ClosingNote: &tadav1.ClosingNote{Done: "Rounds up", Decided: "Not in the caller\u202E", NotChecked: "Large reports"},
+		ChangedTests: &tadav1.ChangedTests{Tests: []*tadav1.ChangedTest{
+			{File: "a_test.go", Name: "TestPages\x1b", How: "changed", Cause: "count in a_test.go", Criterion: 2, Reason: "Pages begin at 1"},
+			{File: "testdata/a.json", How: "deleted", Criterion: 1, Reason: "x"},
+		}},
 		Dependencies: &tadav1.Dependencies{Packages: []*tadav1.Dependency{
 			{System: "npm", Name: "left-pad", Version: "1.3.0", Direct: true, Licence: "WTFPL", Published: "2018-04-09"},
 			{System: "npm", Name: "lodash\x1b", Version: "4.17.21", Before: []string{"4.17.20"}, Licence: "MIT", Vulnerabilities: []string{"GHSA-1"}},
@@ -46,6 +50,13 @@ func TestPrintChange(t *testing.T) {
 		assert.Contains(t, text, want)
 	}
 	assert.NotContains(t, text, "\x1b")
+	first := strings.Index(text, "LOOK HERE FIRST")
+	assert.Positive(t, first)
+	assert.Less(t, first, strings.Index(text, "== Effect"))
+	assert.Contains(t, text, `changed a_test.go::TestPages<U+001B>, through count in a_test.go: criterion 2, "Pages begin at 1"`)
+	assert.Contains(t, text, `deleted testdata/a.json: criterion 1, "x"`)
+	c.ChangedTests = &tadav1.ChangedTests{}
+	assert.NotContains(t, show(), "LOOK HERE FIRST")
 
 	c.Dependencies = &tadav1.Dependencies{}
 	assert.Contains(t, show(), "None.")

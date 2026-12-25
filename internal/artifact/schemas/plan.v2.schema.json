@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tada.invalid/artifacts/plan.v2.schema.json",
   "title": "Artifact plan, version 2",
-  "description": "What an agent says about its change, and how its work ended. These are claims of the agent. Nothing here takes a check away.",
+  "description": "What an agent says about its change, and how its work ended. These are claims of the agent. Nothing here takes a check away, except that a test in changed_tests may differ if the item has the criterion (ADR-0039).",
   "type": "object",
   "required": [
     "schema",

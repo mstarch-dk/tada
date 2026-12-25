@@ -98,6 +98,14 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 				})
 			}
 		}
+		if found := evidence.TestIntegrity; found != nil {
+			answer.ChangedTests = &tadav1.ChangedTests{}
+			for _, t := range found.Changed {
+				answer.ChangedTests.Tests = append(answer.ChangedTests.Tests, &tadav1.ChangedTest{
+					File: t.File, Name: t.Name, How: t.How, Cause: t.Cause, Criterion: int32(t.Criterion), Reason: t.Reason, //nolint:gosec // at most 10000
+				})
+			}
+		}
 		for _, f := range evidence.Files {
 			answer.Files = append(answer.Files, &tadav1.ChangedFile{
 				Path: f.Path, Kind: f.Kind, AddedLines: int32(f.Added), RemovedLines: int32(f.Removed), Binary: f.Binary, //nolint:gosec // of files of at most 10 MB
