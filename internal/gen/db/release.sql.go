@@ -150,7 +150,7 @@ func (q *Queries) ListOpenRequestsOfItem(ctx context.Context, itemID pgtype.UUID
 }
 
 const listReleasedChildren = `-- name: ListReleasedChildren :many
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, public FROM work_items WHERE parent_id = $1 AND released_at IS NOT NULL ORDER BY id FOR UPDATE
 `
 
 func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID) ([]WorkItem, error) {
@@ -197,6 +197,7 @@ func (q *Queries) ListReleasedChildren(ctx context.Context, parentID pgtype.UUID
 			&i.ReleaseType,
 			&i.ReleaseMode,
 			&i.Planned,
+			&i.Public,
 		); err != nil {
 			return nil, err
 		}

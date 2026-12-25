@@ -217,6 +217,9 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err := backlog.NotWaiting(ctx, q, pgUUID(item)); err != nil {
 		return nil, nil, precondition(err)
 	}
+	if err := backlog.MayRead(ctx, q, pgUUID(item)); err != nil {
+		return nil, nil, precondition(err)
+	}
 	if row.ForPerson {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
 	}

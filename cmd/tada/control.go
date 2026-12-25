@@ -48,6 +48,11 @@ func status(ctx context.Context, _ []string) error {
 		}
 		printf("asking   %s  %s: %s waits for %s, since %s; tada show %s\n", r.RunId, oneLine(r.Repository), oneLine(r.Item), what, r.Since.AsTime().Local().Format(time.DateTime), r.RunId)
 	}
+	for _, u := range s.Unattended {
+		if u.Allowed {
+			printUnattended(stdout, u)
+		}
+	}
 	printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
 		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
 	return nil

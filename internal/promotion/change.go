@@ -124,7 +124,7 @@ func sameGates(a, b []string) bool {
 
 // Branch of a change on the product, with the number of its item. A promotion
 // keeps it: older ones have another name.
-func Branch(run uuid.UUID, item string) string { return "tada/" + item + "-" + run.String() }
+func Branch(run uuid.UUID, item string) string { return branches + item + "-" + run.String() }
 
 // commitMessage has no text of a person or an agent.
 func commitMessage(run uuid.UUID, item string) string {

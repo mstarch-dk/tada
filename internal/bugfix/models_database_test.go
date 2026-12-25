@@ -227,3 +227,29 @@ func TestModelsAreRecorded(t *testing.T) {
 	}
 	require.Equal(t, []string{"classifier   ", "implementer   ", "implementer " + w.name + " " + glm + " " + w.admin.Login, "planner   ", "reviewer  " + claude + " "}, lines)
 }
+
+// TestReleasedOnlyPublic: where the owner allows work without an approval in a
+// public repository, no run begins on an item without the mark, by hand or by
+// itself (criterion 4 of TASK-30.2).
+func TestReleasedOnlyPublic(t *testing.T) {
+	w := newReleased(t)
+	marked, unmarked := w.item("marked", backlog.Change{}), w.item("unmarked", backlog.Change{})
+	w.release(w.operator, marked, unmarked)
+	w.exec("UPDATE work_items SET public = true WHERE id = $1", marked)
+	w.exec(`INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private)
+		SELECT repository_id, $2, 'r', false FROM work_items WHERE id = $1`, marked, w.admin.ID)
+	require.Equal(t, []string{"marked"}, w.start())
+
+	set := withReviewer(t, definition.Model{Primary: claude})
+	begin := func() error {
+		_, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+			WorkItemId: unmarked.String(), Settings: &tadav1.RunSettings{Executor: "fake:fix", GatewayMode: "fake", FakeScript: "s", Model: "mistral-5-flash"},
+		}))
+		return err
+	}
+	err := begin()
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err), "%v", err)
+	require.ErrorContains(t, err, "marked as public")
+	w.exec("DELETE FROM unattended_permissions")
+	require.NoError(t, begin())
+}

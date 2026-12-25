@@ -20,6 +20,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
+| [look.go](look.go) | `integrations` | Looks every five minutes whether a repository meets the conditions for work without an approval (ADR-0040) |
 | [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
 
 ## What to know
@@ -41,6 +42,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The branch, the commit and the pull request of tada have the number of the item.** `promotions` keeps the name of the branch, so a promotion from before this rule goes on with its old one.
 - **The closing note of the agent is approved with the change.** The person sees the text in the evidence, and later agents read it only while the approval holds and the text is the same ([rules](../backlog/README.md#what-agents-may-write)).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
+
+- **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more. Nothing uses the permission yet.
 
 ## Criteria without a test
 

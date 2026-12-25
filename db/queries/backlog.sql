@@ -35,7 +35,7 @@ SELECT * FROM work_items WHERE id = $1 FOR UPDATE;
 -- name: UpdateItem :exec
 -- Always, so that a change of a list counts the version too.
 UPDATE work_items SET state = @state, type = @type, title = @title, body = @body, parent_id = @parent_id, milestone_id = @milestone_id,
-    for_person = @for_person, labels = @labels, priority = @priority, rank = @rank, due_date = @due_date,
+    for_person = @for_person, public = @public, labels = @labels, priority = @priority, rank = @rank, due_date = @due_date,
     plan = @plan, notes = @notes, final_summary = @final_summary, "references" = @references_, documentation = @documentation,
     decisions = @decisions, changed_files = @changed_files, decline_reason = @decline_reason,
     released_at = @released_at, released_by = @released_by, release_type = @release_type, release_mode = @release_mode
@@ -137,7 +137,7 @@ ORDER BY h.occurred_at, h.id;
 
 -- name: ListItems :many
 -- In the order in which they should be done. A missing priority counts as medium.
-SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.labels,
+SELECT w.id, w.repository_id, w.number, w.version, w.title, w.type, w.state, w.priority, w.rank, w.due_date, w.for_person, w.public, w.labels,
        w.created_at, w.updated_at, w.released_at, w.release_type, w.release_mode, w.decline_reason, w.taken_at,
        coalesce(m.key, '')::text AS milestone, coalesce(up.number, '')::text AS parent,
        coalesce(t.kind, '')::text AS taken_kind, coalesce(tp.login, '')::text AS taken_login, coalesce(t.name, '')::text AS taken_name, t.run_id AS taken_run,

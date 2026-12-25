@@ -95,12 +95,22 @@ func unfit(number, state, body string, forPerson, epic bool) string {
 	return ""
 }
 
+// MayRead refuses an item that the agents of its repository must not get
+// (ADR-0040).
+func MayRead(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
+	may, err := q.MayAgentsRead(ctx, item)
+	if err == nil && !may {
+		err = refuse(ErrRefused, "tada may work without an approval in this public repository, so agents get only items that are marked as public, and this one is not: tada item edit --public")
+	}
+	return err
+}
+
 func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.WorkItem, workType, mode string) error {
 	if !slices.Contains(ReleaseTypes, workType) {
 		return refuse(ErrInvalid, "tada cannot do the type %q: it can do %s", workType, strings.Join(ReleaseTypes, ", "))
 	}
 	if mode = cmp.Or(mode, Manual); mode != Manual {
-		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
+		return refuse(ErrRefused, "tada cannot work in the mode %q yet, only in %s", mode, Manual)
 	}
 	if err := NotWaiting(ctx, q, item.ID); err != nil {
 		return err
@@ -117,6 +127,9 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 		return err
 	} else if why != "" {
 		return refuse(ErrRefused, "%s", why)
+	}
+	if err := MayRead(ctx, q, item.ID); err != nil {
+		return err
 	}
 	version := item.Version
 	item.State = Ready
@@ -306,6 +319,13 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		}
 		if item.Refused = unfit(item.Number, item.State, item.Body, item.ForPerson, false); item.Refused == "" {
 			if item.Refused, err = unfinished(ctx, db.New(b.Pool), pgUUID(item.ID), item.Number); err != nil {
+				return p, err
+			}
+		}
+		if item.Refused == "" {
+			if err := MayRead(ctx, db.New(b.Pool), pgUUID(item.ID)); errors.As(err, new(refusal)) {
+				item.Refused = item.Number + ": " + err.Error()
+			} else if err != nil {
 				return p, err
 			}
 		}

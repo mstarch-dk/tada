@@ -1,0 +1,53 @@
+-- Work without an approval in tada (ADR-0040): internal/unattended.
+
+-- name: SetProductLook :one
+-- A look that saw everything. Returns whether the repository has a permission,
+-- and what the look before it found.
+WITH before AS (SELECT l.obstacles FROM product_looks l WHERE l.repository_id = @repository_id)
+INSERT INTO product_looks (repository_id, looked_at, private, rules_changed_at, obstacles)
+VALUES (@repository_id, @looked_at, @private, sqlc.narg(rules_changed_at), @obstacles)
+ON CONFLICT (repository_id) DO UPDATE SET looked_at = excluded.looked_at, private = excluded.private,
+    rules_changed_at = excluded.rules_changed_at, obstacles = excluded.obstacles, failure = NULL, failed_at = NULL
+RETURNING (EXISTS (SELECT FROM unattended_permissions p WHERE p.repository_id = @repository_id))::boolean AS allowed,
+    coalesce((SELECT b.obstacles FROM before b), '{}')::text[] AS before;
+
+-- name: SetProductLookFailed :exec
+-- What was seen before stays, and gets too old.
+INSERT INTO product_looks (repository_id, failure, failed_at) VALUES (@repository_id, @failure::text, now())
+ON CONFLICT (repository_id) DO UPDATE SET failure = excluded.failure, failed_at = excluded.failed_at;
+
+-- name: HasProductLookSince :one
+-- Also one that failed.
+SELECT EXISTS (SELECT FROM product_looks WHERE repository_id = @repository_id AND greatest(looked_at, failed_at) > @since::timestamptz)::boolean;
+
+-- name: GetUnattended :one
+SELECT r.id, r.staging_name, r.product_name,
+       l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
+       p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
+       (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
+       (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
+FROM repositories r LEFT JOIN product_looks l ON l.repository_id = r.id
+LEFT JOIN unattended_permissions p ON p.repository_id = r.id LEFT JOIN people a ON a.id = p.allowed_by
+WHERE r.id = $1;
+
+-- name: ListUnattended :many
+-- As GetUnattended, for the repositories on a git host (ListRepositories).
+SELECT r.id, r.staging_name, r.product_name,
+       l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
+       p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
+       (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
+       (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
+FROM repositories r LEFT JOIN product_looks l ON l.repository_id = r.id
+LEFT JOIN unattended_permissions p ON p.repository_id = r.id LEFT JOIN people a ON a.id = p.allowed_by
+WHERE r.staging_name LIKE '%/%' ORDER BY r.staging_name;
+
+-- name: AllowUnattended :exec
+INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, $3, $4)
+ON CONFLICT (repository_id) DO UPDATE SET allowed_at = now(), allowed_by = excluded.allowed_by, reason = excluded.reason, private = excluded.private;
+
+-- name: EndUnattended :execrows
+DELETE FROM unattended_permissions WHERE repository_id = $1;
+
+-- name: MayAgentsRead :one
+-- Whether the agents of its repository may get an item.
+SELECT (w.public OR w.repository_id NOT IN (SELECT o.repository_id FROM only_public_items o))::boolean AS readable FROM work_items w WHERE w.id = $1;

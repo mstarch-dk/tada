@@ -45,6 +45,7 @@ const (
 	ChangeModels       Action = "change the model of a role"
 	ApproveTool        Action = "approve a tool" // also needs a login less than 1 hour old
 	BlockTool          Action = "block a tool"
+	AllowUnattended    Action = "allow work without an approval" // also needs a login less than 1 hour old
 	ClassifyFailure    Action = "say why a run failed"
 	// For the runs of a person. Nobody asks for it: the worker looks when a run
 	// begins (ADR-0021).
@@ -53,6 +54,7 @@ const (
 	// Those of ADR-0038, for the backlog.
 	ChangeBacklog Action = "change the backlog"
 	ReleaseItem   Action = "release an item to tada"
+	MarkPublic    Action = "mark an item as public" // agents may then show it on GitHub
 	ApprovePlan   Action = "approve a plan"
 	AnswerRequest Action = "answer a request"
 	WidenRights   Action = "answer a request that widens what tada or an agent may do"
@@ -79,10 +81,12 @@ var needs = map[Action]Role{
 	ChangeModels:       Admin,
 	ApproveTool:        Admin,
 	BlockTool:          Admin,
+	AllowUnattended:    Admin,
 	ClassifyFailure:    Operator,
 	PullPackages:       Admin,
 	ChangeBacklog:      Operator,
 	ReleaseItem:        Operator,
+	MarkPublic:         Approver,
 	ApprovePlan:        Operator,
 	AnswerRequest:      Operator,
 	WidenRights:        Admin,
@@ -124,7 +128,7 @@ func (c Caller) May(action Action) error {
 	if err := c.Needs(least, string(action)); err != nil {
 		return err
 	}
-	if (action == Approve || action == ApproveTool) && !c.Fresh {
+	if (action == Approve || action == ApproveTool || action == AllowUnattended) && !c.Fresh {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("an approval needs a login that is less than 1 hour old: log in again"))
 	}
 	return nil

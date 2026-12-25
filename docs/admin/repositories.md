@@ -95,6 +95,7 @@ The definitions are part of tada, so [update the servers](../runbooks/update-pil
 - [ ] **Which models work on it:** [the models of the roles](models.md), if those for all repositories do not fit its data level.
 - [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
 - [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well.
+- [ ] **Whether it may work without an approval in tada:** [the permission](unattended.md). Not in use yet.
 - [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.
 
 ## 9. Try it
