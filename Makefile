@@ -287,10 +287,10 @@ credentials-test: $(GOOSE) ## Test that the credentials of a run end with it, on
 	dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags credentials -count=1 -v ./internal/runcreds'
 
 bugfix-test: $(GOOSE) ## Lead runs to staging with fake agents in sandboxes, on a throwaway stack; RUN=TestStart for one test; without kill-test
-	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" -skip "^TestKill$$" ./cmd/orchestrator-worker'
+	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(RUN)" -skip "^TestKill" ./cmd/orchestrator-worker'
 
 kill-test: $(GOOSE) ## By hand, after a change of how a run recovers: kill the worker during and after each step; RUN=TestKill/Commit for one step
-	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(or $(RUN),^TestKill$$)" ./cmd/orchestrator-worker'
+	dev/bugfix/with-stack.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags bugfix,devauth -count=1 -v -timeout 60m -run "$(or $(RUN),^TestKill)" ./cmd/orchestrator-worker'
 
 promotion-test: $(GOOSE) ## Test the way from staging to the product, on throwaway Forgejos; RUN=TestStops for one test
 	STACK_SERVICES=minio dev/staging/with-forgejos.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags promotion,devauth -count=1 -v -timeout 20m -run "$(RUN)" ./internal/promotion'
@@ -332,7 +332,7 @@ failures-test: $(GOOSE) ## Test the classes of failed runs: the rules, the quest
 	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/failures && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestFailures)" ./cmd/tada'
 
 backlog-test: $(GOOSE) ## Test the rules, the API and the commands of the shared backlog, with callers at the same time, the import from Backlog.md, and the start of released items, on a throwaway Postgres
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestPlannerRun|^TestReworkRun)" ./internal/bugfix'
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags postgres -count=1 -race $(if $(RUN),-run "$(RUN)") ./internal/backlog ./internal/backlogimport ./cmd/tada && $(GO) test -tags postgres -count=1 -race -run "$(or $(RUN),^TestModels|^TestReleased|^TestWaiting|^TestPlannerRun|^TestReworkRun)" ./internal/bugfix'
 
 audit-test: $(GOOSE) ## Test the copy of the audit log and that nobody can change it, on a throwaway Postgres and MinIO
 	dev/environment/with-minio.sh dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags auditlog -count=1 -race ./internal/auditlog'

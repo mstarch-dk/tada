@@ -23,6 +23,7 @@ type Status struct {
 	Pauses  []Pause
 	Active  []Active
 	Waiting []Waiting
+	Asking  []Asking
 	// In millionths of a euro, for the last 24 hours.
 	Spent, Reserved, DayLimit int64
 	RunsAtOnce                int32
@@ -47,6 +48,14 @@ type Waiting struct {
 	Run        uuid.UUID
 	Repository string
 	Reason     string
+}
+
+// Asking is a run that waits for an answer of a person. It takes no place.
+type Asking struct {
+	Run              uuid.UUID
+	Repository, Item string
+	Kind             string // plan or question
+	Since            time.Time
 }
 
 // GetStatus reads everything at one moment.
@@ -90,6 +99,13 @@ func GetStatus(ctx context.Context, pool *pgxpool.Pool) (s Status, err error) {
 				reason = "it begins in a few seconds, if a worker runs"
 			}
 			s.Waiting = append(s.Waiting, Waiting{r.ID.Bytes, r.StagingName, reason})
+		}
+		asking, err := q.ListAskingRuns(ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range asking {
+			s.Asking = append(s.Asking, Asking{r.ID.Bytes, r.StagingName, r.Item, r.Kind, r.Since.Time})
 		}
 		return nil
 	})

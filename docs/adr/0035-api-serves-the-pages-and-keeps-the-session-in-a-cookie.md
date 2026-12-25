@@ -16,6 +16,8 @@ TASK-21.20 [UI v1] gives people pages with runs, evidence and approval. [ADR-001
 **`api` serves the built pages from its own address, and only where the deployment sets that address. A browser has its session in a cookie that no script can read.**
 
 1. **One address for pages and API.** The image of tada has the pages. `api` serves them if `WEB_DIR` and `WEB_URL` are set, in the chart with `web.url`. Without them it is the API of before, and accepts no cookies.
+
+   *Note 2026-12-25, TASK-37.2 [Prepare a decision]: `GetCaller` says this address, or that there is none, so that `tada mcp` gives a person links that work. `TADA_API` can be another address, and the pilot has no pages.*
 2. **The login** uses the authorization code flow with PKCE, state and nonce. These wait for at most 10 minutes in a cookie of their own. `api` exchanges the code, so the browser never has a token of Dex. A new login ends the old session.
 3. **The session cookie** is `HttpOnly` and `SameSite=Strict`. With https it is also `Secure` and has the prefix `__Host-`. The limits of ADR-0019 stay: 12 hours, 1 hour without use, and a login of the last hour for an approval.
 4. **`api` refuses requests from pages of other addresses,** by `Sec-Fetch-Site` and `Origin`. That includes other ports of the same host.

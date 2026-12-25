@@ -291,8 +291,8 @@ func (w *walk) await(before []Step, here []any) {
 	if !ok {
 		return // reported there
 	}
-	if !slices.Contains(asks.Outputs, Questions) {
-		w.problem(RuleFlow, at, "the agent %s never asks: questions is not one of its outputs", asks.Name)
+	if !slices.Contains(asks.Outputs, Questions) && !slices.Contains(asks.Outputs, Plan) { // a plan can have questions
+		w.problem(RuleFlow, at, "the agent %s never asks: neither questions nor plan is one of its outputs", asks.Name)
 	}
 	if asks.Inputs[Answers] != Optional {
 		w.problem(RuleFlow, at, "the agent %s must have answers as an optional input", asks.Name)

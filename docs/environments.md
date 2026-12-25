@@ -22,7 +22,7 @@ There is no staging or prod cluster yet. Their columns are **placeholders** that
 | `login.auth` | `dev`; `TADA_AUTH=oidc` uses the Dex of the profile `auth` | `dev` | `oidc` | `oidc` |
 | `login.issuer`, `.url` | `http://localhost:5556/dex`, `http://dex:5556/dex` | not used | address of Dex for browsers; `http://dex:5556/dex`, the default | as staging |
 | `login.clientSecret` | in `compose.yaml` | not used | Secret `dex-client`, which Dex knows too | as staging |
-| `web.url` | `http://localhost:8080` | `http://localhost:8080` | address of `api` for browsers, with `https`; Dex must allow `<url>/auth/callback`. Empty: no pages | as staging |
+| `web.url` | `http://localhost:8080` | `http://localhost:8080` | address of `api` for browsers, with `https`; Dex must allow `<url>/auth/callback`. An assistant gives it to its person. Empty: no pages | as staging |
 | `login.firstAdmin` | `local:admin` | not used | `github:<id>`; `https://api.github.com/users/<name>` shows the id | as staging |
 | `modelGateway.providerKeysSecret` | `TADA_PROVIDER_KEYS`, a directory; none by default | Secret `model-provider-keys`; none by default | the Secret, with keys of this environment | as staging |
 | `modelGateway.runTokenKeysConfigMap` | `dev/.run-token/public.pem` | made from the same file by `make kind-app` | ConfigMap with the public key of `orchestrator-worker` | as staging |

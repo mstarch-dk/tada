@@ -15,6 +15,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `Start` | Asks whether sandboxes may start, fixes the commit of staging on which the run works, finds the snapshot, and makes the branch `run/<run id>` |
 | `baseline` | The gates look at staging without the change |
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
+| `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
 | `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
 | `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
@@ -40,6 +41,27 @@ The field `end` says how the work ended. Without a change, nothing is committed 
 
 If the condition does not hold, the run fails and a person gets the item. Such an end is no failure of the repository, so it does not count for the pause. A change that an agent leaves next to its question is kept like that of a run that failed.
 
+## A run that waits for a person
+
+`runs.waits` says where a run may wait ([wait.go](wait.go)): `never`, the default, `plan` or `questions`. It is only a column that the activity `Wait` reads at each point, so whoever changes it changes what the run does from then on. The step `ask` of the definition, an `await_input`, is the place. The modes of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) will set it (30.4 [Modes]); until then `tada start --wait` does.
+
+1. **The first agent only plans.** What it changes in the code is thrown away, and its plan or its questions are kept.
+2. **`Wait` lets go of everything in one transaction:** the run is `waiting`, without a place, a deadline or a sign of life, its item is in `needs_info` with the questions, and its release stays. Its tokens end because it is not active, and it gives up its Forgejo user. The rule of its branch goes too, so only tada can push there. The sandbox is already removed.
+3. **The workflow sleeps without a timer,** until the signal `wake`. It survives an update of the worker, and costs nothing. The signal says nothing: `Resume` looks in the database whether there is an answer, so a stray one has no effect.
+4. **`AnswerRun` stores the answer and puts the run back in line.** It must name the version of the item that the person read. The run then waits for a place like every other one, and `Begin` sends the signal. If that is lost, the next look sends it again.
+5. **`Resume` looks whether staging moved.** Then it fixes the new commit, brings the branch forward, by a merge if there is work on it, and has the baseline made again. A conflict goes to a person.
+6. **A new agent works,** in a new sandbox with new credentials. The input `answers` has the questions, the answers, the names of the files that differ, and the order to check the plan again.
+
+The time and the money of a run are limits on its work. The time starts anew after a wait, and the money that it has spent counts on. An agent in a run that waits has no tool `ask`, which would end the run.
+
+| `waits` | After the plan | A question before the work | A question during the work |
+| --- | --- | --- | --- |
+| `never` | Goes on in the same session | Ends the run | Ends the run |
+| `plan` | Waits | Waits | Ends the run, unless staging moved since the plan |
+| `questions` | Waits | Waits | Waits |
+
+**For 21.18 [Live steering]:** `runcontrol.Wait` and `GoOn` know nothing of questions. Whoever hands a run to a person can use them with another kind of wait, and `Resume` already takes over what is on the branch then.
+
 ## The planner
 
 `tada plan` starts a run with the pipeline [planner.yaml](../../definitions/pipelines/planner.yaml), which stands in the settings of the run. It has the steps `Definition`, `Start`, `plan` and `End`: no baseline, commit, gates or staging, because no change is taken from its agent. The agent stores its result with the tool `backlog/plan` ([rules](../backlog/README.md#what-agents-may-write)), and the activity `Drafted` looks for it in the database. Without a plan the run has failed, whatever the agent says. If the agent fails after it stored one, the run has failed too, but the plan stays and the reason names it. `supportedPlanner` refuses a definition that gives it more. After either end the item is `needs_person`.
@@ -51,7 +73,7 @@ If the condition does not hold, the run fails and a person gets the item. Such a
 - **Only an operator starts a run, or releases an item,** which the worker then starts by itself ([released.go](released.go)) with the settings from `auto-start` ([runbook](../../docs/runbooks/stop-runs.md#let-tada-start-released-items)). `runcontrol.Next` chooses under a lock, makes the run and admits it in one transaction, so an item starts once.
 - **The model of each role is chosen when the run is created** ([models.go](models.go), [ADR-0043](../../docs/adr/0043-the-owner-sets-a-model-for-each-role-and-the-start-fixes-them-for-the-run.md)), from the operator, the settings of `tada models` or the definition, and stored in the run. Family, data level and price are checked before the run exists, and `Start` checks them again with the definitions of the worker.
 - **The right to pull packages** is looked up when a run begins, from the roles that its person has then. It is stored in the run, and sandboxes and gates follow it.
-- **The agent gets** the text of the item, its criteria, its parent, the results of what blocked it and the answers to its requests, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items, propose drafts and leave a closing note. `Deliver` puts the note of the agent that made the change into the evidence.
+- **The agent gets** the text of the item, its criteria, its parent, the results of what blocked it and the answers to its requests and questions, as they are at that moment ([what agents may read](../backlog/README.md#what-agents-may-read)). This is stored in the run, so a later edit has no effect. An agent with the [tools](../backlogtools/README.md) can look up other released and finished items, propose drafts and leave a closing note. `Deliver` puts the note of the agent that made the change into the evidence.
 - **The text is data.** The [prompt](../../definitions/prompts/implementer.yaml) says so, and [prompt.go](prompt.go) puts the text between two marks with a hash that the text cannot know, and removes characters that nobody sees. The person gets a list of those that were removed, before the run starts. This does not stop an injection; the limits of the sandbox do.
 - **A step reads only its declared inputs,** as typed artifacts that are fixed when it begins ([handover.go](handover.go), [ADR-0041](../../docs/adr/0041-steps-hand-over-typed-artifacts-and-budgets-only-lower-limits.md)). What an agent writes is marked as untrusted, and so are the results of the gates about it.
 - **Temporal keeps references, not contents.** Patches, results and prompts are in object storage, and no credential is ever the input or result of an activity.
@@ -89,6 +111,8 @@ go test ./internal/bugfix                  # the order with fake activities, and
 make bugfix-test                           # about 7 minutes: real worker, sandboxes and Forgejo on a throwaway stack
 make kill-test                             # by hand, about 15 minutes: kill the worker during and after each step
 make bugfix-test RUN=TestMaliciousIssue    # one test
+make bugfix-test RUN=TestWaits             # a run waits, the worker dies, and staging moves
+make backlog-test RUN=TestWaiting          # places, versions, assistants and stops of a run that waits
 make backlog-test RUN=TestModels           # which models a run gets, and what is refused
 make backlog-test RUN=TestPlannerRun       # how a planner starts and ends, in the database; TestReworkRun for a round
 ```

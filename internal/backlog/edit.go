@@ -384,13 +384,15 @@ func (b Backlog) edit(ctx context.Context, q *db.Queries, a Actor, item db.WorkI
 	if err := state(ctx, q, a, &item, c, open); err != nil {
 		return err
 	}
+	// Of a run that waits, whose person reads the answers before it goes on.
+	waiting := before.State == NeedsInfo && item.State == NeedsInfo
 	if item.ReleasedAt.Valid {
-		texts = texts || item.Title != before.Title || item.Body != before.Body
+		texts = texts || item.Title != before.Title || item.Body != before.Body || len(c.Answers) > 0 && !waiting
 		why := ""
 		switch {
 		case item.ForPerson:
 			why = "it is for a person now"
-		case item.State != Ready && item.State != InProgress:
+		case item.State != Ready && item.State != InProgress && !waiting:
 			why = "it is " + item.State
 		// A person who may release accepts the text by writing it (ADR-0040).
 		case texts && a.decides(auth.ReleaseItem) != nil:
@@ -594,6 +596,11 @@ func state(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, c Cha
 	if !slices.Contains(states, *c.State) {
 		return refuse(ErrInvalid, "the state %q does not exist: it is one of %s", *c.State, strings.Join(states, ", "))
 	}
+	if item.State == NeedsInfo {
+		if err := NotWaiting(ctx, q, item.ID); err != nil {
+			return err
+		}
+	}
 	if item.TakenBy.Valid && a.kind != tada {
 		holder, err := q.GetActor(ctx, item.TakenBy)
 		if err != nil {
@@ -603,7 +610,7 @@ func state(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, c Cha
 			return refuse(ErrRefused, "tada works on %s: stop its run, or decide about its change", item.Number)
 		}
 		if !a.is(holder) && !c.TakeOver {
-			return refuse(ErrRefused, "%s is taken by %s", item.Number, who(holder.Kind, holder.Login, holder.Name, holder.RunID))
+			return refuse(ErrRefused, "%s is taken by %s", item.Number, Who(holder.Kind, holder.Login, holder.Name, holder.RunID))
 		}
 	}
 	switch *c.State {
@@ -777,6 +784,9 @@ func (b Backlog) Take(ctx context.Context, a Actor, id uuid.UUID, version int32,
 		if item.State == Done || item.State == Declined {
 			return refuse(ErrRefused, "%s is %s", item.Number, item.State)
 		}
+		if err := NotWaiting(ctx, q, item.ID); err != nil {
+			return err
+		}
 		if item.TakenBy.Valid {
 			holder, err := q.GetActor(ctx, item.TakenBy)
 			if err != nil {
@@ -786,7 +796,7 @@ func (b Backlog) Take(ctx context.Context, a Actor, id uuid.UUID, version int32,
 				return refuse(ErrRefused, "tada works on %s: stop its run, or decide about its change", item.Number)
 			}
 			if !takeOver {
-				return refuse(ErrRefused, "%s is taken by %s", item.Number, who(holder.Kind, holder.Login, holder.Name, holder.RunID))
+				return refuse(ErrRefused, "%s is taken by %s", item.Number, Who(holder.Kind, holder.Login, holder.Name, holder.RunID))
 			}
 		}
 		if item.ReleasedAt.Valid {

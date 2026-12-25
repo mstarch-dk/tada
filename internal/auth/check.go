@@ -40,6 +40,7 @@ var rules = map[string]Action{
 	tadav1connect.RunServiceGetRunProcedure:         See,
 	tadav1connect.RunServiceSendMessageProcedure:    SteerRun,
 	tadav1connect.RunServiceInterruptRunProcedure:   StopRun,
+	tadav1connect.RunServiceAnswerRunProcedure:      SteerRun, // not for assistants: a yes lets tada work
 
 	tadav1connect.TranscriptServiceGetTranscriptProcedure: ReadTranscript,
 

@@ -1,6 +1,7 @@
 package bugfix
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -124,6 +126,10 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	if err != nil {
 		return nil, err
 	}
+	waits, err := mayWait(req.Msg.Waits, settings)
+	if err != nil {
+		return nil, invalid(err.Error())
+	}
 	run, err := uuid.NewV7()
 	if err != nil {
 		return nil, internal(err)
@@ -132,7 +138,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Waits: waits, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -164,6 +170,9 @@ type beginning struct {
 	Person, Item, Run uuid.UUID
 	Released          bool // tada starts it by itself
 	Settings          Settings
+	// Waits is runs.waits. Empty for never, as for every released item until
+	// TASK-30.4 connects the modes of ADR-0040.
+	Waits string
 	// Only for a rework: who asks for it, and what the agent should change.
 	Caller  auth.Caller
 	Request string
@@ -205,6 +214,9 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	case "done", "declined":
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
 	}
+	if err := backlog.NotWaiting(ctx, q, pgUUID(item)); err != nil {
+		return nil, nil, precondition(err)
+	}
 	if row.ForPerson {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
 	}
@@ -245,7 +257,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
-		StartedBy: pgUUID(person), Settings: stored,
+		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever),
 	}); err != nil {
 		return nil, nil, err
 	}
@@ -279,14 +291,24 @@ func precondition(err error) error {
 	return err
 }
 
-// Begin starts the workflow of a run, unless it has one or had one.
+// Begin starts the workflow of a run. If it has one, that one sleeps until a
+// person has answered, and Begin wakes it: Activities.Resume looks why.
 func Begin(ctx context.Context, temporal client.Client, run uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	_, err := temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID: WorkflowID(run), TaskQueue: TaskQueue,
 		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		// Otherwise the client hides that there is one, and nobody wakes it.
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
 	}, Pipeline, PipelineInput{Run: run})
+	if !errors.As(err, new(*serviceerror.WorkflowExecutionAlreadyStarted)) {
+		return err
+	}
+	err = temporal.SignalWorkflow(ctx, WorkflowID(run), "", wake, nil)
+	if errors.As(err, new(*serviceerror.NotFound)) {
+		return nil // it has ended
+	}
 	return err
 }
 
@@ -354,6 +376,11 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		WorkItemId: uuid.UUID(run.WorkItemID.Bytes).String(), WorkItemState: run.WorkItemState, Repository: run.StagingName,
 		Title: run.Title, Status: run.Status, EndReason: run.EndReason.String, Branch: runcreds.Branch(id),
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
+	}
+	if run.Status == "waiting" {
+		if answer.Wait, err = waitOf(ctx, q, id); err != nil {
+			return nil, internal(err)
+		}
 	}
 	byStep := map[uuid.UUID]*tadav1.Step{}
 	for _, s := range steps {

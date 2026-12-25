@@ -10,9 +10,9 @@ You need the role operator, and to resume the role admin.
 
 | Command | What it does |
 | --- | --- |
-| `tada status` | Shows what is paused and why, which runs work, and why others wait |
+| `tada status` | Shows what is paused and why, which runs work, why others wait, and which ones ask a person something |
 | `tada interrupt <run id> "why"` | Stops only the agent that works, and keeps what it changed. The run then ends, and a person gets the work item. If the agent does not stop within 2 minutes, tada ends it |
-| `tada stop run <run id> "why"` | Ends one run |
+| `tada stop run <run id> "why"` | Ends one run, also one that [waits for a person](../guide/runs.md#answer-a-run) |
 | `tada stop repository <owner/name> "why"` | Ends the runs of the repository, and pauses it: new runs wait, and no released item begins |
 | `tada stop all "why"` | Ends every run, and pauses everything |
 | `tada resume repository <owner/name> "why"`, `tada resume all "why"` | Ends that pause. Runs that wait begin, the oldest first, and then released items. A run that was stopped does not go on: start a new one on its work item |

@@ -550,6 +550,34 @@ limits:
     effect: stops
     seen: 'End reason of the run: "the change was not good enough after 3 tries of the agent"'
     why: ADR-0023
+  - id: answers
+    area: runs
+    what: Answers of a person to a run that waits, in one try
+    value: '9'
+    by: orchestrator-worker
+    set: definition
+    at: ['definitions/pipelines/bugfix.yaml: max_rounds: 10']
+    per: step
+    protects: money
+    effect: stops
+    note: The tenth question ends the run, like the first one in a run that never waits. After failed gates the count begins again.
+    seen: End reason of the run, and the question on its item
+    why: 'A starting value of 21.15 [Clarification loop]'
+  - id: answer-text
+    area: runs
+    what: All answers to a run at once, with their questions
+    value: 200,000 characters
+    by: api
+    set: constant
+    at:
+      - 'internal/backlog/wait.go: mostAnswer = 200000'
+      - 'db/migrations/00038_waiting_runs.sql: char_length(answer) <= 200000'
+    per: call
+    protects: stability
+    effect: refuses
+    message: 'all answers together are too long: at most … characters with the questions'
+    seen: Answer to the person
+    why: 'More than a person writes; one answer has the limit of a text of an item'
   - id: lost-sandboxes
     area: runs
     what: Sandboxes that a run may lose
@@ -3098,6 +3126,9 @@ revise:
   - {kind: unclear, limits: [postgres-pool, postgres-time, service-memory], what: 'Limits that are missing: nothing stops a query that is stuck, or a service that takes the memory of the others'}
 
 left_out:
+  - {in: internal/bugfix/wait.go, text: 'const most = 100', reason: 'How many files the agent gets by name that changed while the run waited. It is told how many more there are, and has the repository'}
+  - {in: db/migrations/00038_waiting_runs.sql, text: 'char_length(moved)', reason: 'tada writes this text, and shortens it before'}
+  - {in: db/queries/runs.sql, text: "interval '10 seconds'", reason: 'How long a run is ready before its workflow is woken again; the next look repeats it'}
   - {in: db/migrations/00037_plan_of_a_change.sql, text: 'char_length(problem)', reason: 'tada writes this text, and shortens it before'}
   - {in: internal/backlog/settle.go, text: 'const mostEnding = 2000', reason: 'Fits the reason of a run into its column'}
   - {in: internal/gates/integrity/pythonlines.go, text: 'const maxDepth = 200', reason: 'Python itself accepts no deeper code. A changed file over it fails the gate'}

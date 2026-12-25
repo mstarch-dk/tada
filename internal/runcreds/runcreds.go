@@ -186,6 +186,18 @@ func (k *Keeper) End(ctx context.Context, run uuid.UUID) error {
 	return errors.Join(failed...)
 }
 
+// Close lets only tada-bot push to the branch of a run, also a change of a
+// protected file: the rule for all branches counts then. Call it while the run has
+// no user. Issue makes the rule of the branch again.
+func (k *Keeper) Close(ctx context.Context, run uuid.UUID, repository string) error {
+	return k.exclusive(ctx, repository, func() error {
+		if _, err := k.allBranches(ctx, repository); err != nil { // it can be away for a moment
+			return err
+		}
+		return k.Admin.close(ctx, repository, Branch(run))
+	})
+}
+
 // Sweep ends every user that should have ended: the run does not run, or has a
 // newer user. It deletes a user when its run is no longer in the database.
 func (k *Keeper) Sweep(ctx context.Context) error {

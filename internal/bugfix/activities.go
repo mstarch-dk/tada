@@ -243,43 +243,18 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 		if err != nil {
 			return err
 		}
-		settings, err := parseSettings(row.Settings)
+		pipeline, snapshot, err := a.fit(ctx, row)
 		if err != nil {
 			return err
 		}
-		if err := a.supports(settings); err != nil {
-			return err
-		}
-		pipeline, err := a.definition(settings.pipeline())
-		if err != nil {
-			return err
-		}
-		if err := settings.fits(a.Definitions.AgentsOf(pipeline)); err != nil {
-			return err
-		}
-		if err := hopeless(a.Runner.Sandboxes.Ready(ctx)); err != nil {
-			return err
-		}
-		used, err := a.used(ctx, settings.pipeline())
+		plan.Image = snapshot.Image
+		used, err := a.used(ctx, pipeline.Name)
 		if err != nil {
 			return err
 		}
 		if at := slices.IndexFunc(used, isPipeline); at >= 0 {
 			plan.Pipeline = &used[at]
 		}
-		name, err := environmentOf(row.ProductName)
-		if err != nil {
-			return person("%v", err)
-		}
-		snapshot, err := a.Images.Latest(ctx, name)
-		if errors.Is(err, environment.ErrNoSnapshot) {
-			return person("the environment %s has no snapshot; env-builder makes one", name)
-		}
-		if err != nil {
-			return err
-		}
-		plan.Image = snapshot.Image
-
 		staging, err := a.staging(ctx, row.StagingName)
 		if err != nil {
 			return err
@@ -499,7 +474,6 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 				return person("this installation has no gateway for the tools of agents, and without one no agent can store a plan or change it")
 			}
 		}
-		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		var keep func(context.Context, []byte) (string, error)
 		var plan *agentrun.Plan
 		outputTool := ""
@@ -513,9 +487,18 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			}
 			// The workflow BugFix, which names no agent, only knows a change.
 			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
-				plan = a.planOf(in, step)
+				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pgUUID(step), May: in.Awaits && in.Head == in.Plan.Base && in.From == ""})
+				if err != nil {
+					return err
+				}
+				plan = a.planOf(in, step, only)
+				if only || in.Awaits && run.Waits == waitsQuestions {
+					// It ends the run, and what the agent asks in its plan does not.
+					tools = without(tools, askTool)
+				}
 			}
 		}
+		runner.Issuer = issuer{a.Keeper, settings, in.Run, limits.time + 10*time.Minute, tools}
 		outcome, err = runner.Run(ctx, agentrun.Attempt{
 			Step: step, Executor: settings.Executor, Model: settings.Model, GatewayMode: settings.GatewayMode, DataLevel: run.DataLevel, Definitions: used,
 			Environment: agentrun.Environment{
@@ -535,6 +518,10 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		return err
 	})
 	return outcome, err
+}
+
+func without(tools []string, one string) []string {
+	return slices.DeleteFunc(slices.Clone(tools), func(tool string) bool { return tool == one })
 }
 
 // pulls says whether a run may pull packages: its person had the right when it
@@ -850,7 +837,7 @@ func (a *Activities) End(ctx context.Context, e Ending) error {
 	}
 	activity.RecordHeartbeat(ctx)
 	a.sweep(ctx)
-	if err := a.Keeper.End(ctx, e.Run); err != nil {
+	if err := errors.Join(a.Keeper.End(ctx, e.Run), db.New(a.Pool).SetResumed(ctx, pgUUID(e.Run))); err != nil {
 		return err
 	}
 	return a.trace(ctx, e.Run)

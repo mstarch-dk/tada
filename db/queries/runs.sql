@@ -19,13 +19,13 @@ UPDATE work_items SET state = 'in_progress', taken_by = actor_id('tada', NULL, N
 
 -- name: CreateRun :exec
 -- With the limits of now, which the run then keeps.
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT @id, @work_item_id, @title, @body, @backlog, @started_by, @settings, @waits, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c;
 
 -- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, r.waits,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -37,8 +37,12 @@ WHERE r.id = $1;
 SELECT id, name, attempt, status, end_reason, started_at, ended_at FROM steps WHERE run_id = $1 ORDER BY started_at, id;
 
 -- name: ListRunsToBegin :many
--- Runs that may begin and whose workflow perhaps did not start.
-SELECT id FROM runs WHERE status = 'queued' AND admitted_at < now() - interval '10 seconds' ORDER BY admitted_at LIMIT 100;
+-- Runs that may begin or go on and whose workflow perhaps does not know, and runs
+-- that ended while their workflow waited for an answer.
+SELECT r.id FROM runs r
+WHERE r.status = 'queued' AND r.admitted_at < now() - interval '10 seconds'
+   OR r.ended_at IS NOT NULL AND EXISTS (SELECT FROM run_waits w WHERE w.run_id = r.id AND w.resumed_at IS NULL)
+ORDER BY r.admitted_at LIMIT 100;
 
 -- name: BeginRun :one
 -- Finds nothing if the run has ended or still waits. The commit is fixed with the first step.

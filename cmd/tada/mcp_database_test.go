@@ -40,7 +40,8 @@ func (c *cli) tool(assistant, name string, arguments map[string]any) (answer map
 		return nil, text, true
 	}
 	lines := strings.Split(text, "\n")
-	require.Len(c, lines, 4, text) // what it is, and the JSON on one line inside the mark
+	require.GreaterOrEqual(c, len(lines), 4, text) // perhaps addresses, then what it is, and the JSON on one line inside the mark
+	lines = lines[len(lines)-4:]
 	require.Regexp(c, `^<tada-[0-9a-f]{16}>$`, lines[1])
 	require.NoError(c, json.Unmarshal([]byte(lines[2]), &answer))
 	return answer, text, false
@@ -213,6 +214,20 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 	require.Equal(t, []any{plan.Epic, "Count"}, []any{at(read, "number"), at(read, "items", 0, "title")})
 	require.NotContains(t, read, "approvedAt")
 
+	// Where the person decides about each. The page is that of api.
+	for _, one := range []struct {
+		tool, want string
+		arguments  m
+	}{
+		{"read_change", "- The run and its change: %s/runs/" + good, m{"run_id": strings.ToUpper(good)}},
+		{"read_run", "- The run and its change: %s/runs/" + bad, m{"run_id": bad}},
+		{"read_plan", "- The plan: %s/backlog/" + c.repository + "/" + plan.Epic + "/plan", m{"number": specification}},
+		{"list_requests", "- Request 1: %s/backlog/" + c.repository + "/" + specification, nil},
+	} {
+		_, text, _ := c.tool("claude", one.tool, one.arguments)
+		require.Contains(t, text, strings.ReplaceAll(one.want, "%s", os.Getenv("TADA_API"))+"\n")
+	}
+
 	pauses := mine(c.use("read_status", nil)["pauses"])
 	require.Len(t, pauses, 1)
 	require.Contains(t, at(pauses[0], "reason"), "The server is slow")
@@ -220,6 +235,46 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 	_, text, failed = c.tool("claude", "list_runs", m{"item": "MR-999"})
 	require.True(t, failed)
 	require.Contains(t, text, "there is no item")
+}
+
+// TestAssistantPreparesRelease: criteria 1 and 3 of TASK-37.2. The assistant says
+// what a release of an epic lacks, and nothing changes by that.
+func TestAssistantPreparesRelease(t *testing.T) {
+	c := newCLI(t)
+	epic := c.create("Discounts", "-d", "All of them.")
+	good, empty := c.create("Totals", "-d", "Too high.", "--parent", epic), c.create("Later", "--parent", epic)
+	c.do("item", "create", "By hand", "-d", "An account.", "--parent", epic, "--for-person")
+	c.do("request", "raise", "May we use ghcr.io?", "--reason", "The linter", "--waiting", good)
+	_, err := c.as("operator", "stop", "repository", c.repository, "The server is slow")
+	require.NoError(t, err)
+	c.assistantOf("admin", "claude")
+	history := func() (n int) {
+		require.NoError(t, c.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM events WHERE repository_id = r.id) + (SELECT count(*) FROM backlog_history WHERE repository_id = r.id) FROM repositories r WHERE r.staging_name = $1`, c.repository).Scan(&n))
+		return n
+	}
+
+	before := history()
+	answer, text, failed := c.tool("claude", "preview_release", m{"numbers": []string{strings.ToLower(epic)}})
+	require.False(t, failed, text)
+	require.Equal(t, before, history(), "nothing changed")
+	refused, numbers := map[string]string{}, []string{}
+	for _, item := range answer["items"].([]any) {
+		number := at(item, "details", "item", "number").(string)
+		numbers = append(numbers, number)
+		refused[number], _ = at(item, "refused").(string)
+	}
+	require.Len(t, numbers, 3)
+	require.Empty(t, refused[good])
+	require.Contains(t, refused[empty], "has no description")
+	require.Contains(t, text, "is for a person")
+	require.Equal(t, "May we use ghcr.io?", at(answer, "requests", 0, "question"))
+	require.Contains(t, at(answer, "obstacles", 0), "The server is slow")
+	require.Contains(t, text, "- The release of these items: "+os.Getenv("TADA_API")+"/backlog/"+c.repository+"/release?items="+strings.Join(numbers, ",")+"\n")
+
+	_, text, failed = c.tool("claude", "preview_release", m{"numbers": []string{"MR-999"}})
+	require.True(t, failed)
+	require.Contains(t, text, "there is no item")
+	require.NotContains(t, text, "http")
 }
 
 // person is who made an item.

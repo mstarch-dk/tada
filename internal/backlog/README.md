@@ -41,7 +41,7 @@ The view `agent_items`, last changed in [00032](../../db/migrations/00032_closin
 - **An item** is released or done, and a person decided about it after the last text that an agent wrote in it. A draft of an agent counts only after a person made it ready, took it, finished it or released it. The parent is also shown at the start when it is not released, unless it is a draft, waits for information or was declined.
 - **Notes and the summary** are left out once a run or tada wrote in them. A person who adds a line does not approve the rest.
 - **The closing note** of a run is part of the summary once a person has approved it with its change. See [below](#what-agents-may-write).
-- **Plans, comments and questions** are never shown. Of the requests, a run gets the answers to those of its own item at the start.
+- **Plans, comments and open questions** are never shown. Of its own item, a run gets the answers to requests and to questions at the start.
 - What is hidden looks as if it did not exist.
 
 ## What agents may write
@@ -124,7 +124,9 @@ ADR-0038 left these open:
 - **An item with children is not released or started.** Its children are, and `Preview` of an epic has the open items inside it.
 - **A release covers what the agent gets:** the title, text and criteria of the item, and the title and text of its parent. It names both versions. A change of one of these, or of the parent, by anybody who may not release ends it, in `Edit` and so for every way in.
 - **tada foresees requests by fixed rules** ([foresee.go](foresee.go)): the text names a protected file, or a registry that the mirror does not have. They ask whether the work can be done without it. Those that nobody answered on the page are raised with the release.
-- **A question of an agent** always widens, ends the run and leaves the item released. The same question again gets the answer.
+- **While a run waits for an answer,** nobody can take its item, change its state, release it or start another run on it ([wait.go](wait.go)). Its text can change, and an assistant can write an answer, but only `AnswerRun` of a person lets the run go on. Its release stays, because the run has begun with it.
+- **An answer by somebody who may not release ends the release** of an item without such a run, because the next agent reads it.
+- **A request of an agent** always widens, ends the run and leaves the item released. The same question again gets the answer.
 - **A request widens rights unless a person or tada says otherwise,** so an assistant or an agent cannot lower who must answer. A yes for one item covers no other. The same question finds the request that exists, also after a no.
 - **Only a person lets an item stop waiting for a request.** Otherwise an assistant could go around a no.
 - **Criteria keep their numbers** when another one is removed, because notes and commits name them.

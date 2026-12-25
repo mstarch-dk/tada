@@ -100,8 +100,9 @@ WITH stopped AS (
     UPDATE steps SET status = 'stopped', ended_at = now(), end_reason = @reason::text
     WHERE status = 'running' AND run_id IN (SELECT id FROM stopped)
 ), released AS (
+    -- needs_info: the run waited for an answer.
     UPDATE work_items SET state = 'needs_person', updated_at = now()
-    WHERE state = 'in_progress' AND id IN (SELECT work_item_id FROM stopped)
+    WHERE state IN ('in_progress', 'needs_info') AND id IN (SELECT work_item_id FROM stopped)
 ), logged AS (
     INSERT INTO events (type, service, person_id, repository_id, work_item_id, run_id, data)
     SELECT 'run.stopped', @service, sqlc.narg(person_id)::uuid, repository_id, work_item_id, id, jsonb_build_object('reason', @reason::text, 'command', @command::text)

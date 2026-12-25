@@ -470,4 +470,5 @@ func TestBrowserWithDex(t *testing.T) {
 	who, err := tadav1connect.NewSessionServiceClient(client, address).GetCaller(t.Context(), connect.NewRequest(&tadav1.GetCallerRequest{}))
 	require.NoError(t, err)
 	require.Equal(t, []string{"admin"}, who.Msg.Person.Roles)
+	require.Equal(t, address, who.Msg.Pages)
 }

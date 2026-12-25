@@ -196,6 +196,15 @@ func (f Forgejo) open(ctx context.Context, u user, repository, branch string) er
 	return err
 }
 
+// close takes away the rule that open made.
+func (f Forgejo) close(ctx context.Context, repository, branch string) error {
+	err := f.call(ctx, nil, http.MethodDelete, "/repos/"+repository+"/branch_protections/"+url.PathEscape(branch), nil, nil)
+	if isNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 // end takes everything from the user. It can be repeated. The access goes
 // first, because blocking alone does not end a push that is under way, and
 // because a user that is not blocked is what the clean-up looks for.

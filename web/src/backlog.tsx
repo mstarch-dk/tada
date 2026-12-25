@@ -5,6 +5,7 @@ import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backl
 import { BacklogMap } from "./map";
 import { groupOf, groups, holdsBack, isOpen, know, newRanks, openRequests, personReasons, samePriority, type Group, type Known } from "./plan";
 import { releaseAddress } from "./release";
+import { RequestEntry, type SendAnswer } from "./requests";
 import { plain, Text } from "./text";
 import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
 
@@ -52,7 +53,7 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
           )}
         </div>
       </div>
-      {list ? <ItemList api={api} repository={repository} query={query} address={address} canChange={mayChange(roles)} /> : <MapPage api={api} repository={repository} query={query} address={address} />}
+      {list ? <ItemList api={api} repository={repository} query={query} address={address} canChange={mayChange(roles)} /> : <MapPage api={api} repository={repository} query={query} address={address} roles={roles} />}
     </>
   );
 }
@@ -64,7 +65,9 @@ interface View {
   address: (change: Record<string, string>) => string;
 }
 
-function MapPage({ api, repository, query, address }: View) {
+function MapPage({ api, repository, query, address, roles }: View & { roles: string[] }) {
+  const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState<ConnectError>();
   const { data, error, loading, reload } = useLoad(async () => {
     const [items, requests, milestones, undecided] = await Promise.all([
       api.backlog.listItems({ repository }), api.backlog.listRequests({ repository }), api.backlog.listMilestones({ repository }), undecidedItems(api),
@@ -75,9 +78,35 @@ function MapPage({ api, repository, query, address }: View) {
   const finished = query.has("finished");
   const items = useMemo(() => (data ? data.items.filter((item) => !milestone || item.milestone === milestone) : []), [data, milestone]);
   if (!data) return error ? <Problem error={error} /> : <p className="note">Loading</p>;
+  const answer = (request: BacklogRequest): SendAnswer => async (reply, reason) => {
+    setSaving(true);
+    setRefusal(undefined);
+    try {
+      await api.backlog.answerRequest({ repository, number: request.number, version: request.version, answer: reply, reason });
+      return true;
+    } catch (e) {
+      setRefusal(ConnectError.from(e));
+      return false;
+    } finally {
+      setSaving(false);
+      reload(); // also after a refusal: the page then shows what is true now
+    }
+  };
+  // A request that holds back an item is answered on the page of that item.
+  const alone = data.requests.filter((request) => request.waiting.length === 0);
   return (
     <>
       {error && <Problem error={error} />}
+      {refusal && <Problem error={refusal} />}
+      {alone.length > 0 && (
+        <Section title={`Requests that hold back no item: ${alone.length}`}>
+          <ul className="rows">
+            {alone.map((request) => (
+              <RequestEntry key={request.number} repository={repository} request={request} roles={roles} busy={saving || loading} onAnswer={mayChange(roles) ? answer(request) : undefined} />
+            ))}
+          </ul>
+        </Section>
+      )}
       <div className="filters">
         <MilestoneChoice milestones={data.milestones} value={milestone} onChange={(key) => go(address({ milestone: key }))} />
         <label className="check">
@@ -92,7 +121,7 @@ function MapPage({ api, repository, query, address }: View) {
       ) : (
         <>
           <Counts items={items} known={data.known} />
-          <WaitsForPerson repository={repository} items={items} requests={data.requests} known={data.known} />
+          <WaitsForPerson repository={repository} items={items} requests={data.requests.filter((request) => request.waiting.length > 0)} known={data.known} />
           <HoldsBack repository={repository} items={items} known={data.known} />
           <BacklogMap repository={repository} items={items} known={data.known} finished={finished} />
         </>
@@ -151,17 +180,13 @@ function WaitsForPerson({ repository, items, requests, known }: { repository: st
             Request {request.number}: <Text>{request.question}</Text>
             <span className="under">
               {request.answer === "" ? "nobody has answered" : <Text>{`the answer is ${request.answer}: change or decline what waits`}</Text>}
-              {request.waiting.length > 0 && (
-                <>
-                  . It holds back{" "}
-                  {request.waiting.map((number, i) => (
-                    <span key={number}>
-                      {i > 0 && ", "}
-                      <ItemLink repository={repository} number={number} />
-                    </span>
-                  ))}
-                </>
-              )}
+              . It holds back{" "}
+              {request.waiting.map((number, i) => (
+                <span key={number}>
+                  {i > 0 && ", "}
+                  <ItemLink repository={repository} number={number} />
+                </span>
+              ))}
             </span>
           </li>
         ))}

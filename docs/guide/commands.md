@@ -71,9 +71,10 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada status` | Which runs work or wait, and what is paused | viewer |
-| `tada follow <run id>` | Follows a run until it ends. Ctrl-C ends only the following | viewer |
-| `tada show <run id>` | Why it ended, what it cost, and where its results are | viewer |
+| `tada status` | Which runs work, wait, or ask a person something, and what is paused | viewer |
+| `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
+| `tada show <run id>` | Why it ended, what it cost, and where its results are. If it waits for a person: its plan and its questions | viewer |
+| `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something | operator |
 | `tada transcript <run id>` | What the agents said and did. tada records that you read it | operator, or higher if the repository requires it |
 | `tada message <run id> <text>` | Tells the agent something. Counts as steering | operator |
 | `tada interrupt <run id> [reason]` | Stops the agent, and keeps what it changed | operator |
@@ -109,7 +110,7 @@ Commands that read have `--json` for programs.
 | `tada assistant token <name>` | Makes a token for an assistant, and shows it once | viewer |
 | `tada assistant list` | Your assistants whose token has not ended | viewer |
 | `tada assistant end <name>` | Ends a token at once | viewer |
-| `tada mcp` | Serves the backlog to an assistant, and lets it [read runs, plans, changes and requests](../assistants.md#ask-it-about-runs-plans-and-changes), with the token of that assistant | that of its person |
+| `tada mcp` | Serves the backlog to an assistant, and lets it [read runs, plans, changes and requests](../assistants.md#ask-it-about-runs-plans-and-changes) and [prepare a decision](../assistants.md#decide-on-the-page-that-it-names), with the token of that assistant | that of its person |
 | `tada agent-instructions` | Tells an assistant how to work with the backlog | none |
 
 ## Administration

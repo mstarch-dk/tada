@@ -33,6 +33,7 @@ type runFlags struct {
 	source   *string // only with a work item
 	detach   *bool
 	request  string // only of a rework
+	waits    string // only of a bug fix
 }
 
 func newRunFlags(name string, item bool) runFlags {
@@ -57,6 +58,9 @@ func newRunFlags(name string, item bool) runFlags {
 		f.set.StringVar(&f.settings.GatewayMode, "mode", "live", "live, record, fake or replay")
 		f.set.StringVar(&f.settings.FakeScript, "script", "", "the script that answers instead of a model, for the mode fake")
 		f.set.StringVar(&f.settings.RecordedRunId, "recorded-run", "", "the run whose recording answers, for the mode replay")
+		if name == "run" || name == "start" {
+			f.set.StringVar(&f.waits, "wait", "never", "where the run waits for you, for as long as you need: plan, once the agent has a plan and before the work; questions, also at each question of the agent; never, so that a question ends the run")
+		}
 		f.detach = f.set.Bool("detach", false, "do not wait for the end")
 	}
 	if item {
@@ -275,7 +279,7 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 }
 
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f runFlags) error {
-	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request}))
+	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}
@@ -324,8 +328,8 @@ func followRun(ctx context.Context, args []string) error {
 	return follow(ctx, client, control, args[0])
 }
 
-// follow prints what changes in a run until it ends, and then what became of
-// it. Ctrl-C ends only the following.
+// follow prints what changes in a run until it ends or waits for a person, and
+// then what became of it, or what it waits for. Ctrl-C ends only the following.
 func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, id string) error {
 	seen, failures, waits, begun := map[string]string{}, 0, "", time.Now()
 	for {
@@ -354,6 +358,13 @@ func follow(ctx context.Context, runs tadav1connect.RunServiceClient, control ta
 					waits = reason
 					say("%s  the run waits: %s", time.Now().Format(time.TimeOnly), oneLine(reason))
 				}
+			case "waiting":
+				if run.Wait == nil {
+					break // somebody has just answered
+				}
+				say("")
+				printWait(stdout, id, run.Wait)
+				return nil
 			case "succeeded", "failed", "stopped":
 				say("")
 				printRun(stdout, id, run)

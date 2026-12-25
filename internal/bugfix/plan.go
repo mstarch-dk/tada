@@ -33,8 +33,9 @@ const mostVersions = 100
 
 // planFormat belongs to artifact.ReadPlan, so it is not in the definition of the
 // prompt.
-func planFormat() string {
-	return fmt.Sprintf(`Leave a plan next to your change. Write it to the file %s, as one JSON object. Start it when you know what you will do, and correct it while you work. It must be complete and true at the end, for all of your work on this item, also when you were asked to correct your work:
+// only: the agent makes no change yet.
+func planFormat(only bool) string {
+	text := fmt.Sprintf(`Leave a plan next to your change. Write it to the file %s, as one JSON object. Start it when you know what you will do, and correct it while you work. It must be complete and true at the end, for all of your work on this item, also when you were asked to correct your work:
 
 {
   "end": "change",
@@ -64,17 +65,28 @@ If the task needs no change, or cannot be done as described, leave the repositor
 
 Check that the file is valid JSON before you finish.
 `, PlanFile, strings.Join(backlog.Works(), ", "))
+	if only {
+		text += `
+This time, make only the plan. A person reads it before the work begins. Read the code, and run what you need to understand it, but make no change of the repository: it would be thrown away. Write the plan as above with "end": "change", for the change that you would make. The tests in it are those that you would write. Add these two lists:
+
+- "steps": what you would do, in order, each as {"description": "...", "files": ["path/in/the/repository"]}.
+- "risks": what could go wrong, and what you are not sure about.
+
+If you need an answer to make a sensible plan, end with a question instead. You get the answer, and then make the plan. Where the task says to write a test or to change something, that is for later.
+`
+	}
+	return text
 }
 
 // planOf keeps what the agent of a step writes in its plan.
-func (a *Activities) planOf(in StepInput, step uuid.UUID) *agentrun.Plan {
+func (a *Activities) planOf(in StepInput, step uuid.UUID, only bool) *agentrun.Plan {
 	return &agentrun.Plan{
-		File: PlanFile, Format: planFormat(),
+		File: PlanFile, Format: planFormat(only),
 		Seen: func(ctx context.Context, content []byte, problem string) error {
 			return a.seePlan(ctx, step, content, problem, false)
 		},
 		Take: func(ctx context.Context, content []byte, problem string, patch []byte) (ended, failure string, err error) {
-			return a.takePlan(ctx, in, step, content, problem, patch)
+			return a.takePlan(ctx, in, step, only, content, problem, patch)
 		},
 	}
 }
@@ -118,7 +130,7 @@ func (a *Activities) seePlan(ctx context.Context, step uuid.UUID, content []byte
 
 // takePlan writes the artifact plan of an agent that has finished, and decides
 // whether the agent can end the run like this.
-func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID, content []byte, problem string, patch []byte) (ended, failure string, err error) {
+func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID, only bool, content []byte, problem string, patch []byte) (ended, failure string, err error) {
 	if err := a.seePlan(ctx, step, content, problem, true); err != nil {
 		return "", "", err
 	}
@@ -138,6 +150,9 @@ func (a *Activities) takePlan(ctx context.Context, in StepInput, step uuid.UUID,
 		if problem, err = backlog.CheckSplit(ctx, db.New(a.Pool), in.Run, plan.Drafts); err != nil {
 			return "", "", err
 		}
+	}
+	if only && plan.End == artifact.EndChange && plan.Problem == "" {
+		return endPlan, "", nil // whatever it has changed is not kept
 	}
 	ended, failure = howEnded(plan, len(patch) > 0, in.Head != in.Plan.Base, problem)
 	return ended, failure, nil
@@ -189,6 +204,10 @@ func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err 
 	return runcontrol.FinishWith(ctx, a.Pool, e.Run, endOfRun[plan.End], func(q *db.Queries) (string, error) {
 		return backlog.Settle(ctx, q, e.Run, plan)
 	})
+}
+
+func storedPlan(content []byte) (plan artifact.Plan, err error) {
+	return plan, json.Unmarshal(content, &plan)
 }
 
 // planText is the plan of the try before, for the agent that writes it again.

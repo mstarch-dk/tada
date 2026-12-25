@@ -14,7 +14,6 @@ steps:
     agent: reproducer
   - id: ask
     kind: await_input
-    timeout_hours: 72
     max_rounds: 2
   - id: plan
     kind: agent

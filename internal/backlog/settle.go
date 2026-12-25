@@ -54,20 +54,37 @@ func Settle(ctx context.Context, q *db.Queries, id uuid.UUID, plan artifact.Plan
 	if err != nil || count == 0 || plan.End != artifact.EndQuestion {
 		return reason, err
 	}
-	known, err := q.ListQuestions(ctx, own.ID)
-	if err != nil {
-		return "", err
-	}
-	for _, question := range plan.Questions {
+	_, err = addQuestions(ctx, q, own.ID, plan.Questions)
+	return reason, err
+}
+
+// addQuestions puts the questions of an agent on an item, and returns their
+// numbers. One that is there already stays, with its answer.
+func addQuestions(ctx context.Context, q *db.Queries, item pgtype.UUID, questions []artifact.Question) (numbers []int32, err error) {
+	for _, question := range questions {
 		text := questionText(question)
-		if slices.ContainsFunc(known, func(k db.ListQuestionsRow) bool { return k.Text == text }) {
-			continue
+		same := func(k db.ListQuestionsRow) bool { return k.Text == text }
+		known, err := q.ListQuestions(ctx, item)
+		if err != nil {
+			return nil, err
 		}
-		if err := q.AddQuestion(ctx, db.AddQuestionParams{ItemID: own.ID, Text: text}); err != nil {
-			return "", err
+		at := slices.IndexFunc(known, same)
+		if at < 0 {
+			if err := q.AddQuestion(ctx, db.AddQuestionParams{ItemID: item, Text: text}); err != nil {
+				return nil, err
+			}
+			if known, err = q.ListQuestions(ctx, item); err != nil {
+				return nil, err
+			}
+			if at = slices.IndexFunc(known, same); at < 0 {
+				return nil, errors.New("a new question is not on its item")
+			}
+		}
+		if number := known[at].Number; !slices.Contains(numbers, number) {
+			numbers = append(numbers, number)
 		}
 	}
-	return reason, nil
+	return numbers, nil
 }
 
 func questionText(q artifact.Question) string {

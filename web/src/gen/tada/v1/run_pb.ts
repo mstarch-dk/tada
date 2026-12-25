@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/run.proto.
  */
 export const file_tada_v1_run: GenFile = /*@__PURE__*/
-  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJImAKD1N0YXJ0UnVuUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSJgoIc2V0dGluZ3MYAiABKAsyFC50YWRhLnYxLlJ1blNldHRpbmdzEg8KB3JlcXVlc3QYAyABKAki5QEKC1J1blNldHRpbmdzEhAKCGV4ZWN1dG9yGAEgASgJEg0KBW1vZGVsGAIgASgJEhQKDGdhdGV3YXlfbW9kZRgDIAEoCRITCgtmYWtlX3NjcmlwdBgEIAEoCRIXCg9yZWNvcmRlZF9ydW5faWQYBSABKAkSEAoIcGlwZWxpbmUYBiABKAkSMAoGbW9kZWxzGAcgAygLMiAudGFkYS52MS5SdW5TZXR0aW5ncy5Nb2RlbHNFbnRyeRotCgtNb2RlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIrIBChBTdGFydFJ1blJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIoCgtoaWRkZW5fdGV4dBgCIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dBI1CgZtb2RlbHMYAyADKAsyJS50YWRhLnYxLlN0YXJ0UnVuUmVzcG9uc2UuTW9kZWxzRW50cnkaLQoLTW9kZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIfCg1HZXRSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSKWAgoOR2V0UnVuUmVzcG9uc2USFAoMd29ya19pdGVtX2lkGAEgASgJEhcKD3dvcmtfaXRlbV9zdGF0ZRgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEhwKBXN0ZXBzGAcgAygLMg0udGFkYS52MS5TdGVwEg4KBmJyYW5jaBgIIAEoCRIWCg5zdGFnaW5nX2NvbW1pdBgJIAEoCRIUCgxzdGFnaW5nX3RyZWUYCiABKAkSFgoOY29zdF9taWNyb2V1cm8YCyABKAMSGgoSdHJhbnNjcmlwdF9kZWxldGVkGAwgASgIIowCCgRTdGVwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYXR0ZW1wdBgDIAEoBRIOCgZzdGF0dXMYBCABKAkSEgoKZW5kX3JlYXNvbhgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOY29zdF9taWNyb2V1cm8YCCABKAMSHQoFYWdlbnQYCSABKAsyDi50YWRhLnYxLkFnZW50EiAKBWdhdGVzGAogAygLMhEudGFkYS52MS5TdGVwR2F0ZSKXAQoFQWdlbnQSDgoGZXZlbnRzGAEgASgDEg4KBnJlYXNvbhgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcGF0Y2hfa2V5GAQgASgJEhsKE2ludGVycnVwdF9yZXF1ZXN0ZWQYBSABKAgSEAoIbWVzc2FnZXMYBiABKAUSHAoUdW5kZWxpdmVyZWRfbWVzc2FnZXMYByABKAUieAoIU3RlcEdhdGUSDAoEZ2F0ZRgBIAEoCRIRCgl0cmVlX2hhc2gYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEhMKC25vdF9jaGVja2VkGAUgAygJEhQKDGV2aWRlbmNlX2tleRgGIAEoCSIyChJTZW5kTWVzc2FnZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRleHQYAiABKAkiUAoTU2VuZE1lc3NhZ2VSZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJEigKC2hpZGRlbl90ZXh0GAIgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0IjUKE0ludGVycnVwdFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSInChRJbnRlcnJ1cHRSdW5SZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJMvwCCgpSdW5TZXJ2aWNlElMKDkNyZWF0ZVdvcmtJdGVtEh4udGFkYS52MS5DcmVhdGVXb3JrSXRlbVJlcXVlc3QaHy50YWRhLnYxLkNyZWF0ZVdvcmtJdGVtUmVzcG9uc2UiABJBCghTdGFydFJ1bhIYLnRhZGEudjEuU3RhcnRSdW5SZXF1ZXN0GhkudGFkYS52MS5TdGFydFJ1blJlc3BvbnNlIgASOwoGR2V0UnVuEhYudGFkYS52MS5HZXRSdW5SZXF1ZXN0GhcudGFkYS52MS5HZXRSdW5SZXNwb25zZSIAEkoKC1NlbmRNZXNzYWdlEhsudGFkYS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaHC50YWRhLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2UiABJNCgxJbnRlcnJ1cHRSdW4SHC50YWRhLnYxLkludGVycnVwdFJ1blJlcXVlc3QaHS50YWRhLnYxLkludGVycnVwdFJ1blJlc3BvbnNlIgBCfAoLY29tLnRhZGEudjFCCFJ1blByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChF0YWRhL3YxL3J1bi5wcm90bxIHdGFkYS52MSJcChVDcmVhdGVXb3JrSXRlbVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEhIKCnNvdXJjZV91cmwYBCABKAkiWAoWQ3JlYXRlV29ya0l0ZW1SZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSKAoLaGlkZGVuX3RleHQYAiABKAsyEy50YWRhLnYxLkhpZGRlblRleHQiNQoKSGlkZGVuVGV4dBISCgpjaGFyYWN0ZXJzGAEgASgFEhMKC2NvZGVfcG9pbnRzGAIgAygJIm8KD1N0YXJ0UnVuUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSJgoIc2V0dGluZ3MYAiABKAsyFC50YWRhLnYxLlJ1blNldHRpbmdzEg8KB3JlcXVlc3QYAyABKAkSDQoFd2FpdHMYBCABKAki5QEKC1J1blNldHRpbmdzEhAKCGV4ZWN1dG9yGAEgASgJEg0KBW1vZGVsGAIgASgJEhQKDGdhdGV3YXlfbW9kZRgDIAEoCRITCgtmYWtlX3NjcmlwdBgEIAEoCRIXCg9yZWNvcmRlZF9ydW5faWQYBSABKAkSEAoIcGlwZWxpbmUYBiABKAkSMAoGbW9kZWxzGAcgAygLMiAudGFkYS52MS5SdW5TZXR0aW5ncy5Nb2RlbHNFbnRyeRotCgtNb2RlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIrIBChBTdGFydFJ1blJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIoCgtoaWRkZW5fdGV4dBgCIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dBI1CgZtb2RlbHMYAyADKAsyJS50YWRhLnYxLlN0YXJ0UnVuUmVzcG9uc2UuTW9kZWxzRW50cnkaLQoLTW9kZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIfCg1HZXRSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSK2AgoOR2V0UnVuUmVzcG9uc2USFAoMd29ya19pdGVtX2lkGAEgASgJEhcKD3dvcmtfaXRlbV9zdGF0ZRgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEhwKBXN0ZXBzGAcgAygLMg0udGFkYS52MS5TdGVwEg4KBmJyYW5jaBgIIAEoCRIWCg5zdGFnaW5nX2NvbW1pdBgJIAEoCRIUCgxzdGFnaW5nX3RyZWUYCiABKAkSFgoOY29zdF9taWNyb2V1cm8YCyABKAMSGgoSdHJhbnNjcmlwdF9kZWxldGVkGAwgASgIEh4KBHdhaXQYDSABKAsyEC50YWRhLnYxLlJ1bldhaXQisQEKB1J1bldhaXQSDAoEa2luZBgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEaXRlbRgDIAEoCRIUCgxpdGVtX3ZlcnNpb24YBCABKAUSIAoEcGxhbhgFIAEoCzISLnRhZGEudjEuQWdlbnRQbGFuEicKCXF1ZXN0aW9ucxgGIAMoCzIULnRhZGEudjEuUnVuUXVlc3Rpb24iygEKCUFnZW50UGxhbhIPCgdzdW1tYXJ5GAEgASgJEg0KBXR5cGVzGAIgAygJEisKCGNyaXRlcmlhGAMgAygLMhkudGFkYS52MS5QbGFubmVkQ3JpdGVyaW9uEhMKC2Fzc3VtcHRpb25zGAQgAygJEisKDWNoYW5nZWRfdGVzdHMYBSADKAsyFC50YWRhLnYxLlBsYW5uZWRUZXN0EhAKCG5vdF9kb25lGAYgAygJEg0KBXN0ZXBzGAcgAygJEg0KBXJpc2tzGAggAygJIl0KEFBsYW5uZWRDcml0ZXJpb24SEQoJY3JpdGVyaW9uGAEgASgFEiMKBXRlc3RzGAIgAygLMhQudGFkYS52MS5QbGFubmVkVGVzdBIRCglub3Rfc2hvd24YAyABKAkiTAoLUGxhbm5lZFRlc3QSDAoEZmlsZRgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIRCgljcml0ZXJpb24YBCABKAUiUAoLUnVuUXVlc3Rpb24SDgoGbnVtYmVyGAEgASgFEgwKBHRleHQYAiABKAkSDgoGYW5zd2VyGAMgASgJEhMKC2Fuc3dlcmVkX2J5GAQgASgJIowCCgRTdGVwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHYXR0ZW1wdBgDIAEoBRIOCgZzdGF0dXMYBCABKAkSEgoKZW5kX3JlYXNvbhgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOY29zdF9taWNyb2V1cm8YCCABKAMSHQoFYWdlbnQYCSABKAsyDi50YWRhLnYxLkFnZW50EiAKBWdhdGVzGAogAygLMhEudGFkYS52MS5TdGVwR2F0ZSKXAQoFQWdlbnQSDgoGZXZlbnRzGAEgASgDEg4KBnJlYXNvbhgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcGF0Y2hfa2V5GAQgASgJEhsKE2ludGVycnVwdF9yZXF1ZXN0ZWQYBSABKAgSEAoIbWVzc2FnZXMYBiABKAUSHAoUdW5kZWxpdmVyZWRfbWVzc2FnZXMYByABKAUieAoIU3RlcEdhdGUSDAoEZ2F0ZRgBIAEoCRIRCgl0cmVlX2hhc2gYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEhMKC25vdF9jaGVja2VkGAUgAygJEhQKDGV2aWRlbmNlX2tleRgGIAEoCSIyChJTZW5kTWVzc2FnZVJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEgwKBHRleHQYAiABKAkiUAoTU2VuZE1lc3NhZ2VSZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJEigKC2hpZGRlbl90ZXh0GAIgASgLMhMudGFkYS52MS5IaWRkZW5UZXh0IjUKE0ludGVycnVwdFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSInChRJbnRlcnJ1cHRSdW5SZXNwb25zZRIPCgdzdGVwX2lkGAEgASgJIrIBChBBbnN3ZXJSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIUCgxpdGVtX3ZlcnNpb24YAiABKAUSNwoHYW5zd2VycxgDIAMoCzImLnRhZGEudjEuQW5zd2VyUnVuUmVxdWVzdC5BbnN3ZXJzRW50cnkSDwoHY29tbWVudBgEIAEoCRouCgxBbnN3ZXJzRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIgASgJOgI4ASI9ChFBbnN3ZXJSdW5SZXNwb25zZRIoCgtoaWRkZW5fdGV4dBgBIAEoCzITLnRhZGEudjEuSGlkZGVuVGV4dDLCAwoKUnVuU2VydmljZRJTCg5DcmVhdGVXb3JrSXRlbRIeLnRhZGEudjEuQ3JlYXRlV29ya0l0ZW1SZXF1ZXN0Gh8udGFkYS52MS5DcmVhdGVXb3JrSXRlbVJlc3BvbnNlIgASQQoIU3RhcnRSdW4SGC50YWRhLnYxLlN0YXJ0UnVuUmVxdWVzdBoZLnRhZGEudjEuU3RhcnRSdW5SZXNwb25zZSIAEjsKBkdldFJ1bhIWLnRhZGEudjEuR2V0UnVuUmVxdWVzdBoXLnRhZGEudjEuR2V0UnVuUmVzcG9uc2UiABJKCgtTZW5kTWVzc2FnZRIbLnRhZGEudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0GhwudGFkYS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlIgASTQoMSW50ZXJydXB0UnVuEhwudGFkYS52MS5JbnRlcnJ1cHRSdW5SZXF1ZXN0Gh0udGFkYS52MS5JbnRlcnJ1cHRSdW5SZXNwb25zZSIAEkQKCUFuc3dlclJ1bhIZLnRhZGEudjEuQW5zd2VyUnVuUmVxdWVzdBoaLnRhZGEudjEuQW5zd2VyUnVuUmVzcG9uc2UiAEJ8Cgtjb20udGFkYS52MUIIUnVuUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.CreateWorkItemRequest
@@ -119,6 +119,15 @@ export type StartRunRequest = Message<"tada.v1.StartRunRequest"> & {
    * @generated from field: string request = 3;
    */
   request: string;
+
+  /**
+   * Where the run waits for a person. never, or empty: nowhere; with a question,
+   * the run ends. plan: once its agent has a plan, before the work. questions:
+   * also at each question.
+   *
+   * @generated from field: string waits = 4;
+   */
+  waits: string;
 };
 
 /**
@@ -309,6 +318,13 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
    * @generated from field: bool transcript_deleted = 12;
    */
   transcriptDeleted: boolean;
+
+  /**
+   * Only while the run waits for a person.
+   *
+   * @generated from field: tada.v1.RunWait wait = 13;
+   */
+  wait?: RunWait | undefined;
 };
 
 /**
@@ -317,6 +333,212 @@ export type GetRunResponse = Message<"tada.v1.GetRunResponse"> & {
  */
 export const GetRunResponseSchema: GenMessage<GetRunResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_run, 7);
+
+/**
+ * RunWait is what a run waits for.
+ *
+ * @generated from message tada.v1.RunWait
+ */
+export type RunWait = Message<"tada.v1.RunWait"> & {
+  /**
+   * plan: a yes to the plan. question: answers.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 2;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * The number of the work item, and its version for AnswerRun.
+   *
+   * @generated from field: string item = 3;
+   */
+  item: string;
+
+  /**
+   * @generated from field: int32 item_version = 4;
+   */
+  itemVersion: number;
+
+  /**
+   * From the agent. For a question, it says little more than why.
+   *
+   * @generated from field: tada.v1.AgentPlan plan = 5;
+   */
+  plan?: AgentPlan | undefined;
+
+  /**
+   * @generated from field: repeated tada.v1.RunQuestion questions = 6;
+   */
+  questions: RunQuestion[];
+};
+
+/**
+ * Describes the message tada.v1.RunWait.
+ * Use `create(RunWaitSchema)` to create a new message.
+ */
+export const RunWaitSchema: GenMessage<RunWait> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 8);
+
+/**
+ * AgentPlan is what an agent wants to do. All of it is a claim of the agent.
+ *
+ * @generated from message tada.v1.AgentPlan
+ */
+export type AgentPlan = Message<"tada.v1.AgentPlan"> & {
+  /**
+   * @generated from field: string summary = 1;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: repeated string types = 2;
+   */
+  types: string[];
+
+  /**
+   * @generated from field: repeated tada.v1.PlannedCriterion criteria = 3;
+   */
+  criteria: PlannedCriterion[];
+
+  /**
+   * @generated from field: repeated string assumptions = 4;
+   */
+  assumptions: string[];
+
+  /**
+   * @generated from field: repeated tada.v1.PlannedTest changed_tests = 5;
+   */
+  changedTests: PlannedTest[];
+
+  /**
+   * @generated from field: repeated string not_done = 6;
+   */
+  notDone: string[];
+
+  /**
+   * @generated from field: repeated string steps = 7;
+   */
+  steps: string[];
+
+  /**
+   * @generated from field: repeated string risks = 8;
+   */
+  risks: string[];
+};
+
+/**
+ * Describes the message tada.v1.AgentPlan.
+ * Use `create(AgentPlanSchema)` to create a new message.
+ */
+export const AgentPlanSchema: GenMessage<AgentPlan> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 9);
+
+/**
+ * PlannedCriterion says how a criterion of the item is to be shown.
+ *
+ * @generated from message tada.v1.PlannedCriterion
+ */
+export type PlannedCriterion = Message<"tada.v1.PlannedCriterion"> & {
+  /**
+   * 0: the item as a whole.
+   *
+   * @generated from field: int32 criterion = 1;
+   */
+  criterion: number;
+
+  /**
+   * @generated from field: repeated tada.v1.PlannedTest tests = 2;
+   */
+  tests: PlannedTest[];
+
+  /**
+   * Why no test shows it, or empty.
+   *
+   * @generated from field: string not_shown = 3;
+   */
+  notShown: string;
+};
+
+/**
+ * Describes the message tada.v1.PlannedCriterion.
+ * Use `create(PlannedCriterionSchema)` to create a new message.
+ */
+export const PlannedCriterionSchema: GenMessage<PlannedCriterion> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 10);
+
+/**
+ * @generated from message tada.v1.PlannedTest
+ */
+export type PlannedTest = Message<"tada.v1.PlannedTest"> & {
+  /**
+   * @generated from field: string file = 1;
+   */
+  file: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Only for an existing test that is to change: why, and for which criterion.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: int32 criterion = 4;
+   */
+  criterion: number;
+};
+
+/**
+ * Describes the message tada.v1.PlannedTest.
+ * Use `create(PlannedTestSchema)` to create a new message.
+ */
+export const PlannedTestSchema: GenMessage<PlannedTest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 11);
+
+/**
+ * RunQuestion is a question of the agent. It is on the work item too, and
+ * somebody may have answered it there already.
+ *
+ * @generated from message tada.v1.RunQuestion
+ */
+export type RunQuestion = Message<"tada.v1.RunQuestion"> & {
+  /**
+   * @generated from field: int32 number = 1;
+   */
+  number: number;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * @generated from field: string answer = 3;
+   */
+  answer: string;
+
+  /**
+   * @generated from field: string answered_by = 4;
+   */
+  answeredBy: string;
+};
+
+/**
+ * Describes the message tada.v1.RunQuestion.
+ * Use `create(RunQuestionSchema)` to create a new message.
+ */
+export const RunQuestionSchema: GenMessage<RunQuestion> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 12);
 
 /**
  * @generated from message tada.v1.Step
@@ -384,7 +606,7 @@ export type Step = Message<"tada.v1.Step"> & {
  * Use `create(StepSchema)` to create a new message.
  */
 export const StepSchema: GenMessage<Step> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 8);
+  messageDesc(file_tada_v1_run, 13);
 
 /**
  * Agent is how far the agent of a step is, and how it ended.
@@ -442,7 +664,7 @@ export type Agent = Message<"tada.v1.Agent"> & {
  * Use `create(AgentSchema)` to create a new message.
  */
 export const AgentSchema: GenMessage<Agent> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 9);
+  messageDesc(file_tada_v1_run, 14);
 
 /**
  * @generated from message tada.v1.StepGate
@@ -486,7 +708,7 @@ export type StepGate = Message<"tada.v1.StepGate"> & {
  * Use `create(StepGateSchema)` to create a new message.
  */
 export const StepGateSchema: GenMessage<StepGate> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 10);
+  messageDesc(file_tada_v1_run, 15);
 
 /**
  * @generated from message tada.v1.SendMessageRequest
@@ -510,7 +732,7 @@ export type SendMessageRequest = Message<"tada.v1.SendMessageRequest"> & {
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 11);
+  messageDesc(file_tada_v1_run, 16);
 
 /**
  * @generated from message tada.v1.SendMessageResponse
@@ -534,7 +756,7 @@ export type SendMessageResponse = Message<"tada.v1.SendMessageResponse"> & {
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 12);
+  messageDesc(file_tada_v1_run, 17);
 
 /**
  * @generated from message tada.v1.InterruptRunRequest
@@ -556,7 +778,7 @@ export type InterruptRunRequest = Message<"tada.v1.InterruptRunRequest"> & {
  * Use `create(InterruptRunRequestSchema)` to create a new message.
  */
 export const InterruptRunRequestSchema: GenMessage<InterruptRunRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 13);
+  messageDesc(file_tada_v1_run, 18);
 
 /**
  * @generated from message tada.v1.InterruptRunResponse
@@ -573,7 +795,66 @@ export type InterruptRunResponse = Message<"tada.v1.InterruptRunResponse"> & {
  * Use `create(InterruptRunResponseSchema)` to create a new message.
  */
 export const InterruptRunResponseSchema: GenMessage<InterruptRunResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_run, 14);
+  messageDesc(file_tada_v1_run, 19);
+
+/**
+ * @generated from message tada.v1.AnswerRunRequest
+ */
+export type AnswerRunRequest = Message<"tada.v1.AnswerRunRequest"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * RunWait.item_version, as the person read it. After any change of the item,
+   * the answer is refused, and the person reads again.
+   *
+   * @generated from field: int32 item_version = 2;
+   */
+  itemVersion: number;
+
+  /**
+   * By the number of the question. Those that have an answer on the item can be
+   * left out; it then counts as the answer of the person.
+   *
+   * @generated from field: map<int32, string> answers = 3;
+   */
+  answers: { [key: number]: string };
+
+  /**
+   * For the agent, next to the answers or the yes. Can be empty.
+   *
+   * @generated from field: string comment = 4;
+   */
+  comment: string;
+};
+
+/**
+ * Describes the message tada.v1.AnswerRunRequest.
+ * Use `create(AnswerRunRequestSchema)` to create a new message.
+ */
+export const AnswerRunRequestSchema: GenMessage<AnswerRunRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 20);
+
+/**
+ * @generated from message tada.v1.AnswerRunResponse
+ */
+export type AnswerRunResponse = Message<"tada.v1.AnswerRunResponse"> & {
+  /**
+   * What the agent does not get, because the person did not see it.
+   *
+   * @generated from field: tada.v1.HiddenText hidden_text = 1;
+   */
+  hiddenText?: HiddenText | undefined;
+};
+
+/**
+ * Describes the message tada.v1.AnswerRunResponse.
+ * Use `create(AnswerRunResponseSchema)` to create a new message.
+ */
+export const AnswerRunResponseSchema: GenMessage<AnswerRunResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_run, 21);
 
 /**
  * RunService takes work items and leads them to a change in staging.
@@ -633,6 +914,19 @@ export const RunService: GenService<{
     methodKind: "unary";
     input: typeof InterruptRunRequestSchema;
     output: typeof InterruptRunResponseSchema;
+  },
+  /**
+   * AnswerRun lets a run go on that waits for a person: after a yes to its plan,
+   * or with answers to the questions of its agent. The run then waits for its
+   * place like a new one. An assistant cannot do this. Whoever gives an answer or
+   * a comment has steered the run, and a plain yes to a plan has not.
+   *
+   * @generated from rpc tada.v1.RunService.AnswerRun
+   */
+  answerRun: {
+    methodKind: "unary";
+    input: typeof AnswerRunRequestSchema;
+    output: typeof AnswerRunResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tada_v1_run, 0);

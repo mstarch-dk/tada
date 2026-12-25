@@ -18,6 +18,11 @@ steps:
       - id: implement
         kind: agent
         agent: implementer
+      # Only a run that may wait does so here (runs.waits). In every other one, a
+      # question ends the run (ADR-0040).
+      - id: ask
+        kind: await_input
+        max_rounds: 10
       - id: gates
         kind: gate
         stages:

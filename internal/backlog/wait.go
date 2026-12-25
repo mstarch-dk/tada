@@ -1,0 +1,139 @@
+package backlog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"tada/internal/artifact"
+	"tada/internal/auth"
+	"tada/internal/gen/db"
+)
+
+// The item of a run that waits for a person (internal/bugfix/wait.go). It is in
+// needs_info, and tada still works on it: nobody else can take or finish it.
+
+// mostAnswer is the limit of run_waits.answer.
+const mostAnswer = 200000
+
+// Ask moves the item of a run that begins to wait, and puts the questions of its
+// agent on it. The run must be in the state waiting already, or the release of the
+// item ends. It returns the numbers of the questions, or none for a plan.
+func Ask(ctx context.Context, q *db.Queries, id uuid.UUID, plan artifact.Plan) (questions []int32, err error) {
+	own, err := q.GetRunItem(ctx, pgUUID(id))
+	if err != nil {
+		return nil, missing(err, "run")
+	}
+	if _, err := q.LockBacklog(ctx, own.RepositoryID); err != nil {
+		return nil, err
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: run, RunID: pgUUID(id)}); err != nil {
+		return nil, err
+	}
+	count, err := q.SettleItem(ctx, db.SettleItemParams{RunID: pgUUID(id), State: NeedsInfo})
+	if err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, refuse(ErrRefused, "somebody else has %s now", own.Number)
+	}
+	if plan.End != artifact.EndQuestion {
+		return nil, nil
+	}
+	return addQuestions(ctx, q, own.ID, plan.Questions)
+}
+
+// RunAnswer is what a person says to a run that waits.
+type RunAnswer struct {
+	Version int32            // of the item, as the person read it
+	Answers map[int32]string // by the number of the question
+	Comment string
+}
+
+// AnswerRun stores the answers of a person on the item, gives the item back to
+// tada, and returns the text for the agent. That is empty for a plain yes to a
+// plan. An answer that is on the item already, also from an assistant, counts as
+// the one of this person, who has read it in this version.
+func AnswerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitRow, answer RunAnswer) (string, error) {
+	said, err := answerRun(ctx, q, a, wait, answer)
+	return said, explain(err)
+}
+
+func answerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitRow, answer RunAnswer) (string, error) {
+	if err := a.decides(auth.SteerRun); err != nil {
+		return "", err
+	}
+	comment := strings.TrimSpace(answer.Comment)
+	if err := text("comment", comment, bodyText, false); err != nil {
+		return "", err
+	}
+	if _, err := q.LockBacklog(ctx, wait.RepositoryID); err != nil {
+		return "", err
+	}
+	if _, err := lockVersion(ctx, q, wait.WorkItemID, answer.Version); err != nil {
+		return "", err
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID)}); err != nil {
+		return "", err
+	}
+	for number := range answer.Answers {
+		if !slices.Contains(wait.Questions, number) {
+			return "", refuse(ErrInvalid, "the run does not wait for an answer to question %d", number)
+		}
+	}
+	if err := talk(ctx, q, wait.WorkItemID, Change{Answers: answer.Answers}); err != nil {
+		return "", err
+	}
+	questions, err := q.ListQuestions(ctx, wait.WorkItemID)
+	if err != nil {
+		return "", err
+	}
+	var parts, open []string
+	for _, question := range questions {
+		if !slices.Contains(wait.Questions, question.Number) {
+			continue
+		}
+		if strings.TrimSpace(question.Answer.String) == "" {
+			open = append(open, fmt.Sprint(question.Number))
+		}
+		parts = append(parts, asked(question))
+	}
+	if len(open) > 0 {
+		return "", refuse(ErrInvalid, "the agent needs an answer to each question, and these have none: %s", strings.Join(open, ", "))
+	}
+	if comment != "" {
+		if len(parts) > 0 {
+			comment = "The person added: " + comment
+		}
+		parts = append(parts, comment)
+	}
+	all := strings.Join(parts, "\n\n")
+	if utf8.RuneCountInString(all) > mostAnswer {
+		return "", refuse(ErrInvalid, "all answers together are too long: at most %d characters with the questions", mostAnswer)
+	}
+	return all, q.StartWorkItem(ctx, wait.WorkItemID)
+}
+
+func asked(q db.ListQuestionsRow) string {
+	return fmt.Sprintf("Question %d was: %s\n\nThe answer is: %s", q.Number, strings.TrimSpace(q.Text), strings.TrimSpace(q.Answer.String))
+}
+
+// NotWaiting refuses if a run waits for a person about this item.
+func NotWaiting(ctx context.Context, q *db.Queries, item pgtype.UUID) error {
+	id, err := q.FindWaitingRun(ctx, item)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	run := uuid.UUID(id.Bytes)
+	return refuse(ErrRefused, "the run %s waits for an answer about this item: answer it (tada show %s), or stop it", run, run)
+}

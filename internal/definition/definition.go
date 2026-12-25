@@ -201,12 +201,11 @@ type Step struct {
 	ID   string   `yaml:"id"`
 	Kind StepKind `yaml:"kind"`
 
-	Agent        string     `yaml:"agent"`         // AgentStep
-	Stages       [][]string `yaml:"stages"`        // GateStep
-	Shows        []Artifact `yaml:"shows"`         // HumanApproval
-	TimeoutHours int        `yaml:"timeout_hours"` // AwaitInput
-	MaxRounds    int        `yaml:"max_rounds"`    // LoopUntil, AwaitInput and PRFollowup
-	Steps        []Step     `yaml:"steps"`         // LoopUntil and PRFollowup
+	Agent     string     `yaml:"agent"`      // AgentStep
+	Stages    [][]string `yaml:"stages"`     // GateStep
+	Shows     []Artifact `yaml:"shows"`      // HumanApproval
+	MaxRounds int        `yaml:"max_rounds"` // LoopUntil, AwaitInput and PRFollowup
+	Steps     []Step     `yaml:"steps"`      // LoopUntil and PRFollowup
 }
 
 // Set has all definitions, by name.

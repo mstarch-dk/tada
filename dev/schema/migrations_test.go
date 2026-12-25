@@ -91,6 +91,7 @@ INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VAL
 INSERT INTO plans (epic_id, specification_id, specification) VALUES (id(2), id(1), 's');
 INSERT INTO plan_rounds (run_id, epic_id, number, request, started_by, faults_before) VALUES (id(1), id(2), 1, 'r', id(1), 0);
 INSERT INTO item_pulls (repository_id, pull_request_number, item_number, completes, author, merged_at, result) VALUES (id(1), 1, 'A-1', true, 'x', now(), 'waits');
+INSERT INTO run_waits (run_id, number, step_id, kind) VALUES (id(1), 1, id(1), 'plan');
 INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), now(), now());
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
 INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));`
@@ -140,9 +141,12 @@ func TestFilledDatabase(t *testing.T) {
 }
 
 // TestNoPatch: a reviewer, a planner or a question that finished does not stop
-// 00019, 00033 and 00037 from going down and up again.
+// 00019, 00033, 00037 and 00038 from going down and up again.
 func TestNoPatch(t *testing.T) {
-	for result, version := range map[string]string{"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32", "ended_with = 'question'": "36"} {
+	for result, version := range map[string]string{
+		"output_file = '/workspace/out.json'": "18", "output_tool = 'backlog/plan'": "32", "ended_with = 'question'": "36",
+		"ended_with = 'plan'; UPDATE runs SET status = 'waiting', waits = 'plan', admitted_at = NULL, deadline = NULL WHERE id = id(1)": "36",
+	} {
 		conn := reset(t)
 		goose(t, "up")
 		exec1(t, conn, filled+"UPDATE agent_runs SET patch_artifact_id = NULL, "+result)
@@ -166,7 +170,7 @@ INSERT INTO work_items (id, repository_id, type, state, title, body, created_by,
     (id(3), id(1), 'bug_fix', 'declined', 'newer', 'b', id(1), now() + interval '1 minute');
 UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
 	var runs string
-	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind')::text, ',' ORDER BY id) FROM runs r" // these are new
+	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind' - 'waits')::text, ',' ORDER BY id) FROM runs r" // these are new
 	if err := conn.QueryRow(t.Context(), allRuns).Scan(&runs); err != nil {
 		t.Fatal(err)
 	}
