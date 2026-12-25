@@ -30,6 +30,18 @@ message GetStatusResponse {
   // What the active runs may still spend.
   int64 reserved_microeuro = 6;
   int64 day_limit_microeuro = 7;
+  // Runs that wait for an answer of a person. They take no place.
+  repeated AskingRun asking = 8;
+}
+
+message AskingRun {
+  string run_id = 1;
+  string repository = 2;
+  // The number of the work item.
+  string item = 3;
+  // plan or question, as in RunWait.
+  string kind = 4;
+  google.protobuf.Timestamp since = 5;
 }
 
 message Pause {

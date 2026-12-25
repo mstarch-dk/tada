@@ -102,6 +102,9 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if mode = cmp.Or(mode, Manual); mode != Manual {
 		return refuse(ErrRefused, "this repository has no permission for the mode %q yet, only for %s", mode, Manual)
 	}
+	if err := NotWaiting(ctx, q, item.ID); err != nil {
+		return err
+	}
 	rows, err := q.ListRelations(ctx, item.ID)
 	if err != nil {
 		return err

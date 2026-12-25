@@ -161,6 +161,12 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 **Order:** the ten pilot tasks go on with the approval in tada, because they test the way that is built. The prototype comes first after that, since everything else depends on its result.
 
+*Note 2026-12-24, 21.15 [Clarification loop]: the waiting is built, after a plan and at a question, and the modes are not. A run carries where it may wait, which is nowhere unless `tada start --wait` says otherwise, and 30.4 [Modes] will set it from the mode. Three points differ from the text above or make it more exact:*
+
+- *The "go" is on the command line for now, with `tada answer`, because there is no page for it yet. An assistant cannot give it there either. Whether it stays there once the page exists is a decision for 30.4.*
+- *In `plan`, a question during the work ends the run, as in `auto`. There is one exception: if `main` moved while the run waited, the agent may ask once more, because its plan may not fit any longer.*
+- *A plain "go" does not count as steering. An answer or a comment does, like a message: somebody else then has to approve the change where there is somebody.*
+
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 
 ## Alternatives considered

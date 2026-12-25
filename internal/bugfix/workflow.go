@@ -66,6 +66,9 @@ type StepInput struct {
 	Source int
 	// Agent is the step whose agent made the change, for its explanation.
 	Agent string `json:",omitempty"`
+	// Awaits: an await_input follows this step of an agent, so the run can wait
+	// for a person. runs.waits says whether it does.
+	Awaits bool `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.

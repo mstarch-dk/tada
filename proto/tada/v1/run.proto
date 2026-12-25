@@ -20,6 +20,11 @@ service RunService {
   // changed is kept, and a person gets the work item. StopRequest ends the run
   // at once instead.
   rpc InterruptRun(InterruptRunRequest) returns (InterruptRunResponse) {}
+  // AnswerRun lets a run go on that waits for a person: after a yes to its plan,
+  // or with answers to the questions of its agent. The run then waits for its
+  // place like a new one. An assistant cannot do this. Whoever gives an answer or
+  // a comment has steered the run, and a plain yes to a plan has not.
+  rpc AnswerRun(AnswerRunRequest) returns (AnswerRunResponse) {}
 }
 
 message CreateWorkItemRequest {
@@ -49,6 +54,10 @@ message StartRunRequest {
   // Only for the pipeline rework: what the agent should change in the plan. It
   // can be empty if the specification has a new text.
   string request = 3;
+  // Where the run waits for a person. never, or empty: nowhere; with a question,
+  // the run ends. plan: once its agent has a plan, before the work. questions:
+  // also at each question.
+  string waits = 4;
 }
 
 message RunSettings {
@@ -100,6 +109,59 @@ message GetRunResponse {
   int64 cost_microeuro = 11;
   // The agents and the gates of the run are in its steps.
   bool transcript_deleted = 12;
+  // Only while the run waits for a person.
+  RunWait wait = 13;
+}
+
+// RunWait is what a run waits for.
+message RunWait {
+  // plan: a yes to the plan. question: answers.
+  string kind = 1;
+  google.protobuf.Timestamp since = 2;
+  // The number of the work item, and its version for AnswerRun.
+  string item = 3;
+  int32 item_version = 4;
+  // From the agent. For a question, it says little more than why.
+  AgentPlan plan = 5;
+  repeated RunQuestion questions = 6;
+}
+
+// AgentPlan is what an agent wants to do. All of it is a claim of the agent.
+message AgentPlan {
+  string summary = 1;
+  repeated string types = 2;
+  repeated PlannedCriterion criteria = 3;
+  repeated string assumptions = 4;
+  repeated PlannedTest changed_tests = 5;
+  repeated string not_done = 6;
+  repeated string steps = 7;
+  repeated string risks = 8;
+}
+
+// PlannedCriterion says how a criterion of the item is to be shown.
+message PlannedCriterion {
+  // 0: the item as a whole.
+  int32 criterion = 1;
+  repeated PlannedTest tests = 2;
+  // Why no test shows it, or empty.
+  string not_shown = 3;
+}
+
+message PlannedTest {
+  string file = 1;
+  string name = 2;
+  // Only for an existing test that is to change: why, and for which criterion.
+  string reason = 3;
+  int32 criterion = 4;
+}
+
+// RunQuestion is a question of the agent. It is on the work item too, and
+// somebody may have answered it there already.
+message RunQuestion {
+  int32 number = 1;
+  string text = 2;
+  string answer = 3;
+  string answered_by = 4;
 }
 
 message Step {
@@ -163,4 +225,21 @@ message InterruptRunRequest {
 
 message InterruptRunResponse {
   string step_id = 1;
+}
+
+message AnswerRunRequest {
+  string run_id = 1;
+  // RunWait.item_version, as the person read it. After any change of the item,
+  // the answer is refused, and the person reads again.
+  int32 item_version = 2;
+  // By the number of the question. Those that have an answer on the item can be
+  // left out; it then counts as the answer of the person.
+  map<int32, string> answers = 3;
+  // For the agent, next to the answers or the yes. Can be empty.
+  string comment = 4;
+}
+
+message AnswerRunResponse {
+  // What the agent does not get, because the person did not see it.
+  HiddenText hidden_text = 1;
 }

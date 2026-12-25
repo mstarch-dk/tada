@@ -17,7 +17,8 @@ import (
 // TestPlanFormat: the example that an agent gets is a plan that tada accepts, and
 // the schema has the types of work of the backlog.
 func TestPlanFormat(t *testing.T) {
-	text := planFormat()
+	text := planFormat(false)
+	require.True(t, strings.HasPrefix(planFormat(true), text))
 	require.Contains(t, text, PlanFile)
 	example := text[strings.Index(text, "{\n"):]
 	example = example[:strings.Index(example, "\n}")+2]

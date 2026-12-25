@@ -35,10 +35,17 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 		line("Why it ended: the change is in staging. No person has approved it yet")
 	case ended:
 		line("Why it ended: %s", oneLine(run.EndReason))
+	case run.Wait != nil:
+		line("It waits for a person, without a limit on time")
 	default:
 		line("It has not ended. tada follow %s follows it", id)
 	}
 	line("Cost: %s for the calls of the model", euro(run.CostMicroeuro))
+
+	if run.Wait != nil {
+		line("")
+		printWait(to, id, run.Wait)
+	}
 
 	line("\n== Steps")
 	var patch, evidence string

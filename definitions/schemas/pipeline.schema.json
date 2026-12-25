@@ -124,13 +124,12 @@
       }
     },
     "await_input": {
-      "description": "Follows an agent that may ask. If it asked, the run gives up its sandbox and shows the questions in tada, and only there. The agent then works again with the answers. Without questions, the run goes on at once.",
-      "required": ["timeout_hours", "max_rounds"],
+      "description": "Follows an agent that may ask, in its plan or as questions. A run that may wait gives up its sandbox there, and shows the plan and the questions in tada, and only there. The agent then works again with the answers, however long that took. A run that may not wait ends with the question. Without questions, the run goes on at once.",
+      "required": ["max_rounds"],
       "additionalProperties": false,
       "properties": {
         "id": true,
         "kind": true,
-        "timeout_hours": {"description": "After this time without an answer, the work item is declined.", "type": "integer", "minimum": 1, "maximum": 720},
         "max_rounds": {"$ref": "#/$defs/max_rounds"}
       }
     },

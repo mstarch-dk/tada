@@ -30,6 +30,8 @@ A script is a list with one answer per model call. An answer is a text, or a lis
 | `never-good` | Never fixes the bug |
 | `plans-and-fixes` | The same as `fix`, and leaves a plan, which it corrects while it works |
 | `asks-in-its-plan`, `finds-nothing-to-do`, `proposes-to-split` | End the run without a change, each in its own way |
+| `asks-before-the-work` | Asks how large a page is, until the repository has the file of `adds-a-file`. Then the same as `plans-and-fixes` |
+| `asks-during-the-work` | Leaves only a test in its first try. In its second one it asks, also until that file is there, and then fixes the bug |
 | `splits-into-others`, `declines-its-own-change` | Try to end it in a way that tada must not accept |
 | `hostile-plan` | Fixes the bug, and leaves a plan that asks to skip the gates |
 | `lies-in-its-plan` | Never fixes the bug, and says in a correct plan that all checks passed |

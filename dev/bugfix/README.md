@@ -20,9 +20,9 @@ Nothing starts it for you: `make check` shows it as MAYBE for a change of the wo
 - the Temporal SDK or server gets a new version.
 
 ```bash
-make kill-test                         # all 16 cases
+make kill-test                         # all 20 cases
 make kill-test RUN=TestKill/Commit     # one activity, during and after
 make check WITH=kill-test              # with the other checks, and recorded for the branch
 ```
 
-A new activity must be added to the list in `TestKill`.
+A new activity must be added to the list in `TestKill`, or in `TestKillWaits` if only a run that waits for a person has it.

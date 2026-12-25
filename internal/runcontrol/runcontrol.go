@@ -29,6 +29,7 @@ var (
 	ErrNoRun        = errors.New("there is no such run")
 	ErrEnded        = errors.New("the run has ended already")
 	ErrNotPaused    = errors.New("it is not paused")
+	ErrNotWaiting   = errors.New("the run does not wait for an answer")
 )
 
 // Target is a run, a repository by its name in staging, or everything if both
@@ -179,6 +180,68 @@ func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask
 			return err
 		}
 		return write(ctx, q, "run.stopped", by, pgtype.UUID{}, pgUUID(run), map[string]string{"reason": reason, "command": by.Command})
+	})
+}
+
+// Wait lets a run wait for a person after a step of its agent. It gives its place
+// among the runs back, and no limit on time counts. move changes its work item,
+// and returns the numbers of the questions on it. A second call for the same step
+// is an error of the caller. End the credentials of the run afterwards.
+func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind string, move func(q *db.Queries) (questions []int32, err error)) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		count, err := q.LetRunWait(ctx, pgUUID(run))
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return ErrEnded
+		}
+		questions, err := move(q)
+		if err != nil {
+			return err
+		}
+		if questions == nil {
+			questions = []int32{} // NULL is not an empty list
+		}
+		if err := q.CreateWait(ctx, db.CreateWaitParams{RunID: pgUUID(run), StepID: pgUUID(step), Kind: kind, Questions: questions}); err != nil {
+			return err
+		}
+		return write(ctx, q, "run.waits", By{Service: "orchestrator-worker"}, pgtype.UUID{}, pgUUID(run), map[string]any{"for": kind, "questions": questions})
+	})
+}
+
+// GoOn lets a run that waits for a person join those that wait for a place.
+// Admit then decides like for a new run, with the pauses, limits and rights of
+// that moment. answer checks what the person said, changes the work item, and
+// returns the text for the agent.
+func GoOn(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, answer func(q *db.Queries, wait db.GetOpenWaitRow) (text string, err error)) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
+		wait, err := q.GetOpenWait(ctx, pgUUID(run))
+		if errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.IsRunActive(ctx, pgUUID(run)); errors.Is(err, pgx.ErrNoRows) {
+				return ErrNoRun
+			}
+			return ErrNotWaiting
+		}
+		if err != nil {
+			return err
+		}
+		text, err := answer(q, wait)
+		if err != nil {
+			return err
+		}
+		if _, err := q.AnswerWait(ctx, db.AnswerWaitParams{RunID: pgUUID(run), Number: wait.Number, Answer: text, PersonID: pgUUID(by.Person)}); err != nil {
+			return err
+		}
+		if _, err := q.QueueRunAgain(ctx, pgUUID(run)); err != nil {
+			return err
+		}
+		// Without the text: the audit log outlives transcripts (ADR-0027).
+		kind := "run.answered"
+		if text != "" {
+			kind = auth.RunSteered
+		}
+		return write(ctx, q, kind, by, wait.RepositoryID, pgUUID(run), map[string]any{"how": "answer", "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
 	})
 }
 

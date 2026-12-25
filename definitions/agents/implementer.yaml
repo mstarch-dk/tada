@@ -11,6 +11,7 @@ inputs:
   work-item: required
   gate-results: optional # of the try before
   plan: optional # of the try before
+  answers: optional # of a person, if the run waited
 outputs: [diff, plan]
 repository: write
 tools: [backlog/search, backlog/read, backlog/ask, backlog/note, backlog/propose]

@@ -121,7 +121,7 @@ func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Fil
 			ID: r.ID.Bytes, Repository: r.RepositoryID.Bytes, Number: r.Number, Version: r.Version, Title: r.Title, Type: r.Type.String, State: r.State,
 			Priority: r.Priority.String, Due: day(r.DueDate), ForPerson: r.ForPerson, Labels: r.Labels, Assignees: r.Assignees,
 			Milestone: r.Milestone, Parent: r.Parent, DeclineReason: r.DeclineReason.String, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
-			TakenBy: who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
+			TakenBy: Who(r.TakenKind, r.TakenLogin, r.TakenName, r.TakenRun), TakenAt: r.TakenAt.Time,
 			Released: r.ReleasedAt.Valid, ReleaseType: r.ReleaseType.String, ReleaseMode: r.ReleaseMode.String,
 			Criteria: r.Criteria, CriteriaMet: r.CriteriaMet, OpenQuestions: r.OpenQuestions,
 			Blockers: r.Blockers, Finished: r.FinishedBlockers, WaitsFor: r.WaitsFor, Children: r.Children, Blocked: r.Blocked, Ready: r.Ready, Startable: r.Startable,
@@ -148,8 +148,8 @@ func day(d pgtype.Date) string {
 	return d.Time.Format(time.DateOnly)
 }
 
-// who names an actor for a reader.
-func who(kind, login, name string, of pgtype.UUID) string {
+// Who names an actor for a reader.
+func Who(kind, login, name string, of pgtype.UUID) string {
 	switch kind {
 	case person:
 		return login
@@ -297,8 +297,8 @@ func details(ctx context.Context, q *db.Queries, id pgtype.UUID) (Details, error
 	}
 	for _, r := range questions {
 		d.Questions = append(d.Questions, Question{
-			Number: r.Number, Text: r.Text, AskedBy: who(r.AskedKind, r.AskedLogin, r.AskedName, r.AskedRun), AskedAt: r.AskedAt.Time,
-			Answer: r.Answer.String, AnsweredBy: who(r.AnsweredKind, r.AnsweredLogin, r.AnsweredName, r.AnsweredRun), AnsweredAt: r.AnsweredAt.Time,
+			Number: r.Number, Text: r.Text, AskedBy: Who(r.AskedKind, r.AskedLogin, r.AskedName, r.AskedRun), AskedAt: r.AskedAt.Time,
+			Answer: r.Answer.String, AnsweredBy: Who(r.AnsweredKind, r.AnsweredLogin, r.AnsweredName, r.AnsweredRun), AnsweredAt: r.AnsweredAt.Time,
 		})
 	}
 	comments, err := q.ListComments(ctx, id)
@@ -306,7 +306,7 @@ func details(ctx context.Context, q *db.Queries, id pgtype.UUID) (Details, error
 		return d, err
 	}
 	for _, r := range comments {
-		d.Comments = append(d.Comments, Comment{Number: r.Number, Text: r.Text, Author: who(r.Kind, r.Login, r.Name, r.RunID), At: r.CreatedAt.Time})
+		d.Comments = append(d.Comments, Comment{Number: r.Number, Text: r.Text, Author: Who(r.Kind, r.Login, r.Name, r.RunID), At: r.CreatedAt.Time})
 	}
 	d.ClosingNotes, err = approvedNotes(ctx, q, id)
 	return d, err
@@ -346,7 +346,7 @@ func entries(ctx context.Context, q *db.Queries, of db.ListHistoryParams) ([]Ent
 	}
 	found := make([]Entry, len(rows))
 	for i, r := range rows {
-		found[i] = Entry{Field: r.Field, Before: r.Before, After: r.After, By: who(r.Kind, r.Login, r.Name, r.RunID), At: r.OccurredAt.Time, Imported: r.Imported}
+		found[i] = Entry{Field: r.Field, Before: r.Before, After: r.After, By: Who(r.Kind, r.Login, r.Name, r.RunID), At: r.OccurredAt.Time, Imported: r.Imported}
 	}
 	return found, nil
 }

@@ -28,6 +28,9 @@ const pipelineName = "bugfix"
 // planTool stores what a planner makes.
 const planTool = "backlog/plan"
 
+// askTool asks a yes or a no of a person, and ends the run.
+const askTool = "backlog/ask"
+
 // stepTools change a plan in small steps. An agent needs all of them for a rework.
 var stepTools = []string{"backlog/plan_change", "backlog/plan_add", "backlog/plan_remove", "backlog/plan_about", "backlog/plan_show"}
 
@@ -56,7 +59,7 @@ type Progress struct {
 	Lost int
 	// Made is what a planner has made, for the end of the run.
 	Made string `json:",omitempty"`
-	// Ended is how an agent ended the run without a change.
+	// Ended is how an agent ended the run, or its last try, without a change.
 	Ended string `json:",omitempty"`
 }
 
@@ -92,8 +95,8 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 			definition.GateStep:      r.gate,
 			definition.HumanApproval: r.approval,
 			definition.Promote:       promote,
-			// AwaitInput (TASK-21.15) and PRFollowup (TASK-21.19) go here, and in
-			// supported.
+			definition.AwaitInput:    r.await,
+			// PRFollowup (TASK-21.19) goes here, and in supported.
 		},
 		Rounds: roundsAtOnce,
 	}.Run(ctx, r.Pipeline.Steps, r.Position)
@@ -113,6 +116,8 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 type pipelineRun struct {
 	*Progress
 	short, judging workflow.Context
+	// asked is the last agent that made no change, for the await_input after it.
+	asked string
 }
 
 // begin does what comes before the first step of every pipeline.
@@ -161,6 +166,7 @@ func (r *pipelineRun) again(step, problem string) interpreter.Result {
 func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
 	in := AgentInput{Step: r.Next, Commit: r.Count[stepCommit] + 1, Lost: r.Lost, Drafts: plans(r.Pipeline.Name)}
 	in.Step.Name, in.Step.Attempt, in.Step.Definition = step.ID, r.Count[step.ID]+1, step.Agent
+	in.Step.Awaits = awaited(r.Pipeline.Steps, step.ID)
 	ctx = workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: fmt.Sprintf("%s-%s-%d", WorkflowID(r.Next.Run), step.ID, in.Step.Attempt),
 	})
@@ -174,6 +180,10 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	}
 	if done.Ended != "" { // nothing was committed, and no gate has anything to judge
 		r.Count[step.ID], r.Lost, r.Ended = done.Attempt, done.Lost, done.Ended
+		if in.Step.Awaits {
+			r.asked = step.ID
+			return interpreter.Result{}, nil // await decides
+		}
 		return interpreter.Result{Next: interpreter.End}, nil
 	}
 	r.Count[step.ID], r.Count[stepCommit], r.Lost = done.Attempt, in.Commit, done.Lost
@@ -394,7 +404,7 @@ func supported(set *definition.Set, pipeline definition.Pipeline) error {
 
 func supportedSteps(set *definition.Set, steps []definition.Step) error {
 	for i, step := range steps {
-		if slices.Contains([]string{stepBaseline, stepCommit, stepDeliver}, step.ID) {
+		if slices.Contains([]string{stepBaseline, stepCommit, stepDeliver, stepResume}, step.ID) {
 			return fmt.Errorf("the name %s belongs to a step of tada", step.ID)
 		}
 		var err error
@@ -412,6 +422,7 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 			if i+1 == len(steps) || steps[i+1].Kind != definition.Promote {
 				err = fmt.Errorf("after the step %s, the next one must be promote", step.ID)
 			}
+		case definition.AwaitInput: // the check of the definitions looks at the step before
 		case definition.Promote:
 			if i+1 < len(steps) {
 				err = fmt.Errorf("nothing can follow the step %s yet", step.ID)
@@ -427,7 +438,7 @@ func supportedSteps(set *definition.Set, steps []definition.Step) error {
 }
 
 // readable are the inputs that text has words for.
-var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan}
+var readable = []definition.Artifact{definition.WorkItem, definition.GateResults, definition.Diff, definition.Plan, definition.Answers}
 
 // supportedAgent: a run takes a patch from an agent, and what the agent says
 // about it in a plan.

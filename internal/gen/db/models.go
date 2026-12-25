@@ -572,6 +572,8 @@ type Run struct {
 	// Whether the person who started or released it had the right to pull packages when it began (ADR-0021)
 	PullPackages bool
 	EndKind      pgtype.Text
+	// Where the run waits for a person: never, after its plan, or also at each question of its agent. Read at each such point, so a change counts from the next one on
+	Waits string
 }
 
 type RunClass struct {
@@ -679,6 +681,21 @@ type RunResult struct {
 	Result       string
 }
 
+// Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted
+type RunWait struct {
+	RunID      pgtype.UUID
+	Number     int32
+	StepID     pgtype.UUID
+	Kind       string
+	Questions  []int32
+	Since      pgtype.Timestamptz
+	Answer     pgtype.Text
+	AnsweredBy pgtype.UUID
+	AnsweredAt pgtype.Timestamptz
+	ResumedAt  pgtype.Timestamptz
+	Moved      pgtype.Text
+}
+
 // Who is logged in. Ends 12 hours after the login or 1 hour after the last use
 type Session struct {
 	TokenSha256 []byte
@@ -700,6 +717,8 @@ type Step struct {
 	Untrusted          pgtype.Bool
 	CostLimitMicroeuro pgtype.Int8
 	CallLimit          pgtype.Int4
+	// The agent of this step had to leave a plan and no change. Fixed when it begins. NULL: not asked
+	OnlyPlan pgtype.Bool
 }
 
 // What the definition of a step lets it read, and which artifact it got. Nothing else can be read

@@ -32,8 +32,8 @@ func (q *Queries) BeginRun(ctx context.Context, arg BeginRunParams) (pgtype.Text
 }
 
 const createRun = `-- name: CreateRun :exec
-INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
-SELECT $1, $2, $3, $4, $5, $6, $7, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
+INSERT INTO runs (id, work_item_id, title, body, backlog, started_by, settings, waits, cost_limit_microeuro, step_limit, try_seconds, quiet_seconds)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, c.run_cost_microeuro, c.step_limit, c.try_seconds, c.quiet_seconds
 FROM run_controls c
 `
 
@@ -45,6 +45,7 @@ type CreateRunParams struct {
 	Backlog    string
 	StartedBy  pgtype.UUID
 	Settings   []byte
+	Waits      string
 }
 
 // With the limits of now, which the run then keeps.
@@ -57,6 +58,7 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) error {
 		arg.Backlog,
 		arg.StartedBy,
 		arg.Settings,
+		arg.Waits,
 	)
 	return err
 }
@@ -229,7 +231,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, stagingName string) (
 
 const getRun = `-- name: GetRun :one
 SELECT r.status, r.title, r.body, r.backlog, r.base_commit, r.settings, r.end_reason, r.created_at, r.ended_at, r.staging_commit, r.staging_tree,
-       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages,
+       r.step_limit, r.try_seconds, r.quiet_seconds, r.deadline, r.pull_packages, r.waits,
        r.work_item_id, w.state AS work_item_state, w.source_url, p.staging_name, p.product_name, p.data_level,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
@@ -255,6 +257,7 @@ type GetRunRow struct {
 	QuietSeconds  int32
 	Deadline      pgtype.Timestamptz
 	PullPackages  bool
+	Waits         string
 	WorkItemID    pgtype.UUID
 	WorkItemState string
 	SourceUrl     pgtype.Text
@@ -284,6 +287,7 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (GetRunRow, error)
 		&i.QuietSeconds,
 		&i.Deadline,
 		&i.PullPackages,
+		&i.Waits,
 		&i.WorkItemID,
 		&i.WorkItemState,
 		&i.SourceUrl,
@@ -416,10 +420,14 @@ func (q *Queries) ListGateResultsOfRun(ctx context.Context, runID pgtype.UUID) (
 }
 
 const listRunsToBegin = `-- name: ListRunsToBegin :many
-SELECT id FROM runs WHERE status = 'queued' AND admitted_at < now() - interval '10 seconds' ORDER BY admitted_at LIMIT 100
+SELECT r.id FROM runs r
+WHERE r.status = 'queued' AND r.admitted_at < now() - interval '10 seconds'
+   OR r.ended_at IS NOT NULL AND EXISTS (SELECT FROM run_waits w WHERE w.run_id = r.id AND w.resumed_at IS NULL)
+ORDER BY r.admitted_at LIMIT 100
 `
 
-// Runs that may begin and whose workflow perhaps did not start.
+// Runs that may begin or go on and whose workflow perhaps does not know, and runs
+// that ended while their workflow waited for an answer.
 func (q *Queries) ListRunsToBegin(ctx context.Context) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listRunsToBegin)
 	if err != nil {
