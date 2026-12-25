@@ -510,7 +510,7 @@ func (w *world) handed(t *testing.T, run uuid.UUID) (lines []string) {
 func (w *world) judgedWith(t *testing.T, run uuid.UUID) string {
 	t.Helper()
 	key := w.text(t, "SELECT a.object_key FROM artifacts a JOIN steps s ON s.id = a.step_id WHERE s.run_id = $1 AND a.type = 'gate-results' ORDER BY s.attempt LIMIT 1", run)
-	storage := s3.New(s3.Options{BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true, Credentials: credentials.NewStaticCredentialsProvider("api", "api-minio", "")})
+	storage := s3.New(s3.Options{BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true, Credentials: credentials.NewStaticCredentialsProvider("orchestrator-worker", "orchestrator-worker-minio", "")})
 	object, err := storage.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(agentrun.Bucket), Key: &key})
 	require.NoError(t, err)
 	defer func() { _ = object.Body.Close() }()
