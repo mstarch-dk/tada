@@ -67,7 +67,7 @@ func TestCredentialsEnd(t *testing.T) {
 		for _, sql := range []string{
 			"DELETE FROM events WHERE run_id = $1 OR repository_id = $1", "DELETE FROM steps WHERE id = $1", "DELETE FROM runs WHERE id = $1",
 			"DELETE FROM backlog_history WHERE repository_id = $1", "DELETE FROM work_items WHERE id = $1", "DELETE FROM item_numbers WHERE repository_id = $1",
-			"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
+			"DELETE FROM backlogs WHERE repository_id = $1", "DELETE FROM product_looks WHERE repository_id = $1", "DELETE FROM repositories WHERE id = $1", "DELETE FROM people WHERE id = $1",
 		} {
 			exec(sql)
 		}
