@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-25T12:12:07Z'
+updated_date: '2026-12-25T12:18:16Z'
 field_updated_at:
   status: '2026-12-25T12:10:56.268Z'
   assignee: '2026-12-25T12:10:56.268Z'
-  content: '2026-12-25T12:12:07.439Z'
+  content: '2026-12-25T12:18:16.691Z'
 labels:
   - phase-2
   - intake
@@ -102,9 +102,17 @@ Asked 2026-12-25T12:12:06Z by @claude
 
 > Q1: When a rule recognises refused work in a text, does it block the release until a person says that the rule is wrong, or does it only warn?
 
+Answered 2026-12-25T12:18:16Z by @claude
+
+> Decided by the owner on 2026-12-25: it blocks the release until a person says that the rule is wrong.
+
 ### Q2
 
 Asked 2026-12-25T12:12:07Z by @claude
 
 > Q2: Who may say that a rule is wrong: the operator who releases, or only somebody with the role approver?
+
+Answered 2026-12-25T12:18:16Z by @claude
+
+> Decided by the owner on 2026-12-25: the operator who releases, with a reason. It stays in the history of the item and ends when the text changes. It is no exception from ADR-0006: the gate on the changed files stays as it is.
 <!-- SECTION:QUESTIONS:END -->

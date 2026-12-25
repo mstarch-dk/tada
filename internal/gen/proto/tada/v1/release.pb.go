@@ -90,9 +90,12 @@ type PreviewReleaseResponse struct {
 	// The runs may pull packages if the caller releases the items (ADR-0021).
 	MayPullPackages bool `protobuf:"varint,6,opt,name=may_pull_packages,json=mayPullPackages,proto3" json:"may_pull_packages,omitempty"`
 	// The parents of the items. The agents get their title and description too.
-	Parents       []*BacklogItemDetails `protobuf:"bytes,7,rep,name=parents,proto3" json:"parents,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Parents []*BacklogItemDetails `protobuf:"bytes,7,rep,name=parents,proto3" json:"parents,omitempty"`
+	// The types of work that need acceptance criteria.
+	TypesWithCriteria []string     `protobuf:"bytes,8,rep,name=types_with_criteria,json=typesWithCriteria,proto3" json:"types_with_criteria,omitempty"`
+	Cost              *ReleaseCost `protobuf:"bytes,9,opt,name=cost,proto3" json:"cost,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *PreviewReleaseResponse) Reset() {
@@ -174,18 +177,210 @@ func (x *PreviewReleaseResponse) GetParents() []*BacklogItemDetails {
 	return nil
 }
 
-type ReleasePreview struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Details *BacklogItemDetails    `protobuf:"bytes,1,opt,name=details,proto3" json:"details,omitempty"`
-	// Why the item cannot be released, or empty.
-	Refused       string `protobuf:"bytes,2,opt,name=refused,proto3" json:"refused,omitempty"`
+func (x *PreviewReleaseResponse) GetTypesWithCriteria() []string {
+	if x != nil {
+		return x.TypesWithCriteria
+	}
+	return nil
+}
+
+func (x *PreviewReleaseResponse) GetCost() *ReleaseCost {
+	if x != nil {
+		return x.Cost
+	}
+	return nil
+}
+
+// ReleaseCost is what the items will probably cost, against the limits. All sums
+// are in millionths of a euro.
+type ReleaseCost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The model of the agent that does the work. Empty: none is set.
+	Model string `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	// One for each of PreviewReleaseResponse.types.
+	Estimates []*CostEstimate `protobuf:"bytes,2,rep,name=estimates,proto3" json:"estimates,omitempty"`
+	// A run that reaches it ends.
+	RunLimitMicroeuro int64 `protobuf:"varint,3,opt,name=run_limit_microeuro,json=runLimitMicroeuro,proto3" json:"run_limit_microeuro,omitempty"`
+	// For all runs within 24 hours. Nothing begins that could go over it.
+	DayLimitMicroeuro int64 `protobuf:"varint,4,opt,name=day_limit_microeuro,json=dayLimitMicroeuro,proto3" json:"day_limit_microeuro,omitempty"`
+	DayLeftMicroeuro  int64 `protobuf:"varint,5,opt,name=day_left_microeuro,json=dayLeftMicroeuro,proto3" json:"day_left_microeuro,omitempty"`
+	// tada starts runs in this repository without a paid model.
+	Free          bool `protobuf:"varint,6,opt,name=free,proto3" json:"free,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *ReleaseCost) Reset() {
+	*x = ReleaseCost{}
+	mi := &file_tada_v1_release_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseCost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseCost) ProtoMessage() {}
+
+func (x *ReleaseCost) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseCost.ProtoReflect.Descriptor instead.
+func (*ReleaseCost) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReleaseCost) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ReleaseCost) GetEstimates() []*CostEstimate {
+	if x != nil {
+		return x.Estimates
+	}
+	return nil
+}
+
+func (x *ReleaseCost) GetRunLimitMicroeuro() int64 {
+	if x != nil {
+		return x.RunLimitMicroeuro
+	}
+	return 0
+}
+
+func (x *ReleaseCost) GetDayLimitMicroeuro() int64 {
+	if x != nil {
+		return x.DayLimitMicroeuro
+	}
+	return 0
+}
+
+func (x *ReleaseCost) GetDayLeftMicroeuro() int64 {
+	if x != nil {
+		return x.DayLeftMicroeuro
+	}
+	return 0
+}
+
+func (x *ReleaseCost) GetFree() bool {
+	if x != nil {
+		return x.Free
+	}
+	return false
+}
+
+// CostEstimate is for one item, from the last runs of this type with this model.
+type CostEstimate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Type  string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	// How many runs it comes from, at most 20. 0: there are too few, so there is no
+	// estimate.
+	Runs             int32 `protobuf:"varint,2,opt,name=runs,proto3" json:"runs,omitempty"`
+	MedianMicroeuro  int64 `protobuf:"varint,3,opt,name=median_microeuro,json=medianMicroeuro,proto3" json:"median_microeuro,omitempty"`
+	HighestMicroeuro int64 `protobuf:"varint,4,opt,name=highest_microeuro,json=highestMicroeuro,proto3" json:"highest_microeuro,omitempty"`
+	// From the runs of all repositories, because this one has too few.
+	Elsewhere     bool `protobuf:"varint,5,opt,name=elsewhere,proto3" json:"elsewhere,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CostEstimate) Reset() {
+	*x = CostEstimate{}
+	mi := &file_tada_v1_release_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CostEstimate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CostEstimate) ProtoMessage() {}
+
+func (x *CostEstimate) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CostEstimate.ProtoReflect.Descriptor instead.
+func (*CostEstimate) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CostEstimate) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *CostEstimate) GetRuns() int32 {
+	if x != nil {
+		return x.Runs
+	}
+	return 0
+}
+
+func (x *CostEstimate) GetMedianMicroeuro() int64 {
+	if x != nil {
+		return x.MedianMicroeuro
+	}
+	return 0
+}
+
+func (x *CostEstimate) GetHighestMicroeuro() int64 {
+	if x != nil {
+		return x.HighestMicroeuro
+	}
+	return 0
+}
+
+func (x *CostEstimate) GetElsewhere() bool {
+	if x != nil {
+		return x.Elsewhere
+	}
+	return false
+}
+
+type ReleasePreview struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Details *BacklogItemDetails    `protobuf:"bytes,1,opt,name=details,proto3" json:"details,omitempty"`
+	// Why the item cannot be released, or empty. It names everything that is missing.
+	Refused string `protobuf:"bytes,2,opt,name=refused,proto3" json:"refused,omitempty"`
+	// The type of work that the type of the item stands for. Empty: a person has to
+	// say what it is.
+	Type string `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	// What fixed rules recognise as work that tada does not do.
+	RefusedWork []*RefusedWork `protobuf:"bytes,4,rep,name=refused_work,json=refusedWork,proto3" json:"refused_work,omitempty"`
+	// What a person said about the rules that are overruled.
+	OverruledReason string `protobuf:"bytes,5,opt,name=overruled_reason,json=overruledReason,proto3" json:"overruled_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
 func (x *ReleasePreview) Reset() {
 	*x = ReleasePreview{}
-	mi := &file_tada_v1_release_proto_msgTypes[2]
+	mi := &file_tada_v1_release_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -197,7 +392,7 @@ func (x *ReleasePreview) String() string {
 func (*ReleasePreview) ProtoMessage() {}
 
 func (x *ReleasePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[2]
+	mi := &file_tada_v1_release_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -210,7 +405,7 @@ func (x *ReleasePreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleasePreview.ProtoReflect.Descriptor instead.
 func (*ReleasePreview) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ReleasePreview) GetDetails() *BacklogItemDetails {
@@ -227,6 +422,221 @@ func (x *ReleasePreview) GetRefused() string {
 	return ""
 }
 
+func (x *ReleasePreview) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ReleasePreview) GetRefusedWork() []*RefusedWork {
+	if x != nil {
+		return x.RefusedWork
+	}
+	return nil
+}
+
+func (x *ReleasePreview) GetOverruledReason() string {
+	if x != nil {
+		return x.OverruledReason
+	}
+	return ""
+}
+
+type RefusedWork struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The type of ADR-0006, such as R1.
+	Rule string `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	// The words of the item that the rule found.
+	Found string `protobuf:"bytes,2,opt,name=found,proto3" json:"found,omitempty"`
+	// The fixed message of ADR-0006.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// A person said that the rule is wrong for this text, so it holds nothing back.
+	Overruled     bool `protobuf:"varint,4,opt,name=overruled,proto3" json:"overruled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefusedWork) Reset() {
+	*x = RefusedWork{}
+	mi := &file_tada_v1_release_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefusedWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefusedWork) ProtoMessage() {}
+
+func (x *RefusedWork) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefusedWork.ProtoReflect.Descriptor instead.
+func (*RefusedWork) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RefusedWork) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *RefusedWork) GetFound() string {
+	if x != nil {
+		return x.Found
+	}
+	return ""
+}
+
+func (x *RefusedWork) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *RefusedWork) GetOverruled() bool {
+	if x != nil {
+		return x.Overruled
+	}
+	return false
+}
+
+type OverruleRulesRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Number     string                 `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
+	// The version that the person has read.
+	Version int32 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// Of RefusedWork.rule.
+	Rules         []string `protobuf:"bytes,4,rep,name=rules,proto3" json:"rules,omitempty"`
+	Reason        string   `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OverruleRulesRequest) Reset() {
+	*x = OverruleRulesRequest{}
+	mi := &file_tada_v1_release_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OverruleRulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OverruleRulesRequest) ProtoMessage() {}
+
+func (x *OverruleRulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OverruleRulesRequest.ProtoReflect.Descriptor instead.
+func (*OverruleRulesRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *OverruleRulesRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *OverruleRulesRequest) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *OverruleRulesRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *OverruleRulesRequest) GetRules() []string {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+func (x *OverruleRulesRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type OverruleRulesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *BacklogItem           `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OverruleRulesResponse) Reset() {
+	*x = OverruleRulesResponse{}
+	mi := &file_tada_v1_release_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OverruleRulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OverruleRulesResponse) ProtoMessage() {}
+
+func (x *OverruleRulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OverruleRulesResponse.ProtoReflect.Descriptor instead.
+func (*OverruleRulesResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *OverruleRulesResponse) GetItem() *BacklogItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
 type ForeseenRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Question string                 `protobuf:"bytes,1,opt,name=question,proto3" json:"question,omitempty"`
@@ -239,7 +649,7 @@ type ForeseenRequest struct {
 
 func (x *ForeseenRequest) Reset() {
 	*x = ForeseenRequest{}
-	mi := &file_tada_v1_release_proto_msgTypes[3]
+	mi := &file_tada_v1_release_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -251,7 +661,7 @@ func (x *ForeseenRequest) String() string {
 func (*ForeseenRequest) ProtoMessage() {}
 
 func (x *ForeseenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[3]
+	mi := &file_tada_v1_release_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -264,7 +674,7 @@ func (x *ForeseenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForeseenRequest.ProtoReflect.Descriptor instead.
 func (*ForeseenRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ForeseenRequest) GetQuestion() string {
@@ -298,7 +708,7 @@ type ReleaseItemsRequest struct {
 
 func (x *ReleaseItemsRequest) Reset() {
 	*x = ReleaseItemsRequest{}
-	mi := &file_tada_v1_release_proto_msgTypes[4]
+	mi := &file_tada_v1_release_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -310,7 +720,7 @@ func (x *ReleaseItemsRequest) String() string {
 func (*ReleaseItemsRequest) ProtoMessage() {}
 
 func (x *ReleaseItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[4]
+	mi := &file_tada_v1_release_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -323,7 +733,7 @@ func (x *ReleaseItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseItemsRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseItemsRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReleaseItemsRequest) GetRepository() string {
@@ -355,7 +765,7 @@ type ItemRelease struct {
 
 func (x *ItemRelease) Reset() {
 	*x = ItemRelease{}
-	mi := &file_tada_v1_release_proto_msgTypes[5]
+	mi := &file_tada_v1_release_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +777,7 @@ func (x *ItemRelease) String() string {
 func (*ItemRelease) ProtoMessage() {}
 
 func (x *ItemRelease) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[5]
+	mi := &file_tada_v1_release_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +790,7 @@ func (x *ItemRelease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemRelease.ProtoReflect.Descriptor instead.
 func (*ItemRelease) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{5}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ItemRelease) GetNumber() string {
@@ -420,7 +830,7 @@ type ReleaseItemsResponse struct {
 
 func (x *ReleaseItemsResponse) Reset() {
 	*x = ReleaseItemsResponse{}
-	mi := &file_tada_v1_release_proto_msgTypes[6]
+	mi := &file_tada_v1_release_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -432,7 +842,7 @@ func (x *ReleaseItemsResponse) String() string {
 func (*ReleaseItemsResponse) ProtoMessage() {}
 
 func (x *ReleaseItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[6]
+	mi := &file_tada_v1_release_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -445,7 +855,7 @@ func (x *ReleaseItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseItemsResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseItemsResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{6}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReleaseItemsResponse) GetItems() []*BacklogItem {
@@ -466,7 +876,7 @@ type EndReleaseRequest struct {
 
 func (x *EndReleaseRequest) Reset() {
 	*x = EndReleaseRequest{}
-	mi := &file_tada_v1_release_proto_msgTypes[7]
+	mi := &file_tada_v1_release_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +888,7 @@ func (x *EndReleaseRequest) String() string {
 func (*EndReleaseRequest) ProtoMessage() {}
 
 func (x *EndReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[7]
+	mi := &file_tada_v1_release_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +901,7 @@ func (x *EndReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndReleaseRequest.ProtoReflect.Descriptor instead.
 func (*EndReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EndReleaseRequest) GetRepository() string {
@@ -524,7 +934,7 @@ type EndReleaseResponse struct {
 
 func (x *EndReleaseResponse) Reset() {
 	*x = EndReleaseResponse{}
-	mi := &file_tada_v1_release_proto_msgTypes[8]
+	mi := &file_tada_v1_release_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -536,7 +946,7 @@ func (x *EndReleaseResponse) String() string {
 func (*EndReleaseResponse) ProtoMessage() {}
 
 func (x *EndReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[8]
+	mi := &file_tada_v1_release_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -549,7 +959,7 @@ func (x *EndReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndReleaseResponse.ProtoReflect.Descriptor instead.
 func (*EndReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EndReleaseResponse) GetItem() *BacklogItem {
@@ -568,7 +978,7 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x18\n" +
-	"\anumbers\x18\x02 \x03(\tR\anumbers\"\xc9\x02\n" +
+	"\anumbers\x18\x02 \x03(\tR\anumbers\"\xa3\x03\n" +
 	"\x16PreviewReleaseResponse\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.tada.v1.ReleasePreviewR\x05items\x12\x14\n" +
 	"\x05types\x18\x02 \x03(\tR\x05types\x123\n" +
@@ -576,10 +986,43 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\bforeseen\x18\x04 \x03(\v2\x18.tada.v1.ForeseenRequestR\bforeseen\x12\x1c\n" +
 	"\tobstacles\x18\x05 \x03(\tR\tobstacles\x12*\n" +
 	"\x11may_pull_packages\x18\x06 \x01(\bR\x0fmayPullPackages\x125\n" +
-	"\aparents\x18\a \x03(\v2\x1b.tada.v1.BacklogItemDetailsR\aparents\"a\n" +
+	"\aparents\x18\a \x03(\v2\x1b.tada.v1.BacklogItemDetailsR\aparents\x12.\n" +
+	"\x13types_with_criteria\x18\b \x03(\tR\x11typesWithCriteria\x12(\n" +
+	"\x04cost\x18\t \x01(\v2\x14.tada.v1.ReleaseCostR\x04cost\"\xfa\x01\n" +
+	"\vReleaseCost\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x123\n" +
+	"\testimates\x18\x02 \x03(\v2\x15.tada.v1.CostEstimateR\testimates\x12.\n" +
+	"\x13run_limit_microeuro\x18\x03 \x01(\x03R\x11runLimitMicroeuro\x12.\n" +
+	"\x13day_limit_microeuro\x18\x04 \x01(\x03R\x11dayLimitMicroeuro\x12,\n" +
+	"\x12day_left_microeuro\x18\x05 \x01(\x03R\x10dayLeftMicroeuro\x12\x12\n" +
+	"\x04free\x18\x06 \x01(\bR\x04free\"\xac\x01\n" +
+	"\fCostEstimate\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x12\n" +
+	"\x04runs\x18\x02 \x01(\x05R\x04runs\x12)\n" +
+	"\x10median_microeuro\x18\x03 \x01(\x03R\x0fmedianMicroeuro\x12+\n" +
+	"\x11highest_microeuro\x18\x04 \x01(\x03R\x10highestMicroeuro\x12\x1c\n" +
+	"\telsewhere\x18\x05 \x01(\bR\telsewhere\"\xd9\x01\n" +
 	"\x0eReleasePreview\x125\n" +
 	"\adetails\x18\x01 \x01(\v2\x1b.tada.v1.BacklogItemDetailsR\adetails\x12\x18\n" +
-	"\arefused\x18\x02 \x01(\tR\arefused\"Y\n" +
+	"\arefused\x18\x02 \x01(\tR\arefused\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\x127\n" +
+	"\frefused_work\x18\x04 \x03(\v2\x14.tada.v1.RefusedWorkR\vrefusedWork\x12)\n" +
+	"\x10overruled_reason\x18\x05 \x01(\tR\x0foverruledReason\"o\n" +
+	"\vRefusedWork\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x14\n" +
+	"\x05found\x18\x02 \x01(\tR\x05found\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x1c\n" +
+	"\toverruled\x18\x04 \x01(\bR\toverruled\"\x96\x01\n" +
+	"\x14OverruleRulesRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\x05R\aversion\x12\x14\n" +
+	"\x05rules\x18\x04 \x03(\tR\x05rules\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"A\n" +
+	"\x15OverruleRulesResponse\x12(\n" +
+	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item\"Y\n" +
 	"\x0fForeseenRequest\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
@@ -603,10 +1046,11 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\">\n" +
 	"\x12EndReleaseResponse\x12(\n" +
-	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item2\xfd\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item2\xcf\x02\n" +
 	"\x0eReleaseService\x12S\n" +
 	"\x0ePreviewRelease\x12\x1e.tada.v1.PreviewReleaseRequest\x1a\x1f.tada.v1.PreviewReleaseResponse\"\x00\x12M\n" +
-	"\fReleaseItems\x12\x1c.tada.v1.ReleaseItemsRequest\x1a\x1d.tada.v1.ReleaseItemsResponse\"\x00\x12G\n" +
+	"\fReleaseItems\x12\x1c.tada.v1.ReleaseItemsRequest\x1a\x1d.tada.v1.ReleaseItemsResponse\"\x00\x12P\n" +
+	"\rOverruleRules\x12\x1d.tada.v1.OverruleRulesRequest\x1a\x1e.tada.v1.OverruleRulesResponse\"\x00\x12G\n" +
 	"\n" +
 	"EndRelease\x12\x1a.tada.v1.EndReleaseRequest\x1a\x1b.tada.v1.EndReleaseResponse\"\x00B\x80\x01\n" +
 	"\vcom.tada.v1B\fReleaseProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
@@ -623,41 +1067,52 @@ func file_tada_v1_release_proto_rawDescGZIP() []byte {
 	return file_tada_v1_release_proto_rawDescData
 }
 
-var file_tada_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_tada_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_tada_v1_release_proto_goTypes = []any{
 	(*PreviewReleaseRequest)(nil),  // 0: tada.v1.PreviewReleaseRequest
 	(*PreviewReleaseResponse)(nil), // 1: tada.v1.PreviewReleaseResponse
-	(*ReleasePreview)(nil),         // 2: tada.v1.ReleasePreview
-	(*ForeseenRequest)(nil),        // 3: tada.v1.ForeseenRequest
-	(*ReleaseItemsRequest)(nil),    // 4: tada.v1.ReleaseItemsRequest
-	(*ItemRelease)(nil),            // 5: tada.v1.ItemRelease
-	(*ReleaseItemsResponse)(nil),   // 6: tada.v1.ReleaseItemsResponse
-	(*EndReleaseRequest)(nil),      // 7: tada.v1.EndReleaseRequest
-	(*EndReleaseResponse)(nil),     // 8: tada.v1.EndReleaseResponse
-	(*BacklogRequest)(nil),         // 9: tada.v1.BacklogRequest
-	(*BacklogItemDetails)(nil),     // 10: tada.v1.BacklogItemDetails
-	(*BacklogItem)(nil),            // 11: tada.v1.BacklogItem
+	(*ReleaseCost)(nil),            // 2: tada.v1.ReleaseCost
+	(*CostEstimate)(nil),           // 3: tada.v1.CostEstimate
+	(*ReleasePreview)(nil),         // 4: tada.v1.ReleasePreview
+	(*RefusedWork)(nil),            // 5: tada.v1.RefusedWork
+	(*OverruleRulesRequest)(nil),   // 6: tada.v1.OverruleRulesRequest
+	(*OverruleRulesResponse)(nil),  // 7: tada.v1.OverruleRulesResponse
+	(*ForeseenRequest)(nil),        // 8: tada.v1.ForeseenRequest
+	(*ReleaseItemsRequest)(nil),    // 9: tada.v1.ReleaseItemsRequest
+	(*ItemRelease)(nil),            // 10: tada.v1.ItemRelease
+	(*ReleaseItemsResponse)(nil),   // 11: tada.v1.ReleaseItemsResponse
+	(*EndReleaseRequest)(nil),      // 12: tada.v1.EndReleaseRequest
+	(*EndReleaseResponse)(nil),     // 13: tada.v1.EndReleaseResponse
+	(*BacklogRequest)(nil),         // 14: tada.v1.BacklogRequest
+	(*BacklogItemDetails)(nil),     // 15: tada.v1.BacklogItemDetails
+	(*BacklogItem)(nil),            // 16: tada.v1.BacklogItem
 }
 var file_tada_v1_release_proto_depIdxs = []int32{
-	2,  // 0: tada.v1.PreviewReleaseResponse.items:type_name -> tada.v1.ReleasePreview
-	9,  // 1: tada.v1.PreviewReleaseResponse.requests:type_name -> tada.v1.BacklogRequest
-	3,  // 2: tada.v1.PreviewReleaseResponse.foreseen:type_name -> tada.v1.ForeseenRequest
-	10, // 3: tada.v1.PreviewReleaseResponse.parents:type_name -> tada.v1.BacklogItemDetails
-	10, // 4: tada.v1.ReleasePreview.details:type_name -> tada.v1.BacklogItemDetails
-	5,  // 5: tada.v1.ReleaseItemsRequest.items:type_name -> tada.v1.ItemRelease
-	11, // 6: tada.v1.ReleaseItemsResponse.items:type_name -> tada.v1.BacklogItem
-	11, // 7: tada.v1.EndReleaseResponse.item:type_name -> tada.v1.BacklogItem
-	0,  // 8: tada.v1.ReleaseService.PreviewRelease:input_type -> tada.v1.PreviewReleaseRequest
-	4,  // 9: tada.v1.ReleaseService.ReleaseItems:input_type -> tada.v1.ReleaseItemsRequest
-	7,  // 10: tada.v1.ReleaseService.EndRelease:input_type -> tada.v1.EndReleaseRequest
-	1,  // 11: tada.v1.ReleaseService.PreviewRelease:output_type -> tada.v1.PreviewReleaseResponse
-	6,  // 12: tada.v1.ReleaseService.ReleaseItems:output_type -> tada.v1.ReleaseItemsResponse
-	8,  // 13: tada.v1.ReleaseService.EndRelease:output_type -> tada.v1.EndReleaseResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	4,  // 0: tada.v1.PreviewReleaseResponse.items:type_name -> tada.v1.ReleasePreview
+	14, // 1: tada.v1.PreviewReleaseResponse.requests:type_name -> tada.v1.BacklogRequest
+	8,  // 2: tada.v1.PreviewReleaseResponse.foreseen:type_name -> tada.v1.ForeseenRequest
+	15, // 3: tada.v1.PreviewReleaseResponse.parents:type_name -> tada.v1.BacklogItemDetails
+	2,  // 4: tada.v1.PreviewReleaseResponse.cost:type_name -> tada.v1.ReleaseCost
+	3,  // 5: tada.v1.ReleaseCost.estimates:type_name -> tada.v1.CostEstimate
+	15, // 6: tada.v1.ReleasePreview.details:type_name -> tada.v1.BacklogItemDetails
+	5,  // 7: tada.v1.ReleasePreview.refused_work:type_name -> tada.v1.RefusedWork
+	16, // 8: tada.v1.OverruleRulesResponse.item:type_name -> tada.v1.BacklogItem
+	10, // 9: tada.v1.ReleaseItemsRequest.items:type_name -> tada.v1.ItemRelease
+	16, // 10: tada.v1.ReleaseItemsResponse.items:type_name -> tada.v1.BacklogItem
+	16, // 11: tada.v1.EndReleaseResponse.item:type_name -> tada.v1.BacklogItem
+	0,  // 12: tada.v1.ReleaseService.PreviewRelease:input_type -> tada.v1.PreviewReleaseRequest
+	9,  // 13: tada.v1.ReleaseService.ReleaseItems:input_type -> tada.v1.ReleaseItemsRequest
+	6,  // 14: tada.v1.ReleaseService.OverruleRules:input_type -> tada.v1.OverruleRulesRequest
+	12, // 15: tada.v1.ReleaseService.EndRelease:input_type -> tada.v1.EndReleaseRequest
+	1,  // 16: tada.v1.ReleaseService.PreviewRelease:output_type -> tada.v1.PreviewReleaseResponse
+	11, // 17: tada.v1.ReleaseService.ReleaseItems:output_type -> tada.v1.ReleaseItemsResponse
+	7,  // 18: tada.v1.ReleaseService.OverruleRules:output_type -> tada.v1.OverruleRulesResponse
+	13, // 19: tada.v1.ReleaseService.EndRelease:output_type -> tada.v1.EndReleaseResponse
+	16, // [16:20] is the sub-list for method output_type
+	12, // [12:16] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_release_proto_init() }
@@ -672,7 +1127,7 @@ func file_tada_v1_release_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_release_proto_rawDesc), len(file_tada_v1_release_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

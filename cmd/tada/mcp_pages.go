@@ -118,9 +118,11 @@ func shortPreview(p *tadav1.PreviewReleaseResponse) *tadav1.PreviewReleaseRespon
 			OpenBlockers: i.OpenBlockers, OpenRequests: i.OpenRequests, OpenQuestionCount: i.OpenQuestionCount,
 		}}
 	}
-	answer := &tadav1.PreviewReleaseResponse{Types: p.Types, Requests: p.Requests, Foreseen: p.Foreseen, Obstacles: p.Obstacles}
+	answer := &tadav1.PreviewReleaseResponse{Types: p.Types, Requests: p.Requests, Foreseen: p.Foreseen, Obstacles: p.Obstacles, TypesWithCriteria: p.TypesWithCriteria, Cost: p.Cost}
 	for _, i := range p.Items {
-		answer.Items = append(answer.Items, &tadav1.ReleasePreview{Details: short(i.Details), Refused: i.Refused})
+		details := short(i.Details)
+		details.Similar = i.Details.Similar
+		answer.Items = append(answer.Items, &tadav1.ReleasePreview{Details: details, Refused: i.Refused, Type: i.Type, RefusedWork: i.RefusedWork, OverruledReason: i.OverruledReason})
 	}
 	for _, parent := range p.Parents {
 		answer.Parents = append(answer.Parents, short(parent))

@@ -40,6 +40,7 @@ All commands of the client of tada (Think, Architect, Develop, Assure), by what 
 | `tada item restore <number>...` | Makes a declined or finished item ready again | operator |
 | `tada item promote <number>...` | Makes a draft ready | operator |
 | `tada item demote <number>...` | Makes an item a draft | operator |
+| `tada item rule-wrong <number> <reason>` | Says that a [rule is wrong](backlog.md#work-that-tada-does-not-do) which holds an item back as work that tada does not do. It shows what the rules found. Not for assistants | operator |
 | `tada item delete --yes <number>` | Removes an item and its history for good | admin |
 | `tada item settings` | Shows the prefix of new numbers and the default definition of done. Changing them needs admin | viewer |
 | `tada item <owner/name> <file>` | Stores a bug from a file. Its first line is the title | operator |

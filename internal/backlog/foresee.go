@@ -37,12 +37,7 @@ func foresee(product, number, title, body string, criteria []Criterion) (found [
 	}
 	_, name, _ := strings.Cut(product, "/")
 	patterns := protectedpaths.For(name)
-	for _, word := range pathLike.FindAllString(all, -1) {
-		// Only a word that looks like a file, and not "a design/.github problem".
-		if len(word) > 200 || !strings.ContainsAny(word, "./") || strings.Contains(word, "//") {
-			continue
-		}
-		path := strings.TrimPrefix(strings.TrimPrefix(word, "./"), "/")
+	for _, path := range namedFiles(all) {
 		if slices.ContainsFunc(patterns, func(pattern string) bool { return protectedpaths.Match(pattern, path) }) {
 			ask(fmt.Sprintf("%s names the file %s, which tada may never change. Can the work be done without changing it?", number, path),
 				"The file is on the list of protected paths (ADR-0016), and a run that changes one is refused. A yes does not open it. If it must change, answer no, and let a person do that part.")
@@ -54,4 +49,16 @@ func foresee(product, number, title, body string, criteria []Criterion) (found [
 			"The package mirror fetches only from the registries of Go, npm and Python (ADR-0021). A yes does not add another one: that needs a pull request to tada.")
 	}
 	return found
+}
+
+// namedFiles are the words of a text that look like a file, and not like "a
+// design/.github problem".
+func namedFiles(text string) (paths []string) {
+	for _, word := range pathLike.FindAllString(text, -1) {
+		if len(word) > 200 || !strings.ContainsAny(word, "./") || strings.Contains(word, "//") {
+			continue
+		}
+		paths = append(paths, strings.TrimPrefix(strings.TrimPrefix(word, "./"), "/"))
+	}
+	return paths
 }

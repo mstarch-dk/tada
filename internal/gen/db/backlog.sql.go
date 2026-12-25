@@ -1204,7 +1204,7 @@ func (q *Queries) LockBacklog(ctx context.Context, repositoryID pgtype.UUID) (Ba
 }
 
 const lockItem = `-- name: LockItem :one
-SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned FROM work_items WHERE id = $1 FOR UPDATE
+SELECT id, repository_id, type, state, title, body, source_url, created_by, created_at, updated_at, number, version, parent_id, milestone_id, for_person, labels, priority, rank, due_date, plan, notes, final_summary, "references", documentation, decisions, changed_files, decline_reason, taken_by, taken_at, released_at, released_by, release_type, release_mode, planned, rule_wrong FROM work_items WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error) {
@@ -1245,6 +1245,7 @@ func (q *Queries) LockItem(ctx context.Context, id pgtype.UUID) (WorkItem, error
 		&i.ReleaseType,
 		&i.ReleaseMode,
 		&i.Planned,
+		&i.RuleWrong,
 	)
 	return i, err
 }
