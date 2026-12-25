@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/schemas/guide.schema.json",
+  "title": "Guide",
+  "description": "Advice for one kind of work, as a file that an agent can read. No check depends on whether it did (ADR-0039).",
+  "type": "object",
+  "required": ["language", "kind", "name", "description", "read_when", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "language": {"$ref": "common.schema.json#/$defs/language"},
+    "kind": {"const": "guide"},
+    "name": {"$ref": "common.schema.json#/$defs/name"},
+    "description": {"$ref": "common.schema.json#/$defs/description"},
+    "read_when": {
+      "description": "When the guide helps, on one line. It is in the task of the agent.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\r\\n]*$"
+    },
+    "text": {
+      "description": "The guide itself, in Markdown. It is the same for every repository, so it names no tool that only some have.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    }
+  }
+}

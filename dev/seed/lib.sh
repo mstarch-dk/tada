@@ -154,7 +154,7 @@ protected_patterns() {
 build_definitions() {
   local repo=$1/$DEFINITIONS
   mkdir -p "$repo"
-  cp -r "$ROOT"/definitions/{agents,gates,pipelines,prompts} "$repo"
+  cp -r "$ROOT"/definitions/{agents,gates,guides,pipelines,prompts} "$repo"
   # shellcheck disable=SC2016 # Markdown
   printf '%s\n' '# platform-config' '' \
     'What tada (Think, Architect, Develop, Assure) may do, and how it is judged. A change counts only once the owner has merged it and signed a version: `docs/runbooks/platform-config.md` in the repository of tada.' >"$repo/README.md"
@@ -171,7 +171,7 @@ build_definitions() {
   fi
   # What `tada definitions sign` does, without a person.
   local sum
-  sum=$(cd "$repo" && find agents gates pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+  sum=$(cd "$repo" && find agents gates guides pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
   "${git[@]}" -C "$repo" -c gpg.format=ssh -c user.signingkey="$DEFINITIONS_KEY" \
     tag --sign --message "Definitions v1"$'\n\n'"definitions-sha256: $sum" v1 main
 }

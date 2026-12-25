@@ -448,11 +448,13 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 		if err != nil {
 			return err
 		}
+		guides := a.Definitions.GuidesOf(agent)
 		var text string
 		if !ended {
 			if text, err = task(prompt, texts); err != nil {
 				return person("%v", err)
 			}
+			text += guidesText(guides)
 		}
 		limits, err := a.limits(ctx, in, step, run, agent)
 		if err != nil {
@@ -504,7 +506,10 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			Environment: agentrun.Environment{
 				Spec: snapshot.Sandbox(limits.time, a.pulls(run) && agent.Sandbox.Egress.Packages), Hash: snapshot.SHA256(), Copy: environment.Checkout,
 				Prepare: func(ctx context.Context, sandboxes sandbox.Provider, id string) error {
-					return environment.Prepare(ctx, sandboxes, id, snapshot)
+					if err := environment.Prepare(ctx, sandboxes, id, snapshot); err != nil {
+						return err
+					}
+					return putGuides(ctx, sandboxes, id, guides)
 				},
 			},
 			Repository: a.SandboxForgejo + "/" + run.StagingName + ".git", Commit: in.Head.Commit, Branch: "work",

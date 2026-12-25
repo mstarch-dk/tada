@@ -12,6 +12,7 @@ inputs:
   work-item: required
   gate-results: required
   diff: required
+  plan: optional # what the author says about the change
 outputs: [review-findings]
 repository: read
 tools: []

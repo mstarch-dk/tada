@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schemas/guide.schema.json
+language: 1
+kind: guide
+name: test_addition
+description: How to write tests that would find a fault.
+read_when: only tests are missing, and the software stays as it is
+text: |
+  # Add tests
+
+  1. **List what the code promises:** each result, each error and each limit that a caller can see. Then look which of these no test shows.
+  2. **Test what a caller sees,** and not how the code does it. Such a test survives a refactoring.
+  3. **Take the expected value from the item, the documentation or your own calculation.** A value copied from the output of the code only shows that the code does what it does.
+  4. **Prove each new test.** Break the code for a moment in the way that the test should find, see it fail, and bring the code back.
+  5. **Keep them stable:** no real time, no network, no random values without a fixed start, and no test that needs another one to run first.
+  6. **Use the helpers and the style** of the tests that are there.
+
+  If a test shows that the product is wrong, do not write the wrong result into the test. Say it in your plan, and propose the repair as other work.

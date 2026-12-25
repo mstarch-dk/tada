@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schemas/guide.schema.json
+language: 1
+kind: guide
+name: bug_fix
+description: How to find the cause of a bug and show that it is gone.
+read_when: something gives a wrong result
+text: |
+  # Find and fix the cause of a bug
+
+  1. **Make it happen first.** Turn the example of the work item into the smallest call or command that shows the wrong result. If you cannot make it happen, look at what is different: the input, the settings, the order, the date, or data that is there already.
+  2. **Follow the wrong value back** to the first place where it is wrong. The place where it is seen is often only the last one. Read the history of those lines with `git log -p`, if there is one: it can say why they are as they are.
+  3. **Ask why the tests did not find it.** The answer often says where your new test belongs.
+  4. **Look for the same mistake nearby:** the same function called by others, a copy of the code, the other end of a range. Repair it if it is the same bug. Otherwise it is other work.
+  5. **Fix the cause, not the symptom.** A check for one special value, a caught error or a default that hides the problem is mostly a symptom.
+  6. **Test the limits** next to the example of the item: empty, missing, one, the last, twice.
+
+  Your test must fail on the old code because of the bug. One that fails for another reason, such as a function that did not exist, shows nothing.

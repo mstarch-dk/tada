@@ -19,7 +19,7 @@ func TestShipped(t *testing.T) {
 	set, err := files.Load()
 	require.NoError(t, err)
 
-	const script = `find agents gates pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum`
+	const script = `find agents gates guides pipelines prompts -type f | LC_ALL=C sort | xargs sha256sum | sha256sum`
 	command := exec.CommandContext(t.Context(), "sh", "-c", script)
 	command.Dir = "../../definitions"
 	want, err := command.Output()
@@ -32,6 +32,11 @@ func TestShipped(t *testing.T) {
 	require.Contains(t, used, agentrun.Definition{Kind: "agent", Name: "implementer", SHA256: hash(files["agents/implementer.yaml"])})
 	require.Contains(t, used, agentrun.Definition{Kind: "prompt", Name: "implementer", SHA256: hash(files["prompts/implementer.yaml"])})
 	require.Contains(t, used, agentrun.Definition{Kind: "gate", Name: "tests", SHA256: hash(files["gates/tests.yaml"])})
+	work, err := files.Used(set, "work")
+	require.NoError(t, err)
+	for _, guide := range set.Agents["worker"].Guides {
+		require.Contains(t, work, agentrun.Definition{Kind: "guide", Name: guide, SHA256: hash(files["guides/"+guide+".yaml"])})
+	}
 	_, err = files.Used(set, "other")
 	require.Error(t, err)
 }

@@ -50,6 +50,30 @@ func TestShipped(t *testing.T) {
 	require.Equal(t, phase1.Stages(), stages, "a change without a plan is judged as the pipeline says")
 }
 
+// TestShippedWork: the general pipeline has every gate and the reviewer after
+// them, for each type of work that a gate knows (ADR-0039).
+func TestShippedWork(t *testing.T) {
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
+	work := set.Pipelines["work"]
+	require.Equal(t, []string{"bug_fix", "small_feature", "test_addition", "refactoring"}, work.TaskTypes)
+
+	loop := work.Steps[0]
+	require.Equal(t, definition.LoopUntil, loop.Kind)
+	require.Equal(t, gates.MaxTries, loop.MaxRounds)
+	require.Len(t, loop.Steps, 4)
+	judge, review := loop.Steps[2], loop.Steps[3]
+	require.ElementsMatch(t, slices.Collect(maps.Keys(set.Gates)), slices.Concat(judge.Stages...), "a gate that is not for a type of work says so itself")
+	_, err = gates.NewPlan(judge.Stages, set.Gates)
+	require.NoError(t, err)
+	require.Equal(t, "reviewer", set.Agents[review.Agent].Role)
+
+	agents := set.AgentsOf(work)
+	require.Equal(t, "implementer", agents[0].Role, "the model that is set for bug fixes counts here too")
+	require.Equal(t, definition.Optional, agents[0].Inputs[definition.ReviewFindings], "the next try gets the findings")
+	require.Contains(t, work.Steps[1].Shows, definition.ReviewFindings)
+}
+
 // TestKnownIsComplete compares the catalog with the code that it describes.
 func TestKnownIsComplete(t *testing.T) {
 	files, err := filepath.Glob("../modelgateway/*.go")

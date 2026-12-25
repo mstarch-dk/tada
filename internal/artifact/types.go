@@ -119,6 +119,15 @@ type ReviewFindings struct {
 	NotChecked []string  `json:"not_checked"`
 	// Criteria are those of the work item whose tests the reviewer has judged.
 	Criteria []CriterionReview `json:"criteria,omitempty"`
+	// Warnings are the gates that warned, with the answer of the reviewer.
+	Warnings []WarningReview `json:"warnings,omitempty"`
+}
+
+// WarningReview says whether what a gate warned about is right for this change.
+type WarningReview struct {
+	Gate        string `json:"gate"`
+	Acceptable  bool   `json:"acceptable"`
+	Explanation string `json:"explanation"`
 }
 
 // CriterionReview says whether the tests of a criterion fit it.

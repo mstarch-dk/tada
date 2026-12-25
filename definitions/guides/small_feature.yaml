@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schemas/guide.schema.json
+language: 1
+kind: guide
+name: small_feature
+description: How to add something new in the way of the repository.
+read_when: the software has to do something new
+text: |
+  # Add a small feature
+
+  1. **Find the nearest thing that exists** and see how it is built: where it is called, how it checks its input, how it reports an error, where its tests and its documentation are. Do yours in the same way.
+  2. **Write for each acceptance criterion how you will show it** before you write the code. If two readings of a criterion are possible, take the one that changes less, and write it down as an assumption.
+  3. **Use what is there** before you write a helper or add a package. A new package needs a good reason.
+  4. **Decide what happens when it goes wrong:** missing input, no permission, nothing found, the same call twice.
+  5. **Keep what works.** Existing callers, stored data, addresses and settings go on as before, unless the item says otherwise.
+  6. **Change what describes it,** such as help texts, examples and documentation in the repository.
+
+  Build only what the item asks for. A setting or an extra case that nobody asked for is one more thing to review.

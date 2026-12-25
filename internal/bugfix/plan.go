@@ -219,10 +219,5 @@ func planText(content []byte) (string, error) {
 	if plan.Problem != "" {
 		return "tada could not use the plan of the try before: " + plan.Problem, nil
 	}
-	var b strings.Builder
-	encoder := json.NewEncoder(&b)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	err := encoder.Encode(plan)
-	return b.String(), err
+	return plan.Text()
 }

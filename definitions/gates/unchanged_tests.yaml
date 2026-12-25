@@ -11,4 +11,5 @@ pass: >-
   && size(result.extended) == 0
   && size(result.unreadable) == 0
   && size(result.only_added) == 0
+on_failure: person
 inputs: {diff: required}

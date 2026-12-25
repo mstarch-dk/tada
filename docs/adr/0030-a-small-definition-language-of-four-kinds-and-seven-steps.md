@@ -14,6 +14,8 @@ Six tasks of phase 2 build on the language directly, so a mistake in it is costl
 
 **There are four kinds of definitions: agent, pipeline, gate and prompt. A pipeline has exactly seven kinds of steps. A definition says what may happen and in which order; how it happens stays code. One mistake in one file refuses the whole set.**
 
+*Note 2026-12-25, 21.23 [General pipeline]: there is a fifth kind, `guide`. It is advice for one type of work, as a file in the sandbox that the agent can read ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). An agent names its guides, and no gate can. They are definitions, so that they are signed and in the manifest of a run like a prompt.*
+
 | Step | What it means |
 | --- | --- |
 | `agent` | An agent works in a new sandbox. tada stores its outputs and commits its diff |

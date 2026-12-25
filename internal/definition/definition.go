@@ -1,5 +1,5 @@
-// Package definition reads the definitions of agents, pipelines, gates and
-// prompts, and refuses those that are wrong or not safe. The language is
+// Package definition reads the definitions of agents, pipelines, gates,
+// prompts and guides, and refuses those that are wrong or not safe. The language is
 // described in definitions/schemas and ADR-0030. See README.md.
 package definition
 
@@ -67,6 +67,7 @@ type Agent struct {
 	Executor     string       `yaml:"executor"`
 	Model        Model        `yaml:"model"`
 	Prompt       string       `yaml:"prompt"`
+	Guides       []string     `yaml:"guides"`
 	Inputs       Inputs       `yaml:"inputs"`
 	Outputs      []Artifact   `yaml:"outputs"`
 	Repository   Access       `yaml:"repository"`
@@ -162,6 +163,23 @@ func (p Prompt) Fill(text func(Artifact) (text string, exists bool)) (string, er
 	return b.String(), missing
 }
 
+// Guide is advice for one kind of work. An agent can read it, and nothing checks
+// whether it did (ADR-0039).
+type Guide struct {
+	Name     string `yaml:"name"`
+	ReadWhen string `yaml:"read_when"`
+	Text     string `yaml:"text"`
+}
+
+// GuidesOf returns the guides of an agent, in the order of its definition.
+func (s *Set) GuidesOf(a Agent) []Guide {
+	guides := make([]Guide, len(a.Guides))
+	for i, name := range a.Guides {
+		guides[i] = s.Guides[name]
+	}
+	return guides
+}
+
 // Section of a prompt. It is left out while the artifact When does not exist.
 type Section struct {
 	When Artifact `yaml:"when"`
@@ -213,6 +231,7 @@ type Step struct {
 type Set struct {
 	Agents    map[string]Agent
 	Gates     map[string]Gate
+	Guides    map[string]Guide
 	Pipelines map[string]Pipeline
 	Prompts   map[string]Prompt
 }

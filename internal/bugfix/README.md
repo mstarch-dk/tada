@@ -21,6 +21,10 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference, the last words of the agent, and each acceptance criterion with its tests and the opinion of a reviewer, if there is one |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
 
+## The guides of an agent
+
+If the definition of an agent names guides, tada writes them to `/workspace/guides` before the agent starts, and the task lists them ([guides.go](guides.go)). They are texts of tada, so they are not marked as data. They are outside of the repository, so they are never part of a change. Nothing looks at whether the agent read one.
+
 ## The plan of the agent
 
 An agent with the output `plan` writes `/workspace/plan.json` ([plan.go](plan.go), [schema](../artifact/schemas/plan.v2.schema.json)): the types of its work, how each criterion is shown, its assumptions, each existing test that it changed with the criterion that asks for it, and what it did not do. The next try gets it and writes it again.
