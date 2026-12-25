@@ -357,7 +357,6 @@ type commit struct {
 	SHA    string
 	Commit struct {
 		Message string
-		Tree    struct{ SHA string }
 	}
 }
 
@@ -402,56 +401,55 @@ func (w *world) delivered(t *testing.T, run uuid.UUID) *tadav1.GetRunResponse {
 	t.Helper()
 	state := w.end(t, run)
 	require.Equal(t, "succeeded", state.Status, "%s %v", state.EndReason, names(state))
-	end := w.commits(t, runcreds.Branch(run))[0]
-	assert.Equal(t, []string{state.StagingCommit, state.StagingTree}, []string{end.SHA, end.Commit.Tree.SHA})
+	_, end := w.read(t, runcreds.Branch(run))
+	assert.Equal(t, []string{state.StagingCommit, state.StagingTree}, []string{end.Hash, end.Tree})
 	return state
 }
 
 // seedTree is main on Forgejo before the first test.
 var seedTree string
 
-// setMain puts a commit with this tree on main on Forgejo, as integrations does
-// after a merge. tree gets the clone and the commit of now.
-func (w *world) setMain(t *testing.T, tree func(clone *gitclone.Clone, main gitclone.Commit) string) {
+func onForgejo(branch string) gitclone.Remote {
+	return gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: branch, User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
+}
+
+// read returns the last commit of a branch on Forgejo, in a clone.
+func (w *world) read(t *testing.T, branch string) (*gitclone.Clone, gitclone.Commit) {
 	t.Helper()
-	remote := gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: "main", User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
-	clone, err := gitclone.Open(t.Context(), t.TempDir(), remote)
+	clone, err := gitclone.Open(t.Context(), t.TempDir(), onForgejo(branch))
 	require.NoError(t, err)
-	tip, err := clone.Fetch(t.Context(), remote, "refs/test/main")
+	tip, err := clone.Fetch(t.Context(), onForgejo(branch), "refs/test/tip")
 	require.NoError(t, err)
-	now, err := clone.Read(t.Context(), tip)
+	commit, err := clone.Read(t.Context(), tip)
 	require.NoError(t, err)
-	seedTree = cmp.Or(seedTree, now.Tree)
-	wanted := tree(clone, now)
-	if wanted == now.Tree {
-		return
-	}
-	next, err := clone.Write(t.Context(), wanted, "main moves", now.Date, now.Date, tip)
+	return clone, commit
+}
+
+// setMain puts a commit with this tree on main on Forgejo, as integrations does
+// after a merge. clone must have the tree.
+func (w *world) setMain(t *testing.T, clone *gitclone.Clone, tree string) {
+	t.Helper()
+	tip, err := clone.Fetch(t.Context(), onForgejo("main"), "refs/test/main")
 	require.NoError(t, err)
-	require.NoError(t, clone.Push(t.Context(), remote, next))
+	next, err := clone.Write(t.Context(), tree, "main moves", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", tip)
+	require.NoError(t, err)
+	require.NoError(t, clone.Push(t.Context(), onForgejo("main"), next))
 }
 
 // moveMain adds a file to main.
 func (w *world) moveMain(t *testing.T) {
 	t.Helper()
-	w.setMain(t, func(clone *gitclone.Clone, main gitclone.Commit) string {
-		tree, err := clone.Apply(t.Context(), main.Hash, []byte("diff --git a/NOTES.md b/NOTES.md\nnew file mode 100644\n--- /dev/null\n+++ b/NOTES.md\n@@ -0,0 +1 @@\n+Notes\n"))
-		require.NoError(t, err)
-		return tree
-	})
+	clone, main := w.read(t, "main")
+	tree, err := clone.Apply(t.Context(), main.Hash, []byte("diff --git a/NOTES.md b/NOTES.md\nnew file mode 100644\n--- /dev/null\n+++ b/NOTES.md\n@@ -0,0 +1 @@\n+Notes\n"))
+	require.NoError(t, err)
+	w.setMain(t, clone, tree)
 }
 
 // merged puts the change of a run on main.
 func (w *world) merged(t *testing.T, run uuid.UUID) {
 	t.Helper()
-	w.setMain(t, func(clone *gitclone.Clone, _ gitclone.Commit) string {
-		remote := gitclone.Remote{URL: os.Getenv("FORGEJO_URL") + "/" + repository + ".git", Branch: runcreds.Branch(run), User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")}
-		head, err := clone.Fetch(t.Context(), remote, "refs/test/run")
-		require.NoError(t, err)
-		commit, err := clone.Read(t.Context(), head)
-		require.NoError(t, err)
-		return commit.Tree
-	})
+	clone, change := w.read(t, runcreds.Branch(run))
+	w.setMain(t, clone, change.Tree)
 }
 
 // reset brings main back to the files of the seed, and removes limits and pauses.
@@ -464,7 +462,10 @@ func (w *world) reset(t *testing.T) {
 		_, err := w.pool.Exec(t.Context(), sql)
 		require.NoError(t, err)
 	}
-	w.setMain(t, func(_ *gitclone.Clone, _ gitclone.Commit) string { return seedTree })
+	clone, main := w.read(t, "main")
+	if seedTree = cmp.Or(seedTree, main.Tree); main.Tree != seedTree {
+		w.setMain(t, clone, seedTree)
+	}
 }
 
 func TestStart(t *testing.T) {
