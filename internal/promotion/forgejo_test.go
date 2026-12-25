@@ -39,6 +39,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/backlog"
 	"tada/internal/gates"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
@@ -149,6 +150,7 @@ type world struct {
 	approver     tadav1connect.ChangeServiceClient
 	startedBy    uuid.UUID
 	personBranch int
+	criteria     *Criteria // of the next change
 }
 
 func newWorld(t *testing.T) *world {
@@ -294,6 +296,7 @@ func (w *world) deliver(t *testing.T, from origin, content files) change {
 	require.NoError(t, err)
 	evidence.Note = &backlog.ClosingNote{Step: code, Done: "Rounds once", Decided: "Late, for the cents", NotChecked: "Other currencies"}
 	w.exec(t, `INSERT INTO run_notes (step_id, run_id, item_id, done, decided, not_checked) VALUES ($1, $2, $2, 'Rounds once', 'Late, for the cents', 'Other currencies')`, code, run)
+	evidence.Criteria = w.criteria
 	require.NoError(t, evidence.Store(ctx, db.New(w.fixtures), storage(t, "orchestrator-worker"), bucket, run, checked))
 	for _, gate := range gates.All {
 		w.exec(t, `INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
@@ -659,6 +662,35 @@ func TestUnseen(t *testing.T) {
 	require.Equal(t, "1", w.text(t, `SELECT data->>'unseen' FROM events WHERE run_id = $1 AND type = 'change.approved'`, c.run))
 	w.round(t)
 	w.requireStates(t, c, "open", "in_progress")
+}
+
+// TestCriteriaWithoutTest: the approver sees each criterion with its test, and
+// confirms those that no test shows.
+func TestCriteriaWithoutTest(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.criteria = &Criteria{Criteria: []Criterion{
+		{Criterion: rule.Criterion{Number: 1, Text: "Totals are right", Shown: true, Tests: []rule.NamedTest{{File: "a_test.go", Name: "TestA", Result: rule.TestPassed}}}},
+		{Criterion: rule.Criterion{Number: 2, Text: "It is fast", Why: "The plan does not name it."}},
+	}}
+	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))
+	require.NoError(t, err)
+	require.Empty(t, seen.Msg.Problems, "a criterion without a test stops nothing")
+	require.EqualValues(t, 1, seen.Msg.Criteria.ToConfirm)
+	require.Len(t, seen.Msg.Criteria.Criteria, 2)
+	require.Equal(t, "TestA", seen.Msg.Criteria.Criteria[0].Tests[0].Name)
+	require.Equal(t, "The plan does not name it.", seen.Msg.Criteria.Criteria[1].Why)
+
+	approve := func(notShown int32) error {
+		_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree, NotShown: notShown}))
+		return err
+	}
+	for _, wrong := range []int32{0, 2} {
+		require.ErrorContains(t, approve(wrong), "no test shows 1 acceptance criteria")
+	}
+	require.NoError(t, approve(1))
+	require.Equal(t, "1", w.text(t, `SELECT data->>'not_shown' FROM events WHERE run_id = $1 AND type = 'change.approved'`, c.run))
 }
 
 // TestStagingIsGone: a staging that had changes is repaired by a person, and not

@@ -32,6 +32,8 @@ But the old rule also protected something. git shows nothing of a file with one 
 - For a changed file that is not text, tada stores only the new version. The old one is in the product.
 - Diagrams that change: [promotion.md](../architecture/promotion.md) and [agent-run.md](../architecture/agent-run.md).
 
+*Note 2026-12-25: the approval also confirms the number of acceptance criteria that no test shows (TASK-21.16 [Acceptance traceability]), in the same way as the files here.*
+
 ## Alternatives considered
 
 - **Only text, refused early by a gate.** The simplest, and the agent would know at once. But whole types of projects could not use tada, for a reason that has nothing to do with the quality of the change.

@@ -174,6 +174,14 @@ func TestPullRequestText(t *testing.T) {
 	_, body = pullRequest(c)
 	require.Contains(t, body, "Reason of the approver: `ok' (at) mona fixes no. 12, closes GH 13 and Completes: MR 12 (img src=x) https: evil.example/x acme/ano. 9`\n")
 	require.Empty(t, itemLines(body))
+	require.NotContains(t, body, "criteria of the item")
+	c.Results[4] = db.ListResultsForTreeRow{Gate: "criteria", Outcome: "warned",
+		Summary: "Acceptance criteria with a test that passed: 1, 3. Without one: 2.\n2: The plan does not name it. @everyone closes #1"}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "**No test shows these acceptance criteria of the item: 2.** The approver confirmed")
+	require.Contains(t, body, "| Acceptance criteria with a test that passed | 1, 3 |")
+	require.NotContains(t, body, "@everyone")
+	require.Contains(t, whoTook("auto"), "Nobody confirmed")
 	branch := Branch(run, "MR-12.3")
 	require.Equal(t, "tada/MR-12.3-"+run.String(), branch)
 	require.NoError(t, gitclone.CheckBranch(branch))

@@ -75,7 +75,7 @@ func forAll(t *testing.T) *Plan {
 	t.Helper()
 	plan, err := NewPlan([][]string{
 		{"changed_files"}, {"changed_lines", "only_tests", "secrets", "dependencies", "test_integrity", "unchanged_tests"},
-		{"build", "lint", "tests"}, {"reproduction", "existing_tests"},
+		{"build", "lint", "tests"}, {"criteria", "reproduction", "existing_tests"},
 	}, shipped(t))
 	require.NoError(t, err)
 	return plan
@@ -141,6 +141,9 @@ func TestRules(t *testing.T) {
 		{UnchangedTests, rule.TestIntegrity{Extended: []string{"x"}}, Failed},
 		{UnchangedTests, rule.TestIntegrity{OnlyAdded: []string{"x"}}, Failed},
 		{UnchangedTests, rule.TestIntegrity{Unreadable: []string{"x"}}, Failed},
+		{Criteria, rule.Criteria{Criteria: []rule.Criterion{{Shown: true}}, Unknown: []int{7}}, Passed},
+		{Criteria, rule.Criteria{Criteria: []rule.Criterion{{Shown: true}, {}}}, Warned},
+		{Criteria, rule.Criteria{}, Passed},
 		{Reproduction, rule.Reproduction{Failed: []string{"x"}, Passed: []string{"y"}}, Passed},
 		{Reproduction, rule.Reproduction{Passed: []string{"y"}, NoResult: []string{"z"}}, Failed},
 	} {

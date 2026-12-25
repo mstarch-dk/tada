@@ -49,7 +49,7 @@ var commands = append([]command{
 	{"review", "<run id>", "show the change of a run and everything that you need to decide about it", 1, reviewChange},
 	{"transcript", "<run id>", "show what the agents of a run said and did; tada records that you read it", 1, showTranscript},
 	{"file", "<run id> <number> <new file>", "save a file of a change that the difference does not show, to look at it with another program; tada review has the numbers", 3, saveFile},
-	{"approve", "[--unseen <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver. --unseen confirms files that the difference does not show. --in-spite-of names the gates that failed and that you accept: the reason is then required, and others see it on the pull request", 2, approveChange},
+	{"approve", "[--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]", "allow tada to open a pull request on GitHub for exactly this tree; needs the role approver. --unseen confirms files that the difference does not show, and --not-shown acceptance criteria that no test shows. --in-spite-of names the gates that failed and that you accept: the reason is then required, and others see it on the pull request", 2, approveChange},
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
 	{"status", "", "show which runs work or wait, and what is paused", 0, status},
 	{"outcomes", "[owner/name]", "show the revert rate within 30 days of merged changes, and the reverts and blames behind it", 0, outcomes},

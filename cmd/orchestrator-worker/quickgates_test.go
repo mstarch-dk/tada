@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -21,6 +22,7 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/bugfix"
 	"tada/internal/gates"
+	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 )
 
@@ -35,6 +37,7 @@ type quickGates struct {
 
 // judged writes gate-results as the real ones do, and ends the step.
 func (g quickGates) judged(ctx context.Context, change bugfix.Change, tree string, passed bool) error {
+	quickCriteria.Store(tree, change.Work)
 	status, reason, results := "succeeded", "", artifact.GateResults{Tree: tree}
 	for _, gate := range slices.Concat(change.Plan.Stages()...) {
 		results.Results = append(results.Results, artifact.GateResult{Gate: string(gate), Outcome: "passed", Summary: "good", NotChecked: []string{}})
@@ -110,8 +113,19 @@ func (g quickGates) Judge(ctx context.Context, change bugfix.Change) (bugfix.Ver
 	return bugfix.Verdict{Passed: true, Tree: tree}, g.judged(ctx, change, tree, true)
 }
 
-func (g quickGates) Findings(context.Context, uuid.UUID, string) (gates.Findings, error) {
-	return gates.Findings{}, nil // no gate looked at anything
+// quickCriteria has the criteria of the item that each tree was judged with.
+var quickCriteria sync.Map
+
+// Findings has the criteria of the item, none of them shown. No gate looked at
+// anything else.
+func (g quickGates) Findings(_ context.Context, _ uuid.UUID, tree string) (gates.Findings, error) {
+	found := rule.Criteria{}
+	if work, ok := quickCriteria.Load(tree); ok {
+		for _, number := range work.(gates.Work).Criteria {
+			found.Criteria = append(found.Criteria, rule.Criterion{Number: number, Text: work.(gates.Work).Texts[number], Why: "There is no plan."})
+		}
+	}
+	return gates.Findings{Criteria: &found}, nil
 }
 
 // Feedback is for runs from before the artifacts, and no test has one.

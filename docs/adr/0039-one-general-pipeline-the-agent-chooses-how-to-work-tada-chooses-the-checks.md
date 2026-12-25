@@ -123,6 +123,8 @@ flowchart LR
 
 *Note 2026-12-25, decided by the owner: the limit of 400 lines and "only test files changed" only warn. It is hard to foresee what a task needs, and gates that all have a veto would stop right changes. The reviewer and the approver see the warning ([ADR-0034](0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)). In the mode `auto`, the reviewer has to answer each warning; 21.23 [General pipeline] builds that.*
 
+*Note 2026-12-25: TASK-21.16 [Acceptance traceability] built the gate `criteria`. It looks up the tests that the plan names for each acceptance criterion, and only warns. Whether a test fits its criterion is a question for the reviewer, and until 21.23 [General pipeline] no pipeline has one.*
+
 ## Alternatives considered
 
 - **A pipeline for each type.** Easy to predict and to compare. But each needs its own building, tests and upkeep, mixed work fits nowhere, and the steps would be nearly the same. What differs is the proof.

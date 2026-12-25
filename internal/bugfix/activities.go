@@ -756,6 +756,10 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		if err != nil {
 			return err
 		}
+		review, err := a.reviewed(ctx, in, step)
+		if err != nil {
+			return err
+		}
 		var evidence promotion.Evidence
 		delivery, err = inSync(ctx, a, run.StagingName, func(s *stagingsync.Syncer) (Delivery, error) {
 			change, conflicts, err := s.AddTested(ctx, in.Run.String(), runcreds.Branch(in.Run), in.Plan.Base.Commit, in.Tree)
@@ -770,6 +774,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			}
 			evidence, err = promotion.Describe(ctx, s.Clone(), change.Commit, explanation)
 			evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
+			evidence.Criteria = criteriaOf(found.Criteria, review)
 			return Delivery{Staging: Point{Commit: change.Commit, Tree: change.Tree}}, err
 		})
 		if err != nil {

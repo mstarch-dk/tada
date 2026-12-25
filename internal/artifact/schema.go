@@ -24,8 +24,8 @@ var versions = map[definition.Artifact]int{
 	definition.Plan:             2, // 1 was only for a plan before a change, and nothing wrote it
 	definition.ReproductionTest: 1,
 	definition.Diff:             1,
-	definition.ReviewFindings:   1,
-	definition.GateResults:      4, // 1 has no outcome quarantined, 2 no warned, and 3 no for_person
+	definition.ReviewFindings:   2, // 1 says nothing about the criteria
+	definition.GateResults:      5, // 1 has no outcome quarantined, 2 no warned, 3 no criteria, and 4 no for_person
 	definition.Questions:        1,
 }
 

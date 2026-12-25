@@ -57,9 +57,56 @@ message GetChangeResponse {
   // agent names a criterion for them, and new names in them. A client shows them
   // first. Not set: no gate looked at them.
   ChangedTests changed_tests = 18;
+  // What the item asks for, and the tests that show it. Not set: no gate looked
+  // at the criteria. Empty: the item has none.
+  Criteria criteria = 19;
   // The gates that failed and that the approver can accept with a reason. A
   // client shows them first. Such a gate is not in problems.
-  repeated string open_gates = 19;
+  repeated string open_gates = 20;
+}
+
+message Criteria {
+  repeated ShownCriterion criteria = 1;
+  // Numbers that the plan of the agent names and the item does not have.
+  repeated int32 unknown = 2;
+  // How many criteria the approver must confirm, because no test shows them. 0
+  // in a mode where they are only listed.
+  int32 to_confirm = 3;
+}
+
+// ShownCriterion is one acceptance criterion of the item, and what shows it.
+message ShownCriterion {
+  int32 number = 1;
+  // From the backlog, as it was when the gates ran.
+  string text = 2;
+  // Every test that the plan names for it exists and passed, and no reviewer
+  // found that they do not fit.
+  bool shown = 3;
+  // Why it is not shown. Empty: it is.
+  string why = 4;
+  // What the agent says about a criterion without a test. Nobody has checked it.
+  string said = 5;
+  repeated CriterionTest tests = 6;
+  // Not set: no reviewer judged whether the tests fit the criterion.
+  CriterionReview review = 7;
+}
+
+// CriterionTest is a test that the plan of the agent names for a criterion.
+message CriterionTest {
+  string file = 1;
+  string name = 2;
+  // passed, failed, skipped, missing or unclear.
+  string result = 3;
+  // Empty: it passed.
+  string why = 4;
+  // The product has this test already.
+  bool on_main = 5;
+}
+
+// CriterionReview is the opinion of an agent that did not make the change.
+message CriterionReview {
+  bool fits = 1;
+  string explanation = 2;
 }
 
 message ChangedTests {
@@ -194,9 +241,12 @@ message ApproveChangeRequest {
   // How many files are unseen in this change. The person confirms with it that
   // the diff did not show them; another number is refused.
   int32 unseen = 4;
+  // to_confirm of the criteria that the person saw. The person confirms with it
+  // that the change may go on without a test for them; another number is refused.
+  int32 not_shown = 5;
   // Exactly the open gates of this change. The person confirms with it that they
   // failed; another list is refused.
-  repeated string in_spite_of = 5;
+  repeated string in_spite_of = 6;
 }
 
 message ApproveChangeResponse {

@@ -248,7 +248,7 @@ func repeat(t *testing.T, result Result) {
 	require.NoError(t, err)
 	good, err := pass.Passes(found.Elem().Interface())
 	require.NoError(t, err)
-	require.Equal(t, result.Outcome.Good(), good, result.Gate)
+	require.Equal(t, result.Outcome.Good() && result.Outcome != Warned, good, result.Gate)
 }
 
 // failed returns the gates that failed.
@@ -491,6 +491,54 @@ func TestExistingTests(t *testing.T) {
 	report = l.past(commit)
 	require.Equal(t, []Gate{Reproduction, ExistingTests}, failed(report))
 	require.Contains(t, of(report, ExistingTests).Summary, "inventory.TestRemoveMoreThanInStock")
+}
+
+// TestCriteriaInReports looks up what a plan names in the report of a real run,
+// and gives the approver the same from the database.
+func TestCriteriaInReports(t *testing.T) {
+	l := newLab(t, "go-stockroom")
+	const page, more = "internal/page/page_test.go", "internal/page/more_test.go"
+	// A new test that is skipped does not get past the gate tests, so it is on main.
+	l.main = l.commit(map[string]string{more: `package page
+
+import "testing"
+
+func TestCases(t *testing.T) {
+	t.Run("one page", func(*testing.T) {})
+	t.Run("no page", func(t *testing.T) { t.Skip("later") })
+}
+`})
+	l.baseline()
+	change := l.change(l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix"))
+	set, err := definition.Load(definitions.Files, definition.Known)
+	require.NoError(t, err)
+	change.Plan, err = NewPlan(set.Pipelines["bugfix"].Steps[0].Steps[2].Stages, set.Gates)
+	require.NoError(t, err)
+	tests := func(criterion int, file string, names ...string) artifact.PlanCriterion {
+		c := artifact.PlanCriterion{Criterion: criterion}
+		for _, name := range names {
+			c.Tests = append(c.Tests, artifact.TestRef{File: file, Name: name})
+		}
+		return c
+	}
+	change.Work = Work{Type: "bug_fix", Criteria: []int{1, 2, 3, 4, 5}, Texts: map[int]string{1: "The last page counts"}, Plan: &artifact.Plan{End: artifact.EndChange, Types: []string{"bug_fix"}, Criteria: []artifact.PlanCriterion{
+		tests(1, page, "TestLastPageMayBeShorter"), tests(2, more, "TestCases/one page"), tests(3, more, "TestCases"), tests(4, page, "TestMadeUp"),
+	}}}
+	report := l.judge(change)
+	require.True(t, report.Passed(), report.Feedback())
+	require.Equal(t, Warned, of(report, Criteria).Outcome)
+	require.True(t, strings.HasPrefix(of(report, Criteria).Summary, "Acceptance criteria with a test that passed: 1, 2. Without one: 3, 4, 5.\n"), of(report, Criteria).Summary)
+
+	var stepOf uuid.UUID
+	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT step_id FROM gate_results WHERE tree_hash = $1 LIMIT 1", report.Tree).Scan(&stepOf))
+	seen, err := l.runner.Store.Findings(t.Context(), stepOf, report.Tree)
+	require.NoError(t, err)
+	require.Len(t, seen.Criteria.Criteria, 5)
+	require.Equal(t, "The last page counts", seen.Criteria.Criteria[0].Text)
+	require.False(t, seen.Criteria.Criteria[0].Tests[0].OnMain)
+	require.True(t, seen.Criteria.Criteria[1].Tests[0].OnMain)
+	require.Equal(t, rule.TestSkipped, seen.Criteria.Criteria[2].Tests[0].Result)
+	require.Equal(t, rule.TestMissing, seen.Criteria.Criteria[3].Tests[0].Result)
 }
 
 var errBroken = errors.New("the daemon is gone")

@@ -84,7 +84,7 @@ Yellow boxes are people, red ones are agents in a sandbox. The way from the gate
 | Triage | The maintainer who starts the run picks the type by hand | `requirements-analyst` proposes, fixed rules decide |
 | Clarification, acceptance criteria | By hand | In the pipeline |
 | Failing test first | By the same agent. A gate checks that a new test fails without the fix | By `reproducer`, and frozen |
-| Gates | [Nine](#gates-of-phase-1), including the checks of changed files, new packages and changed tests | The full set |
+| Gates | [Ten](#gates-of-phase-1), including the checks of changed files, new packages, changed tests and the test of each acceptance criterion | The full set |
 | Independent reviewer | – | Yes. The step is built, and joins the pipeline with TASK-21.23 |
 | Approval | Always | May be skipped for low-risk changes of a repository with a good record, with random audits |
 | PR follow-up | – | Yes |
@@ -145,6 +145,7 @@ flowchart LR
   whole{"build, lint,<br/>tests"}
   before{"reproduction<br/>old code, new tests"}
   existing{"existing_tests<br/>new code, old tests"}
+  shown{"criteria<br/>a test for each<br/>criterion"}
   list["Quarantine list,<br/>kept by a person"]
   approve["Person approves"]
   again["Next try,<br/>three in all"]
@@ -165,6 +166,9 @@ flowchart LR
   list -->|"unstable tests"| existing
   whole -->|"passed"| before
   whole -->|"passed"| existing
+  whole -->|"passed"| shown
+  plan -->|"names the tests"| shown
+  shown -->|"passed, or only<br/>warned"| approve
   before -->|"passed"| approve
   existing -->|"passed"| approve
   files -->|"refused"| person
@@ -183,12 +187,12 @@ flowchart LR
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class approve,person,list,type person
-  class files,packages,integrity,again service
+  class files,packages,integrity,shown,again service
   class main,secrets,whole,before,existing sandbox
   class commit,plan external
 ```
 
-Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). `test_integrity` compares the tests before and after the change: none may be deleted, skipped or loosened, unless the plan names it with an acceptance criterion of the item. A refactoring has no such exception ([ADR-0045](../adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). `existing_tests` leaves out the same tests, and no others. A new name of something in the product may also be in its tests, if nothing else in them differs. Every gate stores its result with the tree hash, the evidence and what it did not check.
+Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). `test_integrity` compares the tests before and after the change: none may be deleted, skipped or loosened, unless the plan names it with an acceptance criterion of the item. A refactoring has no such exception ([ADR-0045](../adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). `existing_tests` leaves out the same tests, and no others. `criteria` looks whether each test that the plan names for an acceptance criterion exists and passed. A criterion without one stops nothing: the approver must confirm it. A new name of something in the product may also be in its tests, if nothing else in them differs. Every gate stores its result with the tree hash, the evidence and what it did not check.
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason. A gate whose definition says `on_failure: warn` ends as `warned` when its rule is not met: the change goes on too, and the reviewer and the approver see why.
 
@@ -202,6 +206,7 @@ A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pas
 | `changed_lines`: at most 400, without tests, lock files and generated code. **Only warns** | Small feature | No |
 | `only_tests`. **Only warns** | Test addition | No |
 | `unchanged_tests` | Refactoring | No |
+| `criteria`. **Only warns** | An item with acceptance criteria | Yes |
 | All others | Every type | Yes |
 
 Which gates there are, and why, is in [ADR-0023](../adr/0023-seven-gates-in-phase-1-and-three-tries-for-the-agent.md); how they work is in [internal/gates](../../internal/gates/README.md).

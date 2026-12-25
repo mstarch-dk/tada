@@ -5,7 +5,7 @@ The promotion of tada (Think, Architect, Develop, Assure): it brings a change fr
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
 go run ./cmd/tada file <run> <number> <new file>  # save a file that the difference does not show
-go run ./cmd/tada approve [--unseen <number>] [--in-spite-of <gate,gate>] <run> <tree> ["why"]
+go run ./cmd/tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run> <tree> ["why"]
 go run ./cmd/tada reject <run> <tree> "why"
 go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, the signals behind it, and how often a failed gate was accepted
 ```
@@ -17,6 +17,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [keeper.go](keeper.go) | `integrations` | Keeps staging in step with the product, and promotes. Once a minute for each repository |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
+| [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
 | [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
@@ -40,6 +41,19 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **The branch, the commit and the pull request of tada have the number of the item.** `promotions` keeps the name of the branch, so a promotion from before this rule goes on with its old one.
 - **The closing note of the agent is approved with the change.** The person sees the text in the evidence, and later agents read it only while the approval holds and the text is the same ([rules](../backlog/README.md#what-agents-may-write)).
 - **The agent's explanation is shown to the person, with the note that nobody has checked it.** It is not in the pull request, where its text could mention people or close issues.
+
+## Criteria without a test
+
+The evidence has each acceptance criterion of the item with its tests and their results, from the gate [`criteria`](../gates/README.md#the-test-of-each-acceptance-criterion), and the opinion of a reviewer, if one judged this tree.
+
+| Mode | A criterion that no test shows |
+| --- | --- |
+| `manual` | The approver confirms it. The number of these criteria is part of the approval, and the server refuses another one |
+| `auto`, `plan` | Nobody has to confirm it. It is only listed |
+
+- **`Change.mode` is the one place that gives the mode.** It is always `manual`, until 30.4 [Modes] gives each run its own. An unknown mode counts as `manual`.
+- **The pull request lists the numbers** of the criteria with and without a test, and who accepted that. It has no text of a criterion, because the backlog may not be for everybody who can read the product. It knows the result of the gate only: 21.23 [General pipeline] has to add the opinion of the reviewer when it puts one into a pipeline.
+- **A change from before this gate** has no criteria in its evidence. The page says so, and nothing needs a confirmation.
 
 ## Limits
 

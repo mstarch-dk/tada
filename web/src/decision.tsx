@@ -25,9 +25,11 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [without, setWithout] = useState(false);
 
   const { tree, decision, promotion, openGates } = change;
   const unseen = change.files.filter((file) => file.unseen);
+  const notShown = change.criteria?.toConfirm ?? 0;
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
   const canApprove = mayDecide && !decision && change.problems.length === 0;
@@ -35,13 +37,14 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const canReject = mayDecide && !over && (!decision || (decision.decision === "approved" && change.problems.length === 0));
 
   const needsReason = asking === "reject" || openGates.length > 0;
-  const notReady = (needsReason && reason.trim() === "") || (asking === "approve" && unseen.length > 0 && !confirmed);
+  const notReady =
+    (needsReason && reason.trim() === "") || (asking === "approve" && ((unseen.length > 0 && !confirmed) || (notShown > 0 && !without)));
 
   const send = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, inSpiteOf: openGates });
+      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, notShown, inSpiteOf: openGates });
       else await api.changes.rejectChange({ runId: run, tree, reason });
       setAsking(undefined);
       setReason("");
@@ -86,7 +89,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
       {!asking && (
         <div className="actions">
           {canApprove && (
-            <button className="primary" onClick={() => (setConfirmed(false), setAsking("approve"))}>
+            <button className="primary" onClick={() => (setConfirmed(false), setWithout(false), setAsking("approve"))}>
               Approve this tree
             </button>
           )}
@@ -142,6 +145,23 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
               </ul>
               <label>
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> I take {unseen.length === 1 ? "this file as it is" : "these files as they are"}
+              </label>
+            </>
+          )}
+          {asking === "approve" && notShown > 0 && (
+            <>
+              <p className="warning">No test shows {notShown === 1 ? "one acceptance criterion" : `${notShown} acceptance criteria`} of the item:</p>
+              <ul>
+                {change.criteria?.criteria
+                  .filter((c) => !c.shown)
+                  .map((c) => (
+                    <li key={c.number}>
+                      {c.number}. <Text>{c.text}</Text>
+                    </li>
+                  ))}
+              </ul>
+              <label>
+                <input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /> The change may go on without a test for {notShown === 1 ? "it" : "them"}
               </label>
             </>
           )}

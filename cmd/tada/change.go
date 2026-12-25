@@ -81,12 +81,17 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		}
 	}
 
-	if warned := slices.DeleteFunc(slices.Clone(c.Gates), func(g *tadav1.GateResult) bool { return g.Outcome != "warned" }); len(warned) > 0 {
+	if warned := slices.DeleteFunc(slices.Clone(c.Gates), func(g *tadav1.GateResult) bool {
+		return g.Outcome != "warned" || g.Gate == "criteria" && c.Criteria != nil
+	}); len(warned) > 0 {
 		section("WARNINGS: these gates did not stop the change, and leave it to you")
 		for _, g := range warned {
 			line("  %-15s %s", g.Gate, strings.TrimSpace(indent(revealed(g.Summary))))
 		}
 	}
+
+	section("What was asked for, and the tests that show it")
+	printCriteria(line, c.Criteria)
 
 	section("Effect, in the words of the agent. Nobody has checked them")
 	if c.Explanation == "" {
@@ -176,20 +181,20 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	}
 	line("\nTo decide:")
 	if len(c.Problems) == 0 {
-		options, reason := "", ""
+		var confirm, reason, means string
 		if unseen > 0 {
-			options += fmt.Sprintf(" --unseen %d", unseen)
+			confirm += fmt.Sprintf(" --unseen %d", unseen)
+			means += fmt.Sprintf("\n    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen)
+		}
+		if n := c.Criteria.GetToConfirm(); n > 0 {
+			confirm += fmt.Sprintf(" --not-shown %d", n)
+			means += fmt.Sprintf("\n    With --not-shown you confirm that no test shows %d of the acceptance criteria, and that the change may go on without one", n)
 		}
 		if len(c.OpenGates) > 0 {
-			options, reason = options+" --in-spite-of "+revealed(strings.Join(c.OpenGates, ",")), ` "why"`
+			confirm, reason = confirm+" --in-spite-of "+revealed(strings.Join(c.OpenGates, ",")), ` "why"`
+			means += fmt.Sprintf("\n    With --in-spite-of you accept that these gates failed. Whoever can read %s sees your reason on the pull request", revealed(c.Product))
 		}
-		line("  tada approve%s %s %s%s", options, run, c.Tree, reason)
-		if unseen > 0 {
-			line("    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen)
-		}
-		if len(c.OpenGates) > 0 {
-			line("    With --in-spite-of you accept that these gates failed. Whoever can read %s sees your reason on the pull request", revealed(c.Product))
-		}
+		line("  tada approve%s %s %s%s%s", confirm, run, c.Tree, reason, means)
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
 }
@@ -208,6 +213,53 @@ func accepting(gate string) string {
 		return "no new test shows that the change repairs what it should. Only you have judged it."
 	}
 	return "the change goes to the product although it does not meet this rule."
+}
+
+func printCriteria(line func(string, ...any), all *tadav1.Criteria) {
+	switch {
+	case all == nil:
+		line("  No gate looked at the acceptance criteria. Compare the change with the item.")
+		return
+	case len(all.Criteria) == 0:
+		line("  The item has no acceptance criteria. Compare the change with its text.")
+	default:
+		line("  The agent chose the tests. tada checked that they exist and passed, and not what they prove.")
+	}
+	for _, c := range all.Criteria {
+		state := "shown by"
+		if !c.Shown {
+			state = "NOT SHOWN: " + c.Why
+		}
+		line("  %d. %s\n     %s", c.Number, strings.TrimSpace(indent(indent(revealed(c.Text)))), revealed(state))
+		for _, t := range c.Tests {
+			line("       %s", revealed(criterionTest(t)))
+		}
+		if c.Said != "" {
+			line("     The agent says: %s", strings.TrimSpace(indent(indent(revealed(c.Said)))))
+		}
+		switch r := c.Review; {
+		case r != nil && r.Fits:
+			line("     The reviewer, also an agent, finds that the tests fit: %s", strings.TrimSpace(indent(indent(revealed(r.Explanation)))))
+		case r != nil:
+			line("     The reviewer, also an agent, finds that the tests DO NOT FIT: %s", strings.TrimSpace(indent(indent(revealed(r.Explanation)))))
+		case c.Shown:
+			line("     No reviewer judged whether the tests fit.")
+		}
+	}
+	if len(all.Unknown) > 0 {
+		line("  The plan of the agent names criteria that the item does not have: %s", strings.Trim(fmt.Sprint(all.Unknown), "[]"))
+	}
+}
+
+func criterionTest(t *tadav1.CriterionTest) string {
+	text := t.File + "::" + t.Name + ": " + t.Result
+	if t.Why != "" {
+		text += ". " + t.Why
+	}
+	if t.OnMain {
+		text += " (the product has this test already)"
+	}
+	return text
 }
 
 func changedTest(t *tadav1.ChangedTest) string {
@@ -318,6 +370,7 @@ func approveChange(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("approve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	unseen := flags.Int("unseen", 0, "how many files the difference did not show you; you take them as they are")
+	notShown := flags.Int("not-shown", 0, "how many acceptance criteria no test shows; the change may go on without one")
 	accepted := flags.String("in-spite-of", "", "the gates that failed and that you accept, with a comma between them; needs a reason, which others see on the pull request")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -326,15 +379,16 @@ func approveChange(ctx context.Context, args []string) error {
 	if *accepted != "" {
 		inSpiteOf = strings.Split(*accepted, ",")
 	}
-	if args = flags.Args(); len(args) < 2 || *unseen < 0 || *unseen > math.MaxInt32 {
-		return errors.New("usage: tada approve [--unseen <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]")
+	if args = flags.Args(); len(args) < 2 || *unseen < 0 || *unseen > math.MaxInt32 || *notShown < 0 || *notShown > math.MaxInt32 {
+		return errors.New("usage: tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]")
 	}
 	client, err := changes()
 	if err != nil {
 		return err
 	}
 	answer, err := client.ApproveChange(ctx, connect.NewRequest(&tadav1.ApproveChangeRequest{
-		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "), Unseen: int32(*unseen), InSpiteOf: inSpiteOf, //nolint:gosec // checked above
+		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "),
+		Unseen: int32(*unseen), NotShown: int32(*notShown), InSpiteOf: inSpiteOf, //nolint:gosec // checked above
 	}))
 	if err != nil {
 		return err

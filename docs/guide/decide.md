@@ -23,6 +23,7 @@ The page of the run has everything in this order. `tada review` shows the same f
 | **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
 | **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
+| **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
 | **Difference** | Is there anything that the item does not need? |
@@ -82,6 +83,7 @@ tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only sho
 | --- | --- |
 | Your login is older than 1 hour | Log in again |
 | Files that the difference does not show: they are not text, or the difference is longer than 1 MB | Save each one with `tada file <run id> <number> <new file>` and look at it with a program that you trust with files of strangers. To approve, confirm them on the page, or with `tada approve --unseen <number>` |
+| Acceptance criteria that no test shows | Look whether the change meets them. If it does, confirm them on the page, or with `tada approve --not-shown <number>`. If it needs a test, reject and say which one |
 | The tree is another one by now | Load the page again and look at the new one |
 | The answers came from a script and not from a model | It was a test. Such a run can never be approved |
 

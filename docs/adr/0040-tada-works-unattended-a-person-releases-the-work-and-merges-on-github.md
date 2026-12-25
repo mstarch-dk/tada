@@ -169,6 +169,8 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 
+*Note 2026-12-25: TASK-21.16 [Acceptance traceability] built what happens to an acceptance criterion that no test shows. In `manual`, the approver confirms it. In `auto` and `plan` it stops nothing and is listed, also on the pull request. Every change is `manual` until 30.4 [Modes].*
+
 ## Alternatives considered
 
 - **Only `auto`.** The simplest. But some items need a look before the work, and then the only choice would be to do them without tada.

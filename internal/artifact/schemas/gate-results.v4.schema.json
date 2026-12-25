@@ -71,10 +71,6 @@
             "description": "What the next try has to repair, with the end of the output of commands. Only for a gate that failed.",
             "type": "string",
             "maxLength": 32768
-          },
-          "for_person": {
-            "description": "The gate failed, and after the last try a person can approve the change in spite of it.",
-            "type": "boolean"
           }
         }
       }
@@ -87,6 +83,78 @@
         "description": "The name of its definition.",
         "type": "string",
         "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+      }
+    },
+    "criteria": {
+      "description": "How the acceptance criteria of the work item are shown. Missing: no gate looked at them.",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": [
+          "criterion",
+          "text",
+          "shown",
+          "tests"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "description": "Its number in the work item.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "description": "What it asks for, from the backlog.",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "shown": {
+            "description": "Each test that the plan names for it is in the change and passed. Nobody has checked that they fit.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Why it is not shown, in the words of tada.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tests": {
+            "description": "Those that the plan of the agent names.",
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "result"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "description": "Path in the repository, in the words of the plan.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "name": {
+                  "description": "Empty or missing: the plan names only the file.",
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "result": {
+                  "description": "missing: it is not there, or did not run. unclear: tada cannot tell.",
+                  "enum": [
+                    "passed",
+                    "failed",
+                    "skipped",
+                    "missing",
+                    "unclear"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
