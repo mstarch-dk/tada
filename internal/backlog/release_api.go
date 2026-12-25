@@ -27,7 +27,7 @@ func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tad
 				}),
 			}
 		}),
-		Types: ReleaseTypes, Requests: each(p.Requests, requestMessage),
+		Types: p.Types, Requests: each(p.Requests, requestMessage),
 		Foreseen: each(p.Foreseen, func(n NewRequest) *tadav1.ForeseenRequest {
 			return &tadav1.ForeseenRequest{Question: n.Question, Reason: n.Reason, Item: n.Item}
 		}),

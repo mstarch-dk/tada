@@ -39,9 +39,9 @@ func printOutcomes(to io.Writer, o *tadav1.GetOutcomesResponse) {
 	}
 	line("%d merges are still in their 30 days, and not in the rate.", o.Waiting)
 	if len(o.OpenGates) > 0 {
-		line("\nChanges that a person could approve although a gate had failed:")
+		line("\nChanges that a person could approve although a gate had failed, or without the yes of the reviewer:")
 		for _, g := range o.OpenGates {
-			line("  %-15s %d, of these %d approved and %d rejected", g.Gate, g.Open, g.Approved, g.Rejected)
+			line("  %-16s %d, of these %d approved and %d rejected", g.Gate, g.Open, g.Approved, g.Rejected)
 		}
 	}
 	if len(o.Signals) == 0 {

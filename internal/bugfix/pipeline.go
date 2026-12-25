@@ -27,7 +27,7 @@ const pipelineName = "bugfix"
 
 // workName is the pipeline for every type of work, with a reviewer. A run only
 // has it if a person chooses it (TASK-21.23 [General pipeline]).
-const workName = "work"
+const workName = backlog.General
 
 // planTool stores what a planner makes.
 const planTool = "backlog/plan"

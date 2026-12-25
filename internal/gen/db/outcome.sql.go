@@ -168,7 +168,10 @@ JOIN LATERAL (
     SELECT s.id FROM steps s
     WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id AND own.tree_hash = r.staging_tree)
     ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1) last ON true
-JOIN gate_results g ON g.step_id = last.id AND g.tree_hash = r.staging_tree AND g.for_person
+JOIN LATERAL (
+    SELECT o.gate FROM gate_results o WHERE o.step_id = last.id AND o.tree_hash = r.staging_tree AND o.for_person
+    UNION ALL
+    SELECT CASE r.review WHEN 'blocked' THEN 'reviewer:blocked' ELSE 'reviewer:missing' END WHERE r.review IN ('blocked', 'none')) g ON true
 LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
 WHERE r.status = 'succeeded' AND ($1::text = '' OR p.staging_name = $1 OR p.product_name = $1)
 GROUP BY g.gate ORDER BY g.gate
@@ -181,8 +184,9 @@ type ListOpenGatesRow struct {
 	Rejected int64
 }
 
-// How often a change came to a person although a gate had failed, and what the
-// person decided. Only the last results of the tree in staging count.
+// How often a change came to a person although a gate had failed, or without the
+// yes of the reviewer, and what the person decided. Only the last results of the
+// tree of the change count. The names are those of approvals.in_spite_of.
 func (q *Queries) ListOpenGates(ctx context.Context, repository string) ([]ListOpenGatesRow, error) {
 	rows, err := q.db.Query(ctx, listOpenGates, repository)
 	if err != nil {

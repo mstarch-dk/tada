@@ -27,7 +27,7 @@ type Cost struct {
 	Free                        bool // tada starts runs here without a paid model
 }
 
-// Estimate is for one type of work with that model, in millionths of a euro.
+// Estimate is for one type of work with that model and the pipeline of the repository, in millionths of a euro.
 type Estimate struct {
 	Type            string
 	Runs            int // none: there is no estimate
@@ -59,11 +59,11 @@ func (b Backlog) cost(ctx context.Context, q *db.Queries, repository uuid.UUID, 
 	}
 	var rows []db.ListCostsOfWorkRow
 	if c.Model != "" {
-		if rows, err = q.ListCostsOfWork(ctx, db.ListCostsOfWorkParams{RepositoryID: pgUUID(repository), Model: c.Model, Most: mostRuns}); err != nil {
+		if rows, err = q.ListCostsOfWork(ctx, db.ListCostsOfWorkParams{RepositoryID: pgUUID(repository), Model: c.Model, Pipeline: pipelineOf(startSettings), Most: mostRuns}); err != nil {
 			return c, err
 		}
 	}
-	for _, workType := range ReleaseTypes {
+	for _, workType := range ReleaseTypes(startSettings) {
 		e := Estimate{Type: workType}
 		for _, row := range rows { // those of this repository come first
 			if row.WorkType == workType && row.Runs >= fewestRuns && e.Runs == 0 {

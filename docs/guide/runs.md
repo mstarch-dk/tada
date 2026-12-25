@@ -31,7 +31,7 @@ The type decides which checks count, so choose it with care. After the checks, a
 tada start --pipeline bugfix <id of the item>
 ```
 
-`--pipeline bug` means the same. A released item that begins by itself still uses `bugfix`.
+`--pipeline bug` means the same. A released item that begins by itself uses the pipeline that an administrator [chose for the repository](../runbooks/stop-runs.md#let-tada-start-released-items), which is `bugfix` unless they say otherwise.
 
 ## Follow
 

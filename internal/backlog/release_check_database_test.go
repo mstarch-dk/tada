@@ -173,7 +173,7 @@ func TestCostOfRelease(t *testing.T) {
 
 	c := cost()
 	require.Equal(t, model, c.Model)
-	require.Len(t, c.Estimates, len(ReleaseTypes))
+	require.Len(t, c.Estimates, 1, "only bug fixes begin by themselves here")
 	require.Zero(t, c.Estimates[0].Runs, "without data it says so")
 	require.Positive(t, c.RunLimitMicroeuro)
 	require.GreaterOrEqual(t, c.DayLimitMicroeuro, c.DayLeftMicroeuro)
@@ -203,6 +203,15 @@ func TestCostOfRelease(t *testing.T) {
 	}
 	e = cost().Estimates[0]
 	require.Equal(t, []int64{mostRuns, 700, 700}, []int64{int64(e.Runs), e.MedianMicroeuro, e.HighestMicroeuro}, "only the last ones")
+
+	// The other pipeline also pays a reviewer, so its runs count alone.
+	w.exec(`UPDATE repositories SET start_settings = '{"gateway_mode": "live", "pipeline": "work"}' WHERE id = $1`, w.repository)
+	require.Len(t, cost().Estimates, 4)
+	require.Zero(t, cost().Estimates[0].Runs)
+	for range fewestRuns {
+		ran(item, 1200, "succeeded", bug, `{"gateway_mode": "live", "executor": "openhands", "pipeline": "work"}`)
+	}
+	require.EqualValues(t, 1200, cost().Estimates[0].MedianMicroeuro)
 
 	model = "another"
 	require.Zero(t, cost().Estimates[0].Runs)

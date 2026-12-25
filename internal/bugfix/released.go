@@ -76,10 +76,11 @@ func startSettings(data []byte) (Settings, error) {
 
 // SetAutoStart says with which settings tada starts released items of a
 // repository by itself. nil: it starts none there. Runs that work go on. The models
-// are those that are set for the roles, also when they change later.
-func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) error {
+// are those that are set for the roles, also when they change later. It returns the
+// items whose release ended, because the pipeline does not do their type of work.
+func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, repository string, settings *Settings, by runcontrol.By, reason string) (ended []string, err error) {
 	var stored []byte
-	return runcontrol.ChangeRepository(ctx, pool, repository, "repository.auto_start", by, func(q *db.Queries, row db.GetRepositoryByNameRow) (map[string]any, error) {
+	err = runcontrol.ChangeRepository(ctx, pool, repository, "repository.auto_start", by, func(q *db.Queries, row db.GetRepositoryByNameRow) (map[string]any, error) {
 		if settings != nil {
 			// A recorded run answers one item, and not the next one.
 			if settings.RecordedRun != nil {
@@ -88,6 +89,9 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, 
 			if err := settings.check(row.DataLevel); err != nil {
 				return nil, err
 			}
+			if plans(settings.Pipeline) {
+				return nil, errors.New("tada makes no plan by itself")
+			}
 			if _, err := settings.choose(ctx, q, set, row.ID, row.DataLevel); err != nil {
 				return nil, err
 			}
@@ -95,14 +99,22 @@ func SetAutoStart(ctx context.Context, pool *pgxpool.Pool, set *definition.Set, 
 			if stored, err = json.Marshal(settings); err != nil {
 				return nil, err
 			}
+			if ended, err = (backlog.Backlog{Pool: pool, Service: by.Service}).EndOtherReleases(ctx, q, row.ID, stored); err != nil {
+				return nil, err
+			}
 		}
 		_, err := q.SetStartSettings(ctx, db.SetStartSettingsParams{ID: row.ID, Settings: stored})
-		return map[string]any{"settings": settings, "reason": reason, "command": by.Command}, err
+		return map[string]any{"settings": settings, "reason": reason, "command": by.Command, "releases_ended": ended}, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return ended, nil
 }
 
-// ParseAutoStart reads the arguments of the command: on, mode=, executor= and
-// script=, or off.
+// ParseAutoStart reads the arguments of the command: on, pipeline=, mode=,
+// executor= and script=, or off. The last two can name a role, as in
+// script=reviewer=<script>.
 func ParseAutoStart(args []string) (*Settings, error) {
 	if len(args) == 1 && args[0] == "off" {
 		return nil, nil //nolint:nilnil // off is not an error
@@ -113,12 +125,34 @@ func ParseAutoStart(args []string) (*Settings, error) {
 			continue
 		}
 		name, value, _ := strings.Cut(arg, "=")
+		if name == "pipeline" {
+			switch value {
+			case workName:
+				s.Pipeline = workName
+			case pipelineName, "bug":
+				s.Pipeline = ""
+			default:
+				return nil, fmt.Errorf("there is no pipeline %q for released items: use %s or %s", value, workName, pipelineName)
+			}
+			continue
+		}
+		roles := map[string]*map[string]string{"executor": &s.Executors, "script": &s.FakeScripts}[name]
+		if role, own, ok := strings.Cut(value, "="); ok && roles != nil {
+			if role == "" || own == "" {
+				return nil, fmt.Errorf("%q: want %s=<value> or %s=<role>=<value>", arg, name, name)
+			}
+			if *roles == nil {
+				*roles = map[string]string{}
+			}
+			(*roles)[role] = own
+			continue
+		}
 		to, ok := map[string]*string{"executor": &s.Executor, "mode": &s.GatewayMode, "script": &s.FakeScript}[name]
 		if name == "model" {
 			return nil, errors.New("the model is not set here any more, but for each role: tada models set <role> <model> [<owner/name>]")
 		}
 		if !ok {
-			return nil, fmt.Errorf("%q is not known: use on, mode=, executor= and script=, or off", arg)
+			return nil, fmt.Errorf("%q is not known: use on, pipeline=, mode=, executor= and script=, or off", arg)
 		}
 		*to = value
 	}

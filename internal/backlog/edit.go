@@ -31,8 +31,9 @@ var (
 	states     = []string{Draft, NeedsInfo, Ready, InProgress, NeedsPerson, Done, Declined}
 	types      = []string{"feature", "bug", "enhancement", "task", "chore", "docs", "spike"}
 	priorities = []string{"high", "medium", "low"}
-	// ReleaseTypes are the types of ADR-0006 that tada can do today.
-	ReleaseTypes = []string{"bug_fix"}
+	// workTypes are the types of ADR-0006 that the pipeline General can do. The
+	// definition has them too, and a test of internal/bugfix compares.
+	workTypes = []string{"bug_fix", "small_feature", "test_addition", "refactoring"}
 )
 
 // Manual is the mode with a person at each decision (ADR-0040). The other two,

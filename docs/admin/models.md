@@ -14,7 +14,7 @@ tada models set implementer claude-sonnet-5-5
 
 - **A change counts from the next run on.** Runs that exist keep their models, also those that wait.
 - **An operator can choose another model for one run:** `--model <model>` for the role that does the main work, or `--model <role>=<model>`. The flag can stand more than once.
-- **Items that begin by themselves use the same settings.** The page of the release says so if no run could begin with them.
+- **Items that begin by themselves use the same settings.** The page of the release says so if no run could begin with them. With the pipeline `work`, the role `reviewer` needs a model of another family than `implementer`.
 - **The audit log records each change** as `model.changed`, with the person, the time and the model before.
 
 **A start is refused before it costs anything** if:

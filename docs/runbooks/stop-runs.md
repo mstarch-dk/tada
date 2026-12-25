@@ -60,10 +60,17 @@ orchestrator-worker auto-start <owner/name in staging> on "your name, and why"
 | Argument | |
 | --- | --- |
 | `on` | Released items begin by themselves |
+| `pipeline=` | `bugfix` (the default), for bug fixes only, or `work`, for [all four types](../guide/runs.md#which-pipeline) and with a reviewer |
 | `mode=` | `live` (the default) or `record`. The data level of the repository must allow it |
 | `off` instead of `on` | No released item begins any more. Runs that work go on, and items stay released |
 
 The models are those that are [set for each role](../admin/models.md). The audit log records the switch as `repository.auto_start`. The release page says when it is off. **Each item then costs money without another question,** up to the limits of `orchestrator-worker limits`.
+
+**Before you choose `pipeline=work`:**
+
+- It takes no real model until its security review is done, so today it works only on a development stack, with `mode=fake` and `script=`. The command refuses the rest.
+- Set a [model for the reviewer](../admin/models.md) of another family than that of the implementer.
+- It decides which types of work people can release in this repository. **If you go back to `bugfix`,** the releases of all other types end. The command names these items, and a person has to decide about them again.
 
 If a released item does not begin, its page says what blocks it, the release page says what holds up everything, and the log of `orchestrator-worker` has the problem if a start failed.
 

@@ -12,7 +12,7 @@ WHERE w.id = $1;
 UPDATE work_items SET rule_wrong = $2 WHERE id = $1;
 
 -- name: ListCostsOfWork :many
--- The last paid runs of each type of work with this model: first those of the
+-- The last paid runs of each type of work with this pipeline and this model: first those of the
 -- repository, then those of all. A run that a person stopped, or that never asked a
 -- model, says nothing about the cost.
 WITH ended AS (
@@ -20,6 +20,7 @@ WITH ended AS (
            (SELECT coalesce(sum(c.cost_microeuro), 0) FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id)::bigint AS cost
     FROM runs r JOIN work_items w ON w.id = r.work_item_id
     WHERE r.work_type IS NOT NULL AND r.status IN ('succeeded', 'failed') AND r.settings->>'model' = @model::text
+      AND coalesce(nullif(r.settings->>'pipeline', ''), 'bugfix') = @pipeline::text
       AND coalesce(r.settings->>'gateway_mode', 'live') NOT IN ('fake', 'replay') AND coalesce(r.settings->>'executor', '') NOT LIKE 'fake:%'
 ), counted AS (
     SELECT e.work_type, scope.own, e.cost, row_number() OVER (PARTITION BY e.work_type, scope.own ORDER BY e.ended_at DESC, e.id DESC) AS place

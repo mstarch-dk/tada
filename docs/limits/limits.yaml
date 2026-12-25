@@ -352,11 +352,11 @@ limits:
   - id: unusual-cost
     area: runs
     what: Cost of a run that pauses its repository
-    value: €1
+    value: €1.50
     by: orchestrator-worker
     set: database row
     show: '`orchestrator-worker limits`'
-    at: ['db/migrations/00010_run_controls.sql: unusual_cost_microeuro bigint NOT NULL DEFAULT 1000000']
+    at: ['db/migrations/00046_release_every_type_of_work.sql: unusual_cost_microeuro SET DEFAULT 1500000']
     per: run
     protects: money
     effect: waits
@@ -2901,14 +2901,17 @@ limits:
   - id: release-types
     area: backlog
     what: Types of work that tada can do
-    value: only bug_fix
+    value: only bug_fix, all four with the pipeline work
+    brief: 'Types of work: bug_fix, or four with the pipeline work'
     by: api
     set: constant
-    at: ['internal/backlog/edit.go: ReleaseTypes = []string{"bug_fix"}']
+    at:
+      - 'internal/backlog/release.go: return []string{"bug_fix"}'
+      - 'internal/backlog/edit.go: workTypes = []string{"bug_fix", "small_feature", "test_addition", "refactoring"}'
     per: item
     protects: safety
     effect: refuses
-    message: tada cannot do the type
+    message: in this repository tada does only
     message_in: internal/backlog/release.go
     seen: The page or the command, at the release
     why: ADR-0006
@@ -3130,7 +3133,7 @@ paths:
     effective:
       - {limit: plan-items, why: 'The number of items. A plan can grow over several calls, so the size of one call does not count'}
       - {limit: plan-remark, why: 'Only a remark, and the first thing that a person sees'}
-      - {limit: release-types, why: 'Most items of a plan cannot be released to tada today'}
+      - {limit: release-types, why: 'Most items of a plan can only be released where the owner has chosen the pipeline work'}
   - id: upload
     title: Artifact or snapshot
     question: What can a step store or load?
