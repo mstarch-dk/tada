@@ -26,11 +26,14 @@ type Change struct {
 	Results []db.ListResultsForTreeRow
 	// Problems say why the change cannot be promoted, in words for a person.
 	Problems []string
-	// Open are the gates that failed for this tree, and that a person can accept.
+	// Open is what did not pass for this tree and a person can accept: gates, and
+	// the review.
 	Open []string
 	// Approval is the decision about this tree, or nil.
 	Approval *db.GetApprovalRow
 	evidence db.GetEvidenceRow
+	// required is what the change had to show. Nil: the fixed list of gates.
+	required *Requirements
 }
 
 // Load reads a change and judges it. The approval and the promotion both use
@@ -63,28 +66,11 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	if err != nil {
 		return c, err
 	}
-	for _, r := range c.Results {
-		if r.ForPerson && gates.Outcome(r.Outcome) == gates.Failed && !gates.Blocks(r.Gate) {
-			c.Open = append(c.Open, r.Gate)
-		}
+	if c.required, err = readRequirements(c.Requirements); err != nil {
+		return c, err
 	}
-	slices.Sort(c.Open)
-	for _, gate := range gates.All {
-		if !slices.Contains(c.Open, string(gate)) && !slices.ContainsFunc(c.Results, func(r db.ListResultsForTreeRow) bool {
-			return r.Gate == string(gate) && gates.Outcome(r.Outcome).Good()
-		}) {
-			problem("The gate %s has not passed for this tree.", gate)
-		}
-	}
-
-	// Nobody can approve in spite of this yet: that is step C of TASK-21.23
-	// [General pipeline]. Without a reviewer in the pipeline, there is no value.
-	switch c.Review.String {
-	case "none":
-		problem("No reviewer has looked at this change, although its pipeline has one.")
-	case "blocked":
-		problem("The reviewer has findings that block this change.")
-	}
+	problems, open := judge(c.required, c.StagingTree.String, c.WorkType, c.Review.String, c.Results)
+	c.Problems, c.Open = append(c.Problems, problems...), open
 
 	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String}); {
 	case err == nil:
@@ -116,14 +102,14 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	return c, nil
 }
 
-// obstacles say why the approved change cannot go to the product. The gates that
-// the approver accepted must still be exactly those that failed.
+// obstacles say why the approved change cannot go to the product. What the
+// approver accepted must still be exactly what did not pass.
 func (c Change) obstacles() []string {
 	switch {
 	case c.Approval == nil || c.Approval.Decision != "approved":
 		return append(slices.Clone(c.Problems), "Nobody has approved this tree.")
 	case !sameGates(c.Approval.InSpiteOf, c.Open):
-		return append(slices.Clone(c.Problems), fmt.Sprintf("The approval accepts the failed gates %q, and these failed: %q.", c.Approval.InSpiteOf, c.Open))
+		return append(slices.Clone(c.Problems), fmt.Sprintf("The approval accepts %q, and this did not pass: %q.", c.Approval.InSpiteOf, c.Open))
 	}
 	return c.Problems
 }
@@ -143,9 +129,9 @@ func commitMessage(run uuid.UUID, item string) string {
 }
 
 // pullRequest is what others will see on GitHub. The person sees the same text
-// before the approval, apart from the reason to accept a gate that failed. It has
-// no text of the agent: such a text could mention
-// people or close issues. The names of changed tests are from the product. A new
+// before the approval, apart from the reason to accept what did not pass. It has
+// no text of an agent, and so no finding of the reviewer: such a text could
+// mention people or close issues. The names of changed tests are from the product. A new
 // name of something in the product is from the change: one word, shown as code.
 func pullRequest(c Change) (title, body string) {
 	title = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
@@ -180,13 +166,12 @@ func pullRequest(c Change) (title, body string) {
 			fmt.Fprintf(&b, "**New names in the tests of the product.** The change renamed these in the product and in its tests: `%s`\n\n", names)
 		}
 	}
-	if len(c.Open) > 0 {
-		reason := "the approver has to give one"
-		if c.Approval != nil {
-			reason = harmless(c.Approval.Reason.String)
-		}
-		fmt.Fprintf(&b, "**A person accepted this change although these gates of tada failed:** `%s`. Reason of the approver: `%s`\n\n", strings.Join(c.Open, "`, `"), reason)
+	b.WriteString(pullDoubts(c.required))
+	reason := "the approver has to give one"
+	if c.Approval != nil {
+		reason = c.Approval.Reason.String
 	}
+	b.WriteString(pullInSpiteOf(c.Open, reason))
 	fmt.Fprintf(&b, "| | |\n| --- | --- |\n| Item | %s |\n| Run | `%s` |\n| Tree | `%s` |\n", c.ItemNumber, uuid.UUID(c.ID.Bytes), c.StagingTree.String)
 	if withTest != "" {
 		fmt.Fprintf(&b, "| Acceptance criteria with a test that passed | %s |\n", withTest)
@@ -202,6 +187,7 @@ func pullRequest(c Change) (title, body string) {
 	if warned := names[string(gates.Warned)]; len(warned) > 0 {
 		fmt.Fprintf(&b, "| Only warned, so look at it | %s |\n", strings.Join(warned, ", "))
 	}
+	b.WriteString(pullNotApplied(c.required))
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}

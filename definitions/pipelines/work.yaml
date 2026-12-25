@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=../schemas/pipeline.schema.json
 #
 # The general pipeline (ADR-0039). A person starts it by hand and confirms the
-# type of work. Its change cannot be promoted yet: TASK-21.23 still builds the
-# approval with the findings and the promotion by the gates that applied. The gates
-# say themselves which type of work they are for. The budget can lower the limits
+# type of work. The gates say themselves which type of work they are for. The
+# promotion asks for those that applied and for the reviewer. Some gates and the
+# reviewer cannot be left out here: tada then refuses the change
+# (internal/promotion/required.go). The budget can lower the limits
 # in run_controls, and never raise them (ADR-0041).
 language: 1
 kind: pipeline

@@ -20,15 +20,18 @@ The page of the run has everything in this order. `tada review` shows the same f
 | --- | --- |
 | **Cannot be approved** | If this is there, stop. It says why |
 | **Look here first: these gates failed** | Only there if the agent had three tries and one of four checks still fails. Each says what it found and what a yes accepts. Is the check wrong about this change? [How to accept it](#accept-a-check-that-failed) |
+| **Look here first: the reviewer has findings that block**, or **no reviewer has looked** | Only there if a finding still stands after three tries, or if no review could be used. [What a yes means](#accept-what-the-reviewer-says) |
 | **Look here first: tests of the product that this change alters** | Only there if the agent changed a test that existed, and said which acceptance criterion asks for it. tada checked that the criterion exists, not that it fits. Read the criterion: does it really ask for this? If not, reject. A test marked *deleted* is gone: what did it show, and does that still matter? |
 | **New names in the tests of the product** | Only there if the change renamed something in the product, and its tests use the new name. tada compared the tests: nothing else in them differs. Is each new name a good one, and did the item need it? |
 | **Warnings of the gates** | Only there if a gate found something that it leaves to you, such as a change that is larger than usual. It is no error. Is there a good reason for it in this task? |
+| **The reviewer** | Only in the pipeline `work`. A second agent of another model family looked for faults. Read its findings, also those that do not block, and its answer to each warning. *Not checked* means that it gave no answer. It can be wrong in both directions |
 | **What was asked for, and the tests that show it** | Each acceptance criterion of the item, with the tests that the agent named for it. tada checked that they exist and passed, not that they prove the criterion. Read the test: would it fail if the criterion were not met? For a criterion that is **not shown**, follow it by hand through the difference, or reject |
 | **Effect, in the words of the agent** | Is this what the item asked for? Nobody has checked these words, so compare them with the difference |
 | **Closing note of the agent** | What did it decide by itself, and what did it not check? After your approval, later agents read exactly this text. If it is wrong, reject |
 | **Difference** | Is there anything that the item does not need? |
 | **New or changed packages** | Each has its version, licence and date, and a known vulnerability is named. Does the item need the package? Is a version only a few days old, or a name one letter away from a known one? No gate finds a malicious package that nobody has reported |
 | **Gates** | Each has a result and its evidence. An earlier try that failed is still there: was it repaired, or worked around? |
+| **Gates that did not apply to this change** | Only in the pipeline `work`. A refactoring needs no failing test, for example. Each has the reason. Is the type of work right? |
 | **Not checked** | What tada says that it cannot know. This is your part |
 | **The pull request** | This is what others will see on GitHub |
 
@@ -74,6 +77,22 @@ tada approve --in-spite-of lint,reproduction <run id> <tree> "The fault only sho
 - **The check stays failed.** Your yes counts for this tree only, and changes nothing for the next change.
 - **The CI on GitHub can still fail** for the same reason.
 - **Nobody can accept the other checks:** protected files, secrets, packages, build and the tests. Then a person takes over.
+
+### Accept what the reviewer says
+
+The reviewer is an agent and can be wrong, or no review could be used. You can approve in spite of it, by the same rules as for a check that failed:
+
+| Name | What happened | A yes accepts |
+| --- | --- | --- |
+| `reviewer:blocked` | A finding that blocks still stands after the last try | The change goes to the product with this finding |
+| `reviewer:missing` | No reviewer has looked at this change | Only the checks and you have judged it. Read it with more care |
+
+```bash
+tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it names cannot happen: the caller refuses it"
+```
+
+- **Name everything that did not pass** in one list, with a comma: `lint,reviewer:blocked`. The page does it for you.
+- **The pull request says that there was a finding, and not what it says.** Your reason is there, so write nothing in it that readers of the repository may not know.
 
 *This guide was followed on a local stack up to here, on the pages and on the command line, and a change was rejected. An approval was not tried: tada refuses it for a run without a real model. That part comes from the code and its tests.*
 

@@ -81,6 +81,8 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	for _, r := range c.Results {
 		answer.Gates = append(answer.Gates, &tadav1.GateResult{Gate: r.Gate, Outcome: r.Outcome, Summary: r.Summary, NotChecked: r.NotChecked})
 	}
+	answer.Review = reviewMessage(c.required, c.Review.String, c.Results, c.Open)
+	answer.NotApplied = notAppliedMessage(c.required)
 	if c.evidence.ObjectKey != "" {
 		evidence, err := a.Objects.Evidence(ctx, c)
 		if err != nil {

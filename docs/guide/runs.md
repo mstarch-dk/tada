@@ -25,7 +25,7 @@ A run that you start uses the general pipeline `work`. With `--type` you confirm
 
 The type decides which checks count, so choose it with care. After the checks, a reviewer of another model family looks for faults. One that blocks sends the agent back to work.
 
-**`work` runs only with a script or a recording in place of a model so far** (`--mode fake` or `replay`). tada refuses a real model until its security review is done, and its change waits on its branch but cannot go to GitHub yet. Until then, fix a real bug with the older pipeline, which needs no type and has no reviewer:
+**`work` runs only with a script or a recording in place of a model so far** (`--mode fake` or `replay`). tada refuses a real model until its security review is done, and a change made with a script or a recording never goes to GitHub. Until then, fix a real bug with the older pipeline, which needs no type and has no reviewer:
 
 ```bash
 tada start --pipeline bugfix <id of the item>
@@ -49,7 +49,7 @@ One run usually goes like this:
 
 1. **An agent works** on the item in a sandbox.
 2. **[Gates](../architecture/pipeline.md#gates-of-phase-1) check its commit.** If one fails, the agent gets the result and tries again, three tries in all. After the last one, a person can [accept some of the checks](decide.md#accept-a-check-that-failed). A file that no agent may change ends the run at once.
-3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, but nobody can approve it yet.
+3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
 4. **The change stays on a branch of its own,** and waits for the [decision](decide.md).
 
 ## Answer a run

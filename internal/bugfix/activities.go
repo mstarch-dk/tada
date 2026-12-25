@@ -37,6 +37,7 @@ import (
 	"tada/internal/modelgateway"
 	"tada/internal/platformconfig"
 	"tada/internal/promotion"
+	findings "tada/internal/review" // a variable here is a review
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/sandbox"
@@ -758,12 +759,21 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 		evidence.Note, evidence.Dependencies, evidence.TestIntegrity = note, found.Dependencies, found.TestIntegrity
 		evidence.Criteria = criteriaOf(found.Criteria, review)
 		delivery.Staging = in.Head
+		required, verdict, err := a.required(in, run, found, review)
+		if err != nil {
+			return err
+		}
 		// First what the approver sees, so that no change waits without it.
 		if err := evidence.Store(ctx, db.New(a.Pool), a.Objects, agentrun.Bucket, in.Run, step); err != nil {
 			return err
 		}
+		if verdict == reviewPassed || verdict == reviewBlocked {
+			if err := findings.Store(ctx, db.New(a.Pool), a.Objects, agentrun.Bucket, in.Run, step, review); err != nil {
+				return err
+			}
+		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
-			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree), Review: pgText(in.Review.verdict()),
+			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree), Review: pgText(verdict), Requirements: required,
 		}); err != nil {
 			return err
 		}

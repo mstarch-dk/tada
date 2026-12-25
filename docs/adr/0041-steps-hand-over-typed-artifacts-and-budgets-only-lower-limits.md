@@ -34,7 +34,7 @@ The interpreter of [ADR-0032](0032-a-new-workflow-runs-pipelines-and-its-history
 ## Consequences
 
 - **Raising a limit in `run_controls` above the definitions has no effect.** Raise the budget in the definition too. The [runbook](../runbooks/stop-runs.md#change-a-limit) says so.
-- **Another pipeline can pass its gates and still not be promoted:** [internal/promotion](../../internal/promotion/README.md) asks for the seven gates of phase 1, until TASK-21.23 changes that. *Note 2026-12-25: `work` is such a pipeline.*
+- **Another pipeline can pass its gates and still not be promoted:** [internal/promotion](../../internal/promotion/README.md) asks for the seven gates of phase 1, until TASK-21.23 changes that. *Note 2026-12-25: no longer so. The promotion asks a change of `work` for the gates that applied to it.*
 - **A change of a prompt has an effect at once,** also in runs under way: a step takes the prompt and the gates of the worker of the moment. The manifest has their hashes.
 - **A change that cannot be stored as an artifact, because it is too large, ends the run** and goes to a person. The patch is kept.
 - The code for runs without the mark can go when none is left.

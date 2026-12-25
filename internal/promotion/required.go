@@ -44,6 +44,15 @@ type SkippedGate struct {
 
 const requirementsSchema = 1
 
+// Store returns what runs.requirements has. Nil stores nothing.
+func (r *Requirements) Store() ([]byte, error) {
+	if r == nil {
+		return nil, nil
+	}
+	r.Schema = requirementsSchema
+	return json.Marshal(r)
+}
+
 // readRequirements returns nil for a run that has none. What this code cannot
 // read is an error and never less strict.
 func readRequirements(data []byte) (*Requirements, error) {

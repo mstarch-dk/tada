@@ -590,6 +590,71 @@ func TestIncompleteEvidence(t *testing.T) {
 	refused("not stored")
 }
 
+// TestWhatApplied: a change of the pipeline work goes to the product by what it
+// had to show, and by nothing less.
+func TestWhatApplied(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
+	// A refactoring: no failing test, and no other test than before.
+	w.exec(t, `DELETE FROM gate_results WHERE gate = 'reproduction' AND step_id IN (SELECT id FROM steps WHERE run_id = $1)`, c.run)
+	applied := slices.DeleteFunc(slices.Clone(gates.All), func(g gates.Gate) bool { return g == gates.Reproduction })
+	store := func(review string, names ...gates.Gate) {
+		r := &Requirements{Tree: c.Tree, Reviewer: true, Doubted: []int{2}, NotApplied: []SkippedGate{{Gate: "reproduction", When: "x", Why: "The item is a refactoring."}}}
+		for _, name := range names {
+			r.Gates = append(r.Gates, RequiredGate{string(name), string(name)})
+		}
+		data, err := r.Store()
+		require.NoError(t, err)
+		w.exec(t, "UPDATE runs SET work_type = 'refactoring', review = $2, requirements = $3 WHERE id = $1", c.run, review, data)
+	}
+	see := func() *tadav1.GetChangeResponse {
+		seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))
+		require.NoError(t, err)
+		return seen.Msg
+	}
+	approve := func(who tadav1connect.ChangeServiceClient, reason string, named ...string) error {
+		_, err := who.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: c.run.String(), Tree: c.Tree, Reason: reason, InSpiteOf: named}))
+		return err
+	}
+	require.ErrorContains(t, approve(w.approver, ""), "reproduction has not passed", "without the record, the fixed list counts")
+
+	store("passed", applied...)
+	require.Empty(t, see().Problems)
+	require.Equal(t, "reproduction", see().NotApplied[0].Gate)
+	store("passed", append(slices.Clone(applied), gates.UnchangedTests)...)
+	require.ErrorContains(t, approve(w.approver, "why", "unchanged_tests"), "unchanged_tests has not passed", "it applied and has no result")
+	store("passed", slices.DeleteFunc(slices.Clone(applied), func(g gates.Gate) bool { return g == gates.Secrets })...)
+	require.ErrorContains(t, approve(w.approver, "why"), "check secrets was not part of this run")
+	store("passed", applied...)
+	w.exec(t, "UPDATE runs SET work_type = 'bug_fix' WHERE id = $1", c.run)
+	require.ErrorContains(t, approve(w.approver, "why"), "check reproduction was not part of this run")
+
+	store("none", applied...)
+	require.Equal(t, []string{"none", inSpiteOfNoReview}, []string{see().Review.Result, see().Review.InSpiteOf})
+	require.Empty(t, see().OpenGates, "it is no gate")
+	require.ErrorContains(t, approve(w.approver, ""), "no reviewer has looked")
+	require.ErrorContains(t, approve(w.approver, "why", inSpiteOfFinding), "exactly them")
+	require.ErrorContains(t, approve(w.approver, "", inSpiteOfNoReview), "needs a reason")
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(approve(w.as(t, "operator"), "why", inSpiteOfNoReview)))
+	require.NoError(t, approve(w.approver, "I read it line by line", inSpiteOfNoReview))
+
+	store("blocked", applied...) // not what the approver accepted
+	require.ErrorContains(t, w.tryRound(t), "this did not pass")
+	require.Empty(t, w.pulls(t))
+	store("none", applied...)
+	w.round(t)
+	w.requireStates(t, c, "open", "in_progress")
+	require.Len(t, w.pulls(t), 1)
+	body := see().PullRequestBody
+	for _, want := range []string{
+		"**No reviewer has looked at this change, and a person accepted that.** Reason of the approver: `I read it line by line`",
+		"| Did not apply | `reproduction`. The item is a refactoring. |", "doubts that the tests show these acceptance criteria of the item: 2.",
+	} {
+		require.Contains(t, body, want)
+	}
+}
+
 // TestInSpiteOfGates: an approval names exactly the gates that failed, with a
 // reason, and that goes to the product and into the audit log.
 func TestInSpiteOfGates(t *testing.T) {
@@ -640,7 +705,7 @@ func TestInSpiteOfGates(t *testing.T) {
 
 	// Another set of failures than the approved one.
 	pass("lint")
-	require.ErrorContains(t, w.tryRound(t), "accepts the failed gates")
+	require.ErrorContains(t, w.tryRound(t), "this did not pass")
 	require.Empty(t, w.pulls(t))
 	fail("lint", true)
 	w.round(t)

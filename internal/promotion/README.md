@@ -5,7 +5,7 @@ The promotion of tada (Think, Architect, Develop, Assure): it brings the change 
 ```bash
 go run ./cmd/tada review <run>                  # effect, difference, gates, cost, what was not checked
 go run ./cmd/tada file <run> <number> <new file>  # save a file that the difference does not show
-go run ./cmd/tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <gate,gate>] <run> <tree> ["why"]
+go run ./cmd/tada approve [--unseen <number>] [--not-shown <number>] [--in-spite-of <name,name>] <run> <tree> ["why"]
 go run ./cmd/tada reject <run> <tree> "why"
 go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 days, the signals behind it, and how often a failed gate was accepted
 ```
@@ -17,6 +17,8 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [keeper.go](keeper.go) | `integrations` | Copies the product's `main` to Forgejo, promotes, and follows every open pull request. Once a minute for each repository |
 | [github.go](github.go) | `integrations` | The few calls to GitHub that a promotion needs |
 | [change.go](change.go) | both | `Load` decides whether a change may be promoted |
+| [required.go](required.go) | all three | What a change of the pipeline `work` had to show, the minimum that no definition can loosen, and what a person can accept |
+| [review.go](review.go) | `api` | The result of the reviewer, without its words |
 | [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
@@ -48,6 +50,20 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 
 - **A look at the conditions stops nothing.** If it fails, the last one gets too old, and [the permission](../../docs/admin/unattended.md) does not count any more. Nothing uses the permission yet.
 
+## What a change had to show
+
+`judge` in [required.go](required.go) decides which gates count. `deliver` in [internal/bugfix](../bugfix/README.md) writes the record into `runs.requirements`, only for the pipeline `work`.
+
+| Run | What it needs |
+| --- | --- |
+| Without a record: `bugfix`, and older runs | All of `gates.All`. A review that is missing or blocks refuses the change |
+| With one | Each gate that applied, the minimum of its type, and a review that passed |
+
+- **The minimum goes by the check and not by the name of the gate,** and by `runs.work_type`, which a person confirmed. An unknown type counts as a bug fix.
+- **A record that this code cannot read is an error,** and never a reason to ask for less.
+- **`reviewer:blocked` and `reviewer:missing`** stand in `Open` with the gates that failed, so the same exact list covers them. They differ, so a yes to one is no yes to the other.
+- **This package never reads a finding** (threat T20). [review.ChangeAPI](../review/show.go) adds the words for the person, in the service `api` only. `TestNoWayToGitHub` guards it.
+
 ## Criteria without a test
 
 The evidence has each acceptance criterion of the item with its tests and their results, from the gate [`criteria`](../gates/README.md#the-test-of-each-acceptance-criterion), and the opinion of a reviewer, if one judged this tree.
@@ -58,7 +74,7 @@ The evidence has each acceptance criterion of the item with its tests and their 
 | `auto`, `plan` | Nobody has to confirm it. It is only listed |
 
 - **`Change.mode` is the one place that gives the mode.** It is always `manual`, until 30.4 [Modes] gives each run its own. An unknown mode counts as `manual`.
-- **The pull request lists the numbers** of the criteria with and without a test, and who accepted that. It has no text of a criterion, because the backlog may not be for everybody who can read the product. It knows the result of the gate only: 21.23 [General pipeline] has to add the opinion of the reviewer when it puts one into a pipeline.
+- **The pull request lists the numbers** of the criteria with and without a test, and who accepted that. It has no text of a criterion, because the backlog may not be for everybody who can read the product. A line of its own has the numbers of those that the reviewer doubts.
 - **A change from before this gate** has no criteria in its evidence. The page says so, and nothing needs a confirmation.
 
 ## Limits

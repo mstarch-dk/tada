@@ -125,6 +125,8 @@ flowchart LR
 
 *Note 2026-12-25: TASK-21.16 [Acceptance traceability] built the gate `criteria`. It looks up the tests that the plan names for each acceptance criterion, and only warns. Whether a test fits its criterion is a question for the reviewer, and until 21.23 [General pipeline] no pipeline has one.*
 
+*Note 2026-12-25, 21.23 [General pipeline]: the promotion asks for the gates that applied and for the reviewer. "Always" holds in the code too, so a definition cannot leave such a check out. The owner decided that `dependencies` is among them, because the code of a package runs in CI before anybody merges, and that `test_integrity` is not.*
+
 ## Alternatives considered
 
 - **A pipeline for each type.** Easy to predict and to compare. But each needs its own building, tests and upkeep, mixed work fits nowhere, and the steps would be nearly the same. What differs is the proof.

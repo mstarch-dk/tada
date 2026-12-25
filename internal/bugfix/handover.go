@@ -262,6 +262,42 @@ func (a *Activities) reviewed(ctx context.Context, in StepInput, step uuid.UUID)
 	return review, nil
 }
 
+// required is what a change of the pipeline work had to show, for the promotion
+// (ADR-0039), and the value of runs.review. The other pipelines store nothing, and
+// the promotion asks them for its fixed list of gates.
+func (a *Activities) required(in StepInput, run db.GetRunRow, found gates.Findings, review artifact.ReviewFindings) (stored []byte, verdict string, err error) {
+	settings, err := parseSettings(run.Settings)
+	if err != nil {
+		return nil, "", err
+	}
+	if verdict = in.Review.verdict(); settings.Pipeline != workName {
+		return nil, verdict, nil
+	}
+	flow, err := a.flow(workName)
+	if err != nil {
+		return nil, "", err
+	}
+	r := &promotion.Requirements{Tree: in.Tree, Gates: []promotion.RequiredGate{}, Reviewer: in.Review != nil || len(flow.Reviewers) > 0}
+	if r.Reviewer && (in.Review == nil || in.Review.Tree != in.Tree) { // it judged nothing, or another change
+		verdict = reviewNone
+	}
+	for _, g := range found.Applied {
+		r.Gates = append(r.Gates, promotion.RequiredGate{Gate: string(g.Gate), Check: string(g.Check)})
+	}
+	for _, g := range found.NotApplied {
+		r.NotApplied = append(r.NotApplied, promotion.SkippedGate{Gate: string(g.Gate), When: g.When, Why: g.Why})
+	}
+	if verdict != reviewNone {
+		for _, c := range review.Criteria {
+			if !c.Fits {
+				r.Doubted = append(r.Doubted, c.Criterion)
+			}
+		}
+	}
+	stored, err = r.Store()
+	return stored, verdict, err
+}
+
 // criteriaOf puts what the gate criteria found together with what the reviewer
 // thinks of the tests. A reviewer can only take away: a criterion whose tests do
 // not fit is not shown, and one without a test stays so whatever it says.

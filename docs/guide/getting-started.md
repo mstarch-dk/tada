@@ -59,7 +59,7 @@ It answers with a number, such as `GS-1`. On the pages: *Backlog*, your reposito
   tada start --pipeline bugfix <id of the item>
   ```
 
-  Without `--pipeline bugfix`, tada takes its [general pipeline](runs.md#which-pipeline), whose changes cannot go to GitHub yet.
+  Without `--pipeline bugfix`, tada takes its [general pipeline](runs.md#which-pipeline), which does not run with a real model yet.
 
 The command follows the run until it ends. Ctrl-C ends only the following, not the run. [Runs](runs.md) says what you see and what you can do meanwhile.
 
