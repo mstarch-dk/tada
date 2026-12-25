@@ -316,7 +316,7 @@ func workTypeOf(pipeline definition.Pipeline, confirmed, released string) (strin
 	}
 	switch {
 	case work == "":
-		return "", fmt.Errorf("the gates of the pipeline %s go by the type of work, so say which one it is: %s", pipeline.Name, types)
+		return "", fmt.Errorf("the gates of the pipeline %s go by the type of work, so say which one it is: %s. Give it with --type, or use --pipeline bugfix for a bug", pipeline.Name, types)
 	case !slices.Contains(pipeline.TaskTypes, work):
 		return "", fmt.Errorf("the pipeline %s is not for the type of work %q, but for %s", pipeline.Name, work, types)
 	}

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:42Z'
-updated_date: '2026-12-25T17:42:34Z'
+updated_date: '2026-12-25T17:49:32Z'
 field_updated_at:
   status: '2026-12-25T12:10:12.898Z'
   assignee: '2026-12-25T12:10:12.898Z'
-  content: '2026-12-25T17:42:34.341Z'
+  content: '2026-12-25T17:49:32.881Z'
 labels:
   - phase-2
   - definitions
@@ -161,6 +161,8 @@ Step B (2026-12-25), pull request 137: the pipeline work runs, started by hand w
 Step A is complete (2026-12-25, pull request 135). After 132 was merged it got the guides as a fifth kind of definition, the answer of the reviewer to each warning (review-findings version 3), and on_failure: person for unchanged_tests. make check passed on 505bfd1; the merge of main with 136 after it builds and passes the unit tests. Skipped: kill-test, which is only recommended, because the workflow did not change.
 
 Owner, 2026-12-25: the pipeline work is the default of tada start and tada run; --pipeline bugfix or bug takes the bugfix pipeline. Built in pull request 137. Not changed: the API without a name and auto-start still mean bugfix (auto-start is step D). Until 21.24 [Security review] and step C, a real bug fix needs --pipeline bugfix: the default is live and nothing in the code stops work with a real model.
+
+Owner, 2026-12-25: tada refuses the pipeline work with a real model (modes live and record) until 21.24 [Security review]. It is in Settings.check in internal/bugfix/bugfix.go, for starts by hand and by itself. Remove it when 21.24 is done; the test is TestNoRealModel. This replaces the last sentence of the note before.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

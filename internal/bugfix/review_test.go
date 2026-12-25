@@ -266,3 +266,18 @@ func TestFindingsText(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, text, "before its last change")
 }
+
+// TestNoRealModel: the general pipeline waits for its security review (TASK-21.24).
+func TestNoRealModel(t *testing.T) {
+	recorded := uuid.New()
+	for _, s := range []Settings{{GatewayMode: "live"}, {GatewayMode: "record"}, {GatewayMode: "fake", FakeScript: "s"}, {GatewayMode: "replay", RecordedRun: &recorded}} {
+		s.Executor = "openhands"
+		require.NoError(t, s.check("eu"), s.GatewayMode)
+		s.Pipeline = workName
+		if s.GatewayMode == "live" || s.GatewayMode == "record" {
+			require.ErrorContains(t, s.check("eu"), "before its security review")
+		} else {
+			require.NoError(t, s.check("eu"), s.GatewayMode)
+		}
+	}
+}

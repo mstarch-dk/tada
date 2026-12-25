@@ -28,6 +28,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 
 - **The person who starts it confirms the type of work.** It is stored in `runs.work_type`, and the [gates](../gates/README.md#which-gates-apply) of the run go by it. Without `--type`, the type from the release of the item counts. If there is none, the run does not start.
 - **The implementer and the reviewer need models of two families,** or the run does not start. Each role can also have its own executor and its own script: `--executor reviewer=fake:review-passes`, `--script reviewer=review-agent-pass`.
+- **It refuses a real model** until 21.24 [Security review]: the modes `live` and `record` do not start (`Settings.check`), by hand or by itself.
 - **Its change cannot be promoted yet.** [internal/promotion](../promotion/README.md) still asks for all nine gates of phase 1, also those that are not for this type of work.
 
 ## The reviewer

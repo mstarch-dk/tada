@@ -104,6 +104,9 @@ func (s Settings) check(dataLevel string) error {
 	case runtoken.Fake, runtoken.Replay:
 		return nil
 	case runtoken.Live, runtoken.Record:
+		if s.Pipeline == workName { // the owner's decision, until TASK-21.24
+			return errors.New("the general pipeline (work) may not use a real model before its security review. Fix a bug with --pipeline bugfix, or try this one with --mode fake")
+		}
 		if dataLevel == "none" {
 			return errors.New("no model may see this repository yet: its data level is none (docs/adr/0004)")
 		}

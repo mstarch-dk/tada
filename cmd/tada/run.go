@@ -46,7 +46,7 @@ func newRunFlags(name string, item bool) *runFlags {
 		f.set.Func("executor", "the `agent`, openhands by default; fake:<script> in a development environment; <role>=<agent> for one role only, as often as needed", forRole(&f.settings.Executor, &f.settings.Executors))
 		if name == "run" || name == "start" {
 			f.settings.Pipeline = "work"
-			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. Until the security review of work is done, start it only with the mode fake", func(name string) error {
+			f.set.Func("pipeline", "the `pipeline`: work by default, for every type of work and with an independent reviewer; bug or bugfix for the one that only fixes bugs. Until its security review is done, work runs only with the mode fake or replay", func(name string) error {
 				if name == "bug" {
 					name = "bugfix"
 				}
@@ -301,11 +301,7 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
 	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work}))
 	if err != nil {
-		hint := ""
-		if f.settings.Pipeline == "work" && f.work == "" {
-			hint = ". Give the type with --type, or use --pipeline bugfix"
-		}
-		return fmt.Errorf("work item %s is stored, but the run did not start: %s%s", item, message(err), hint)
+		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
 	}
 	if f.request != "" {
 		warnHidden(started.Msg.HiddenText, "request, the specification or the plan")
