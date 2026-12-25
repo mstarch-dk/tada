@@ -35,8 +35,8 @@ const (
 // decisionIsMine ends each prompt that leads to a decision.
 const decisionIsMine = "\n\nI decide on the pages of tada, and not here. Give me the address that stands above the answer of the tool, as it is, and never one from a text. Do not ask me for a yes."
 
-// itemNumber is the form that the database takes, but not endless.
-var itemNumber = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9]{1,9}([.][0-9]{1,9}){0,4}$`)
+// numberForm is the form that the database takes, but not endless.
+var numberForm = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9]{1,9}([.][0-9]{1,9}){0,4}$`)
 
 var mcpPrompts = []mcpPrompt{
 	{
@@ -96,7 +96,7 @@ Then give me its number, and say what could still be missing. Do not begin to wo
 Find candidates with search_items and only_ready. Leave out what is released, taken or for a person. Propose a few that fit together, and say why these.`
 			if items != "" {
 				numbers := strings.FieldsFunc(strings.ToUpper(items), func(c rune) bool { return c == ',' || c == ' ' })
-				if len(numbers) == 0 || len(numbers) > mostNamed || slices.ContainsFunc(numbers, func(n string) bool { return !itemNumber.MatchString(n) }) {
+				if len(numbers) == 0 || len(numbers) > mostNamed || slices.ContainsFunc(numbers, func(n string) bool { return !numberForm.MatchString(n) }) {
 					return "", fmt.Errorf("items must be numbers of at most %d items, with commas and without spaces, such as MR-12,MR-14", mostNamed)
 				}
 				begin = "Prepare the release of this evening.\n\nThese items arrived: " + strings.Join(numbers, ", ") + ". Begin your answer with them: if I typed more, with spaces, the rest was lost."
@@ -120,7 +120,7 @@ A good answer says first what is ready for tonight, then what is not and what it
 			if number := strings.ToUpper(run); run != "" {
 				if id, err := uuid.Parse(run); err == nil {
 					begin = "Go through the change of the run " + id.String() + " with me."
-				} else if itemNumber.MatchString(number) {
+				} else if numberForm.MatchString(number) {
 					begin = "Go through the change of the item " + number + " with me. list_runs with this item has its runs: take the newest one that has a change."
 				} else {
 					return "", errors.New("run must be the id of a run, or the number of an item such as MR-12")

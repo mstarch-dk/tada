@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T08:40:37Z'
-updated_date: '2026-12-25T09:50:57Z'
+updated_date: '2026-12-25T09:56:05Z'
 field_updated_at:
   status: '2026-12-25T09:50:57.586Z'
   assignee: '2026-12-25T09:50:57.586Z'
-  content: '2026-12-25T09:50:57.586Z'
+  content: '2026-12-25T09:56:05.578Z'
 labels:
   - assistants
   - mcp
@@ -60,3 +60,11 @@ Check first how Claude Code shows the prompts of a server, and whether they are 
 6. Draft pull request at the first commit. docs/assistants.md, guide, agent-instructions.md, T32.
 7. Try each prompt once with a real assistant and its token on throwaway data. Then make check once, finalize, ready.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Checked first (2026-12-25, Claude Code 2.1.352): the prompts of a server are commands, /mcp__<server>__<prompt>, and the client fetches the text with prompts/get. A trial with a throwaway server showed how it splits arguments: the export is slow arrives as the; in quotation marks it arrives whole; what is too much is dropped without a word. Decision: worth it, next to the instructions and not instead of them.
+
+Decided: (1) A prompt has one argument at most, it can be left out, and the text says what arrived. (2) A prompt asks api for nothing. (3) Runs that wait for a person (21.15) were in the answers of read_status and read_run already, but no words pointed there, and read_run named the page as the place to decide, which it is not before 30.4 [Modes]. Both are repaired here; it is only reading.
+<!-- SECTION:NOTES:END -->
