@@ -144,6 +144,8 @@ type GateResult struct {
 	NotChecked []string `json:"not_checked"`
 	// Feedback tells the next try what to repair, with the output of commands.
 	Feedback string `json:"feedback,omitempty"`
+	// ForPerson: a person can approve the change in spite of this failure.
+	ForPerson bool `json:"for_person,omitempty"`
 }
 
 // Questions are what an agent must know before it can go on.

@@ -39,6 +39,14 @@ var checks = []check{
 	{names: []string{string(ExistingTests)}, needs: []string{string(ChangedFiles)}, run: one((*job).existing)},
 }
 
+// blocking are the checks that no definition can loosen: without them nothing can
+// be judged, or a yes could not be taken back (ADR-0046).
+var blocking = []string{string(ChangedFiles), string(Secrets), string(Dependencies), string(Build), string(Tests)}
+
+// Blocks says whether the gate is one that nobody can approve in spite of, also
+// if a stored result says something else.
+func Blocks(gate string) bool { return slices.Contains(blocking, gate) }
+
 func one(run func(*job, context.Context) (Result, error)) func(*job, context.Context) ([]Result, error) {
 	return func(j *job, ctx context.Context) ([]Result, error) {
 		result, err := run(j, ctx)
@@ -61,6 +69,8 @@ type defined struct {
 	when *rule.When // nil: it always applies
 	// warns: a change that does not meet the rule goes on all the same.
 	warns bool
+	// person can approve a change in spite of the gate.
+	person bool
 }
 
 // NewPlan makes a plan from the stages of a gate step and the definitions of the
@@ -87,12 +97,12 @@ func NewPlan(stages [][]string, gates map[string]definition.Gate) (*Plan, error)
 			if err != nil {
 				return nil, fmt.Errorf("the rule of the gate %s: %w", name, err)
 			}
-			made := defined{name: Gate(name), rule: pass, warns: gate.OnFailure == definition.Warn}
+			made := defined{name: Gate(name), rule: pass, warns: gate.OnFailure == definition.Warn, person: gate.OnFailure == definition.Person}
 			needed := slices.ContainsFunc(checks, func(c check) bool {
 				return slices.Contains(c.needs, gate.Check) || len(c.names) > 1 && slices.Contains(c.names, gate.Check)
 			})
-			if made.warns && needed {
-				return nil, fmt.Errorf("the gate %s: others need its check, so it has to block and cannot only warn", name)
+			if (made.warns || made.person) && slices.Contains(blocking, gate.Check) {
+				return nil, fmt.Errorf("the gate %s: the check %s always blocks, so on_failure cannot be %s", name, gate.Check, gate.OnFailure)
 			}
 			if gate.When != "" {
 				if needed {
@@ -175,6 +185,7 @@ func (j *job) judge(check Gate, result *Result, found any, problems []string, go
 		if gate.warns {
 			result.Outcome, result.Stop = Warned, false
 		}
+		result.ForPerson = gate.person && !result.Stop
 		return nil
 	}
 	result.Outcome, result.Summary, result.Stop = Passed, good, false

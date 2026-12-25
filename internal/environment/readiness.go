@@ -184,14 +184,18 @@ func (r Report) Verdict() Verdict {
 	if len(passed) == 0 {
 		return NotReady
 	}
-	known := len(r.Failing())+len(r.Flaky()) > 0
+	known, linted := len(r.Failing())+len(r.Flaky()) > 0, false
 	for _, command := range r.Commands {
 		// A test command that fails without a test to blame did not do its work.
+		if command.Failures > 0 && command.Kind == "lint" { // the gates do not blame a change for it
+			linted = true
+			continue
+		}
 		if command.Failures > 0 && (command.Kind != "test" || !known) {
 			return NotReady
 		}
 	}
-	if known {
+	if known || linted {
 		return KnownFailures
 	}
 	return Ready

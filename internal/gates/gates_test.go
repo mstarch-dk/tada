@@ -402,6 +402,18 @@ func TestGates(t *testing.T) {
 	alone.alone = true
 	report = alone.judge(l.change(l.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"})))
 	require.Equal(t, []Gate{Lint}, failed(report))
+	require.Contains(t, report.NotRun, Tests, "the agent repairs it first")
+	require.Empty(t, report.Open())
+	// After the last try, a person has to know the rest.
+	last := alone.change(alone.commit(map[string]string{"cmd/stockroom/x.go": "package main\n\nfunc unused() {}\n"}))
+	last.Last = true
+	report = alone.judge(last)
+	require.Empty(t, report.NotRun)
+	require.Equal(t, []Gate{Lint}, report.Open())
+	require.False(t, report.Passed())
+	var forPerson []string
+	require.NoError(t, l.pool.QueryRow(t.Context(), "SELECT array_agg(gate) FROM gate_results WHERE step_id = $1 AND for_person", last.Step).Scan(&forPerson))
+	require.Equal(t, []string{"lint"}, forPerson)
 
 	// A test that puts a pipe in the place of the report does not stop the gates.
 	l.patched(test, fix)
@@ -501,6 +513,14 @@ func TestKnownFailures(t *testing.T) {
 	l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")
 	report = l.past(l.commit(map[string]string{"internal/supplier/known_test.go": ""}))
 	require.Equal(t, []Gate{Tests}, failed(report))
+
+	// Findings of a linter on main do not stop the work, and the approver reads it.
+	l.git("checkout", "--quiet", "--force", l.main)
+	l.main = l.commit(map[string]string{"cmd/stockroom/y.go": "package main\n\nfunc unused() {}\n"})
+	require.NotEmpty(t, l.baseline().LintFailed)
+	report = l.judge(l.change(l.patched("go-stockroom/bug/reproduction", "go-stockroom/bug/fix")))
+	require.True(t, report.Passed(), report.Feedback())
+	require.Contains(t, strings.Join(of(report, Lint).NotChecked, "\n"), "cannot tell old findings from new ones")
 
 	// Nothing can be judged if main does not build.
 	l.git("checkout", "--quiet", "--force", l.main)

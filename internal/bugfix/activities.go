@@ -735,7 +735,7 @@ func (a *Activities) Judge(ctx context.Context, in StepInput) (verdict Verdict, 
 			return err
 		}
 		defer remove()
-		change.Plan, change.Work = plan, work
+		change.Plan, change.Work, change.Last = plan, work, in.Last
 		if verdict, err = a.Gates.Judge(ctx, change); err != nil {
 			return err
 		}

@@ -64,8 +64,8 @@ FROM runs r
 WHERE r.id = @run_id;
 
 -- name: CreateApproval :one
-INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO approvals (run_id, tree_hash, decision, reason, is_exception, decided_by, in_spite_of)
+VALUES ($1, $2, $3, $4, $5, $6, @in_spite_of::text[])
 RETURNING id;
 
 -- name: CreateAssistantToken :one

@@ -168,6 +168,8 @@ type Command struct {
 	Run      string  `json:"run"`
 	ExitCode int     `json:"exit_code"`
 	Seconds  float64 `json:"seconds"`
+	// FailedOnMain is only set for linters.
+	FailedOnMain bool `json:"failed_on_main"`
 }
 
 // Tests has a comparison for each command that runs tests.

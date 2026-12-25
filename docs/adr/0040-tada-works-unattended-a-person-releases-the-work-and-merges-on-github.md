@@ -89,7 +89,7 @@ The agent makes a plan in every mode. In `plan` and `manual`, tada ends the firs
 | A new package | Approval | The checks for known vulnerabilities and licences decide. **Noted** |
 | A criterion without a test | Confirmation | **Noted as not shown** |
 | The type does not fit | New release | The checks of both types apply. **Noted** |
-| The reviewer still blocks, or a gate still fails, after three tries | A person takes over | **Draft pull request** that says what failed |
+| The reviewer still blocks, or a gate still fails, after three tries | A person takes over. *Since 2026-12-25, a person can approve in spite of four of the gates ([ADR-0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md))* | **Draft pull request** that says what failed |
 | The product moved, so the results no longer count | A person starts again | tada checks again by itself, and lets the agent repair a conflict once |
 | A person corrects a released item | The release ends | It stays, if that person may release. A change by an assistant or an agent still ends it |
 

@@ -74,6 +74,8 @@ type Approval struct {
 	IsException bool
 	DecidedBy   pgtype.UUID
 	DecidedAt   pgtype.Timestamptz
+	// The gates that failed for this tree, and that the person accepted
+	InSpiteOf []string
 }
 
 // What a step produced: patches, reports, evidence. Never changed. The content is in object storage
@@ -233,6 +235,8 @@ type GateResult struct {
 	NotChecked         []string
 	EvidenceArtifactID pgtype.UUID
 	CreatedAt          pgtype.Timestamptz
+	// The gate failed, and its definition lets a person approve the change in spite of it
+	ForPerson bool
 }
 
 // Only for the hello path, which tests the local stack

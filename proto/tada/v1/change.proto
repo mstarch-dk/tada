@@ -57,6 +57,9 @@ message GetChangeResponse {
   // agent names a criterion for them, and new names in them. A client shows them
   // first. Not set: no gate looked at them.
   ChangedTests changed_tests = 18;
+  // The gates that failed and that the approver can accept with a reason. A
+  // client shows them first. Such a gate is not in problems.
+  repeated string open_gates = 19;
 }
 
 message ChangedTests {
@@ -172,6 +175,8 @@ message Decision {
   google.protobuf.Timestamp decided_at = 4;
   // The person started or steered the run (ADR-0019).
   bool exception = 5;
+  // The gates that failed and that the approver accepted.
+  repeated string in_spite_of = 6;
 }
 
 message Promotion {
@@ -184,11 +189,14 @@ message ApproveChangeRequest {
   string run_id = 1;
   // The tree that the person saw.
   string tree = 2;
-  // Can be empty.
+  // Can be empty, unless in_spite_of names a gate. It is then on the pull request.
   string reason = 3;
   // How many files are unseen in this change. The person confirms with it that
   // the diff did not show them; another number is refused.
   int32 unseen = 4;
+  // Exactly the open gates of this change. The person confirms with it that they
+  // failed; another list is refused.
+  repeated string in_spite_of = 5;
 }
 
 message ApproveChangeResponse {

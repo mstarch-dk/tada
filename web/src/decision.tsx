@@ -5,6 +5,15 @@ import type { GetChangeResponse } from "./gen/tada/v1/change_pb";
 import { Text } from "./text";
 import { Badge, Problem, Section, Time } from "./ui";
 
+/** What an approval in spite of a gate means. tada review has the same words. */
+export const accepting = (gate: string) =>
+  ({
+    lint: "the findings of the linters go to the product with the change.",
+    test_integrity: "the change to the tests that were there goes to the product. A fault can hide behind it.",
+    existing_tests: "tests as they were before the change do not pass on it. Something that worked can be broken.",
+    reproduction: "no new test shows that the change repairs what it should. Only you have judged it.",
+  })[gate] ?? "the change goes to the product although it does not meet this rule.";
+
 /**
  * Approves or rejects the tree that this page shows, and no other: the tree
  * comes from the same answer as the diff above it. If the change has another
@@ -17,7 +26,7 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
-  const { tree, decision, promotion } = change;
+  const { tree, decision, promotion, openGates } = change;
   const unseen = change.files.filter((file) => file.unseen);
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
@@ -25,11 +34,14 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   // An approval can be taken back until the merge. A change without a decision can always be rejected.
   const canReject = mayDecide && !over && (!decision || (decision.decision === "approved" && change.problems.length === 0));
 
+  const needsReason = asking === "reject" || openGates.length > 0;
+  const notReady = (needsReason && reason.trim() === "") || (asking === "approve" && unseen.length > 0 && !confirmed);
+
   const send = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length });
+      if (asking === "approve") await api.changes.approveChange({ runId: run, tree, reason, unseen: unseen.length, inSpiteOf: openGates });
       else await api.changes.rejectChange({ runId: run, tree, reason });
       setAsking(undefined);
       setReason("");
@@ -50,6 +62,11 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
         <p>
           <Badge>{decision.decision}</Badge> by <Text>{decision.login}</Text>, <Time at={decision.decidedAt} />
           {decision.exception && <span className="tag">exception: this person also started or steered the run</span>}
+          {decision.inSpiteOf.length > 0 && (
+            <span className="under">
+              In spite of these gates, which failed: <Text>{decision.inSpiteOf.join(", ").replaceAll("_", " ")}</Text>
+            </span>
+          )}
           {decision.reason && (
             <span className="under">
               <Text>{decision.reason}</Text>
@@ -96,6 +113,21 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
               {promotion && " tada closes its pull request."}
             </p>
           )}
+          {asking === "approve" && openGates.length > 0 && (
+            <>
+              <p className="warning">You accept that {openGates.length === 1 ? "this gate" : "these gates"} failed:</p>
+              <ul>
+                {openGates.map((gate) => (
+                  <li key={gate}>
+                    <strong>
+                      <Text>{gate.replaceAll("_", " ")}</Text>
+                    </strong>
+                    : {accepting(gate)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {asking === "approve" && unseen.length > 0 && (
             <>
               <p className="warning">This page did not show you {unseen.length === 1 ? "one file" : `${unseen.length} files`} of this change:</p>
@@ -114,11 +146,15 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
             </>
           )}
           <label>
-            {asking === "approve" ? "Reason (can be empty)" : "Reason (a person must be able to go on from it)"}
-            <textarea value={reason} maxLength={1900} rows={3} required={asking === "reject"} onChange={(e) => setReason(e.target.value)} />
+            {asking === "reject"
+              ? "Reason (a person must be able to go on from it)"
+              : needsReason
+                ? "Reason (it is on the pull request, for everybody who can read that repository)"
+                : "Reason (can be empty)"}
+            <textarea value={reason} maxLength={1900} rows={3} required={needsReason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
-            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || (asking === "reject" ? reason.trim() === "" : unseen.length > 0 && !confirmed)}>
+            <button className={asking === "approve" ? "primary" : "danger"} type="submit" disabled={busy || notReady}>
               {asking === "approve" ? `Approve ${tree.slice(0, 12)}` : `Reject ${tree.slice(0, 12)}`}
             </button>
             <button type="button" disabled={busy} onClick={() => setAsking(undefined)}>

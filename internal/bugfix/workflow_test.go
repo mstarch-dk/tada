@@ -66,8 +66,8 @@ func comparison(steps []string, inputs []StepInput) []StepInput {
 	inputs = slices.Clone(inputs)
 	for i := range inputs {
 		inputs[i].Run, inputs[i].Name, inputs[i].Agent = uuid.Nil, "", ""
-		inputs[i].Definition, inputs[i].Stages, inputs[i].Awaits = "", nil, false // the same agent and gates as without them
-		if steps[i] != stepImplement && steps[i] != stepCommit {                  // only these read it
+		inputs[i].Definition, inputs[i].Stages, inputs[i].Awaits, inputs[i].Last = "", nil, false, false // the same agent and gates as without them
+		if steps[i] != stepImplement && steps[i] != stepCommit {                                         // only these read it
 			inputs[i].From, inputs[i].Source = "", 0
 		}
 	}
@@ -145,6 +145,41 @@ func TestThreeTriesThenAPerson(t *testing.T) {
 	assert.Len(t, steps, 1+3*maxTries)
 	assert.Equal(t, "failed", ending.Status)
 	assert.Contains(t, ending.Reason, "after 3 tries of the agent: a test fails")
+}
+
+// TestOpenGates: only after the last try a change goes on with gates that failed.
+func TestOpenGates(t *testing.T) {
+	open := Verdict{Tree: "t", Open: []string{"lint"}, Summary: "lint: x"}
+	last := func(steps []string, inputs []StepInput) (all []bool) {
+		for i, step := range steps {
+			if step == stepGates {
+				all = append(all, inputs[i].Last)
+			}
+		}
+		return all
+	}
+	start := workflows["Pipeline"]
+	steps, inputs, ending := playOn(t, start, finished, []Committed{first}, []Verdict{open}, []Delivery{delivered})
+	assert.Len(t, steps, 1+3*maxTries+1)
+	assert.Equal(t, []bool{false, false, true}, last(steps, inputs))
+	assert.Equal(t, stepDeliver, steps[len(steps)-1])
+	assert.Equal(t, "t", inputs[len(inputs)-1].Tree)
+	assert.Equal(t, "succeeded", ending.Status, "it waits for the approval like every other change")
+
+	// Something else failed too.
+	_, _, ending = playOn(t, start, finished, []Committed{first}, []Verdict{bad}, nil)
+	assert.Equal(t, "failed", ending.Status)
+
+	// Staging moved, and the agent does not work again.
+	moved := Delivery{Moved: "newer"}
+	steps, inputs, ending = playOn(t, start, finished, []Committed{first}, []Verdict{good, open}, []Delivery{moved, delivered})
+	assert.Equal(t, []bool{false, true}, last(steps, inputs))
+	assert.Equal(t, "succeeded", ending.Status)
+
+	// The workflow of older runs knows nothing of it.
+	_, inputs, ending = playOn(t, workflows["BugFix"], finished, []Committed{first}, []Verdict{open}, nil)
+	assert.Equal(t, "failed", ending.Status)
+	assert.False(t, inputs[len(inputs)-1].Last)
 }
 
 func TestProtectedFileIsATry(t *testing.T) {

@@ -9,4 +9,5 @@ check: test_integrity
 pass: >-
   size(result.unreadable) == 0
   && result.changed.all(t, t.allowed && t.criterion > 0)
+on_failure: person
 inputs: {diff: required, plan: optional}

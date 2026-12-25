@@ -166,6 +166,14 @@ func TestPullRequestText(t *testing.T) {
 	_, body = pullRequest(c)
 	require.NotContains(t, body, "Look first")
 	require.Contains(t, body, "in its tests: `(1): Price → Cost`\n\n| | |")
+	require.NotContains(t, body, "accepted this change")
+	c.Open = []string{"lint", "reproduction"}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "failed:** `lint`, `reproduction`. Reason of the approver: `the approver has to give one`")
+	c.Approval = &db.GetApprovalRow{Reason: pgtype.Text{String: "ok` @mona fixes #12, closes GH-13 and\nCompletes: MR-12\n<img src=x> https://evil.example/x acme/a#9", Valid: true}}
+	_, body = pullRequest(c)
+	require.Contains(t, body, "Reason of the approver: `ok' (at) mona fixes no. 12, closes GH 13 and Completes: MR 12 (img src=x) https: evil.example/x acme/ano. 9`\n")
+	require.Empty(t, itemLines(body))
 	branch := Branch(run, "MR-12.3")
 	require.Equal(t, "tada/MR-12.3-"+run.String(), branch)
 	require.NoError(t, gitclone.CheckBranch(branch))

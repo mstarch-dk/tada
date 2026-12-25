@@ -321,6 +321,21 @@ func TestApprovals(t *testing.T) {
 		_, err = approve(approver, uuid.New())
 		requireCode(t, connect.CodeNotFound, err)
 	})
+	t.Run("in spite of a gate", func(t *testing.T) {
+		accept := func(reason string) Decision {
+			return Decision{RunID: run(operator, operator, ""), Approved: true, Reason: reason, InSpiteOf: []string{"lint"}}
+		}
+		_, err := decide(approver, accept(""))
+		requireCode(t, connect.CodeInvalidArgument, err)
+		_, err = decide(operator, accept("why"))
+		requireCode(t, connect.CodePermissionDenied, err)
+		d := accept("why")
+		_, err = decide(approver, d)
+		require.NoError(t, err)
+		var gates []string
+		require.NoError(t, w.pool.QueryRow(t.Context(), "SELECT in_spite_of FROM approvals WHERE run_id = $1", d.RunID).Scan(&gates))
+		require.Equal(t, []string{"lint"}, gates)
+	})
 	t.Run("the age of the login", func(t *testing.T) {
 		token := w.login(Approver)
 		w.exec("UPDATE sessions SET logged_in_at = now() - interval '59 minutes'")

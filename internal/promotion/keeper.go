@@ -444,9 +444,9 @@ func (k *Keeper) next(ctx context.Context, repository db.ListRepositoriesRow, sy
 	if err != nil {
 		return err
 	}
-	if len(change.Problems) > 0 {
+	if obstacles := change.obstacles(); len(obstacles) > 0 {
 		// api did not allow the approval with these, so something has changed.
-		return fmt.Errorf("the approved change %s is not promoted: %q", run, change.Problems)
+		return fmt.Errorf("the approved change %s is not promoted: %q", run, obstacles)
 	}
 	if held, err := k.held(ctx, repository, run); err != nil || held {
 		return err
@@ -470,8 +470,8 @@ func (k *Keeper) promote(ctx context.Context, repository db.ListRepositoriesRow,
 	if err != nil {
 		return err
 	}
-	if change.StagingTree.String != tree || len(change.Problems) > 0 {
-		return fmt.Errorf("the change %s is not promoted: %q", run, change.Problems)
+	if obstacles := change.obstacles(); change.StagingTree.String != tree || len(obstacles) > 0 {
+		return fmt.Errorf("the change %s is not promoted: %q", run, obstacles)
 	}
 	if err := k.reach(recorded); err != nil {
 		return err

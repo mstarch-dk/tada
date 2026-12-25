@@ -17,7 +17,7 @@ The order comes from the definition [bugfix.yaml](../../definitions/pipelines/bu
 | `implement` | An agent works in a sandbox ([agentrun](../agentrun/README.md)), with the prompt, inputs and budget of its definition. Its result is a patch, and the artifacts `diff` and [`plan`](#the-plan-of-the-agent). It can also end the run without a change |
 | `ask` | Only in a run that [may wait](#a-run-that-waits-for-a-person). `Wait` puts it aside, and `Resume` (the step `resume`) brings it back |
 | `commit` | tada applies the patch in its own clone and pushes it to the branch of the run |
-| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all |
+| `gates` | Judges the commit with the gates and stages of the definition, and writes the artifact `gate-results`. Failed: the agent tries again with the results, as often as `max_rounds` says: 3 tries in all. After the last one, a change also goes on if a person can approve in spite of all gates that failed |
 | `deliver` | The step `human_approval`. Puts the tree that passed in staging, as one commit. If another change was faster, all gate steps after the last agent judge again on the newer staging. Also stores what the [person who decides](../promotion/README.md) will see: the difference and the last words of the agent |
 | `End` | After `promote`, or when a person has to take over. Ends the run and its credentials, and pauses the repository after several failures or an unusual cost. The work item stays `in_progress` in staging, or goes to `needs_person`. If the agent ended the run without a change, its plan decides about the state |
 

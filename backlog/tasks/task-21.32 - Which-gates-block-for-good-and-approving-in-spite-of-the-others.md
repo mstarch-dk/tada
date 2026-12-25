@@ -1,12 +1,15 @@
 ---
 id: TASK-21.32
 title: Which gates block for good, and approving in spite of the others
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-25T10:30:19Z'
-updated_date: '2026-12-25T10:35:44Z'
+updated_date: '2026-12-25T10:42:12Z'
 field_updated_at:
   content: '2026-12-25T10:35:44.524Z'
+  status: '2026-12-25T10:42:12.853Z'
+  assignee: '2026-12-25T10:42:12.853Z'
 labels:
   - gates
   - phase-2
@@ -34,6 +37,9 @@ ordinal: 122000
 workflow_history:
   - at: '2026-12-25T10:30:19Z'
     status: To Do
+  - at: '2026-12-25T10:42:12Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

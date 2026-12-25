@@ -69,6 +69,8 @@ type StepInput struct {
 	// Awaits: an await_input follows this step of an agent, so the run can wait
 	// for a person. runs.waits says whether it does.
 	Awaits bool `json:",omitempty"`
+	// Last: no agent works after these gates.
+	Last bool `json:",omitempty"`
 }
 
 // Committed is the work of an agent on the branch of the run.

@@ -157,6 +157,57 @@ func (q *Queries) ListMergedPromotions(ctx context.Context, repositoryID pgtype.
 	return items, nil
 }
 
+const listOpenGates = `-- name: ListOpenGates :many
+SELECT g.gate, count(*) AS open,
+       count(*) FILTER (WHERE a.decision = 'approved') AS approved,
+       count(*) FILTER (WHERE a.decision = 'rejected') AS rejected
+FROM runs r
+JOIN work_items w ON w.id = r.work_item_id
+JOIN repositories p ON p.id = w.repository_id
+JOIN LATERAL (
+    SELECT s.id FROM steps s
+    WHERE s.run_id = r.id AND EXISTS (SELECT FROM gate_results own WHERE own.step_id = s.id AND own.tree_hash = r.staging_tree)
+    ORDER BY s.started_at DESC, s.attempt DESC LIMIT 1) last ON true
+JOIN gate_results g ON g.step_id = last.id AND g.tree_hash = r.staging_tree AND g.for_person
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+WHERE r.status = 'succeeded' AND ($1::text = '' OR p.staging_name = $1 OR p.product_name = $1)
+GROUP BY g.gate ORDER BY g.gate
+`
+
+type ListOpenGatesRow struct {
+	Gate     string
+	Open     int64
+	Approved int64
+	Rejected int64
+}
+
+// How often a change came to a person although a gate had failed, and what the
+// person decided. Only the last results of the tree in staging count.
+func (q *Queries) ListOpenGates(ctx context.Context, repository string) ([]ListOpenGatesRow, error) {
+	rows, err := q.db.Query(ctx, listOpenGates, repository)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenGatesRow
+	for rows.Next() {
+		var i ListOpenGatesRow
+		if err := rows.Scan(
+			&i.Gate,
+			&i.Open,
+			&i.Approved,
+			&i.Rejected,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutcomeSignals = `-- name: ListOutcomeSignals :many
 SELECT id, kind, coalesce(commit_sha, '')::text AS commit_sha, coalesce(pull_request_number, 0)::integer AS pull_request_number,
        commits, target_commits, target_pulls, coalesce(author, '')::text AS author, coalesce(author_can_write, false)::boolean AS author_can_write,

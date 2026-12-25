@@ -20,6 +20,7 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/modelgateway"
 )
 
 // API implements tada.v1.ChangeService. internal/auth refuses people without the
@@ -71,7 +72,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	}
 	answer := &tadav1.GetChangeResponse{
 		Repository: c.StagingName, Product: c.ProductName, Title: c.Title, SourceUrl: c.SourceUrl.String,
-		Tree: c.StagingTree.String, Problems: c.Problems, CostMicroeuro: c.CostMicroeuro,
+		Tree: c.StagingTree.String, Problems: c.Problems, OpenGates: c.Open, CostMicroeuro: c.CostMicroeuro,
 	}
 	if !c.StagingTree.Valid {
 		return connect.NewResponse(answer), nil
@@ -116,14 +117,11 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			})
 		}
 	}
-	approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String})
-	if err == nil {
+	if approval := c.Approval; approval != nil {
 		answer.Decision = &tadav1.Decision{
 			Decision: approval.Decision, Reason: approval.Reason.String, Login: approval.Login,
-			DecidedAt: timestamppb.New(approval.DecidedAt.Time), Exception: approval.IsException,
+			DecidedAt: timestamppb.New(approval.DecidedAt.Time), Exception: approval.IsException, InSpiteOf: approval.InSpiteOf,
 		}
-	} else if !isNoRows(err) {
-		return nil, internal(err)
 	}
 	promotion, err := q.GetPromotion(ctx, pgUUID(run))
 	if err == nil {
@@ -174,7 +172,7 @@ func sameTree(c Change, tree string) error {
 
 // ApproveChange implements tadav1connect.ChangeServiceHandler.
 func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.ApproveChangeRequest]) (*connect.Response[tadav1.ApproveChangeResponse], error) {
-	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true, int(req.Msg.Unseen))
+	exception, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, true, int(req.Msg.Unseen), req.Msg.InSpiteOf)
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -183,13 +181,13 @@ func (a API) ApproveChange(ctx context.Context, req *connect.Request[tadav1.Appr
 
 // RejectChange implements tadav1connect.ChangeServiceHandler.
 func (a API) RejectChange(ctx context.Context, req *connect.Request[tadav1.RejectChangeRequest]) (*connect.Response[tadav1.RejectChangeResponse], error) {
-	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false, 0); err != nil {
+	if _, err := a.decide(ctx, req.Msg.RunId, req.Msg.Tree, req.Msg.Reason, false, 0, nil); err != nil {
 		return nil, internal(err)
 	}
 	return connect.NewResponse(&tadav1.RejectChangeResponse{}), nil
 }
 
-func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, unseen int) (exception bool, err error) {
+func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, unseen int, inSpiteOf []string) (exception bool, err error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
 		return false, refuse(connect.CodeUnauthenticated, "who are you?")
@@ -222,16 +220,17 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 		if err := sameTree(c, tree); err != nil {
 			return err
 		}
-		before, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: tree})
-		if err != nil && !isNoRows(err) {
-			return err
-		}
-		decided := err == nil
-		if decided && (approved || before.Decision != "approved") {
+		decided := c.Approval != nil
+		if decided && (approved || c.Approval.Decision != "approved") {
 			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
 		}
 		if approved && len(c.Problems) > 0 {
 			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+		}
+		if approved {
+			if err := accepts(c, inSpiteOf, reason); err != nil {
+				return err
+			}
 		}
 		var evidence Evidence
 		if approved {
@@ -251,7 +250,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			if err := caller.May(auth.Approve); err != nil {
 				return err
 			}
-		} else if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason}); err != nil {
+		} else if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason, InSpiteOf: inSpiteOf}); err != nil {
 			return err
 		}
 		if approved {
@@ -275,7 +274,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 				return err
 			}
 		}
-		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception, "unseen": unseen})
+		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception, "unseen": unseen, "in_spite_of": append([]string{}, inSpiteOf...)})
 		if err != nil {
 			return err
 		}
@@ -285,6 +284,21 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 		})
 	})
 	return exception, err
+}
+
+// accepts refuses an approval that does not name exactly the gates that failed.
+func accepts(c Change, gates []string, reason string) error {
+	switch {
+	case !sameGates(gates, c.Open) && len(c.Open) == 0:
+		return refuse(connect.CodeFailedPrecondition, "no gate failed that you could accept; look at the change again")
+	case !sameGates(gates, c.Open):
+		return refuse(connect.CodeFailedPrecondition, "these gates failed: "+strings.Join(c.Open, ", ")+". An approval has to name exactly them; look at the change again")
+	case len(c.Open) > 0 && reason == "":
+		return refuse(connect.CodeInvalidArgument, "an approval in spite of a gate needs a reason")
+	case len(c.Open) > 0 && modelgateway.Redact(reason, nil) != reason:
+		return refuse(connect.CodeInvalidArgument, "the reason looks as if it has a secret in it, and it would be on the pull request")
+	}
+	return nil
 }
 
 func shorten(s string, most int) string {

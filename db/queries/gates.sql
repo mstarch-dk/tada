@@ -17,8 +17,8 @@ INSERT INTO artifacts (step_id, type, object_key, sha256, size_bytes) VALUES ($1
 ON CONFLICT (object_key) DO NOTHING;
 
 -- name: CreateGateResult :exec
-INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id, for_person)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: GetGateReportForTree :one
 -- The report of the last gates that ran for this tree in this run.

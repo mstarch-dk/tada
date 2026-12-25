@@ -144,13 +144,15 @@ func (r *pipelineRun) do(ctx workflow.Context, name string, activity, result any
 	return workflow.ExecuteActivity(ctx, activity, in).Get(ctx, result)
 }
 
-// judge runs the gates of a step.
-func (r *pipelineRun) judge(step definition.Step) (Verdict, error) {
+// judge runs the gates of a step. After the last try, a change also goes on if a
+// person can approve it in spite of what failed (ADR-0046).
+func (r *pipelineRun) judge(step definition.Step, last bool) (Verdict, error) {
 	var a *Activities
 	var verdict Verdict
-	r.Next.Stages = step.Stages
+	r.Next.Stages, r.Next.Last = step.Stages, last
 	err := r.do(r.judging, step.ID, a.Judge, &verdict)
-	r.Next.Stages = nil
+	r.Next.Stages, r.Next.Last = nil, false
+	verdict.Passed = verdict.Passed || last && len(verdict.Open) > 0
 	if err == nil && verdict.Passed {
 		r.Next.Tree = verdict.Tree
 	}
@@ -195,8 +197,8 @@ func (r *pipelineRun) agent(ctx workflow.Context, step definition.Step, _ int) (
 	return interpreter.Result{}, nil
 }
 
-func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, _ int) (interpreter.Result, error) {
-	verdict, err := r.judge(step)
+func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, round int) (interpreter.Result, error) {
+	verdict, err := r.judge(step, round >= rounds(r.Pipeline.Steps, step.ID))
 	switch {
 	case err != nil:
 		return interpreter.Result{}, err
@@ -206,6 +208,19 @@ func (r *pipelineRun) gate(_ workflow.Context, step definition.Step, _ int) (int
 		return interpreter.Result{}, person("the gates refused the change: %s", verdict.Summary)
 	}
 	return r.again(step.ID, verdict.Summary), nil
+}
+
+// rounds is how often the loop around a step can run; 0 without one.
+func rounds(steps []definition.Step, id string) int {
+	for _, step := range steps {
+		if slices.ContainsFunc(step.Steps, func(s definition.Step) bool { return s.ID == id }) {
+			return step.MaxRounds
+		}
+		if most := rounds(step.Steps, id); most > 0 {
+			return most
+		}
+	}
+	return 0
 }
 
 // approval puts the tree that passed in staging, where a person can approve it.
@@ -228,7 +243,7 @@ func (r *pipelineRun) approval(_ workflow.Context, approval definition.Step, _ i
 			return interpreter.Result{}, err
 		}
 		for _, step := range judges(r.Pipeline.Steps, approval.ID) {
-			verdict, err := r.judge(step)
+			verdict, err := r.judge(step, true) // the agent does not work again
 			if err != nil {
 				return interpreter.Result{}, err
 			}

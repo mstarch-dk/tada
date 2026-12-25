@@ -56,6 +56,16 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		return
 	}
 
+	if len(c.OpenGates) > 0 {
+		section("LOOK HERE FIRST: these gates failed, and an approval accepts that")
+		line("  The agent had its last try. The other gates let the change go on.")
+		for _, g := range c.Gates {
+			if slices.Contains(c.OpenGates, g.Gate) {
+				line("  %-15s %s", g.Gate, strings.TrimSpace(indent(revealed(g.Summary))))
+				line("  %-15s If you approve: %s", "", accepting(g.Gate))
+			}
+		}
+	}
 	if tests := c.ChangedTests.GetTests(); len(tests) > 0 {
 		section("LOOK HERE FIRST: tests of the product that this change alters")
 		line("  The agent says that a criterion asks for it. Nobody has checked that. If it does not, a fault can hide behind the new test.")
@@ -148,6 +158,9 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 	problems(line, c)
 	if d := c.Decision; d != nil {
 		line("\n%s by %s on %s%s", d.Decision, revealed(d.Login), d.DecidedAt.AsTime().Local().Format("2006-01-02 15:04"), exceptionText(d.Exception))
+		if len(d.InSpiteOf) > 0 {
+			line("  in spite of these gates, which failed: %s", revealed(strings.Join(d.InSpiteOf, ", ")))
+		}
 		if d.Reason != "" {
 			line("  %s", revealed(d.Reason))
 		}
@@ -162,12 +175,39 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
 		return
 	}
 	line("\nTo decide:")
-	if len(c.Problems) == 0 && unseen == 0 {
-		line("  tada approve %s %s", run, c.Tree)
-	} else if len(c.Problems) == 0 {
-		line("  tada approve --unseen %d %s %s\n    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen, run, c.Tree, unseen)
+	if len(c.Problems) == 0 {
+		options, reason := "", ""
+		if unseen > 0 {
+			options += fmt.Sprintf(" --unseen %d", unseen)
+		}
+		if len(c.OpenGates) > 0 {
+			options, reason = options+" --in-spite-of "+revealed(strings.Join(c.OpenGates, ",")), ` "why"`
+		}
+		line("  tada approve%s %s %s%s", options, run, c.Tree, reason)
+		if unseen > 0 {
+			line("    With --unseen you confirm that the difference did not show you %d files, and that you take them as they are", unseen)
+		}
+		if len(c.OpenGates) > 0 {
+			line("    With --in-spite-of you accept that these gates failed. Whoever can read %s sees your reason on the pull request", revealed(c.Product))
+		}
 	}
 	line("  tada reject %s %s \"why\"", run, c.Tree)
+}
+
+// accepting says what an approval in spite of a gate means. The page of the web
+// has the same words.
+func accepting(gate string) string {
+	switch gate {
+	case "lint":
+		return "the findings of the linters go to the product with the change."
+	case "test_integrity":
+		return "the change to the tests that were there goes to the product. A fault can hide behind it."
+	case "existing_tests":
+		return "tests as they were before the change do not pass on it. Something that worked can be broken."
+	case "reproduction":
+		return "no new test shows that the change repairs what it should. Only you have judged it."
+	}
+	return "the change goes to the product although it does not meet this rule."
 }
 
 func changedTest(t *tadav1.ChangedTest) string {
@@ -278,18 +318,23 @@ func approveChange(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("approve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	unseen := flags.Int("unseen", 0, "how many files the difference did not show you; you take them as they are")
+	accepted := flags.String("in-spite-of", "", "the gates that failed and that you accept, with a comma between them; needs a reason, which others see on the pull request")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	var inSpiteOf []string
+	if *accepted != "" {
+		inSpiteOf = strings.Split(*accepted, ",")
+	}
 	if args = flags.Args(); len(args) < 2 || *unseen < 0 || *unseen > math.MaxInt32 {
-		return errors.New("usage: tada approve [--unseen <number>] <run id> <tree> [reason]")
+		return errors.New("usage: tada approve [--unseen <number>] [--in-spite-of <gate,gate>] <run id> <tree> [reason]")
 	}
 	client, err := changes()
 	if err != nil {
 		return err
 	}
 	answer, err := client.ApproveChange(ctx, connect.NewRequest(&tadav1.ApproveChangeRequest{
-		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "), Unseen: int32(*unseen), //nolint:gosec // checked above
+		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "), Unseen: int32(*unseen), InSpiteOf: inSpiteOf, //nolint:gosec // checked above
 	}))
 	if err != nil {
 		return err

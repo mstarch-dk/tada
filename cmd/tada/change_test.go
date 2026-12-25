@@ -75,6 +75,17 @@ func TestPrintChange(t *testing.T) {
 	c.Files = c.Files[:1]
 	assert.Contains(t, show(), "tada approve run-1 abc")
 
+	c.Gates = append(c.Gates, &tadav1.GateResult{Gate: "lint", Outcome: "failed", Summary: "x.go:3 unused\x1b"})
+	c.OpenGates = []string{"lint"}
+	text = show()
+	assert.Less(t, strings.Index(text, "LOOK HERE FIRST: these gates failed"), strings.Index(text, "== Effect"))
+	assert.Contains(t, text, "x.go:3 unused<U+001B>")
+	assert.Contains(t, text, "If you approve: the findings of the linters go to the product")
+	assert.Contains(t, text, `tada approve --in-spite-of lint run-1 abc "why"`)
+	c.Decision = &tadav1.Decision{Decision: "approved", Login: "mona", InSpiteOf: []string{"lint"}, Reason: "wrong rule"}
+	assert.Contains(t, show(), "in spite of these gates, which failed: lint")
+	c.Decision, c.OpenGates = nil, nil
+
 	c.ClosingNote, c.Explanation, c.Problems = nil, "", []string{"The gate tests has not passed for this tree."}
 	text = show()
 	assert.Contains(t, text, "gave no explanation")

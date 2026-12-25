@@ -186,7 +186,7 @@ func TestBroken(t *testing.T) {
 			"gates/tests.yaml:6: when: undeclared reference to 'result'",
 		}},
 		{name: "a gate that does something else", file: "gates/review.yaml", old: "on_failure: warn", new: "on_failure: ignore", want: []string{
-			"gates/review.yaml:7: schema: on_failure: value must be one of 'block', 'warn'",
+			"gates/review.yaml:7: schema: on_failure: value must be one of 'block', 'warn', 'person'",
 		}},
 		{name: "a gate without a rule", file: "gates/review.yaml", old: "pass: result.blocking == 0\n", want: []string{
 			"gates/review.yaml:1: schema: missing property 'pass'",
