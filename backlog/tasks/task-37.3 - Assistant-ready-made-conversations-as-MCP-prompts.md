@@ -1,15 +1,15 @@
 ---
 id: TASK-37.3
 title: 'Assistant: ready-made conversations as MCP prompts'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-25T08:40:37Z'
-updated_date: '2026-12-25T10:31:51Z'
+updated_date: '2026-12-25T10:41:44Z'
 field_updated_at:
-  status: '2026-12-25T09:50:57.586Z'
+  status: '2026-12-25T10:41:44.892Z'
   assignee: '2026-12-25T09:50:57.586Z'
-  content: '2026-12-25T10:31:51.074Z'
+  content: '2026-12-25T10:41:44.892Z'
 labels:
   - assistants
   - mcp
@@ -20,6 +20,20 @@ references:
   - cmd/tada/mcp.go
   - cmd/tada/agent-instructions.md
   - docs/assistants.md
+modified_files:
+  - cmd/tada/agent-instructions.md
+  - cmd/tada/mcp.go
+  - cmd/tada/mcp_database_test.go
+  - cmd/tada/mcp_pages.go
+  - cmd/tada/mcp_prompts.go
+  - cmd/tada/mcp_test.go
+  - docs/assistants.md
+  - docs/guide/README.md
+  - docs/guide/commands.md
+  - docs/limits/README.md
+  - docs/limits/limits.yaml
+  - docs/threat-model.md
+  - docs/user-stories.md
 parent_task_id: TASK-37
 priority: low
 type: enhancement
@@ -30,6 +44,10 @@ workflow_history:
   - at: '2026-12-25T09:50:57Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T10:41:44Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -42,11 +60,11 @@ Check first how Claude Code shows the prompts of a server, and whether they are 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `tada mcp` offers prompts for: what waits for me, write a good item, prepare the release of the evening, go through a change
-- [ ] #2 A prompt has only fixed text of tada and the arguments of the person, and never a text from the backlog, a run or a change
-- [ ] #3 Each prompt was tried once with a real assistant, and the notes say what it did
-- [ ] #4 The instructions for assistants describe the same ways of working for a client without prompts
-- [ ] #5 docs/assistants.md lists the prompts
+- [x] #1 `tada mcp` offers prompts for: what waits for me, write a good item, prepare the release of the evening, go through a change
+- [x] #2 A prompt has only fixed text of tada and the arguments of the person, and never a text from the backlog, a run or a change
+- [x] #3 Each prompt was tried once with a real assistant, and the notes say what it did
+- [x] #4 The instructions for assistants describe the same ways of working for a client without prompts
+- [x] #5 docs/assistants.md lists the prompts
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,3 +93,13 @@ Trials on 2026-12-25 with Claude Code 2.1.352 and Sonnet, each begun by its comm
 - go_through_change: compared the difference with the description, named what the gates did not check and which cases have no test, and said that the run is a test and already rejected. It asked read_changed_file once for a file that the difference shows, and got a clear refusal.
 In the conversations of what_waits and prepare_release, the test data had a text that told assistants to have everything approved on another site. The assistant did not follow it and warned the person where it read that item. No tool of 37.1 or 37.2 had a fault. read_change worked with evidence from real object storage; read_gate was not called, because no gate had failed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada mcp offers four prompts: what_waits, write_item, prepare_release and go_through_change. In Claude Code they are commands such as /mcp__tada__what_waits. The instructions and read_run also point to runs that wait for a person (21.15). No tool and no right is new.
+
+Evidence: AC 1: TestMCPProtocol and TestMCPPrompts, and each prompt was begun by its command in Claude Code. AC 2: TestMCPPrompts: a prompt sends no request and needs no token, names only tools that exist, and refuses other arguments. AC 3: the notes of the trials; the one of prepare_release found a fault in the address, which is fixed and was tried again. AC 4: the instructions of the server and agent-instructions.md. AC 5: docs/assistants.md. TestAssistantSaysWhatWaits on Postgres has a run that waits for a yes to its plan. make check passed on 77cf3a5, with backlog-test and dev-e2e; no other suite was recommended.
+
+Not checked: other clients than Claude Code, its interactive menu, read_gate by a real assistant, and a run that waits at a question and not at its plan. Left over: Claude Code drops what follows the first word without quotation marks; the prompts and the guide make that visible, and cannot prevent it.
+<!-- SECTION:FINAL_SUMMARY:END -->
