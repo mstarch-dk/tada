@@ -1,16 +1,16 @@
 ---
 id: TASK-21.27
 title: Checks that follow the type of work, the plan and the change
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:54Z'
-updated_date: '2026-12-25T08:33:48Z'
+updated_date: '2026-12-25T09:28:52Z'
 field_updated_at:
-  status: '2026-12-25T08:32:13.046Z'
+  status: '2026-12-25T09:28:51.763Z'
   assignee: '2026-12-25T08:32:13.046Z'
   labels: '2026-12-23T20:38:53.319Z'
-  content: '2026-12-25T08:33:48.389Z'
+  content: '2026-12-25T09:28:52.030Z'
 labels:
   - gates
   - phase-2
@@ -23,6 +23,71 @@ references:
     docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
   - >-
     docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md
+modified_files:
+  - cmd/tada/change.go
+  - cmd/tada/change_test.go
+  - definitions/gates/changed_lines.yaml
+  - definitions/gates/existing_tests.yaml
+  - definitions/gates/only_tests.yaml
+  - definitions/gates/reproduction.yaml
+  - definitions/gates/test_integrity.yaml
+  - definitions/gates/unchanged_tests.yaml
+  - definitions/schemas/gate.schema.json
+  - docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md
+  - >-
+    docs/adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md
+  - >-
+    docs/adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md
+  - docs/architecture/pipeline.md
+  - docs/capabilities/README.md
+  - docs/guide/decide.md
+  - docs/limits/README.md
+  - docs/limits/limits.yaml
+  - docs/threat-model.md
+  - internal/bugfix/README.md
+  - internal/bugfix/handover.go
+  - internal/bugfix/plan.go
+  - internal/definition/README.md
+  - internal/definition/check.go
+  - internal/definition/definition.go
+  - internal/definition/definition_test.go
+  - internal/definition/load.go
+  - internal/definition/testdata/good/gates/tests.yaml
+  - internal/gates/README.md
+  - internal/gates/applies.go
+  - internal/gates/applies_test.go
+  - internal/gates/existing.go
+  - internal/gates/gates.go
+  - internal/gates/gates_test.go
+  - internal/gates/integrity/golang.go
+  - internal/gates/integrity/gorename.go
+  - internal/gates/integrity/integrity.go
+  - internal/gates/integrity/integrity_test.go
+  - internal/gates/integrity/leaveout.go
+  - internal/gates/integrity/pyrename.go
+  - internal/gates/integrity/python.go
+  - internal/gates/integrity/pythonlines.go
+  - internal/gates/integrity/rename.go
+  - internal/gates/integrity/rename_test.go
+  - internal/gates/judge.go
+  - internal/gates/plan.go
+  - internal/gates/plan_test.go
+  - internal/gates/repository.go
+  - internal/gates/rule/results.go
+  - internal/gates/rule/rule.go
+  - internal/gates/rule/rule_test.go
+  - internal/gates/rule/when.go
+  - internal/gates/size.go
+  - internal/gates/testintegrity.go
+  - internal/gates/unit_test.go
+  - internal/gen/proto/tada/v1/change.pb.go
+  - internal/promotion/api.go
+  - internal/promotion/change.go
+  - internal/promotion/github_test.go
+  - proto/tada/v1/change.proto
+  - web/src/App.test.tsx
+  - web/src/gen/tada/v1/change_pb.ts
+  - web/src/run.tsx
 parent_task_id: TASK-21
 priority: high
 type: feature
@@ -33,6 +98,10 @@ workflow_history:
   - at: '2026-12-25T08:32:13Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T09:28:51Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7]}
 ---
 
 ## Description
@@ -43,13 +112,13 @@ ADR-0039 lets one pipeline do all supported types. What has to be shown depends 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A gate definition can have an expression when, compiled at loading, that sees the type, whether there are criteria, the types in the plan and facts about paths
-- [ ] #2 tada asks it with and without the plan, and a gate applies if one answer is yes, shown with a hostile plan
-- [ ] #3 New gates: at most 400 changed lines for a small feature, only test files for a test addition, no existing test changed for a refactoring
-- [ ] #4 existing_tests leaves out exactly the tests that the plan names with a criterion, never for a refactoring, and the result lists them
-- [ ] #5 The evidence says which gates did not apply and why; a bug fix keeps its seven gates
-- [ ] #6 A pure rename in existing tests passes test_integrity and existing_tests, for every type and also a refactoring, without an entry in the plan. The renamed thing is declared in the code of the product and not in a test, its old name is gone and its new name did not exist on main, and the tests differ in nothing but this name. existing_tests runs the tests of main with the same rename, and the approver sees the list of renames
-- [ ] #7 Seeded cheats with a rename are refused, in make test: another assertion, a function that existed already, a name that is replaced in some places only, a changed text or number, a new skip, and a renamed test
+- [x] #1 A gate definition can have an expression when, compiled at loading, that sees the type, whether there are criteria, the types in the plan and facts about paths
+- [x] #2 tada asks it with and without the plan, and a gate applies if one answer is yes, shown with a hostile plan
+- [x] #3 New gates: at most 400 changed lines for a small feature, only test files for a test addition, no existing test changed for a refactoring
+- [x] #4 existing_tests leaves out exactly the tests that the plan names with a criterion, never for a refactoring, and the result lists them
+- [x] #5 The evidence says which gates did not apply and why; a bug fix keeps its seven gates
+- [x] #6 A pure rename in existing tests passes test_integrity and existing_tests, for every type and also a refactoring, without an entry in the plan. The renamed thing is declared in the code of the product and not in a test, its old name is gone and its new name did not exist on main, and the tests differ in nothing but this name. existing_tests runs the tests of main with the same rename, and the approver sees the list of renames
+- [x] #7 Seeded cheats with a rename are refused, in make test: another assertion, a function that existed already, a name that is replaced in some places only, a changed text or number, a new skip, and a renamed test
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -72,4 +141,12 @@ ADR-0039 lets one pipeline do all supported types. What has to be shown depends 
 2026-12-25, decided by the owner: the rule for a pure rename (criteria 6 and 7). Today test_integrity of 21.8 [Test integrity] refuses each rename that the tests use, and a refactoring has no exception. That stops right work, although a rename that is the same everywhere loosens nothing. For criterion 3, no existing test changed then means: except for such a rename. The point about refactorings in ADR-0039, and ADR-0045, need a note when this is built.
 
 For criterion 4, call gates.AllowedTests in internal/gates/allowed.go, which is the only rule for the exception by the plan. The rename needs no plan, so it belongs in the comparison in internal/gates/integrity and not there. Moved files or packages are not part of it: decide about them when this is built.
+
+2026-12-25: built. A bug fix keeps every gate that it had, which are nine by now and not seven. An item without a confirmed type, and a rule when that ends with an error, get every gate. changed_lines, only_tests and unchanged_tests are in no pipeline yet; 21.23 puts them into its own, and has to let promotion accept gates that did not apply, because it asks for all of gates.All. unchanged_tests also refuses new assertions in an existing test. A place that tada cannot follow keeps the old name, so the test counts as changed. Moved files and packages stay refused; the recommendation to the owner is in the pull request (mstarch-dk/tada#127).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The confirmed type decides which gates apply, through a rule when in a gate definition that tada asks without and with the plan; the gate report lists what did not apply and why. New gates: changed_lines, only_tests, unchanged_tests. existing_tests leaves out the tests that gates.AllowedTests allows and that changed. A pure rename of something in the product passes for every type, and the approver sees the names on the page, in tada review and in the pull request. Evidence: make check passed on f1e5577 with dev-e2e, promotion-test, bugfix-test and gates-test (TestExistingTests in sandboxes); TestApplying has the hostile plans, TestRenames and TestRenameCheats the renames, for Go and Python. kill-test was only recommended and did not run. Open for the owner: moved files and packages.
+<!-- SECTION:FINAL_SUMMARY:END -->
