@@ -1,9 +1,15 @@
 ---
 id: TASK-36
 title: Register a repository and set its data level with a command
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T07:32:05Z'
+updated_date: '2026-12-25T21:31:46Z'
+field_updated_at:
+  status: '2026-12-25T21:31:45.615Z'
+  assignee: '2026-12-25T21:31:45.615Z'
+  content: '2026-12-25T21:31:46.274Z'
 labels:
   - administration
   - security
@@ -20,6 +26,9 @@ ordinal: 117000
 workflow_history:
   - at: '2026-12-24T07:32:05Z'
     status: To Do
+  - at: '2026-12-25T21:31:45Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -42,3 +51,25 @@ Not part of this: making the repository on Forgejo, its rules, the GitHub App an
 - [ ] #6 A stricter level counts from the next call of a model, also for a run that is active
 - [ ] #7 docs/admin/repositories.md shows the commands in place of the SQL
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. The owner decides the source of the data level (question 1). Recommended: the row in the database, changed only by the command. Nothing that sets the level is built before the answer.
+2. A new RepositoryService in api, built like ModelService: ListRepositories (viewer), AddRepository and SetDataLevel (action ChangeRepositories, so admin, and never an assistant or an agent). Add takes the name on staging and on GitHub, no level, and refuses either name if it exists, also in other capitals. The repositories "failures:*" that tada makes for its own questions are not shown and cannot be changed.
+3. Each change and its event (repository.added, repository.data_level_changed with the level before, the new one and the reason) are one transaction, so without the entry nothing changes.
+4. Commands: tada repositories, tada repositories add <staging> <GitHub>, tada repositories level <owner/name> <none|eu|standard> <reason>.
+5. Tests: each role, an assistant and an agent are refused; a duplicate name; no change when the event cannot be written; model-gateway refuses the next call of an active run after a stricter level, through the command's own code. model-gateway reads the level for each call already, with the run locked, so no change is expected there.
+6. ADR-0004, the comment on the column, docs/admin/repositories.md, docs/guide/commands.md, docs/architecture where it shows this. A migration only if a constraint is needed: 00046 is taken by pull request 142.
+7. Draft pull request at the first commit, one make check, then ready.
+<!-- SECTION:PLAN:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-25T21:31:46Z by @claude
+
+> Is the database or platform-config the source of the data level? Recommended: the database, changed only by an administrator with a command, with name, reason and an entry in the audit log. A raise also needs a login of less than 1 hour ago; a stricter level does not.
+<!-- SECTION:QUESTIONS:END -->
