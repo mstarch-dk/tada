@@ -4,9 +4,9 @@ title: Which gates block for good, and approving in spite of the others
 status: To Do
 assignee: []
 created_date: '2026-12-25T10:30:19Z'
-updated_date: '2026-12-25T10:30:27Z'
+updated_date: '2026-12-25T10:35:44Z'
 field_updated_at:
-  content: '2026-12-25T10:30:27.178Z'
+  content: '2026-12-25T10:35:44.524Z'
 labels:
   - gates
   - phase-2
@@ -58,7 +58,7 @@ The nine gates of the bug-fix pipeline all have a veto, and nobody can lift it. 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
-**Not approved yet. Build nothing before the owner has answered the questions of this task.** Begin after mstarch-dk/tada#127 is merged: `on_failure`, the outcome `warned` and migration 00039 come from there.
+**Approved by the owner on 2026-12-25, with all three recommendations.** Begin after mstarch-dk/tada#127 is merged: `on_failure`, the outcome `warned` and migration 00039 come from there.
 
 ### What the code says about the starting proposal
 
@@ -163,15 +163,27 @@ Asked 2026-12-25T10:30:26Z by @claude
 
 > Do changed_files, secrets, dependencies, build and tests keep blocking for good, with nobody able to approve in spite of them? Recommended: yes.
 
+Answered 2026-12-25T10:35:42Z by @owner
+
+> Yes, as recommended. Decided by the owner on 2026-12-25 by approving the plan.
+
 ### Q2
 
 Asked 2026-12-25T10:30:26Z by @claude
 
 > When may a linter finding pass? Recommended: the agent repairs it first, and after the last try a person can approve. The other way is that it only warns from the start, so the agent is not sent back.
 
+Answered 2026-12-25T10:35:43Z by @owner
+
+> As recommended: the agent repairs first, and after the last try a person can approve. Decided by the owner on 2026-12-25 by approving the plan.
+
 ### Q3
 
 Asked 2026-12-25T10:30:27Z by @claude
 
 > May a person with the role approver approve in spite of lint, test_integrity, existing_tests and reproduction after the last try, with a reason that the pull request shows, also in a public repository? Recommended: yes.
+
+Answered 2026-12-25T10:35:43Z by @owner
+
+> Yes, as recommended, with the reason on the pull request, also in a public repository. Decided by the owner on 2026-12-25 by approving the plan.
 <!-- SECTION:QUESTIONS:END -->
