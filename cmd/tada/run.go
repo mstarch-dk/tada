@@ -37,8 +37,9 @@ type runFlags struct {
 	work     string
 }
 
-func newRunFlags(name string, item bool) runFlags {
-	f := runFlags{set: flag.NewFlagSet("tada "+name, flag.ContinueOnError), settings: &tadav1.RunSettings{}}
+// newRunFlags returns a pointer, because the flags write into the struct itself.
+func newRunFlags(name string, item bool) *runFlags {
+	f := &runFlags{set: flag.NewFlagSet("tada "+name, flag.ContinueOnError), settings: &tadav1.RunSettings{}}
 	f.set.SetOutput(stderr)
 	if name != "item" {
 		f.settings.Executor = "openhands"
@@ -82,7 +83,7 @@ func forRole(all *string, roles *map[string]string) func(string) error {
 }
 
 // parse returns flag.ErrHelp after -h, which is no failure.
-func (f runFlags) parse(args []string, want int, what string) error {
+func (f *runFlags) parse(args []string, want int, what string) error {
 	if err := f.set.Parse(args); err != nil {
 		return err
 	}
@@ -290,7 +291,7 @@ func warnHidden(hidden *tadav1.HiddenText, what string) {
 	}
 }
 
-func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f runFlags) error {
+func begin(ctx context.Context, client tadav1connect.RunServiceClient, control tadav1connect.ControlServiceClient, item string, f *runFlags) error {
 	started, err := client.StartRun(ctx, connect.NewRequest(&tadav1.StartRunRequest{WorkItemId: item, Settings: f.settings, Request: f.request, Waits: f.waits, WorkType: f.work}))
 	if err != nil {
 		return fmt.Errorf("work item %s is stored, but the run did not start: %s", item, message(err))
