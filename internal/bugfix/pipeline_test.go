@@ -81,10 +81,10 @@ func TestLongLoopContinuesAsNew(t *testing.T) {
 }
 
 // TestWorkIsNotReady: the general pipeline is only a definition until this
-// package can run its reviewer (TASK-21.23, step B).
+// package can run its agents (TASK-21.23, step B).
 func TestWorkIsNotReady(t *testing.T) {
 	_, err := (&Activities{Definitions: shipped(t)}).definition("work")
-	require.ErrorContains(t, err, "reviewer")
+	require.ErrorContains(t, err, "the pipeline work cannot run")
 	require.True(t, isPerson(err))
 }
 
