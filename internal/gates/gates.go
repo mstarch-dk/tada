@@ -85,6 +85,9 @@ type Change struct {
 	// Work says what the change is for. Without it, every gate applies and no
 	// existing test may change.
 	Work Work
+	// Last says that the agent gets no other try. The gates then go on after one
+	// that a person can approve in spite of, so that the person knows the rest.
+	Last bool
 }
 
 // Outcome of a gate, as in gate_results.
@@ -117,6 +120,9 @@ type Result struct {
 	// Stop means that another try cannot help, because the work is of a type
 	// that tada refuses.
 	Stop bool `json:"stop,omitempty"`
+	// ForPerson: the gate failed, and its definition lets a person approve the
+	// change in spite of it. The outcome stays failed.
+	ForPerson bool `json:"for_person,omitempty"`
 	// Rule is the rule of the definition, and Judged the typed result that it
 	// read. So everybody can repeat the decision.
 	Rule   string          `json:"rule"`
@@ -177,6 +183,26 @@ func (r Report) Passed() bool {
 	return true
 }
 
+// Open returns the gates that failed, if a person can approve the change in spite
+// of all of them and every other gate let it go on. Otherwise there are none: a
+// gate that did not run could hide something worse.
+func (r Report) Open() []Gate {
+	var open []Gate
+	for _, gate := range r.Gates {
+		at := slices.IndexFunc(r.Results, func(result Result) bool { return result.Gate == gate })
+		switch {
+		case at < 0:
+			return nil
+		case r.Results[at].Outcome.Good():
+		case r.Results[at].ForPerson:
+			open = append(open, gate)
+		default:
+			return nil
+		}
+	}
+	return open
+}
+
 // Decision is what happens after the gates.
 type Decision string
 
@@ -187,7 +213,8 @@ const (
 	ToPerson Decision = "to_person"
 )
 
-// Decide says what happens after a try, counted from 1.
+// Decide says what happens after a try, counted from 1. After the last one, a
+// person takes over, or approves in spite of the gates in Open.
 func (r Report) Decide(try int) Decision {
 	switch {
 	case r.Passed():
@@ -205,6 +232,7 @@ func (r Report) Handoff() artifact.GateResults {
 	for _, result := range r.Results {
 		short := artifact.GateResult{
 			Gate: string(result.Gate), Outcome: string(result.Outcome), Summary: shorten(strings.TrimSpace(result.Summary), 10000), NotChecked: []string{},
+			ForPerson: result.ForPerson,
 		}
 		short.Summary = cmp.Or(short.Summary, short.Outcome)
 		for _, text := range result.NotChecked {
@@ -310,7 +338,7 @@ var (
 	// ErrNoBaseline means that Baseline must be called first, for this commit and
 	// this environment.
 	ErrNoBaseline = errors.New("the tests of main have not been recorded")
-	// ErrMainBroken means that main itself does not build, or fails a linter, or
+	// ErrMainBroken means that main itself does not build, or
 	// has no test that passes. Nothing can be judged then; a person must look.
 	ErrMainBroken = errors.New("main does not pass its own checks")
 )
@@ -557,7 +585,7 @@ func failure(c Command) string {
 func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken string, err error) {
 	err = j.in(ctx, j.before.files, len(j.spec.Build)+len(j.spec.Lint)+len(j.spec.Tests), false, func(p place) error {
 		p.Set("TADA_ROUND", fmt.Sprint(round))
-		commands, problems, err := p.all(ctx, slices.Concat(j.spec.Build, j.spec.Lint))
+		commands, problems, err := p.all(ctx, j.spec.Build)
 		if err != nil {
 			return err
 		}
@@ -565,6 +593,16 @@ func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken
 			if command.ExitCode != 0 {
 				broken = strings.Join(problems, " ") + "\n" + command.Output
 				return nil
+			}
+		}
+		// Findings on main stop nothing. A change is not blamed for them.
+		linting, _, err := p.all(ctx, j.spec.Lint)
+		if err != nil {
+			return err
+		}
+		for _, command := range linting {
+			if command.ExitCode != 0 && !slices.Contains(baseline.LintFailed, command.Run) {
+				baseline.LintFailed = append(baseline.LintFailed, command.Run)
 			}
 		}
 		for i, tests := range j.spec.Tests {
@@ -596,7 +634,8 @@ func (j *job) record(ctx context.Context, baseline *Baseline, round int) (broken
 }
 
 // run does the gates in stages. After a stage with a failure, the next ones do
-// not run: they are slow, and the change will be another one.
+// not run: they are slow, and the change will be another one. After the last try
+// there is no other one, so only a failure that nobody can approve ends them.
 func (j *job) run(ctx context.Context) ([]Result, error) {
 	for _, stage := range j.plan.stages {
 		good := true
@@ -607,7 +646,7 @@ func (j *job) run(ctx context.Context) ([]Result, error) {
 				return nil, err
 			}
 			// What is missing did not run, because something before it failed.
-			good = good && len(found) == len(c.names) && !slices.ContainsFunc(found, func(r Result) bool { return !r.Outcome.Good() })
+			good = good && len(found) == len(c.names) && !slices.ContainsFunc(found, func(r Result) bool { return !j.goesOn(r) })
 			results = append(results, found...)
 		}
 		if j.results = append(j.results, results...); !good {
@@ -616,6 +655,9 @@ func (j *job) run(ctx context.Context) ([]Result, error) {
 	}
 	return j.results, nil
 }
+
+// goesOn says whether the gates after this one run.
+func (j *job) goesOn(r Result) bool { return r.Outcome.Good() || j.change.Last && r.ForPerson }
 
 // installing returns the commands that get changed dependencies.
 func (j *job) installing() []string {
@@ -646,11 +688,14 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 			return err
 		}
 		lint.Commands = commands
-		if err := j.judge(Lint, &lint, ran(commands), problems, "The linters find nothing."); err != nil {
+		if err := j.judge(Lint, &lint, j.linted(commands), problems, "No linter finds something, apart from those that do on main."); err != nil {
 			return err
 		}
+		if failed := j.baseline.LintFailed; len(failed) > 0 {
+			lint.NotChecked = append(lint.NotChecked, "New findings of these linters. They find something on main already, and tada cannot tell old findings from new ones: "+list(failed)+".")
+		}
 		results = []Result{build, lint}
-		if !build.Outcome.Good() || !lint.Outcome.Good() {
+		if !j.goesOn(build) || !j.goesOn(lint) {
 			return nil
 		}
 
@@ -658,7 +703,11 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 			"Unstable tests: each ran once.",
 			"Tests that lie about their own result. The tests as they are on main run again in another gate.",
 		}}
-		if problems, err = p.compare(ctx, &tests, nil); err != nil {
+		removed, gone, err := j.removedTests(ctx)
+		if err != nil {
+			return err
+		}
+		if problems, err = p.compare(ctx, &tests, gone, false); err != nil {
 			return err
 		}
 		reported, known, skipped := 0, []string{}, []string{}
@@ -684,7 +733,12 @@ func (j *job) whole(ctx context.Context) (results []Result, err error) {
 		if len(skipped) > 0 {
 			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d tests cover, because they are skipped: %s.", len(skipped), list(skipped)))
 		}
-		if err := j.judge(Tests, &tests, rule.Tests{Comparisons: tests.Comparison}, problems, fmt.Sprintf("%d tests, no worse than on main.", reported)); err != nil {
+		good := fmt.Sprintf("%d tests, no worse than on main.", reported)
+		if names := namesOf(removed, func(rule.ChangedTest) bool { return true }); len(names) > 0 {
+			good += fmt.Sprintf(" Removed, because the plan names a criterion for them (%d): %s.", len(names), list(names))
+			tests.NotChecked = append(tests.NotChecked, fmt.Sprintf("What these %d removed tests of main showed, and whether the criterion asks for their removal: %s.", len(names), list(names)))
+		}
+		if err := j.judge(Tests, &tests, rule.Tests{Comparisons: tests.Comparison, Removed: removed}, problems, good); err != nil {
 			return err
 		}
 		results = append(results, tests)
@@ -702,11 +756,22 @@ func ran(commands []Command) rule.Commands {
 	return all
 }
 
+// linted is ran for the linters, with what they do on main.
+func (j *job) linted(commands []Command) rule.Commands {
+	all := ran(commands)
+	for i, c := range all.Commands {
+		all.Commands[i].FailedOnMain = slices.Contains(j.baseline.LintFailed, c.Run)
+	}
+	return all
+}
+
 // compare runs the tests and compares each command with main. leftOut says which
-// tests of main are not there; nil: none.
-func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool) (problems []string, err error) {
+// tests of main are not there; nil: none. onlyMain: the
+// sandbox has no other tests than those of main, so a command without one does
+// not run.
+func (p place) compare(ctx context.Context, result *Result, leftOut func(string) bool, onlyMain bool) (problems []string, err error) {
 	for i, tests := range p.job.spec.Tests {
-		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
+		if gone := slices.Sorted(maps.Keys(p.job.baseline.Commands[i].Tests)); onlyMain && leftOut != nil && len(gone) > 0 && !slices.ContainsFunc(gone, func(name string) bool { return !leftOut(name) }) {
 			// Many tools say that it is an error to have no test.
 			result.Comparison = append(result.Comparison, Comparison{LeftOut: gone})
 			continue
@@ -813,7 +878,7 @@ func (j *job) existing(ctx context.Context) (Result, error) {
 		if len(unbuilt) > 0 {
 			result.NotChecked = append(result.NotChecked, "Whether the new code builds with the tests of main. It does not, but the tests ran: "+strings.Join(unbuilt, " "))
 		}
-		problems, err := p.compare(ctx, &result, tests.leftOut)
+		problems, err := p.compare(ctx, &result, tests.leftOut, true)
 		if err != nil {
 			return err
 		}

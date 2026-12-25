@@ -87,7 +87,7 @@ func (q *Queries) GetActivePromotion(ctx context.Context, repositoryID pgtype.UU
 }
 
 const getApproval = `-- name: GetApproval :one
-SELECT a.id, a.decision, a.reason, a.is_exception, a.decided_at, p.login
+SELECT a.id, a.decision, a.reason, a.is_exception, a.decided_at, a.in_spite_of, p.login
 FROM approvals a JOIN people p ON p.id = a.decided_by
 WHERE a.run_id = $1 AND a.tree_hash = $2
 `
@@ -103,6 +103,7 @@ type GetApprovalRow struct {
 	Reason      pgtype.Text
 	IsException bool
 	DecidedAt   pgtype.Timestamptz
+	InSpiteOf   []string
 	Login       string
 }
 
@@ -115,6 +116,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 		&i.Reason,
 		&i.IsException,
 		&i.DecidedAt,
+		&i.InSpiteOf,
 		&i.Login,
 	)
 	return i, err
@@ -333,7 +335,7 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]ListRepositoriesRow, 
 }
 
 const listResultsForTree = `-- name: ListResultsForTree :many
-SELECT g.gate, g.outcome, g.summary, g.not_checked
+SELECT g.gate, g.outcome, g.summary, g.not_checked, g.for_person
 FROM gate_results g
 WHERE g.tree_hash = $1 AND g.step_id = (
     SELECT s.id FROM steps s
@@ -352,6 +354,7 @@ type ListResultsForTreeRow struct {
 	Outcome    string
 	Summary    string
 	NotChecked []string
+	ForPerson  bool
 }
 
 // What the last gates that ran for this tree in this run said.
@@ -369,6 +372,7 @@ func (q *Queries) ListResultsForTree(ctx context.Context, arg ListResultsForTree
 			&i.Outcome,
 			&i.Summary,
 			&i.NotChecked,
+			&i.ForPerson,
 		); err != nil {
 			return nil, err
 		}

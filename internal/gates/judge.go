@@ -17,6 +17,9 @@ type Baseline struct {
 	Commit      string          `json:"commit"`
 	Tree        string          `json:"tree"`
 	Commands    []BaselineTests `json:"commands"`
+	// LintFailed are the linters that find something on main. Empty in a baseline
+	// from before TASK-21.32: a main with findings had none then.
+	LintFailed []string `json:"lint_failed,omitempty"`
 }
 
 // BaselineTests has the outcomes of each test in each round, in the order of the

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Api } from "./api";
 import { useLoad } from "./api";
-import { Decision } from "./decision";
+import { accepting, Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse } from "./gen/tada/v1/change_pb";
@@ -251,8 +251,24 @@ function Renames({ changed }: { changed: ChangedTests }) {
 
 function Change({ run, change }: { run: string; change: GetChangeResponse }) {
   const warned = change.gates.filter((gate) => gate.outcome === "warned" && !(gate.gate === "criteria" && change.criteria)); // it has its own section
+  const open = change.gates.filter((gate) => change.openGates.includes(gate.gate));
   return (
     <>
+      {open.length > 0 && (
+        <Section title="Look here first: these gates failed, and an approval accepts that" note="The agent had its last try. The other gates let the change go on.">
+          <ul>
+            {open.map((gate) => (
+              <li key={gate.gate}>
+                <strong>
+                  <Text>{gate.gate.replaceAll("_", " ")}</Text>
+                </strong>
+                <Block>{gate.summary}</Block>
+                <span className="under">If you approve: {accepting(gate.gate)}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {change.changedTests && change.changedTests.tests.length > 0 && (
         <Section
           title="Look here first: tests of the product that this change alters"
@@ -356,7 +372,7 @@ function GateTable({ api, step }: { api: Api; step: Step }) {
   return (
     <>
       <p className="note">
-        For the tree <code className="tree">{step.gates[0]?.treeHash}</code>. After the first gate that fails, the others do not run.
+        For the tree <code className="tree">{step.gates[0]?.treeHash}</code>. After the first gate that fails, the others do not run. After the last try of the agent they do, if a person can accept what failed.
       </p>
       <table>
         <tbody>

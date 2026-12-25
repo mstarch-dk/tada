@@ -27,7 +27,7 @@ FROM runs r WHERE r.id = $1;
 
 -- name: ListResultsForTree :many
 -- What the last gates that ran for this tree in this run said.
-SELECT g.gate, g.outcome, g.summary, g.not_checked
+SELECT g.gate, g.outcome, g.summary, g.not_checked, g.for_person
 FROM gate_results g
 WHERE g.tree_hash = @tree_hash AND g.step_id = (
     SELECT s.id FROM steps s
@@ -48,7 +48,7 @@ SELECT coalesce(data->>'text', '')::text AS text FROM agent_events
 WHERE step_id = $1 AND type = 'answer' ORDER BY number DESC LIMIT 1;
 
 -- name: GetApproval :one
-SELECT a.id, a.decision, a.reason, a.is_exception, a.decided_at, p.login
+SELECT a.id, a.decision, a.reason, a.is_exception, a.decided_at, a.in_spite_of, p.login
 FROM approvals a JOIN people p ON p.id = a.decided_by
 WHERE a.run_id = $1 AND a.tree_hash = $2;
 

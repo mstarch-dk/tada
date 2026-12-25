@@ -40,8 +40,8 @@ func (q *Queries) CreateArtifactIfNew(ctx context.Context, arg CreateArtifactIfN
 }
 
 const createGateResult = `-- name: CreateGateResult :exec
-INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO gate_results (step_id, gate, tree_hash, outcome, summary, not_checked, evidence_artifact_id, for_person)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateGateResultParams struct {
@@ -52,6 +52,7 @@ type CreateGateResultParams struct {
 	Summary            string
 	NotChecked         []string
 	EvidenceArtifactID pgtype.UUID
+	ForPerson          bool
 }
 
 func (q *Queries) CreateGateResult(ctx context.Context, arg CreateGateResultParams) error {
@@ -63,6 +64,7 @@ func (q *Queries) CreateGateResult(ctx context.Context, arg CreateGateResultPara
 		arg.Summary,
 		arg.NotChecked,
 		arg.EvidenceArtifactID,
+		arg.ForPerson,
 	)
 	return err
 }

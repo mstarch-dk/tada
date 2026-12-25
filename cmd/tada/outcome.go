@@ -38,6 +38,12 @@ func printOutcomes(to io.Writer, o *tadav1.GetOutcomesResponse) {
 		line("Revert rate within 30 days: %.1f %%, %d of %d merges.", 100*float64(o.Reverted)/float64(o.Merges), o.Reverted, o.Merges)
 	}
 	line("%d merges are still in their 30 days, and not in the rate.", o.Waiting)
+	if len(o.OpenGates) > 0 {
+		line("\nChanges that a person could approve although a gate had failed:")
+		for _, g := range o.OpenGates {
+			line("  %-15s %d, of these %d approved and %d rejected", g.Gate, g.Open, g.Approved, g.Rejected)
+		}
+	}
 	if len(o.Signals) == 0 {
 		return
 	}

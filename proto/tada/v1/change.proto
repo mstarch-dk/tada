@@ -60,6 +60,9 @@ message GetChangeResponse {
   // What the item asks for, and the tests that show it. Not set: no gate looked
   // at the criteria. Empty: the item has none.
   Criteria criteria = 19;
+  // The gates that failed and that the approver can accept with a reason. A
+  // client shows them first. Such a gate is not in problems.
+  repeated string open_gates = 20;
 }
 
 message Criteria {
@@ -219,6 +222,8 @@ message Decision {
   google.protobuf.Timestamp decided_at = 4;
   // The person started or steered the run (ADR-0019).
   bool exception = 5;
+  // The gates that failed and that the approver accepted.
+  repeated string in_spite_of = 6;
 }
 
 message Promotion {
@@ -231,7 +236,7 @@ message ApproveChangeRequest {
   string run_id = 1;
   // The tree that the person saw.
   string tree = 2;
-  // Can be empty.
+  // Can be empty, unless in_spite_of names a gate. It is then on the pull request.
   string reason = 3;
   // How many files are unseen in this change. The person confirms with it that
   // the diff did not show them; another number is refused.
@@ -239,6 +244,9 @@ message ApproveChangeRequest {
   // to_confirm of the criteria that the person saw. The person confirms with it
   // that the change may go on without a test for them; another number is refused.
   int32 not_shown = 5;
+  // Exactly the open gates of this change. The person confirms with it that they
+  // failed; another list is refused.
+  repeated string in_spite_of = 6;
 }
 
 message ApproveChangeResponse {

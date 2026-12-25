@@ -59,14 +59,9 @@ func (j *job) testsOfMain(ctx context.Context) (mainTests, error) {
 	for name, content := range left.Files {
 		put(name, content)
 	}
-	modules := map[string][]byte{} // by object
-	isModule := func(name string) bool { return path.Base(name) == "go.mod" }
-	mods := j.before.files.filter(isModule)
-	if err := j.change.Repository.contents(ctx, modules, mods); err != nil {
+	module, err := j.modules(ctx, j.before.files)
+	if err != nil {
 		return mainTests{}, err
-	}
-	module := func(directory string) string {
-		return modfile.ModulePath(modules[mods[path.Join(directory, "go.mod")].object])
 	}
 	names := func(tests []integrity.Change) map[string]bool {
 		found := map[string]bool{}
@@ -83,6 +78,18 @@ func (j *job) testsOfMain(ctx context.Context) (mainTests, error) {
 		all.out = append(all.out, changedTest(t, allowed))
 	}
 	return all, nil
+}
+
+// modules returns the path of the Go module of a directory, or nothing.
+func (j *job) modules(ctx context.Context, all files) (func(directory string) string, error) {
+	contents := map[string][]byte{} // by object
+	found := all.filter(func(name string) bool { return path.Base(name) == "go.mod" })
+	if err := j.change.Repository.contents(ctx, contents, found); err != nil {
+		return nil, err
+	}
+	return func(directory string) string {
+		return modfile.ModulePath(contents[found[path.Join(directory, "go.mod")].object])
+	}, nil
 }
 
 // has says whether a name in a report is one of the tests, or a part of one: a

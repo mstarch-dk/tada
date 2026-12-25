@@ -77,7 +77,7 @@ flowchart TB
 
 Yellow boxes are people, red ones are agents in a sandbox. The way from the gates back to `implementer` is open twice, so an agent has three tries in a run. How often the other loops repeat is not decided.
 
-**A person takes over** when no tries are left, when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
+**A person takes over** when no tries are left and a gate failed that nobody can accept ([which ones](#gates-of-phase-1)), when the diff contains files of a refused type, or when the approval is rejected. The PR follow-up also handles review comments and merge conflicts, and its changes pass the gates again. tada's responsibility ends at the merge: release and deployment stay with the product.
 
 | Step | Phase 1 | From phase 2 |
 | --- | --- | --- |
@@ -179,6 +179,7 @@ flowchart LR
   before -->|"failed"| again
   existing -->|"failed"| again
   again -->|"none left"| person
+  again -->|"none left, and only lint,<br/>test_integrity, reproduction or<br/>existing_tests failed"| approve
 
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
@@ -194,6 +195,8 @@ flowchart LR
 Each red box is a new sandbox that the agent never saw; tada judges the results outside. The blue checks need none: tada reads the files from git. `dependencies` asks deps.dev, through the package mirror, about each new version ([ADR-0044](../adr/0044-a-gate-for-new-packages-asks-deps-dev-through-the-mirror.md)). `test_integrity` compares the tests before and after the change: none may be deleted, skipped or loosened, unless the plan names it with an acceptance criterion of the item. A refactoring has no such exception ([ADR-0045](../adr/0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md)). `existing_tests` leaves out the same tests, and no others. `criteria` looks whether each test that the plan names for an acceptance criterion exists and passed. A criterion without one stops nothing: the approver must confirm it. A new name of something in the product may also be in its tests, if nothing else in them differs. Every gate stores its result with the tree hash, the evidence and what it did not check.
 
 A gate has two parts ([ADR-0034](../adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)): a check in tada gives a typed result, and the rule in [definitions/gates](../../definitions/gates) decides from it. A failure of a test on the quarantine list ends as `quarantined`: the change goes on, and the approver sees the test and the reason. A gate whose definition says `on_failure: warn` ends as `warned` when its rule is not met: the change goes on too, and the reviewer and the approver see why.
+
+**After the last try, a person can approve in spite of four gates** ([ADR-0046](../adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` say `on_failure: person`. In the last try the gates go on after such a failure, so that the person knows the rest. If nothing else failed, the change goes to staging and waits for the approval like every other one. The result stays `failed`. `changed_files`, `secrets`, `dependencies`, `build` and `tests` always block, and no definition can change that.
 
 **The type of the work decides which gates apply** ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). A definition can have a second rule, `when`. tada asks it without the plan of the agent and then with it, and one yes is enough, so a plan can only add a gate. The report says which gates did not apply, and why.
 

@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tada.invalid/artifacts/gate-results.v5.schema.json",
+  "title": "Artifact gate-results, version 5",
+  "description": "What the gates of one step decided about one tree.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tree",
+    "results"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "Version of this schema.",
+      "const": 5
+    },
+    "tree": {
+      "description": "The tree that was judged.",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "results": {
+      "description": "One for each gate that ran.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "gate",
+          "outcome",
+          "summary",
+          "not_checked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "gate": {
+            "description": "The name of its definition.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+          },
+          "outcome": {
+            "description": "quarantined: the change may go on, but a test failed that a person has marked as unstable. warned: the change may go on, but it does not meet the rule of a gate that only warns. error: the gate could not decide.",
+            "enum": [
+              "passed",
+              "failed",
+              "quarantined",
+              "warned",
+              "error"
+            ]
+          },
+          "summary": {
+            "description": "Why, for a person and for the next try. It can have output of the code of the repository.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "not_checked": {
+            "description": "What was not looked at. Empty must be said.",
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "description": "One thing, for a person.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "feedback": {
+            "description": "What the next try has to repair, with the end of the output of commands. Only for a gate that failed.",
+            "type": "string",
+            "maxLength": 32768
+          },
+          "for_person": {
+            "description": "The gate failed, and after the last try a person can approve the change in spite of it.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "not_run": {
+      "description": "The gates of the step that did not run, because one before them failed.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "description": "The name of its definition.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,62}$"
+      }
+    },
+    "criteria": {
+      "description": "How the acceptance criteria of the work item are shown. Missing: no gate looked at them.",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": [
+          "criterion",
+          "text",
+          "shown",
+          "tests"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "description": "Its number in the work item.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "description": "What it asks for, from the backlog.",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "shown": {
+            "description": "Each test that the plan names for it is in the change and passed. Nobody has checked that they fit.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Why it is not shown, in the words of tada.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tests": {
+            "description": "Those that the plan of the agent names.",
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "result"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "description": "Path in the repository, in the words of the plan.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "name": {
+                  "description": "Empty or missing: the plan names only the file.",
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "result": {
+                  "description": "missing: it is not there, or did not run. unclear: tada cannot tell.",
+                  "enum": [
+                    "passed",
+                    "failed",
+                    "skipped",
+                    "missing",
+                    "unclear"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

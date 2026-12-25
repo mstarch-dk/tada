@@ -19,7 +19,7 @@ type flowGates struct {
 }
 
 func change(c bugfix.Change) gates.Change {
-	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan, Work: c.Work}
+	return gates.Change{Step: c.Step, Repository: gates.Repository(c.Clone), Base: c.Base, Commit: c.Commit, Snapshot: c.Snapshot, Pull: c.Pull, Plan: c.Plan, Work: c.Work, Last: c.Last}
 }
 
 func (g flowGates) Baseline(ctx context.Context, c bugfix.Change) (string, error) {
@@ -42,8 +42,14 @@ func (g flowGates) Judge(ctx context.Context, c bugfix.Change) (bugfix.Verdict, 
 		}
 	}
 	// The flow counts the tries, so only the answer to the first one matters.
+	var open []string
+	if c.Last {
+		for _, gate := range report.Open() {
+			open = append(open, string(gate))
+		}
+	}
 	return bugfix.Verdict{
-		Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
+		Open: open, Passed: report.Passed(), Tree: report.Tree, Stop: report.Decide(1) == gates.ToPerson, Summary: strings.Join(bad, "; "),
 	}, nil
 }
 
