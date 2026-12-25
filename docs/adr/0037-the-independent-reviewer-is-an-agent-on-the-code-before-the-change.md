@@ -24,7 +24,7 @@ The reviewer reads text of whoever wrote the change. That text can try to talk i
 
 [internal/review](../../internal/review/README.md) has the code.
 
-*Note 2026-12-22, decided and not built yet: findings also go on the pull request, as cleaned plain text that went through the secret scan ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). The reviewer gets the criteria and the plan too ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)).*
+*Note 2026-12-22, decided and not built yet: findings also go on the pull request, as cleaned plain text that went through the secret scan ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)). The reviewer gets the criteria and the plan too ([ADR-0039](0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)). Note 2026-12-25, 21.23 [General pipeline]: it can read both now.*
 
 ## Consequences
 

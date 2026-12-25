@@ -1,0 +1,7 @@
+language: 1
+kind: guide
+name: fixing
+description: A guide for the unit tests.
+read_when: something is broken
+text: |
+  Find the cause.

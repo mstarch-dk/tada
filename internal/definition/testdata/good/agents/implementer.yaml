@@ -22,3 +22,4 @@ trifecta:
   private_data: true
   untrusted_content: true
   outbound_channel: false
+guides: [fixing]

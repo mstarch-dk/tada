@@ -71,9 +71,9 @@ when: work.type == "bug_fix" || "bug_fix" in work.plan_types
 A gate blocks: the agent tries again, and after three tries a person takes over. With `on_failure: warn` in its definition, a change that does not meet the rule goes on, and the gate ends as `warned` ([ADR-0034](../../docs/adr/0034-a-gate-is-a-check-in-code-and-a-pass-rule-in-cel.md)).
 
 - **Use it for a rule of thumb,** where only the task says whether the change is right. `changed_lines`, `only_tests` and `criteria` warn.
-- **The reviewer gets it** with the results of the gates, and the approver sees it before the change itself. The pull request names the gate. The agent is not asked to repair it.
+- **The reviewer gets it** with the results of the gates and [answers it](../review/README.md#the-warnings-of-the-gates), and the approver sees it before the change itself. The pull request names the gate. The agent is not asked to repair it.
 
-With `on_failure: person`, a gate sends the agent back like one that blocks. After the last try, a person can approve in spite of it, with a reason ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests` and `reproduction` have it.
+With `on_failure: person`, a gate sends the agent back like one that blocks. After the last try, a person can approve in spite of it, with a reason ([ADR-0046](../../docs/adr/0046-a-person-can-approve-a-change-in-spite-of-four-gates.md)). `lint`, `test_integrity`, `existing_tests`, `reproduction` and `unchanged_tests` have it.
 
 - **The outcome stays `failed`.** `for_person` in the report, in `gate-results` and in the row says that a person can accept it.
 - **`changed_files`, `secrets`, `dependencies`, `build` and `tests` always block.** The list `blocking` in [plan.go](plan.go) refuses a definition that says something else, and [internal/promotion](../promotion/README.md) asks it again.

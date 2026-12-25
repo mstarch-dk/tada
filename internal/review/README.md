@@ -2,7 +2,7 @@
 
 The independent reviewer of tada (Think, Architect, Develop, Assure): an agent of another model family that looks for faults in a change after the gates. The reasons are in [ADR-0037](../../docs/adr/0037-the-independent-reviewer-is-an-agent-on-the-code-before-the-change.md). The agent and its task are in [definitions/agents/reviewer.yaml](../../definitions/agents/reviewer.yaml) and [definitions/prompts/reviewer.yaml](../../definitions/prompts/reviewer.yaml).
 
-**No pipeline uses it yet.** `tada eval` runs it on its own: [evals/](../../evals/README.md#the-independent-reviewer).
+**No run uses it yet.** The definition of the pipeline [work](../../definitions/pipelines/work.yaml) has it after the gates, and nothing can start that pipeline until 21.23 [General pipeline] is done. `tada eval` runs the reviewer on its own: [evals/](../../evals/README.md#the-independent-reviewer).
 
 | File | What it does |
 | --- | --- |
@@ -12,6 +12,7 @@ The independent reviewer of tada (Think, Architect, Develop, Assure): an agent o
 ## What a caller must know
 
 - **The run needs the artifacts `gate-results` and `diff` about the same tree,** written before the step begins.
+- **The artifact `plan` is optional.** The agent then reads what the author assumed, left out and changed in old tests, as claims. A plan that tada could not use is named as such. Without the artifact, the task has no word about a plan.
 - **`Review` can be repeated** after an error or a crash, with the same values, like [`agentrun`](../agentrun/README.md).
 - **Only the outcome `finished` is a review.** Any other one says nothing about the change, and must never count as a pass.
 - **`Stops` decides:** one finding that blocks is enough.
@@ -26,6 +27,13 @@ If `gate-results` has criteria that tests show, the task names these tests, and 
 - **It can only take away.** A criterion whose tests do not fit counts as not shown. One without a test stays so, whatever the agent says.
 - **Two answers about one criterion:** the one that doubts counts. No answer goes to `not_checked`.
 - **It stops nothing.** Tests that do not fit are no fault of the change; the approver sees the opinion.
+
+## The warnings of the gates
+
+The task names each gate that ended as `warned`, and the agent says whether what it warns about is right for this change.
+
+- **It stops nothing by itself.** What follows from an answer is for the approver and, in the mode `auto`, for 30.3 [Mode auto].
+- **Two answers about one gate:** the one that doubts counts. No answer goes to `not_checked`.
 
 ## In the sandbox
 

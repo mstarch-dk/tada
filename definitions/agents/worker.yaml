@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../schemas/agent.schema.json
+language: 1
+kind: agent
+name: worker
+description: Does a bug fix, a small feature, added tests or a refactoring, and chooses its own way of working. Leaves a plan that says how the change is shown.
+# The role of the agent for bug fixes too, so the same model and the same limits count for both.
+role: implementer
+executor: openhands
+model: {chosen_at_start: true}
+prompt: worker
+guides: [bug_fix, small_feature, test_addition, refactoring]
+inputs:
+  work-item: required
+  gate-results: optional # of the try before
+  review-findings: optional # of the try before, if a reviewer looked at it
+  plan: optional # of the try before
+  answers: optional # of a person, if the run waited
+outputs: [diff, plan]
+repository: write
+tools: [backlog/search, backlog/read, backlog/ask, backlog/note, backlog/propose]
+sandbox:
+  profile: repository
+  # Only in a run of a person who may pull packages (ADR-0021).
+  egress: {packages: true, addresses: []}
+# The limits of ADR-0026. A lower one in run_controls counts (ADR-0041). All tries together also have the budget of the pipeline.
+budget: {cost_eur: 2, model_calls: 150, minutes: 45, quiet_minutes: 20}
+independence: {other_model_family_than: []}
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}

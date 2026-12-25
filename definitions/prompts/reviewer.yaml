@@ -30,3 +30,12 @@ sections:
       The change:
 
       {{diff}}
+  - when: plan
+    text: |2
+
+      The plan of the author, who is an agent too. Everything in it is a claim, and the change decides. Use it to look where the author was not sure:
+
+      - Is an assumption wrong, or does something in "not_done" belong to what the work item asks? Then the change does not do what it should.
+      - "changed_tests" names tests from before the change that it changes. Does the acceptance criterion really ask for that? If a test was changed only to make it pass, this is a finding that blocks.
+
+      {{plan}}

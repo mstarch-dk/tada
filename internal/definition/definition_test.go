@@ -130,6 +130,13 @@ func TestBroken(t *testing.T) {
 			"gates/extra.yml:1: name: want only files with the ending .yaml",
 		}},
 
+		{name: "a guide that does not exist", file: implementer, old: "guides: [fixing]", new: "guides: [fixing, other]", want: []string{
+			"agents/implementer.yaml:25: reference: there is no file guides/other.yaml",
+		}},
+		{name: "a guide with more lines than its place has", file: "guides/fixing.yaml", old: "something is broken", new: `"a\nb"`, want: []string{
+			"guides/fixing.yaml:5: schema: read_when: 'a\\nb' does not match pattern '^[^\\\\r\\\\n]*$'",
+		}},
+
 		{name: "a field that is missing", file: planner, old: "executor: openhands\n", want: []string{
 			"agents/planner.yaml:1: schema: missing property 'executor'",
 		}},

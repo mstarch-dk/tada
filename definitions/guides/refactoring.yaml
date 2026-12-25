@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schemas/guide.schema.json
+language: 1
+kind: guide
+name: refactoring
+description: How to change code without a change of its behaviour.
+read_when: the code should become better and every result stays the same
+text: |
+  # Refactor
+
+  1. **Run the tests first,** and see that they pass and really use the code that you will change. If they do not, add tests for the present behaviour first, also where that behaviour looks odd.
+  2. **Go in small steps,** and run the tests after each one. If a step fails, go back and take a smaller one.
+  3. **Find every use** before you rename, move or remove something: also in texts, settings, templates, scripts, generated code, and names that are put together while the program runs.
+  4. **Keep what others can see:** public names, the form of messages and errors, the order of results, stored data, and side effects such as logs.
+  5. **Leave the tests as they are.** Only a new name of something in the product may appear in them. If a test has to change for another reason, the behaviour changed.
+  6. **Repair no bug on the way.** Propose it as other work, because its change needs its own review.
+
+  Stop when the goal of the item is reached. Code that is only different is not better.

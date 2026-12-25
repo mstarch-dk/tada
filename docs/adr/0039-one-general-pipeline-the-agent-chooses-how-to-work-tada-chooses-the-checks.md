@@ -43,7 +43,7 @@ flowchart LR
    | The item is too large, or really several | It proposes drafts ([ADR-0038](0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)) |
    | Nothing has to be done, with the reason | The item is closed with this reason, and can be opened again |
 
-4. **Which guide it uses.** What is specific to a type becomes a short text, such as "how to find the cause of a bug here". The agent gets a list of them and reads what fits. They are advice: no check depends on whether it followed one.
+4. **Which guide it uses.** What is specific to a type becomes a short text, such as "how to find the cause of a bug here". The agent gets a list of them and reads what fits. They are advice: no check depends on whether it followed one. *Note 2026-12-25: built, in [definitions/guides](../../definitions/guides).*
 
 ### What tada decides
 

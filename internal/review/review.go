@@ -38,6 +38,7 @@ type Input struct {
 	Title, Body string // of the work item
 	Diff        artifact.Diff
 	Gates       artifact.GateResults
+	Plan        *artifact.Plan // of the author, or nil
 }
 
 // format belongs to Read, so it is not in the definition of the prompt.
@@ -78,6 +79,25 @@ Judge the tests of each criterion below that has some. They fit if they would fa
 That tests do not fit is no reason to block. Report a finding too only if the change itself is wrong.
 `
 
+// warningFormat is only in the task if a gate warned.
+const warningFormat = `
+These checks only warn, and the change went on: %s. Their results are above. Look at each one, and say whether what it warns about is right for this change and this work item, such as a change that is long because the work cannot be split. Add this list to the JSON object, with each of these checks:
+
+  "warnings": [{"gate": "%s", "acceptable": true, "explanation": "Why, or what should be different"}]
+
+"acceptable": false alone does not block. Report a finding that blocks too only if the change itself is wrong.
+`
+
+// warned are the gates that the reviewer has to answer.
+func warned(results artifact.GateResults) (names []string) {
+	for _, r := range results.Results {
+		if r.Outcome == "warned" {
+			names = append(names, r.Gate)
+		}
+	}
+	return names
+}
+
 // judges are the criteria that the reviewer judges: those that tests show. The
 // others are not shown already.
 func judges(gates artifact.GateResults) (all []artifact.CriterionResult) {
@@ -114,6 +134,11 @@ func Task(prompt definition.Prompt, in Input) (string, error) {
 		definition.GateResults: gateText(in.Gates),
 		definition.Diff:        diffText(patch),
 	}
+	if in.Plan != nil {
+		if texts[definition.Plan], err = planText(*in.Plan); err != nil {
+			return "", err
+		}
+	}
 	task, err := prompt.Fill(func(name definition.Artifact) (string, bool) {
 		text, ok := texts[name]
 		return untrusted.Mark(string(name), untrusted.Reveal(text)), ok
@@ -122,6 +147,9 @@ func Task(prompt definition.Prompt, in Input) (string, error) {
 	if criteria := judges(in.Gates); len(criteria) > 0 {
 		text, numbers := criteriaText(criteria)
 		task += fmt.Sprintf(criteriaFormat, untrusted.Mark("criteria", untrusted.Reveal(text)), numbers)
+	}
+	if names := warned(in.Gates); len(names) > 0 {
+		task += fmt.Sprintf(warningFormat, strings.Join(names, ", "), names[0])
 	}
 	return task, err
 }
@@ -136,6 +164,15 @@ func gateText(results artifact.GateResults) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// planText never hides that there is no plan: the reviewer then has to look for
+// the tests that the change alters itself.
+func planText(plan artifact.Plan) (string, error) {
+	if plan.Problem != "" {
+		return "The author left no plan that tada could use: " + plan.Problem, nil
+	}
+	return plan.Text()
 }
 
 func diffText(patch []byte) string {
@@ -181,6 +218,11 @@ func Read(content []byte, about artifact.GateResults) (artifact.ReviewFindings, 
 			Fits        *bool  `json:"fits"`
 			Explanation string `json:"explanation"`
 		} `json:"criteria"`
+		Warnings []struct {
+			Gate        string `json:"gate"`
+			Acceptable  *bool  `json:"acceptable"`
+			Explanation string `json:"explanation"`
+		} `json:"warnings"`
 	}
 	if err := json.Unmarshal(content, &written); err != nil {
 		return unusable("%v", err)
@@ -222,6 +264,19 @@ func Read(content []byte, about artifact.GateResults) (artifact.ReviewFindings, 
 			continue
 		}
 		review.Criteria = append(review.Criteria, one)
+	}
+	for _, gate := range warned(about) {
+		one := artifact.WarningReview{Gate: gate, Acceptable: true}
+		for _, w := range written.Warnings {
+			if w.Gate == gate && w.Acceptable != nil && (one.Explanation == "" || one.Acceptable && !*w.Acceptable) {
+				one.Acceptable, one.Explanation = *w.Acceptable, cmp.Or(shorten(w.Explanation, maxText), "The reviewer gives no reason.")
+			}
+		}
+		if one.Explanation == "" {
+			review.NotChecked = append(review.NotChecked, fmt.Sprintf("Whether the warning of %s is acceptable. The reviewer does not say.", gate))
+			continue
+		}
+		review.Warnings = append(review.Warnings, one)
 	}
 	if _, err := artifact.Marshal(review); err != nil {
 		return unusable("%v", err)
@@ -276,6 +331,14 @@ func Text(review artifact.ReviewFindings) string {
 		}
 		line("Criterion %d: %s", c.Criterion, fits)
 		line("%s", indent(c.Explanation))
+	}
+	for _, w := range review.Warnings {
+		answer := "acceptable"
+		if !w.Acceptable {
+			answer = "NOT ACCEPTABLE"
+		}
+		line("Warning of %s: %s", w.Gate, answer)
+		line("%s", indent(w.Explanation))
 	}
 	for _, text := range review.NotChecked {
 		line("Not checked: %s", untrusted.Line(text))

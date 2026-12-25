@@ -76,6 +76,9 @@ var artifacts = []Artifact{WorkItem, Answers, PRFeedback, GateResults, Plan, Rep
 
 func (c *checker) agent(f *file, a Agent) {
 	c.agentPrompt(f, a)
+	for i, name := range a.Guides {
+		refer(c, c.set.Guides, "guides", name, f, "guides", i)
+	}
 
 	role := roles[a.Role]
 	if ranks[a.Repository] > ranks[role.access] {

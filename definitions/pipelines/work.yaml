@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../schemas/pipeline.schema.json
+#
+# The general pipeline (ADR-0039). Nothing can start it yet: TASK-21.23 builds
+# the step of the reviewer and the promotion by the gates that applied. The gates
+# say themselves which type of work they are for. The budget can lower the limits
+# in run_controls, and never raise them (ADR-0041).
+language: 1
+kind: pipeline
+name: work
+description: One agent does the work and chooses how. The gates for this type of work judge the change, a reviewer of another model family looks for faults, and a person decides.
+task_types: [bug_fix, small_feature, test_addition, refactoring]
+budget: {cost_eur: 2, minutes: 240} # ADR-0026
+trifecta: {private_data: true, untrusted_content: true, outbound_channel: false}
+steps:
+  - id: work
+    kind: loop_until
+    max_rounds: 3 # ADR-0023
+    steps:
+      - id: implement
+        kind: agent
+        agent: worker
+      # Only a run that may wait does so here (runs.waits). In every other one, a
+      # question ends the run (ADR-0040).
+      - id: ask
+        kind: await_input
+        max_rounds: 10
+      - id: gates
+        kind: gate
+        stages:
+          - [changed_files]
+          - [secrets, dependencies, test_integrity, changed_lines, only_tests, unchanged_tests]
+          - [build, lint, tests]
+          - [criteria, reproduction, existing_tests]
+      # Only for a change that passed the gates. A finding that blocks is a failed
+      # try, like a gate that fails.
+      - id: review
+        kind: agent
+        agent: reviewer
+  - id: approve
+    kind: human_approval
+    shows: [work-item, plan, diff, gate-results, review-findings]
+  - id: promote
+    kind: promote
