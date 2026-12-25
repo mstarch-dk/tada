@@ -146,6 +146,14 @@ test("an outcome and a gate that the page does not know are shown", async () => 
   expect(screen.getAllByText("mutation score")).toHaveLength(2); // also a finding, because it has not passed
 });
 
+test("the page of a run says when an agent got only a part of an answer", async () => {
+  const agent = { events: 12n, reason: "finished" };
+  const steps = [{ id: "s", name: "implement", attempt: 1, status: "succeeded", agent: { ...agent, cutModelAnswers: 2, cutToolAnswers: 3 } }, { id: "t", name: "polish", attempt: 1, status: "succeeded", agent }];
+  open(`/runs/${id}`, { run: { ...run, steps } });
+  expect((await screen.findByText(/Answers of the model that were cut off/)).textContent).toMatch(/: 2$/);
+  expect(screen.getByText(/Answers of tools that the agent did not get/).textContent).toMatch(/: 3$/);
+});
+
 test("an approval names exactly the tree on the page, and needs a second click", async () => {
   open(`/runs/${id}`);
   fireEvent.click(await screen.findByText("Approve this tree"));

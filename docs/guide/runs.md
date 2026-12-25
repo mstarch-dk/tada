@@ -136,7 +136,7 @@ For an item that needs a person:
 2. **Improve the item** if the agent misunderstood it: add what it did not know to the description or the criteria. A new run starts from nothing and sees only that.
 3. **Start a new run,** do the work yourself, or decline the item.
 
-If an answer was cut, an agent forgot something, or a run was dearer than expected, look in [from a symptom to the limit](../limits/README.md#from-a-symptom-to-the-limit).
+The page of the run says at each step how many answers were cut: of the model at its limit, and of tools of which the agent got only the beginning or nothing. The agent is told when it misses a part of an answer of a tool, or when a call of its own was cut off, so a few do no harm. If there are many, or an agent forgot something, or a run was dearer than expected, look in [from a symptom to the limit](../limits/README.md#from-a-symptom-to-the-limit).
 
 ## Why runs fail
 

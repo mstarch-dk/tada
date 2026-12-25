@@ -69,6 +69,12 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 			if a.Messages > 0 {
 				line("    %s", messages(a.Messages, a.UndeliveredMessages))
 			}
+			if a.CutModelAnswers > 0 {
+				line("    answers of the model that were cut off at their limit: %d", a.CutModelAnswers)
+			}
+			if a.CutToolAnswers > 0 {
+				line("    answers of tools that the agent did not get as a whole: %d", a.CutToolAnswers)
+			}
 			if a.PatchKey != "" {
 				patch = a.PatchKey
 			}

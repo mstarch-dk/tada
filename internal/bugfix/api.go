@@ -465,6 +465,15 @@ func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.U
 			}
 		}
 	}
+	cut, err := q.ListCutAnswers(ctx, pgUUID(run))
+	if err != nil {
+		return err
+	}
+	for _, c := range cut {
+		if step := steps[c.StepID.Bytes]; step != nil && step.Agent != nil {
+			step.Agent.CutModelAnswers, step.Agent.CutToolAnswers = c.OfModels, c.OfTools
+		}
+	}
 	gates, err := q.ListGateResultsOfRun(ctx, pgUUID(run))
 	if err != nil {
 		return err

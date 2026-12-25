@@ -100,6 +100,20 @@ func TestBacklog(t *testing.T) {
 	require.Equal(t, []string{"search succeeded", "read succeeded", "read succeeded", "read failed", "read failed", "read failed", "search succeeded", "search succeeded", "read refused", "read failed"}, status)
 	require.Equal(t, []string{flagHidden, flagInstructions}, b.rows(t, c)[1].Flags)
 
+	// Each part of a long item arrives as a whole, also one that gets longer when
+	// hidden characters are made visible.
+	long := item(c, "Long", backlog.Done, strings.Repeat("a\u200bbcd\n", 10_000), "", false)
+	for number, of := 1, 1; number <= of; number++ {
+		text := b.call(t, token, "read", map[string]any{"number": long, "part": number}).text(t)
+		_, said, _ := strings.Cut(text, "This is ")
+		_, err := fmt.Sscanf(said, "part %d of %d.", new(int), &of)
+		require.NoError(t, err)
+		require.Greater(t, of, 2)
+		rows := b.rows(t, c)
+		require.NotContains(t, rows[len(rows)-1].Flags, flagCut)
+		require.NotContains(t, text, "INCOMPLETE")
+	}
+
 	// Nobody gets in without the key of the server, also not with a run token.
 	ask := func(key string, repository uuid.UUID) (int, string) {
 		r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"slow"}}}`))

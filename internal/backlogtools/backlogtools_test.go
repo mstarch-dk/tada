@@ -11,18 +11,21 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/backlog"
 	"tada/internal/definition"
+	"tada/internal/untrusted"
 )
 
 type reader struct {
 	repository uuid.UUID
 	asked      string
 	faults     []string
+	criteria   int // long ones, to make the item long
 	err        error
 }
 
@@ -33,11 +36,15 @@ func (r *reader) SearchAsAgent(_ context.Context, _ backlog.Actor, repository uu
 
 func (r *reader) ReadAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, number string) (backlog.ForAgent, error) {
 	r.repository, r.asked = repository, number
-	return backlog.ForAgent{
+	item := backlog.ForAgent{
 		Found: backlog.Found{Number: "MR-1", Title: "Totals", Type: "bug", State: "done"}, Body: "Wrong <b>sum</b>.", Labels: []string{"ui", "money"},
 		FinalSummary: "Rounds once.", Notes: strings.Repeat("n", 30000), Criteria: []backlog.Criterion{{Number: 2, Text: "It adds up", Met: true}},
 		Links: []backlog.Link{{Kind: "blocked_by", From: true, Number: "MR-2", Title: "Next", State: "ready"}, {Kind: "parent", Number: "MR-3", Title: "Epic", State: "done"}},
-	}, r.err
+	}
+	for n := range r.criteria {
+		item.Criteria = append(item.Criteria, backlog.Criterion{Number: int32(n + 3), Text: strings.Repeat("c", 4000)})
+	}
+	return item, r.err
 }
 
 func (r *reader) AskAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, question, reason string) (backlog.Decision, error) {
@@ -146,7 +153,54 @@ func TestTools(t *testing.T) {
 	require.False(t, failed)
 	require.Equal(t, b.headers[headerRepository], b.repository.String(), "never from the arguments")
 	require.Equal(t, "MR-1: Totals\nState: done\nType: bug\nLabels: ui, money\nLink: is waited for by MR-2 [ready] Next\nLink: part of MR-3 [done] Epic\n\n"+
-		"Description:\n\nWrong <b>sum</b>.\n\nAcceptance criteria:\n\n2. [x] It adds up\n\nResult:\n\nRounds once.\n\nNotes:\n\n"+strings.Repeat("n", 20000)+"\n\n[tada: the rest is not here, because it is too long]\n", text)
+		"Description:\n\nWrong <b>sum</b>.\n\nAcceptance criteria:\n\n2. [x] It adds up\n\nResult:\n\nRounds once.\n\nNotes:\n\n"+strings.Repeat("n", 30000)+"\n", text)
+
+	b.criteria = 60
+	whole, parts := "", 0
+	for number, of := 1, 1; number <= of; number++ {
+		text, failed = b.call(t, "read", fmt.Sprintf(`{"number": "MR-1", "part": %d}`, number))
+		require.False(t, failed)
+		var said int
+		_, err := fmt.Sscanf(text, "This is part %d of %d.", &said, &of)
+		require.NoError(t, err)
+		require.Equal(t, number, said)
+		require.LessOrEqual(t, len(text), maxPart+100)
+		_, text, _ = strings.Cut(text, "\n\n")
+		whole, parts = whole+text, of
+	}
+	require.Equal(t, 8, parts)
+	for n := range 60 {
+		require.Contains(t, whole, fmt.Sprintf("\n%d. [ ] %s\n", n+3, strings.Repeat("c", 4000)))
+	}
+	first, _ := b.call(t, "read", `{"number": "MR-1"}`)
+	require.True(t, strings.HasPrefix(first, "This is part 1 of 8. The argument part gives the others.\n\nMR-1: Totals"))
+	for _, wrong := range []string{"9", "-1"} {
+		text, failed = b.call(t, "read", `{"number": "MR-1", "part": `+wrong+`}`)
+		require.True(t, failed)
+		require.Equal(t, "there is no part "+wrong+": the answer has 8", text)
+	}
+}
+
+func TestSplit(t *testing.T) {
+	line := strings.Repeat("ü", 999) + "\n"
+	for name, c := range map[string]struct {
+		text  string
+		parts int
+	}{
+		"empty": {"", 1}, "just fits": {strings.Repeat("x", maxPart), 1}, "one more": {strings.Repeat("x", maxPart+1), 2},
+		"lines": {strings.Repeat(line, 100), 3}, "a long line": {line + strings.Repeat("x", 2*maxPart), 3},
+		"hidden characters": {strings.Repeat("\u200b", maxPart/4), 2},
+	} {
+		parts := split(c.text)
+		require.Len(t, parts, c.parts, name)
+		require.Equal(t, c.text, strings.Join(parts, ""), name)
+		for i, part := range parts {
+			require.LessOrEqual(t, utf8.RuneCountInString(untrusted.Reveal(part)), maxPart, name)
+			if name == "lines" {
+				require.True(t, strings.HasSuffix(part, "\n"), "part %d ends within a line", i+1)
+			}
+		}
+	}
 }
 
 func TestAsk(t *testing.T) {
@@ -241,7 +295,7 @@ func TestFailures(t *testing.T) {
 	require.Contains(t, text, "there is no tool")
 	text, failed = b.call(t, "read", `{"number": 7}`)
 	require.True(t, failed)
-	require.Contains(t, text, "must be texts")
+	require.Contains(t, text, "do not have the form")
 	b.err = errors.New("password=x at 10.0.0.1")
 	text, failed = b.call(t, "read", `{"number": "MR-1"}`)
 	require.True(t, failed)

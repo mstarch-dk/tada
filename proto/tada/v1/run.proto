@@ -204,6 +204,12 @@ message Agent {
   int32 messages = 6;
   // That it has not got, and does not get after its end.
   int32 undelivered_messages = 7;
+  // Answers of the model that reached their limit on tokens. If one ended within
+  // a call of a tool, the call was not run and the agent was told.
+  int32 cut_model_answers = 8;
+  // Answers of tools of which the agent got only the beginning, or nothing. It
+  // was told so.
+  int32 cut_tool_answers = 9;
 }
 
 message StepGate {

@@ -58,28 +58,30 @@ How much of an answer reaches the model?
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":25,"rankSpacing":30,"wrappingWidth":520}}}%%
 flowchart TB
-  s0["<b>backlog-tools</b><br/>Items that a search of an agent returns: 20<br/>Result and notes of an item: 20,000 characters each"]
+  s0["<b>backlog-tools</b><br/>Items that a search of an agent returns: 20"]
   s1["<b>agentgateway</b><br/>Request and answer in agentgateway: 2 MiB each"]
   s0 --> s1
   s2["<b>mcp-gateway</b><br/>Message to and from mcp-gateway: 8 MiB, within 8 s"]
   s1 --> s2
-  s3["<b>OpenHands</b><br/>Time that OpenHands waits for a tool: 300 s"]
+  s3["<b>OpenHands</b><br/>Time that OpenHands waits for a tool: 300 s<br/>Answer of a tool that the model sees: 50,000 characters"]
   s2 --> s3
-  s3 -.- e0["Answer of a tool that the model sees: 50,000 characters"]:::counts
-  s2 -.- e1["Answer of a tool that tada passes on: 256 KiB"]:::also
-  s1 -.- e2["Time for a tool to answer: 10 s"]:::also
+  s2 -.- e0["Answer of a tool that an agent gets: 48,000 characters"]:::counts
+  s0 -.- e1["Part of an item or a plan: 40,000 characters"]:::also
+  s2 -.- e2["Answer of a tool that tada passes on: 256 KiB"]:::also
+  s1 -.- e3["Time for a tool to answer: 10 s"]:::also
   classDef counts fill:#fbe3e3,stroke:#c14a4a,stroke-width:3px,color:#1f2a3a
   classDef also fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
 ```
 
 | Step | Limits, in order |
 | --- | --- |
-| `backlog-tools` | [Items that a search of an agent returns: 20](#search-results)<br/>[Result and notes of an item: 20,000 characters each](#tool-read-text) |
+| `backlog-tools` | [Items that a search of an agent returns: 20](#search-results)<br/>[Part of an item or a plan: 40,000 characters](#tool-part) |
 | agentgateway | [Time for a tool to answer: 10 s](#agentgateway-time)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body) |
-| `mcp-gateway` | [Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Answer of a tool that tada passes on: 256 KiB](#tool-result) |
-| OpenHands | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>**[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)** |
+| `mcp-gateway` | [Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook)<br/>[Answer of a tool that tada passes on: 256 KiB](#tool-result)<br/>**[Answer of a tool that an agent gets: 48,000 characters](#tool-shown)** |
+| OpenHands | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>[Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) |
 
-- **Counts:** [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer). From 50,000 characters to 256 KiB, tada records a success, and the model misses the middle
+- **Counts:** [Answer of a tool that an agent gets: 48,000 characters](#tool-shown). The agent gets the beginning, and a text that says so. OpenHands, which would remove the middle, does not cut it again
+- Also: [Part of an item or a plan: 40,000 characters](#tool-part). For an item or a plan. The agent can read all of it, one part at a time
 - Also: [Answer of a tool that tada passes on: 256 KiB](#tool-result). Above 256 KiB the agent gets nothing but the reason
 - Also: [Time for a tool to answer: 10 s](#agentgateway-time). For a slow tool
 
@@ -301,9 +303,9 @@ flowchart TB
 
 | What you see | Limit | Where to look |
 | --- | --- | --- |
-| The agent missed something in the middle of an answer | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view) | Transcript of the run |
+| The agent missed something in an answer | [Answer of a tool that an agent gets: 48,000 characters](#tool-shown)<br/>[Output of a command that the agent sees: 30,000 characters](#terminal-output)<br/>[Part of a file that the agent sees at once: 16,000 characters](#file-view) | The page of the run for answers of tools, and the transcript |
 | The agent forgot what it did earlier | [Events in the memory of the agent: 240](#condenser) | Transcript, for an event with a summary |
-| An answer or a call of a tool ends in the middle | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) | `stop_reason` in `model_calls` |
+| An answer or a call of a tool ends in the middle | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) | The page of the run |
 | A call of a tool fails with a general error | [Time for a tool to answer: 10 s](#agentgateway-time)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body)<br/>[Requests of a run to its tools: 120 per minute](#agentgateway-rate)<br/>[Message to and from mcp-gateway: 8 MiB, within 8 s](#tool-hook) | Log of agentgateway and of `mcp-gateway`. No row in `tool_calls` means that it stopped at agentgateway |
 | An agent says that it has no tools | [Time that OpenHands waits for a tool: 300 s](#openhands-tool-time)<br/>[Description of a tool: 64 KiB](#tool-definition)<br/>[Tools of one server: 200](#tool-count) | `tada tools`, log of `mcp-gateway` |
 | Calls of a model fail, and tada shows no error | [Request to a model: 8 MiB](#model-request)<br/>[Time to send a request to a model: 1 min](#model-request-time) | Transcript of the run. The gateway writes nothing |
@@ -328,7 +330,6 @@ In the order of the alphabet. … stands for what differs.
 | --- | --- |
 | `` <response clipped> `` | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) |
 | `` [tada: the rest is in the history of the item] `` | [Text before and after a change, on the page of a plan: 10,000 characters](#plan-page-text) |
-| `` [tada: the rest is not here, because it is too long] `` | [Result and notes of an item: 20,000 characters each](#tool-read-text) |
 | `` [… characters left out] `` | [Text of an event in the transcript: 3000 characters](#event-text) |
 | `` A changed file may have at most … MB. Too large `` | [Changed files: 10 MiB each, 32 MiB together](#gate-file-size) |
 | `` a message needs a text of at most 64 KB `` | [Message of a person to an agent: 64 KiB](#steer-text) |
@@ -368,6 +369,7 @@ In the order of the alphabet. … stands for what differs.
 | `` … runs in a row failed, the last one …: … `` | [Runs in a row that fail: 3](#failures) |
 | `` … runs work already, and the limit is … `` | [Runs at the same time: 2](#runs-at-once) |
 | `` tada cannot do the type `` | [Types of work that tada can do: only bug_fix](#release-types) |
+| `` tada: this answer is INCOMPLETE. It has … characters, and you get only the first … `` | [Answer of a tool that an agent gets: 48,000 characters](#tool-shown) |
 | `` That is more than a small feature should have `` | [Changed lines of a small feature: 400](#small-feature-lines) |
 | `` the agent does not answer: … `` | [Time for the agent to stop: 2 min](#agent-grace) |
 | `` the agent server does not start `` | [Time until the server of the agent starts: 3 min](#agent-start) |
@@ -414,7 +416,9 @@ In the order of the alphabet. … stands for what differs.
 | `` the … stack is still in use after 30 minutes `` | [Wait for the compose stack or the kind cluster: 30 min](#stack-lock) |
 | `` the … was cut: it had more than … characters `` | [Description of an item in a plan: 20,000 characters](#plan-texts) |
 | `` These paths are too long `` | [Path of a file: 1000 bytes, one part 200](#path-length) |
+| `` This call was not run. Your answer reached its limit of tokens `` | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) |
 | `` this is not a message of MCP `` | [Request to backlog-tools: 9 MiB, within 30 s](#tool-server-body) |
+| `` This is part … of …. The argument part gives the others. `` | [Part of an item or a plan: 40,000 characters](#tool-part) |
 | `` too many clients already `` | [Connections to Postgres: 200](#postgres-connections) |
 | `` violates check constraint `` | [Texts of tada in the database, such as an end reason: 2000 characters for a reason, 32 KiB for an event of an agent, 16 KiB for other data](#database-texts) |
 | `` was ended, because it took too long or too much memory `` | [Time of one command of a gate: 30 min for market-radar](#command-time) |
@@ -429,7 +433,6 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | --- | --- |
 | [Request to a model: 8 MiB](#model-request) | Refuses. Status 413 goes to the agent only. There is no line in the log and no row in `model_calls`. |
 | [Time to send a request to a model: 1 min](#model-request-time) | Refuses. The agent gets the same text as for a request that is too large. |
-| [Answer of a model, with its thinking: 32,000 tokens](#model-answer) | Cuts. The call counts as succeeded. With Mistral, a call of a tool that was cut off is dropped without a word. |
 | [Time that an answer is kept that nobody waited for: 2 min](#model-answer-kept) | Expires. The next equal request of the same step gets it, once. A restart of the gateway loses it. |
 | [Time to finish calls when model-gateway restarts: 12 min](#model-stop-time) | Stops. It ends as soon as no call runs. A call that is cut, such as by a crash, stays pending and counts with its highest possible cost. The local stack gives only the 10 seconds of Docker. |
 | [Waiting runs that are looked at together: 100](#waiting-runs) | Waits. The oldest first, and paused repositories last, so later ones only wait for the next look. |
@@ -440,7 +443,6 @@ No page, command, log or record of tada shows that one of these was reached. Som
 | [Versions of one plan that tada keeps: 100](#plan-versions) | Cuts. Later versions are left out, except the last one. |
 | [Request and answer in agentgateway: 2 MiB each](#agentgateway-body) | Refuses. The agent gets a general error, and `tool_calls` has no row. |
 | [Requests of a run to its tools: 120 per minute](#agentgateway-rate) | Refuses. The agent gets status 429, and `tool_calls` has no row. |
-| [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer) | Cuts. The middle is missing. The stored event can show more than the model saw, and `tool_calls` says that the call succeeded. |
 | [Connections of a sandbox to one service: 100 at the same time](#forwarder-connections) | Refuses. The next connection is closed at once. A program in the sandbox sees a broken connection. |
 | [Log of a container: 2 files of 1 MB](#sandbox-log) | Deletes. The oldest lines go. |
 | [Containers with tada's own commands: 1 CPU, 128 MB and 256 processes](#small-containers) | Stops. The sandbox loses its way to the gateways. |
@@ -467,9 +469,7 @@ Nothing here is decided: each change is a decision of its own.
 
 | Kind | What | Limits |
 | --- | --- | --- |
-| silent | An answer of a tool from 50,000 characters to 256 KiB is cut without a word, and counts as a success | [Answer of a tool that the model sees: 50,000 characters](#openhands-tool-answer)<br/>[Answer of a tool that tada passes on: 256 KiB](#tool-result) |
 | silent | The gateway refuses a request without a line in the log or a row in the table | [Request to a model: 8 MiB](#model-request)<br/>[Time to send a request to a model: 1 min](#model-request-time) |
-| silent | An answer that was cut counts as a success, unless it is the last one | [Answer of a model, with its thinking: 32,000 tokens](#model-answer) |
 | silent | What agentgateway refuses is not in the records of tada | [Requests of a run to its tools: 120 per minute](#agentgateway-rate)<br/>[Request and answer in agentgateway: 2 MiB each](#agentgateway-body) |
 | silent | The 101st connection of a sandbox is closed without a line in the log | [Connections of a sandbox to one service: 100 at the same time](#forwarder-connections) |
 | silent | New faults are not written if the text of an item is full | [Text of an item with its faults: 65,536 characters](#plan-faults) |
@@ -493,7 +493,7 @@ Nothing here is decided: each change is a decision of its own.
 | --- | --- | --- | --- | --- | --- | --- |
 | <a id="model-request"></a>Request to a model | **8 MiB**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | refuses: `` the request is too large or incomplete ``<br/>Status 413 goes to the agent only. There is no line in the log and no row in `model_calls`. | **tada shows nothing** | stability. A conversation of a million tokens has about 2.5 MB | [Answer of a model](#path-model-answer) |
 | <a id="model-request-time"></a>Time to send a request to a model | **1 min**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go) | refuses: `` the request is too large or incomplete ``<br/>The agent gets the same text as for a request that is too large. | **tada shows nothing** | stability. No reason is written down | [Answer of a model](#path-model-answer) |
-| <a id="model-answer"></a>Answer of a model, with its thinking | **32,000 tokens**, call | `model-gateway`, constant: [anthropic.go](../../internal/modelgateway/anthropic.go), [hetzner.go](../../internal/modelgateway/hetzner.go), [mistral.go](../../internal/modelgateway/mistral.go), [openhands.go](../../internal/executor/openhands/openhands.go) | cuts<br/>The call counts as succeeded. With Mistral, a call of a tool that was cut off is dropped without a word. | **tada shows nothing**. Only when it was the last answer: "the last answer of the model was cut off". Otherwise `stop_reason` in `model_calls` | money, time. Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner | [Arguments of a call of a tool](#path-tool-arguments)<br/>[Answer of a model](#path-model-answer)<br/>[A plan with many items](#path-plan) |
+| <a id="model-answer"></a>Answer of a model, with its thinking | **32,000 tokens**, call | `model-gateway`, constant: [anthropic.go](../../internal/modelgateway/anthropic.go), [hetzner.go](../../internal/modelgateway/hetzner.go), [mistral.go](../../internal/modelgateway/mistral.go), [openhands.go](../../internal/executor/openhands/openhands.go) | cuts: `` This call was not run. Your answer reached its limit of tokens ``<br/>The call counts as succeeded. A call of a tool that was cut off is not run, and the agent learns why, with every provider. An answer without a call of a tool ends the work of the agent, and the step fails. | The page of the run and `tada show` count them, from `stop_reason` in `model_calls`. After the last answer the run ends with "the last answer of the model was cut off" | money, time. Measured, see [baseline.md](../research/baseline.md). It fits in the 300 seconds of Hetzner | [Arguments of a call of a tool](#path-tool-arguments)<br/>[Answer of a model](#path-model-answer)<br/>[A plan with many items](#path-plan) |
 | <a id="model-attempt-time"></a>Time of a call, with all attempts at the provider | **10 min**, call | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go), [calltime.go](../../internal/modelgateway/calltime/calltime.go) | stops: `` the provider did not answer ``<br/>The call goes on when its agent hangs up, because the provider charges for it anyway. One that reaches this limit counts with its highest possible cost. | Log of `model-gateway`, and `error` in `model_calls`: "no answer within" | money, stability. The longest measured answer takes 5 to 7 minutes. It is less than OpenHands waits, so that no second call begins next to the first (`TestTimesFit`) | [Answer of a model](#path-model-answer) |
 | <a id="model-late-attempt"></a>Time that must be left for another attempt | **7 min**, attempt | `model-gateway`, constant: [gateway.go](../../internal/modelgateway/gateway.go), [calltime.go](../../internal/modelgateway/calltime/calltime.go) | stops: `` the provider failed with status ``<br/>So a provider is asked again only in the first 3 minutes of a call. | Log of `model-gateway`, and `error` in `model_calls` | money. The longest measured answer. A shorter rest could cut an answer that is paid for | [Answer of a model](#path-model-answer) |
 | <a id="model-answer-kept"></a>Time that an answer is kept that nobody waited for | **2 min**, call | `model-gateway`, constant: [calltime.go](../../internal/modelgateway/calltime/calltime.go) | expires<br/>The next equal request of the same step gets it, once. A restart of the gateway loses it. | **tada shows nothing** | money. OpenHands asks again after 8 to 64 seconds | [Answer of a model](#path-model-answer) |
@@ -575,17 +575,18 @@ Nothing here is decided: each change is a decision of its own.
 | <a id="agentgateway-body"></a>Request and answer in agentgateway | **2 MiB each**, request | agentgateway, default | refuses: `` request body too large ``<br/>The agent gets a general error, and `tool_calls` has no row. | **tada shows nothing** | stability. Default<br/>**Assumed:** that the own log of agentgateway does not help either; it was not checked | [Arguments of a call of a tool](#path-tool-arguments)<br/>[Answer of a tool](#path-tool-answer) |
 | <a id="agentgateway-time"></a>Time for a tool to answer | **10 s**, call | agentgateway, default | stops<br/>Nobody chose it for tada, and no configuration names it. | The agent gets a general error. A row in `tool_calls` can stay pending | stability. Default | [Answer of a tool](#path-tool-answer) |
 | <a id="agentgateway-rate"></a>Requests of a run to its tools | **120 per minute**, run | agentgateway, configuration: [config.yaml](../../deploy/agentgateway/config.yaml) | refuses<br/>The agent gets status 429, and `tool_calls` has no row. | **tada shows nothing** | stability. No reason is written down<br/>**Assumed:** the status 429, and that the own log of agentgateway does not help either | [Arguments of a call of a tool](#path-tool-arguments) |
-| <a id="openhands-tool-answer"></a>Answer of a tool that the model sees | **50,000 characters**, call | OpenHands, default | cuts: `` <response clipped> ``<br/>The middle is missing. The stored event can show more than the model saw, and `tool_calls` says that the call succeeded. | **tada shows nothing**. Only in the log of OpenHands in the sandbox | quality, money. Default | [Answer of a tool](#path-tool-answer) |
+| <a id="openhands-tool-answer"></a>Answer of a tool that the model sees | **50,000 characters**, call | OpenHands, default | cuts: `` <response clipped> ``<br/>The middle would be missing. `make agentrun-test RUN=TestExecutors/cut_answers` measures it with the real server. | Not reached behind the 48,000 of `mcp-gateway` | quality, money. Default | [Answer of a tool](#path-tool-answer) |
 | <a id="openhands-tool-time"></a>Time that OpenHands waits for a tool | **300 s, 30 s for the list of tools**, call | OpenHands, default | stops<br/>Without the list in time, the agent goes on without its tools. | Transcript of the run | stability. Default | [Answer of a tool](#path-tool-answer) |
 | <a id="tool-arguments"></a>Arguments of a call | **256 KiB**, call | `mcp-gateway`, setting: [arguments.go](../../internal/mcpgateway/arguments.go) | refuses: `` the arguments have … bytes, and … are allowed ``<br/>The setting accepts 8 MiB, but nothing above 2 MiB gets through agentgateway. | The agent, the log of `mcp-gateway`, and `tool_calls`<br/>Value in force: `MAX_ARGUMENT_BYTES` of the service | stability. Room for a plan. Not measured | [Arguments of a call of a tool](#path-tool-arguments)<br/>[A plan with many items](#path-plan) |
 | <a id="tool-calls"></a>Calls of tools | **500**, run | `mcp-gateway`, constant: [gateway.go](../../internal/mcpgateway/gateway.go) | refuses: `` the run has made … calls of tools, which is its limit ``<br/>Refused calls count too, and so do those of earlier tries. | The agent, the log of `mcp-gateway`, and `tool_calls` | money, stability. No reason is written down | [Arguments of a call of a tool](#path-tool-arguments)<br/>[A plan with many items](#path-plan) |
-| <a id="tool-result"></a>Answer of a tool that tada passes on | **256 KiB**, call | `mcp-gateway`, constant: [result.go](../../internal/mcpgateway/result.go) | refuses: `` the result has … bytes, and … are allowed; ask for less ``<br/>All or nothing. For one item with many long criteria, the agent cannot ask for less. | The agent, and `tool_calls` with the status withheld | money, quality. About 60,000 tokens | [Answer of a tool](#path-tool-answer) |
+| <a id="tool-result"></a>Answer of a tool that tada passes on | **256 KiB**, call | `mcp-gateway`, constant: [result.go](../../internal/mcpgateway/result.go) | refuses: `` the result has … bytes, and … are allowed; ask for less ``<br/>All or nothing. The tools of tada stay below it, because they give a long answer in parts. | The agent, the page of the run, and `tool_calls` with the status withheld | stability. No reason is written down. An agent sees far less of it | [Answer of a tool](#path-tool-answer) |
+| <a id="tool-shown"></a>Answer of a tool that an agent gets | **48,000 characters**, call | `mcp-gateway`, constant: [result.go](../../internal/mcpgateway/result.go) | cuts: `` tada: this answer is INCOMPLETE. It has … characters, and you get only the first … ``<br/>The beginning stays. The text before it says how to ask for the rest. | The agent, the page of the run and `tada show`, and `tool_calls` with the flag `cut` | quality, money. Less than the 50,000 at which OpenHands cuts without saying how to get the rest | [Answer of a tool](#path-tool-answer) |
 | <a id="tool-hook"></a>Message between agentgateway and mcp-gateway | **8 MiB, within 8 s**, call | `mcp-gateway`, constant: [registry.go](../../internal/mcpgateway/registry.go), [gateway.go](../../internal/mcpgateway/gateway.go) | stops | Log of `mcp-gateway`. The agent gets a general error | stability. Less than the 10 s that agentgateway waits | [Arguments of a call of a tool](#path-tool-arguments)<br/>[Answer of a tool](#path-tool-answer) |
 | <a id="tool-definition"></a>Description of a tool | **64 KiB**, tool | `mcp-gateway`, constant: [definition.go](../../internal/mcpgateway/definition.go) | refuses: `` the definition of … has … bytes, and … are allowed `` | Log of `mcp-gateway`. Agents do not see the tool | quality, money. A server could fill the context of a model |  |
 | <a id="tool-count"></a>Tools of one server | **200**, server | `mcp-gateway`, constant: [definition.go](../../internal/mcpgateway/definition.go) | refuses: `` it has more than … tools `` | Log of `mcp-gateway`, once. The older list stays | stability. No reason is written down |  |
 | <a id="tool-look"></a>Look at the tools of a server | **every minute, within 30 s**, server | `mcp-gateway`, setting: [registry.go](../../internal/mcpgateway/registry.go) | stops<br/>A tool that changed can be used until the next look. | Log of `mcp-gateway`<br/>Value in force: `LOOK_INTERVAL` of the service | safety. No reason is written down |  |
 | <a id="tool-server-body"></a>Request to backlog-tools | **9 MiB, within 30 s**, call | `backlog-tools`, constant: [backlogtools.go](../../internal/backlogtools/backlogtools.go), [main.go](../../cmd/backlog-tools/main.go) | refuses: `` this is not a message of MCP `` | The agent. The text does not name the size | stability. More than `mcp-gateway` can let through | [Arguments of a call of a tool](#path-tool-arguments) |
-| <a id="tool-read-text"></a>Result and notes of an item that an agent reads | **20,000 characters each**, text | `backlog-tools`, constant: [backlogtools.go](../../internal/backlogtools/backlogtools.go) | cuts: `` [tada: the rest is not here, because it is too long] ``<br/>The description and the criteria have no such limit. | The agent | quality, money. No reason is written down | [Answer of a tool](#path-tool-answer) |
+| <a id="tool-part"></a>Part of an item or a plan that an agent reads at once | **40,000 characters**, call | `backlog-tools`, constant: [backlogtools.go](../../internal/backlogtools/backlogtools.go) | cuts: `` This is part … of …. The argument part gives the others. ``<br/>Nothing is lost. The agent asks for the other parts if it needs them. | The agent | quality, money. Less than the 48,000 that an agent gets, with room for the words around it | [Answer of a tool](#path-tool-answer) |
 
 ### Sandboxes and environments
 

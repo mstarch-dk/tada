@@ -263,6 +263,41 @@ func (q *Queries) ListApprovedTools(ctx context.Context, servers []string) ([]Li
 	return items, nil
 }
 
+const listCutAnswers = `-- name: ListCutAnswers :many
+SELECT s.id AS step_id,
+       (SELECT count(*) FROM model_calls c WHERE c.step_id = s.id AND c.stop_reason = 'max_tokens')::integer AS of_models,
+       (SELECT count(*) FROM tool_calls c WHERE c.step_id = s.id AND (c.status = 'withheld' OR 'cut' = ANY(c.flags)))::integer AS of_tools
+FROM steps s WHERE s.run_id = $1
+`
+
+type ListCutAnswersRow struct {
+	StepID   pgtype.UUID
+	OfModels int32
+	OfTools  int32
+}
+
+// How many answers of a model reached their limit in each step, and how many
+// answers of tools the agent did not get as a whole.
+func (q *Queries) ListCutAnswers(ctx context.Context, runID pgtype.UUID) ([]ListCutAnswersRow, error) {
+	rows, err := q.db.Query(ctx, listCutAnswers, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCutAnswersRow
+	for rows.Next() {
+		var i ListCutAnswersRow
+		if err := rows.Scan(&i.StepID, &i.OfModels, &i.OfTools); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTools = `-- name: ListTools :many
 SELECT t.server, t.tool, t.offered_at, t.approved_at, p.login AS approved_by,
        offered.sha256 AS offered_sha256, offered.definition AS offered,

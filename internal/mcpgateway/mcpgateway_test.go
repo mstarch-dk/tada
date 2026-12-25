@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -100,6 +102,50 @@ func TestCheckResult(t *testing.T) {
 		c, _ = check(bad, true)
 		require.Equal(t, "withheld", c.Status)
 		require.NotEmpty(t, c.Withheld)
+	}
+}
+
+// TestLongResult: an agent gets all of an answer, or the beginning and a text
+// that says so. OpenHands would cut more than 50,000 characters itself.
+func TestLongResult(t *testing.T) {
+	for name, c := range map[string]struct {
+		texts   []string
+		trusted bool
+		cut     bool
+	}{
+		"fits":                {[]string{strings.Repeat("x", maxShown)}, true, false},
+		"fits with its marks": {[]string{strings.Repeat("ü", maxShown-300)}, false, false},
+		"one more":            {[]string{strings.Repeat("ü", maxShown+1)}, true, true},
+		"only its marks":      {[]string{strings.Repeat("x", maxShown)}, false, true},
+		"hidden characters":   {[]string{strings.Repeat("\u200b", maxShown/4)}, false, true},
+		"many texts":          {slices.Repeat([]string{strings.Repeat("x", 9_000)}, 10), false, true},
+		"many short texts":    {slices.Repeat([]string{"x"}, 2_000), false, true},
+	} {
+		in := toolResult{}
+		for _, text := range c.texts {
+			in.Content = append(in.Content, textBlock(text))
+		}
+		data, err := encode(in)
+		require.NoError(t, err)
+		got, err := checkResult(data, c.trusted)
+		require.NoError(t, err)
+		require.Equal(t, "succeeded", got.Status, name)
+		var out toolResult
+		require.NoError(t, json.Unmarshal(got.Result, &out))
+		length := 0
+		for _, block := range out.Content {
+			length += utf8.RuneCountInString(block["text"].(string))
+		}
+		require.LessOrEqual(t, length, maxShown, name)
+		require.Equal(t, c.cut, slices.Contains(got.Flags, flagCut), name)
+		first := out.Content[0]["text"].(string)
+		require.Equal(t, c.cut, strings.HasPrefix(first, "tada: this answer is INCOMPLETE. It has "), name)
+		if c.cut {
+			require.LessOrEqual(t, utf8.RuneCountInString(first), forNotice, name)
+			require.Greater(t, length, maxShown-1500, name)
+		} else {
+			require.Len(t, out.Content, len(c.texts), name)
+		}
 	}
 }
 

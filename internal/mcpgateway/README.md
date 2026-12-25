@@ -12,7 +12,7 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 2. **`mcp-gateway` decides,** with the run locked: are run and step active, is the tool in the token, is it offered exactly as a person approved it, has the run made fewer than 500 calls, are the arguments [short enough](#how-long-the-arguments-may-be), and do they name no other repository or run.
 3. **The call is recorded** in `tool_calls` before it is passed on, also when it is refused. [Secrets are removed](../modelgateway/README.md#recording) from the arguments first. After the 500th call, every one is refused and only its size is recorded, not its arguments.
 4. **The server gets the call** with its own key, never the run token.
-5. **The result is checked** and the row completed. The agent gets text only. A result over 256 KiB is withheld. Text of strangers is labelled as such, and characters that a person cannot see are made visible.
+5. **The result is checked** and the row completed. The agent gets text only, and at most [48,000 characters](#how-much-of-a-result-an-agent-gets). A result over 256 KiB is withheld. Text of strangers is labelled as such, and characters that a person cannot see are made visible.
 
 | `status` in `tool_calls` | Meaning |
 | --- | --- |
@@ -21,7 +21,13 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 | `withheld` | The server did it, but the agent did not get the result; `reason` says why |
 | `refused` | Not passed on; `reason` says why |
 
-`flags` are signals for a person, not a barrier: `instructions`, `hidden-characters` and `other-content` (something else than text, which was removed).
+`flags` are signals for a person, not a barrier: `instructions`, `hidden-characters` and `other-content` (something else than text, which was removed). `cut` is no suspicion: the agent got only the beginning of the result.
+
+## How much of a result an agent gets
+
+At most 48,000 characters, with the words of tada around them. OpenHands removes the middle of a longer text than 50,000, and does not say how to get it. So `mcp-gateway` cuts first: it keeps the beginning, and says before it that the answer is incomplete, how long it is and how to ask for the rest. That text is outside of the marks for the text of a stranger. `make agentrun-test RUN=TestExecutors/cut_answers` measures the limit of OpenHands with its real server.
+
+**A tool that can return more offers it in parts,** if nobody can make the answer shorter by asking for less. `backlog/read` and `backlog/plan_show` do it with the argument `part`. The page of a run and `tada show` count the answers that were cut or withheld.
 
 ## Which tools a run has
 

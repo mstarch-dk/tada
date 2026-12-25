@@ -351,7 +351,7 @@ release-check: ## Build the image as for a release and check that it has no deve
 	@image="$(IMAGE)"; deploy/release-check.sh "$${image:-$$(docker build --quiet --file deploy/Dockerfile .)}"
 
 agentrun-test: $(GOOSE) ## Test an agent run in the modes fake, record and replay, without internet; needs about 3 GB of images
-	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m ./dev/agentrun'
+	dev/schema/with-postgres.sh sh -c '$(MAKE) --no-print-directory migrate-up && $(GO) test -tags agentrun -count=1 -v -timeout 20m $(if $(RUN),-run "$(RUN)") ./dev/agentrun'
 
 pilot-test: $(SOPS) $(AGE_KEYGEN) ## Rehearse the set-up of the pilot's two servers in containers; STEP=a,b runs steps again on the servers of a run that failed; QUICK=1 checks only Terraform and alerts
 	@deploy/pilot/test/run.sh "$(or $(STEP),$(if $(QUICK),quick))"

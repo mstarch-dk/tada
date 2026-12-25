@@ -44,7 +44,7 @@ type Result struct {
 // Values of model_calls.stop_reason that tada acts on.
 const (
 	// StopCutOff means that the answer reached its limit on tokens. The agent
-	// may not notice.
+	// notices only if a call of a tool was cut off, see checkCalls.
 	StopCutOff = "max_tokens"
 	// StopBudget means that the call was refused, because the run has no money
 	// left for it.

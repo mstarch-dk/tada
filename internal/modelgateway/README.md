@@ -26,6 +26,14 @@ OpenHands hangs up when it has waited too long or its connection breaks, and sen
 
 [calltime.go](calltime/calltime.go) has all times that depend on each other, and `TestTimesFit` compares them. A restart waits until the running calls have ended, for at most 12 minutes; the local stack kills the gateway after 10 seconds.
 
+## An answer that was cut off
+
+An answer ends at `max_tokens`, thinking included. It counts as a success with the stop reason `max_tokens`, also when it was the whole conversation that became too long. The page of the run and `tada show` count such answers.
+
+**If it ends within a call of a tool, that call does not run.** Providers leave half of a JSON text there, or an object in which something is missing, and an agent would run the latter. So the gateway replaces the input of the call by the field `tada_cut_off`, whose text says what happened ([cutoff.go](cutoff.go)). No tool has this field: the agent refuses the call, and the model reads why and makes it again in smaller steps. This is in one place for every provider and mode. Calls before it in the same answer are complete and run.
+
+An answer that was cut off without a call of a tool ends the work of the agent, and tada lets the step fail.
+
 ## Modes
 
 The run token names the mode of the run. Without one it is `live`.
@@ -90,7 +98,7 @@ Write one file like [hetzner.go](hetzner.go), and change nothing else. It regist
 - how the key is sent, and how requests and answers are translated; [messages.go](messages.go) is for providers with Anthropic's format
 - the words in its error when a conversation is too long
 
-An approved provider needs an ADR first. Its key goes in `<provider>.key` in the directory `PROVIDER_KEYS`. Add the provider to `TestProviders`, `TestRefusedRequest`, `TestCanary` and `TestSameRun`.
+An approved provider needs an ADR first. Its key goes in `<provider>.key` in the directory `PROVIDER_KEYS`. Add the provider to `TestProviders`, `TestRefusedRequest`, `TestCanary` and `TestSameRun`, and to `cutOff` how it answers when a call of a tool is cut off.
 
 Prices are in euros without VAT. Anthropic's are in dollars, and [anthropic.go](anthropic.go) converts them with a fixed rate of the ECB. Update the rate with the prices.
 
