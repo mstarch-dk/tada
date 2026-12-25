@@ -2825,6 +2825,33 @@ limits:
     seen: The answer says so, and at each place how much is missing
     note: The longest texts lose their middle first, and lists lose their end only if that is not enough.
     why: 'Claude Code moves an answer over 50,000 characters out of the conversation into a file. The rest is for the mark and the line above it'
+  - id: assistant-idea
+    area: backlog
+    what: Idea in the prompt write_item of `tada mcp`
+    value: 4,000 characters
+    compare: 4000 characters
+    by: tada
+    set: constant
+    at: ['cmd/tada/mcp_prompts.go: mostIdea  = 4000']
+    per: call
+    protects: quality
+    effect: refuses
+    message: 'the idea can have at most … characters'
+    seen: The client of the assistant
+    why: A value to start with. The rest fits into the conversation
+  - id: assistant-named
+    area: backlog
+    what: Items in the prompt prepare_release of `tada mcp`
+    value: '100'
+    by: tada
+    set: constant
+    at: ['cmd/tada/mcp_prompts.go: mostNamed = 100']
+    per: call
+    protects: quality
+    effect: refuses
+    message: 'items must be numbers of at most … items'
+    seen: The client of the assistant
+    why: As many as a release can have
   - id: plan-texts
     area: backlog
     what: Description of an item in a plan
