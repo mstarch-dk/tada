@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:36Z'
-updated_date: '2026-12-25T12:18:16Z'
+updated_date: '2026-12-25T13:25:14Z'
 field_updated_at:
   status: '2026-12-25T12:10:56.268Z'
   assignee: '2026-12-25T12:10:56.268Z'
-  content: '2026-12-25T12:18:16.691Z'
+  content: '2026-12-25T13:25:14.563Z'
 labels:
   - phase-2
   - intake
@@ -33,6 +33,8 @@ workflow_history:
   - at: '2026-12-25T12:10:56Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-25T13:25:14Z'
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -45,10 +47,10 @@ The rest of the intake of plan v3, section 3.1, exists or has its place, so ther
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The preview of a release names what is missing: a description, a type, and criteria for a small feature; without these the item cannot be released
-- [ ] #2 Work of a refused type of ADR-0006 is recognised by fixed rules before an agent costs money, and shown with its fixed message; a person can say that the rule is wrong
-- [ ] #3 The preview shows an estimate of the cost for all chosen items, from earlier runs of that type and model, against the limits; without data it says so
-- [ ] #4 Likely duplicates, which drafts show already, are also in the preview
+- [x] #1 The preview of a release names what is missing: a description, a type, and criteria for a small feature; without these the item cannot be released
+- [x] #2 Work of a refused type of ADR-0006 is recognised by fixed rules before an agent costs money, and shown with its fixed message; a person can say that the rule is wrong
+- [x] #3 The preview shows an estimate of the cost for all chosen items, from earlier runs of that type and model, against the limits; without data it says so
+- [x] #4 Likely duplicates, which drafts show already, are also in the preview
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -91,7 +93,15 @@ The narrow rule also misses real cases, for example 12.2 [Core database schema].
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: made smaller, because TASK-29 built the drafts, the duplicates, the split and the release by a person. The analyst agent and the state draft for each new item are dropped.
+
+2026-12-25: built in PR 136. Migration 00042 adds runs.work_type and work_items.rule_wrong. The messages of ADR-0006 moved from internal/gates to definitions/refused-files. A command, tada item rule-wrong, was added for servers without pages, where a start by hand would otherwise be stuck. For 21.23 [General pipeline]: add the types to ReleaseTypes and to the check of release_type, and give a start by hand its type of work in bugfix.start, which says bug_fix today.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The preview of a release names what is missing, holds back work of a refused type until the operator says that the rule is wrong, estimates the cost against the limits, and shows likely duplicates. Tests: TestReleaseNamesWhatIsMissing, TestRefusedWorkIsNotReleased, TestReleasedRefusedWork, TestRuleWrong, TestCostOfRelease, TestReleaseShowsDuplicates, and web/src/release.test.tsx. The rules miss work that is described in other words; the gate on the changed files finds that.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
