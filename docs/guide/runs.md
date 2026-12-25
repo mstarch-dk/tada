@@ -54,7 +54,7 @@ tada answer <run id> <version> 1="Ten items on a page" 2="No"
 - **Each question needs an answer.** One that somebody has written on the item, also your assistant, counts when you send the command. If the item has changed since you read it, tada refuses: look again with `tada show`.
 - **An answer or a comment counts as steering,** like a message. A plain yes to a plan does not.
 - **A new agent then goes on,** with your answers and the change so far. If `main` of staging moved meanwhile, it starts from the new one, gets the names of the files that changed, and has to check its plan again. In `plan` and `questions` it can ask once more if the plan does not fit any longer.
-- After the tenth answer a run ends with its next question. If you do not want its work any more, stop it.
+- A run takes nine answers in one try, a yes to its plan included. Its next question ends it. If you do not want its work any more, stop it.
 
 ## Steer
 
