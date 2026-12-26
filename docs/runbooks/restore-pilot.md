@@ -62,4 +62,4 @@ A third server beside the pilot would work on the same GitHub and sandboxes as t
 2. `pilot ssh platform poweroff`, then make a snapshot of the server in Hetzner's console. It is your way back, and it has the server's age key, so every secret: delete it when you are done.
 3. Do the steps above from step 2, and add a line to the table.
 
-To see that everything came back, compare the number of rows per table and the content of one repository with before. The rows of Temporal differ a little, because it works on while you count. A snapshot of a server with a larger disk does not fit on a type with a smaller one.
+To see that everything came back, compare the number of rows per table and the content of one repository with before, such as `mstarch-dk/tada-rehearsal`, which stays on the pilot for this with the data level `none`. The rows of Temporal differ a little, because it works on while you count. A snapshot of a server with a larger disk does not fit on a type with a smaller one.
