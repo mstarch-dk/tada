@@ -6,7 +6,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 
 ## In short, for the owner
 
-**The rehearsal on a test repository passed on 2026-12-26.** No made-up password stayed in what tada records on the pilot, one change went the whole way to a merge on GitHub, and the stop command worked. Nothing was found that somebody could use against the running pilot today. **From this review, nothing technical is open any more before the first real run.** It waits for your yes, which is criterion 6 of 12.17.
+**The rehearsal on a test repository passed on 2026-12-26.** No made-up password stayed in what tada records on the pilot, one change went the whole way to a merge on GitHub, and the stop command worked. Nothing was found that somebody could use against the running pilot today. **From this review, nothing technical is open any more before the first real run.** **You approved the first real run on market-radar on 2026-12-26,** with the points below that you accept, and only for what [your yes covers](#what-your-yes-covers).
 
 **What you can rely on:**
 
@@ -17,7 +17,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - Nothing reaches GitHub before a person has approved exactly this change. This was seen on the pilot.
 - An agent that does everything a hostile text says got nowhere in the tests. This was tried on the developer's machine, and not on the pilot.
 
-**What you accept when you say yes:**
+**What you accepted:**
 
 - Mistral sees the code of the repository, and may train on it with some models. market-radar is public already.
 - tada recognises passwords by their form. One with an unusual form stays in the records: transcripts for 30 days, changes for 180 days, and backups for about 6 months.
@@ -26,7 +26,9 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - Nobody sends you a message when tada pauses by itself. You see it in `tada status`.
 - When you merge a change of tada, GitHub stops you no longer, also not for a failed check: [why](#the-other-open-points).
 
-**Your yes covers** the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
+### What your yes covers
+
+It covers the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
 
 ## The minimum controls
 
@@ -131,7 +133,6 @@ EOF
 | Point | Minimum control? | Needed for the first run? | What you do |
 | --- | --- | --- | --- |
 | Criterion 4 of 12.16: a rule changed on purpose brings a mail | No. The rule itself is control 10, and this is about noticing a change | No, but it takes only minutes | Change a rule of a ruleset, wait up to 15 minutes for the mail, and set it back. While it is changed, the product is protected less |
-| The alert `ProtectionDiffers` for `tada-bot/restore-test` | No. It is a private test repository on the pilot's Forgejo, not a product | No. But an alert that always fires hides a real one | Nothing. You agreed on 2026-12-26 to **delete** it, once the repository of the rehearsal is on the pilot's Forgejo with its content and rules, and the check finds no difference for it |
 | Criterion 3 of 12.20: the first approved change becomes a pull request | No | **Shown on 2026-12-26** with [the first pull request of tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal/pull/1): exactly the approved tree, and tada recorded the merge | Nothing |
 | **Each merge of the owner skips all rules of GitHub.** The rule that only people change `main` blocks everybody, so the owner merges with an exception. GitHub then does not stop them when a check failed or the approval is missing | No. tada's app still cannot merge | No, but look at the checks and the approval before each merge: [the guide](../guide/decide.md) | Decide later whether another rule can hold back only the app |
 | The tools `backlog/read` and `backlog/plan_show` have to be approved again after 33.4 [An agent learns when an answer was cut] | No | No. The pilot has no tools for agents, and the way for bug fixes works without them | Nothing now. It belongs to 21.31 |

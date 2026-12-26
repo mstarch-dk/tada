@@ -190,6 +190,10 @@ func (a ModelAPI) ListModels(ctx context.Context, _ *connect.Request[tadav1.List
 		return nil, internal(err)
 	}
 	answer := &tadav1.ListModelsResponse{Known: known()}
+	for _, name := range answer.Known {
+		provider, levels := modelgateway.About(name)
+		answer.KnownModels = append(answer.KnownModels, &tadav1.KnownModel{Name: name, Provider: provider, Family: definition.Known.Models[name], DataLevels: levels})
+	}
 	set := map[string]bool{} // for all repositories
 	for _, r := range rows {
 		answer.Models = append(answer.Models, &tadav1.RoleModel{Role: r.Role, Repository: r.Repository, Model: r.Model, SetBy: r.SetBy, SetAt: timestamppb.New(r.SetAt.Time)})

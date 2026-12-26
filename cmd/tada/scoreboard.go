@@ -44,6 +44,7 @@ func printScoreboard(to io.Writer, answer *tadav1.GetScoreboardResponse) {
 	line := func(format string, args ...any) { _, _ = fmt.Fprintf(to, format+"\n", args...) }
 	if len(answer.Scores) == 0 {
 		line("No model has worked on an item in the last %d days. Runs with a script or a recording in place of a model do not count.", answer.Days)
+		printProviders(line, answer)
 		return
 	}
 	line("Items on which models worked in the last %d days. Models get different items, so easy work flatters one of them.", answer.Days)
@@ -53,7 +54,7 @@ func printScoreboard(to io.Writer, answer *tadav1.GetScoreboardResponse) {
 			line("\n%s:", title)
 			before = title
 		}
-		line("  %s", oneLine(s.Model))
+		line("  %s%s", oneLine(s.Model), served(s.Provider, s.Version, s.VersionUnknown))
 		merged := "merged, not known whether a person changed the code"
 		if s.Role == "planner" {
 			merged = "plans that a person approved"
@@ -110,7 +111,46 @@ func printScoreboard(to io.Writer, answer *tadav1.GetScoreboardResponse) {
 			line("  least cost for each accepted item: %s%s", ranking(r.ByCost), chance(r.CostClose))
 		}
 	}
+	printProviders(line, answer)
 	line("\nThe intervals are of 95 %%. This only informs you: tada models set changes a model.")
+}
+
+// served says who served a model, and which version of it.
+func served(provider, version string, unknown bool) string {
+	text := ""
+	if provider != "" {
+		text = " from " + oneLine(provider)
+	}
+	switch {
+	case version != "":
+		text += ", version " + oneLine(version)
+	case unknown:
+		text += ", version not known"
+	}
+	return text
+}
+
+// printProviders shows how the calls went: a provider can fail although its
+// models are good.
+func printProviders(line func(string, ...any), answer *tadav1.GetScoreboardResponse) {
+	if len(answer.Providers) == 0 {
+		return
+	}
+	line("\nCalls to providers in the last %d days, also for evaluations:", answer.Days)
+	show := func(indent string, u *tadav1.Use) {
+		line("%s%d calls for %s; %.0f %% of the input came from the cache; an answer took %.0f s (median)", indent, u.Calls, euros(float64(u.CostMicroeuro)), 100*u.Cached, u.MedianSeconds)
+		if u.Outages+u.OtherFailures+u.Retries > 0 {
+			line("%s%d failed because of the provider, %d for another reason; %d tried again", indent, u.Outages, u.OtherFailures, u.Retries)
+		}
+	}
+	for _, p := range answer.Providers {
+		line("  %s", oneLine(p.Provider))
+		show("    ", p.Total)
+		for _, m := range p.Models {
+			line("    %s%s", oneLine(m.Model), served("", m.Version, m.VersionUnknown))
+			show("      ", m.Use)
+		}
+	}
 }
 
 func workType(name string) string {

@@ -9,8 +9,10 @@ import { fieldName, History } from "./history";
 import { Created, newItemAddress, origins, type Origin } from "./newitem";
 import { isOpen, know, personReasons } from "./plan";
 import { planAddress } from "./planpage";
+import { QuickAdd } from "./quickadd";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
+import { chosen, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Names } from "./suggest";
 import { Block, Note, plain, Text } from "./text";
 import { backlogAddress, Badge, euro, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
@@ -27,6 +29,14 @@ interface Editable {
   busy: boolean;
 }
 
+/** What the fields with suggestions need. */
+interface Suggests {
+  names: Names;
+  noNames?: ConnectError;
+  /** Loads the names, when somebody goes into such a field. */
+  ask: () => void;
+}
+
 export function ItemPage({ api, repository, number, person }: { api: Api; repository: string; number: string; person: Person }) {
   const loaded = useLoad(async () => {
     // The history first: what comes between the two shows up as news, and is not missed.
@@ -41,6 +51,8 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
 
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>();
+  const [adding, setAdding] = useState(false);
+  const { names, error: noNames, ask } = useNames(api, repository);
   if (!data?.details.item) return loaded.error ? <Problem error={loaded.error} /> : <p className="note">Loading</p>;
   const { details, history, milestones } = data;
   const item = details.item!;
@@ -68,6 +80,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
   const endRelease = () => void write((version) => api.release.endRelease({ repository, number, version }));
   const releasable = !item.released && !item.forPerson && !["in_progress", "done", "declined"].includes(item.state);
   const part: Editable = { item, save, busy };
+  const suggests: Suggests = { names, noNames, ask };
   const reasons = personReasons(item, know([item], data.undecided));
 
   return (
@@ -78,6 +91,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {save && !adding && <button onClick={() => setAdding(true)}>Add several sub-tasks</button>}
         {save &&
           (Object.keys(origins) as Origin["as"][])
             .filter((as) => as !== "blocks" || isOpen(item))
@@ -104,7 +118,8 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       {loaded.error && <Problem error={loaded.error} />}
       {refusal && <Refused refusal={refusal} busy={busy} onShow={() => (setRefusal(undefined), loaded.reload())} onClose={() => setRefusal(undefined)} />}
       <Created api={api} repository={repository} details={details} canChange={save !== undefined} busy={busy} onLinked={loaded.reload} />
-      <Facts {...part} details={details} milestones={milestones} />
+      {save && adding && <QuickAdd api={api} repository={repository} parent={item} milestones={milestones} onCreated={loaded.reload} onClose={() => setAdding(false)} />}
+      <Facts {...part} {...suggests} details={details} milestones={milestones} />
       {reasons.length > 0 && (
         <p className="warning">
           Waits for a person: <Text>{reasons.join(", ")}</Text>
@@ -120,7 +135,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       <LongText {...part} title="Description" value={details.description} change={(description) => ({ description })} />
       <Checklist {...part} title="Acceptance criteria" list={details.acceptanceCriteria} change={(acceptanceCriteria) => ({ acceptanceCriteria })} />
       <Checklist {...part} title="Definition of done" list={details.definitionOfDone} change={(definitionOfDone) => ({ definitionOfDone })} />
-      <Links {...part} repository={repository} details={details} />
+      <Links {...part} {...suggests} repository={repository} details={details} />
       <Requests {...part} repository={repository} details={details} roles={person.roles} onAnswer={save && answer} />
       <LongText {...part} title="Plan" value={details.plan} change={(set) => ({ plan: { set } })} />
       <LongText {...part} title="Notes" value={details.notes} change={(set) => ({ notes: { set } })} />
@@ -187,7 +202,7 @@ function Title({ item, save, busy, children }: Editable & { children: ReactNode 
   );
 }
 
-function Facts({ item, save, busy, details, milestones }: Editable & { details: BacklogItemDetails; milestones: Milestone[] }) {
+function Facts({ item, save, busy, details, milestones, ...suggests }: Editable & Suggests & { details: BacklogItemDetails; milestones: Milestone[] }) {
   const [editing, setEditing] = useState(false);
   const milestone = milestones.find((m) => m.key === item.milestone);
   const notSet = <span className="note">not set</span>;
@@ -237,34 +252,37 @@ function Facts({ item, save, busy, details, milestones }: Editable & { details: 
           <Time at={item.updatedAt} /> <span className="note">version {item.version}</span>
         </Field>
       </dl>
-      {editing && save && <FactsEditor item={item} save={save} busy={busy} milestones={milestones} onClose={() => setEditing(false)} />}
+      {editing && save && <FactsEditor item={item} save={save} busy={busy} {...suggests} milestones={milestones} onClose={() => setEditing(false)} />}
     </section>
   );
 }
 
 const factsOf = (item: BacklogItem) => ({
-  type: item.type, priority: item.priority, milestone: item.milestone, dueDate: item.dueDate, rank: item.rank === undefined ? "" : String(item.rank), forPerson: item.forPerson, public: item.public,
-  labels: item.labels.join("\n"), assignees: item.assignees.join("\n"),
+  type: item.type, priority: item.priority, milestone: chosen(item.milestone), dueDate: item.dueDate, rank: item.rank === undefined ? "" : String(item.rank), forPerson: item.forPerson, public: item.public,
+  labels: chosen(...item.labels), assignees: chosen(...item.assignees),
 });
 
 /** Sends only what the person changed, so that it says in the history what they meant. */
-function FactsEditor({ item, save, busy, milestones, onClose }: Editable & { save: Save; milestones: Milestone[]; onClose: () => void }) {
+function FactsEditor({ item, save, busy, milestones, names, noNames, ask, onClose }: Editable & Suggests & { save: Save; milestones: Milestone[]; onClose: () => void }) {
   const began = useRef(factsOf(item));
   const [facts, setFacts] = useState(began.current);
   const set = (change: Partial<typeof facts>) => setFacts({ ...facts, ...change });
+  const phases = milestoneOptions(milestones);
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const from = began.current;
+    const milestone = valueIn(facts.milestone, "known", phases);
     const change: Change = {
-      labels: listChange(lines(from.labels), lines(facts.labels)), assignees: listChange(lines(from.assignees), lines(facts.assignees)),
+      labels: listChange(from.labels.values, valuesOf(facts.labels, "text", names.labels)), assignees: listChange(from.assignees.values, valuesOf(facts.assignees, "text", names.people)),
       ...(facts.rank === "" && from.rank !== "" ? { clearRank: true } : facts.rank !== from.rank ? { rank: Number(facts.rank) } : {}),
     };
-    for (const name of ["type", "priority", "milestone", "dueDate"] as const) if (facts[name] !== from[name]) change[name] = facts[name];
+    for (const name of ["type", "priority", "dueDate"] as const) if (facts[name] !== from[name]) change[name] = facts[name];
+    if (milestone !== valueIn(from.milestone, "known", phases)) change.milestone = milestone;
     if (facts.forPerson !== from.forPerson) change.forPerson = facts.forPerson;
     if (facts.public !== from.public) change.public = facts.public;
     if (await save(change)) onClose();
   };
-  const shown = (of: typeof facts) => Object.entries(of).map(([name, value]) => `${name}: ${String(value).replaceAll("\n", ", ")}`).join("\n");
+  const shown = (of: typeof facts) => Object.entries(of).map(([name, value]) => `${name}: ${typeof value === "object" ? [...value.values, value.text].filter(Boolean).join(", ") : value}`).join("\n");
   return (
     <form className="confirm fields" onSubmit={(e) => void send(e)}>
       <div className="whole">
@@ -272,7 +290,7 @@ function FactsEditor({ item, save, busy, milestones, onClose }: Editable & { sav
       </div>
       <Choice name="Type" value={facts.type} options={types} empty="Not set" onChange={(type) => set({ type })} />
       <Choice name="Priority" value={facts.priority} options={priorities} empty="Not set (as medium)" onChange={(priority) => set({ priority })} />
-      <Choice name="Milestone" value={facts.milestone} options={milestones.filter((m) => !m.archived || m.key === facts.milestone).map((m): [string, string] => [m.key, m.title])} empty="None" onChange={(milestone) => set({ milestone })} />
+      <Several single name="Milestone" kind="known" field={facts.milestone} options={phases} onChange={(milestone) => set({ milestone })} />
       <label>
         Due
         <input type="date" value={facts.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
@@ -287,15 +305,10 @@ function FactsEditor({ item, save, busy, milestones, onClose }: Editable & { sav
       <label className="check">
         <input type="checkbox" checked={facts.public} onChange={(e) => set({ public: e.target.checked })} /> Public: everybody may read its texts, notes, questions and answers
       </label>
-      <label>
-        Labels <span className="note">One in each line</span>
-        <textarea rows={3} value={facts.labels} onChange={(e) => set({ labels: e.target.value })} />
-      </label>
-      <label>
-        Assigned to <span className="note">One in each line</span>
-        <textarea rows={3} value={facts.assignees} onChange={(e) => set({ assignees: e.target.value })} />
-      </label>
+      <Several name="Labels" hint="Enter adds a new one" kind="text" field={facts.labels} options={names.labels} onChange={(labels) => set({ labels })} onFocus={ask} />
+      <Several name="Assigned to" hint="Enter adds a new one" kind="text" field={facts.assignees} options={names.people} onChange={(assignees) => set({ assignees })} onFocus={ask} />
       <div className="whole">
+        {noNames && <NoNames error={noNames} />}
         <Buttons busy={busy} unchanged={shown(facts) === shown(began.current)} onClose={onClose} />
       </div>
     </form>
@@ -435,8 +448,13 @@ const linkChange: Record<string, (number: string, add: boolean) => Change> = {
   parent: (number, add) => ({ parent: add ? number : "" }),
 };
 
-function Links({ repository, details, save, busy }: Editable & { repository: string; details: BacklogItemDetails }) {
+function Links({ item, repository, details, save, busy, names, noNames, ask }: Editable & Suggests & { repository: string; details: BacklogItemDetails }) {
   const [kind, setKind] = useState("blocked_by");
+  const [other, setOther] = useState(chosen());
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await save!(linkChange[kind]!(valueIn(other, "item", names.items), true))) setOther(chosen());
+  };
   return (
     <Section title="Links to other items">
       {details.links.length === 0 && <p className="note">None.</p>}
@@ -462,10 +480,14 @@ function Links({ repository, details, save, busy }: Editable & { repository: str
         );
       })}
       {save && (
-        <div className="add-link">
+        <form className="add-link" onSubmit={(e) => void add(e)}>
           <Choice name="New link" value={kind} options={Object.keys(linkChange).map((key): [string, string] => [key, kinds[key]!])} onChange={setKind} />
-          <Add name="Number, such as MR-12" busy={busy} onSave={(number) => save(linkChange[kind]!(number.trim(), true))} />
-        </div>
+          <Several single name="Item" hint="By number or title" kind="item" field={other} options={names.items.filter(({ value }) => value !== item.number)} onChange={setOther} onFocus={ask} />
+          <button type="submit" aria-label="Add the link" disabled={busy || (other.values.length === 0 && other.text.trim() === "")}>
+            Add
+          </button>
+          {noNames && <NoNames error={noNames} />}
+        </form>
       )}
     </Section>
   );

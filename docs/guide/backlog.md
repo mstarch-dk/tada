@@ -17,7 +17,17 @@ An agent gets the title, the description and the acceptance criteria of its item
 
 ## Create and change items
 
-On the pages: *Backlog*, your repository, *New item*. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
+On the pages: *Backlog*, then *New item* in the line of your repository, or the same button on its page. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
+
+**You do not have to know numbers and names by heart.** Type a part of it, and the field suggests what fits:
+
+| Field | Suggests | Something else |
+| --- | --- | --- |
+| *Part of*, *Waits for*, and the links on the page of an item | Items by number or title, with their state | The number of any other item |
+| *Labels*, *Assigned to* | What this repository already uses, the most used first | Any new value: type it and press Enter |
+| *Milestone* | The milestones that are not archived | Nothing: a milestone must exist |
+
+Choose with the mouse, or with the arrow keys and Enter; Escape closes the list. What you chose stands above the field, and × removes it.
 
 **From the page of an item** you add what turns up while you work on it. You type no number, and the page of the new item has the way back.
 
@@ -26,6 +36,8 @@ On the pages: *Backlog*, your repository, *New item*. The page of an item has ev
 | *Add sub-task* | Is part of this one. The form suggests its milestone and labels, and you can change them | The item is too large, or a part is missing. Also on the map, at each epic |
 | *Add blocker* | Must be done first: this one waits for it | You cannot go on without it |
 | *Add follow-up* | Was found while working on this one, and holds nothing back | It can be done later |
+
+**To split an item quickly,** use *Add several sub-tasks* at the top of its page. Choose once whether all of them are ready or only drafts. Then write a title, press Enter, and write the next one: you do not have to wait. Each gets the milestone and labels of the item you are on, and you fill in the rest later on its own page. A title that was refused stays in a field with the reason, where you can change it and send it again.
 
 **If the link of a blocker is refused,** the new item is there all the same. Its page says why, and *Try the link again* adds only the link, not a second item. The usual reasons:
 
@@ -64,7 +76,7 @@ tada item view GS-2
 
 ## Order and goals
 
-- **An epic** is an item that holds others. Create the items with `--parent`, or with *Add sub-task* on the page of the epic or on the map.
+- **An epic** is an item that holds others. Create the items with `--parent`, with *Add sub-task* on the page of the epic or on the map, or many at once with *Add several sub-tasks* on its page.
 - **`--blocked-by`** names what must be done first. tada keeps to it.
 - **Priority** decides among those that can begin, and the rank among those with the same priority.
 - **A milestone** groups items for a date or a release.
@@ -91,7 +103,8 @@ On the command line, `tada item list --ready`, `tada item list --blocked` and `t
 | **Assigned to** | Who should do it, by login |
 | **Taken by** | Who works on it now, by login, also through an assistant. `tada` finds what tada works on |
 
-- An item must fit all the filters. A choice counts at once; after typing, press Enter.
+- An item must fit all the filters. A choice and a suggestion count at once; after typing anything else, press Enter.
+- **The search suggests items too,** by number or title. Choose one with the arrow keys or the mouse, and its page opens. Enter alone searches in all texts.
 - **The active filters stand above the list.** Click one to remove it, or *Remove all*.
 - **The address of the page has the filters,** so you can keep it or send it to somebody. *My work* shows each person their own.
 - You can change the order by hand only without filters, because a move is about the neighbours of an item.

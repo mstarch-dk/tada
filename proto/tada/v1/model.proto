@@ -19,6 +19,18 @@ message ListModelsResponse {
   repeated RoleModel models = 1;
   // Those that model-gateway knows.
   repeated string known = 2;
+  // The same models, with what a choice depends on.
+  repeated KnownModel known_models = 3;
+}
+
+message KnownModel {
+  string name = 1;
+  // One provider can serve several models.
+  string provider = 2;
+  // By its maker. A reviewer needs another one than the implementer.
+  string family = 3;
+  // The levels of repositories that may use it. Empty: it is not approved yet.
+  repeated string data_levels = 4;
 }
 
 message RoleModel {
