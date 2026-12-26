@@ -35,6 +35,9 @@ var _ = register(Provider{
 	Encode:    toOpenScale,
 	Decode:    fromOpenScale,
 	TooLong:   "context_length_exceeded",
+	// Its answers only repeat the name that was asked for. That hugging_face_id
+	// names the version is what the list showed, and not a promise of the docs.
+	Catalog: &Catalog{Address: "https://api.openscale.so/v1/models", Read: huggingFaceVersions},
 })
 
 // The part of OpenScale's format that is needed.

@@ -51,7 +51,8 @@ type Gateway struct {
 	// Only tests set these two. Otherwise they are those of calltime.
 	CallTime, LongestAnswer time.Duration
 
-	sent sentCalls
+	sent     sentCalls
+	versions versions
 }
 
 // NewClient returns the client for providers. It has no time limit of its own:
@@ -264,7 +265,7 @@ func (g *Gateway) decide(claims runtoken.Claims, run Run, r *http.Request, body 
 	p.provider = t.provider
 	route, ok := t.route(run.Level)
 	if !offline {
-		call.Provider = t.provider.Name
+		call.Provider, call.Version = t.provider.Name, g.versions.get(req.Model)
 		if !ok {
 			return p, call, refuse(http.StatusForbidden, "the data level %s of the repository does not allow the provider %s", run.Level, t.provider.Name)
 		}

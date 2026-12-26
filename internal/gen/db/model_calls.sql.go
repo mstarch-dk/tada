@@ -12,9 +12,9 @@ import (
 )
 
 const createModelCall = `-- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, stop_reason, ended_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        CASE WHEN $5 <> 'pending' THEN now() END)
+INSERT INTO model_calls (step_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        CASE WHEN $6 <> 'pending' THEN now() END)
 RETURNING id
 `
 
@@ -23,6 +23,7 @@ type CreateModelCallParams struct {
 	Provider      string
 	Endpoint      string
 	Model         string
+	ModelVersion  string
 	Status        string
 	Error         pgtype.Text
 	CostMicroeuro int64
@@ -36,6 +37,7 @@ func (q *Queries) CreateModelCall(ctx context.Context, arg CreateModelCallParams
 		arg.Provider,
 		arg.Endpoint,
 		arg.Model,
+		arg.ModelVersion,
 		arg.Status,
 		arg.Error,
 		arg.CostMicroeuro,

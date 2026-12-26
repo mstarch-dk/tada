@@ -67,6 +67,8 @@ func run() error {
 	gateway.Store = modelgateway.Postgres{Pool: pool}
 	mux.Handle("/", gateway)
 
+	go gateway.WatchVersions(ctx, 10*time.Minute)
+
 	server := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	stopped := make(chan struct{})
 	go func() {

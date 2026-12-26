@@ -28,8 +28,8 @@ JOIN steps s ON s.id = c.step_id
 WHERE s.run_id = @run_id;
 
 -- name: CreateModelCall :one
-INSERT INTO model_calls (step_id, provider, endpoint, model, status, error, cost_microeuro, settings, stop_reason, ended_at)
-VALUES (@step_id, @provider, @endpoint, @model, @status, @error, @cost_microeuro, @settings, @stop_reason,
+INSERT INTO model_calls (step_id, provider, endpoint, model, model_version, status, error, cost_microeuro, settings, stop_reason, ended_at)
+VALUES (@step_id, @provider, @endpoint, @model, @model_version, @status, @error, @cost_microeuro, @settings, @stop_reason,
         CASE WHEN @status <> 'pending' THEN now() END)
 RETURNING id;
 
