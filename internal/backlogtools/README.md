@@ -21,7 +21,7 @@ The MCP server with which the agents of tada read the backlog of their repositor
 - **Run, step and repository come from the headers** `X-Tada-Run`, `X-Tada-Step` and `X-Tada-Repository`, which agentgateway sets from the checked token and removes from what an agent sent. A call cannot name another repository, and a run that has ended gets nothing.
 - **What an agent may see** is decided in [internal/backlog](../backlog/README.md#what-agents-may-read) and in the database, not here.
 - **A long answer comes in parts** of at most 40,000 characters, because `mcp-gateway` gives an agent [no more than 48,000](../mcpgateway/README.md#how-much-of-a-result-an-agent-gets). The first line says which part it is and how many there are, and `part` asks for another. If somebody changes the item between two calls, the parts may not fit together.
-- **A failure is a result** with `isError`, because agentgateway does not show JSON-RPC errors to `mcp-gateway`.
+- **A failure is a result** with `isError`, because an agent does not get [the words of a JSON-RPC error](../mcpgateway/README.md#what-else-a-server-says).
 - **It writes only requests, drafts, among them those of a plan, and the closing note of the step,** and changes no item that exists, except the drafts of the plan that its own run works on. The [rules](../backlog/README.md#what-agents-may-write) are not here.
 
 ## A new environment

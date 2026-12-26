@@ -105,7 +105,7 @@ No two services share one, except for the role `tada_service` in Postgres and th
 | `integrations` | `tada_service` | – | – | the same token of `tada-bot` as `orchestrator-worker` |
 | `env-builder` | – | – | – | – |
 
-**For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions. An MCP server has only its own.
+**For tools,** agentgateway and `mcp-gateway` share the key of the hook, and both have the key of each MCP server: one to pass calls on, the other to read definitions. An MCP server has only its own. agentgateway reads its configuration from the ConfigMap `agentgateway`. After a new version of tada, make it again from `deploy/agentgateway/config.yaml`: it decides what of a tool server reaches an agent.
 
 **The registry of snapshots** answers nobody without a login. Only `env-builder` may write, with the Secret `snapshot-writer`; only its pod mounts it. `orchestrator-worker` and the nodes only read, with [another login](#the-login-for-reading-snapshots). No sandbox sees either. In kind, `env-builder` also gets the token of `tada-bot` on the stand-in, to clone the fixtures, which are private there; git sends it only to that address. `make kind-policies` shows that nobody else may write, and that nobody reads without a login.
 
