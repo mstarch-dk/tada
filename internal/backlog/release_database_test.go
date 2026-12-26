@@ -88,25 +88,25 @@ func TestReleaseSeveral(t *testing.T) {
 	// All or none, and only what the person has read.
 	x, y := w.get(w.item("x", Change{})), w.get(w.item("y", Change{}))
 	for want, second := range map[error]Choice{
-		ErrChanged: {y.Number, y.Version + 1, "bug_fix", 0}, ErrInvalid: {y.Number, y.Version, "feature", 0}, ErrNotFound: {"MR-99", 1, "bug_fix", 0}, ErrRefused: {"MR-1", w.get(epic).Version, "bug_fix", 0},
+		ErrChanged: {y.Number, y.Version + 1, "bug_fix", 0, ""}, ErrInvalid: {y.Number, y.Version, "feature", 0, ""}, ErrNotFound: {"MR-99", 1, "bug_fix", 0, ""}, ErrRefused: {"MR-1", w.get(epic).Version, "bug_fix", 0, ""},
 	} {
-		_, err := w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "bug_fix", 0}, second})
+		_, err := w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "bug_fix", 0, ""}, second})
 		require.ErrorIs(t, err, want)
 		require.False(t, w.get(x.ID).Released)
 	}
-	_, err := w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "bug_fix", 0}, {x.Number, x.Version, "bug_fix", 0}})
+	_, err := w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "bug_fix", 0, ""}, {x.Number, x.Version, "bug_fix", 0, ""}})
 	require.ErrorContains(t, err, "twice")
 	_, err = w.releases(w.operator).PreviewRelease(t.Context(), connect.NewRequest(&tadav1.PreviewReleaseRequest{Repository: w.name(), Numbers: []string{"MR-99"}}))
 	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 
 	// The other types only where the repository has the pipeline for them.
-	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0}})
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0, ""}})
 	require.ErrorIs(t, err, ErrRefused)
 	w.exec(`UPDATE repositories SET start_settings = '{"pipeline": "work", "gateway_mode": "fake"}' WHERE id = $1`, w.repository)
 	require.Equal(t, []string{"bug_fix", "small_feature", "test_addition", "refactoring"}, w.preview(w.operator, x.Number).Types)
-	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "small_feature", 0}})
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "small_feature", 0, ""}})
 	require.ErrorContains(t, err, "acceptance criteria")
-	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0}})
+	_, err = w.ReleaseAll(t.Context(), w.operator, w.repository, []Choice{{x.Number, x.Version, "refactoring", 0, ""}})
 	require.NoError(t, err)
 	require.Equal(t, "refactoring", w.get(x.ID).ReleaseType)
 

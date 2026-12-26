@@ -14,11 +14,12 @@ import (
 
 	"tada/internal/agentrun"
 	"tada/internal/artifact"
+	"tada/internal/backlog"
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 )
 
-// TestDecide: where a run waits, for each value of runs.waits.
+// TestDecide: where a run waits, for each mode.
 func TestDecide(t *testing.T) {
 	const question, split = artifact.EndQuestion, artifact.EndSplit
 	for name, test := range map[string]struct {
@@ -26,32 +27,20 @@ func TestDecide(t *testing.T) {
 		in    WaitInput
 		want  Decision
 	}{
-		"never waits for a question":            {db.GetWaitingPointRow{Waits: waitsNever}, WaitInput{Ended: question}, leave},
-		"waits for a yes":                       {db.GetWaitingPointRow{Waits: waitsPlan, OnlyPlan: true}, WaitInput{Ended: endPlan}, stay},
-		"questions also waits for a yes":        {db.GetWaitingPointRow{Waits: waitsQuestions, OnlyPlan: true}, WaitInput{Ended: endPlan}, stay},
-		"a question before the plan":            {db.GetWaitingPointRow{Waits: waitsPlan, OnlyPlan: true}, WaitInput{Ended: question}, stay},
-		"a question during the work ends it":    {db.GetWaitingPointRow{Waits: waitsPlan}, WaitInput{Ended: question}, leave},
-		"unless the repository has changed":     {db.GetWaitingPointRow{Waits: waitsPlan, Moved: true}, WaitInput{Ended: question}, stay},
-		"a question during the work":            {db.GetWaitingPointRow{Waits: waitsQuestions}, WaitInput{Ended: question}, stay},
-		"a split is for a person":               {db.GetWaitingPointRow{Waits: waitsQuestions, OnlyPlan: true}, WaitInput{Ended: split}, leave},
-		"set to never after the plan was asked": {db.GetWaitingPointRow{Waits: waitsNever, OnlyPlan: true}, WaitInput{Ended: endPlan}, goOn},
-		"the last round ends with its question": {db.GetWaitingPointRow{Waits: waitsQuestions}, WaitInput{Ended: question, Last: true}, leave},
-		"called again after it began to wait":   {db.GetWaitingPointRow{Waits: waitsNever, Waited: true}, WaitInput{Ended: question, Last: true}, stay},
+		"auto never waits for a question":       {db.GetWaitingPointRow{Mode: backlog.ModeAuto}, WaitInput{Ended: question}, leave},
+		"waits for a yes":                       {db.GetWaitingPointRow{Mode: backlog.ModePlan, OnlyPlan: true}, WaitInput{Ended: endPlan}, stay},
+		"manual also waits for a yes":           {db.GetWaitingPointRow{Mode: backlog.ModeManual, OnlyPlan: true}, WaitInput{Ended: endPlan}, stay},
+		"a question before the plan":            {db.GetWaitingPointRow{Mode: backlog.ModePlan, OnlyPlan: true}, WaitInput{Ended: question}, stay},
+		"a question during the work ends it":    {db.GetWaitingPointRow{Mode: backlog.ModePlan}, WaitInput{Ended: question}, leave},
+		"unless the repository has changed":     {db.GetWaitingPointRow{Mode: backlog.ModePlan, Moved: true}, WaitInput{Ended: question}, stay},
+		"a question during the work":            {db.GetWaitingPointRow{Mode: backlog.ModeManual}, WaitInput{Ended: question}, stay},
+		"a split is for a person":               {db.GetWaitingPointRow{Mode: backlog.ModeManual, OnlyPlan: true}, WaitInput{Ended: split}, leave},
+		"set to auto after the plan was asked":  {db.GetWaitingPointRow{Mode: backlog.ModeAuto, OnlyPlan: true}, WaitInput{Ended: endPlan}, goOn},
+		"the last round ends with its question": {db.GetWaitingPointRow{Mode: backlog.ModeManual}, WaitInput{Ended: question, Last: true}, leave},
+		"called again after it began to wait":   {db.GetWaitingPointRow{Mode: backlog.ModeAuto, Waited: true}, WaitInput{Ended: question, Last: true}, stay},
 	} {
 		require.Equal(t, test.want, decide(test.point, test.in), name)
 	}
-}
-
-func TestMayWait(t *testing.T) {
-	for _, waits := range []string{"", waitsNever} {
-		got, err := mayWait(waits, Settings{Pipeline: "planner"})
-		require.NoError(t, err)
-		require.Equal(t, waitsNever, got)
-	}
-	_, err := mayWait(waitsPlan, Settings{Pipeline: "planner"})
-	require.Error(t, err)
-	_, err = mayWait("always", Settings{})
-	require.Error(t, err)
 }
 
 // TestAwaited: only the agent right before an await_input can wait.

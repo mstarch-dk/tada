@@ -99,7 +99,7 @@ Look at two things on GitHub first, which the app of tada cannot see:
 		return err
 	}
 	printUnattended(stdout, answer.Msg.Unattended)
-	printLine("A change goes without an approval only if its run is started from now on, with --without-approval. The others wait for you as before.")
+	printLine("From now on, the change of a new run in the mode auto or plan goes without an approval. auto is the default of a repository: tada item settings. A run from before waits for you as before.")
 	return nil
 }
 

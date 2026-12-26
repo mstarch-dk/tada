@@ -71,7 +71,7 @@ func (q *Queries) FindWaitingRun(ctx context.Context, workItemID pgtype.UUID) (p
 
 const fixOnlyPlan = `-- name: FixOnlyPlan :one
 
-UPDATE steps s SET only_plan = coalesce(s.only_plan, $1::boolean AND r.waits <> 'never'
+UPDATE steps s SET only_plan = coalesce(s.only_plan, $1::boolean AND coalesce(r.mode IN ('plan', 'manual'), false)
     AND NOT EXISTS (SELECT FROM run_waits w WHERE w.run_id = r.id AND w.kind = 'plan' AND w.answered_at IS NOT NULL))
 FROM runs r WHERE s.id = $2 AND r.id = s.run_id
 RETURNING s.only_plan::boolean AS only_plan
@@ -84,7 +84,7 @@ type FixOnlyPlanParams struct {
 
 // A run that waits for a person: internal/bugfix/wait.go.
 // Whether the agent of a step only plans. It stays the same when the step is
-// tried again, also if somebody changes runs.waits meanwhile. may: nothing of the
+// tried again, also if somebody changes runs.mode meanwhile. may: nothing of the
 // change exists yet. Once a person has said yes to a plan, the agent works.
 func (q *Queries) FixOnlyPlan(ctx context.Context, arg FixOnlyPlanParams) (bool, error) {
 	row := q.db.QueryRow(ctx, fixOnlyPlan, arg.May, arg.ID)
@@ -136,7 +136,7 @@ func (q *Queries) GetOpenWait(ctx context.Context, runID pgtype.UUID) (GetOpenWa
 }
 
 const getWaitingPoint = `-- name: GetWaitingPoint :one
-SELECT r.waits, coalesce(s.only_plan, false)::boolean AS only_plan,
+SELECT coalesce(r.mode, '')::text AS mode, coalesce(s.only_plan, false)::boolean AS only_plan,
        EXISTS (SELECT FROM run_waits w WHERE w.step_id = s.id)::boolean AS waited,
        coalesce((SELECT w.moved IS NOT NULL FROM run_waits w WHERE w.run_id = r.id ORDER BY w.number DESC LIMIT 1), false)::boolean AS moved
 FROM steps s JOIN runs r ON r.id = s.run_id
@@ -144,7 +144,7 @@ WHERE s.id = $1
 `
 
 type GetWaitingPointRow struct {
-	Waits    string
+	Mode     string
 	OnlyPlan bool
 	Waited   bool
 	Moved    bool
@@ -155,7 +155,7 @@ func (q *Queries) GetWaitingPoint(ctx context.Context, id pgtype.UUID) (GetWaiti
 	row := q.db.QueryRow(ctx, getWaitingPoint, id)
 	var i GetWaitingPointRow
 	err := row.Scan(
-		&i.Waits,
+		&i.Mode,
 		&i.OnlyPlan,
 		&i.Waited,
 		&i.Moved,
@@ -309,4 +309,17 @@ UPDATE run_waits SET resumed_at = now() WHERE run_id = $1 AND resumed_at IS NULL
 func (q *Queries) SetResumed(ctx context.Context, runID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, setResumed, runID)
 	return err
+}
+
+const waitsForPlan = `-- name: WaitsForPlan :one
+SELECT EXISTS (SELECT FROM run_waits w JOIN runs r ON r.id = w.run_id
+    WHERE w.run_id = $1 AND w.kind = 'plan' AND w.answered_at IS NULL AND r.status = 'waiting')::boolean AS waits
+`
+
+// Whether the run waits for a yes to its plan now.
+func (q *Queries) WaitsForPlan(ctx context.Context, runID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, waitsForPlan, runID)
+	var waits bool
+	err := row.Scan(&waits)
+	return waits, err
 }

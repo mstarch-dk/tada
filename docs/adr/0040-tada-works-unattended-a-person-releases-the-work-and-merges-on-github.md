@@ -185,6 +185,13 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 *Note 2026-12-25: TASK-21.16 [Acceptance traceability] built what happens to an acceptance criterion that no test shows. In `manual`, the approver confirms it. In `auto` and `plan` it stops nothing and is listed, also on the pull request. Every change is `manual` until 30.4 [Modes].*
 
+*Note 2026-12-26, TASK-30.4 [Modes], part 1 of 2: the three modes are built ([how they work](../guide/runs.md#where-a-run-waits-for-you)), and the page "Waiting for me" follows. The release sets the mode, for one item, many or an epic, and it can change while a run works. This replaces `--wait` and `--without-approval`. The first point is a decision of the owner:*
+
+- *All modes work in every repository, and `auto` is the default everywhere. This replaces "Until then every item is `manual`" above. Without the permission of the owner, a run in `auto` or `plan` works through, and its change waits for the approval in tada at the end. Only the way to GitHub needs the permission, not the work.*
+- *Changing the mode never replaces an approval that a finished change waits for, and never answers a question. Changing it to `auto` is the "go" for a plan that waits.*
+- *The command line and an assistant change a mode only towards more stops. The "go" is still on the command line, until the page is there.*
+- *Items that were released before, and their runs, became `manual`, because they had an approval in tada.*
+
 ## Alternatives considered
 
 - **Only `auto`.** The simplest. But some items need a look before the work, and then the only choice would be to do them without tada.

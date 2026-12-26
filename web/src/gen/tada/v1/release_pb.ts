@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/release.proto.
  */
 export const file_tada_v1_release: GenFile = /*@__PURE__*/
-  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSLDAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIbChN0eXBlc193aXRoX2NyaXRlcmlhGAggAygJEiIKBGNvc3QYCSABKAsyFC50YWRhLnYxLlJlbGVhc2VDb3N0IqoBCgtSZWxlYXNlQ29zdBINCgVtb2RlbBgBIAEoCRIoCgllc3RpbWF0ZXMYAiADKAsyFS50YWRhLnYxLkNvc3RFc3RpbWF0ZRIbChNydW5fbGltaXRfbWljcm9ldXJvGAMgASgDEhsKE2RheV9saW1pdF9taWNyb2V1cm8YBCABKAMSGgoSZGF5X2xlZnRfbWljcm9ldXJvGAUgASgDEgwKBGZyZWUYBiABKAgicgoMQ29zdEVzdGltYXRlEgwKBHR5cGUYASABKAkSDAoEcnVucxgCIAEoBRIYChBtZWRpYW5fbWljcm9ldXJvGAMgASgDEhkKEWhpZ2hlc3RfbWljcm9ldXJvGAQgASgDEhEKCWVsc2V3aGVyZRgFIAEoCCKjAQoOUmVsZWFzZVByZXZpZXcSLAoHZGV0YWlscxgBIAEoCzIbLnRhZGEudjEuQmFja2xvZ0l0ZW1EZXRhaWxzEg8KB3JlZnVzZWQYAiABKAkSDAoEdHlwZRgDIAEoCRIqCgxyZWZ1c2VkX3dvcmsYBCADKAsyFC50YWRhLnYxLlJlZnVzZWRXb3JrEhgKEG92ZXJydWxlZF9yZWFzb24YBSABKAkiTgoLUmVmdXNlZFdvcmsSDAoEcnVsZRgBIAEoCRINCgVmb3VuZBgCIAEoCRIPCgdtZXNzYWdlGAMgASgJEhEKCW92ZXJydWxlZBgEIAEoCCJqChRPdmVycnVsZVJ1bGVzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoCRIPCgd2ZXJzaW9uGAMgASgFEg0KBXJ1bGVzGAQgAygJEg4KBnJlYXNvbhgFIAEoCSI7ChVPdmVycnVsZVJ1bGVzUmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0iQQoPRm9yZXNlZW5SZXF1ZXN0EhAKCHF1ZXN0aW9uGAEgASgJEg4KBnJlYXNvbhgCIAEoCRIMCgRpdGVtGAMgASgJIk4KE1JlbGVhc2VJdGVtc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIjCgVpdGVtcxgCIAMoCzIULnRhZGEudjEuSXRlbVJlbGVhc2UiVAoLSXRlbVJlbGVhc2USDgoGbnVtYmVyGAEgASgJEg8KB3ZlcnNpb24YAiABKAUSDAoEdHlwZRgDIAEoCRIWCg5wYXJlbnRfdmVyc2lvbhgEIAEoBSI7ChRSZWxlYXNlSXRlbXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0iSAoRRW5kUmVsZWFzZVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBSI4ChJFbmRSZWxlYXNlUmVzcG9uc2USIgoEaXRlbRgBIAEoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0yzwIKDlJlbGVhc2VTZXJ2aWNlElMKDlByZXZpZXdSZWxlYXNlEh4udGFkYS52MS5QcmV2aWV3UmVsZWFzZVJlcXVlc3QaHy50YWRhLnYxLlByZXZpZXdSZWxlYXNlUmVzcG9uc2UiABJNCgxSZWxlYXNlSXRlbXMSHC50YWRhLnYxLlJlbGVhc2VJdGVtc1JlcXVlc3QaHS50YWRhLnYxLlJlbGVhc2VJdGVtc1Jlc3BvbnNlIgASUAoNT3ZlcnJ1bGVSdWxlcxIdLnRhZGEudjEuT3ZlcnJ1bGVSdWxlc1JlcXVlc3QaHi50YWRhLnYxLk92ZXJydWxlUnVsZXNSZXNwb25zZSIAEkcKCkVuZFJlbGVhc2USGi50YWRhLnYxLkVuZFJlbGVhc2VSZXF1ZXN0GhsudGFkYS52MS5FbmRSZWxlYXNlUmVzcG9uc2UiAEKAAQoLY29tLnRhZGEudjFCDFJlbGVhc2VQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_tada_v1_backlog]);
+  fileDesc("ChV0YWRhL3YxL3JlbGVhc2UucHJvdG8SB3RhZGEudjEiPAoVUHJldmlld1JlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDwoHbnVtYmVycxgCIAMoCSLxAgoWUHJldmlld1JlbGVhc2VSZXNwb25zZRImCgVpdGVtcxgBIAMoCzIXLnRhZGEudjEuUmVsZWFzZVByZXZpZXcSDQoFdHlwZXMYAiADKAkSKQoIcmVxdWVzdHMYAyADKAsyFy50YWRhLnYxLkJhY2tsb2dSZXF1ZXN0EioKCGZvcmVzZWVuGAQgAygLMhgudGFkYS52MS5Gb3Jlc2VlblJlcXVlc3QSEQoJb2JzdGFjbGVzGAUgAygJEhkKEW1heV9wdWxsX3BhY2thZ2VzGAYgASgIEiwKB3BhcmVudHMYByADKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIbChN0eXBlc193aXRoX2NyaXRlcmlhGAggAygJEiIKBGNvc3QYCSABKAsyFC50YWRhLnYxLlJlbGVhc2VDb3N0EhQKDGRlZmF1bHRfbW9kZRgKIAEoCRIWCg5uZWVkc19hcHByb3ZhbBgLIAMoCSKqAQoLUmVsZWFzZUNvc3QSDQoFbW9kZWwYASABKAkSKAoJZXN0aW1hdGVzGAIgAygLMhUudGFkYS52MS5Db3N0RXN0aW1hdGUSGwoTcnVuX2xpbWl0X21pY3JvZXVybxgDIAEoAxIbChNkYXlfbGltaXRfbWljcm9ldXJvGAQgASgDEhoKEmRheV9sZWZ0X21pY3JvZXVybxgFIAEoAxIMCgRmcmVlGAYgASgIInIKDENvc3RFc3RpbWF0ZRIMCgR0eXBlGAEgASgJEgwKBHJ1bnMYAiABKAUSGAoQbWVkaWFuX21pY3JvZXVybxgDIAEoAxIZChFoaWdoZXN0X21pY3JvZXVybxgEIAEoAxIRCgllbHNld2hlcmUYBSABKAgiowEKDlJlbGVhc2VQcmV2aWV3EiwKB2RldGFpbHMYASABKAsyGy50YWRhLnYxLkJhY2tsb2dJdGVtRGV0YWlscxIPCgdyZWZ1c2VkGAIgASgJEgwKBHR5cGUYAyABKAkSKgoMcmVmdXNlZF93b3JrGAQgAygLMhQudGFkYS52MS5SZWZ1c2VkV29yaxIYChBvdmVycnVsZWRfcmVhc29uGAUgASgJIk4KC1JlZnVzZWRXb3JrEgwKBHJ1bGUYASABKAkSDQoFZm91bmQYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIRCglvdmVycnVsZWQYBCABKAgiagoUT3ZlcnJ1bGVSdWxlc1JlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZudW1iZXIYAiABKAkSDwoHdmVyc2lvbhgDIAEoBRINCgVydWxlcxgEIAMoCRIOCgZyZWFzb24YBSABKAkiOwoVT3ZlcnJ1bGVSdWxlc1Jlc3BvbnNlEiIKBGl0ZW0YASABKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtIkEKD0ZvcmVzZWVuUmVxdWVzdBIQCghxdWVzdGlvbhgBIAEoCRIOCgZyZWFzb24YAiABKAkSDAoEaXRlbRgDIAEoCSJOChNSZWxlYXNlSXRlbXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSIwoFaXRlbXMYAiADKAsyFC50YWRhLnYxLkl0ZW1SZWxlYXNlImIKC0l0ZW1SZWxlYXNlEg4KBm51bWJlchgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFEgwKBHR5cGUYAyABKAkSFgoOcGFyZW50X3ZlcnNpb24YBCABKAUSDAoEbW9kZRgFIAEoCSI7ChRSZWxlYXNlSXRlbXNSZXNwb25zZRIjCgVpdGVtcxgBIAMoCzIULnRhZGEudjEuQmFja2xvZ0l0ZW0icAoRQ2hhbmdlTW9kZVJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIgCgVpdGVtcxgCIAMoCzIRLnRhZGEudjEuSXRlbU1vZGUSDAoEbW9kZRgDIAEoCRIXCg9vbmx5X21vcmVfc3RvcHMYBCABKAgiKwoISXRlbU1vZGUSDgoGbnVtYmVyGAEgASgJEg8KB3ZlcnNpb24YAiABKAUiSgoSQ2hhbmdlTW9kZVJlc3BvbnNlEiMKBWl0ZW1zGAEgAygLMhQudGFkYS52MS5CYWNrbG9nSXRlbRIPCgd3ZW50X29uGAIgAygJIkgKEUVuZFJlbGVhc2VSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGbnVtYmVyGAIgASgJEg8KB3ZlcnNpb24YAyABKAUiOAoSRW5kUmVsZWFzZVJlc3BvbnNlEiIKBGl0ZW0YASABKAsyFC50YWRhLnYxLkJhY2tsb2dJdGVtMpgDCg5SZWxlYXNlU2VydmljZRJTCg5QcmV2aWV3UmVsZWFzZRIeLnRhZGEudjEuUHJldmlld1JlbGVhc2VSZXF1ZXN0Gh8udGFkYS52MS5QcmV2aWV3UmVsZWFzZVJlc3BvbnNlIgASTQoMUmVsZWFzZUl0ZW1zEhwudGFkYS52MS5SZWxlYXNlSXRlbXNSZXF1ZXN0Gh0udGFkYS52MS5SZWxlYXNlSXRlbXNSZXNwb25zZSIAElAKDU92ZXJydWxlUnVsZXMSHS50YWRhLnYxLk92ZXJydWxlUnVsZXNSZXF1ZXN0Gh4udGFkYS52MS5PdmVycnVsZVJ1bGVzUmVzcG9uc2UiABJHCgpDaGFuZ2VNb2RlEhoudGFkYS52MS5DaGFuZ2VNb2RlUmVxdWVzdBobLnRhZGEudjEuQ2hhbmdlTW9kZVJlc3BvbnNlIgASRwoKRW5kUmVsZWFzZRIaLnRhZGEudjEuRW5kUmVsZWFzZVJlcXVlc3QaGy50YWRhLnYxLkVuZFJlbGVhc2VSZXNwb25zZSIAQoABCgtjb20udGFkYS52MUIMUmVsZWFzZVByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw", [file_tada_v1_backlog]);
 
 /**
  * @generated from message tada.v1.PreviewReleaseRequest
@@ -103,6 +103,21 @@ export type PreviewReleaseResponse = Message<"tada.v1.PreviewReleaseResponse"> &
    * @generated from field: tada.v1.ReleaseCost cost = 9;
    */
   cost?: ReleaseCost | undefined;
+
+  /**
+   * Of the repository: the one of an item for which nobody chooses another.
+   *
+   * @generated from field: string default_mode = 10;
+   */
+  defaultMode: string;
+
+  /**
+   * Why a change needs an approval in tada in the modes auto and plan too. Empty:
+   * it goes to GitHub without one, if it meets what its gates ask.
+   *
+   * @generated from field: repeated string needs_approval = 11;
+   */
+  needsApproval: string[];
 };
 
 /**
@@ -435,6 +450,14 @@ export type ItemRelease = Message<"tada.v1.ItemRelease"> & {
    * @generated from field: int32 parent_version = 4;
    */
   parentVersion: number;
+
+  /**
+   * Where tada waits for a person: auto, plan or manual (ADR-0040). Empty: the
+   * default of the repository.
+   *
+   * @generated from field: string mode = 5;
+   */
+  mode: string;
 };
 
 /**
@@ -462,6 +485,91 @@ export const ReleaseItemsResponseSchema: GenMessage<ReleaseItemsResponse> = /*@_
   messageDesc(file_tada_v1_release, 11);
 
 /**
+ * @generated from message tada.v1.ChangeModeRequest
+ */
+export type ChangeModeRequest = Message<"tada.v1.ChangeModeRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: repeated tada.v1.ItemMode items = 2;
+   */
+  items: ItemMode[];
+
+  /**
+   * auto, plan or manual.
+   *
+   * @generated from field: string mode = 3;
+   */
+  mode: string;
+
+  /**
+   * Refuse a mode with fewer stops than an item has now, also to a person. For a
+   * client that is no place for that decision, such as the command line.
+   *
+   * @generated from field: bool only_more_stops = 4;
+   */
+  onlyMoreStops: boolean;
+};
+
+/**
+ * Describes the message tada.v1.ChangeModeRequest.
+ * Use `create(ChangeModeRequestSchema)` to create a new message.
+ */
+export const ChangeModeRequestSchema: GenMessage<ChangeModeRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 12);
+
+/**
+ * @generated from message tada.v1.ItemMode
+ */
+export type ItemMode = Message<"tada.v1.ItemMode"> & {
+  /**
+   * @generated from field: string number = 1;
+   */
+  number: string;
+
+  /**
+   * The version that the caller has read.
+   *
+   * @generated from field: int32 version = 2;
+   */
+  version: number;
+};
+
+/**
+ * Describes the message tada.v1.ItemMode.
+ * Use `create(ItemModeSchema)` to create a new message.
+ */
+export const ItemModeSchema: GenMessage<ItemMode> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 13);
+
+/**
+ * @generated from message tada.v1.ChangeModeResponse
+ */
+export type ChangeModeResponse = Message<"tada.v1.ChangeModeResponse"> & {
+  /**
+   * @generated from field: repeated tada.v1.BacklogItem items = 1;
+   */
+  items: BacklogItem[];
+
+  /**
+   * The runs that waited for a yes to their plan and go on now.
+   *
+   * @generated from field: repeated string went_on = 2;
+   */
+  wentOn: string[];
+};
+
+/**
+ * Describes the message tada.v1.ChangeModeResponse.
+ * Use `create(ChangeModeResponseSchema)` to create a new message.
+ */
+export const ChangeModeResponseSchema: GenMessage<ChangeModeResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_release, 14);
+
+/**
  * @generated from message tada.v1.EndReleaseRequest
  */
 export type EndReleaseRequest = Message<"tada.v1.EndReleaseRequest"> & {
@@ -486,7 +594,7 @@ export type EndReleaseRequest = Message<"tada.v1.EndReleaseRequest"> & {
  * Use `create(EndReleaseRequestSchema)` to create a new message.
  */
 export const EndReleaseRequestSchema: GenMessage<EndReleaseRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 12);
+  messageDesc(file_tada_v1_release, 15);
 
 /**
  * @generated from message tada.v1.EndReleaseResponse
@@ -503,7 +611,7 @@ export type EndReleaseResponse = Message<"tada.v1.EndReleaseResponse"> & {
  * Use `create(EndReleaseResponseSchema)` to create a new message.
  */
 export const EndReleaseResponseSchema: GenMessage<EndReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_release, 13);
+  messageDesc(file_tada_v1_release, 16);
 
 /**
  * ReleaseService lets a person release items to tada, which then starts them by
@@ -545,6 +653,19 @@ export const ReleaseService: GenService<{
     methodKind: "unary";
     input: typeof OverruleRulesRequestSchema;
     output: typeof OverruleRulesResponseSchema;
+  },
+  /**
+   * ChangeMode changes the mode of released items and of items whose run works, or
+   * of none if one refuses it. It counts from the next point where tada could
+   * wait. Only a person who may release changes it towards fewer stops. With
+   * auto, a run that waits for a yes to its plan goes on.
+   *
+   * @generated from rpc tada.v1.ReleaseService.ChangeMode
+   */
+  changeMode: {
+    methodKind: "unary";
+    input: typeof ChangeModeRequestSchema;
+    output: typeof ChangeModeResponseSchema;
   },
   /**
    * EndRelease takes a release back. A run that has begun goes on.

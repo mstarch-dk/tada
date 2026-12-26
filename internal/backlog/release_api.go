@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
@@ -32,7 +33,7 @@ func (r ReleaseAPI) PreviewRelease(ctx context.Context, req *connect.Request[tad
 			return &tadav1.ForeseenRequest{Question: n.Question, Reason: n.Reason, Item: n.Item}
 		}),
 		Obstacles: p.Obstacles, MayPullPackages: p.MayPull, Parents: each(p.Parents, detailsMessage),
-		TypesWithCriteria: withCriteria, Cost: costMessage(p.Cost),
+		TypesWithCriteria: withCriteria, Cost: costMessage(p.Cost), DefaultMode: p.Mode, NeedsApproval: p.NeedsApproval,
 	}, err)
 }
 
@@ -52,7 +53,7 @@ func (r ReleaseAPI) ReleaseItems(ctx context.Context, req *connect.Request[tadav
 		return answer[tadav1.ReleaseItemsResponse](nil, err)
 	}
 	ids, err := r.API.Backlog.ReleaseAll(ctx, actor, repository, each(req.Msg.Items, func(i *tadav1.ItemRelease) Choice {
-		return Choice{Number: i.Number, Version: i.Version, Type: i.Type, Parent: i.ParentVersion}
+		return Choice{Number: i.Number, Version: i.Version, Type: i.Type, Parent: i.ParentVersion, Mode: i.Mode}
 	}))
 	if err != nil {
 		return answer[tadav1.ReleaseItemsResponse](nil, err)
@@ -78,6 +79,29 @@ func (r ReleaseAPI) OverruleRules(ctx context.Context, req *connect.Request[tada
 		}
 	}
 	return answer(&tadav1.OverruleRulesResponse{Item: item}, err)
+}
+
+// ChangeMode implements tadav1connect.ReleaseServiceHandler.
+func (r ReleaseAPI) ChangeMode(ctx context.Context, req *connect.Request[tadav1.ChangeModeRequest]) (*connect.Response[tadav1.ChangeModeResponse], error) {
+	actor, repository, err := r.API.in(ctx, req.Msg.Repository)
+	if err != nil {
+		return answer[tadav1.ChangeModeResponse](nil, err)
+	}
+	ids, went, err := r.API.Backlog.ChangeMode(ctx, actor, repository, each(req.Msg.Items, func(i *tadav1.ItemMode) Choice {
+		return Choice{Number: i.Number, Version: i.Version}
+	}), req.Msg.Mode, req.Msg.OnlyMoreStops)
+	if err != nil {
+		return answer[tadav1.ChangeModeResponse](nil, err)
+	}
+	message := &tadav1.ChangeModeResponse{WentOn: each(went, uuid.UUID.String)}
+	for _, id := range ids {
+		item, err := r.API.after(ctx, actor, id)
+		if err != nil {
+			return answer[tadav1.ChangeModeResponse](nil, err)
+		}
+		message.Items = append(message.Items, item)
+	}
+	return answer(message, nil)
 }
 
 // EndRelease implements tadav1connect.ReleaseServiceHandler.

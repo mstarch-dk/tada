@@ -16,7 +16,7 @@ func TestAssistantMay(t *testing.T) {
 	writes := map[string]bool{
 		tadav1connect.BacklogServiceCreateItemProcedure: true, tadav1connect.BacklogServiceEditItemsProcedure: true, tadav1connect.BacklogServiceTakeItemProcedure: true,
 		tadav1connect.BacklogServiceCreateMilestoneProcedure: true, tadav1connect.BacklogServiceEditMilestoneProcedure: true,
-		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true,
+		tadav1connect.BacklogServiceRaiseRequestProcedure: true, tadav1connect.ReleaseServiceEndReleaseProcedure: true, tadav1connect.ReleaseServiceChangeModeProcedure: true,
 	}
 	reads := map[string]bool{
 		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,

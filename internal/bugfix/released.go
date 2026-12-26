@@ -45,8 +45,8 @@ func startReleased(ctx context.Context, pool *pgxpool.Pool, set *definition.Set)
 // startOne makes the run of a released item, as the person who released it. It
 // returns no run if the item cannot start any more.
 func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, set *definition.Set, item db.ListStartableItemsRow) (uuid.UUID, error) {
-	releaser, err := backlog.Backlog{Pool: pool, Service: workerService}.Starter(ctx, q, item.RepositoryID, item.ID)
-	if err != nil || releaser == nil {
+	released, err := backlog.Backlog{Pool: pool, Service: workerService}.Starter(ctx, q, item.RepositoryID, item.ID)
+	if err != nil || released == nil {
 		return uuid.Nil, err
 	}
 	settings, err := startSettings(item.StartSettings)
@@ -58,7 +58,7 @@ func startOne(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, set *defin
 		return uuid.Nil, err
 	}
 	ctx, end := tracing.Run(ctx, run, "worker: start a released item")
-	_, _, err = start(ctx, q, set, beginning{Service: workerService, Person: *releaser, Item: item.ID.Bytes, Run: run, Released: true, Settings: settings})
+	_, _, err = start(ctx, q, set, beginning{Service: workerService, Person: released.Person, Mode: released.Mode, Item: item.ID.Bytes, Run: run, Released: true, Settings: settings})
 	end(err)
 	if err != nil {
 		return uuid.Nil, err

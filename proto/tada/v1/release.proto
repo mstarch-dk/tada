@@ -17,6 +17,11 @@ service ReleaseService {
   // refused work that rules found in it. It ends when the text changes, and the
   // gate on the changed files stays as it is (ADR-0006).
   rpc OverruleRules(OverruleRulesRequest) returns (OverruleRulesResponse) {}
+  // ChangeMode changes the mode of released items and of items whose run works, or
+  // of none if one refuses it. It counts from the next point where tada could
+  // wait. Only a person who may release changes it towards fewer stops. With
+  // auto, a run that waits for a yes to its plan goes on.
+  rpc ChangeMode(ChangeModeRequest) returns (ChangeModeResponse) {}
   // EndRelease takes a release back. A run that has begun goes on.
   rpc EndRelease(EndReleaseRequest) returns (EndReleaseResponse) {}
 }
@@ -46,6 +51,11 @@ message PreviewReleaseResponse {
   // The types of work that need acceptance criteria.
   repeated string types_with_criteria = 8;
   ReleaseCost cost = 9;
+  // Of the repository: the one of an item for which nobody chooses another.
+  string default_mode = 10;
+  // Why a change needs an approval in tada in the modes auto and plan too. Empty:
+  // it goes to GitHub without one, if it meets what its gates ask.
+  repeated string needs_approval = 11;
 }
 
 // ReleaseCost is what the items will probably cost, against the limits. All sums
@@ -134,10 +144,35 @@ message ItemRelease {
   string type = 3;
   // The version of its parent that the person has read. 0: it has none.
   int32 parent_version = 4;
+  // Where tada waits for a person: auto, plan or manual (ADR-0040). Empty: the
+  // default of the repository.
+  string mode = 5;
 }
 
 message ReleaseItemsResponse {
   repeated BacklogItem items = 1;
+}
+
+message ChangeModeRequest {
+  string repository = 1;
+  repeated ItemMode items = 2;
+  // auto, plan or manual.
+  string mode = 3;
+  // Refuse a mode with fewer stops than an item has now, also to a person. For a
+  // client that is no place for that decision, such as the command line.
+  bool only_more_stops = 4;
+}
+
+message ItemMode {
+  string number = 1;
+  // The version that the caller has read.
+  int32 version = 2;
+}
+
+message ChangeModeResponse {
+  repeated BacklogItem items = 1;
+  // The runs that waited for a yes to their plan and go on now.
+  repeated string went_on = 2;
 }
 
 message EndReleaseRequest {

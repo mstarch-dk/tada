@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -36,6 +37,7 @@ var backlogCommands = []command{
 	{"item restore", "[flags] <number>...", "make a declined or finished item ready again", ownHelp, stateCommand("item restore", "ready", "declined", "done")},
 	{"item promote", "[flags] <number>...", "make a draft ready", ownHelp, stateCommand("item promote", "ready", "draft")},
 	{"item demote", "[flags] <number>...", "make an item a draft", ownHelp, stateCommand("item demote", "draft", "ready", "needs_info", "needs_person")},
+	{"item mode", "[flags] <plan|manual> <number>...", "let tada wait for a person more often at released items, or at those that it works on: plan, after the plan; manual, also at each question and before the pull request. It counts from the next such point. For fewer stops, a person uses the page of the item", ownHelp, modeOfItems},
 	{"item rule-wrong", "[flags] <number> <reason>", "say that a rule is wrong which holds an item back as work that tada does not do. Read the item first: it shows what the rules found, and counts until the text changes. It releases nothing. Not for assistants", ownHelp, ruleWrong},
 	{"item delete", "--yes [flags] <number>", "remove an item and its history for good; needs the role admin. To drop an item, archive it", ownHelp, deleteItem},
 	{"item settings", "[flags]", "show the settings of the backlog, or change them with the role admin", ownHelp, itemSettings},
@@ -555,6 +557,40 @@ func answerItem(ctx context.Context, args []string) error {
 	return f.edit(ctx, rest[:1], &tadav1.ItemChange{Answers: map[int32]string{int32(question): rest[2]}})
 }
 
+// modeOfItems changes the mode only towards more stops. The way back is on the
+// pages, like the release (ADR-0040).
+func modeOfItems(ctx context.Context, args []string) error {
+	f := newBacklogFlags("item mode", "[flags] <plan|manual> <number>...")
+	rest, err := f.open(args, 2, -1)
+	if err != nil {
+		return helped(err)
+	}
+	client, address, option, err := connection()
+	if err != nil {
+		return err
+	}
+	req := &tadav1.ChangeModeRequest{Repository: f.repository, Mode: rest[0], OnlyMoreStops: true}
+	for _, number := range rest[1:] {
+		item, err := f.client.GetItem(ctx, connect.NewRequest(&tadav1.GetItemRequest{Repository: f.repository, Number: number}))
+		if err != nil {
+			return err
+		}
+		now := item.Msg.Details.Item
+		req.Items = append(req.Items, &tadav1.ItemMode{Number: now.Number, Version: now.Version})
+	}
+	answer, err := tadav1connect.NewReleaseServiceClient(client, address, option).ChangeMode(ctx, connect.NewRequest(req))
+	if err != nil {
+		return err
+	}
+	if f.json {
+		return printJSON("items", answer.Msg)
+	}
+	for _, item := range answer.Msg.Items {
+		say("%s has the mode %s now", oneLine(item.Number), oneLine(rest[0]))
+	}
+	return nil
+}
+
 func commentItem(ctx context.Context, args []string) error {
 	f := newBacklogFlags("item comment", "[flags] <number> <text>")
 	rest, err := f.open(args, 2, 2)
@@ -664,6 +700,7 @@ func itemSettings(ctx context.Context, args []string) error {
 	var defaults []string
 	f.text(&prefix, "what new numbers begin with, as `letters`. Items that exist keep theirs", "prefix")
 	f.list(&defaults, false, "a `line` of the definition of done that new items get, instead of all that are there", "dod-default")
+	mode := f.String("default-mode", "", "where tada waits for a person if nobody says it at the release or the start: auto, plan or manual")
 	clearDefaults := f.Bool("clear-dod-defaults", false, "new items get no definition of done")
 	if _, err := f.open(args, 0, 0); err != nil {
 		return helped(err)
@@ -679,7 +716,8 @@ func itemSettings(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if prefix != nil || defaults != nil || *clearDefaults {
+	if prefix != nil || defaults != nil || *clearDefaults || *mode != "" {
+		now.Settings.DefaultMode = cmp.Or(*mode, now.Settings.DefaultMode)
 		if prefix != nil {
 			now.Settings.Prefix = *prefix
 		}
@@ -697,6 +735,7 @@ func itemSettings(ctx context.Context, args []string) error {
 		return printJSON("backlog-settings", now)
 	}
 	say("New numbers begin with %s", oneLine(now.Settings.Prefix))
+	say("Mode if nobody chooses one: %s", oneLine(now.Settings.DefaultMode))
 	say("Definition of done of new items:")
 	for _, line := range now.Settings.DoneDefaults {
 		say("  - %s", oneLine(line))

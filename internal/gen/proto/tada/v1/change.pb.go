@@ -109,7 +109,7 @@ type GetChangeResponse struct {
 	Review *Review `protobuf:"bytes,21,opt,name=review,proto3" json:"review,omitempty"`
 	// The gates of the pipeline that this change did not have to pass.
 	NotApplied []*SkippedGate `protobuf:"bytes,22,rep,name=not_applied,json=notApplied,proto3" json:"not_applied,omitempty"`
-	// Not set: the run needs an approval, as every run by default.
+	// Not set: the mode of the run asks for an approval.
 	WithoutApproval *WithoutApproval `protobuf:"bytes,23,opt,name=without_approval,json=withoutApproval,proto3" json:"without_approval,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -306,8 +306,7 @@ func (x *GetChangeResponse) GetWithoutApproval() *WithoutApproval {
 	return nil
 }
 
-// WithoutApproval is for a run that a person started without the need for an
-// approval (ADR-0040).
+// WithoutApproval is for a run in the mode auto or plan (ADR-0040).
 type WithoutApproval struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why the change waits for a person nevertheless. Empty, with no problems: tada

@@ -20,7 +20,7 @@ SELECT startable::boolean FROM item_readiness WHERE item_id = $1;
 
 -- name: GetReleaser :one
 -- With the roles of now, and not those of the release.
-SELECT p.id, p.login, ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
+SELECT p.id, p.login, w.release_mode::text AS mode, ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
 FROM work_items w JOIN people p ON p.id = w.released_by
 WHERE w.id = $1;
 
@@ -56,3 +56,17 @@ FROM repositories p, run_controls c WHERE p.id = $1;
 
 -- name: SetStartSettings :execrows
 UPDATE repositories SET start_settings = sqlc.narg(settings)::jsonb WHERE id = @id;
+
+-- name: GetActiveRunOfItem :one
+-- The run whose mode can still change something. An item has at most one.
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode FROM runs r
+WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE;
+
+-- name: SetModeOfRun :exec
+UPDATE runs SET mode = @mode::text WHERE id = @id;
+
+-- name: SetModeOfRelease :exec
+UPDATE work_items SET release_mode = @mode::text WHERE id = @id;
+
+-- name: GetDefaultMode :one
+SELECT default_mode FROM backlogs WHERE repository_id = $1;

@@ -2,13 +2,13 @@
 
 tada (Think, Architect, Develop, Assure) opens a pull request only after a person approved the change in tada. The owner can allow a repository to work without that, for example at night. A person still merges every pull request on GitHub ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
-**The permission alone changes no change.** Whoever starts a run chooses it for that run:
+**With the permission, the [mode](../guide/runs.md#where-a-run-waits-for-you) of each run decides.** In `auto` and `plan`, its change becomes a pull request by itself. In `manual`, it waits for an approval as before. `auto` is the default of every repository. To have approvals as a rule and choose the others for single items, set another default:
 
 ```bash
-tada start --type bug_fix --without-approval <id of the item>
+tada item settings --repo <owner/name> --default-mode manual
 ```
 
-Without `--without-approval`, and for released items that tada starts by itself, a person approves as before. 30.4 [Modes] will let the release say it.
+Without the permission, all three modes work too, and every change waits for an approval at the end.
 
 ## What must hold
 

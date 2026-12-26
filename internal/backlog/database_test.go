@@ -634,7 +634,7 @@ func TestRelease(t *testing.T) {
 	require.NoError(t, w.release(id), "a person tries it again")
 	require.Equal(t, Ready, w.get(id).State)
 
-	for _, c := range []struct{ workType, mode string }{{"feature", ""}, {"", ""}, {"bug_fix", "auto"}, {"bug_fix", "plan"}} {
+	for _, c := range []struct{ workType, mode string }{{"feature", ""}, {"", ""}, {"bug_fix", "never"}} {
 		require.Error(t, w.Release(t.Context(), w.operator, id, w.get(id).Version, c.workType, c.mode))
 	}
 	require.ErrorIs(t, w.release(w.item("no text", Change{Body: new(" ")})), ErrRefused)

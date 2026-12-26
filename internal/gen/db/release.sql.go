@@ -11,8 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getActiveRunOfItem = `-- name: GetActiveRunOfItem :one
+SELECT r.id, r.status, coalesce(r.mode, '')::text AS mode FROM runs r
+WHERE r.work_item_id = $1 AND r.status IN ('queued', 'running', 'waiting') ORDER BY r.id DESC LIMIT 1 FOR UPDATE
+`
+
+type GetActiveRunOfItemRow struct {
+	ID     pgtype.UUID
+	Status string
+	Mode   string
+}
+
+// The run whose mode can still change something. An item has at most one.
+func (q *Queries) GetActiveRunOfItem(ctx context.Context, workItemID pgtype.UUID) (GetActiveRunOfItemRow, error) {
+	row := q.db.QueryRow(ctx, getActiveRunOfItem, workItemID)
+	var i GetActiveRunOfItemRow
+	err := row.Scan(&i.ID, &i.Status, &i.Mode)
+	return i, err
+}
+
+const getDefaultMode = `-- name: GetDefaultMode :one
+SELECT default_mode FROM backlogs WHERE repository_id = $1
+`
+
+func (q *Queries) GetDefaultMode(ctx context.Context, repositoryID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getDefaultMode, repositoryID)
+	var default_mode string
+	err := row.Scan(&default_mode)
+	return default_mode, err
+}
+
 const getReleaser = `-- name: GetReleaser :one
-SELECT p.id, p.login, ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
+SELECT p.id, p.login, w.release_mode::text AS mode, ARRAY(SELECT b.role FROM role_bindings b WHERE b.person_id = p.id)::text[] AS roles
 FROM work_items w JOIN people p ON p.id = w.released_by
 WHERE w.id = $1
 `
@@ -20,6 +50,7 @@ WHERE w.id = $1
 type GetReleaserRow struct {
 	ID    pgtype.UUID
 	Login string
+	Mode  string
 	Roles []string
 }
 
@@ -27,7 +58,12 @@ type GetReleaserRow struct {
 func (q *Queries) GetReleaser(ctx context.Context, id pgtype.UUID) (GetReleaserRow, error) {
 	row := q.db.QueryRow(ctx, getReleaser, id)
 	var i GetReleaserRow
-	err := row.Scan(&i.ID, &i.Login, &i.Roles)
+	err := row.Scan(
+		&i.ID,
+		&i.Login,
+		&i.Mode,
+		&i.Roles,
+	)
 	return i, err
 }
 
@@ -330,6 +366,34 @@ func (q *Queries) ListStartableItems(ctx context.Context, skip []pgtype.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const setModeOfRelease = `-- name: SetModeOfRelease :exec
+UPDATE work_items SET release_mode = $1::text WHERE id = $2
+`
+
+type SetModeOfReleaseParams struct {
+	Mode string
+	ID   pgtype.UUID
+}
+
+func (q *Queries) SetModeOfRelease(ctx context.Context, arg SetModeOfReleaseParams) error {
+	_, err := q.db.Exec(ctx, setModeOfRelease, arg.Mode, arg.ID)
+	return err
+}
+
+const setModeOfRun = `-- name: SetModeOfRun :exec
+UPDATE runs SET mode = $1::text WHERE id = $2
+`
+
+type SetModeOfRunParams struct {
+	Mode string
+	ID   pgtype.UUID
+}
+
+func (q *Queries) SetModeOfRun(ctx context.Context, arg SetModeOfRunParams) error {
+	_, err := q.db.Exec(ctx, setModeOfRun, arg.Mode, arg.ID)
+	return err
 }
 
 const setStartSettings = `-- name: SetStartSettings :execrows

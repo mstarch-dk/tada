@@ -322,7 +322,7 @@ func (a API) GetBacklogSettings(ctx context.Context, req *connect.Request[tadav1
 		return answer[tadav1.GetBacklogSettingsResponse](nil, err)
 	}
 	s, err := a.Backlog.Settings(ctx, actor, repository)
-	return answer(&tadav1.GetBacklogSettingsResponse{Settings: &tadav1.BacklogSettings{Prefix: s.Prefix, DoneDefaults: s.DoneDefaults, Version: s.Version}}, err)
+	return answer(&tadav1.GetBacklogSettingsResponse{Settings: &tadav1.BacklogSettings{Prefix: s.Prefix, DoneDefaults: s.DoneDefaults, DefaultMode: s.DefaultMode, Version: s.Version}}, err)
 }
 
 // ChangeBacklogSettings implements tadav1connect.BacklogServiceHandler.
@@ -330,7 +330,7 @@ func (a API) ChangeBacklogSettings(ctx context.Context, req *connect.Request[tad
 	actor, repository, err := a.in(ctx, req.Msg.Repository)
 	if err == nil {
 		s := req.Msg.Settings
-		err = a.Backlog.ChangeSettings(ctx, actor, repository, Settings{Prefix: s.GetPrefix(), DoneDefaults: s.GetDoneDefaults(), Version: s.GetVersion()})
+		err = a.Backlog.ChangeSettings(ctx, actor, repository, Settings{Prefix: s.GetPrefix(), DoneDefaults: s.GetDoneDefaults(), DefaultMode: s.GetDefaultMode(), Version: s.GetVersion()})
 	}
 	return answer(&tadav1.ChangeBacklogSettingsResponse{}, err)
 }

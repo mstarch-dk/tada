@@ -254,55 +254,50 @@ func TestReleasedOnlyPublic(t *testing.T) {
 	require.NoError(t, begin())
 }
 
-// TestStartWithoutApproval: criterion 1 of TASK-30.2. A person can choose it only
-// while the repository may work that way, and only for a run that can become a pull
-// request.
-func TestStartWithoutApproval(t *testing.T) {
+// TestStartMode: criterion 1 of TASK-30.4 for a run that a person starts. Each mode
+// works without the permission of the owner, a run that only plans has none, and an
+// agent that reads private data of elsewhere always needs an approval.
+func TestStartMode(t *testing.T) {
 	w := newReleased(t)
-	item := w.item("marked", backlog.Change{})
-	w.release(w.operator, item)
-	w.exec("UPDATE work_items SET public = true WHERE id = $1", item)
-	w.exec("UPDATE repositories SET data_level = 'standard', data_level_set_by = 'x', data_level_set_at = now(), data_level_reason = 'test' WHERE id = (SELECT repository_id FROM work_items WHERE id = $1)", item)
+	w.exec("UPDATE repositories SET data_level = 'standard', data_level_set_by = 'x', data_level_set_at = now(), data_level_reason = 'test'")
 	set := withReviewer(t, definition.Model{Primary: claude})
-	begin := func(change func(*tadav1.StartRunRequest)) (string, error) {
-		m := &tadav1.StartRunRequest{WorkItemId: item.String(), WithoutApproval: true, WorkType: "bug_fix", Settings: &tadav1.RunSettings{Executor: "openhands", GatewayMode: "live", Model: "mistral-5-flash"}}
-		if change != nil {
-			change(m)
+	begin := func(mode, pipeline string) (run string, err error) {
+		item := w.item("mode "+mode+pipeline, backlog.Change{})
+		if pipeline == "" {
+			w.release(w.operator, item)
 		}
-		answer, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(m))
+		answer, err := API{Pool: w.Pool, Definitions: set}.StartRun(auth.WithCaller(t.Context(), w.operator), connect.NewRequest(&tadav1.StartRunRequest{
+			WorkItemId: item.String(), Mode: mode, Settings: &tadav1.RunSettings{Executor: "openhands", GatewayMode: "live", Model: "mistral-5-flash", Pipeline: pipeline}}))
 		if err != nil {
 			return "", err
 		}
 		return answer.Msg.RunId, nil
 	}
-	refused := func(why string, change func(*tadav1.StartRunRequest)) {
+	stored := func(run string) (is string) {
 		t.Helper()
-		_, err := begin(change)
-		require.ErrorContains(t, err, why)
+		require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT concat_ws(' ', r.mode, e.data->>'mode', r.without_approval) FROM runs r JOIN events e ON e.run_id = r.id AND e.type = 'run.started' WHERE r.id = $1", run).Scan(&is))
+		return is
 	}
-	refused("only a test", func(m *tadav1.StartRunRequest) {
-		m.Settings = &tadav1.RunSettings{Executor: "fake:fix", GatewayMode: "fake", FakeScript: "s", Model: "mistral-5-flash"}
-	})
-	refused("has no change", func(m *tadav1.StartRunRequest) { m.Settings.Pipeline = "planner" })
-	refused("the owner has not allowed it", nil)
-	w.exec(`INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) SELECT repository_id, $2, 'r', false FROM work_items WHERE id = $1`, item, w.admin.ID)
-	refused("has not looked", nil)
-	w.exec("INSERT INTO product_looks (repository_id, looked_at, private, obstacles) SELECT repository_id, now(), false, '{\"no rules\"}' FROM work_items WHERE id = $1", item)
-	refused("no rules", nil)
-	w.exec("UPDATE product_looks SET obstacles = '{}'")
+	for mode, want := range map[string]string{"": "auto auto t", "auto": "auto auto t", "plan": "plan plan t", "manual": "manual manual f"} {
+		run, err := begin(mode, "")
+		require.NoError(t, err)
+		require.Equal(t, want, stored(run))
+	}
+	w.exec("UPDATE backlogs SET default_mode = 'plan'")
+	run, err := begin("", "")
+	require.NoError(t, err)
+	require.Equal(t, "plan plan t", stored(run))
+	_, err = begin("never", "")
+	require.ErrorContains(t, err, "auto, plan or manual")
+	_, err = begin("auto", "planner")
+	require.ErrorContains(t, err, "has no mode")
 
 	definition.Known.Tools["mail/read"] = definition.Tool{PrivateData: true}
 	defer delete(definition.Known.Tools, "mail/read")
 	reader := set.Agents["implementer"]
-	with := reader
-	with.Tools = []string{"backlog/read", "mail/read"}
-	set.Agents["implementer"] = with
-	refused("private data of elsewhere, which a pull request could show: mail/read", nil)
+	reader.Tools = []string{"backlog/read", "mail/read"}
 	set.Agents["implementer"] = reader
-
-	run, err := begin(nil)
+	run, err = begin("auto", "")
 	require.NoError(t, err)
-	var chosen, recorded string
-	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT r.without_approval::text, e.data->>'without_approval' FROM runs r JOIN events e ON e.run_id = r.id AND e.type = 'run.started' WHERE r.id = $1", run).Scan(&chosen, &recorded))
-	require.Equal(t, "true true", chosen+" "+recorded)
+	require.Equal(t, "auto auto f", stored(run))
 }

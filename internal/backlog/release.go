@@ -16,6 +16,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	"tada/internal/pg"
+	"tada/internal/runcontrol"
 )
 
 // Choice is an item that a person releases, as they have read it.
@@ -25,6 +26,7 @@ type Choice struct {
 	Type    string // one of ReleaseTypes for the repository
 	// Parent is the version of its parent, whose text the agent gets too.
 	Parent int32
+	Mode   string // empty: the default of the repository
 }
 
 // General is the pipeline for every type of work, and any other one does bug fixes.
@@ -51,7 +53,8 @@ func ReleaseTypes(startSettings []byte) []string {
 }
 
 // Release lets tada do an item, as it is in this version. Only a person can.
-// workType is one of ReleaseTypes for the repository. The mode is Manual when it is empty.
+// workType is one of ReleaseTypes for the repository. The mode is the default of the
+// repository when it is empty.
 func (b Backlog) Release(ctx context.Context, a Actor, id uuid.UUID, version int32, workType, mode string) error {
 	if err := a.decides(auth.ReleaseItem); err != nil {
 		return err
@@ -86,7 +89,7 @@ func (b Backlog) ReleaseAll(ctx context.Context, a Actor, repository uuid.UUID, 
 				_, err = lockVersion(ctx, q, item.ParentID, one.Parent)
 			}
 			if err == nil {
-				err = b.release(ctx, q, a, item, one.Type, "")
+				err = b.release(ctx, q, a, item, one.Type, one.Mode)
 			}
 			if err = explain(err); len(items) > 1 && errors.As(err, new(refusal)) {
 				return refuse(errors.Unwrap(err), "%s: %s. Nothing was released", one.Number, err)
@@ -138,8 +141,8 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	if types := ReleaseTypes(settings.StartSettings); !slices.Contains(types, workType) {
 		return refuse(ErrRefused, "in this repository tada does only %s by itself, and not %s. An administrator chooses the pipeline for all types, on the server: orchestrator-worker auto-start … on pipeline=%s", strings.Join(types, ", "), workType, General)
 	}
-	if mode = cmp.Or(mode, Manual); mode != Manual {
-		return refuse(ErrRefused, "tada cannot work in the mode %q yet, only in %s", mode, Manual)
+	if mode, err = ModeOf(ctx, q, item.RepositoryID, mode); err != nil {
+		return err
 	}
 	if err := NotWaiting(ctx, q, item.ID); err != nil {
 		return err
@@ -270,11 +273,17 @@ func updateRelease(ctx context.Context, q *db.Queries, item db.WorkItem) error {
 	})
 }
 
+// Released is who released an item, and in which mode.
+type Released struct {
+	Person uuid.UUID
+	Mode   string
+}
+
 // Starter returns who released an item that tada is about to start, in the
 // transaction of the start. Afterwards nobody can change the item before that
 // transaction ends. It returns nil if the item cannot start any more. If the
 // person may not release any more, the release ends.
-func (b Backlog) Starter(ctx context.Context, q *db.Queries, repository, item pgtype.UUID) (releaser *uuid.UUID, err error) {
+func (b Backlog) Starter(ctx context.Context, q *db.Queries, repository, item pgtype.UUID) (released *Released, err error) {
 	if _, err := q.LockBacklog(ctx, repository); err != nil {
 		return nil, err
 	}
@@ -291,7 +300,7 @@ func (b Backlog) Starter(ctx context.Context, q *db.Queries, repository, item pg
 		caller.Roles = append(caller.Roles, auth.Role(role))
 	}
 	if Person(caller).decides(auth.ReleaseItem) == nil {
-		return &caller.ID, nil
+		return &Released{Person: caller.ID, Mode: row.Mode}, nil
 	}
 	locked, err := q.LockItem(ctx, item)
 	if err != nil {
@@ -315,8 +324,12 @@ type Preview struct {
 	Foreseen []NewRequest // tada raises them with the release
 	// Obstacles say why nothing begins now, in words of tada.
 	Obstacles []string
-	MayPull   bool // the runs may pull packages, if this person releases the items
-	Cost      Cost
+	// Mode is the default of the repository, and NeedsApproval why a change in auto
+	// and plan needs an approval in tada all the same.
+	Mode          string
+	NeedsApproval []string
+	MayPull       bool // the runs may pull packages, if this person releases the items
+	Cost          Cost
 }
 
 // PreviewItem is an item with everything that the person decides about.
@@ -438,6 +451,14 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 		}
 	}
 	p.Types = ReleaseTypes(settings.StartSettings)
+	if p.Mode, err = ModeOf(ctx, db.New(b.Pool), pg.UUID(repository), ""); err != nil {
+		return p, err
+	}
+	unattended, err := db.New(b.Pool).GetUnattended(ctx, pg.UUID(repository))
+	if err != nil {
+		return p, err
+	}
+	p.NeedsApproval = runcontrol.Unattended(unattended).Without(time.Now())
 	p.MayPull = a.decides(auth.PullPackages) == nil
 	if err := b.alike(ctx, p.Items); err != nil {
 		return p, err

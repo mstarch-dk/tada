@@ -75,7 +75,7 @@ If the condition does not hold, the run fails and a person gets the item. Such a
 
 ## A run that waits for a person
 
-`runs.waits` says where a run may wait ([wait.go](wait.go)): `never`, the default, `plan` or `questions`. It is only a column that the activity `Wait` reads at each point, so whoever changes it changes what the run does from then on. The step `ask` of the definition, an `await_input`, is the place. The modes of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md) will set it (30.4 [Modes]); until then `tada start --wait` does.
+`runs.mode` says where a run waits ([wait.go](wait.go)): `auto`, `plan` or `manual`, as in [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md). It is only a column that the activity `Wait` reads at each point, so whoever changes it changes what the run does from then on. The step `ask` of the definition, an `await_input`, is the place. `StartRun`, the release and `backlog.ChangeMode` set it; a run that changes no code has none. The gates never read it, and `TestSameGatesInEachMode` compares them.
 
 1. **The first agent only plans.** What it changes in the code is thrown away, and its plan or its questions are kept.
 2. **`Wait` lets go of everything in one transaction:** the run is `waiting`, without a place, a deadline or a sign of life, its item is in `needs_info` with the questions, and its release stays. Its tokens end because it is not active, and it gives up its Forgejo user. The rule of its branch goes too, so only tada can push there. The sandbox is already removed.
@@ -86,11 +86,11 @@ If the condition does not hold, the run fails and a person gets the item. Such a
 
 The time and the money of a run are limits on its work. The time starts anew after a wait, and the money that it has spent counts on. An agent in a run that waits has no tool `ask`, which would end the run.
 
-| `waits` | After the plan | A question before the work | A question during the work |
+| `mode` | After the plan | A question before the work | A question during the work |
 | --- | --- | --- | --- |
-| `never` | Goes on in the same session | Ends the run | Ends the run |
+| `auto` | Goes on in the same session | Ends the run | Ends the run |
 | `plan` | Waits | Waits | Ends the run, unless `main` moved since the plan |
-| `questions` | Waits | Waits | Waits |
+| `manual` | Waits | Waits | Waits |
 
 **For 21.18 [Live steering]:** `runcontrol.Wait` and `GoOn` know nothing of questions. Whoever hands a run to a person can use them with another kind of wait, and `Resume` already takes over what is on the branch then.
 

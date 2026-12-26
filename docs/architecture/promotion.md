@@ -238,9 +238,9 @@ The plan calls the part that copies `main` the *sync controller*. It is in `inte
 
 ### Without an approval
 
-The owner can [allow a repository to work without an approval in tada](../admin/unattended.md). Whoever starts a run then chooses it for that run. The merge on GitHub is the decision of a person.
+The owner can [allow a repository to work without an approval in tada](../admin/unattended.md). The mode of the run then decides: a change in `auto` or `plan` goes on by itself, and one in `manual` waits. The merge on GitHub is the decision of a person.
 
-- **A promotion names either an approval or the permission.** Postgres demands exactly one of them. With the permission, it also demands that the run was started for this, that the permission is of this repository, and that the tree is the one that the run delivered.
+- **A promotion names either an approval or the permission.** Postgres demands exactly one of them. With the permission, it also demands that the mode of the run is `auto` or `plan`, and that its agents read no private data from elsewhere, that the permission is of this repository, and that the tree is the one that the run delivered.
 - **The same check as before an approval** asks for every gate and a real model. What a person would have to accept or confirm makes the change wait for one, except criteria without a test, which the pull request lists.
 - **It looks twice:** when it begins, and right before the pull request opens. If something is missing by then, the branch goes away again and the change waits for an approval.
 - **tada's own repository always needs an approval.** That is in the code, and a permission in the database does not change it.

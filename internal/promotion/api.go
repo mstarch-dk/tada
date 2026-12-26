@@ -122,7 +122,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 			DecidedAt: timestamppb.New(approval.DecidedAt.Time), Exception: approval.IsException, InSpiteOf: approval.InSpiteOf,
 		}
 	}
-	if c.WithoutApproval {
+	if c.Mode == backlog.ModeAuto || c.Mode == backlog.ModePlan {
 		answer.WithoutApproval = &tadav1.WithoutApproval{NeedsPerson: c.NeedsPerson}
 	}
 	promotion, err := q.GetPromotion(ctx, pg.UUID(run))

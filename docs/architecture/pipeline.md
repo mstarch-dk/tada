@@ -263,7 +263,7 @@ The order comes from [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). `Pi
 
 ## When a run waits for a person
 
-A run may wait after its plan and at a question, if it was started so (`tada start --wait`). The default is that it never waits, and ends with its question.
+The mode of a run says where it waits: in `auto` nowhere, so a question ends it; in `plan` after its plan; in `manual` also at each question, and for the approval of its change. It comes from the release or the start, or else from the default of the repository, and can change while the run works. **The gates and the reviewer are the same in all three.**
 
 ```mermaid
 %%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5","signalColor":"#7a8699","signalTextColor":"#738298","loopTextColor":"#738298","actorLineColor":"#a9b3c1","labelBoxBkgColor":"#eef1f5","labelBoxBorderColor":"#c3ccd8","labelTextColor":"#1f2a3a","sequenceNumberColor":"#ffffff","noteBkgColor":"#fff3d6","noteBorderColor":"#d19a1d","noteTextColor":"#1f2a3a"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
@@ -324,7 +324,7 @@ The plan names `draft`, `needs_info`, `ready` and `declined`. An agent that need
 
 **The items are a shared backlog** with hierarchy, dependencies, priority, requests and releases ([ADR-0038](../adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md)). People plan with it on the [pages](../../web/README.md), which show a map of the work, or through `tada item`. Their assistants use `tada item` or MCP, with a token that can release, start and approve nothing ([Work with an assistant](../assistants.md)). Its rules are in [internal/backlog](../../internal/backlog/README.md). An item that is made there is `ready` to be planned with, or a `draft`; neither starts anything. **Only a release by a person lets tada start an item by itself,** as shown [below](#when-a-run-begins). A person can also take an item, which makes it `in_progress` too, and then no run can start on it. The merge of their pull request with the line `Completes: MR-12` makes it `done` ([promotion.md](promotion.md#work-of-people-without-tada)).
 
-**Decided and not built yet:** One general pipeline replaces the flow for bugs. It [runs](../../definitions/pipelines/work.yaml) when a person starts it by hand, where it is the default, and does not lead to a pull request yet ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)), and the mode of an item says where it waits for a person ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
+**Decided and not built yet:** One general pipeline replaces the flow for bugs. It [runs](../../definitions/pipelines/work.yaml) when a person starts it by hand, where it is the default, and does not lead to a pull request yet ([ADR-0039](../adr/0039-one-general-pipeline-the-agent-chooses-how-to-work-tada-chooses-the-checks.md)).
 
 ## When a run begins
 

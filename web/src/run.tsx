@@ -6,6 +6,7 @@ import { Diff } from "./diff";
 import { Evidence } from "./evidence";
 import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeResponse, Review } from "./gen/tada/v1/change_pb";
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
+import { ModeControl } from "./mode";
 import { Block, Note, Source, Text } from "./text";
 import { Badge, duration, euro, Problem, Section, Time } from "./ui";
 
@@ -40,6 +41,15 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
           <Badge>{run.workItemState}</Badge>
         </Fact>
         <Fact name="Cost of the model">{euro(run.costMicroeuro)}</Fact>
+        {run.mode && (
+          <Fact name="Mode">
+            {["queued", "running", "waiting"].includes(run.status) ? (
+              <ModeControl api={api} repository={run.repository} number={run.item} version={run.itemVersion} mode={run.mode} plan={run.wait?.kind === "plan"} roles={roles} busy={loading} onChanged={reload} />
+            ) : (
+              <Text>{run.mode}</Text>
+            )}
+          </Fact>
+        )}
         {change.sourceUrl && (
           <Fact name="From">
             <Source url={change.sourceUrl} />
