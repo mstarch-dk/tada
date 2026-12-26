@@ -172,6 +172,12 @@ func keep(arguments json.RawMessage) []byte {
 	return redacted
 }
 
+// trusted says that no stranger can have written what the tool returns.
+func (g *Gateway) trusted(server, tool string) bool {
+	about, known := g.Tools[server+"/"+tool]
+	return known && !about.UntrustedContent
+}
+
 // finish records the result of a call and returns what the agent gets.
 func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server string, result json.RawMessage) (out json.RawMessage, err error) {
 	ctx, end := tracing.Step(ctx, c.Run, c.Step, "tool result "+printable(server))
@@ -185,8 +191,7 @@ func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server str
 		if err != nil {
 			return err
 		}
-		about, known := g.Tools[server+"/"+called.Tool]
-		checked, err := checkResult(result, known && !about.UntrustedContent)
+		checked, err := checkResult(result, g.trusted(server, called.Tool))
 		if err != nil {
 			return err
 		}
@@ -252,6 +257,11 @@ func (g *Gateway) list(ctx context.Context, c caller, offered []json.RawMessage)
 			return nil, err
 		}
 		shown["name"] = named.Name
+		if !g.trusted(server, name) {
+			// checkResult removes the structured content. A client that knows the
+			// schema would refuse a result without it. The approved hash is above.
+			delete(shown, "outputSchema")
+		}
 		one, err := encode(shown)
 		if err != nil {
 			return nil, err
