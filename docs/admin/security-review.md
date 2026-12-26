@@ -20,7 +20,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 | What | What could happen | What closes it |
 | --- | --- | --- |
 | Nobody wrote down a spending limit at Mistral for the key of the pilot | tada stops at €2 for a run and €10 in 24 hours. If that fails, nothing else limits the bill | You look it up at Mistral, and tell the amount |
-| It was not tried on the pilot that passwords are removed from what tada records | A password that an agent sees could stay in the database, the logs or the backup | [The rehearsal](#the-rehearsal-on-the-pilot), about an hour of your time, and at most €2 |
+| It was not tried on the pilot that passwords are removed from what tada records | A password that an agent sees could stay in the database, the logs or the backup | [The rehearsal](#the-rehearsal-on-the-pilot), two runs, together at most €4 |
 | No change has gone the whole way on the pilot, and the stop command was not tried there | Something does not work when it matters. That costs time more than safety | The same rehearsal |
 
 **What you accept when you say yes after that:**
