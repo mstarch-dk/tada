@@ -266,13 +266,13 @@ func TestWaitingList(t *testing.T) {
 	w.decide(w.run(state("decided", "in_progress"), "succeeded", live), "approved", "")
 	w.exec("INSERT INTO actors (id, kind) VALUES ($1, 'tada') ON CONFLICT DO NOTHING", w.id())
 	for number, answer := range map[int]string{1: "", 2: "yes", 3: "withdrawn"} {
-		w.exec("INSERT INTO requests (id, repository_id, number, question, reason, asked_by) SELECT $1, $2, $3, 'May we?', 'r', id FROM actors WHERE kind = 'tada' LIMIT 1", w.id(), w.person, number)
+		w.exec("INSERT INTO requests (id, repository_id, number, question, reason, asked_by) SELECT $1, $2, $3, 'May we? ' || $3::integer, 'r', id FROM actors WHERE kind = 'tada' LIMIT 1", w.id(), w.person, number)
 		if answer != "" {
 			w.exec("UPDATE requests SET answer = $3, answered_by = $1, answered_at = now(), answer_reason = 'r' WHERE repository_id = $1 AND number = $2", w.person, number, answer)
 		}
 	}
 	state("failed", "needs_person")
-	w.item("ready")
+	state("ready", "ready")
 	state("draft", "draft")
 
 	answer, err := w.api.ListWaiting(t.Context(), connect.NewRequest(&tadav1.ListWaitingRequest{}))
