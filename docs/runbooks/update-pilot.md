@@ -16,7 +16,7 @@ deploy/pilot/pilot ssh sandbox "docker ps --filter label=tada.sandbox.id --forma
 ```
 
 - [ ] **From a version before 2026-12-25:** [finish what waits in `staging/main`](changes-side-by-side.md#go-over-from-stagingmain) first. The new version cannot promote it.
-- [ ] **From a version before 2026-12-26:** nothing to prepare for the [prepared row](../architecture/promotion.md#the-prepared-row). It begins by itself after the update, and `tada status` shows it. For its first merge, watch that tada updates the next pull request, because that is not tried on GitHub yet: `make github-contract-test` before the update shows it on the test repository.
+- [ ] **From a version before 2026-12-26:** nothing to prepare for the [prepared row](../architecture/promotion.md#the-prepared-row). It begins by itself after the update, and `tada status` shows it. For its first merge, watch that tada updates the next pull request. On the test repository it worked on 2026-12-26 (`make github-contract-test`).
 - [ ] There is a fresh backup. This makes one now; the services stop for a minute or so:
 
 ```bash
