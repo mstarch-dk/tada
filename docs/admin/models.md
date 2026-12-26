@@ -23,6 +23,33 @@ tada models set implementer claude-sonnet-5-5
 - the [data level](repositories.md#6-decide-who-may-see-its-code) of the repository does not allow a provider
 - two agents that must be independent, such as a reviewer and the implementer, have models of one family
 
+## See which models did good work
+
+The page **Models**, and the same as a command, show what became of the items that each model worked on:
+
+```bash
+tada scoreboard
+```
+
+For each role, type of work and model:
+
+| Shown | Means |
+| --- | --- |
+| Accepted | The share of items whose change was merged and not reverted, of all items with a result. The interval says how wide the truth can be |
+| Merged unchanged, or after an edit | Whether a person changed the code before the merge. *Update branch* on GitHub is no edit. For merges that tada cannot compare, it says "not known" |
+| Closed, not finished | A person closed or rejected the last change, or the model gave none that passed |
+| Cost and time for each accepted item | All its work divided by the accepted items: failed runs, further tries and reviews are in it. The time is that in which tada worked, without waiting |
+| Not in the share | Items that are still open, ended with a question or had nothing to do; failures whose cause nobody has said; and what tada, a provider, the environment or an unclear item caused |
+
+- **Models get different items, so easy work flatters one of them.** Take a difference seriously only if the intervals are far apart and the items were alike.
+- **A ranking needs two models with at least 10 items each** for the same type of work. It lists the most accepted and the cheapest, and says when the first two are too close.
+- **An accepted change counts for the implementer.** A model that failed on the item before keeps its failure and its cost.
+- **A failure without a cause makes the interval wider.** [Say why runs failed](../guide/runs.md#why-runs-fail) with `tada failures check` before you compare.
+- **It looks back 180 days,** as long as tada keeps a run. `--days` sets another time, and `<owner/name>` one repository.
+- **It never changes a model.** You do, with `tada models set`.
+
+Runs with a script or a recording in place of a model do not count. How everything is counted is in [internal/scoreboard](../../internal/scoreboard/README.md).
+
 ## Let a model say why runs failed
 
 Fixed rules know why some runs [failed](../guide/runs.md#why-runs-fail). For the others tada can ask a model, which is off until you set one:

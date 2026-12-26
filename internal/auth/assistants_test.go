@@ -21,7 +21,7 @@ func TestAssistantMay(t *testing.T) {
 	reads := map[string]bool{
 		tadav1connect.SessionServiceGetCallerProcedure: true, tadav1connect.RunServiceGetRunProcedure: true,
 		tadav1connect.OverviewServiceListWorkItemsProcedure: true, tadav1connect.OverviewServiceListRunsProcedure: true, tadav1connect.OverviewServiceGetGateEvidenceProcedure: true,
-		tadav1connect.ChangeServiceGetChangeProcedure: true, tadav1connect.ChangeServiceGetChangedFileProcedure: true, tadav1connect.ControlServiceGetStatusProcedure: true, tadav1connect.OutcomeServiceGetOutcomesProcedure: true,
+		tadav1connect.ChangeServiceGetChangeProcedure: true, tadav1connect.ChangeServiceGetChangedFileProcedure: true, tadav1connect.ControlServiceGetStatusProcedure: true, tadav1connect.OutcomeServiceGetOutcomesProcedure: true, tadav1connect.ScoreboardServiceGetScoreboardProcedure: true,
 		tadav1connect.BacklogServiceListItemsProcedure: true, tadav1connect.BacklogServiceGetItemProcedure: true, tadav1connect.BacklogServiceGetItemHistoryProcedure: true,
 		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
 		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
