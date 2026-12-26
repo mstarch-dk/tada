@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:27Z'
-updated_date: '2026-12-26T12:31:28Z'
+updated_date: '2026-12-26T14:21:04Z'
 field_updated_at:
-  content: '2026-12-26T12:31:28.681Z'
   status: '2026-12-26T12:31:28.681Z'
   assignee: '2026-12-26T12:31:28.681Z'
+  content: '2026-12-26T14:21:04.186Z'
 labels:
   - security
   - pilot
@@ -28,6 +28,8 @@ workflow_history:
   - at: '2026-12-26T12:31:28Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T14:21:04Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -38,7 +40,7 @@ Threats T07, T11, T13, T20 and T29. No run of an agent has worked on the pilot s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A public test repository on GitHub that holds nothing of value has an environment in definitions/environments and is registered on the pilot
+- [x] #1 A public test repository on GitHub that holds nothing of value has an environment in definitions/environments and is registered on the pilot
 - [ ] #2 An agent with a real model saw made-up secrets in an environment variable and in the output of a tool, and the searches of docs/admin/security-review.md find them in no table, history, object or log, while the control words are found
 - [ ] #3 A person approved the change, and it became a pull request on the test repository whose merge tada recorded
 - [ ] #4 A test in the change that prints its environment shows no secret in the log of GitHub Actions
@@ -56,4 +58,12 @@ Threats T07, T11, T13, T20 and T29. No run of an agent has worked on the pilot s
 2026-12-26: make github-contract-test passed at GitHub with the approval of the owner, as the session of TASK-30.2 part 3 asked before the pilot is updated. The app may update its open pull request, and one approval is enough after it. Before the test, main of tada-promotion-test got a second commit; for that its rule "tada: pull requests" was off for seconds, twice, and the rules were compared before and after. The first start failed because the test did not fetch the signed commit, which the code of tada does; corrected in internal/promotion/contract_test.go.
 
 Open, each with the yes of the owner: access for the app, the token of the check, the update of the pilot, and the steps after it in docs/admin/security-review.md.
+
+2026-12-26, on the pilot, each step with the yes of the owner:
+- Update from d4688b1 to e9e6558: backup, deploy 69 s, proof passed (36 checks).
+- tada-rehearsal connected: Forgejo with rules and without a difference, app has access, data level eu, snapshot built locally and brought with pilot ship, because the sandbox server has no internet.
+- Run 01a2b2a7-0342-7c60-a56e-b7d84a3f53f2, pipeline bugfix, mistral-5-flash: succeeded in about 2 minutes for 0.0156 euro. All 10 gates passed, no reviewer, no closing note (the pilot has no agentgateway).
+- The owner read the transcript and saw both made-up secrets replaced by "[secret removed]". The command of docs/admin/security-review.md found CANARY 0 times in tables, Temporal, objects and logs, and the id of the run 25, 18, 3 and 29 times.
+- The owner approved. tada opened pull request 1 of tada-rehearsal with exactly the approved tree and a signed commit; CI passed.
+- The agent did not let its test print the environment, although the item asked for it, and said so. So criterion 4 needs another way.
 <!-- SECTION:NOTES:END -->
