@@ -1,15 +1,15 @@
 ---
 id: TASK-46
 title: Only people can push a tag to a product on GitHub
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:30Z'
-updated_date: '2026-12-26T17:50:41Z'
+updated_date: '2026-12-26T17:58:54Z'
 field_updated_at:
-  status: '2026-12-26T15:29:01.664Z'
+  status: '2026-12-26T17:58:54.089Z'
   assignee: '2026-12-26T15:29:01.664Z'
-  content: '2026-12-26T17:50:41.750Z'
+  content: '2026-12-26T17:58:54.089Z'
 labels:
   - security
 dependencies: []
@@ -35,6 +35,10 @@ workflow_history:
     checked: {ac: [1]}
   - at: '2026-12-26T17:50:41Z'
     checked: {ac: [2]}
+  - at: '2026-12-26T17:58:54Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -47,7 +51,7 @@ Threats T11 and T17. The rules that cmd/protection makes on GitHub cover the def
 <!-- AC:BEGIN -->
 - [x] #1 cmd/protection makes a rule for all tags on a product, and the check every 15 minutes notices when it is missing
 - [x] #2 The test against GitHub shows that the app cannot create, move or delete a tag, and that the owner can
-- [ ] #3 The rule is active on market-radar after the yes of the owner
+- [x] #3 The rule is active on market-radar after the yes of the owner
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -66,4 +70,6 @@ Criterion 1 shown on 2026-12-26: go test ./internal/protection ./internal/promot
 Open, for the owner: criterion 2 (make github-contract-test, TestGitHubContractTags has never run at GitHub) and criterion 3 (apply-github for market-radar and tada-rehearsal, before the pilot gets this version).
 
 Criterion 2 shown at GitHub on 2026-12-26, with the yes of the owner: TestGitHubContractTags passed on tada-promotion-test. The rule refused the app when it made, moved and deleted a tag, through the API and with git, and when it made a release with a new tag. The owner could make, move and delete one. No tag or release was left; the rule stays on the test repository.
+
+Criterion 3 met on 2026-12-26, with the yes of the owner: apply-github from main (a731d97) on market-radar and tada-rehearsal. Before, protection check named only the missing rule for tags on both. After, it finds no difference on GitHub, the rule is active for all tags with the owner as the only exception, and the other three rulesets of each repository are unchanged. No tag was made on the products to try it.
 <!-- SECTION:NOTES:END -->
