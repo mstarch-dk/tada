@@ -1,0 +1,7 @@
+# A public repository that holds nothing of value, to try tada on the pilot. It
+# has the same rules as a real product, so that a rehearsal shows them too.
+repository: mstarch-dk/tada-rehearsal
+owner: mstarch-dk
+# Checks of GitHub Actions that must pass before a merge.
+checks:
+  - ci
