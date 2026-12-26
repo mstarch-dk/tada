@@ -38,13 +38,13 @@ func (r Runner) Call(ctx context.Context, id, operation string, request, answer 
 	case err != nil:
 		return fmt.Errorf("agent-runner %s: %w", operation, err)
 	case code != 0:
-		return fmt.Errorf("agent-runner %s: exit code %d: %s", operation, code, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("agent-runner %s: exit code %d: %s", operation, code, strings.TrimSpace(stderr.kept.String()))
 	case stdout.over:
 		return fmt.Errorf("agent-runner %s: the answer is too long", operation)
 	case answer == nil:
 		return nil
 	}
-	if err := json.Unmarshal(stdout.Bytes(), answer); err != nil {
+	if err := json.Unmarshal(stdout.kept.Bytes(), answer); err != nil {
 		return fmt.Errorf("agent-runner %s: %w", operation, err)
 	}
 	return nil
@@ -73,7 +73,7 @@ func (r Runner) Patch(ctx context.Context, id string) (Patch, error) {
 func (r Runner) WithPatch(ctx context.Context, id string, result Result) (Result, error) {
 	patch, err := r.Patch(ctx, id)
 	switch {
-	case errors.Is(err, sandbox.ErrStopped), errors.Is(err, sandbox.ErrNotFound), ctx.Err() != nil:
+	case errors.Is(err, sandbox.ErrStopped), errors.Is(err, sandbox.ErrNotFound), err != nil && ctx.Err() != nil:
 		return Result{}, err
 	case err != nil:
 		return Result{Reason: Failed, Detail: "the change cannot be read: " + err.Error()}, nil //nolint:nilerr // the result has it
@@ -86,16 +86,17 @@ func (r Runner) WithPatch(ctx context.Context, id string, result Result) (Result
 	return result, nil
 }
 
-// limited keeps the start of what a sandbox prints.
+// limited keeps the start of what a sandbox prints. The buffer has a name of its
+// own: io.Copy would use the ReadFrom of an embedded one, and pass the limit by.
 type limited struct {
-	bytes.Buffer
+	kept bytes.Buffer
 	max  int
 	over bool
 }
 
 func (l *limited) Write(data []byte) (int, error) {
-	room := l.max - l.Len()
+	room := l.max - l.kept.Len()
 	l.over = l.over || len(data) > room
-	l.Buffer.Write(data[:min(len(data), room)])
+	l.kept.Write(data[:min(len(data), room)])
 	return len(data), nil
 }

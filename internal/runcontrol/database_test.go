@@ -5,6 +5,7 @@ package runcontrol
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -17,7 +18,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/auth"
 	"tada/internal/definition"
+	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
@@ -495,4 +498,39 @@ func TestBeforeSideBySide(t *testing.T) {
 	require.Contains(t, s.Held[0].Reason, w.text("SELECT number FROM work_items WHERE id = $1", run))
 	w.exec("UPDATE repositories SET side_by_side_at = now()")
 	require.Equal(t, []uuid.UUID{next}, w.admit())
+}
+
+// TestNotForThisRun: an answer, a question and a wait are only for a run in the
+// right state, and what they would change stays as it is.
+func TestNotForThisRun(t *testing.T) {
+	w := newWorld(t)
+	works, waits := w.queue("acme/shop", "live"), w.queue("acme/shop", "live")
+	w.exec("UPDATE run_controls SET runs_at_once = 1")
+	require.Equal(t, []uuid.UUID{works}, w.admit())
+	never := func(*db.Queries) (string, error) { t.Error("called"); return "", nil }
+	require.ErrorIs(t, GiveBack(t.Context(), w.pool, uuid.New(), tester, never), ErrNoRun)
+	answer := func(*db.Queries, db.GetOpenWaitRow) (string, error) { t.Error("called"); return "", nil }
+	require.ErrorIs(t, GoOn(t.Context(), w.pool, uuid.New(), tester, answer), ErrNoRun)
+	require.ErrorIs(t, GoOn(t.Context(), w.pool, works, tester, answer), ErrNotWaiting)
+
+	// An error of the caller undoes everything, also when the run has moved already.
+	broken := errors.New("broken")
+	w.exec("UPDATE runs SET status = 'running' WHERE id = $1", works)
+	require.ErrorIs(t, Wait(t.Context(), w.pool, works, uuid.New(), "plan", func(*db.Queries) ([]int32, error) { return nil, broken }), broken)
+	require.ErrorIs(t, GiveBack(t.Context(), w.pool, works, tester, func(*db.Queries) (string, error) { return "", broken }), broken)
+	require.Equal(t, "running", w.text("SELECT status FROM runs WHERE id = $1", works))
+	require.NoError(t, GiveBack(t.Context(), w.pool, works, tester, func(*db.Queries) (string, error) { return "", nil }))
+	require.Equal(t, "running", w.text("SELECT status FROM runs WHERE id = $1", works), "without a reason it goes on")
+
+	w.finish(works, "succeeded")
+	require.ErrorIs(t, GiveBack(t.Context(), w.pool, works, tester, never), ErrEnded)
+	require.ErrorIs(t, Wait(t.Context(), w.pool, works, uuid.New(), "plan", func(*db.Queries) ([]int32, error) { t.Error("called"); return nil, nil }), ErrEnded)
+	_, err := FinishAs(t.Context(), w.pool, waits, "failed", Draft, "x")
+	require.ErrorContains(t, err, "cannot be")
+
+	ctx, a := auth.WithCaller(t.Context(), auth.Caller{ID: owner, Login: "owner"}), API{Pool: w.pool}
+	refused(t, ctx, a.Stop, &tadav1.StopRequest{Target: &tadav1.StopRequest_Repository{Repository: "acme/none"}, Reason: "x"}, connect.CodeNotFound, "does not know this repository")
+	refused(t, ctx, a.Stop, &tadav1.StopRequest{Target: &tadav1.StopRequest_RunId{RunId: uuid.NewString()}, Reason: "x"}, connect.CodeNotFound, "no such run")
+	refused(t, ctx, a.Stop, &tadav1.StopRequest{Target: &tadav1.StopRequest_RunId{RunId: works.String()}, Reason: "x"}, connect.CodeFailedPrecondition, "ended already")
+	refused(t, ctx, a.Resume, &tadav1.ResumeRequest{Target: &tadav1.ResumeRequest_Everything{}, Reason: "x"}, connect.CodeFailedPrecondition, "not paused")
 }

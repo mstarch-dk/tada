@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -47,6 +48,10 @@ type Keeper struct {
 	SigningKey string // file with the private key for run tokens
 	// Interval between two sweeps; zero means SweepInterval.
 	Interval time.Duration
+
+	// unfinished has the users who are blocked, and whose access could not be taken
+	// away. Sweep tries it again; from Forgejo it cannot tell them from the others.
+	unfinished sync.Map
 
 	window func() // for tests: called while the rule for all branches is away
 }
@@ -98,7 +103,7 @@ func (k *Keeper) Issue(ctx context.Context, claims runtoken.Claims, lifetime tim
 	u := user{run: claims.RunID, number: 1}
 	for _, old := range earlier {
 		u.number = max(u.number, old.number+1)
-		if err := k.Admin.end(ctx, old, run.StagingName); err != nil {
+		if err := k.end(ctx, old, run.StagingName); err != nil {
 			return Credentials{}, fmt.Errorf("end the earlier user of the run: %w", err)
 		}
 	}
@@ -182,9 +187,20 @@ func (k *Keeper) End(ctx context.Context, run uuid.UUID) error {
 	// Also those that are blocked already: perhaps only that worked before.
 	var failed []error
 	for _, u := range users {
-		failed = append(failed, k.Admin.end(ctx, u, runs[u.run].StagingName))
+		failed = append(failed, k.end(ctx, u, runs[u.run].StagingName))
 	}
 	return errors.Join(failed...)
+}
+
+// end remembers a user of whom only a part was ended.
+func (k *Keeper) end(ctx context.Context, u user, repository string) error {
+	err := k.Admin.end(ctx, u, repository)
+	if err != nil {
+		k.unfinished.Store(u.name(), true)
+	} else {
+		k.unfinished.Delete(u.name())
+	}
+	return err
 }
 
 // Close lets only tada-bot push to the branch of a run, also a change of a
@@ -219,14 +235,15 @@ func (k *Keeper) Sweep(ctx context.Context) error {
 	var failed []error
 	for _, u := range users {
 		run, known := runs[u.run]
+		_, unfinished := k.unfinished.Load(u.name())
 		switch {
-		case u.blocked && known, run.Active && u.number == newest[u.run]:
+		case u.blocked && known && !unfinished, run.Active && u.number == newest[u.run]:
 			continue
-		case u.blocked:
+		case u.blocked && !known:
 			err = k.Admin.remove(ctx, u)
 			log.Printf("clean-up: delete %s, whose run no longer exists: %s", u.name(), result(err))
 		default:
-			err = k.Admin.end(ctx, u, run.StagingName)
+			err = k.end(ctx, u, run.StagingName)
 			log.Printf("clean-up: end %s, which was left behind: %s", u.name(), result(err))
 		}
 		failed = append(failed, err)
