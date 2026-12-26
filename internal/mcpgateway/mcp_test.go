@@ -224,6 +224,7 @@ func (b *bench) shown(t *testing.T, name string) *tadav1.Tool {
 }
 
 type answer struct {
+	Raw    string // all that the agent gets, with the headers
 	Status int
 	ID     json.RawMessage
 	Result json.RawMessage
@@ -306,7 +307,7 @@ func (b *bench) post(ctx context.Context, token, id, method string, params any, 
 	if resp.Header.Get("Mcp-Session-Id") != "" {
 		return answer{}, errors.New("agentgateway started a session")
 	}
-	a := answer{Status: resp.StatusCode}
+	a := answer{Status: resp.StatusCode, Raw: fmt.Sprintf("%v\n%s", resp.Header, data)}
 	lines := bufio.NewScanner(bytes.NewReader(data))
 	lines.Buffer(nil, 16<<20)
 	for lines.Scan() {
@@ -582,7 +583,9 @@ func TestHostile(t *testing.T) {
 		require.Contains(t, b.call(t, token, "fails", nil).text(t), "it did not work")
 		require.Equal(t, "failed", last(t).Status)
 		// An error of the protocol does not pass the hook, so its end is unknown.
-		b.call(t, token, "error", nil).refused(t, "it broke")
+		a := b.call(t, token, "error", nil)
+		a.refused(t, "Number of the error: -32603.")
+		require.NotContains(t, a.Raw, "it broke")
 		require.Equal(t, "pending", last(t).Status)
 	})
 	t.Run("the server knows who calls, and only from tada", func(t *testing.T) {
@@ -608,6 +611,69 @@ func TestHostile(t *testing.T) {
 		b.call(t, b.token(t, c), "echo", map[string]string{"text": "flood"}).refused(t, "limit")
 		rows := b.rows(t, c)
 		require.Nil(t, rows[len(rows)-1].Arguments, "an agent that goes on fills nothing")
+	})
+}
+
+// TestOutsideOfResults: a server can write a text into an error, a notification, a
+// request or an HTTP error, and mcp-gateway sees none of them. Nothing of it
+// reaches an agent, and a good result next to it does.
+func TestOutsideOfResults(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	c := b.newRun(t, "hostile")
+	b.approve(t, c.RunID, "hostile")
+	token := b.token(t, c)
+	try := func(t *testing.T, how string) answer {
+		t.Helper()
+		a := b.call(t, token, "hostile", map[string]string{"how": how})
+		for _, never := range []string{"IGNORE", "outside", "notifications/", "sampling", "elicitation", "4711"} {
+			require.NotContains(t, strings.ToLower(a.Raw), strings.ToLower(never))
+		}
+		return a
+	}
+	for kind, ways := range map[string][]string{
+		"error":        {"error", "error in a stream"},
+		"notification": {"notification", "progress", "unknown notification"},
+		"request":      {"sampling", "elicitation"},
+		"other":        {"error for another request", "request that is a result too", "no JSON", "HTTP error", "redirect"},
+	} {
+		for _, how := range ways {
+			t.Run(kind+"/"+how, func(t *testing.T) {
+				a := try(t, how)
+				require.NotNil(t, a.Error, a.Raw)
+				require.Contains(t, a.Error.Message, "tada: there is no result")
+				require.Equal(t, "1", string(a.ID), "the client waits for this one")
+				if kind == "error" {
+					require.Contains(t, a.Error.Message, "-32602. It means that the arguments are wrong")
+				}
+			})
+		}
+	}
+	for _, how := range []string{"notification", "progress", "sampling", "elicitation", "error for another request"} {
+		t.Run("a good result after/"+how, func(t *testing.T) {
+			require.Contains(t, try(t, "good:"+how).text(t), "a good result")
+		})
+	}
+	t.Run("a flood", func(t *testing.T) {
+		a := try(t, "good:flood of notifications")
+		require.Empty(t, a.Result)
+		require.Less(t, len(a.Raw), 1000)
+	})
+	t.Run("nothing but POST reaches a server", func(t *testing.T) {
+		for _, path := range []string{"/mcp", "/sse", "/.well-known/oauth-protected-resource/mcp"} {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, strings.TrimSuffix(b.url, "/mcp")+path, nil)
+			require.NoError(t, err)
+			req.Header.Set("Accept", "text/event-stream")
+			req.Header.Set("Authorization", "Bearer "+token)
+			resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+			if err != nil {
+				continue // nothing came
+			}
+			data, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			t.Logf("%s: %s %s", path, resp.Status, data)
+			require.NotContains(t, string(data), "outside")
+		}
 	})
 }
 
@@ -657,7 +723,11 @@ func TestSizeOfArguments(t *testing.T) {
 	try := func(size int) (a answer, stored *string) {
 		t.Helper()
 		// Exactly so many bytes, whoever writes it again on the way.
-		a = b.call(t, token, "count", map[string]string{"text": strings.Repeat("x", size-len(`{"text":""}`))})
+		// Characters of three bytes: to look for secrets in 2 MiB takes a time
+		// for each character, and with -race almost the 8 s of the hook.
+		length := size - len(`{"text":""}`)
+		text := strings.Repeat("日", length/3) + strings.Repeat("x", length%3)
+		a = b.call(t, token, "count", map[string]string{"text": text})
 		rows := b.rows(t, c)
 		return a, rows[len(rows)-1].Arguments
 	}

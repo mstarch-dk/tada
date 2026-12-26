@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 
 	"tada/internal/runtoken"
 )
@@ -308,6 +310,38 @@ func TestRefusedToken(t *testing.T) {
 	if w := b.call(t, ask(sonnet), "X-Api-Key", "", "Authorization", "Bearer "+good); w.Code != http.StatusOK {
 		t.Errorf("token as Bearer: status %d: %s", w.Code, w.Body)
 	}
+}
+
+// TestRefusedBeforeTheRunIsRead: neither is recorded, and nothing is sent.
+func TestRefusedBeforeTheRunIsRead(t *testing.T) {
+	b := newBench(t)
+	r := httptest.NewRequest(http.MethodPost, "/v1/messages?key=sk-foreign", strings.NewReader(ask(sonnet)))
+	r.Header.Set("X-Api-Key", b.sign(runtoken.ModelGateway, time.Hour, sonnet))
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, r)
+	require.Equal(t, http.StatusUnauthorized, w.Code, "a key in the address")
+	require.Equal(t, http.StatusRequestEntityTooLarge, b.call(t, strings.Repeat(" ", maxBody+1)).Code)
+	require.Empty(t, b.sent)
+	require.Empty(t, b.store.calls)
+}
+
+// forgetful cannot record how a call ended.
+type forgetful struct{ *memory }
+
+func (forgetful) Finish(context.Context, uuid.UUID, Result) error { return errors.New("no database") }
+
+// TestResultNotRecorded: an answer whose cost nobody knows does not reach the
+// agent, and the call goes on counting with its highest cost.
+func TestResultNotRecorded(t *testing.T) {
+	b := newBench(t)
+	b.Store = forgetful{b.store}
+	w := b.call(t, ask(sonnet))
+	require.Equal(t, http.StatusServiceUnavailable, w.Code)
+	require.NotContains(t, w.Body.String(), "Hi")
+	require.Contains(t, w.Body.String(), "cannot be recorded")
+	require.Len(t, b.sent, 1)
+	require.Equal(t, "pending", b.store.last().Status)
+	require.Positive(t, b.store.run.Spent)
 }
 
 func TestRefusedRun(t *testing.T) {

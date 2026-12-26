@@ -13,10 +13,11 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 3. **The call is recorded** in `tool_calls` before it is passed on, also when it is refused. [Secrets are removed](../modelgateway/README.md#recording) from the arguments first. After the 500th call, every one is refused and only its size is recorded, not its arguments.
 4. **The server gets the call** with its own key, never the run token.
 5. **The result is checked** and the row completed. The agent gets text only, and at most [48,000 characters](#how-much-of-a-result-an-agent-gets). A result over 256 KiB is withheld. Text of strangers is labelled as such, and characters that a person cannot see are made visible.
+6. **Only that result gets through.** [What else a server says](#what-else-a-server-says) does not reach the agent.
 
 | `status` in `tool_calls` | Meaning |
 | --- | --- |
-| `pending` | Passed on, no result yet. When the run has ended: the outcome is unknown |
+| `pending` | Passed on, no result yet. When the run has ended: the server answered with an error, or the outcome is unknown |
 | `succeeded`, `failed` | What the server said about its result |
 | `withheld` | The server did it, but the agent did not get the result; `reason` says why |
 | `refused` | Not passed on; `reason` says why |
@@ -28,6 +29,22 @@ There are two servers: [`backlog-tools`](../backlogtools/README.md), with which 
 At most 48,000 characters, with the words of tada around them. OpenHands removes the middle of a longer text than 50,000, and does not say how to get it. So `mcp-gateway` cuts first: it keeps the beginning, and says before it that the answer is incomplete, how long it is and how to ask for the rest. That text is outside of the marks for the text of a stranger. `make agentrun-test RUN=TestExecutors/cut_answers` measures the limit of OpenHands with its real server.
 
 **A tool that can return more offers it in parts,** if nobody can make the answer shorter by asking for less. `backlog/read` and `backlog/plan_show` do it with the argument `part`. The page of a run and `tada show` count the answers that were cut or withheld.
+
+## What else a server says
+
+agentgateway asks `mcp-gateway` only about the result of a call. Everything else is stopped by `transformations` in [its configuration](../../deploy/agentgateway/config.yaml), for all servers alike:
+
+| From the server | What the agent gets |
+| --- | --- |
+| An error of the protocol (JSON-RPC) | A fixed text of tada with the number of the error. For -32602, also that the arguments are wrong |
+| An HTTP error or a redirect | The same text with the HTTP status; a redirect becomes 502 |
+| Notifications, such as log messages and progress | Nothing. The result after them arrives |
+| Requests, such as for a call of the model (sampling) or a question to a person | Nothing, and the server gets no answer |
+| More than 2 MiB in one answer | `internal error` |
+
+- **A refusal by tada keeps its reason,** except one with an HTTP error, such as after too many requests. The agent then gets the fixed text and the status.
+- **The agent gets an answer when it is complete,** not bit by bit, so a server must end its stream after the result.
+- **The words of the server are recorded nowhere.** The log of the server has them.
 
 ## Which tools a run has
 
@@ -56,7 +73,7 @@ Each change and decision is an event in the audit log: `tool.offered`, `tool.cha
 ## Adding a server
 
 1. Write the server so that it takes run, step and repository from the headers `X-Tada-Run`, `X-Tada-Step` and `X-Tada-Repository`. agentgateway sets them from the checked token and removes what an agent sent. **Never take them from the arguments,** and refuse everybody without the server's own key.
-2. Let it answer a failure as a result with `isError`, not as a JSON-RPC error: those, notifications and requests from the server do not pass `mcp-gateway`. For the same reason, register only servers that tada runs itself.
+2. Let it answer a failure as a result with `isError`. The agent does not get [the words of a JSON-RPC error](#what-else-a-server-says), so it cannot learn from them. For a server that somebody else runs, look first at what is left over in [T04](../../docs/threat-model.md#t04-prompt-injection-through-tool-output).
 3. Say in [catalog.go](../definition/catalog.go) what each tool reads and where its arguments go. A tool that is not there counts as one that returns text of strangers.
 4. Add it to `MCP_TARGETS` in [compose.yaml](../../dev/compose/compose.yaml) and to `mcpGateway.targets` in the chart, with its key in `/run/keys` and the connections from agentgateway and `mcp-gateway` to it. The name has no underscore.
 5. Approve its tools.
@@ -65,4 +82,4 @@ agentgateway passes on only the first page of a server's list of tools, so keep 
 
 ## Tests
 
-`make mcp-test` starts the real agentgateway with its real configuration, a throwaway Postgres and the MCP server for tests. `RUN=TestPinning` runs one of them. `TestTools` in [dev/e2e](../../dev/e2e/tools_test.go) does one call from a sandbox, in compose and kind.
+`make mcp-test` starts the real agentgateway with its real configuration, a throwaway Postgres and the MCP server for tests. `RUN=TestPinning` runs one of them. `TestOutsideOfResults` has the servers that write orders into errors, notifications, requests and HTTP errors. `TestTools` in [dev/e2e](../../dev/e2e/tools_test.go) does one call from a sandbox, in compose and kind.

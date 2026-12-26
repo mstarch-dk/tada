@@ -101,7 +101,7 @@ TASK-21.17 [MCP gateway] built both services with agentgateway 1.8.1. [internal/
 - **Request and result are matched.** The hook gives each request the id of its row in `tool_calls` as metadata, and agentgateway returns it with the result. Calls at the same time with the same JSON-RPC id do not get mixed up.
 - **The trace id comes from the run,** as in the rest of tada, and not from the header `traceparent`, which a sandbox can choose.
 - **No sessions.** agentgateway runs stateless, so there is no session to steal and no session key.
-- **Not every message reaches the hook.** Completion and subscriptions have none, so the route allows only the methods that tada uses. JSON-RPC errors, notifications and requests *from* an MCP server have none either: their text is neither limited nor labelled. **Only servers that tada runs itself may be registered until this is closed.**
+- **Not every message reaches the hook.** Completion and subscriptions have none, so the route allows only the methods that tada uses. JSON-RPC errors, notifications and requests *from* an MCP server have none either. **Closed on 2026-12-26** in TASK-44 [Errors of a tool server]: agentgateway's own `transformations` on the route see everything that goes to a sandbox, also HTTP errors, and let only a result through. `extProc` was the other candidate, but it skips HTTP errors. Until then, only servers that tada runs itself were allowed.
 - **"Unknown" is the status `pending`** of a run that has ended. A call that ends in a protocol error stays that way.
 - **The login between the two** is a key that only they have.
 - **Kubernetes works,** in kind. Several instances, load, gVisor and servers with OAuth are still not tested.

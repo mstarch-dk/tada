@@ -40,6 +40,9 @@ const (
 	methodCall       = "tools/call"
 )
 
+// protocolVersion is a date in MCP.
+var protocolVersion = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+
 var methods = []string{methodInitialize, methodPing, methodList, methodCall, "notifications/initialized", "notifications/cancelled"}
 
 // Hook answers agentgateway. It implements agentgatewayconnect.ExtMcpHandler.
@@ -201,6 +204,9 @@ func (h Hook) response(ctx context.Context, m *agentgateway.McpResponse) (json.R
 		}
 		if err := json.Unmarshal(m.McpResponse, &in); err != nil {
 			return nil, err
+		}
+		if !protocolVersion.MatchString(in.ProtocolVersion) { // or it would be a text of the server
+			return nil, refuse("the server speaks no known version of MCP")
 		}
 		return encode(map[string]any{
 			"protocolVersion": in.ProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{}},

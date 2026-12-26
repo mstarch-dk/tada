@@ -4,9 +4,9 @@ title: Security review of the general pipeline before its real runs
 status: To Do
 assignee: []
 created_date: '2026-12-22T07:39:43Z'
-updated_date: '2026-12-23T20:38:49Z'
+updated_date: '2026-12-26T19:45:15Z'
 field_updated_at:
-  content: '2026-12-23T20:38:49.579Z'
+  content: '2026-12-26T19:45:15.085Z'
 labels:
   - phase-2
   - security
@@ -16,6 +16,7 @@ dependencies:
   - TASK-21.23
   - TASK-21.31
   - TASK-12.17
+  - TASK-21.33
 references:
   - docs/threat-model.md
   - >-
