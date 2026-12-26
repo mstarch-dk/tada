@@ -56,17 +56,17 @@ func TestSettle(t *testing.T) {
 	require.Equal(t, 3, w.count("backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = $1 AND a.run_id = $2 AND h.field IN ('state', 'question.1', 'question.2')", id, run))
 
 	// The person adds what is missing, and the next run asks the same again.
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}))
 	run = w.run(id)
 	w.settle(run, asks("Which color?", "Which font?"))
 	require.Len(t, w.get(id).Questions, 3)
 
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}))
 	run = w.run(id)
 	w.settle(run, artifact.Plan{End: artifact.EndNothingToDo, Reason: "It works already."})
 	item = w.get(id)
 	require.Equal(t, []string{Declined, "the agent found nothing to do: It works already."}, []string{item.State, item.DeclineReason})
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready)}), "a person can open it again")
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}), "a person can open it again")
 
 	run = w.run(id)
 	w.settle(run, artifact.Plan{End: artifact.EndSplit, Reason: "Too large.", Drafts: []string{"MR-8", "MR-9"}})
@@ -93,13 +93,13 @@ func TestCheckSplit(t *testing.T) {
 	own, other := w.item("own", Change{}), w.item("other", Change{})
 	run, stranger := w.run(own), w.run(other)
 	propose := func(run uuid.UUID, title string) string {
-		p, err := w.ProposeAsAgent(t.Context(), Run(run), w.repository, Change{Title: &title, Body: ptr("b"), Type: ptr("bug")})
+		p, err := w.ProposeAsAgent(t.Context(), Run(run), w.repository, Change{Title: &title, Body: new("b"), Type: new("bug")})
 		require.NoError(t, err)
 		return p.Number
 	}
 	mine, theirs, declined := propose(run, "one"), propose(stranger, "two"), propose(run, "three")
-	require.NoError(t, w.edit(w.operator, w.find(declined), Change{State: ptr(Declined), DeclineReason: "no"}))
-	person := w.get(w.item("by a person", Change{State: ptr(Draft), DiscoveredFrom: List{Add: []string{w.get(own).Number}}})).Number
+	require.NoError(t, w.edit(w.operator, w.find(declined), Change{State: new(Declined), DeclineReason: "no"}))
+	person := w.get(w.item("by a person", Change{State: new(Draft), DiscoveredFrom: List{Add: []string{w.get(own).Number}}})).Number
 	check := func(drafts ...string) string {
 		problem, err := CheckSplit(t.Context(), db.New(w.Pool), run, drafts)
 		require.NoError(t, err)

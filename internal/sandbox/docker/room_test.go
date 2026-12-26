@@ -29,7 +29,7 @@ for a; do case $a in tada.sandbox.id=*) id=${a#*=} ;; tada.sandbox.memory=*) mem
 sleep 0.05 # two at once would both see an empty machine
 echo "$id $memory" >"$id"
 `
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o700)) //nolint:gosec // a test
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o700))
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	return &Provider{
 		config: Config{Namespace: "ns"}, env: []string{"PATH=" + os.Getenv("PATH")},
@@ -82,8 +82,8 @@ func TestRoom(t *testing.T) {
 
 func TestMemoryOf(t *testing.T) {
 	spec := sandbox.Spec{
-		Container: sandbox.Container{Limits: sandbox.Limits{Memory: 100}, Writable: []sandbox.Dir{{Path: "/a", Size: 20}, {Path: "/b", Size: 3}}},
-		Sidecars:  []sandbox.Sidecar{{Container: sandbox.Container{Limits: sandbox.Limits{Memory: 1000}, Writable: []sandbox.Dir{{Path: "/c", Size: 5000}}}}},
+		Limits: sandbox.Limits{Memory: 100}, Writable: []sandbox.Dir{{Path: "/a", Size: 20}, {Path: "/b", Size: 3}},
+		Sidecars: []sandbox.Sidecar{{Limits: sandbox.Limits{Memory: 1000}, Writable: []sandbox.Dir{{Path: "/c", Size: 5000}}}},
 	}
 	require.EqualValues(t, 6123, memoryOf(spec, false))
 	require.EqualValues(t, 6123+128<<20, memoryOf(spec, true))
@@ -108,7 +108,7 @@ inspect*) echo '{"Status":"exited","OOMKilled":true,"ExitCode":137}' ;;
 *) exit 9 ;;
 esac
 `
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o700)) //nolint:gosec // a test
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(script), 0o700))
 		state, err := p.State(t.Context(), "run")
 		require.NoError(t, err)
 		assert.Equal(t, want, state.Reason, strings.TrimSpace(answer))

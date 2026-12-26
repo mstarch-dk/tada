@@ -84,7 +84,7 @@ func (r *Recorder) Save(file string, reviewer Reviewer, mode string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(file, append(data, '\n'), 0o644) //nolint:gosec // it is public
+	return os.WriteFile(file, append(data, '\n'), 0o644)
 }
 
 // LoadRecording reads what Save wrote.

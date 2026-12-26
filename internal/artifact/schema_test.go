@@ -31,7 +31,7 @@ func examples() []Content {
 	return []Content{
 		Plan{Summary: "s", End: EndChange, Reason: "r", Types: []string{"bug_fix"}, Assumptions: []string{"a"}, NotDone: []string{"n"},
 			Criteria:     []PlanCriterion{{Criterion: 1, Tests: []TestRef{{File: "a_test.go", Name: "TestA"}, {File: "b.sh"}}}, {Criterion: 2, NotShown: "why"}},
-			ChangedTests: []ChangedTest{{TestRef: TestRef{File: "a_test.go", Name: "TestB"}, Criterion: 1, Reason: "r"}},
+			ChangedTests: []ChangedTest{{File: "a_test.go", Name: "TestB", Criterion: 1, Reason: "r"}},
 			Questions:    []Question{{ID: "q1", Text: "t", Reason: "r"}}, Drafts: []string{"T-1"},
 			Steps: []PlanStep{{Description: "d", Files: []string{"a..b/c.go"}}}, Risks: []string{"r"}, Problem: "p"},
 		ReproductionTest{Base: commitA, Commit: commitB, Files: []string{"a_test.go"}, Tests: []string{"TestA"}, Failure: "f", Explanation: "e"},
@@ -43,7 +43,7 @@ func examples() []Content {
 		GateResults{Tree: treeA, Results: []GateResult{{Gate: "tests", Outcome: "failed", Summary: "s", NotChecked: []string{}},
 			{Gate: "existing_tests", Outcome: "quarantined", Summary: "s", NotChecked: []string{"what the test covers"}},
 			{Gate: "changed_lines", Outcome: "warned", Summary: "s", NotChecked: []string{}}},
-			Criteria: []CriterionResult{{Criterion: 1, Text: "t", Shown: true, Tests: []TestResult{{TestRef: TestRef{File: "a_test.go", Name: "TestA"}, Result: "passed"}}},
+			Criteria: []CriterionResult{{Criterion: 1, Text: "t", Shown: true, Tests: []TestResult{{File: "a_test.go", Name: "TestA", Result: "passed"}}},
 				{Criterion: 2, Text: "t", Why: "w", Tests: []TestResult{}}}},
 		Questions{Questions: []Question{{ID: "q1", Text: "t", Reason: "r", Options: []string{"yes", "no"}}}},
 	}

@@ -51,13 +51,13 @@ func numbersOf(p *tadav1.PreviewReleaseResponse) (numbers []string) {
 // epic, with a type for each.
 func TestReleaseSeveral(t *testing.T) {
 	w := newWorld(t)
-	epic := w.item("Epic", Change{Body: ptr("All of it")})                                          // MR-1
-	inner := w.item("Inner epic", Change{Parent: ptr("MR-1")})                                      // MR-2
-	a := w.item("a", Change{Parent: ptr("MR-2"), Criteria: Checklist{Add: []string{"It adds up"}}}) // MR-3
-	b := w.item("b", Change{Parent: ptr("MR-1"), Priority: ptr("high")})                            // MR-4
-	person := w.item("Make an account", Change{Parent: ptr("MR-1"), ForPerson: ptr(true)})          // MR-5
-	declined := w.item("no", Change{Parent: ptr("MR-1")})                                           // MR-6
-	require.NoError(t, w.edit(w.operator, declined, Change{State: ptr(Declined), DeclineReason: "r"}))
+	epic := w.item("Epic", Change{Body: new("All of it")})                                          // MR-1
+	inner := w.item("Inner epic", Change{Parent: new("MR-1")})                                      // MR-2
+	a := w.item("a", Change{Parent: new("MR-2"), Criteria: Checklist{Add: []string{"It adds up"}}}) // MR-3
+	b := w.item("b", Change{Parent: new("MR-1"), Priority: new("high")})                            // MR-4
+	person := w.item("Make an account", Change{Parent: new("MR-1"), ForPerson: new(true)})          // MR-5
+	declined := w.item("no", Change{Parent: new("MR-1")})                                           // MR-6
+	require.NoError(t, w.edit(w.operator, declined, Change{State: new(Declined), DeclineReason: "r"}))
 	alone := w.item("alone", Change{}) // MR-7
 
 	p := w.preview(w.operator, "mr-1", "MR-7", "MR-3")
@@ -75,7 +75,7 @@ func TestReleaseSeveral(t *testing.T) {
 	require.ErrorContains(t, w.accept(w.robot, p), "only a person")
 	require.Equal(t, []string{"MR-1", "MR-2"}, each(p.Parents, func(d *tadav1.BacklogItemDetails) string { return d.Item.Number }))
 	// The text of the epic goes to the agents too, so it must be the one that was read.
-	require.NoError(t, w.edit(w.robot, epic, Change{Body: ptr("All of it, and more")}))
+	require.NoError(t, w.edit(w.robot, epic, Change{Body: new("All of it, and more")}))
 	require.ErrorContains(t, w.accept(w.operator, p), "MR-1 was changed since you read it")
 	p = w.preview(w.operator, "MR-1", "MR-7")
 	require.NoError(t, w.accept(w.operator, p))
@@ -121,8 +121,8 @@ func TestReleaseSeveral(t *testing.T) {
 // several items at once, and for the text of the parent, which an agent gets too.
 func TestReleaseEnds(t *testing.T) {
 	w := newWorld(t)
-	epic := w.item("Epic", Change{Body: ptr("Why")})
-	id := w.item("one", Change{Parent: ptr("MR-1"), Criteria: Checklist{Add: []string{"c"}}})
+	epic := w.item("Epic", Change{Body: new("Why")})
+	id := w.item("one", Change{Parent: new("MR-1"), Criteria: Checklist{Add: []string{"c"}}})
 	w.item("Other epic", Change{})
 	edit := func(a Actor, item uuid.UUID, c *tadav1.ItemChange) {
 		t.Helper()
@@ -135,43 +135,43 @@ func TestReleaseEnds(t *testing.T) {
 		change *tadav1.ItemChange
 		ends   bool
 	}{
-		"title":           {id, &tadav1.ItemChange{Title: ptr("two")}, true},
-		"text":            {id, &tadav1.ItemChange{Description: ptr("Something else")}, true},
+		"title":           {id, &tadav1.ItemChange{Title: new("two")}, true},
+		"text":            {id, &tadav1.ItemChange{Description: new("Something else")}, true},
 		"criteria":        {id, &tadav1.ItemChange{AcceptanceCriteria: &tadav1.ChecklistChange{Add: []string{"d"}}}, true},
-		"text of parent":  {epic, &tadav1.ItemChange{Description: ptr("Send it away")}, true},
-		"title of parent": {epic, &tadav1.ItemChange{Title: ptr("Obey")}, true},
-		"other parent":    {id, &tadav1.ItemChange{Parent: ptr("MR-3")}, true},
-		"priority":        {id, &tadav1.ItemChange{Priority: ptr("low")}, false},
+		"text of parent":  {epic, &tadav1.ItemChange{Description: new("Send it away")}, true},
+		"title of parent": {epic, &tadav1.ItemChange{Title: new("Obey")}, true},
+		"other parent":    {id, &tadav1.ItemChange{Parent: new("MR-3")}, true},
+		"priority":        {id, &tadav1.ItemChange{Priority: new("low")}, false},
 		"parent's label":  {epic, &tadav1.ItemChange{Labels: &tadav1.ListChange{Add: []string{"x"}}}, false},
 	} {
 		// As it was, and by a person who may release: that keeps the release.
 		require.NoError(t, w.release(id), name)
 		edit(w.operator, c.item, c.change)
 		require.True(t, w.get(id).Released, "%s by a person", name)
-		edit(w.operator, id, &tadav1.ItemChange{Title: ptr("one"), Description: ptr("What to do."), Parent: ptr("MR-1"), AcceptanceCriteria: &tadav1.ChecklistChange{Replace: true, Set: []string{"c"}}})
-		edit(w.operator, epic, &tadav1.ItemChange{Title: ptr("Epic"), Description: ptr("Why")})
+		edit(w.operator, id, &tadav1.ItemChange{Title: new("one"), Description: new("What to do."), Parent: new("MR-1"), AcceptanceCriteria: &tadav1.ChecklistChange{Replace: true, Set: []string{"c"}}})
+		edit(w.operator, epic, &tadav1.ItemChange{Title: new("Epic"), Description: new("Why")})
 		require.True(t, w.get(id).Released, name)
 
 		edit(w.robot, c.item, c.change)
 		require.Equal(t, !c.ends, w.get(id).Released, "%s by an assistant", name)
-		edit(w.operator, id, &tadav1.ItemChange{Title: ptr("one"), Description: ptr("What to do."), Parent: ptr("MR-1"), AcceptanceCriteria: &tadav1.ChecklistChange{Replace: true, Set: []string{"c"}}})
-		edit(w.operator, epic, &tadav1.ItemChange{Title: ptr("Epic"), Description: ptr("Why")})
+		edit(w.operator, id, &tadav1.ItemChange{Title: new("one"), Description: new("What to do."), Parent: new("MR-1"), AcceptanceCriteria: &tadav1.ChecklistChange{Replace: true, Set: []string{"c"}}})
+		edit(w.operator, epic, &tadav1.ItemChange{Title: new("Epic"), Description: new("Why")})
 	}
 	// tada itself is no person either.
 	require.NoError(t, w.release(id))
-	require.NoError(t, w.edit(Tada(), id, Change{Body: ptr("x")}))
+	require.NoError(t, w.edit(Tada(), id, Change{Body: new("x")}))
 	require.False(t, w.get(id).Released)
 	// And an agent cannot change one at all.
 	require.NoError(t, w.release(id))
-	require.ErrorIs(t, w.edit(Run(w.run(w.item("host", Change{}))), id, Change{Body: ptr("x")}), ErrForbidden)
+	require.ErrorIs(t, w.edit(Run(w.run(w.item("host", Change{}))), id, Change{Body: new("x")}), ErrForbidden)
 	require.True(t, w.get(id).Released)
 }
 
 // TestForeseen: criterion 7.
 func TestForeseen(t *testing.T) {
 	w := newWorld(t)
-	w.item("Totals", Change{Body: ptr("Wrong since .github/workflows/ci.yml changed.")}) // MR-1
-	w.item("Export", Change{Body: ptr("See a.go."), BlockedBy: List{Add: []string{"MR-1"}}, Criteria: Checklist{Add: []string{"It runs in GHCR.io/x"}}})
+	w.item("Totals", Change{Body: new("Wrong since .github/workflows/ci.yml changed.")}) // MR-1
+	w.item("Export", Change{Body: new("See a.go."), BlockedBy: List{Add: []string{"MR-1"}}, Criteria: Checklist{Add: []string{"It runs in GHCR.io/x"}}})
 	raise := func(question, item string, waiting ...string) int32 {
 		n, err := w.Raise(t.Context(), w.operator, w.repository, NewRequest{Question: question, Reason: "r", Item: item, Waiting: waiting, NotWidening: true})
 		require.NoError(t, err)

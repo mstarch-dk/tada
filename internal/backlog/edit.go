@@ -166,7 +166,7 @@ func (l Checklist) apply(now []Criterion) (next []Criterion, texts bool, err err
 		for i, s := range l.Set {
 			s = strings.TrimSpace(s)
 			met := slices.ContainsFunc(now, func(c Criterion) bool { return c.Text == s && c.Met })
-			next = append(next, Criterion{int32(i) + 1, s, met}) //nolint:gosec // a short list
+			next = append(next, Criterion{int32(i) + 1, s, met})
 		}
 	}
 	find := func(number int32) (int, error) {

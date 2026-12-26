@@ -227,7 +227,7 @@ func listed(what string, numbers []string) string {
 
 // described is the text of an item without the lines of tada.
 func described(body string) string {
-	i := &planItem{ListPlanItemsRow: db.ListPlanItemsRow{Body: body}}
+	i := &planItem{Body: body}
 	i.read()
 	return i.description
 }

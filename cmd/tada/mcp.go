@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -389,9 +390,7 @@ func (t mcpTool) describe() map[string]any {
 	properties := map[string]any{}
 	for _, a := range t.arguments {
 		property := map[string]any{"description": a.about}
-		for key, value := range a.schema {
-			property[key] = value
-		}
+		maps.Copy(property, a.schema)
 		properties[a.name] = property
 	}
 	return map[string]any{

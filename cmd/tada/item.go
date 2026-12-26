@@ -129,7 +129,7 @@ func (f *backlogFlags) readInput() error {
 // originRepository is owner/name from the address of the remote origin, or
 // empty.
 func originRepository() string {
-	address, err := exec.Command("git", "config", "--get", "remote.origin.url").Output()
+	address, err := exec.Command("git", "config", "--get", "remote.origin.url").Output() //nolint:noctx // it only reads a file
 	if err != nil {
 		return ""
 	}

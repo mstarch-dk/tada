@@ -273,7 +273,7 @@ type touched struct {
 	helpers map[*unit]bool
 }
 
-func compareLanguage(l language, before, after map[string][]byte, isTest func(string) bool, result *Result) touched {
+func compareLanguage(l language, before, after map[string][]byte, isTest func(string) bool, result *Result) touched { //nolint:gocognit // one step after the other, all about the same units
 	reads := func(name string) bool { return readerOf(name, isTest) == l }
 	same := func(name string) bool {
 		old, ok := before[name]

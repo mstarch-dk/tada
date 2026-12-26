@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -294,9 +295,7 @@ var ownTagPattern = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}$`)
 // entry for each layer that it did not have.
 func (p Publisher) config(base map[string]json.RawMessage, diffIDs []string, snapshot Snapshot, latest bool, at time.Time) ([]byte, error) {
 	config := map[string]json.RawMessage{}
-	for key, value := range base {
-		config[key] = value
-	}
+	maps.Copy(config, base)
 	var settings map[string]json.RawMessage
 	if err := json.Unmarshal(config["config"], &settings); err != nil || settings == nil {
 		settings = map[string]json.RawMessage{}

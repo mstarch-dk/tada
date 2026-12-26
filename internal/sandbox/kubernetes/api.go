@@ -238,7 +238,7 @@ func send(ctx context.Context, conn *websocket.Conn, input io.Reader) error {
 	for {
 		n, err := input.Read(buffer[1:])
 		if n > 0 && conn.Write(ctx, websocket.MessageBinary, buffer[:n+1]) != nil {
-			return nil
+			return nil //nolint:nilerr // the reader reports it
 		}
 		if err == io.EOF {
 			_ = conn.Write(ctx, websocket.MessageBinary, []byte{endOfStream, stdin})

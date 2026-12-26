@@ -43,7 +43,7 @@ func reviewChange(ctx context.Context, args []string) error {
 // printChange begins with the effect and ends with the decision. Most of the
 // text is from an agent or a repository, so nothing of it reaches the terminal
 // without revealed.
-func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) {
+func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //nolint:gocognit // one section after the other
 	line := func(format string, args ...any) { _, _ = fmt.Fprintf(to, format+"\n", args...) }
 	section := func(title string) { line("\n== %s", title) }
 	line("%s", revealed(c.Title))
@@ -500,7 +500,7 @@ func approveChange(ctx context.Context, args []string) error {
 	}
 	answer, err := client.ApproveChange(ctx, connect.NewRequest(&tadav1.ApproveChangeRequest{
 		RunId: args[0], Tree: args[1], Reason: strings.Join(args[2:], " "),
-		Unseen: int32(*unseen), NotShown: int32(*notShown), InSpiteOf: inSpiteOf, //nolint:gosec // checked above
+		Unseen: int32(*unseen), NotShown: int32(*notShown), InSpiteOf: inSpiteOf,
 	}))
 	if err != nil {
 		return err

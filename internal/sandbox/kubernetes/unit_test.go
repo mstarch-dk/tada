@@ -54,11 +54,9 @@ func TestFromEnv(t *testing.T) {
 func TestPod(t *testing.T) {
 	p := &Provider{config: Config{RuntimeClass: "class", Image: "tada"}}
 	spec := sandbox.Spec{
-		Container: sandbox.Container{
-			Image: "image", Command: []string{"echo", "$(HOME) $$"}, Env: map[string]string{"A": "$(B)"}, User: 1000,
-			Writable: []sandbox.Dir{{Path: "/work", Size: 100 << 20}}, Limits: sandbox.Limits{CPU: 0.25, Memory: 100 << 20, Processes: 50},
-		},
-		Sidecars: []sandbox.Sidecar{{Name: "postgres", Container: sandbox.Container{Image: "postgres", User: 70, Limits: sandbox.Limits{CPU: 1, Memory: 1 << 20, Processes: 5}}}},
+		Image: "image", Command: []string{"echo", "$(HOME) $$"}, Env: map[string]string{"A": "$(B)"}, User: 1000,
+		Writable: []sandbox.Dir{{Path: "/work", Size: 100 << 20}}, Limits: sandbox.Limits{CPU: 0.25, Memory: 100 << 20, Processes: 50},
+		Sidecars: []sandbox.Sidecar{{Name: "postgres", Image: "postgres", User: 70, Limits: sandbox.Limits{CPU: 1, Memory: 1 << 20, Processes: 5}}},
 		Lifetime: time.Minute,
 	}
 	data, err := json.Marshal(p.pod("id", spec, []string{"forgejo"}, nil))
@@ -185,9 +183,8 @@ func TestAPI(t *testing.T) {
 	require.NoError(t, err, "a short failure is tried again")
 	require.True(t, state.Running)
 
-	spec := sandbox.Spec{Lifetime: time.Minute, Container: sandbox.Container{
-		Image: "i", User: 1, Limits: sandbox.Limits{CPU: 1, Memory: 16 << 20, Processes: 1},
-	}}
+	spec := sandbox.Spec{Lifetime: time.Minute,
+		Image: "i", User: 1, Limits: sandbox.Limits{CPU: 1, Memory: 16 << 20, Processes: 1}}
 	require.ErrorContains(t, p.Create(t.Context(), "y", spec), "denied")
 	require.Equal(t, 1, posts, "a pod is asked for once, or the second answer would say that it exists")
 

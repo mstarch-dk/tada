@@ -164,7 +164,7 @@ func (b Blocks) only(where string, types ...string) error {
 				return err
 			}
 		case e.Type == blockToolUse:
-			if _, err := object(e.Input); err != nil {
+			if err := object(e.Input); err != nil {
 				return fmt.Errorf("input of the tool %q: %w", e.Name, err)
 			}
 		}
@@ -245,13 +245,13 @@ func checkSchema(v any) error {
 	return nil
 }
 
-// object returns raw if it is a JSON object.
-func object(raw json.RawMessage) (json.RawMessage, error) {
+// object refuses what is not a JSON object.
+func object(raw json.RawMessage) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		return nil, errors.New("not a JSON object")
+		return errors.New("not a JSON object")
 	}
-	return raw, nil
+	return nil
 }
 
 func decodeStrict(data []byte, v any) error {

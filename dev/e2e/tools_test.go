@@ -109,10 +109,8 @@ func TestTools(t *testing.T) {
 	provider := newProvider(t)
 	box := uuid.NewString()
 	require.NoError(t, provider.Create(t.Context(), box, sandbox.Spec{
-		Container: sandbox.Container{
-			Image: sandboxImage, Command: []string{"sleep", "600"}, User: 1000,
-			Limits: sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 64},
-		},
+		Image: sandboxImage, Command: []string{"sleep", "600"}, User: 1000,
+		Limits:   sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 64},
 		Services: []string{"agentgateway"}, Lifetime: 10 * time.Minute,
 	}))
 	t.Cleanup(func() { _ = provider.Remove(t.Context(), box) })

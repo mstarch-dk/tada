@@ -36,23 +36,23 @@ func (a *scriptAnswer) UnmarshalJSON(data []byte) error {
 // says which one is next, so nothing has to be remembered, and a request that is
 // sent twice gets the same answer.
 func (g *Gateway) fake(script string, p prepared) ([]byte, Result, *refusal) {
-	fail := func(status int, format string, args ...any) ([]byte, Result, *refusal) {
+	fail := func(format string, args ...any) ([]byte, Result, *refusal) {
 		message := fmt.Sprintf(format, args...)
-		return nil, Result{Err: message}, &refusal{status: status, message: message}
+		return nil, Result{Err: message}, &refusal{status: http.StatusBadRequest, message: message}
 	}
 	if !scriptName.MatchString(script) {
-		return fail(http.StatusBadRequest, "the name of the script is not valid")
+		return fail("the name of the script is not valid")
 	}
 	data, err := os.ReadFile(filepath.Join(g.Scripts, script+".json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return fail(http.StatusBadRequest, "there is no script %s", script)
+		return fail("there is no script %s", script)
 	}
 	var steps []scriptAnswer
 	if err == nil {
 		err = decodeStrict(data, &steps)
 	}
 	if err != nil {
-		return fail(http.StatusBadRequest, "the script %s cannot be read: %s", script, shorten(err.Error()))
+		return fail("the script %s cannot be read: %s", script, shorten(err.Error()))
 	}
 	step := 0
 	for _, turn := range p.req.Messages {
@@ -61,11 +61,11 @@ func (g *Gateway) fake(script string, p prepared) ([]byte, Result, *refusal) {
 		}
 	}
 	if step >= len(steps) {
-		return fail(http.StatusBadRequest, "the script %s has only %d answers", script, len(steps))
+		return fail("the script %s has only %d answers", script, len(steps))
 	}
 	content := steps[step].Content
 	if err := content.only("a script", blockText, blockThinking, blockToolUse); err != nil {
-		return fail(http.StatusBadRequest, "answer %d of the script %s: %s", step+1, script, shorten(err.Error()))
+		return fail("answer %d of the script %s: %s", step+1, script, shorten(err.Error()))
 	}
 	answer := Answer{
 		ID: fmt.Sprintf("msg_%s_%d", runtoken.Fake, step+1), Type: "message", Role: "assistant", Model: p.req.Model,
@@ -80,7 +80,7 @@ func (g *Gateway) fake(script string, p prepared) ([]byte, Result, *refusal) {
 	answer.StopReason = cmp.Or(steps[step].StopReason, answer.StopReason)
 	size, err := encode(content)
 	if err != nil {
-		return fail(http.StatusBadRequest, "answer %d of the script %s: %s", step+1, script, shorten(err.Error()))
+		return fail("answer %d of the script %s: %s", step+1, script, shorten(err.Error()))
 	}
 	answer.Usage = &Usage{Input: tokens(p.body), Output: tokens(size)}
 	return p.offline(answer)

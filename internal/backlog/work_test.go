@@ -68,7 +68,7 @@ func TestFinishedBlockers(t *testing.T) {
 	second := w.item("second", Change{BlockedBy: List{Add: []string{"MR-1"}}})
 	require.Equal(t, []string{"MR-1"}, w.get(second).Blockers)
 	require.Empty(t, w.get(second).Finished)
-	require.NoError(t, w.edit(w.operator, first, Change{State: ptr(Done)}))
+	require.NoError(t, w.edit(w.operator, first, Change{State: new(Done)}))
 	require.Empty(t, w.get(second).Blockers)
 	require.Equal(t, []string{"MR-1"}, w.get(second).Finished)
 }

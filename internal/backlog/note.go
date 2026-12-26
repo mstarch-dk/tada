@@ -104,8 +104,8 @@ func approvedNotes(ctx context.Context, q *db.Queries, item pgtype.UUID) ([]Appr
 	var notes []ApprovedNote
 	for _, r := range rows {
 		notes = append(notes, ApprovedNote{
-			ClosingNote: ClosingNote{Step: r.StepID.Bytes, Done: r.Done, Decided: r.Decided, NotChecked: r.NotChecked},
-			Run:         r.RunID.Bytes, ApprovedBy: r.Login, ApprovedAt: r.ApprovedAt.Time,
+			Step: r.StepID.Bytes, Done: r.Done, Decided: r.Decided, NotChecked: r.NotChecked,
+			Run: r.RunID.Bytes, ApprovedBy: r.Login, ApprovedAt: r.ApprovedAt.Time,
 		})
 	}
 	return notes, nil

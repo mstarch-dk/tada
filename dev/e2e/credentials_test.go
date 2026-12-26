@@ -128,11 +128,9 @@ func searchSandbox(t *testing.T, c runcreds.Credentials) {
 	require.NoError(t, err)
 	defer func() { require.NoError(t, p.Remove(context.Background(), "credentials")) }()
 	require.NoError(t, p.Create(t.Context(), "credentials", sandbox.Spec{
-		Container: sandbox.Container{
-			Image: sandboxImage, Command: []string{"sleep", "600"}, User: 1000,
-			Writable: []sandbox.Dir{{Path: "/work", Size: 1 << 20}},
-			Limits:   sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 100},
-		},
+		Image: sandboxImage, Command: []string{"sleep", "600"}, User: 1000,
+		Writable: []sandbox.Dir{{Path: "/work", Size: 1 << 20}},
+		Limits:   sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 100},
 		Services: []string{"forgejo"}, Lifetime: 10 * time.Minute,
 	}))
 	// Everything that Credentials has, as the executor passes it on.

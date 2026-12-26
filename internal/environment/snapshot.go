@@ -78,23 +78,20 @@ func (s Snapshot) Sandbox(lifetime time.Duration, pull bool) sandbox.Spec {
 
 	limits := s.Specification.Limits
 	spec := sandbox.Spec{
-		Container: sandbox.Container{
-			Image: s.Image,
-			// The first process must collect those that lost their parent, which
-			// a test of market-radar needs.
-			Command:  []string{"tini", "--", "sleep", "infinity"},
-			Env:      env,
-			User:     user,
-			Writable: []sandbox.Dir{{Path: Workspace, Size: limits.DiskMB << 20}, {Path: "/tmp", Size: tmpMB << 20}},
-			Limits:   limits.sandbox(),
-		},
+		Image: s.Image,
+		// The first process must collect those that lost their parent, which
+		// a test of market-radar needs.
+		Command:      []string{"tini", "--", "sleep", "infinity"},
+		Env:          env,
+		User:         user,
+		Writable:     []sandbox.Dir{{Path: Workspace, Size: limits.DiskMB << 20}, {Path: "/tmp", Size: tmpMB << 20}},
+		Limits:       limits.sandbox(),
 		PullPackages: pull,
 		Lifetime:     lifetime,
 	}
 	for _, service := range s.Specification.Services {
-		sidecar := sandbox.Sidecar{Name: service.Name, Container: sandbox.Container{
-			Image: service.Image, Env: service.Env, User: service.User, Limits: service.Limits.sandbox(),
-		}}
+		sidecar := sandbox.Sidecar{Name: service.Name,
+			Image: service.Image, Env: service.Env, User: service.User, Limits: service.Limits.sandbox()}
 		for _, dir := range slices.Sorted(maps.Keys(service.Writable)) {
 			sidecar.Writable = append(sidecar.Writable, sandbox.Dir{Path: dir, Size: service.Writable[dir] << 20})
 		}

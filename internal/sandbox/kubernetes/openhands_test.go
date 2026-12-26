@@ -106,7 +106,7 @@ func TestOpenHands(t *testing.T) {
 
 	// As internal/agentrun gives them to an agent; smaller, for a laptop.
 	p := w.new(t)
-	spec := sandbox.Spec{Lifetime: 30 * time.Minute, Services: []string{"model-gateway"}, Container: sandbox.Container{
+	spec := sandbox.Spec{Lifetime: 30 * time.Minute, Services: []string{"model-gateway"},
 		Image: agent, User: 10001,
 		Env: map[string]string{
 			"HOME": "/home/openhands", "OH_ENABLE_VSCODE": "false", "OH_PRELOAD_TOOLS": "false", "OPENHANDS_SUPPRESS_BANNER": "1", "LC_ALL": "C.UTF-8",
@@ -115,8 +115,7 @@ func TestOpenHands(t *testing.T) {
 		Limits: sandbox.Limits{CPU: 2, Memory: 2 << 30, Processes: 1000},
 		Writable: []sandbox.Dir{
 			{Path: "/tmp", Size: 768 << 20}, {Path: "/home/openhands", Size: 512 << 20}, {Path: "/workspace/repo", Size: 256 << 20},
-		},
-	}}
+		}}
 	started := time.Now()
 	require.NoError(t, p.Create(t.Context(), "openhands", spec))
 	remove(t, p, "openhands")

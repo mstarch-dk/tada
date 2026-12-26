@@ -124,7 +124,7 @@ func (b *Browser) finish(w http.ResponseWriter, r *http.Request, who identity, b
 	}
 	// As long as a session can last. The server decides when it ends.
 	b.set(w, "tada_session", token, 12*3600, http.SameSiteStrictMode)
-	http.Redirect(w, r, back, http.StatusSeeOther)
+	http.Redirect(w, r, back, http.StatusSeeOther) //nolint:gosec // local checked it
 }
 
 var page = template.Must(template.New("page").Parse(`<!doctype html>
@@ -153,8 +153,7 @@ func show(w http.ResponseWriter, status int, data pageData) {
 
 func refusePage(w http.ResponseWriter, err error) {
 	status, text := http.StatusInternalServerError, "tada has a problem; its log says more."
-	var known *connect.Error
-	if errors.As(err, &known) {
+	if known, ok := errors.AsType[*connect.Error](err); ok {
 		text = known.Message()
 		switch known.Code() {
 		case connect.CodePermissionDenied, connect.CodeUnauthenticated:

@@ -27,7 +27,7 @@ func scoreboard(ctx context.Context, args []string) (err error) {
 	if *days < 1 || *days > 3650 {
 		return errors.New("want a number of days between 1 and 3650")
 	}
-	req.Days = int32(*days) //nolint:gosec // checked above
+	req.Days = int32(*days)
 	client, address, option, err := connection()
 	if err != nil {
 		return err

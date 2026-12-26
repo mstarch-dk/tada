@@ -68,7 +68,7 @@ func (m *memory) Begin(_ context.Context, _, _ uuid.UUID, decide func(Run) (Call
 	defer m.mu.Unlock()
 	call, err := decide(m.run)
 	if err != nil {
-		m.calls = append(m.calls, recorded{Call: call, Status: "refused", Result: Result{Err: err.Error()}})
+		m.calls = append(m.calls, recorded{Call: call, Status: "refused", Err: err.Error()})
 		return uuid.Nil, err
 	}
 	m.run.Spent += call.Highest

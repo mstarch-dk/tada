@@ -139,7 +139,7 @@ func (s *pyScope) mean(name string, m pyMeaning) { s.names[name] = append(s.name
 
 // read adds what lines bind. What is not sure gets a meaning that is not known,
 // so that nobody takes the name for something else.
-func (s *pyScope) read(lines []*line, sure bool) {
+func (s *pyScope) read(lines []*line, sure bool) { //nolint:gocognit // a case for each kind of statement
 	for _, l := range lines {
 		first := l.tokens[0]
 		switch {

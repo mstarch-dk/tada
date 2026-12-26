@@ -21,7 +21,7 @@ func newKey(t *testing.T) (file, public string) {
 	file = filepath.Join(t.TempDir(), "key")
 	out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "a comment", "-f", file).CombinedOutput()
 	require.NoError(t, err, "%s", out)
-	content, err := os.ReadFile(file + ".pub") //nolint:gosec // of this test
+	content, err := os.ReadFile(file + ".pub")
 	require.NoError(t, err)
 	return file, strings.TrimSpace(string(content))
 }

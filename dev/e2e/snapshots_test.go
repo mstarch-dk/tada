@@ -63,7 +63,7 @@ func TestSnapshotLogin(t *testing.T) {
 	has := func(node string) bool {
 		return exec.Command("docker", "exec", node, "crictl", "inspecti", snapshot.Image).Run() == nil
 	}
-	for _, node := range strings.Fields(nodes) {
+	for node := range strings.FieldsSeq(nodes) {
 		if has(node) {
 			out, err := exec.Command("docker", "exec", node, "crictl", "rmi", snapshot.Image).CombinedOutput()
 			require.NoError(t, err, string(out))

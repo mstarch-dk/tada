@@ -186,7 +186,7 @@ func (s *Store) write(ctx context.Context, q *db.Queries, step uuid.UUID, kind d
 		return Ref{}, fmt.Errorf("store the artifact %s: %w", kind, err)
 	}
 	added, err := q.CreateTypedArtifact(ctx, db.CreateTypedArtifactParams{
-		StepID: pg.UUID(step), Type: string(kind), SchemaVersion: int32(versions[kind]), ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
+		StepID: pg.UUID(step), Type: string(kind), SchemaVersion: int32(versions[kind]), ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)), //nolint:gosec // versions are small
 	})
 	if err != nil {
 		return Ref{}, err

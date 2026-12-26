@@ -61,8 +61,7 @@ func (k *Keeper) look(ctx context.Context, repository db.ListRepositoriesRow, cl
 }
 
 func lookFailure(err error) string {
-	var status *StatusError
-	if errors.As(err, &status) {
+	if status, ok := errors.AsType[*StatusError](err); ok {
 		return fmt.Sprintf("GitHub answered with the status %d", status.Status)
 	}
 	return "it could not read everything; the log of integrations says why"

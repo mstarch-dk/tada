@@ -182,7 +182,7 @@ func write(w http.ResponseWriter, answer []byte, failure *refusal) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(answer)
+	_, _ = w.Write(answer) //nolint:gosec // JSON for a program
 }
 
 // answer gets the answer in the way that the mode of the run says. Only live

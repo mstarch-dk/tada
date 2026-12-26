@@ -137,7 +137,7 @@ func newLab(t *testing.T) *lab {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		out, _ := command(ctx, nil, "docker", "ps", "--all", "--format", "{{.Names}}", "--filter", "name=^"+l.name)
-		for _, id := range strings.Fields(out) {
+		for id := range strings.FieldsSeq(out) {
 			if t.Failed() && !strings.HasSuffix(id, "-agent") {
 				logs, _ := exec.Command("docker", "logs", "--tail", "40", id).CombinedOutput()
 				t.Logf("log of %s:\n%s", id, logs)

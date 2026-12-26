@@ -1,15 +1,15 @@
 ---
 id: TASK-50.4
 title: 'Go code quality: break up the most complex functions'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T17:52:39Z'
-updated_date: '2026-12-26T18:35:58Z'
+updated_date: '2026-12-26T18:53:51Z'
 field_updated_at:
-  status: '2026-12-26T18:35:58.718Z'
+  status: '2026-12-26T18:53:51.968Z'
   assignee: '2026-12-26T18:35:58.718Z'
-  content: '2026-12-26T18:35:58.718Z'
+  content: '2026-12-26T18:53:51.968Z'
 labels:
   - go
 dependencies:
@@ -25,6 +25,9 @@ workflow_history:
     from: To Do
     status: In Progress
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T18:53:51Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -45,3 +48,9 @@ links in promotion has a cognitive complexity of 134, API.decide 68 and gates.Ne
 <!-- SECTION:NOTES:BEGIN -->
 Done before 50.3, because 50.3 runs the slow suites and the owner tests once after the refactoring. links is in links.go now; the old and the new version gave the same result for 300,000 random histories (the comparison is not in the repository). decide has possible, approve, store, withdraw and write, all in the same transaction; TestPossible is new. NewPlan has define, needed and checksOf, with four new cases in TestPlan. The code of rework.go only moved. Cognitive complexity: links 134 and NewPlan 55 to under 15, decide 68 to 22.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as pull request 166. The slow suites are owed to the consolidated test of TASK-50.
+<!-- SECTION:FINAL_SUMMARY:END -->

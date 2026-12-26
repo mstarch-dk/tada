@@ -41,7 +41,7 @@ func TestEveryCheckIsMeasured(t *testing.T) {
 	list := regexp.MustCompile(`(?s)TIMED := (.*?[^\\])\n`).FindStringSubmatch(string(content))
 	require.NotNil(t, list)
 	timed := map[string]bool{}
-	for _, name := range strings.Fields(strings.ReplaceAll(list[1], "\\\n", " ")) {
+	for name := range strings.FieldsSeq(strings.ReplaceAll(list[1], "\\\n", " ")) {
 		timed[name] = true
 		require.True(t, targets[name], "%s is not a target", name)
 	}
@@ -131,7 +131,7 @@ func project(t *testing.T) (dir string, start func(args ...string) (string, erro
 	require.NoError(t, err, string(out))
 	// Stands for go: GNUmakefile calls it as go run ./dev/checktimes run <target>.
 	fake := filepath.Join(filepath.Dir(tool), "go")
-	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\nshift 2\nexec "+tool+" \"$@\"\n"), 0o755)) //nolint:gosec // a program
+	require.NoError(t, os.WriteFile(fake, []byte("#!/bin/sh\nshift 2\nexec "+tool+" \"$@\"\n"), 0o755))
 	content, err := os.ReadFile("../../GNUmakefile")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "GNUmakefile"), content, 0o600))
@@ -217,8 +217,8 @@ func TestRunThroughMake(t *testing.T) {
 func TestTotals(t *testing.T) {
 	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	records := []record{
-		{ID: "a", Parent: "c", Source: live, Check: "test", Task: "TASK-1", Commit: "x", Result: passed, Start: at, Seconds: 10, measured: measured{TestSeconds: 4}},
-		{ID: "b", Parent: "c", Source: live, Check: "dev-e2e", Task: "TASK-1", Commit: "x", Result: failed, Start: at, Seconds: 60, measured: measured{WaitSeconds: 20, TestSeconds: 30}},
+		{ID: "a", Parent: "c", Source: live, Check: "test", Task: "TASK-1", Commit: "x", Result: passed, Start: at, Seconds: 10, TestSeconds: 4},
+		{ID: "b", Parent: "c", Source: live, Check: "dev-e2e", Task: "TASK-1", Commit: "x", Result: failed, Start: at, Seconds: 60, WaitSeconds: 20, TestSeconds: 30},
 		{ID: "c", Source: live, Check: "check", Task: "TASK-1", Commit: "x", Result: failed, Start: at, Seconds: 75},
 		{ID: "d", Source: live, Check: "test", Task: "TASK-1", Commit: "x", Result: passed, Start: at.Add(time.Hour), Seconds: 2},
 		// Of a make check that was killed, so that it has no record.
@@ -244,10 +244,9 @@ func TestTotals(t *testing.T) {
 }
 
 func TestParallelSubtests(t *testing.T) {
-	tests := byTest([]record{{Check: "promotion-test", measured: measured{
+	tests := byTest([]record{{Check: "promotion-test",
 		Tests: []timed{{Name: "TestStops", Package: "p"}, {Name: "TestStops/pushed", Package: "p", Seconds: 6}, {Name: "TestStops/opened", Package: "p", Seconds: 5}},
-		Steps: []timed{{Name: "a/b", Seconds: 2}},
-	}}})
+		Steps: []timed{{Name: "a/b", Seconds: 2}}}})
 	require.Len(t, tests, 2)
 	require.InDelta(t, 6, tests["promotion-test\tTestStops"].total, 0.01)
 }

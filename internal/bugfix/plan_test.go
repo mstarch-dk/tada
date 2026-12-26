@@ -121,10 +121,10 @@ func TestCriteriaOf(t *testing.T) {
 	}})
 	require.Equal(t, []int{9}, got.Unknown)
 	require.Equal(t, []promotion.Criterion{
-		{Criterion: rule.Criterion{Number: 1, Shown: true}},
-		{Criterion: rule.Criterion{Number: 2, Why: "The reviewer finds that the tests do not fit it."}, Review: &promotion.Judgement{Explanation: "It checks nothing"}},
-		{Criterion: rule.Criterion{Number: 3, Shown: true}, Review: &promotion.Judgement{Fits: true, Explanation: "It does"}},
-		{Criterion: rule.Criterion{Number: 4, Why: "no test"}},
+		{Number: 1, Shown: true},
+		{Number: 2, Why: "The reviewer finds that the tests do not fit it.", Review: &promotion.Judgement{Explanation: "It checks nothing"}},
+		{Number: 3, Shown: true, Review: &promotion.Judgement{Fits: true, Explanation: "It does"}},
+		{Number: 4, Why: "no test"},
 	}, got.Criteria)
 	require.True(t, found.Criteria[1].Shown, "what the gate found stays as it is")
 }

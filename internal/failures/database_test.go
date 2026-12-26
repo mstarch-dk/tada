@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -217,7 +218,7 @@ func TestRules(t *testing.T) {
 	// New rules look again at a run without a class, and at no other.
 	before := Rules
 	defer func() { Rules = before }()
-	Rules = append(Rules[:len(Rules):len(Rules)], Rule{"later", ModelError, "x", func(Facts) bool { return true }})
+	Rules = append(slices.Clip(Rules), Rule{"later", ModelError, "x", func(Facts) bool { return true }})
 	require.NoError(t, k.Classify(t.Context()))
 	assert.Equal(t, "model_error model rule later", w.classOf(unknown))
 	assert.Equal(t, "budget_timeout model rule over-limit", w.classOf(limit))

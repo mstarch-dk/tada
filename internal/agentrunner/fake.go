@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 
@@ -178,11 +179,11 @@ func (job FakeJob) ask(ctx context.Context) (string, error) {
 	if err := json.Unmarshal(data, &answer); err != nil {
 		return "", err
 	}
-	text := ""
+	var text strings.Builder
 	for _, block := range answer.Content {
-		text += block.Text
+		text.WriteString(block.Text)
 	}
-	return text, nil
+	return text.String(), nil
 }
 
 // follow reads the lines of a file that grows.

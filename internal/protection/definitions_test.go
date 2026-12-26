@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -82,9 +83,7 @@ func TestDefinitions(t *testing.T) {
 	change := func(h host, name string, more object) error {
 		body := object{}
 		for _, part := range []object{content, more} {
-			for key, value := range part {
-				body[key] = value
-			}
+			maps.Copy(body, part)
 		}
 		return h.call(ctx, http.MethodPost, path+"/contents/"+name, body, nil)
 	}

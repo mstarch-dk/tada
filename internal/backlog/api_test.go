@@ -84,20 +84,20 @@ func TestTableOfRights(t *testing.T) {
 		}, everybody, func() error { _, err := w.List(ctx, agent, w.repository, Filter{Search: "host"}); return err }, false},
 
 		{"Create", func(a Actor) error {
-			answer, err := w.api(a).CreateItem(ctx, connect.NewRequest(&tadav1.CreateItemRequest{Repository: in, Change: &tadav1.ItemChange{Title: ptr("New")}}))
+			answer, err := w.api(a).CreateItem(ctx, connect.NewRequest(&tadav1.CreateItemRequest{Repository: in, Change: &tadav1.ItemChange{Title: new("New")}}))
 			if err == nil {
 				require.Equal(t, Ready, answer.Msg.Item.State)
 			}
 			return err
 		}, writers, func() error {
-			id, err := w.Create(ctx, agent, w.repository, Change{Title: ptr("Found"), State: ptr(Ready)})
+			id, err := w.Create(ctx, agent, w.repository, Change{Title: new("Found"), State: new(Ready)})
 			if err == nil {
 				require.Equal(t, Draft, w.get(id).State, "an agent makes only a draft")
 			}
 			return err
 		}, true},
-		{"Edit", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{Title: ptr("Better")} }), writers,
-			func() error { return editByAgent(Change{Title: ptr("Better")}) }, false},
+		{"Edit", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{Title: new("Better")} }), writers,
+			func() error { return editByAgent(Change{Title: new("Better")}) }, false},
 		{"Link", edit(func() *tadav1.ItemChange {
 			return &tadav1.ItemChange{BlockedBy: &tadav1.ListChange{Add: []string{hostNumber}}}
 		}), writers, func() error { return editByAgent(Change{BlockedBy: List{Add: []string{hostNumber}}}) }, false},
@@ -112,10 +112,10 @@ func TestTableOfRights(t *testing.T) {
 			return err
 		}, writers, func() error { id, items := fresh(); return w.Take(ctx, agent, id, items[0].Version, false) }, false},
 
-		{"Change priority", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{Priority: ptr("high")} }), writers,
-			func() error { return editByAgent(Change{Priority: ptr("high")}) }, false},
-		{"Decline", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{State: ptr(Declined), DeclineReason: "r"} }), writers,
-			func() error { return editByAgent(Change{State: ptr(Declined), DeclineReason: "r"}) }, false},
+		{"Change priority", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{Priority: new("high")} }), writers,
+			func() error { return editByAgent(Change{Priority: new("high")}) }, false},
+		{"Decline", edit(func() *tadav1.ItemChange { return &tadav1.ItemChange{State: new(Declined), DeclineReason: "r"} }), writers,
+			func() error { return editByAgent(Change{State: new(Declined), DeclineReason: "r"}) }, false},
 
 		{"Raise a request", func(a Actor) error {
 			_, err := w.api(a).RaiseRequest(ctx, connect.NewRequest(&tadav1.RaiseRequestRequest{Repository: in, Question: uuid.NewString(), Reason: "r", Waiting: []string{hostNumber}}))
@@ -200,11 +200,11 @@ func TestAPI(t *testing.T) {
 	}
 
 	// All or nothing.
-	err := edit(versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version + 1}), &tadav1.ItemChange{Priority: ptr("high")})
+	err := edit(versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version + 1}), &tadav1.ItemChange{Priority: new("high")})
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
 	require.ErrorContains(t, err, "Nothing was changed")
 	require.Empty(t, w.get(one.ID).Priority)
-	require.NoError(t, edit(versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version}), &tadav1.ItemChange{Priority: ptr("high")}))
+	require.NoError(t, edit(versions(&tadav1.ItemVersion{Number: two.Number, Version: two.Version}), &tadav1.ItemChange{Priority: new("high")}))
 	require.Equal(t, []string{"high", "high"}, []string{w.get(one.ID).Priority, w.get(two.ID).Priority})
 
 	one = w.get(one.ID)
@@ -212,7 +212,7 @@ func TestAPI(t *testing.T) {
 	for want, err := range map[connect.Code]error{
 		connect.CodeInvalidArgument:    edit(twice, &tadav1.ItemChange{}),
 		connect.CodeNotFound:           edit([]*tadav1.ItemVersion{{Number: "MR-999"}}, &tadav1.ItemChange{}),
-		connect.CodeFailedPrecondition: edit(versions(), &tadav1.ItemChange{State: ptr(Done), AcceptanceCriteria: &tadav1.ChecklistChange{Add: []string{"open"}}}),
+		connect.CodeFailedPrecondition: edit(versions(), &tadav1.ItemChange{State: new(Done), AcceptanceCriteria: &tadav1.ChecklistChange{Add: []string{"open"}}}),
 	} {
 		require.Equal(t, want, connect.CodeOf(err), "%v", err)
 	}

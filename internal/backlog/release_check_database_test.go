@@ -27,13 +27,13 @@ func (w world) previewed(number string) *tadav1.ReleasePreview {
 // TestReleaseNamesWhatIsMissing: criterion 1 of TASK-21.14.
 func TestReleaseNamesWhatIsMissing(t *testing.T) {
 	w := newWorld(t)
-	feature := w.item("Discounts", Change{Type: ptr("feature"), Body: ptr("")}) // MR-1
+	feature := w.item("Discounts", Change{Type: new("feature"), Body: new("")}) // MR-1
 	i := w.previewed("MR-1")
 	require.Equal(t, "small_feature", i.Type)
 	require.Regexp(t, "no description.*no acceptance criteria", i.Refused, "everything at once")
 	require.Contains(t, w.preview(w.operator, "MR-1").TypesWithCriteria, "small_feature")
 	require.ErrorContains(t, w.release(feature), "no description")
-	require.NoError(t, w.edit(w.operator, feature, Change{Body: ptr("Ten percent off")}))
+	require.NoError(t, w.edit(w.operator, feature, Change{Body: new("Ten percent off")}))
 	require.ErrorContains(t, w.release(feature), "no acceptance criteria")
 	require.NoError(t, w.edit(w.operator, feature, Change{Criteria: Checklist{Add: []string{"The total is lower"}}}))
 	require.Empty(t, w.previewed("MR-1").Refused)
@@ -54,7 +54,7 @@ func TestReleaseNamesWhatIsMissing(t *testing.T) {
 // the owner about who may say that a rule is wrong, and for how long it counts.
 func TestRefusedWorkIsNotReleased(t *testing.T) {
 	w := newWorld(t)
-	id := w.item("Discounts", Change{Type: ptr("bug"), Body: ptr("Add a migration, and change the login.")}) // MR-1
+	id := w.item("Discounts", Change{Type: new("bug"), Body: new("Add a migration, and change the login.")}) // MR-1
 	i := w.previewed("MR-1")
 	require.Contains(t, i.Refused, "work that tada does not do")
 	require.Equal(t, []string{"R1", "R5"}, each(i.RefusedWork, func(r *tadav1.RefusedWork) string { return r.Rule }))
@@ -91,9 +91,9 @@ func TestRefusedWorkIsNotReleased(t *testing.T) {
 	require.Equal(t, 2, w.count("backlog_history h JOIN actors a ON a.id = h.actor_id WHERE h.item_id = $1 AND h.field = 'rule_wrong' AND a.person_id = $2", id, w.operator.caller.ID))
 
 	// It counts for this text only.
-	require.NoError(t, w.edit(w.operator, id, Change{Priority: ptr("high")}))
+	require.NoError(t, w.edit(w.operator, id, Change{Priority: new("high")}))
 	require.True(t, w.get(id).Released, "no other text")
-	require.NoError(t, w.edit(w.operator, id, Change{Body: ptr("Add a migration, and change the login. Really.")}))
+	require.NoError(t, w.edit(w.operator, id, Change{Body: new("Add a migration, and change the login. Really.")}))
 	require.False(t, w.get(id).Released, "the rules hold for what the releaser writes, too")
 	require.Contains(t, w.previewed("MR-1").Refused, "R1")
 	require.ErrorIs(t, start(), ErrRefused)
@@ -104,7 +104,7 @@ func TestRefusedWorkIsNotReleased(t *testing.T) {
 func TestReleaseNeedsMarkAndRules(t *testing.T) {
 	w := newWorld(t)
 	host := w.run(w.item("host", Change{}))                                    // MR-1
-	id := w.item("Discounts secretword", Change{Body: ptr("Add a migration")}) // MR-2
+	id := w.item("Discounts secretword", Change{Body: new("Add a migration")}) // MR-2
 	w.item("Discounts secretword again", Change{})                             // MR-3
 	w.allow(false, false)
 	mark := func(public bool) {
@@ -159,7 +159,7 @@ func TestCostOfRelease(t *testing.T) {
 	model := "m-" + uuid.NewString() // of this test alone, because the estimate also looks at other repositories
 	w.Model = func(context.Context, *db.Queries, pgtype.UUID) string { return model }
 	item := w.item("Something", Change{}) // MR-1
-	elsewhere, err := w.Create(t.Context(), w.operator, w.other, Change{Title: ptr("There"), Body: ptr("b")})
+	elsewhere, err := w.Create(t.Context(), w.operator, w.other, Change{Title: new("There"), Body: new("b")})
 	require.NoError(t, err)
 	ran := func(of uuid.UUID, micro int64, status, workType, settings string) {
 		id := uuid.New()

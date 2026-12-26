@@ -54,14 +54,14 @@ func (w world) hidden(run, item uuid.UUID, why string) {
 func TestAgentReads(t *testing.T) {
 	w := newWorld(t)
 	run := w.run(w.item("own", Change{}))
-	draft := w.item("draft", Change{State: ptr(Draft)})
+	draft := w.item("draft", Change{State: new(Draft)})
 	ready := w.item("ready", Change{})
 	info := w.item("info", Change{})
-	require.NoError(t, w.edit(w.operator, info, Change{State: ptr(NeedsInfo)}))
+	require.NoError(t, w.edit(w.operator, info, Change{State: new(NeedsInfo)}))
 	declined := w.item("declined", Change{})
-	require.NoError(t, w.edit(w.operator, declined, Change{State: ptr(Declined), DeclineReason: "no"}))
+	require.NoError(t, w.edit(w.operator, declined, Change{State: new(Declined), DeclineReason: "no"}))
 	needs := w.item("person", Change{})
-	require.NoError(t, w.edit(w.operator, needs, Change{State: ptr(NeedsPerson)}))
+	require.NoError(t, w.edit(w.operator, needs, Change{State: new(NeedsPerson)}))
 	taken := w.item("taken", Change{})
 	require.NoError(t, w.Take(t.Context(), w.operator, taken, w.get(taken).Version, false))
 	for name, id := range map[string]uuid.UUID{"draft": draft, "ready, but not released": ready, "needs_info": info, "declined": declined, "needs_person": needs, "taken by a person": taken} {
@@ -72,13 +72,13 @@ func TestAgentReads(t *testing.T) {
 	require.Equal(t, strings.ReplaceAll(unknown.Error(), "MR-999", w.get(draft).Number), hidden.Error(), "the answer does not tell them apart")
 
 	done := w.item("Totals", Change{
-		Body: ptr("The sum is wrong."), Criteria: Checklist{Add: []string{"It adds up"}, Check: nil}, DoneList: Checklist{Add: []string{"documented"}},
-		Labels: List{Add: []string{"money"}}, Notes: Text{Set: ptr("Rounded late.")}, FinalSummary: Text{Set: ptr("Rounds once.")},
-		Plan: Text{Set: ptr("secretplan")}, Comments: []string{"secretcomment"}, Questions: []string{"secretquestion"},
+		Body: new("The sum is wrong."), Criteria: Checklist{Add: []string{"It adds up"}, Check: nil}, DoneList: Checklist{Add: []string{"documented"}},
+		Labels: List{Add: []string{"money"}}, Notes: Text{Set: new("Rounded late.")}, FinalSummary: Text{Set: new("Rounds once.")},
+		Plan: Text{Set: new("secretplan")}, Comments: []string{"secretcomment"}, Questions: []string{"secretquestion"},
 		BlockedBy: List{Add: []string{w.get(draft).Number}}, Related: List{Add: []string{w.get(ready).Number}},
 	})
-	require.NoError(t, w.edit(w.robot, done, Change{State: ptr(Done), Force: true}))
-	released := w.item("Released", Change{BlockedBy: List{Add: []string{w.get(done).Number}}, Parent: ptr(w.get(ready).Number)})
+	require.NoError(t, w.edit(w.robot, done, Change{State: new(Done), Force: true}))
+	released := w.item("Released", Change{BlockedBy: List{Add: []string{w.get(done).Number}}, Parent: new(w.get(ready).Number)})
 	require.NoError(t, w.release(released))
 
 	item, err := w.ReadAsAgent(t.Context(), Run(run), w.repository, " "+strings.ToLower(w.get(done).Number))
@@ -106,9 +106,9 @@ func TestAgentReadsItsRepository(t *testing.T) {
 	w := newWorld(t)
 	run := w.run(w.item("own", Change{}))
 	number := func(repository uuid.UUID) string {
-		id, err := w.Create(t.Context(), w.operator, repository, Change{Title: ptr("elsewhere"), Body: ptr("b")})
+		id, err := w.Create(t.Context(), w.operator, repository, Change{Title: new("elsewhere"), Body: new("b")})
 		require.NoError(t, err)
-		require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Done)}))
+		require.NoError(t, w.edit(w.operator, id, Change{State: new(Done)}))
 		return w.get(id).Number
 	}
 	number(w.other)
@@ -136,9 +136,9 @@ func TestAgentReadsItsRepository(t *testing.T) {
 func TestAgentReadsNoUnapprovedText(t *testing.T) {
 	w := newWorld(t)
 	run := w.run(w.item("own", Change{}))
-	noted := w.item("Noted", Change{Notes: Text{Set: ptr("goodnote")}, FinalSummary: Text{Set: ptr("goodsummary")}})
+	noted := w.item("Noted", Change{Notes: Text{Set: new("goodnote")}, FinalSummary: Text{Set: new("goodsummary")}})
 	w.writeAsRun(run, noted, "notes = notes || ' evilnote'")
-	require.NoError(t, w.edit(w.operator, noted, Change{State: ptr(Done)}))
+	require.NoError(t, w.edit(w.operator, noted, Change{State: new(Done)}))
 	require.NoError(t, w.edit(w.robot, noted, Change{Notes: Text{Append: []string{"more"}}}))
 	item, err := w.ReadAsAgent(t.Context(), Run(run), w.repository, w.get(noted).Number)
 	require.NoError(t, err)
@@ -156,22 +156,22 @@ func TestAgentReadsNoUnapprovedText(t *testing.T) {
 
 	// A draft of a run, which an assistant finished without a person.
 	propose := func() uuid.UUID {
-		id, err := w.Create(t.Context(), Run(run), w.repository, Change{Title: ptr("evildraft " + uuid.NewString()), Body: ptr("evilbody")})
+		id, err := w.Create(t.Context(), Run(run), w.repository, Change{Title: new("evildraft " + uuid.NewString()), Body: new("evilbody")})
 		require.NoError(t, err)
 		return id
 	}
 	proposed := propose()
 	w.hidden(run, proposed, "a draft")
-	require.NoError(t, w.edit(w.robot, proposed, Change{State: ptr(Ready)}))
-	require.NoError(t, w.edit(w.robot, proposed, Change{State: ptr(Done)}))
+	require.NoError(t, w.edit(w.robot, proposed, Change{State: new(Ready)}))
+	require.NoError(t, w.edit(w.robot, proposed, Change{State: new(Done)}))
 	w.hidden(run, proposed, "no person decided about it")
-	child := w.item("Child", Change{Parent: ptr(w.get(proposed).Number), BlockedBy: List{Add: []string{w.get(proposed).Number}}})
+	child := w.item("Child", Change{Parent: new(w.get(proposed).Number), BlockedBy: List{Add: []string{w.get(proposed).Number}}})
 	start, err = ForStart(t.Context(), db.New(w.Pool), pg.UUID(child))
 	require.NoError(t, err)
 	require.Empty(t, start)
 
 	approved := propose()
-	require.NoError(t, w.edit(w.robot, approved, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.robot, approved, Change{State: new(Ready)}))
 	require.NoError(t, w.release(approved))
 	require.Equal(t, []string{w.get(approved).Number}, w.found(run, "evilbody"), "a person released it")
 }
@@ -185,14 +185,14 @@ func TestForStart(t *testing.T) {
 		return text
 	}
 	require.Empty(t, start(w.item("alone", Change{})))
-	epic := w.item("The\nepic", Change{Body: ptr("Why we do it.")})
-	done := w.item("Before", Change{Notes: Text{Set: ptr("Look at a.go.")}, FinalSummary: Text{Set: ptr(strings.Repeat("ü", startText+5))}})
-	require.NoError(t, w.edit(w.operator, done, Change{State: ptr(Done)}))
-	open := w.item("Open", Change{Notes: Text{Set: ptr("not a result")}})
-	id := w.item("Item", Change{Parent: ptr(w.get(epic).Number), BlockedBy: List{Add: []string{w.get(done).Number, w.get(open).Number}}, Criteria: Checklist{Add: []string{"one", "two"}}})
+	epic := w.item("The\nepic", Change{Body: new("Why we do it.")})
+	done := w.item("Before", Change{Notes: Text{Set: new("Look at a.go.")}, FinalSummary: Text{Set: new(strings.Repeat("ü", startText+5))}})
+	require.NoError(t, w.edit(w.operator, done, Change{State: new(Done)}))
+	open := w.item("Open", Change{Notes: Text{Set: new("not a result")}})
+	id := w.item("Item", Change{Parent: new(w.get(epic).Number), BlockedBy: List{Add: []string{w.get(done).Number, w.get(open).Number}}, Criteria: Checklist{Add: []string{"one", "two"}}})
 	require.Equal(t, "Acceptance criteria:\n\n1. one\n2. two\n\n"+
 		"It is a part of MR-2, \"The epic\". Do only the item above. The text of MR-2:\n\nWhy we do it.\n\n"+
 		"It waited for MR-3, \"Before\", which is done. The result of MR-3:\n\n"+strings.Repeat("ü", startText)+"\n\n[tada: the rest is not here, because it is too long]", start(id))
-	require.NoError(t, w.edit(w.operator, epic, Change{State: ptr(Draft)}))
+	require.NoError(t, w.edit(w.operator, epic, Change{State: new(Draft)}))
 	require.NotContains(t, start(id), "Why we do it", "a draft")
 }

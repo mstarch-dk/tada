@@ -54,7 +54,7 @@ func newReleased(t *testing.T) released {
 	t.Cleanup(pool.Close)
 	_, err = pool.Exec(t.Context(), "INSERT INTO role_models (role, model) VALUES ('implementer', 'claude-sonnet-5-5'), ('planner', 'claude-sonnet-5-5')")
 	require.NoError(t, err)
-	w := released{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, name: "acme/market-radar"}
+	w := released{T: t, Pool: pool, Service: "test", name: "acme/market-radar"}
 	require.NoError(t, pool.QueryRow(t.Context(), "INSERT INTO repositories (staging_name, product_name) VALUES ($1, $1) RETURNING id", w.name).Scan(&w.repository))
 	require.NoError(t, autoStart(t.Context(), pool, shipped(t), w.name, &made, by, "test"))
 	w.operator, w.admin = w.person(auth.Operator), w.person(auth.Admin)
@@ -87,13 +87,11 @@ func (w released) count(from string, args ...any) (n int) {
 	return n
 }
 
-func text[T any](v T) *T { return &v }
-
 func (w released) item(title string, c backlog.Change) uuid.UUID {
 	w.Helper()
 	c.Title = &title
 	if c.Body == nil {
-		c.Body = text("What to do.")
+		c.Body = new("What to do.")
 	}
 	id, err := w.Create(w.Context(), backlog.Person(w.operator), w.repository, c)
 	require.NoError(w, err)
@@ -165,11 +163,11 @@ func (w released) limits(limits ...string) {
 func TestReleasedStarts(t *testing.T) {
 	w := newReleased(t)
 	w.limits("runs-at-once=1")
-	low := w.item("low", backlog.Change{Priority: text("low")})
+	low := w.item("low", backlog.Change{Priority: new("low")})
 	normal := w.item("normal", backlog.Change{})
-	after := w.item("after high", backlog.Change{Priority: text("high"), BlockedBy: backlog.List{Add: []string{w.get(normal).Number}}})
-	high := w.item("high", backlog.Change{Priority: text("high")})
-	w.item("not released", backlog.Change{Priority: text("high")})
+	after := w.item("after high", backlog.Change{Priority: new("high"), BlockedBy: backlog.List{Add: []string{w.get(normal).Number}}})
+	high := w.item("high", backlog.Change{Priority: new("high")})
+	w.item("not released", backlog.Change{Priority: new("high")})
 	w.release(w.operator, low, normal, after, high)
 
 	require.Equal(t, []string{"high"}, w.start(), "the most important that can begin")
@@ -270,8 +268,8 @@ func TestReleasedOnce(t *testing.T) {
 func TestReleasedFails(t *testing.T) {
 	w := newReleased(t)
 	w.limits("runs-at-once=1")
-	bad := w.item("bad", backlog.Change{Priority: text("high")})
-	depends := w.item("depends", backlog.Change{Priority: text("high"), BlockedBy: backlog.List{Add: []string{w.get(bad).Number}}})
+	bad := w.item("bad", backlog.Change{Priority: new("high")})
+	depends := w.item("depends", backlog.Change{Priority: new("high"), BlockedBy: backlog.List{Add: []string{w.get(bad).Number}}})
 	other := w.item("other", backlog.Change{})
 	w.release(w.operator, bad, depends, other)
 	require.Equal(t, []string{"bad"}, w.start())
@@ -334,7 +332,7 @@ func TestReleasedIsTheOnlyWay(t *testing.T) {
 	require.Empty(t, w.start(), "an import")
 
 	// An assistant, also that of an administrator.
-	id := w.item("by an assistant", backlog.Change{Priority: text("high")})
+	id := w.item("by an assistant", backlog.Change{Priority: new("high")})
 	d := w.get(id)
 	_, err := w.ReleaseAll(t.Context(), robot, w.repository, []backlog.Choice{{Number: d.Number, Version: d.Version, Type: "bug_fix"}})
 	require.ErrorIs(t, err, backlog.ErrForbidden)
@@ -347,7 +345,7 @@ func TestReleasedIsTheOnlyWay(t *testing.T) {
 	w.release(w.operator, host)
 	require.Equal(t, []string{"host"}, w.start())
 	agent := backlog.Run(w.runOf(host))
-	proposal, err := w.Create(t.Context(), agent, w.repository, backlog.Change{Title: text("proposal"), Body: text("Do this"), State: &ready, Priority: text("high")})
+	proposal, err := w.Create(t.Context(), agent, w.repository, backlog.Change{Title: new("proposal"), Body: new("Do this"), State: &ready, Priority: new("high")})
 	require.NoError(t, err)
 	_, err = w.ReleaseAll(t.Context(), agent, w.repository, []backlog.Choice{{Number: w.get(proposal).Number, Version: 1, Type: "bug_fix"}})
 	require.ErrorIs(t, err, backlog.ErrForbidden)
@@ -362,7 +360,7 @@ func TestReleasedIsTheOnlyWay(t *testing.T) {
 	leaver := w.person(auth.Operator)
 	w.release(w.operator, changed)
 	w.release(leaver, gone)
-	require.NoError(t, w.Edit(t.Context(), robot, changed, w.get(changed).Version, backlog.Change{Body: text("Something else")}))
+	require.NoError(t, w.Edit(t.Context(), robot, changed, w.get(changed).Version, backlog.Change{Body: new("Something else")}))
 	w.exec("DELETE FROM role_bindings WHERE person_id = $1", leaver.ID)
 	require.Empty(t, w.start())
 	require.False(t, w.get(gone).Released)
@@ -498,7 +496,7 @@ func TestReleasedSettings(t *testing.T) {
 	w.exec("UPDATE repositories SET start_settings = '{\"model\": 1}'")
 	w.exec("INSERT INTO repositories (staging_name, product_name) VALUES ('acme/other', 'acme/other')")
 	require.NoError(t, autoStart(t.Context(), w.Pool, shipped(t), "acme/other", &made, by, "test"))
-	broken := w.item("broken", backlog.Change{Priority: text("high")})
+	broken := w.item("broken", backlog.Change{Priority: new("high")})
 	w.release(w.operator, broken)
 	other := w
 	require.NoError(t, w.Pool.QueryRow(t.Context(), "SELECT id FROM repositories WHERE staging_name = 'acme/other'").Scan(&other.repository))

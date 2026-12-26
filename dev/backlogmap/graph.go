@@ -235,7 +235,7 @@ func truncate(s string, n int) string {
 func wrap(s string, width, max int) []string {
 	var lines []string
 	cur := ""
-	for _, w := range strings.Fields(s) {
+	for w := range strings.FieldsSeq(s) {
 		if cur != "" && len([]rune(cur))+1+len([]rune(w)) > width {
 			lines = append(lines, cur)
 			cur = w

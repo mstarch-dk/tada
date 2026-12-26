@@ -17,7 +17,7 @@ func TestReady(t *testing.T) {
 	p := &Provider{config: Config{Namespace: "ns"}, env: []string{"PATH=" + os.Getenv("PATH")}}
 	t.Setenv("PATH", dir)
 	answer := func(script string) error {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\n"+script), 0o700)) //nolint:gosec // a test
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\n"+script), 0o700))
 		return p.Ready(t.Context())
 	}
 	require.NoError(t, answer("exit 0"))

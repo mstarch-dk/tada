@@ -142,7 +142,7 @@ func Parts(body string) (parts []string) {
 		now, level, open = nil, 0, false
 	}
 	add := func(line string) { now, level, open = append(now, line), 0, false }
-	for _, line := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
 		if fenced != "" {
 			add(line)
 			if strings.HasPrefix(strings.TrimSpace(line), fenced) {

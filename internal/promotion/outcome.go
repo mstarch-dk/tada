@@ -227,7 +227,7 @@ func (k *Keeper) watch(ctx context.Context, repository db.ListRepositoriesRow, c
 	if err != nil {
 		return err
 	}
-	for _, hash := range strings.Fields(out) {
+	for hash := range strings.FieldsSeq(out) {
 		commit, err := clone.Read(ctx, hash)
 		if err != nil {
 			return err

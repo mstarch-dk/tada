@@ -4,9 +4,9 @@ title: Go code quality (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
-updated_date: '2026-12-26T18:35:59Z'
+updated_date: '2026-12-26T18:53:53Z'
 field_updated_at:
-  content: '2026-12-26T18:35:59.722Z'
+  content: '2026-12-26T18:53:53.646Z'
 labels:
   - go
   - epic
@@ -39,4 +39,6 @@ Decided by the owner on 2026-12-26: no slow checks for each pull request of this
 Skipped in 50.2: gateway-test, mcp-test, auth-test, runcontrol-test, failures-test, scoreboard-test, backlog-test, recorded-data-test, overview-test, artifacts-test, dev-e2e, kind-e2e, promotion-test, credentials-test, agentrun-test, bugfix-test, gates-test.
 
 Skipped in 50.4: mcp-test, backlog-test, dev-e2e, promotion-test, bugfix-test, gates-test.
+
+Skipped in 50.5: gateway-test, mcp-test, auth-test, failures-test, scoreboard-test, backlog-test, artifacts-test, dev-e2e, kind-e2e, promotion-test, protection-test, definitions-test, credentials-test, sandbox-test, kind-sandbox-test, kind-gvisor-test, agentrun-test, bugfix-test, gates-test, pilot-test, environment-test.
 <!-- SECTION:NOTES:END -->

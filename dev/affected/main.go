@@ -139,7 +139,7 @@ func newSelector(dir string) (selector, error) {
 		if err != nil {
 			return s, fmt.Errorf("go list: %w", err)
 		}
-		for _, p := range strings.Fields(string(out)) {
+		for p := range strings.FieldsSeq(string(out)) {
 			s.imports[c.name] = append(s.imports[c.name], strings.TrimPrefix(p, "tada/"))
 		}
 	}

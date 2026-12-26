@@ -36,21 +36,21 @@ func run() error {
 	}
 	if record := os.Getenv("DOCKER_PROXY_PROOF"); record != "" {
 		proxy.Proof = dockerproxy.NewProof(record)
-		log.Printf("sandboxes only with the proof in %s", record)
+		log.Printf("sandboxes only with the proof in %s", record) //nolint:gosec // from whoever deploys tada
 	}
 	proxy.MemoryLog = os.Getenv("DOCKER_PROXY_MEMORY_LOG")
 	path := cmp.Or(os.Getenv("DOCKER_PROXY_SOCKET"), "/run/docker-proxy/docker.sock")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	listener, err := net.Listen("unix", path)
+	listener, err := net.Listen("unix", path) //nolint:noctx // at the start, and it does not wait
 	if err != nil {
 		return err
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
 		return err
 	}
-	log.Printf("listening on %s for the namespace %s", path, config.Namespace)
+	log.Printf("listening on %s for the namespace %s", path, config.Namespace) //nolint:gosec // from whoever deploys tada
 	server := &http.Server{Handler: proxy, ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(listener)
 }

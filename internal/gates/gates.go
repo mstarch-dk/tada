@@ -263,7 +263,7 @@ func (r Report) criteria() (all []artifact.CriterionResult) {
 	for _, c := range found.Criteria {
 		one := artifact.CriterionResult{Criterion: c.Number, Text: c.Text, Shown: c.Shown, Why: c.Why, Tests: []artifact.TestResult{}}
 		for _, t := range c.Tests {
-			one.Tests = append(one.Tests, artifact.TestResult{TestRef: artifact.TestRef{File: t.File, Name: t.Name}, Result: t.Result})
+			one.Tests = append(one.Tests, artifact.TestResult{File: t.File, Name: t.Name, Result: t.Result})
 		}
 		all = append(all, one)
 	}

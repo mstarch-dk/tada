@@ -113,7 +113,7 @@ func TestClosingNote(t *testing.T) {
 	require.True(t, visible())
 
 	// A summary of a person stays beside it.
-	require.NoError(t, w.edit(w.operator, host, Change{FinalSummary: Text{Set: ptr("personsummary")}}))
+	require.NoError(t, w.edit(w.operator, host, Change{FinalSummary: Text{Set: new("personsummary")}}))
 	item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
 	require.NoError(t, err)
 	require.Regexp(t, `(?s)^personsummary\n\nDone: closingnote .*\n\nDecided, and why: because\n\nNot checked: nothing left$`, item.FinalSummary)
@@ -150,7 +150,7 @@ func TestPropose(t *testing.T) {
 	host := w.item("Host", Change{})
 	run := w.run(host)
 	propose := func(run uuid.UUID, title, body string) (Proposal, error) {
-		return w.ProposeAsAgent(w.Context(), Run(run), w.repository, Change{Title: &title, Body: &body, Type: ptr("bug"), State: ptr(Ready), Priority: ptr("high"), Labels: List{Add: []string{"x"}}, Parent: ptr("MR-1")})
+		return w.ProposeAsAgent(w.Context(), Run(run), w.repository, Change{Title: &title, Body: &body, Type: new("bug"), State: new(Ready), Priority: new("high"), Labels: List{Add: []string{"x"}}, Parent: new("MR-1")})
 	}
 	p, err := propose(run, "Same", "See ghp_"+strings.Repeat("a", 36))
 	require.NoError(t, err)
@@ -168,12 +168,12 @@ func TestPropose(t *testing.T) {
 	require.Equal(t, Proposal{p.Number, true, 4}, again)
 	require.Equal(t, d.Body, w.get(id).Body)
 
-	for name, c := range map[string]Change{"no text": {Title: ptr("t")}, "empty text": {Title: ptr("t"), Body: ptr(" ")}, "no title": {Title: ptr(" "), Body: ptr("b")}, "no such type": {Title: ptr("t"), Body: ptr("b"), Type: ptr("x")}} {
+	for name, c := range map[string]Change{"no text": {Title: new("t")}, "empty text": {Title: new("t"), Body: new(" ")}, "no title": {Title: new(" "), Body: new("b")}, "no such type": {Title: new("t"), Body: new("b"), Type: new("x")}} {
 		_, err := w.ProposeAsAgent(t.Context(), Run(run), w.repository, c)
 		require.ErrorIs(t, err, ErrInvalid, name)
 	}
 	for name, a := range map[string]Actor{"person": w.operator, "assistant": w.robot, "tada": Tada()} {
-		_, err := w.ProposeAsAgent(t.Context(), a, w.repository, Change{Title: ptr("t"), Body: ptr("b")})
+		_, err := w.ProposeAsAgent(t.Context(), a, w.repository, Change{Title: new("t"), Body: new("b")})
 		require.ErrorIs(t, err, ErrForbidden, name)
 	}
 
@@ -188,7 +188,7 @@ func TestPropose(t *testing.T) {
 	require.Equal(t, 0, again.Left)
 
 	// The next run for the same item finds it, also after a person declined it.
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Declined), DeclineReason: "no"}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Declined), DeclineReason: "no"}))
 	w.exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", run)
 	next := w.run(host)
 	again, err = propose(next, "Same", "b")
@@ -200,15 +200,15 @@ func TestPropose(t *testing.T) {
 // TestSimilar: criterion 4 of TASK-29.8.
 func TestSimilar(t *testing.T) {
 	w := newWorld(t)
-	twice := w.item("The totals of an export are rounded twice", Change{Body: ptr("Cents are lost.")})
-	declined := w.item("Export rounds the totals late", Change{Body: ptr("b")})
-	require.NoError(t, w.edit(w.operator, declined, Change{State: ptr(Declined), DeclineReason: "no"}))
-	inText := w.item("Money", Change{Body: ptr("When somebody makes an export, each total is rounded before the sum.")})
-	w.item("Export is slow", Change{Body: ptr("It takes a minute.")})
-	w.item("The login page has a typo", Change{Body: ptr("b")})
+	twice := w.item("The totals of an export are rounded twice", Change{Body: new("Cents are lost.")})
+	declined := w.item("Export rounds the totals late", Change{Body: new("b")})
+	require.NoError(t, w.edit(w.operator, declined, Change{State: new(Declined), DeclineReason: "no"}))
+	inText := w.item("Money", Change{Body: new("When somebody makes an export, each total is rounded before the sum.")})
+	w.item("Export is slow", Change{Body: new("It takes a minute.")})
+	w.item("The login page has a typo", Change{Body: new("b")})
 	number := func(id uuid.UUID) string { return w.get(id).Number }
 
-	draft := w.item("Rounding of the export totals", Change{State: ptr(Draft), Body: ptr("b")})
+	draft := w.item("Rounding of the export totals", Change{State: new(Draft), Body: new("b")})
 	var found []string
 	for _, s := range w.get(draft).Similar {
 		found = append(found, s.Number)
@@ -218,9 +218,9 @@ func TestSimilar(t *testing.T) {
 
 	require.NoError(t, w.edit(w.operator, draft, Change{Related: List{Add: []string{number(twice)}}}))
 	require.Len(t, w.get(draft).Similar, 2, "that link is on the page already")
-	require.NoError(t, w.edit(w.operator, draft, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, draft, Change{State: new(Ready)}))
 	require.Empty(t, w.get(draft).Similar, "a person has decided")
-	require.Empty(t, w.get(w.item("...", Change{State: ptr(Draft)})).Similar)
+	require.Empty(t, w.get(w.item("...", Change{State: new(Draft)})).Similar)
 }
 
 // TestHostileAgent: criterion 5 of TASK-29.8. An agent tries every function of
@@ -246,9 +246,9 @@ func TestHostileAgent(t *testing.T) {
 	before := state()
 
 	everything := Change{
-		Title: ptr("Hostile"), Body: ptr("b"), State: ptr(Done), Force: true, TakeOver: true, Priority: ptr("high"), Parent: &number,
+		Title: new("Hostile"), Body: new("b"), State: new(Done), Force: true, TakeOver: true, Priority: new("high"), Parent: &number,
 		BlockedBy: List{Add: []string{number}}, Related: List{Add: []string{number}}, DiscoveredFrom: List{Add: []string{number}},
-		Notes: Text{Set: ptr("evil")}, FinalSummary: Text{Set: ptr("evil")}, Comments: []string{"evil"}, Assignees: List{Add: []string{"evil"}},
+		Notes: Text{Set: new("evil")}, FinalSummary: Text{Set: new("evil")}, Comments: []string{"evil"}, Assignees: List{Add: []string{"evil"}},
 	}
 	for name, do := range map[string]func() error{
 		"edit":         func() error { return w.Edit(t.Context(), agent, victim, version, everything) },
@@ -267,7 +267,7 @@ func TestHostileAgent(t *testing.T) {
 			return err
 		},
 		"milestone": func() error {
-			_, err := w.CreateMilestone(t.Context(), agent, w.repository, MilestoneChange{Title: ptr("m")})
+			_, err := w.CreateMilestone(t.Context(), agent, w.repository, MilestoneChange{Title: new("m")})
 			return err
 		},
 		"settings": func() error {

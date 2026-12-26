@@ -52,7 +52,7 @@ func TestMergedPulls(t *testing.T) {
 	})
 	t.Run("declined", func(t *testing.T) {
 		id := w.item("c", Change{})
-		require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Declined), DeclineReason: "no"}))
+		require.NoError(t, w.edit(w.operator, id, Change{State: new(Declined), DeclineReason: "no"}))
 		require.Equal(t, "declined", result(record(id, true)))
 		require.Equal(t, Declined, w.get(id).State)
 		require.Len(t, w.get(id).References, 1)

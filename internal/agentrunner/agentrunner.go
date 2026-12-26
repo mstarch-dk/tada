@@ -88,7 +88,7 @@ type Response struct {
 // call has no settings from outside: no proxy, no file that the agent can
 // write, and no redirect.
 func call(r Request) (Response, error) {
-	req, err := http.NewRequest(r.Method, r.URL, bytes.NewReader(r.Body))
+	req, err := http.NewRequest(r.Method, r.URL, bytes.NewReader(r.Body)) //nolint:noctx // the client has a time limit
 	if err != nil {
 		return Response{}, err
 	}
@@ -129,7 +129,7 @@ func initProcess(args []string) error {
 	}
 	child := 0
 	if len(args) > 0 {
-		cmd := exec.Command(args[0], args[1:]...)
+		cmd := exec.Command(args[0], args[1:]...) //nolint:noctx // it lives as long as the sandbox
 		cmd.Stdout, cmd.Stderr, cmd.Dir = os.Stdout, os.Stderr, executor.Home
 		if err := cmd.Start(); err != nil {
 			return err

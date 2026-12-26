@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
-	"net/http/cgi" //nolint:gosec // a test
+	"net/http/cgi"
 	"net/http/httptest"
 	"os"
 	"os/exec"

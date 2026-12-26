@@ -76,13 +76,13 @@ func (c *comparison) extends(old, now []statement, last bool) bool {
 	for j := len(now) - 1; j >= 0; j-- {
 		good[j] = good[j+1] && (c.harmless(now[j]) || last && !mentions(now[j], stops))
 	}
-	for i := len(old) - 1; i >= 0; i-- {
+	for _, o := range slices.Backward(old) {
 		next := make([]bool, len(now)+1)
 		for j := len(now) - 1; j >= 0; j-- {
 			if c.steps++; c.steps > maxSteps {
 				return false
 			}
-			next[j] = good[j+1] && c.matches(old[i], now[j]) || next[j+1] && c.harmless(now[j])
+			next[j] = good[j+1] && c.matches(o, now[j]) || next[j+1] && c.harmless(now[j])
 		}
 		good = next
 	}

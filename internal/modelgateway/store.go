@@ -138,7 +138,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 // Finish implements Store.
 func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
 	params := db.FinishModelCallParams{
-		ID: pg.UUID(id), Status: "succeeded", Retries: int32(r.Retries),
+		ID: pg.UUID(id), Status: "succeeded", Retries: int32(r.Retries), //nolint:gosec // few
 		InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output,
 		CacheReadTokens: r.Usage.CacheRead, CacheWriteTokens: r.Usage.CacheWrite, CostMicroeuro: r.Cost,
 		StopReason: pgtype.Text{String: shortReason(r.Stop), Valid: r.Stop != ""},

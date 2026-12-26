@@ -47,7 +47,7 @@ func scan(root string) ([]site, error) {
 				return nil
 			}
 			var lines []int
-			data, err := os.ReadFile(file)
+			data, err := os.ReadFile(file) //nolint:gosec // files of this repository
 			if err != nil {
 				return err
 			}

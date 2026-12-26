@@ -189,11 +189,11 @@ func TestMakefileTargets(t *testing.T) {
 
 func TestWith(t *testing.T) {
 	steps := []step{
-		{check: check{name: "a"}, cause: cause{"x", required}},
-		{check: check{name: "b c"}, cause: cause{"x", recommended}},
-		{check: check{name: "d"}, cause: cause{"x", recommended}},
-		{check: check{name: "e"}},
-		{check: check{name: "f"}, cause: cause{"x", required}, passed: "abc"},
+		{name: "a", cause: cause{"x", required}},
+		{name: "b c", cause: cause{"x", recommended}},
+		{name: "d", cause: cause{"x", recommended}},
+		{name: "e"},
+		{name: "f", cause: cause{"x", required}, passed: "abc"},
 	}
 	names := func(with string) (found []string) {
 		t.Helper()
@@ -423,7 +423,7 @@ func TestFailureIsNotRecorded(t *testing.T) {
 	w := newWorld(t)
 	require.NoError(t, os.WriteFile(filepath.Join(w.dir, "Makefile"), []byte("good:\n\t@true\nbad:\n\t@false\n"), 0o644))
 	w.commit("a/1")
-	err := run(w.repository, []step{{check: check{name: "bad", run: []string{"bad"}}}, {check: check{name: "good", run: []string{"good"}}}})
+	err := run(w.repository, []step{{name: "bad", run: []string{"bad"}}, {name: "good", run: []string{"good"}}})
 	require.EqualError(t, err, "failed: bad")
 	for name, want := range map[string]int{"bad": 0, "good": 1} {
 		runs, err := w.records(name, "HEAD")

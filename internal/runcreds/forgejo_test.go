@@ -123,8 +123,7 @@ func (b *bench) issue(claims runtoken.Claims) Credentials {
 func (b *bench) api(c Credentials, method, path string, body any) int {
 	b.t.Helper()
 	err := Forgejo{URL: b.Admin.URL, Token: c.ForgejoToken}.call(b.t.Context(), nil, method, path, body, nil)
-	var refused apiError
-	if errors.As(err, &refused) {
+	if refused, ok := errors.AsType[apiError](err); ok {
 		return refused.status
 	}
 	require.NoError(b.t, err)

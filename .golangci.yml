@@ -1,9 +1,51 @@
-# Uses golangci-lint's default linters. Generated files (internal/gen) are
+# golangci-lint's default linters, and those below. Generated files (internal/gen) are
 # skipped through their "Code generated ... DO NOT EDIT." header.
 version: "2"
 
 run:
-  build-tags: [agentrun, artifacts, e2e, baseline, credentials, devauth, environment, gates, githubcontract, kubernetes, mcp, migrations, overview, postgres, promotion, protection, sandbox, scan] # dev/agentrun, internal/artifact, dev/e2e, dev/baseline, internal/runcreds, internal/auth, internal/environment, internal/gates, internal/promotion, internal/sandbox/kubernetes, internal/mcpgateway, dev/schema, internal/overview, internal/modelgateway, internal/promotion, internal/protection, internal/sandbox, dev/supplychain, internal/stagingsync
+  build-tags: [agentrun, artifacts, auditlog, e2e, baseline, bugfix, credentials, definitions, devauth, environment, gates, githubcontract, kubernetes, mcp, migrations, overview, postgres, promotion, protection, recordeddata, sandbox, scan] # dev/agentrun, internal/artifact, dev/e2e, dev/baseline, internal/runcreds, internal/auth, internal/environment, internal/gates, internal/promotion, internal/sandbox/kubernetes, internal/mcpgateway, dev/schema, internal/overview, internal/modelgateway, internal/promotion, internal/protection, internal/sandbox, dev/supplychain, internal/stagingsync
+
+linters:
+  enable:
+    - errorlint # wrapped errors are compared with errors.Is and errors.As
+    - gocognit # no function that is much harder to read than the rest
+    - gosec
+    - modernize
+    - nilerr # an error that is not returned
+    - noctx # calls that nothing can cancel
+    - nolintlint # a nolint names its linter, and is needed
+    - rowserrcheck
+    - sqlclosecheck
+    - unparam
+  settings:
+    gocognit:
+      min-complexity: 60
+    gosec:
+      excludes:
+        - G104 # errcheck finds the same, and knows more exceptions
+        # tada runs git and docker, and works with files whose paths it makes
+        # itself. These rules report nearly every such place.
+        - G204
+        - G702
+        - G301
+        - G302
+        - G304
+        - G306
+        - G703
+    nolintlint:
+      require-specific: true
+  exclusions:
+    rules:
+      # Tests have made-up secrets and servers of their own, and end with the test.
+      # Their helpers may have more than the tests of today use.
+      - path: _test\.go$
+        linters: [gosec, noctx, unparam]
+      # Tools of a developer, who ends them with Ctrl-C.
+      - path: ^dev/
+        linters: [noctx]
+      - path: ^dev/
+        linters: [gosec]
+        text: G114
 
 formatters:
   enable:

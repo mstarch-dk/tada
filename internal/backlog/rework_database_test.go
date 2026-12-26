@@ -22,7 +22,7 @@ const fourParts = "one\n\ntwo\n\nthree\n\nfour"
 // planned makes a specification and its plan, and returns both.
 func (w world) planned(title string, p Plan) (specification, epic uuid.UUID) {
 	w.Helper()
-	specification = w.item(title, Change{Body: ptr(fourParts)})
+	specification = w.item(title, Change{Body: new(fourParts)})
 	stored, err := w.PlanAsAgent(w.Context(), Run(w.planner(specification)), w.repository, p)
 	require.NoError(w, err)
 	return specification, w.find(stored.Epic)
@@ -116,16 +116,16 @@ func TestRework(t *testing.T) {
 
 	// Add, with a wait, at a place.
 	added, err := w.AddToPlan(t.Context(), agent, w.repository, Step{
-		Title: ptr("Round the discount"), Description: ptr("**Faults: 0**\n\n- none\n\nWith ghp_" + strings.Repeat("a", 36)), Work: ptr("bug_fix"), Lines: ptr(40),
-		Criteria: ptr([]string{"Cents"}), WaitsFor: ptr([]string{"mr-3"}), Covers: ptr([]int{3}), After: ptr("MR-3"),
+		Title: new("Round the discount"), Description: new("**Faults: 0**\n\n- none\n\nWith ghp_" + strings.Repeat("a", 36)), Work: new("bug_fix"), Lines: new(40),
+		Criteria: new([]string{"Cents"}), WaitsFor: new([]string{"mr-3"}), Covers: new([]int{3}), After: new("MR-3"),
 	})
 	require.NoError(t, err)
 	require.Equal(t, Changed{Number: "MR-6", Faults: v.Faults}, added)
 	// Change only the criteria: the rest stays, and the fault goes away.
-	c, err := w.ChangeInPlan(t.Context(), agent, w.repository, "MR-4", 0, Step{Criteria: ptr([]string{"It counts"})})
+	c, err := w.ChangeInPlan(t.Context(), agent, w.repository, "MR-4", 0, Step{Criteria: new([]string{"It counts"})})
 	require.NoError(t, err)
 	require.Empty(t, c.Faults)
-	c, err = w.ChangeInPlan(t.Context(), agent, w.repository, "MR-5", 0, Step{After: ptr(First), Lines: ptr(500), WaitsFor: ptr([]string{})})
+	c, err = w.ChangeInPlan(t.Context(), agent, w.repository, "MR-5", 0, Step{After: new(First), Lines: new(500), WaitsFor: new([]string{})})
 	require.NoError(t, err)
 	require.Len(t, c.Faults, 1)
 	require.Contains(t, c.Faults[0], "MR-5: about 500 changed lines")
@@ -140,7 +140,7 @@ func TestRework(t *testing.T) {
 	require.Equal(t, []Criterion{{1, "Documented", false}}, six.DoneList)
 
 	// The list of the backlog has the same order, before what is newer.
-	w.item("Newer", Change{State: ptr(Draft)})
+	w.item("Newer", Change{State: new(Draft)})
 	all, err := w.List(t.Context(), w.viewer, w.repository, Filter{States: []string{Draft}})
 	require.NoError(t, err)
 	var numbers []string
@@ -152,7 +152,7 @@ func TestRework(t *testing.T) {
 	require.Equal(t, []string{"MR-5", "MR-3", "MR-6", "MR-4"}, numbers)
 
 	// What waited for a removed item waits for what that one waited for.
-	_, err = w.ChangeInPlan(t.Context(), agent, w.repository, "MR-5", 0, Step{WaitsFor: ptr([]string{"MR-4"})})
+	_, err = w.ChangeInPlan(t.Context(), agent, w.repository, "MR-5", 0, Step{WaitsFor: new([]string{"MR-4"})})
 	require.NoError(t, err)
 	c, err = w.RemoveFromPlan(t.Context(), agent, w.repository, "MR-4", 0, "The rounding does it.")
 	require.NoError(t, err)
@@ -160,7 +160,7 @@ func TestRework(t *testing.T) {
 	require.Equal(t, []string{"MR-3"}, w.get(w.find("MR-5")).Blockers)
 	four := w.get(w.find("MR-4"))
 	require.Equal(t, []string{Declined, "The rounding does it."}, []string{four.State, four.DeclineReason})
-	_, err = w.ChangePlan(t.Context(), agent, w.repository, 0, About{Summary: ptr("Four steps."), NotCovered: ptr([]NotCovered{{4, "Later."}, {1, "x"}})})
+	_, err = w.ChangePlan(t.Context(), agent, w.repository, 0, About{Summary: new("Four steps."), NotCovered: new([]NotCovered{{4, "Later."}, {1, "x"}})})
 	require.NoError(t, err)
 	v = w.plan(epic)
 	require.Equal(t, "Four steps.", v.About)
@@ -202,21 +202,21 @@ func TestRework(t *testing.T) {
 // when its run ends in the middle.
 func TestFirstPlanInSteps(t *testing.T) {
 	w := newWorld(t)
-	run := w.planner(w.item("Discounts", Change{Body: ptr(fourParts)}))
-	_, err := w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr("Too early")})
+	run := w.planner(w.item("Discounts", Change{Body: new(fourParts)}))
+	_, err := w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new("Too early")})
 	require.ErrorIs(t, err, ErrRefused)
 	stored, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, goodPlan())
 	require.NoError(t, err)
 	epic := w.find(stored.Epic)
 	for i := range 4 {
-		_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr(fmt.Sprint("More ", i)), Covers: ptr([]int{3})})
+		_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new(fmt.Sprint("More ", i)), Covers: new([]int{3})})
 		require.NoError(t, err)
 	}
 	require.Len(t, w.plan(epic).Items, 7)
-	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr("more 1")})
+	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new("more 1")})
 	require.ErrorIs(t, err, ErrRefused, "a try again adds nothing")
 	w.exec("UPDATE runs SET status = 'failed', end_reason = 'the limit', ended_at = now() WHERE id = $1", run)
-	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr("Too late")})
+	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new("Too late")})
 	require.ErrorIs(t, err, ErrForbidden)
 
 	// The same in a round.
@@ -252,7 +252,7 @@ func TestOnlyAPersonReworksAndApproves(t *testing.T) {
 	// The person must have seen what they approve.
 	old := seen(w.plan(epic))
 	run := w.rework(epic, "Change it.")
-	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr("New")})
+	_, err = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new("New")})
 	require.NoError(t, err)
 	require.ErrorIs(t, w.ApprovePlan(t.Context(), w.operator, epic, old), ErrChanged)
 	require.ErrorIs(t, w.ApprovePlan(t.Context(), w.operator, epic, seen(w.plan(epic))[:3]), ErrChanged)
@@ -275,8 +275,8 @@ func TestOnlyAPersonReworksAndApproves(t *testing.T) {
 	require.Equal(t, v, w.plan(epic))
 	require.ErrorIs(t, w.ApprovePlan(t.Context(), w.operator, epic, seen(v)), ErrRefused)
 	// Also when a person makes everything a draft again.
-	require.NoError(t, w.edit(w.operator, epic, Change{State: ptr(Draft)}))
-	require.NoError(t, w.edit(w.operator, w.find(v.Items[0].Number), Change{State: ptr(Draft)}))
+	require.NoError(t, w.edit(w.operator, epic, Change{State: new(Draft)}))
+	require.NoError(t, w.edit(w.operator, w.find(v.Items[0].Number), Change{State: new(Draft)}))
 	for name, try := range w.tries(Run(run), v.Items[0].Number) {
 		require.ErrorContains(t, try(), "approved the plan", name)
 	}
@@ -286,18 +286,18 @@ func TestOnlyAPersonReworksAndApproves(t *testing.T) {
 
 // tries are all ways of an agent to change a plan, aimed at one item.
 func (w world) tries(a Actor, number string) map[string]func() error {
-	version := int32(w.count("backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items i ON i.id = h.item_id WHERE i.repository_id = $1 AND i.number = $2 AND a.kind IN ('person', 'assistant')", w.repository, number)) //nolint:gosec // small
+	version := int32(w.count("backlog_history h JOIN actors a ON a.id = h.actor_id JOIN work_items i ON i.id = h.item_id WHERE i.repository_id = $1 AND i.number = $2 AND a.kind IN ('person', 'assistant')", w.repository, number))
 	return map[string]func() error{
 		"add": func() error {
-			_, err := w.AddToPlan(w.Context(), a, w.repository, Step{Title: ptr("by an agent"), After: &number})
+			_, err := w.AddToPlan(w.Context(), a, w.repository, Step{Title: new("by an agent"), After: &number})
 			return err
 		},
 		"wait": func() error {
-			_, err := w.AddToPlan(w.Context(), a, w.repository, Step{Title: ptr("by an agent"), WaitsFor: &[]string{number}})
+			_, err := w.AddToPlan(w.Context(), a, w.repository, Step{Title: new("by an agent"), WaitsFor: &[]string{number}})
 			return err
 		},
 		"change": func() error {
-			_, err := w.ChangeInPlan(w.Context(), a, w.repository, number, version, Step{Title: ptr("by an agent")})
+			_, err := w.ChangeInPlan(w.Context(), a, w.repository, number, version, Step{Title: new("by an agent")})
 			return err
 		},
 		"remove": func() error {
@@ -319,12 +319,12 @@ func TestReworkReachesOnlyItsPlan(t *testing.T) {
 	agent := Run(run)
 
 	// A person lets one go on, releases one, begins one, and finishes one.
-	ready, released, begun, done := w.item("ready", Change{Parent: ptr(items[0].Number)}), w.find(items[1].Number), w.find(items[2].Number), w.item("done", Change{Parent: ptr(w.plan(epic).Epic.Number)})
-	require.NoError(t, w.edit(w.operator, w.find(items[0].Number), Change{ForPerson: ptr(false)}))
+	ready, released, begun, done := w.item("ready", Change{Parent: new(items[0].Number)}), w.find(items[1].Number), w.find(items[2].Number), w.item("done", Change{Parent: new(w.plan(epic).Epic.Number)})
+	require.NoError(t, w.edit(w.operator, w.find(items[0].Number), Change{ForPerson: new(false)}))
 	require.NoError(t, w.release(released))
-	require.NoError(t, w.edit(w.operator, begun, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, begun, Change{State: new(Ready)}))
 	require.NoError(t, w.Take(t.Context(), w.operator, begun, w.get(begun).Version, false))
-	require.NoError(t, w.edit(w.operator, done, Change{State: ptr(Done), Force: true}))
+	require.NoError(t, w.edit(w.operator, done, Change{State: new(Done), Force: true}))
 	before := map[string]Details{}
 	all, err := w.List(t.Context(), w.viewer, w.repository, Filter{})
 	require.NoError(t, err)
@@ -353,15 +353,15 @@ func TestReworkReachesOnlyItsPlan(t *testing.T) {
 	// Other actors, another repository and other runs get nothing.
 	for name, try := range map[string]func() error{
 		"another repository": func() error {
-			_, err := w.AddToPlan(t.Context(), agent, w.other, Step{Title: ptr("x")})
+			_, err := w.AddToPlan(t.Context(), agent, w.other, Step{Title: new("x")})
 			return err
 		},
 		"a person": func() error {
-			_, err := w.AddToPlan(t.Context(), w.admin, w.repository, Step{Title: ptr("x")})
+			_, err := w.AddToPlan(t.Context(), w.admin, w.repository, Step{Title: new("x")})
 			return err
 		},
 		"a bug fix": func() error {
-			_, err := w.AddToPlan(t.Context(), Run(w.run(w.item("bug", Change{}))), w.repository, Step{Title: ptr("x")})
+			_, err := w.AddToPlan(t.Context(), Run(w.run(w.item("bug", Change{}))), w.repository, Step{Title: new("x")})
 			return err
 		},
 		"the whole plan": func() error {
@@ -373,11 +373,11 @@ func TestReworkReachesOnlyItsPlan(t *testing.T) {
 		require.ErrorIs(t, try(), ErrForbidden, name)
 	}
 	// Without the mark that it is a plan, or when the epic is no draft, it is over.
-	require.NoError(t, w.edit(w.operator, epic, Change{State: ptr(Ready)}))
-	_, err = w.AddToPlan(t.Context(), agent, w.repository, Step{Title: ptr("x")})
+	require.NoError(t, w.edit(w.operator, epic, Change{State: new(Ready)}))
+	_, err = w.AddToPlan(t.Context(), agent, w.repository, Step{Title: new("x")})
 	require.ErrorIs(t, err, ErrForbidden)
-	require.NoError(t, w.edit(w.operator, epic, Change{State: ptr(Draft), Labels: List{Remove: []string{planLabel}}}))
-	_, err = w.AddToPlan(t.Context(), agent, w.repository, Step{Title: ptr("x")})
+	require.NoError(t, w.edit(w.operator, epic, Change{State: new(Draft), Labels: List{Remove: []string{planLabel}}}))
+	_, err = w.AddToPlan(t.Context(), agent, w.repository, Step{Title: new("x")})
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
@@ -390,32 +390,32 @@ func TestTwoAtOnce(t *testing.T) {
 	number := items[1].Number
 	run := w.rework(epic, "Change it.")
 	version := w.get(w.find(number)).Version
-	require.NoError(t, w.edit(w.operator, w.find(number), Change{Body: ptr("Mine.\n\n" + w.get(w.find(number)).Body), Title: ptr("Mine")}))
-	_, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 0, Step{Title: ptr("Not yours")})
+	require.NoError(t, w.edit(w.operator, w.find(number), Change{Body: new("Mine.\n\n" + w.get(w.find(number)).Body), Title: new("Mine")}))
+	_, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 0, Step{Title: new("Not yours")})
 	require.ErrorIs(t, err, ErrRefused)
 	require.ErrorContains(t, err, "version 2, draft): Mine")
 	require.ErrorContains(t, err, "Description:\nMine.\n\nWhy.")
-	c, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: ptr(30)})
+	c, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: new(30)})
 	require.NoError(t, err)
 	require.NotEmpty(t, c.Said)
 	require.Contains(t, w.get(w.find(number)).Body, "Mine.\n\nWhy.", "what the agent does not name stays")
-	require.ErrorIs(t, w.Edit(t.Context(), w.operator, w.find(number), version, Change{Title: ptr("Late")}), ErrChanged)
+	require.ErrorIs(t, w.Edit(t.Context(), w.operator, w.find(number), version, Change{Title: new("Late")}), ErrChanged)
 	v := w.plan(epic)
 	require.True(t, v.Items[1].Edited)
 	require.True(t, v.Rounds[0].Changes[0].Edited, "the overview marks it")
 
 	// A person writes into the lists of tada. Their words stay.
 	body := w.get(epic).Body
-	require.NoError(t, w.edit(w.operator, epic, Change{Body: ptr(strings.Replace(body, "**Covered:", "Ask Ann about part 4.\n\n**Covered:", 1))}))
+	require.NoError(t, w.edit(w.operator, epic, Change{Body: new(strings.Replace(body, "**Covered:", "Ask Ann about part 4.\n\n**Covered:", 1))}))
 	require.NoError(t, w.edit(w.operator, w.find(items[2].Number), Change{Criteria: Checklist{Replace: true}}))
-	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: ptr(31)})
+	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: new(31)})
 	require.NoError(t, err)
 	require.Contains(t, w.plan(epic).About, "Ask Ann about part 4.")
 	three := w.find(items[2].Number)
 	withFault := w.get(three).Body
 	require.True(t, strings.HasPrefix(withFault, "**Faults: 1**\n\n- it has no criteria"))
-	require.NoError(t, w.edit(w.operator, three, Change{Body: ptr(strings.Replace(withFault, "\n- it", "\n- see the old page\n- it", 1)), Criteria: Checklist{Add: []string{"It shows"}}}))
-	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: ptr(32)})
+	require.NoError(t, w.edit(w.operator, three, Change{Body: new(strings.Replace(withFault, "\n- it", "\n- see the old page\n- it", 1)), Criteria: Checklist{Add: []string{"It shows"}}}))
+	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{Lines: new(32)})
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(w.get(three).Body, "- see the old page\nWhy."), w.get(three).Body)
 
@@ -423,10 +423,10 @@ func TestTwoAtOnce(t *testing.T) {
 	var all sync.WaitGroup
 	for i := range 6 {
 		all.Go(func() {
-			_, _ = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: ptr(fmt.Sprint("At once ", i%3)), After: ptr(First)})
+			_, _ = w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: new(fmt.Sprint("At once ", i%3)), After: new(First)})
 		})
 		all.Go(func() {
-			_, _ = w.ChangeInPlan(t.Context(), Run(run), w.repository, items[i%3].Number, int32(w.byPeople(items[i%3].Number)), Step{WaitsFor: ptr([]string{items[(i+1)%3].Number})}) //nolint:gosec // small
+			_, _ = w.ChangeInPlan(t.Context(), Run(run), w.repository, items[i%3].Number, int32(w.byPeople(items[i%3].Number)), Step{WaitsFor: new([]string{items[(i+1)%3].Number})})
 		})
 	}
 	all.Wait()
@@ -437,7 +437,7 @@ func TestTwoAtOnce(t *testing.T) {
 		waits += len(i.WaitsFor)
 	}
 	require.Less(t, waits, 3, "no circle")
-	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{WaitsFor: ptr([]string{number})})
+	_, err = w.ChangeInPlan(t.Context(), Run(run), w.repository, number, 2, Step{WaitsFor: new([]string{number})})
 	require.ErrorIs(t, err, ErrInvalid)
 }
 
@@ -458,7 +458,7 @@ func TestLimitOverAllRounds(t *testing.T) {
 	_, epic := w.planned("Large", plan)
 	run := w.rework(epic, "More.")
 	add := func(title string) (Changed, error) {
-		return w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: &title, After: ptr(First)})
+		return w.AddToPlan(t.Context(), Run(run), w.repository, Step{Title: &title, After: new(First)})
 	}
 	c, err := add("99")
 	require.NoError(t, err)
@@ -477,7 +477,7 @@ func TestLimitOverAllRounds(t *testing.T) {
 func TestNewSpecification(t *testing.T) {
 	w := newWorld(t)
 	specification, epic := w.planned("Discounts", goodPlan())
-	require.NoError(t, w.edit(w.operator, specification, Change{Body: ptr("zero\n\nfour\n\none\n\ntwo\n\n\nthree is new")}))
+	require.NoError(t, w.edit(w.operator, specification, Change{Body: new("zero\n\nfour\n\none\n\ntwo\n\n\nthree is new")}))
 	require.True(t, w.plan(epic).NewText)
 	require.Empty(t, w.plan(epic).Faults, "still for the old text")
 	run := w.rework(specification, "")
@@ -500,10 +500,10 @@ func TestNewSpecification(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalid)
 	w.exec("UPDATE runs SET status = 'succeeded', ended_at = now() WHERE id = $1", run)
 	w.exec("UPDATE work_items SET state = 'ready' WHERE id = $1", specification)
-	require.NoError(t, w.edit(w.operator, specification, Change{Body: ptr(strings.Repeat("a\n\n", mostParts+1))}))
+	require.NoError(t, w.edit(w.operator, specification, Change{Body: new(strings.Repeat("a\n\n", mostParts+1))}))
 	_, err = w.round(w.operator, epic, "x")
 	require.ErrorIs(t, err, ErrInvalid)
-	require.NoError(t, w.edit(w.operator, specification, Change{Body: ptr("one")}))
+	require.NoError(t, w.edit(w.operator, specification, Change{Body: new("one")}))
 	require.NoError(t, w.release(specification))
 	_, err = w.round(w.operator, epic, "x")
 	require.ErrorContains(t, err, "is released")
@@ -521,7 +521,7 @@ func TestPlanFromBefore(t *testing.T) {
 	require.Len(t, was.Faults, 2)
 	w.exec("DELETE FROM plans WHERE epic_id = $1", epic)
 	w.exec("UPDATE work_items SET planned = NULL WHERE parent_id = $1", epic)
-	mine := w.item("Mine", Change{State: ptr(Draft), Parent: ptr(was.Epic.Number)})
+	mine := w.item("Mine", Change{State: new(Draft), Parent: new(was.Epic.Number)})
 	now := w.plan(epic)
 	require.Len(t, now.Items, 4)
 	require.True(t, now.Items[3].Own)
@@ -533,7 +533,7 @@ func TestPlanFromBefore(t *testing.T) {
 	require.Equal(t, []PlanPart{{4, "four", "It is not clear which tax."}}, now.NotCovered)
 
 	run := w.rework(epic, "Change it.")
-	_, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, was.Items[1].Number, 0, Step{Criteria: ptr([]string{"It counts"})})
+	_, err := w.ChangeInPlan(t.Context(), Run(run), w.repository, was.Items[1].Number, 0, Step{Criteria: new([]string{"It counts"})})
 	require.NoError(t, err)
 	require.Equal(t, 1, w.count("plans WHERE epic_id = $1", epic))
 	require.NoError(t, w.ApprovePlan(t.Context(), w.operator, epic, seen(w.plan(epic))))
@@ -547,14 +547,14 @@ func TestTextAfterApproval(t *testing.T) {
 	number := w.plan(epic).Items[1].Number
 	id := w.find(number)
 	readable := func() int { return w.count("agent_items WHERE id = $1 AND decided", id) }
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}))
 	require.Equal(t, 1, readable())
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Draft)}))
-	_, err := w.ChangeInPlan(t.Context(), Run(w.rework(epic, "x")), w.repository, number, 2, Step{Title: ptr("New")})
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Draft)}))
+	_, err := w.ChangeInPlan(t.Context(), Run(w.rework(epic, "x")), w.repository, number, 2, Step{Title: new("New")})
 	require.NoError(t, err)
-	require.NoError(t, w.edit(w.robot, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.robot, id, Change{State: new(Ready)}))
 	require.Zero(t, readable(), "an assistant does not approve")
-	require.NoError(t, w.edit(w.robot, id, Change{State: ptr(Draft)}))
+	require.NoError(t, w.edit(w.robot, id, Change{State: new(Draft)}))
 	require.NoError(t, w.ApprovePlan(t.Context(), w.operator, epic, seen(w.plan(epic))))
 	require.Equal(t, 1, readable())
 }

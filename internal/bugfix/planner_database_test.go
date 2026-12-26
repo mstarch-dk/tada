@@ -30,11 +30,11 @@ func TestPlannerRun(t *testing.T) {
 		}
 		return uuid.MustParse(answer.Msg.RunId), nil
 	}
-	item := w.item("Discounts", backlog.Change{Body: text("one\n\ntwo")})
+	item := w.item("Discounts", backlog.Change{Body: new("one\n\ntwo")})
 
 	_, err := begin(w.operator, item, "promote")
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
-	empty := w.item("Empty", backlog.Change{Body: text("---")})
+	empty := w.item("Empty", backlog.Change{Body: new("---")})
 	_, err = begin(w.operator, empty, backlog.Planner)
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	require.Equal(t, backlog.Ready, w.get(empty).State)
@@ -92,7 +92,7 @@ func TestReworkRun(t *testing.T) {
 		_, err := runcontrol.Finish(t.Context(), w.Pool, run, status, reason)
 		require.NoError(t, err)
 	}
-	item := w.item("Discounts", backlog.Change{Body: text("one\n\ntwo")})
+	item := w.item("Discounts", backlog.Change{Body: new("one\n\ntwo")})
 	_, err := begin(w.operator, item, backlog.Rework, "Change it.")
 	require.ErrorContains(t, err, "has no plan yet")
 	_, err = begin(w.operator, item, backlog.Planner, "Change it.")
@@ -134,7 +134,7 @@ func TestReworkRun(t *testing.T) {
 
 	// Any number of times, and also when only the specification is new.
 	now := w.get(item)
-	require.NoError(t, w.Edit(t.Context(), backlog.Person(w.operator), item, now.Version, backlog.Change{Body: text("one\n\nthree")}))
+	require.NoError(t, w.Edit(t.Context(), backlog.Person(w.operator), item, now.Version, backlog.Change{Body: new("one\n\nthree")}))
 	second, err := begin(w.operator, item, backlog.Rework, "")
 	require.NoError(t, err)
 	finish(second, "succeeded", "done")

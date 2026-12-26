@@ -114,8 +114,7 @@ func interpret(ctx workflow.Context, in PipelineInput) (*Progress, bool, error) 
 		},
 		Rounds: roundsAtOnce,
 	}.Run(ctx, r.Pipeline.Steps, r.Position)
-	var problem *interpreter.Problem
-	if errors.As(err, &problem) {
+	if problem, ok := errors.AsType[*interpreter.Problem](err); ok {
 		if problem.Kind == definition.LoopUntil {
 			err = person("the change was not good enough after %d tries of the agent: %s", problem.Rounds, problem.Text)
 		} else {

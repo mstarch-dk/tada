@@ -39,10 +39,10 @@ func TestOnlyPublicItems(t *testing.T) {
 		t.Helper()
 		require.NoError(t, w.edit(approver, id, Change{Public: &public}))
 	}
-	epic := w.item("Epic", Change{Body: ptr("textofepic")})
-	before := w.item("Before", Change{FinalSummary: Text{Set: ptr("textofbefore")}})
-	require.NoError(t, w.edit(w.operator, before, Change{State: ptr(Done), Force: true}))
-	id := w.item("Released", Change{Parent: ptr(w.get(epic).Number), BlockedBy: List{Add: []string{w.get(before).Number}}})
+	epic := w.item("Epic", Change{Body: new("textofepic")})
+	before := w.item("Before", Change{FinalSummary: Text{Set: new("textofbefore")}})
+	require.NoError(t, w.edit(w.operator, before, Change{State: new(Done), Force: true}))
+	id := w.item("Released", Change{Parent: new(w.get(epic).Number), BlockedBy: List{Add: []string{w.get(before).Number}}})
 	require.NoError(t, w.release(id))
 	run := w.run(w.item("own", Change{}))
 
@@ -109,33 +109,33 @@ func TestPublicMark(t *testing.T) {
 	w := newWorld(t)
 	approver := w.approver()
 	id := w.item("one", Change{Criteria: Checklist{Add: []string{"c"}}, Questions: []string{"q?"}})
-	yes := Change{Public: ptr(true)}
+	yes := Change{Public: new(true)}
 	for _, a := range []Actor{w.viewer, w.operator, w.robot, AssistantOf(approver.caller, "claude"), Tada()} {
 		require.ErrorIs(t, w.edit(a, id, yes), ErrForbidden, a.what())
 	}
 	host := w.run(w.item("host", Change{}))
 	require.Error(t, w.edit(Run(host), id, yes))
-	proposed, err := w.Create(t.Context(), Run(host), w.repository, Change{Title: ptr("proposed"), Body: ptr("b"), Public: ptr(true)})
+	proposed, err := w.Create(t.Context(), Run(host), w.repository, Change{Title: new("proposed"), Body: new("b"), Public: new(true)})
 	require.NoError(t, err)
 	require.False(t, w.get(proposed).Public, "an agent cannot propose a public item")
 	require.False(t, w.get(id).Public)
 	old := w.get(id).Version
-	require.NoError(t, w.edit(w.robot, id, Change{Priority: ptr("low")}))
+	require.NoError(t, w.edit(w.robot, id, Change{Priority: new("low")}))
 	require.ErrorIs(t, w.Edit(t.Context(), approver, id, old, yes), ErrChanged, "only for the version that was read")
 
 	for name, test := range map[string]struct {
 		change Change
 		ends   bool
 	}{
-		"title":     {Change{Title: ptr("two")}, true},
-		"text":      {Change{Body: ptr("a customer")}, true},
+		"title":     {Change{Title: new("two")}, true},
+		"text":      {Change{Body: new("a customer")}, true},
 		"criterion": {Change{Criteria: Checklist{Add: []string{"d"}}}, true},
 		"notes":     {Change{Notes: Text{Append: []string{"n"}}}, true},
 		"summary":   {Change{FinalSummary: Text{Append: []string{"s"}}}, true},
 		"label":     {Change{Labels: List{Add: []string{"customer-x"}}}, true},
 		"question":  {Change{Questions: []string{"really?"}}, true},
 		"answer":    {Change{Answers: map[int32]string{1: "a"}}, true},
-		"priority":  {Change{Priority: ptr("high")}, false},
+		"priority":  {Change{Priority: new("high")}, false},
 		"comment":   {Change{Comments: []string{"no agent reads it"}}, false},
 	} {
 		one := w.item("one", Change{Criteria: Checklist{Add: []string{"c"}}, Questions: []string{"q?"}})
@@ -151,7 +151,7 @@ func TestPublicMark(t *testing.T) {
 		}
 	}
 	require.NoError(t, w.edit(approver, id, yes))
-	require.NoError(t, w.edit(w.robot, id, Change{Public: ptr(false)}), "less is always allowed")
+	require.NoError(t, w.edit(w.robot, id, Change{Public: new(false)}), "less is always allowed")
 	require.False(t, w.get(id).Public)
 
 	entries, err := w.History(t.Context(), w.viewer, id)

@@ -208,9 +208,8 @@ func TestContract(t *testing.T) {
 }
 
 func small(image string, command ...string) sandbox.Spec {
-	return sandbox.Spec{Lifetime: 10 * time.Minute, Container: sandbox.Container{
-		Image: image, Command: command, User: 70, Limits: sandbox.Limits{CPU: 1, Memory: 256 << 20, Processes: 200},
-	}}
+	return sandbox.Spec{Lifetime: 10 * time.Minute,
+		Image: image, Command: command, User: 70, Limits: sandbox.Limits{CPU: 1, Memory: 256 << 20, Processes: 200}}
 }
 
 // TestHostInItsNetwork looks for the host where a sandbox is closest to it: in

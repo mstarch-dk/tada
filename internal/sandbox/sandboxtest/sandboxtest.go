@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -85,11 +86,9 @@ func newID() string { return "t" + strings.ToLower(rand.Text())[:10] }
 
 func (target Target) spec() sandbox.Spec {
 	return sandbox.Spec{
-		Container: sandbox.Container{
-			Image: target.Image, Command: []string{"sleep", "600"}, User: 1000,
-			Writable: []sandbox.Dir{{Path: "/work", Size: 20 << 20}},
-			Limits:   sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 100},
-		},
+		Image: target.Image, Command: []string{"sleep", "600"}, User: 1000,
+		Writable: []sandbox.Dir{{Path: "/work", Size: 20 << 20}},
+		Limits:   sandbox.Limits{CPU: 1, Memory: 128 << 20, Processes: 100},
 		Lifetime: 10 * time.Minute,
 	}
 }
@@ -173,9 +172,7 @@ func Network(t *testing.T, target Target) {
 		"metadata, IPv6":          "nc -z -w 3 fe80::a9fe:a9fe%eth0 80",
 		"internet, IPv6":          "nc -z -w 3 2606:4700:4700::1111 443",
 	}
-	for name, command := range target.Blocked {
-		blocked[name] = command
-	}
+	maps.Copy(blocked, target.Blocked)
 	t.Run("Blocked", func(t *testing.T) {
 		for name, command := range blocked {
 			t.Run(name, func(t *testing.T) {
@@ -439,7 +436,7 @@ func afterCrash(t *testing.T, p sandbox.Provider, target Target) {
 	name, _, _ := strings.Cut(t.Name(), "/")
 	left := 0
 	for _, delay := range []time.Duration{50, 200, 400, 700, 1100, 5000} {
-		worker := exec.Command(os.Args[0], "-test.run=^"+name+"$")
+		worker := exec.Command(os.Args[0], "-test.run=^"+name+"$") //nolint:noctx // the test ends it at a moment of its own
 		worker.Env = append(os.Environ(), crashing+"=1")
 		worker.Stderr = os.Stderr
 		stdout, err := worker.StdoutPipe()

@@ -395,7 +395,7 @@ func (b Backlog) describe(ctx context.Context, q *db.Queries, a Actor, p *plan, 
 	body := i.text(p.specification, found)
 	// A person can have written so much that no list fits before it.
 	if body == i.Body || text("", body, bodyText, false) != nil {
-		return nil
+		return nil //nolint:nilerr // the text stays as it is
 	}
 	row, err := q.LockItem(ctx, i.ID)
 	if err != nil {

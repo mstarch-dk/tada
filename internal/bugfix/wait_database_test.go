@@ -51,7 +51,7 @@ func question(texts ...string) artifact.Plan {
 func TestWaiting(t *testing.T) {
 	w := newReleased(t)
 	w.exec("UPDATE run_controls SET runs_at_once = 1")
-	first, second := w.item("first", backlog.Change{Priority: text("high")}), w.item("second", backlog.Change{})
+	first, second := w.item("first", backlog.Change{Priority: new("high")}), w.item("second", backlog.Change{})
 	w.release(w.operator, first, second)
 	require.Equal(t, []string{"first"}, w.start(), "there is one place")
 	run := w.asks(first, 1, question("Which size?", "Which color?"))
@@ -70,7 +70,7 @@ func TestWaiting(t *testing.T) {
 	// Nobody gets the item away from the run by the backlog.
 	person := backlog.Person(w.operator)
 	for name, err := range map[string]error{
-		"state":   w.Edit(t.Context(), person, first, item.Version, backlog.Change{State: text(backlog.Ready)}),
+		"state":   w.Edit(t.Context(), person, first, item.Version, backlog.Change{State: new(backlog.Ready)}),
 		"take":    w.Take(t.Context(), person, first, item.Version, true),
 		"release": w.Release(t.Context(), person, first, item.Version, "bug_fix", ""),
 	} {

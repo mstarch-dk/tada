@@ -26,13 +26,14 @@ func (l *list) picture(p path) string {
 	var b strings.Builder
 	b.WriteString("```mermaid\n" + mermaidInit + "\nflowchart TB\n")
 	for i, s := range p.Steps {
-		text := "<b>" + mermaid(s.At) + "</b>"
+		var text strings.Builder
+		text.WriteString("<b>" + mermaid(s.At) + "</b>")
 		for _, id := range s.Limits {
 			if x := l.limit(id); x != nil && !p.counts(id) {
-				text += "<br/>" + mermaid(x.label())
+				text.WriteString("<br/>" + mermaid(x.label()))
 			}
 		}
-		fmt.Fprintf(&b, "  s%d[\"%s\"]\n", i, text)
+		fmt.Fprintf(&b, "  s%d[\"%s\"]\n", i, text.String())
 		if i > 0 {
 			fmt.Fprintf(&b, "  s%d --> s%d\n", i-1, i)
 		}

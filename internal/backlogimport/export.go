@@ -202,7 +202,7 @@ func (u unmapper) checks(what string, all []backlog.Criterion) ([]Check, func(in
 	became := map[int32]int32{}
 	same := true
 	for n, c := range all {
-		index := int32(n) + 1 //nolint:gosec // a list of an item
+		index := int32(n) + 1
 		became[c.Number] = index
 		if c.Number != index {
 			same = false

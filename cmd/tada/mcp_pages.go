@@ -50,11 +50,12 @@ func (c mcpCall) onPages(pages []mcpPage) (string, error) {
 
 // backlogPath is the path of the backlog of a repository, or of a page in it.
 func backlogPath(repository string, rest ...string) string {
-	path := "/backlog"
+	var path strings.Builder
+	path.WriteString("/backlog")
 	for _, part := range append(strings.Split(repository, "/"), rest...) {
-		path += "/" + url.PathEscape(part)
+		path.WriteString("/" + url.PathEscape(part))
 	}
-	return path
+	return path.String()
 }
 
 // runPage takes the id from the arguments, because the answer has none. api found

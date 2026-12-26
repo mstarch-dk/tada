@@ -164,7 +164,7 @@ func (s *site) contents(p *part, tree ast.Node) ([]group, error) {
 			}
 		case *ast.Link:
 			if u, err := url.Parse(string(n.Destination)); err != nil || u.Scheme != "" || len(groups) == 0 {
-				return ast.WalkSkipChildren, nil
+				return ast.WalkSkipChildren, nil //nolint:nilerr // not an address, so no page
 			}
 			file, fragment, err := target(s.root, p.contents, string(n.Destination))
 			if err != nil {
@@ -299,7 +299,7 @@ func (s *site) write(p *part, order []string, i int) ([]section, error) {
 	}{
 		Title: s.title[file], Part: p.name, Root: strings.TrimSuffix(relative(here, "index.html"), "index.html"),
 		Home: relative(here, address(p.contents)), Source: s.github(file, false), Commit: s.commit[:min(9, len(s.commit))],
-		Body: template.HTML(body.String()), // goldmark escaped it, and nodes lets no HTML through
+		Body: template.HTML(body.String()), //nolint:gosec // goldmark escaped it, and nodes lets no HTML through
 	}
 	for _, other := range parts {
 		data.Parts = append(data.Parts, link{Label: other.name, Href: relative(here, address(other.contents)), Current: other == p})
