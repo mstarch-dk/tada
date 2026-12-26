@@ -83,7 +83,9 @@ type GetScoreboardResponse struct {
 	Rankings []*Ranking `protobuf:"bytes,2,rep,name=rankings,proto3" json:"rankings,omitempty"`
 	Days     int32      `protobuf:"varint,3,opt,name=days,proto3" json:"days,omitempty"`
 	// A model with fewer items with a result is not ranked.
-	LeastItems    int32 `protobuf:"varint,4,opt,name=least_items,json=leastItems,proto3" json:"least_items,omitempty"`
+	LeastItems int32 `protobuf:"varint,4,opt,name=least_items,json=leastItems,proto3" json:"least_items,omitempty"`
+	// By name. Not about work, but about calls.
+	Providers     []*ProviderUse `protobuf:"bytes,5,rep,name=providers,proto3" json:"providers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -146,8 +148,15 @@ func (x *GetScoreboardResponse) GetLeastItems() int32 {
 	return 0
 }
 
-// ModelScore counts items for one model in one role and type of work. Each item
-// is judged only by the runs of this model on it.
+func (x *GetScoreboardResponse) GetProviders() []*ProviderUse {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+// ModelScore counts items for one version of a model in one role and type of work.
+// Each item is judged only by the runs of this version on it.
 type ModelScore struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// implementer, reviewer or planner.
@@ -182,8 +191,14 @@ type ModelScore struct {
 	// In microeuro and in seconds, for each accepted item, with what failed.
 	CostPerAccepted    *Figure `protobuf:"bytes,17,opt,name=cost_per_accepted,json=costPerAccepted,proto3" json:"cost_per_accepted,omitempty"`
 	SecondsPerAccepted *Figure `protobuf:"bytes,18,opt,name=seconds_per_accepted,json=secondsPerAccepted,proto3" json:"seconds_per_accepted,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Who served the model. Empty: no call was made, and tada no longer has it.
+	Provider string `protobuf:"bytes,19,opt,name=provider,proto3" json:"provider,omitempty"`
+	// As the provider names it. Empty: the name of the model is all that it says.
+	Version string `protobuf:"bytes,20,opt,name=version,proto3" json:"version,omitempty"`
+	// The provider names versions, but tada did not know the one of these runs.
+	VersionUnknown bool `protobuf:"varint,21,opt,name=version_unknown,json=versionUnknown,proto3" json:"version_unknown,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ModelScore) Reset() {
@@ -342,6 +357,27 @@ func (x *ModelScore) GetSecondsPerAccepted() *Figure {
 	return nil
 }
 
+func (x *ModelScore) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ModelScore) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *ModelScore) GetVersionUnknown() bool {
+	if x != nil {
+		return x.VersionUnknown
+	}
+	return false
+}
+
 // Figure is a number with its 95 % interval.
 type Figure struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -424,7 +460,8 @@ func (x *Figure) GetNoHigh() bool {
 type Ranking struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Type  string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
-	// The best first. Empty with fewer than two models that have enough items.
+	// The best first, with the version in brackets if there is one. Empty with
+	// fewer than two models that have enough items.
 	ByAccepted []string `protobuf:"bytes,2,rep,name=by_accepted,json=byAccepted,proto3" json:"by_accepted,omitempty"`
 	ByCost     []string `protobuf:"bytes,3,rep,name=by_cost,json=byCost,proto3" json:"by_cost,omitempty"`
 	// The intervals of the first two overlap, so their order can be chance.
@@ -499,6 +536,248 @@ func (x *Ranking) GetCostClose() bool {
 	return false
 }
 
+// ProviderUse is how the calls to one provider went.
+type ProviderUse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Total         *Use                   `protobuf:"bytes,2,opt,name=total,proto3" json:"total,omitempty"`
+	Models        []*ModelUse            `protobuf:"bytes,3,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderUse) Reset() {
+	*x = ProviderUse{}
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderUse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderUse) ProtoMessage() {}
+
+func (x *ProviderUse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderUse.ProtoReflect.Descriptor instead.
+func (*ProviderUse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_scoreboard_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ProviderUse) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ProviderUse) GetTotal() *Use {
+	if x != nil {
+		return x.Total
+	}
+	return nil
+}
+
+func (x *ProviderUse) GetModels() []*ModelUse {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type ModelUse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Model string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	// As in ModelScore.
+	Version        string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	VersionUnknown bool   `protobuf:"varint,3,opt,name=version_unknown,json=versionUnknown,proto3" json:"version_unknown,omitempty"`
+	Use            *Use   `protobuf:"bytes,4,opt,name=use,proto3" json:"use,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ModelUse) Reset() {
+	*x = ModelUse{}
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelUse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelUse) ProtoMessage() {}
+
+func (x *ModelUse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelUse.ProtoReflect.Descriptor instead.
+func (*ModelUse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_scoreboard_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ModelUse) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ModelUse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *ModelUse) GetVersionUnknown() bool {
+	if x != nil {
+		return x.VersionUnknown
+	}
+	return false
+}
+
+func (x *ModelUse) GetUse() *Use {
+	if x != nil {
+		return x.Use
+	}
+	return nil
+}
+
+type Use struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Calls int64                  `protobuf:"varint,1,opt,name=calls,proto3" json:"calls,omitempty"`
+	// No answer, no capacity or an error of the provider, after all retries.
+	Outages int64 `protobuf:"varint,2,opt,name=outages,proto3" json:"outages,omitempty"`
+	// Such as a request that it refused, or an answer that cannot be used.
+	OtherFailures int64 `protobuf:"varint,3,opt,name=other_failures,json=otherFailures,proto3" json:"other_failures,omitempty"`
+	Retries       int64 `protobuf:"varint,4,opt,name=retries,proto3" json:"retries,omitempty"`
+	// Of calls that succeeded, with their retries.
+	MedianSeconds float64 `protobuf:"fixed64,5,opt,name=median_seconds,json=medianSeconds,proto3" json:"median_seconds,omitempty"`
+	// Of the input tokens, those from the cache: 0 to 1.
+	Cached        float64 `protobuf:"fixed64,6,opt,name=cached,proto3" json:"cached,omitempty"`
+	CostMicroeuro int64   `protobuf:"varint,7,opt,name=cost_microeuro,json=costMicroeuro,proto3" json:"cost_microeuro,omitempty"`
+	InputTokens   int64   `protobuf:"varint,8,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens  int64   `protobuf:"varint,9,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Use) Reset() {
+	*x = Use{}
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Use) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Use) ProtoMessage() {}
+
+func (x *Use) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_scoreboard_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Use.ProtoReflect.Descriptor instead.
+func (*Use) Descriptor() ([]byte, []int) {
+	return file_tada_v1_scoreboard_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *Use) GetCalls() int64 {
+	if x != nil {
+		return x.Calls
+	}
+	return 0
+}
+
+func (x *Use) GetOutages() int64 {
+	if x != nil {
+		return x.Outages
+	}
+	return 0
+}
+
+func (x *Use) GetOtherFailures() int64 {
+	if x != nil {
+		return x.OtherFailures
+	}
+	return 0
+}
+
+func (x *Use) GetRetries() int64 {
+	if x != nil {
+		return x.Retries
+	}
+	return 0
+}
+
+func (x *Use) GetMedianSeconds() float64 {
+	if x != nil {
+		return x.MedianSeconds
+	}
+	return 0
+}
+
+func (x *Use) GetCached() float64 {
+	if x != nil {
+		return x.Cached
+	}
+	return 0
+}
+
+func (x *Use) GetCostMicroeuro() int64 {
+	if x != nil {
+		return x.CostMicroeuro
+	}
+	return 0
+}
+
+func (x *Use) GetInputTokens() int64 {
+	if x != nil {
+		return x.InputTokens
+	}
+	return 0
+}
+
+func (x *Use) GetOutputTokens() int64 {
+	if x != nil {
+		return x.OutputTokens
+	}
+	return 0
+}
+
 var File_tada_v1_scoreboard_proto protoreflect.FileDescriptor
 
 const file_tada_v1_scoreboard_proto_rawDesc = "" +
@@ -508,13 +787,14 @@ const file_tada_v1_scoreboard_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x12\n" +
-	"\x04days\x18\x02 \x01(\x05R\x04days\"\xa7\x01\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\"\xdb\x01\n" +
 	"\x15GetScoreboardResponse\x12+\n" +
 	"\x06scores\x18\x01 \x03(\v2\x13.tada.v1.ModelScoreR\x06scores\x12,\n" +
 	"\brankings\x18\x02 \x03(\v2\x10.tada.v1.RankingR\brankings\x12\x12\n" +
 	"\x04days\x18\x03 \x01(\x05R\x04days\x12\x1f\n" +
 	"\vleast_items\x18\x04 \x01(\x05R\n" +
-	"leastItems\"\xe1\x04\n" +
+	"leastItems\x122\n" +
+	"\tproviders\x18\x05 \x03(\v2\x14.tada.v1.ProviderUseR\tproviders\"\xc0\x05\n" +
 	"\n" +
 	"ModelScore\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x14\n" +
@@ -535,7 +815,10 @@ const file_tada_v1_scoreboard_proto_rawDesc = "" +
 	"\x14cost_apart_microeuro\x18\x0f \x01(\x03R\x12costApartMicroeuro\x12+\n" +
 	"\baccepted\x18\x10 \x01(\v2\x0f.tada.v1.FigureR\baccepted\x12;\n" +
 	"\x11cost_per_accepted\x18\x11 \x01(\v2\x0f.tada.v1.FigureR\x0fcostPerAccepted\x12A\n" +
-	"\x14seconds_per_accepted\x18\x12 \x01(\v2\x0f.tada.v1.FigureR\x12secondsPerAccepted\"\x80\x01\n" +
+	"\x14seconds_per_accepted\x18\x12 \x01(\v2\x0f.tada.v1.FigureR\x12secondsPerAccepted\x12\x1a\n" +
+	"\bprovider\x18\x13 \x01(\tR\bprovider\x12\x18\n" +
+	"\aversion\x18\x14 \x01(\tR\aversion\x12'\n" +
+	"\x0fversion_unknown\x18\x15 \x01(\bR\x0eversionUnknown\"\x80\x01\n" +
 	"\x06Figure\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x01R\x05value\x12!\n" +
 	"\fhas_interval\x18\x02 \x01(\bR\vhasInterval\x12\x10\n" +
@@ -549,7 +832,26 @@ const file_tada_v1_scoreboard_proto_rawDesc = "" +
 	"\aby_cost\x18\x03 \x03(\tR\x06byCost\x12%\n" +
 	"\x0eaccepted_close\x18\x04 \x01(\bR\racceptedClose\x12\x1d\n" +
 	"\n" +
-	"cost_close\x18\x05 \x01(\bR\tcostClose2e\n" +
+	"cost_close\x18\x05 \x01(\bR\tcostClose\"x\n" +
+	"\vProviderUse\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\"\n" +
+	"\x05total\x18\x02 \x01(\v2\f.tada.v1.UseR\x05total\x12)\n" +
+	"\x06models\x18\x03 \x03(\v2\x11.tada.v1.ModelUseR\x06models\"\x83\x01\n" +
+	"\bModelUse\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12'\n" +
+	"\x0fversion_unknown\x18\x03 \x01(\bR\x0eversionUnknown\x12\x1e\n" +
+	"\x03use\x18\x04 \x01(\v2\f.tada.v1.UseR\x03use\"\xa4\x02\n" +
+	"\x03Use\x12\x14\n" +
+	"\x05calls\x18\x01 \x01(\x03R\x05calls\x12\x18\n" +
+	"\aoutages\x18\x02 \x01(\x03R\aoutages\x12%\n" +
+	"\x0eother_failures\x18\x03 \x01(\x03R\rotherFailures\x12\x18\n" +
+	"\aretries\x18\x04 \x01(\x03R\aretries\x12%\n" +
+	"\x0emedian_seconds\x18\x05 \x01(\x01R\rmedianSeconds\x12\x16\n" +
+	"\x06cached\x18\x06 \x01(\x01R\x06cached\x12%\n" +
+	"\x0ecost_microeuro\x18\a \x01(\x03R\rcostMicroeuro\x12!\n" +
+	"\finput_tokens\x18\b \x01(\x03R\vinputTokens\x12#\n" +
+	"\routput_tokens\x18\t \x01(\x03R\foutputTokens2e\n" +
 	"\x11ScoreboardService\x12P\n" +
 	"\rGetScoreboard\x12\x1d.tada.v1.GetScoreboardRequest\x1a\x1e.tada.v1.GetScoreboardResponse\"\x00B\x83\x01\n" +
 	"\vcom.tada.v1B\x0fScoreboardProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
@@ -566,27 +868,34 @@ func file_tada_v1_scoreboard_proto_rawDescGZIP() []byte {
 	return file_tada_v1_scoreboard_proto_rawDescData
 }
 
-var file_tada_v1_scoreboard_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_tada_v1_scoreboard_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_tada_v1_scoreboard_proto_goTypes = []any{
 	(*GetScoreboardRequest)(nil),  // 0: tada.v1.GetScoreboardRequest
 	(*GetScoreboardResponse)(nil), // 1: tada.v1.GetScoreboardResponse
 	(*ModelScore)(nil),            // 2: tada.v1.ModelScore
 	(*Figure)(nil),                // 3: tada.v1.Figure
 	(*Ranking)(nil),               // 4: tada.v1.Ranking
+	(*ProviderUse)(nil),           // 5: tada.v1.ProviderUse
+	(*ModelUse)(nil),              // 6: tada.v1.ModelUse
+	(*Use)(nil),                   // 7: tada.v1.Use
 }
 var file_tada_v1_scoreboard_proto_depIdxs = []int32{
-	2, // 0: tada.v1.GetScoreboardResponse.scores:type_name -> tada.v1.ModelScore
-	4, // 1: tada.v1.GetScoreboardResponse.rankings:type_name -> tada.v1.Ranking
-	3, // 2: tada.v1.ModelScore.accepted:type_name -> tada.v1.Figure
-	3, // 3: tada.v1.ModelScore.cost_per_accepted:type_name -> tada.v1.Figure
-	3, // 4: tada.v1.ModelScore.seconds_per_accepted:type_name -> tada.v1.Figure
-	0, // 5: tada.v1.ScoreboardService.GetScoreboard:input_type -> tada.v1.GetScoreboardRequest
-	1, // 6: tada.v1.ScoreboardService.GetScoreboard:output_type -> tada.v1.GetScoreboardResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	2,  // 0: tada.v1.GetScoreboardResponse.scores:type_name -> tada.v1.ModelScore
+	4,  // 1: tada.v1.GetScoreboardResponse.rankings:type_name -> tada.v1.Ranking
+	5,  // 2: tada.v1.GetScoreboardResponse.providers:type_name -> tada.v1.ProviderUse
+	3,  // 3: tada.v1.ModelScore.accepted:type_name -> tada.v1.Figure
+	3,  // 4: tada.v1.ModelScore.cost_per_accepted:type_name -> tada.v1.Figure
+	3,  // 5: tada.v1.ModelScore.seconds_per_accepted:type_name -> tada.v1.Figure
+	7,  // 6: tada.v1.ProviderUse.total:type_name -> tada.v1.Use
+	6,  // 7: tada.v1.ProviderUse.models:type_name -> tada.v1.ModelUse
+	7,  // 8: tada.v1.ModelUse.use:type_name -> tada.v1.Use
+	0,  // 9: tada.v1.ScoreboardService.GetScoreboard:input_type -> tada.v1.GetScoreboardRequest
+	1,  // 10: tada.v1.ScoreboardService.GetScoreboard:output_type -> tada.v1.GetScoreboardResponse
+	10, // [10:11] is the sub-list for method output_type
+	9,  // [9:10] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_scoreboard_proto_init() }
@@ -600,7 +909,7 @@ func file_tada_v1_scoreboard_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_scoreboard_proto_rawDesc), len(file_tada_v1_scoreboard_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
