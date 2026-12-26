@@ -118,7 +118,7 @@ func TestPrintRun(t *testing.T) {
 }
 
 func TestFateWithoutApproval(t *testing.T) {
-	require.Equal(t, "It was started to need no approval, and pull request 7 is open. A person merges it on GitHub",
+	assert.Equal(t, "It was started to need no approval, and pull request 7 is open. A person merges it on GitHub",
 		fate(&tadav1.GetRunResponse{WithoutApproval: true, Change: "open", PullRequestNumber: 7}))
 }
 
