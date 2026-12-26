@@ -147,6 +147,9 @@ func (c *Change) without(ctx context.Context, q *db.Queries) error {
 	return nil
 }
 
+// NeedsNobody says that the change goes to GitHub by itself, without an approval.
+func (c Change) NeedsNobody() bool { return len(c.Problems) == 0 && c.byPermission() }
+
 // byPermission says that nobody has to approve the change in tada. As soon as
 // somebody has decided, that counts.
 func (c Change) byPermission() bool {

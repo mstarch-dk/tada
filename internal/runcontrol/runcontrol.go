@@ -58,6 +58,8 @@ type By struct {
 	Service string
 	Person  uuid.UUID // zero if tada does not know it, as on the server
 	Command string
+	// Assistant is the name of the one that acts for the person, if one does.
+	Assistant string
 }
 
 // locked does work while no other change of this package can happen.
@@ -260,7 +262,11 @@ func GoOnIn(ctx context.Context, q *db.Queries, run uuid.UUID, by By, answer fun
 	if text != "" {
 		kind = auth.RunSteered
 	}
-	return write(ctx, q, kind, by, wait.RepositoryID, pg.UUID(run), map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
+	about := map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))}
+	if by.Assistant != "" {
+		about["assistant"] = by.Assistant
+	}
+	return write(ctx, q, kind, by, wait.RepositoryID, pg.UUID(run), about)
 }
 
 // why a run has to wait, or nothing if it may begin.

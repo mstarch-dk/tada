@@ -188,8 +188,9 @@ Some work is [refused](../adr/0006-supported-and-refused-task-types-for-the-mvp.
 
 ## Answer requests
 
-A request is a question that a person answers with yes or no. It comes from tada, an agent, or `tada request raise`. It waits on the page of the backlog under *Waits for a person*, with what it holds back. You answer it on the page of an item that it holds back, or with the release. One that holds back no item is at the top of the page of the backlog, and you answer it there.
+A request is a question that a person answers with yes or no. It comes from tada, an agent, or `tada request raise`. You find it on the page [Waiting for me](runs.md#waiting-for-me) and on the page of the backlog, with what it holds back. You answer it on the first, on the page of an item that it holds back, or with the release. One that holds back no item is at the top of the page of the backlog, and you answer it there.
 
+- **tada says what a yes does,** and whose words the question is. An agent can write a question that sounds harmless.
 - **A yes** lets the items begin, and the agent is told. It opens nothing by itself.
 - **A no** keeps them blocked: change or decline them.
 - Some requests can be answered only by an administrator. The page says so.

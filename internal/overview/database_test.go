@@ -243,3 +243,52 @@ func TestGateEvidence(t *testing.T) {
 	_, err = get(run.String(), "tests")
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }
+
+// TestWaitingList: the quick decisions stand apart from the items for a person
+// (criteria 4 and 7 of TASK-30.4), and nothing is there that nobody has to decide.
+func TestWaitingList(t *testing.T) {
+	w := newWorld(t)
+	state := func(title, state string) uuid.UUID {
+		id := w.item(title)
+		w.exec("UPDATE work_items SET state = $2 WHERE id = $1", id, state)
+		return id
+	}
+	live := `{"gateway_mode": "live", "executor": "openhands"}`
+	asking := state("asks", "needs_info")
+	run := w.id()
+	w.exec(`INSERT INTO runs (id, work_item_id, status, title, body, base_commit, cost_limit_microeuro, started_by, settings, mode)
+		VALUES ($1, $2, 'waiting', 'Asks', 'b', repeat('a', 40), 1, $3, $4, 'plan')`, run, asking, w.person, live)
+	w.exec("INSERT INTO steps (id, run_id, name, status, started_at, ended_at) VALUES ($1, $1, 'agent', 'succeeded', now(), now())", run)
+	w.exec("INSERT INTO run_waits (run_id, number, step_id, kind) VALUES ($1, 1, $1, 'plan')", run)
+
+	undecided := w.run(state("undecided", "in_progress"), "succeeded", live)
+	w.run(state("a test", "in_progress"), "succeeded", `{"gateway_mode": "fake", "executor": "fake:good"}`)
+	w.decide(w.run(state("decided", "in_progress"), "succeeded", live), "approved", "")
+	w.exec("INSERT INTO actors (id, kind) VALUES ($1, 'tada') ON CONFLICT DO NOTHING", w.id())
+	for number, answer := range map[int]string{1: "", 2: "yes", 3: "withdrawn"} {
+		w.exec("INSERT INTO requests (id, repository_id, number, question, reason, asked_by) SELECT $1, $2, $3, 'May we?', 'r', id FROM actors WHERE kind = 'tada' LIMIT 1", w.id(), w.person, number)
+		if answer != "" {
+			w.exec("UPDATE requests SET answer = $3, answered_by = $1, answered_at = now(), answer_reason = 'r' WHERE repository_id = $1 AND number = $2", w.person, number, answer)
+		}
+	}
+	state("failed", "needs_person")
+	w.item("ready")
+	state("draft", "draft")
+
+	answer, err := w.api.ListWaiting(t.Context(), connect.NewRequest(&tadav1.ListWaitingRequest{}))
+	require.NoError(t, err)
+	got := answer.Msg
+	require.Len(t, got.Runs, 1)
+	require.Equal(t, []any{run.String(), w.repository, "Asks", "plan", "plan"}, []any{got.Runs[0].RunId, got.Runs[0].Repository, got.Runs[0].Title, got.Runs[0].Kind, got.Runs[0].Mode})
+	require.Positive(t, got.Runs[0].ItemVersion)
+	require.Len(t, got.Requests, 1, "without one that has a yes, and without one that nobody needs any more")
+	require.Equal(t, int32(1), got.Requests[0].Request.Number)
+	require.Len(t, got.Changes, 1)
+	require.Equal(t, undecided.String(), got.Changes[0].RunId)
+	require.NotEmpty(t, got.Changes[0].Problems, "it has passed no gate")
+	require.Len(t, got.Items, 1, "the item of the run that waits is not there twice")
+	require.Equal(t, []any{"failed", "needs_person"}, []any{got.Items[0].Title, got.Items[0].State})
+	require.Len(t, got.Drafts, 1)
+	require.Equal(t, int32(1), got.Drafts[0].Drafts)
+	require.False(t, got.More)
+}

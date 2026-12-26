@@ -8,7 +8,8 @@ How an assistant such as Claude Code uses the backlog of tada (Think, Architect,
 | --- | --- |
 | Read items, requests, plans, runs, the results of gates, changes and the status, and prepare a release | As far as your role allows |
 | Create, edit, link, take and decline items, add notes, raise requests | As far as your role allows |
-| Release an item to tada, start, steer or stop a run, approve or reject a change, approve a plan, answer a request | **Refused** |
+| Pass on your answer to a question of a run, which then goes on; let tada stop for you more often | If your role is `operator` or higher |
+| Release an item to tada, say yes to the plan of a run, let tada stop for you less often, start, steer or stop a run, approve or reject a change, approve a plan, answer a request | **Refused** |
 | Read transcripts; change people, tools or settings; delete items; export or import the whole backlog; make tokens | **Refused** |
 
 Whatever is added to tada later is refused too, until somebody allows it for assistants. The history names both: "claude-laptop, the assistant of mona".
@@ -64,7 +65,7 @@ With the tools of `tada mcp`, you can ask in the conversation that you already h
 
 | You ask | It reads |
 | --- | --- |
-| What waits for me, and why? | Runs that ask you something, open requests, changes without a decision, items that need a person, plans that nobody has approved, and pauses |
+| What waits for me, and why? | All that the page [Waiting for me](guide/runs.md#waiting-for-me) shows, and pauses |
 | Why did this run fail? | The run, its steps, and what the gate that failed stored |
 | What does this change do, and what was not checked? | The difference, the results of the gates, and the words of the agent |
 | Is this plan complete? | The items of the plan, its faults, and what it leaves out |
@@ -90,7 +91,11 @@ Unknown or hostile numbers in an address do nothing: the page shows them as text
 
 `api` tells the assistant where its pages are, from the setting [`web.url`](environments.md), so the address is right also if `TADA_API` is another one.
 
-**A run that waits for your answer** cannot be answered on the pages yet. The assistant shows you its plan or its questions, and you [answer it](guide/runs.md#answer-a-run) with `tada answer` in your own session.
+**A question of a run is the exception.** Tell the assistant your answer, such as "ten rows on a page". It passes the answer on, and the run goes on at once, without your click. The history names both of you.
+
+- **tada sees only what the assistant sends.** If it misunderstood you or a text misled it, the agent works with a wrong answer. The gates and your merge on GitHub still come after it.
+- **A yes to a plan stays yours,** on the page.
+- If you want to answer yourself, say so to the assistant, or use the page.
 
 **A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
 

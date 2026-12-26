@@ -76,7 +76,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 7 | [Share the backlog with manual work](#7-share-the-backlog-with-manual-work) | On the command line and by MCP | 29.11 [Move of the backlog], 37 [All of tada through an assistant] |
 | 8 | [Give agents the context](#8-give-agents-the-context) | Built, not on the pilot | 21.10 [Independent reviewer] |
 | 9 | [Turn findings into follow-ups](#9-turn-findings-into-follow-ups) | Built, not on the pilot | – |
-| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 30.4 [Modes], 37 [All of tada through an assistant] |
+| 10 | [See the work, and step in](#10-see-the-work-and-step-in) | Partly | 21.18 [Live steering], 37 [All of tada through an assistant] |
 | 11 | [Decide about a change](#11-decide-about-a-change) | Works, for tests only | 21.10 [Independent reviewer], 21.23 [General pipeline] |
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
@@ -219,7 +219,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] I can send a working agent a message, or interrupt it
 - [x] A map shows epics, items and dependencies, with what works, what waits for me, and what is blocked and why
 - [x] Each item shows its runs, its pull request and its cost, also for work by people
-- [ ] One list shows what waits for me, with quick decisions apart from real work. I answer there, and my assistant can prepare the answer
+- [x] One list shows what waits for me, with quick decisions apart from real work. I answer there, and my assistant can prepare the answer
 - [x] I can change the mode of an item at any time
 - [ ] *Later:* I see early whether a run goes in a sound direction, or needs more of my attention (30.5)
 - [ ] I can pause a run, or take it over on my own machine and hand it back

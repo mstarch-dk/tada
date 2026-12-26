@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countDrafts = `-- name: CountDrafts :many
+SELECT p.staging_name, count(*)::integer AS drafts
+FROM work_items w JOIN repositories p ON p.id = w.repository_id
+WHERE p.staging_name LIKE '%/%' AND w.state = 'draft'
+GROUP BY p.id ORDER BY p.staging_name
+`
+
+type CountDraftsRow struct {
+	StagingName string
+	Drafts      int32
+}
+
+func (q *Queries) CountDrafts(ctx context.Context) ([]CountDraftsRow, error) {
+	rows, err := q.db.Query(ctx, countDrafts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountDraftsRow
+	for rows.Next() {
+		var i CountDraftsRow
+		if err := rows.Scan(&i.StagingName, &i.Drafts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getGateEvidence = `-- name: GetGateEvidence :one
 SELECT a.object_key, a.sha256, a.size_bytes
 FROM gate_results g JOIN artifacts a ON a.id = g.evidence_artifact_id
@@ -33,6 +65,58 @@ func (q *Queries) GetGateEvidence(ctx context.Context, arg GetGateEvidenceParams
 	var i GetGateEvidenceRow
 	err := row.Scan(&i.ObjectKey, &i.Sha256, &i.SizeBytes)
 	return i, err
+}
+
+const listItemsForPerson = `-- name: ListItemsForPerson :many
+SELECT p.staging_name, w.number, w.title, w.state, w.for_person, open.questions
+FROM work_items w
+JOIN repositories p ON p.id = w.repository_id
+JOIN item_readiness r ON r.item_id = w.id
+CROSS JOIN LATERAL (SELECT count(*)::integer AS questions FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL) open
+WHERE p.staging_name LIKE '%/%'
+  AND w.state NOT IN ('draft', 'done', 'declined')
+  AND NOT EXISTS (SELECT FROM runs x WHERE x.work_item_id = w.id AND x.status = 'waiting')
+  AND (w.state IN ('needs_person', 'needs_info') OR w.for_person AND r.ready OR open.questions > 0)
+ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.created_at, w.id
+LIMIT $1
+`
+
+type ListItemsForPersonRow struct {
+	StagingName string
+	Number      string
+	Title       string
+	State       string
+	ForPerson   bool
+	Questions   int32
+}
+
+// What a person has to work on themselves. An item whose run waits is not here,
+// and neither are drafts: CountDrafts.
+func (q *Queries) ListItemsForPerson(ctx context.Context, count int32) ([]ListItemsForPersonRow, error) {
+	rows, err := q.db.Query(ctx, listItemsForPerson, count)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemsForPersonRow
+	for rows.Next() {
+		var i ListItemsForPersonRow
+		if err := rows.Scan(
+			&i.StagingName,
+			&i.Number,
+			&i.Title,
+			&i.State,
+			&i.ForPerson,
+			&i.Questions,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRepositoriesWithItems = `-- name: ListRepositoriesWithItems :many
@@ -66,6 +150,38 @@ func (q *Queries) ListRepositoriesWithItems(ctx context.Context) ([]ListReposito
 			&i.OpenItems,
 			&i.DoneItems,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRepositoriesWithRequests = `-- name: ListRepositoriesWithRequests :many
+SELECT p.id, p.staging_name FROM repositories p
+WHERE p.staging_name LIKE '%/%' AND EXISTS (SELECT FROM requests q WHERE q.repository_id = p.id AND (q.answer IS NULL OR q.answer = 'withdrawn'))
+ORDER BY p.staging_name
+`
+
+type ListRepositoriesWithRequestsRow struct {
+	ID          pgtype.UUID
+	StagingName string
+}
+
+// Those that a person has to answer: also one whose answer was taken back.
+func (q *Queries) ListRepositoriesWithRequests(ctx context.Context) ([]ListRepositoriesWithRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listRepositoriesWithRequests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRepositoriesWithRequestsRow
+	for rows.Next() {
+		var i ListRepositoriesWithRequestsRow
+		if err := rows.Scan(&i.ID, &i.StagingName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

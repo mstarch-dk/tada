@@ -39,8 +39,10 @@ func interval(d time.Duration) pgtype.Interval {
 
 // assistantMay has everything that the assistant of a person may do, if the
 // person may (ADR-0038). Every other action is refused, also one that is added
-// later. Think of a misled assistant before you add one (threat T32).
-var assistantMay = []Action{See, ChangeBacklog}
+// later. Think of a misled assistant before you add one (threat T32). AnswerRun is the
+// decision of the owner: the answer goes on to the agent as data, and the gates and
+// the merge come after it.
+var assistantMay = []Action{See, ChangeBacklog, AnswerRun}
 
 // notForAssistants refuses what only the person may do.
 func notForAssistants(action Action) error {

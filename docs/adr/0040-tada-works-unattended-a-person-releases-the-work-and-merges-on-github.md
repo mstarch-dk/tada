@@ -192,6 +192,11 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 - *The command line and an assistant change a mode only towards more stops. The "go" is still on the command line, until the page is there.*
 - *Items that were released before, and their runs, became `manual`, because they had an approval in tada.*
 
+*Note 2026-12-26, TASK-30.4 [Modes], part 2 of 2: the page [Waiting for me](../guide/runs.md#waiting-for-me) is built. It differs from the text above in two points. The first is a decision of the owner:*
+
+- *An assistant passes on the answer of its person to a question of a run, and the run goes on without a click. The "go" for a plan, fewer stops and every approval stay with the person. The risk is in [T32](../threat-model.md#t32-misled-assistant-of-a-person).*
+- *`tada answer` stays, also for the "go", because a server can be without pages. It refuses the "go" with the token of an assistant.*
+
 ## Alternatives considered
 
 - **Only `auto`.** The simplest. But some items need a look before the work, and then the only choice would be to do them without tada.

@@ -565,6 +565,508 @@ func (x *RunSummary) GetMadeUp() bool {
 	return false
 }
 
+type ListWaitingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWaitingRequest) Reset() {
+	*x = ListWaitingRequest{}
+	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWaitingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWaitingRequest) ProtoMessage() {}
+
+func (x *ListWaitingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWaitingRequest.ProtoReflect.Descriptor instead.
+func (*ListWaitingRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{7}
+}
+
+// The first three lists are quick decisions, and the items are work for a person.
+type ListWaitingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The one that waits longest comes first. GetRun has the plan and the questions.
+	Runs     []*RunToAnswer    `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	Requests []*WaitingRequest `protobuf:"bytes,2,rep,name=requests,proto3" json:"requests,omitempty"`
+	// Without the changes that go to GitHub by themselves, and without tests.
+	Changes []*WaitingChange `protobuf:"bytes,3,rep,name=changes,proto3" json:"changes,omitempty"`
+	Items   []*WaitingItem   `protobuf:"bytes,4,rep,name=items,proto3" json:"items,omitempty"`
+	// Drafts, for which a person says whether they are wanted.
+	Drafts []*WaitingDrafts `protobuf:"bytes,5,rep,name=drafts,proto3" json:"drafts,omitempty"`
+	// There is more than one of the lists shows.
+	More          bool `protobuf:"varint,6,opt,name=more,proto3" json:"more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListWaitingResponse) Reset() {
+	*x = ListWaitingResponse{}
+	mi := &file_tada_v1_overview_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListWaitingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListWaitingResponse) ProtoMessage() {}
+
+func (x *ListWaitingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListWaitingResponse.ProtoReflect.Descriptor instead.
+func (*ListWaitingResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListWaitingResponse) GetRuns() []*RunToAnswer {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+func (x *ListWaitingResponse) GetRequests() []*WaitingRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
+func (x *ListWaitingResponse) GetChanges() []*WaitingChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *ListWaitingResponse) GetItems() []*WaitingItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListWaitingResponse) GetDrafts() []*WaitingDrafts {
+	if x != nil {
+		return x.Drafts
+	}
+	return nil
+}
+
+func (x *ListWaitingResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
+type RunToAnswer struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repository string                 `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	// The number of the item and its version, to answer or to change the mode.
+	Item        string `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
+	ItemVersion int32  `protobuf:"varint,4,opt,name=item_version,json=itemVersion,proto3" json:"item_version,omitempty"`
+	Title       string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	// auto, plan or manual.
+	Mode string `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	// plan: a yes to the plan. question: answers.
+	Kind          string                 `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
+	Since         *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunToAnswer) Reset() {
+	*x = RunToAnswer{}
+	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunToAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunToAnswer) ProtoMessage() {}
+
+func (x *RunToAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunToAnswer.ProtoReflect.Descriptor instead.
+func (*RunToAnswer) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RunToAnswer) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetItemVersion() int32 {
+	if x != nil {
+		return x.ItemVersion
+	}
+	return 0
+}
+
+func (x *RunToAnswer) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RunToAnswer) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+type WaitingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Request       *BacklogRequest        `protobuf:"bytes,2,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingRequest) Reset() {
+	*x = WaitingRequest{}
+	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingRequest) ProtoMessage() {}
+
+func (x *WaitingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingRequest.ProtoReflect.Descriptor instead.
+func (*WaitingRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WaitingRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *WaitingRequest) GetRequest() *BacklogRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type WaitingChange struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RunId      string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Repository string                 `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	Title      string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Since      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=since,proto3" json:"since,omitempty"`
+	// Why it cannot be approved as it is, in words of tada. It can still be rejected.
+	Problems []string `protobuf:"bytes,5,rep,name=problems,proto3" json:"problems,omitempty"`
+	// Why it needs an approval although the mode of its run asks for none.
+	NeedsPerson   []string `protobuf:"bytes,6,rep,name=needs_person,json=needsPerson,proto3" json:"needs_person,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingChange) Reset() {
+	*x = WaitingChange{}
+	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingChange) ProtoMessage() {}
+
+func (x *WaitingChange) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingChange.ProtoReflect.Descriptor instead.
+func (*WaitingChange) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WaitingChange) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *WaitingChange) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *WaitingChange) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WaitingChange) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *WaitingChange) GetProblems() []string {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+func (x *WaitingChange) GetNeedsPerson() []string {
+	if x != nil {
+		return x.NeedsPerson
+	}
+	return nil
+}
+
+type WaitingItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Number        string                 `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	ForPerson     bool                   `protobuf:"varint,5,opt,name=for_person,json=forPerson,proto3" json:"for_person,omitempty"`
+	OpenQuestions int32                  `protobuf:"varint,6,opt,name=open_questions,json=openQuestions,proto3" json:"open_questions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingItem) Reset() {
+	*x = WaitingItem{}
+	mi := &file_tada_v1_overview_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingItem) ProtoMessage() {}
+
+func (x *WaitingItem) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingItem.ProtoReflect.Descriptor instead.
+func (*WaitingItem) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WaitingItem) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *WaitingItem) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *WaitingItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WaitingItem) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *WaitingItem) GetForPerson() bool {
+	if x != nil {
+		return x.ForPerson
+	}
+	return false
+}
+
+func (x *WaitingItem) GetOpenQuestions() int32 {
+	if x != nil {
+		return x.OpenQuestions
+	}
+	return 0
+}
+
+type WaitingDrafts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Drafts        int32                  `protobuf:"varint,2,opt,name=drafts,proto3" json:"drafts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingDrafts) Reset() {
+	*x = WaitingDrafts{}
+	mi := &file_tada_v1_overview_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingDrafts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingDrafts) ProtoMessage() {}
+
+func (x *WaitingDrafts) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_overview_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingDrafts.ProtoReflect.Descriptor instead.
+func (*WaitingDrafts) Descriptor() ([]byte, []int) {
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *WaitingDrafts) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *WaitingDrafts) GetDrafts() int32 {
+	if x != nil {
+		return x.Drafts
+	}
+	return 0
+}
+
 type GetGateEvidenceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StepId        string                 `protobuf:"bytes,1,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
@@ -575,7 +1077,7 @@ type GetGateEvidenceRequest struct {
 
 func (x *GetGateEvidenceRequest) Reset() {
 	*x = GetGateEvidenceRequest{}
-	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	mi := &file_tada_v1_overview_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -587,7 +1089,7 @@ func (x *GetGateEvidenceRequest) String() string {
 func (*GetGateEvidenceRequest) ProtoMessage() {}
 
 func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[7]
+	mi := &file_tada_v1_overview_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -600,7 +1102,7 @@ func (x *GetGateEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{7}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetGateEvidenceRequest) GetStepId() string {
@@ -631,7 +1133,7 @@ type GetGateEvidenceResponse struct {
 
 func (x *GetGateEvidenceResponse) Reset() {
 	*x = GetGateEvidenceResponse{}
-	mi := &file_tada_v1_overview_proto_msgTypes[8]
+	mi := &file_tada_v1_overview_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +1145,7 @@ func (x *GetGateEvidenceResponse) String() string {
 func (*GetGateEvidenceResponse) ProtoMessage() {}
 
 func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_overview_proto_msgTypes[8]
+	mi := &file_tada_v1_overview_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +1158,7 @@ func (x *GetGateEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGateEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetGateEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_overview_proto_rawDescGZIP(), []int{8}
+	return file_tada_v1_overview_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetGateEvidenceResponse) GetResultJson() string {
@@ -677,7 +1179,7 @@ var File_tada_v1_overview_proto protoreflect.FileDescriptor
 
 const file_tada_v1_overview_proto_rawDesc = "" +
 	"\n" +
-	"\x16tada/v1/overview.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\".\n" +
+	"\x16tada/v1/overview.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15tada/v1/backlog.proto\".\n" +
 	"\x14ListWorkItemsRequest\x12\x16\n" +
 	"\x06before\x18\x01 \x01(\tR\x06before\"\xa4\x01\n" +
 	"\x15ListWorkItemsResponse\x127\n" +
@@ -734,17 +1236,66 @@ const file_tada_v1_overview_proto_rawDesc = "" +
 	"\x0ecost_microeuro\x18\t \x01(\x03R\rcostMicroeuro\x12\x16\n" +
 	"\x06change\x18\n" +
 	" \x01(\tR\x06change\x12\x17\n" +
-	"\amade_up\x18\v \x01(\bR\x06madeUp\"E\n" +
+	"\amade_up\x18\v \x01(\bR\x06madeUp\"\x14\n" +
+	"\x12ListWaitingRequest\"\x96\x02\n" +
+	"\x13ListWaitingResponse\x12(\n" +
+	"\x04runs\x18\x01 \x03(\v2\x14.tada.v1.RunToAnswerR\x04runs\x123\n" +
+	"\brequests\x18\x02 \x03(\v2\x17.tada.v1.WaitingRequestR\brequests\x120\n" +
+	"\achanges\x18\x03 \x03(\v2\x16.tada.v1.WaitingChangeR\achanges\x12*\n" +
+	"\x05items\x18\x04 \x03(\v2\x14.tada.v1.WaitingItemR\x05items\x12.\n" +
+	"\x06drafts\x18\x05 \x03(\v2\x16.tada.v1.WaitingDraftsR\x06drafts\x12\x12\n" +
+	"\x04more\x18\x06 \x01(\bR\x04more\"\xeb\x01\n" +
+	"\vRunToAnswer\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x12\x12\n" +
+	"\x04item\x18\x03 \x01(\tR\x04item\x12!\n" +
+	"\fitem_version\x18\x04 \x01(\x05R\vitemVersion\x12\x14\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\x120\n" +
+	"\x05since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"c\n" +
+	"\x0eWaitingRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x121\n" +
+	"\arequest\x18\x02 \x01(\v2\x17.tada.v1.BacklogRequestR\arequest\"\xcd\x01\n" +
+	"\rWaitingChange\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x120\n" +
+	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x1a\n" +
+	"\bproblems\x18\x05 \x03(\tR\bproblems\x12!\n" +
+	"\fneeds_person\x18\x06 \x03(\tR\vneedsPerson\"\xb7\x01\n" +
+	"\vWaitingItem\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"for_person\x18\x05 \x01(\bR\tforPerson\x12%\n" +
+	"\x0eopen_questions\x18\x06 \x01(\x05R\ropenQuestions\"G\n" +
+	"\rWaitingDrafts\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06drafts\x18\x02 \x01(\x05R\x06drafts\"E\n" +
 	"\x16GetGateEvidenceRequest\x12\x17\n" +
 	"\astep_id\x18\x01 \x01(\tR\x06stepId\x12\x12\n" +
 	"\x04gate\x18\x02 \x01(\tR\x04gate\"L\n" +
 	"\x17GetGateEvidenceResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
 	"resultJson\x12\x10\n" +
-	"\x03cut\x18\x02 \x01(\bR\x03cut2\xfe\x01\n" +
+	"\x03cut\x18\x02 \x01(\bR\x03cut2\xca\x02\n" +
 	"\x0fOverviewService\x12P\n" +
 	"\rListWorkItems\x12\x1d.tada.v1.ListWorkItemsRequest\x1a\x1e.tada.v1.ListWorkItemsResponse\"\x00\x12A\n" +
-	"\bListRuns\x12\x18.tada.v1.ListRunsRequest\x1a\x19.tada.v1.ListRunsResponse\"\x00\x12V\n" +
+	"\bListRuns\x12\x18.tada.v1.ListRunsRequest\x1a\x19.tada.v1.ListRunsResponse\"\x00\x12J\n" +
+	"\vListWaiting\x12\x1b.tada.v1.ListWaitingRequest\x1a\x1c.tada.v1.ListWaitingResponse\"\x00\x12V\n" +
 	"\x0fGetGateEvidence\x12\x1f.tada.v1.GetGateEvidenceRequest\x1a .tada.v1.GetGateEvidenceResponse\"\x00B\x81\x01\n" +
 	"\vcom.tada.v1B\rOverviewProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
 
@@ -760,7 +1311,7 @@ func file_tada_v1_overview_proto_rawDescGZIP() []byte {
 	return file_tada_v1_overview_proto_rawDescData
 }
 
-var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_tada_v1_overview_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_tada_v1_overview_proto_goTypes = []any{
 	(*ListWorkItemsRequest)(nil),    // 0: tada.v1.ListWorkItemsRequest
 	(*ListWorkItemsResponse)(nil),   // 1: tada.v1.ListWorkItemsResponse
@@ -769,28 +1320,46 @@ var file_tada_v1_overview_proto_goTypes = []any{
 	(*ListRunsRequest)(nil),         // 4: tada.v1.ListRunsRequest
 	(*ListRunsResponse)(nil),        // 5: tada.v1.ListRunsResponse
 	(*RunSummary)(nil),              // 6: tada.v1.RunSummary
-	(*GetGateEvidenceRequest)(nil),  // 7: tada.v1.GetGateEvidenceRequest
-	(*GetGateEvidenceResponse)(nil), // 8: tada.v1.GetGateEvidenceResponse
-	(*timestamppb.Timestamp)(nil),   // 9: google.protobuf.Timestamp
+	(*ListWaitingRequest)(nil),      // 7: tada.v1.ListWaitingRequest
+	(*ListWaitingResponse)(nil),     // 8: tada.v1.ListWaitingResponse
+	(*RunToAnswer)(nil),             // 9: tada.v1.RunToAnswer
+	(*WaitingRequest)(nil),          // 10: tada.v1.WaitingRequest
+	(*WaitingChange)(nil),           // 11: tada.v1.WaitingChange
+	(*WaitingItem)(nil),             // 12: tada.v1.WaitingItem
+	(*WaitingDrafts)(nil),           // 13: tada.v1.WaitingDrafts
+	(*GetGateEvidenceRequest)(nil),  // 14: tada.v1.GetGateEvidenceRequest
+	(*GetGateEvidenceResponse)(nil), // 15: tada.v1.GetGateEvidenceResponse
+	(*timestamppb.Timestamp)(nil),   // 16: google.protobuf.Timestamp
+	(*BacklogRequest)(nil),          // 17: tada.v1.BacklogRequest
 }
 var file_tada_v1_overview_proto_depIdxs = []int32{
-	3, // 0: tada.v1.ListWorkItemsResponse.work_items:type_name -> tada.v1.WorkItemSummary
-	2, // 1: tada.v1.ListWorkItemsResponse.repositories:type_name -> tada.v1.RepositorySummary
-	9, // 2: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
-	6, // 3: tada.v1.ListRunsResponse.runs:type_name -> tada.v1.RunSummary
-	9, // 4: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
-	9, // 5: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
-	0, // 6: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
-	4, // 7: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
-	7, // 8: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
-	1, // 9: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
-	5, // 10: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
-	8, // 11: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	3,  // 0: tada.v1.ListWorkItemsResponse.work_items:type_name -> tada.v1.WorkItemSummary
+	2,  // 1: tada.v1.ListWorkItemsResponse.repositories:type_name -> tada.v1.RepositorySummary
+	16, // 2: tada.v1.WorkItemSummary.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 3: tada.v1.ListRunsResponse.runs:type_name -> tada.v1.RunSummary
+	16, // 4: tada.v1.RunSummary.created_at:type_name -> google.protobuf.Timestamp
+	16, // 5: tada.v1.RunSummary.ended_at:type_name -> google.protobuf.Timestamp
+	9,  // 6: tada.v1.ListWaitingResponse.runs:type_name -> tada.v1.RunToAnswer
+	10, // 7: tada.v1.ListWaitingResponse.requests:type_name -> tada.v1.WaitingRequest
+	11, // 8: tada.v1.ListWaitingResponse.changes:type_name -> tada.v1.WaitingChange
+	12, // 9: tada.v1.ListWaitingResponse.items:type_name -> tada.v1.WaitingItem
+	13, // 10: tada.v1.ListWaitingResponse.drafts:type_name -> tada.v1.WaitingDrafts
+	16, // 11: tada.v1.RunToAnswer.since:type_name -> google.protobuf.Timestamp
+	17, // 12: tada.v1.WaitingRequest.request:type_name -> tada.v1.BacklogRequest
+	16, // 13: tada.v1.WaitingChange.since:type_name -> google.protobuf.Timestamp
+	0,  // 14: tada.v1.OverviewService.ListWorkItems:input_type -> tada.v1.ListWorkItemsRequest
+	4,  // 15: tada.v1.OverviewService.ListRuns:input_type -> tada.v1.ListRunsRequest
+	7,  // 16: tada.v1.OverviewService.ListWaiting:input_type -> tada.v1.ListWaitingRequest
+	14, // 17: tada.v1.OverviewService.GetGateEvidence:input_type -> tada.v1.GetGateEvidenceRequest
+	1,  // 18: tada.v1.OverviewService.ListWorkItems:output_type -> tada.v1.ListWorkItemsResponse
+	5,  // 19: tada.v1.OverviewService.ListRuns:output_type -> tada.v1.ListRunsResponse
+	8,  // 20: tada.v1.OverviewService.ListWaiting:output_type -> tada.v1.ListWaitingResponse
+	15, // 21: tada.v1.OverviewService.GetGateEvidence:output_type -> tada.v1.GetGateEvidenceResponse
+	18, // [18:22] is the sub-list for method output_type
+	14, // [14:18] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_overview_proto_init() }
@@ -798,13 +1367,14 @@ func file_tada_v1_overview_proto_init() {
 	if File_tada_v1_overview_proto != nil {
 		return
 	}
+	file_tada_v1_backlog_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_overview_proto_rawDesc), len(file_tada_v1_overview_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

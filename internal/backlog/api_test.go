@@ -49,7 +49,7 @@ func TestTableOfRights(t *testing.T) {
 	question := func(widening bool) *tadav1.BacklogRequest {
 		n, err := w.Raise(ctx, w.operator, w.repository, NewRequest{Question: uuid.NewString(), Reason: "r", NotWidening: !widening})
 		require.NoError(t, err)
-		return requestMessage(w.request(n))
+		return RequestMessage(w.request(n))
 	}
 	answers := func(widening bool) func(Actor) error {
 		return func(a Actor) error {

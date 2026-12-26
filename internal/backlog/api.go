@@ -267,7 +267,7 @@ func (a API) ListRequests(ctx context.Context, req *connect.Request[tadav1.ListR
 		return answer[tadav1.ListRequestsResponse](nil, err)
 	}
 	found, err := a.Backlog.Requests(ctx, actor, repository, req.Msg.OnlyOpen)
-	return answer(&tadav1.ListRequestsResponse{Requests: each(found, requestMessage)}, err)
+	return answer(&tadav1.ListRequestsResponse{Requests: each(found, RequestMessage)}, err)
 }
 
 // RaiseRequest implements tadav1connect.BacklogServiceHandler.
@@ -398,7 +398,7 @@ func detailsMessage(d Details) *tadav1.BacklogItemDetails {
 	}
 	return &tadav1.BacklogItemDetails{
 		Item: itemMessage(d.Item), Description: d.Body, AcceptanceCriteria: each(d.AcceptanceCriteria, criterion), DefinitionOfDone: each(d.DoneList, criterion),
-		Plan: d.Plan, Notes: d.Notes, FinalSummary: d.FinalSummary, Requests: each(d.Requests, requestMessage),
+		Plan: d.Plan, Notes: d.Notes, FinalSummary: d.FinalSummary, Requests: each(d.Requests, RequestMessage),
 		Links: each(d.Links, func(l Link) *tadav1.ItemLink {
 			kind := l.Kind
 			if l.From {
@@ -422,7 +422,8 @@ func detailsMessage(d Details) *tadav1.BacklogItemDetails {
 	}
 }
 
-func requestMessage(r Request) *tadav1.BacklogRequest {
+// RequestMessage is also for internal/overview.
+func RequestMessage(r Request) *tadav1.BacklogRequest {
 	return &tadav1.BacklogRequest{
 		Number: r.Number, Version: r.Version, Question: r.Question, Reason: r.Reason, Item: r.Item, Widens: r.Widens, AskedBy: r.AskedBy, AskedAt: at(r.AskedAt),
 		Answer: r.Answer, AnsweredBy: r.AnsweredBy, AnsweredAt: at(r.AnsweredAt), AnswerReason: r.AnswerReason, Waiting: r.Waiting,

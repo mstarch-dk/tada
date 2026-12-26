@@ -51,14 +51,14 @@ func Ask(ctx context.Context, q *db.Queries, id uuid.UUID, plan artifact.Plan) (
 	return addQuestions(ctx, q, own.ID, plan.Questions)
 }
 
-// RunAnswer is what a person says to a run that waits.
+// RunAnswer is what a person says to a run that waits, or their assistant for them.
 type RunAnswer struct {
 	Version int32            // of the item, as the person read it
 	Answers map[int32]string // by the number of the question
 	Comment string
 }
 
-// AnswerRun stores the answers of a person on the item, gives the item back to
+// AnswerRun stores the answers of a person, or of their assistant, on the item, gives the item back to
 // tada, and returns the text for the agent. That is empty for a plain yes to a
 // plan. An answer that is on the item already, also from an assistant, counts as
 // the one of this person, who has read it in this version.
@@ -68,8 +68,14 @@ func AnswerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitR
 }
 
 func answerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitRow, answer RunAnswer) (string, error) {
-	if err := a.decides(auth.SteerRun); err != nil {
-		return "", err
+	// A yes to a plan lets tada change code, so only a person gives it. An answer
+	// to a question can come from the assistant of a person too.
+	may := a.decides(auth.SteerRun)
+	if len(wait.Questions) > 0 {
+		may = a.may(auth.AnswerRun)
+	}
+	if may != nil {
+		return "", may
 	}
 	comment := strings.TrimSpace(answer.Comment)
 	if err := text("comment", comment, bodyText, false); err != nil {
@@ -81,7 +87,7 @@ func answerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitR
 	if _, err := lockVersion(ctx, q, wait.WorkItemID, answer.Version); err != nil {
 		return "", err
 	}
-	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID)}); err != nil {
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID), Name: pg.Text(a.name)}); err != nil {
 		return "", err
 	}
 	for number := range answer.Answers {
@@ -111,7 +117,7 @@ func answerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitR
 	}
 	if comment != "" {
 		if len(parts) > 0 {
-			comment = "The person added: " + comment
+			comment = "They added: " + comment
 		}
 		parts = append(parts, comment)
 	}

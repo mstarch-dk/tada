@@ -83,14 +83,33 @@ On the page of the item or of its run, also while the run works. It counts from 
 
 In `auto` a run takes the most sensible reading of the item, or ends with its question. In [`plan` and `manual`](#where-a-run-waits-for-you) it waits for you.
 
-While it waits, its item is in `needs_info`. It costs nothing, takes no place from another run, and has no time limit. `tada status` lists it, and `tada show` prints its plan, its questions, and the command that answers them, which has the version of the item that you read:
+While it waits, its item is in `needs_info`. It costs nothing, takes no place from another run, and has no time limit.
+
+### Waiting for me
+
+The page *Waiting for me* has everything that waits for a person, in all repositories:
+
+| Quick decisions | You |
+| --- | --- |
+| Questions of agents | Answer them there. The plan and the item stand next to them |
+| Plans | Say *Go*, also with what you want different. *All plans go* is one question for a whole repository, for example in the evening |
+| [Requests](backlog.md#answer-requests) | Say yes or no. tada says what a yes does |
+| Changes | [Approve or reject](decide.md) them on the page of the run, where you see the difference |
+
+Below them are the items that are work for a person, and how many drafts there are. You can [change the mode](#change-the-mode) of a run there too, and the page of a run has the same form.
+
+[Your assistant](../assistants.md#decide-on-the-page-that-it-names) can pass on your answer to a question, but no yes to a plan.
+
+### On the command line
+
+`tada status` lists the runs that wait, and `tada show` prints the plan, the questions, and the command that answers them, which has the version of the item that you read:
 
 ```bash
 tada answer <run id> <version> 1="Ten items on a page" 2="No"
 ```
 
 - **Without a question, the command says yes to the plan:** `tada answer <run id> <version>`. With `--comment "Leave the export alone"` the agent also reads what you want different.
-- **Each question needs an answer.** One that somebody has written on the item, also your assistant, counts when you send the command. If the item has changed since you read it, tada refuses: look again with `tada show`.
+- **Each question needs an answer.** One that somebody has written on the item, also your assistant, counts when you send yours. If the item has changed since you read it, tada refuses: read it again.
 - **An answer or a comment counts as steering,** like a message. A plain yes to a plan does not.
 - **A new agent then goes on,** with your answers and the change so far. If `main` moved meanwhile, it starts from the new one, gets the names of the files that changed, and has to check its plan again. In `plan` it can then ask once more if the plan does not fit any longer.
 - A run takes nine answers in one try, a yes to its plan included. Its next question ends it. If you do not want its work any more, stop it.
