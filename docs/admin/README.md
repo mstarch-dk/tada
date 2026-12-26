@@ -11,6 +11,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 2. [What runs where](../architecture/overview.md#the-platform): the platform in one picture
 3. [Deployment](../architecture/deployment.md): which machine holds what, and what can reach it
 4. [The pilot](../../deploy/pilot/README.md): its files, its rules, and what is still open
+5. [Security review before the first real run](security-review.md): what is safe to rely on, and the steps that only the owner can do
 
 ## Set up
 

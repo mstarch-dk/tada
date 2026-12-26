@@ -28,7 +28,8 @@ A word that you do not know is in the [glossary](glossary.md).
 4. [Who may write where](architecture/promotion.md#who-may-write-where): the way of a change to the product
 5. [Recorded data](adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md): what is kept, for how long, and who may read it
 6. [Terms of the model providers](research/provider-terms.md): what happens to code that a model gets
-7. [Report a vulnerability](../SECURITY.md)
+7. [The review before the first real run](admin/security-review.md): which barriers were shown, and what is open
+8. [Report a vulnerability](../SECURITY.md)
 
 ## Look something up
 
