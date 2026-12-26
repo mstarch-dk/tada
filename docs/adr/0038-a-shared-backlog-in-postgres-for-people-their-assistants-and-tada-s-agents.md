@@ -206,7 +206,7 @@ It is released, not for a person, not taken, every request that it waits for has
 
 *Note 2026-12-23, TASK-29.5 [Pull requests complete items]: the first two points are built. "The branch, the commit and the pull request" are those on the product; branches and commits in staging keep only the id of the run ([promotion.md](../architecture/promotion.md#the-number-of-the-item)).*
 
-*Note 2026-12-22, the mode is not built yet: a release has a mode: `auto`, `plan` or `manual`. A change of the text by a person who may release no longer ends the release; one by an assistant or an agent still does ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
+*Note 2026-12-22, built on 2026-12-26 with TASK-30.4 [Modes]: a release has a mode: `auto`, `plan` or `manual`. A change of the text by a person who may release no longer ends the release; one by an assistant or an agent still does ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
 *Note 2026-12-23, TASK-29.6 [Release and start by itself]: the release, the start and the requests of a run are built. What the text above left open:*
 

@@ -153,7 +153,7 @@ func TestNeedsPerson(t *testing.T) {
 		w.exec(t, `UPDATE gate_results SET outcome = $2, for_person = $3 WHERE step_id IN (SELECT id FROM steps WHERE run_id = $1) AND gate = 'lint'`, c.run, outcome, forPerson)
 	}
 	for why, change := range map[string][2]func(){
-		"the owner has not allowed it": {
+		"the owner has not allowed work without an approval": {
 			func() { w.exec(t, `UPDATE unattended_permissions SET ended_at = now() WHERE repository_id = $1`, w.id) },
 			func() { w.exec(t, `UPDATE unattended_permissions SET ended_at = NULL WHERE repository_id = $1`, w.id) }},
 		"started before the owner allowed it": {
@@ -185,7 +185,7 @@ func TestNeedsPerson(t *testing.T) {
 		require.Contains(t, strings.Join(w.see(t, c).WithoutApproval.NeedsPerson, "; "), why)
 		w.requireStates(t, c, "", "in_progress")
 		require.Empty(t, w.branches(t), "nothing of it is on the product")
-		if why != "the owner has not allowed it" {
+		if why != "the owner has not allowed work without an approval" {
 			change[1]()
 			require.Empty(t, w.see(t, c).WithoutApproval.NeedsPerson, why)
 			continue

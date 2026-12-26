@@ -52,21 +52,36 @@ One run usually goes like this:
 3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
 4. **The change stays on a branch of its own,** and waits for the [decision](decide.md).
 
-**Without your approval:** where the administrator [allows it for the repository](../admin/unattended.md), `tada start --without-approval` lets tada open the pull request by itself. You then decide on GitHub. If something needs a person, the change waits for you as always.
+**After the gates, the mode says what happens.** In `auto` and `plan`, tada opens the pull request by itself where the owner [allowed that for the repository](../admin/unattended.md). Otherwise, and in `manual`, the change waits for your approval.
+
+## Where a run waits for you
+
+Each released item, and each run that changes code, has a mode:
+
+| Mode | After the plan, before any code changes | A question before the work | A question during the work | Before the change goes to GitHub |
+| --- | --- | --- | --- | --- |
+| `auto` | Goes on | Ends the run | Ends the run | Goes on, where the owner allowed it |
+| `plan` | **Waits** | **Waits** | Ends the run | Goes on, where the owner allowed it |
+| `manual` | **Waits** | **Waits** | **Waits** | **Waits** |
+
+- **The mode changes no check.** The gates and the reviewer are the same in all three, and a person always merges on GitHub.
+- **You choose it at the [release](backlog.md#release-items-to-tada),** or when you start a run yourself: `tada start --work-mode plan <id of the item>`. If you choose none, the default of the repository counts. That is `auto`, until an administrator changes it with `tada item settings --default-mode`.
+- **Where the owner has not allowed work without an approval,** all three modes work too. The change then waits for your approval at the end.
+- **If something needs a person,** such as a gate that failed, the change waits in every mode.
+
+`--mode` of `tada start` is something else: how the run reaches its model.
+
+### Change the mode
+
+On the page of the item or of its run, also while the run works. It counts from the next point where the run could wait.
+
+- **To `auto` while a run waits for your yes to its plan:** the run goes on at once. The page says so before you confirm.
+- **A question still needs its answer,** and a finished change that waits for your approval still needs that.
+- **Towards more stops** there is also a command, which your assistant may use too: `tada item mode manual MR-12`. Fewer stops are only for a person, on the page.
 
 ## Answer a run
 
-Usually a run never waits for you: it takes the most sensible reading of the item, or ends with its question. You can let one run wait instead. Name it at the start:
-
-```bash
-tada start --type bug_fix --wait plan <id of the item>
-```
-
-| `--wait` | The run waits |
-| --- | --- |
-| `never` | Not at all. This is the default |
-| `plan` | After its plan, before any code changes, and at a question that it has before that |
-| `questions` | After its plan, and at each question, also during the work |
+In `auto` a run takes the most sensible reading of the item, or ends with its question. In [`plan` and `manual`](#where-a-run-waits-for-you) it waits for you.
 
 While it waits, its item is in `needs_info`. It costs nothing, takes no place from another run, and has no time limit. `tada status` lists it, and `tada show` prints its plan, its questions, and the command that answers them, which has the version of the item that you read:
 
@@ -77,7 +92,7 @@ tada answer <run id> <version> 1="Ten items on a page" 2="No"
 - **Without a question, the command says yes to the plan:** `tada answer <run id> <version>`. With `--comment "Leave the export alone"` the agent also reads what you want different.
 - **Each question needs an answer.** One that somebody has written on the item, also your assistant, counts when you send the command. If the item has changed since you read it, tada refuses: look again with `tada show`.
 - **An answer or a comment counts as steering,** like a message. A plain yes to a plan does not.
-- **A new agent then goes on,** with your answers and the change so far. If `main` moved meanwhile, it starts from the new one, gets the names of the files that changed, and has to check its plan again. In `plan` and `questions` it can ask once more if the plan does not fit any longer.
+- **A new agent then goes on,** with your answers and the change so far. If `main` moved meanwhile, it starts from the new one, gets the names of the files that changed, and has to check its plan again. In `plan` it can then ask once more if the plan does not fit any longer.
 - A run takes nine answers in one try, a yes to its plan included. Its next question ends it. If you do not want its work any more, stop it.
 
 ## Steer

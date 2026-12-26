@@ -17,6 +17,7 @@ err = b.Edit(ctx, who, id, item.Version, backlog.Change{Labels: backlog.List{Add
 | `Create`, `Edit`, `EditAll` | All fields, lists, relations, criteria, comments, questions and answers, in one [`Change`](edit.go) |
 | `Take`, and `Edit` with a state | Work on an item, give it back, complete, decline or restore it |
 | `Preview`, `Release`, `ReleaseAll`, `EndRelease` | Let tada do items ([release.go](release.go)) |
+| `ChangeMode`, `ModeOf` | Where tada waits for a person at an item ([mode.go](mode.go)) |
 | `Starter` | For the worker: may this item begin now, and as whom |
 | `AskAsAgent` | A run needs a decision ([ask.go](ask.go)) |
 | `NoteAsAgent`, `NoteOf`, `ApproveNote` | The closing note of an agent ([note.go](note.go)) |
@@ -131,6 +132,7 @@ The view `item_readiness` says what is blocked, ready and startable. Nothing of 
 ADR-0038 left these open:
 
 - **Only `done` frees what waits.** An item that waits for a declined one stays blocked until somebody removes the link.
+- **A mode towards fewer stops needs the right to release,** and `auto` lets a run go on that waits for a yes to its plan. Towards more stops, whoever may change the backlog is enough, also an assistant. A question still needs its answer, and a finished change its approval.
 - **Taking an item ends its release,** so that tada does not begin it when the person gives it back. Whoever has it must be named knowingly to take over (`takeOver`), also for the same person: they may have two assistants.
 - **An item with children is not released or started.** Its children are, and `Preview` of an epic has the open items inside it.
 - **A release covers what the agent gets:** the title, text and criteria of the item, and the title and text of its parent. It names both versions. A change of one of these, or of the parent, by anybody who may not release ends it, in `Edit` and so for every way in.

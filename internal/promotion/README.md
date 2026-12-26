@@ -83,7 +83,7 @@ The evidence has each acceptance criterion of the item with its tests and their 
 | `manual` | The approver confirms it. The number of these criteria is part of the approval, and the server refuses another one |
 | `auto`, `plan` | Nobody has to confirm it. It is only listed |
 
-- **`Change.mode` is the one place that gives the mode.** It is `manual`, or `auto` or `plan` for a change that goes without an approval, until 30.4 [Modes] gives each run its own. An unknown mode counts as `manual`.
+- **`Change.mode` is the one place that gives the mode.** It is the mode of the run, or `manual` if a person has to approve the change for another reason, such as a missing permission. A run without a mode, or with an unknown one, counts as `manual`.
 - **The pull request lists the numbers** of the criteria with and without a test, and who accepted that. It has no text of a criterion, because the backlog may not be for everybody who can read the product. A line of its own has the numbers of those that the reviewer doubts.
 - **A change from before this gate** has no criteria in its evidence. The page says so, and nothing needs a confirmation.
 

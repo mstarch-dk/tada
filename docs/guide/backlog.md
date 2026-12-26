@@ -157,13 +157,15 @@ tada plan acme/go-stockroom specification.md
    - **Work that tada does not do,** [see below](#work-that-tada-does-not-do).
    - **Likely duplicates,** by similar words. Declined items count too.
 4. **Choose the type of work** of each item. [The checks go by it](runs.md#which-pipeline). A repository offers only bug fixes, or all four types if an administrator has [chosen the general pipeline](../runbooks/stop-runs.md#let-tada-start-released-items) for it.
-5. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
-6. **Release.**
+5. **Choose the mode,** for all items or for one: [where tada waits for you](runs.md#where-a-run-waits-for-you). The default of the repository is chosen already.
+6. **Look at the cost.** The page adds up the items that you ticked, and shows the limits next to it.
+7. **Release.**
 
 | Then | |
 | --- | --- |
 | **When it begins** | By itself, the highest priority first, if an administrator has switched that on for the repository. The page says what holds everything up |
 | **If a text changes** | When an assistant or an agent changes the title, text or criteria, or the text of the epic, the release ends. Read it and release again |
+| **If you want more or fewer stops** | [Change the mode](runs.md#change-the-mode) on the page of the item, also while tada works on it |
 | **If you change your mind** | End the release on the page of the item. A run that works already has to be [stopped](runs.md#stop) |
 | **What it costs** | Each item costs money for the model, up to the [limits](../limits/README.md) that the administrator set. The estimate is the middle of the last runs of that type with that pipeline and model, at most 20. With fewer than three, the page says that there is no estimate. It is no promise |
 | **Public items** | Where the owner [allowed work without an approval](../admin/unattended.md) in a public repository, an item needs the mark *public* before you can release it. An approver gives it |

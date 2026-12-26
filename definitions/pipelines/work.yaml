@@ -21,7 +21,7 @@ steps:
       - id: implement
         kind: agent
         agent: worker
-      # Only a run that may wait does so here (runs.waits). In every other one, a
+      # Only a run that may wait does so here (runs.mode). In every other one, a
       # question ends the run (ADR-0040).
       - id: ask
         kind: await_input

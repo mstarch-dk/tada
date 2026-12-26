@@ -34,6 +34,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [newitem.tsx](src/newitem.tsx) | A new item, also as a sub-task, a blocker or a follow-up of another one; what became of the link between them, and trying it again |
 | [quickadd.tsx](src/quickadd.tsx) | On the page of an item: several sub-tasks, title by title |
 | [suggest.tsx](src/suggest.tsx) | No page: the text field with suggestions (`Combo`), the field with chosen values (`Several`), and the names that a repository uses |
+| [mode.tsx](src/mode.tsx) | The three modes, and the control that changes one, for the pages of an item and of a run |
 | [release.tsx](src/release.tsx), [releasecheck.tsx](src/releasecheck.tsx), [requests.tsx](src/requests.tsx) | Releasing items to tada, with the texts that the agents get, what fixed rules found in them, and the probable cost; a request and its answer |
 | [planpage.tsx](src/planpage.tsx) | The plan of a specification: its faults, what each round of an agent changed, and the approval |
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |
