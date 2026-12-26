@@ -59,7 +59,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 ### What makes a verdict invalid
 
 - **Part 4 of 30.2 [Pull requests without an approval]** ends the sentence "a person approves every promotion" of control 8, for a repository with the permission. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
-- **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot does not have it yet. After its update, control 8 there is shown by the rehearsal.
+- **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot has it since the same day. There, the rehearsal shows control 8.
 - **21.31 [Phase 2 on the pilot]** brings tools for agents, the pages and signed definitions. Controls 1 and 2 need a new proof, and 9 has to be looked at with the pages.
 - **21.24 [Review of the general pipeline]** has to repeat 4 and 8 for the pipeline `work`.
 
@@ -75,8 +75,8 @@ Each step that changes something on the pilot needs your yes at that moment.
 | --- | --- | --- | --- |
 | 1 | **Done on 2026-12-26:** [tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal) on GitHub, public and without anything of value, with the rules of a product and [an environment](../readiness/tada-rehearsal.md) in tada | Nothing | – |
 | 2 | **Done on 2026-12-26:** [`make github-contract-test`](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) passed. It shows at GitHub that tada may bring its open pull request up to date, and that one approval of the owner is then still enough. Repeat it before the update if the app, its rights or the code in `internal/promotion` that writes to GitHub changed since `4b3b242` | Nothing | A pull request in `tada-promotion-test`, which it closes |
-| 3 | You let the GitHub App into `tada-rehearsal`, and add the repository to [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check). Without the second, an alert fires after the update | Nothing | **Opens access:** tada can write branches there |
-| 4 | [Update the pilot](../runbooks/update-pilot.md), with the proof at the end | About 10 minutes | Replaces the services. No sandbox starts until the proof has passed. Best together with the next update that is due |
+| 3 | **Done on 2026-12-26:** you let the GitHub App into `tada-rehearsal`, which step 5 shows, and [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check) reads its rules. The check finds no difference there | Nothing | **Opened access:** tada can write branches there |
+| 4 | **Done on 2026-12-26:** [the pilot is updated](../runbooks/update-pilot.md) to `e9e6558`, and the proof passed | 7 minutes | Replaced the services |
 | 5 | [Connect the repository](repositories.md), steps 4 to 7, with the data level `eu` | Nothing | **Opens access:** Mistral may see this code |
 | 6 | Write an item with a small bug and the text [below](#the-text-for-the-item), and start it with `tada run` | At most €2 | A run, its records and a branch on the pilot |
 | 7 | When the run has ended, [search](#search-for-the-secrets) | Nothing | Only reads. It makes a copy of the data in a temporary folder on the server and deletes it at the end |
