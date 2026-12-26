@@ -52,6 +52,7 @@ An ADR records one decision that later work depends on: why it was needed, what 
 | [0045](0045-a-gate-on-the-tests-themselves-with-one-exception-from-the-plan.md) | A gate on the tests themselves, with one exception from the plan | Proposed |
 | [0046](0046-a-person-can-approve-a-change-in-spite-of-four-gates.md) | A person can approve a change in spite of four gates | Proposed |
 | [0047](0047-publish-tada-under-the-functional-source-license.md) | Publish tada under the Functional Source License | Accepted |
+| [0048](0048-approve-openscale-for-the-level-standard-after-its-answers.md) | Approve OpenScale for the level standard after its answers | Proposed |
 <!-- adr-index-end: make adr inserts new rows above this line -->
 
 ## Status values
