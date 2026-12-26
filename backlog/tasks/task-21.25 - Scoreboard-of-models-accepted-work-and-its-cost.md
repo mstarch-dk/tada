@@ -5,12 +5,12 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T07:39:44Z'
-updated_date: '2026-12-26T08:37:21Z'
+updated_date: '2026-12-26T09:12:18Z'
 field_updated_at:
   status: '2026-12-26T08:28:23.839Z'
   assignee: '2026-12-26T08:28:23.839Z'
   labels: '2026-12-23T20:38:48.814Z'
-  content: '2026-12-26T08:37:21.525Z'
+  content: '2026-12-26T09:12:18.784Z'
 labels:
   - phase-2
   - eval
@@ -32,6 +32,8 @@ workflow_history:
   - at: '2026-12-26T08:28:23Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T09:12:18Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8]}
 ---
 
 ## Description
@@ -46,14 +48,14 @@ A limit that the page has to say: models get different items, so easy work flatt
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 For each model and role it shows the items that it worked on: merged unchanged, merged after a person changed the code, closed, not finished, and reverted later
-- [ ] #2 It shows the cost and the time for each accepted item, with failed runs, further tries and reviews in the cost
-- [ ] #3 An accepted change counts for the model of the implementer; a model that failed on an item before another one succeeded keeps its failure and its cost
-- [ ] #4 What tada, a provider or the environment caused (21.22) stands apart and does not count against a model
-- [ ] #5 The results are split by type of work, with the number of items and an interval behind each figure; too few items give no ranking
-- [ ] #6 integrations records whether a person changed the code before the merge
-- [ ] #7 Runs with a script or a recording instead of a model do not count
-- [ ] #8 A command and a page show it; it informs the owner and never changes a model by itself
+- [x] #1 For each model and role it shows the items that it worked on: merged unchanged, merged after a person changed the code, closed, not finished, and reverted later
+- [x] #2 It shows the cost and the time for each accepted item, with failed runs, further tries and reviews in the cost
+- [x] #3 An accepted change counts for the model of the implementer; a model that failed on an item before another one succeeded keeps its failure and its cost
+- [x] #4 What tada, a provider or the environment caused (21.22) stands apart and does not count against a model
+- [x] #5 The results are split by type of work, with the number of items and an interval behind each figure; too few items give no ranking
+- [x] #6 integrations records whether a person changed the code before the merge
+- [x] #7 Runs with a script or a recording instead of a model do not count
+- [x] #8 A command and a page show it; it informs the owner and never changes a model by itself
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -80,7 +82,15 @@ A limit that the page has to say: models get different items, so easy work flatt
 2026-12-23: rewritten on the decision of the owner. Before, this was the decision about phase 2: tada against one review by a second model on the replay set. That question is dropped, with 21.2.
 
 2026-12-26: the comparison of edits takes the main from before the merge from the commits themselves, because the first parent is tada's own commit when an updated branch goes to main as it is. A test on the stand-in found this. No migration was needed.
+
+2026-12-26: how each criterion was seen met, all with made-up data and stand-ins, none with a run of a real model. #1 TestEndOf, TestWorkOfModels (Postgres). #2 TestFurtherTries, TestWorkOfModels. #3 TestTwoModelsOnOneItem. #4 TestEndOf, TestWorkOfModels (a failure of the provider). #5 TestShare, TestRanking. #6 TestEdited (merge commit, squash and rebase; with and without Update branch and a commit of a person), TestEditedConflict and TestEditedUnknown, on the stand-in for GitHub. #7 TestNoRealModel. #8 TestPrintScoreboard, TestScoreboard, the tests of the page, and a picture of the page. make check passed on fe7f576.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada scoreboard and the page Models show for each model, role and type of work what was accepted and what an accepted item cost in money and time, with intervals, and a ranking only with enough items. integrations now records whether somebody changed the code between the approval and the merge. No migration, and the flow of promotion is as before. make check passed on fe7f576. Not seen with real runs or on GitHub itself: the board stays empty until a real model has worked on an item.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
