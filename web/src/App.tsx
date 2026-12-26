@@ -7,6 +7,7 @@ import { NewItem } from "./newitem";
 import { PlanPage } from "./planpage";
 import { ReleasePage } from "./release";
 import { RunPage } from "./run";
+import { Scoreboard } from "./scoreboard";
 import { Text } from "./text";
 import { Link, loginAddress, Problem, useAddress } from "./ui";
 
@@ -54,6 +55,9 @@ export function App({ api }: { api: Api }) {
           <Link to="/backlog" current={url.pathname === "/backlog"}>
             Backlog
           </Link>
+          <Link to="/models" current={url.pathname === "/models"}>
+            Models
+          </Link>
           <Link to="/assistants" current={url.pathname === "/assistants"}>
             Assistants
           </Link>
@@ -82,6 +86,8 @@ export function App({ api }: { api: Api }) {
           <ItemPage key={url.pathname} api={api} repository={backlog[1]!} number={backlog[2]} person={person} />
         ) : backlog ? (
           <BacklogPage key={url.pathname} api={api} repository={backlog[1]!} query={url.searchParams} roles={person.roles} />
+        ) : url.pathname === "/models" ? (
+          <Scoreboard key={url.search} api={api} days={url.searchParams.get("days") === "30" ? 30 : 180} />
         ) : url.pathname === "/assistants" ? (
           <Assistants api={api} />
         ) : (

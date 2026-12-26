@@ -248,7 +248,7 @@ const attack = [
 function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new$|release$|view=list$)))|runs\/[0-9a-f-]+$)/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new$|release$|view=list$)))|runs\/[0-9a-f-]+$)/);
   const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {

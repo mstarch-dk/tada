@@ -79,6 +79,11 @@ var checks = []check{
 		paths: []string{"internal/failures/", "db/queries/failures.sql", "db/migrations/*_failure_classes.sql", "cmd/tada/failure*.go", "internal/runcontrol/runcontrol.go"},
 	},
 	{
+		name: "scoreboard-test", run: []string{"scoreboard-test"},
+		// The views of the classes, and what the reasons of a withdrawal are.
+		paths: []string{"internal/scoreboard/", "db/queries/scoreboard.sql", "cmd/tada/scoreboard*.go", "db/migrations/*_failure_classes.sql", "internal/promotion/keeper.go"},
+	},
+	{
 		// Its triggers and view are in the migration. It also runs the commands and
 		// every line of the instructions.
 		name: "backlog-test", run: []string{"backlog-test"},

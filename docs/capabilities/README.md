@@ -244,7 +244,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Does tada know if it is good, and does it improve?* **Score 2.**
 
-**Today:** there is a [baseline](../research/baseline.md) with clear [success criteria](../research/success-criteria.md), but it was measured by hand and outside tada. tada itself records cost, merges and reverts. The eval harness is written on a branch and is not merged, so it does not count yet.
+**Today:** there is a [baseline](../research/baseline.md) with clear [success criteria](../research/success-criteria.md), but it was measured by hand and outside tada. tada itself records cost, merges, edits by people before a merge, and reverts, and `tada scoreboard` shows them for each model. It has been tested with made-up runs only. The eval harness is written on a branch and is not merged, so it does not count yet.
 
 | Level | Means |
 | --- | --- |
@@ -254,7 +254,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | tada learns from failures and proposes improvements that are proven before they are used |
 
 - **To 4:** 21.1 [Eval harness].
-- **To 6:** real runs, 21.22 [Failure classification]. 21.25 [Scoreboard of models] records edits by people. Time of the reviewer: no task yet.
+- **To 6:** real runs, 21.22 [Failure classification]. Time of the reviewer: no task yet.
 - **To 8:** paired evaluation (phase 5, no task yet).
 
 ## Keep it current

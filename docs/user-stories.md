@@ -81,7 +81,7 @@ The numbers are those of the stories. Yellow is done by people, blue by tada. Al
 | 12 | [Get the change into the product](#12-get-the-change-into-the-product) | Built, not yet used for real | 12.20 [Integrations on the pilot], 21.19 [PR follow-up] |
 | 13 | [Know when a goal is reached](#13-know-when-a-goal-is-reached) | Missing | 21.16 [Acceptance traceability], for single items |
 | 14 | [Stay in control](#14-stay-in-control-of-money-and-risk) | Works | – |
-| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Partly | 21.25 [Scoreboard of models] |
+| 15 | [Not choose a model](#15-not-have-to-choose-a-model) | Partly | 21.28 [Comparison] |
 
 How the backlog is built, and who may do what in it, is decided in [ADR-0038](adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md). The work is TASK-29 [Shared backlog], which covers the backlog parts of stories 2 to 4 and 6 to 10.
 
@@ -283,7 +283,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 - [x] The operator can override it, but never has to
 - [ ] A better model is tried on known cases before it becomes the default
 
-**Today:** an administrator sets the models with [`tada models`](admin/models.md), for all repositories or for one, and a start needs no `--model`. tada refuses a combination that is not allowed before it costs anything. Nothing compares models before one becomes the default. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse. 21.25 [Scoreboard of models] is to do this.
+**Today:** an administrator sets the models with [`tada models`](admin/models.md), for all repositories or for one, and a start needs no `--model`. tada refuses a combination that is not allowed before it costs anything. **This is where measuring models belongs: behind the scenes, for the owner,** to choose a default and to notice when it gets worse. [`tada scoreboard`](admin/models.md#see-which-models-did-good-work) and the page *Models* show how much work of each model was accepted, and what that cost. No real run is in it yet. Models get different items there, so nothing compares them on the same known cases before one becomes the default. 21.28 [Comparison] is to do this.
 
 ## An example from start to end
 

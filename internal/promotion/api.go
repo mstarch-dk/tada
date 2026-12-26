@@ -298,7 +298,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			if !decided {
 				event = "change.rejected"
 			}
-			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: "rejected: " + reason})
+			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: Rejected + reason})
 			if err != nil {
 				return err
 			}

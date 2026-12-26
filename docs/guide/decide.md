@@ -124,3 +124,5 @@ tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it na
 ## Was it a good change?
 
 tada looks for reverts after the merge. Write `Caused-by: #<number of the pull request>` in the pull request that repairs a bad change, so that it counts. `tada outcomes` shows the share of changes that were reverted within 30 days, and how often each check that failed was accepted. If you accept the same check again and again, its rule needs a look.
+
+tada also records whether somebody changed the code between the approval and the merge. *Update branch* does not count as a change. The page **Models** shows [which models did good work](../admin/models.md#see-which-models-did-good-work).

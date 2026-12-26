@@ -301,7 +301,7 @@ This is the goal. The merge queue is not built.
 | Event | Effect |
 | --- | --- |
 | A commit to GitHub's `main` | The row is made again on it, and the gates run for each state that is new |
-| A person pushes to the pull request | The gates run for the row with their commit |
+| A person pushes to the pull request | The gates run for the row with their commit. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
 | A conflict with a commit on GitHub's `main` | Before the pull request, the change goes to a person. Afterwards it is left out of the row |
@@ -323,10 +323,10 @@ flowchart LR
   subgraph postgres["postgres"]
     promotions[("promotions<br/>every commit of the merge")]
     signals[("outcome_signals<br/>hashes, numbers, logins")]
-    metrics[("outcome_metrics<br/>reverted, blamed")]
+    metrics[("outcome_metrics<br/>reverted, blamed,<br/>code edited")]
   end
   api["api"]
-  viewer["Person<br/>tada outcomes"]
+  viewer["Person<br/>tada outcomes,<br/>tada scoreboard"]
   incident["Issues, alerts"]
 
   integrations -->|"reads, fixed patterns"| main

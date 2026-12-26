@@ -27,6 +27,15 @@ import (
 // its copy on Forgejo has. A person must say what is right.
 var ErrProductRewritten = errors.New("the history of the product was rewritten")
 
+// ClosedOnGitHub is why a change is withdrawn that a person did not want: closing
+// is the rejection (ADR-0040). Every other reason of integrations is no judgement
+// of the change, and internal/scoreboard tells them apart by this text.
+const ClosedOnGitHub = "the pull request was closed on GitHub without a merge"
+
+// Rejected begins the reason of a change that a person rejected in tada, also
+// after an approval.
+const Rejected = "rejected: "
+
 // Keeper copies the product's main to Forgejo, where runs start, promotes what a
 // person approved, and follows the open pull requests. Each change stands alone.
 // Its state is in Postgres and on the two hosts, so it can stop at any point
@@ -341,7 +350,7 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 	case pull.Merged:
 		why = "the pull request was merged into the branch " + pull.Base.Ref + " and not into main"
 	case pull.State == "closed":
-		why = "the pull request was closed on GitHub without a merge"
+		why = ClosedOnGitHub
 	case pull.Base.Ref != "main":
 		// The next round closes it.
 		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
