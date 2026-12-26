@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-26T11:33:18Z'
+updated_date: '2026-12-26T11:35:32Z'
 field_updated_at:
   status: '2026-12-26T10:52:43.542Z'
   assignee: '2026-12-26T10:52:43.542Z'
-  content: '2026-12-26T11:33:18.642Z'
+  content: '2026-12-26T11:35:32.705Z'
 labels:
   - phase-1
   - security
@@ -90,6 +90,8 @@ No slow suite is run to be safe. A control without a recent record gets only its
 2026-12-26, criterion 6, prepared: a summary for the owner with a recommendation is at the top of the document. The sign-off of the threat model is unchanged. Part 4 of TASK-30.2 makes the verdict on the approval of every promotion invalid for repositories with the permission.
 
 2026-12-26: the owner answered both questions, passed on by the session that coordinates the work. The key of the pilot has a limit of 30 euros at Mistral, in their words "30€"; the period is not known yet. Control 11 is now shown only locally, like the others that wait for the rehearsal. Criterion 1 stays open for one control: the leak test has to be done on the pilot (TASK-12.22 [Rehearsal on the pilot]).
+
+2026-12-26, the owner: the limit at Mistral is 30 euros per month.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

@@ -4,6 +4,9 @@ title: Rehearsal on the pilot with a test repository and made-up secrets
 status: To Do
 assignee: []
 created_date: '2026-12-26T11:02:27Z'
+updated_date: '2026-12-26T11:35:33Z'
+field_updated_at:
+  content: '2026-12-26T11:35:33.256Z'
 labels:
   - security
   - pilot
@@ -35,4 +38,6 @@ Threats T07, T11, T13, T20 and T29. No run of an agent has worked on the pilot s
 - [ ] #4 A test in the change that prints its environment shows no secret in the log of GitHub Actions
 - [ ] #5 The stop command of docs/runbooks/stop-runs.md ended a run on the pilot, and the runbook says so
 - [ ] #6 Afterwards the data level of the test repository is none, and the result with its cost is in TASK-12.17
+- [ ] #7 tada-bot/restore-test on the Forgejo of the pilot is deleted after a look at its content, once the test repository is there with its content and rules and without a difference; ProtectionDiffers has ended, and TASK-12.16 says so
+- [ ] #8 The notes and runbooks for a test restore name the test repository in place of restore-test, and it stays on the pilot
 <!-- AC:END -->
