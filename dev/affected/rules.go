@@ -61,7 +61,7 @@ var checks = []check{
 		paths: []string{
 			"internal/mcpgateway/", "deploy/agentgateway/", "dev/fakes/mcp/", "proto/agentgateway/", "db/queries/tools.sql", "db/migrations/*_tool_calls.sql",
 			// TestBacklog: the tools with which agents read and write.
-			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework.go",
+			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework*.go",
 			"db/queries/backlog_agents.sql", "db/queries/plans.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_rework_plans.sql",
 			"internal/runtoken/", "internal/redact/", "internal/untrusted/",
 		},
@@ -150,7 +150,7 @@ var checks = []check{
 			"dev/run-token-keys.sh", "dev/temporal-certs.sh", "dev/lock.sh", "dev/fixtures/build.sh", "dev/fixtures/go-stockroom/",
 			"internal/sandbox/sandboxtest/", "cmd/tada/", "internal/evals/", "internal/review/", "dev/evals/", "evals/", "definitions/agents/reviewer.yaml", "definitions/prompts/reviewer.yaml",
 			// TestPlan: the only runs of the planner and the reworker with OpenHands.
-			"internal/backlog/plan.go", "internal/backlog/rework.go", "definitions/agents/planner.yaml", "definitions/prompts/planner.yaml", "definitions/pipelines/planner.yaml",
+			"internal/backlog/plan.go", "internal/backlog/rework*.go", "definitions/agents/planner.yaml", "definitions/prompts/planner.yaml", "definitions/pipelines/planner.yaml",
 			"definitions/agents/reworker.yaml", "definitions/prompts/reworker.yaml", "definitions/pipelines/rework.yaml",
 			"dev/fixtures/seeded-defects/", "definitions/protected-paths/common.txt", "deploy/release-check.sh",
 		},
@@ -257,7 +257,7 @@ var checks = []check{
 		name: "bugfix-test", run: []string{"bugfix-test"},
 		// TestMaliciousBacklog, TestMaliciousSpecification and TestMaliciousRework: an
 		// agent that obeys the backlog, a hostile text or a hostile request. TestReleased: one that asks.
-		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework.go", "db/queries/plans.sql", "db/migrations/*_rework_plans.sql"}),
+		paths: slices.Concat(bugfixFlow, []string{"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/ask.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework*.go", "db/queries/plans.sql", "db/migrations/*_rework_plans.sql"}),
 	},
 	{
 		name: "gates-test", run: []string{"gates-test"},
@@ -317,7 +317,7 @@ var pinned = append([]string{
 	"deploy/helm/tada-deps/templates/network-policies.yaml", "deploy/helm/tada-sandboxes/", "internal/sandbox/",
 	"internal/runcreds/", "internal/runtoken/", "internal/artifact/", "dev/run-token-keys.sh", "db/migrations/*_database_roles.sql",
 	"internal/auth/approval.go", "internal/auth/assistants.go", "internal/platformconfig/", "deploy/release-check.sh",
-	"internal/mcpgateway/", "deploy/agentgateway/", "internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/rework.go", "db/migrations/*_backlog_for_agents.sql",
+	"internal/mcpgateway/", "deploy/agentgateway/", "internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/rework*.go", "db/migrations/*_backlog_for_agents.sql",
 }, protectedPaths...)
 
 // quick are the files that need no slow check: the quick checks cover them, or
