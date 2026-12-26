@@ -74,7 +74,7 @@ Commands that read have `--json` for programs.
 | --- | --- | --- |
 | `tada status` | Which runs work, wait, or ask a person something, what is paused, where nothing new begins and why, and which repositories may work without an approval | viewer |
 | `tada follow <run id>` | Follows a run until it ends or asks something. Ctrl-C ends only the following | viewer |
-| `tada show <run id>` | Why it ended, what it cost, and where its results are. If it waits for a person: its plan and its questions | viewer |
+| `tada show <run id>` | Why it ended, what it cost, where its results are, and what became of its change: whether it waits for a decision, or was approved, merged, rejected or withdrawn. If it waits for a person: its plan and its questions | viewer |
 | `tada answer <run id> <version> [<number>=<answer>]...` | [Answers a run that waits](runs.md#answer-a-run), or lets it do its plan. `--comment` adds something | operator |
 | `tada transcript <run id>` | What the agents said and did. tada records that you read it | operator, or higher if the repository requires it |
 | `tada message <run id> <text>` | Tells the agent something. Counts as steering | operator |
@@ -99,7 +99,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada scoreboard [--days <number>] [owner/name]` | [Which models did which work](../admin/models.md#see-which-models-did-good-work) in the last 180 days, how much of it was accepted, and what that cost. The page **Models** shows the same | viewer |
+| `tada scoreboard [--days <number>] [owner/name]` | [Which models did which work](../admin/models.md#see-which-models-did-good-work) in the last 180 days, how much of it was accepted, and what that cost, for each version of a model. Below that, how each provider and its models answered. The page **Models** shows the same | viewer |
 | `tada failures [--days <number>] [owner/name]` | [Why runs failed](runs.md#why-runs-fail), by class, model and version of the definitions, and what came of the others. `--made-up` adds runs without a real model | viewer |
 | `tada failures check [owner/name]` | Failed runs without a class, and a sample to confirm | viewer |
 | `tada failures classify <run id> <class> [reason]` | Your word on why a run failed. The last one counts | operator |
@@ -128,7 +128,7 @@ Commands that read have `--json` for programs.
 | `tada repositories` | The repositories that tada knows, and which model providers may see the code of each | viewer |
 | `tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>` | [Makes a repository known](../admin/repositories.md#5-tell-tada-about-it), at the data level `none` | admin |
 | `tada repositories level <owner/name> <none, eu or standard> <reason>` | [Sets who may see its code](../admin/repositories.md#6-decide-who-may-see-its-code), from the next call of a model on | admin |
-| `tada models` | The model of each role, and the models that tada knows | viewer |
+| `tada models` | The model of each role, and the models that tada knows, with the provider, the family and the data levels of each | viewer |
 | `tada models set <role> <model> [<owner/name>]` | [Sets the model of a role](../admin/models.md), for all repositories or for one | admin |
 | `tada models unset <role> [<owner/name>]` | Removes that setting | admin |
 | `tada tools` | Tools of the MCP servers, and which of them runs can use | viewer |

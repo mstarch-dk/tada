@@ -22,7 +22,7 @@ let edits: EditItemsRequest[];
 let created: CreateItemRequest[];
 let taken: TakeItemRequest[];
 let listed: ListItemsRequest[];
-let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError };
+let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError; refuseNew?: ConnectError; refuseList?: ConnectError; slow?: Promise<void> };
 
 /** What `server` says, for the page at the address where the browser is. */
 function show() {
@@ -32,6 +32,7 @@ function show() {
     service(BacklogService, {
       listItems(request) {
         listed.push(request);
+        if (server.refuseList) throw server.refuseList;
         return { items: server.items };
       },
       listRequests: () => ({ requests: server.requests }),
@@ -43,9 +44,11 @@ function show() {
         edits.push(request);
         return {};
       },
-      createItem(request) {
+      async createItem(request) {
+        await server.slow;
+        if (server.refuseNew) throw server.refuseNew;
         created.push(request);
-        return { item: item("MR-9") };
+        return { item: item(`MR-${8 + created.length}`) };
       },
       takeItem(request) {
         taken.push(request);
@@ -63,6 +66,18 @@ function open(address: string, change: Partial<typeof server> = {}) {
 }
 
 const backlog = "/backlog/acme/market-radar";
+
+/** A field with suggestions. Its name is that of its label. */
+const box = (name: string) => screen.getByRole<HTMLInputElement>("combobox", { name });
+const type = (name: string, value: string) => {
+  fireEvent.focus(box(name));
+  fireEvent.change(box(name), { target: { value } });
+};
+const press = (name: string, ...keys: string[]) => keys.forEach((key) => fireEvent.keyDown(box(name), { key }));
+const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")]; // not those of a select
+const suggested = () => options().map((option) => option.textContent);
+const marked = () => options().find((option) => option.getAttribute("aria-selected") === "true")!;
+const chosenIn = (name: string) => [...(screen.queryByRole("list", { name })?.querySelectorAll("li > span") ?? [])].map((e) => e.textContent);
 
 beforeEach(() => {
   window.scrollTo = () => {}; // jsdom has none
@@ -140,14 +155,15 @@ test("each change names the version on the page, and only what was changed", asy
   expect((await next(1)).acceptanceCriteria.check).toEqual([5]);
   fireEvent.click(screen.getAllByText("Edit")[0]!);
   fireEvent.change(screen.getByLabelText("Priority"), { target: { value: "high" } });
-  fireEvent.change(screen.getByLabelText(/^Labels/), { target: { value: "b\nc, with a comma" } });
+  fireEvent.click(screen.getByLabelText("Remove a from Labels"));
+  type("Labels", "c, with a comma");
   fireEvent.click(screen.getByLabelText(/^Public/));
   fireEvent.click(screen.getByText("Save"));
   const facts = await next(2);
   expect(facts).toMatchObject({ priority: "high", public: true, labels: { add: ["c, with a comma"], remove: ["a"] } });
   for (const name of ["type", "milestone", "rank", "forPerson", "assignees"]) expect(facts).not.toHaveProperty(name);
-  fireEvent.change(screen.getByLabelText("Number, such as MR-12"), { target: { value: "MR-2" } });
-  fireEvent.submit(screen.getByLabelText("Number, such as MR-12"));
+  type("Item", "mr-2");
+  fireEvent.click(screen.getByLabelText("Add the link"));
   expect((await next(3)).blockedBy.add).toEqual(["MR-2"]);
   fireEvent.click(screen.getByLabelText("Remove the link to MR-3"));
   expect((await next(4)).related.remove).toEqual(["MR-3"]);
@@ -236,7 +252,8 @@ test("the address has every filter, and a reload shows the same list", async () 
   fireEvent.change(screen.getByLabelText("Priority"), { target: { value: "high" } });
   fireEvent.change(screen.getByLabelText("Can begin or blocked"), { target: { value: "blocked" } });
   fireEvent.change(screen.getByLabelText("State"), { target: { value: "in_progress" } });
-  fireEvent.change(await screen.findByLabelText("Milestone"), { target: { value: "m-1" } });
+  type("Milestone", "phase");
+  press("Milestone", "Enter");
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "total" } });
   fireEvent.submit(screen.getByLabelText("Search"));
   const wanted = {
@@ -300,12 +317,13 @@ test("a sub-task is one click from its parent, on the page and on the map, and b
   cleanup();
   open(`${backlog}/MR-1`, { details: { item: item("MR-1", { milestone: "m-1", labels: ["ui", "plan", "with, comma"] }) } });
   fireEvent.click(await screen.findByText("Add sub-task"));
-  expect((await screen.findByLabelText<HTMLTextAreaElement>(/^Labels/)).value).toBe("ui\nwith, comma"); // plan marks the epic of a plan
-  expect(screen.getByLabelText<HTMLSelectElement>("Milestone").value).toBe("m-1");
+  await screen.findByLabelText("Title");
+  expect(chosenIn("Labels")).toEqual(["ui", "with, comma"]); // plan marks the epic of a plan
+  expect(chosenIn("Milestone")).toEqual(["Phase 1"]);
   expect(document.activeElement).toBe(screen.getByLabelText("Title"));
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Totals" } });
-  fireEvent.change(screen.getByLabelText("Milestone"), { target: { value: "m-2" } });
-  fireEvent.change(screen.getByLabelText(/^Labels/), { target: { value: "ui" } });
+  type("Milestone", "phase 2"); // counts, although nobody pressed Enter
+  fireEvent.click(screen.getByLabelText("Remove with, comma from Labels"));
   server.details = { item: item("MR-9"), links: [{ kind: "parent", number: "MR-1", title: "The epic", state: "ready" }] };
   fireEvent.click(screen.getByText("Create"));
   expect((await screen.findByRole("status")).textContent).toContain("MR-9 was created as a sub-task of MR-1 The epic.");
@@ -315,9 +333,68 @@ test("a sub-task is one click from its parent, on the page and on the map, and b
   expect(window.location.pathname).toBe(`${backlog}/MR-1`);
 });
 
+const nextTitle = () => screen.getByLabelText<HTMLInputElement>("Title of the next sub-task");
+const sendTitle = (title: string) => {
+  fireEvent.change(nextTitle(), { target: { value: title } });
+  fireEvent.submit(nextTitle());
+};
+
+test("several sub-tasks are added title by title, without waiting for the server, all ready or all drafts", async () => {
+  let answer = () => {};
+  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { milestone: "m-1", labels: ["ui", "plan"] }) }, milestones: [{ key: "m-1", title: "Phase 1" }], slow: new Promise((done) => (answer = done)) });
+  fireEvent.click(await screen.findByText("Add several sub-tasks"));
+  expect(document.activeElement).toBe(nextTitle());
+  screen.getByText(/Each gets the milestone Phase 1 and the label ui\./);
+  fireEvent.click(screen.getByLabelText(/^Only drafts/));
+  sendTitle(" First ");
+  expect(nextTitle().value).toBe("");
+  expect(document.activeElement).toBe(nextTitle());
+  sendTitle("   "); // no item without a title
+  sendTitle("Second");
+  fireEvent.change(nextTitle(), { target: { value: "Half ty" } });
+  expect(screen.getByText<HTMLButtonElement>("Close").disabled).toBe(true);
+  answer();
+  const log = screen.getByRole("log");
+  await waitFor(() => expect([...log.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["MR-9 First", "MR-10 Second"]));
+  expect(created.map(({ change }) => change)).toMatchObject(["First", "Second"].map((title) => ({ title, parent: "MR-1", state: "draft", milestone: "m-1", labels: { add: ["ui"] } })));
+  // The page loads its links again, and what is typed stays.
+  await waitFor(() => expect(screen.getByText<HTMLButtonElement>("Refresh").disabled).toBe(false));
+  expect(nextTitle().value).toBe("Half ty");
+  fireEvent.click(screen.getByLabelText("Ready"));
+  sendTitle("Third");
+  await waitFor(() => expect(created.at(-1)!.change).toMatchObject({ title: "Third", state: "ready" }));
+});
+
+test("a sub-task that was refused keeps its title in a field, says why, and can be sent again", async () => {
+  const { container } = open(`${backlog}/MR-1`, { details: { item: hostile("MR-1") }, refuseNew: new ConnectError(attack, Code.InvalidArgument), milestones: [{ key: attack, title: attack }] });
+  fireEvent.click(await screen.findByText("Add several sub-tasks"));
+  sendTitle(attack.replaceAll("\n", " "));
+  fireEvent.change(nextTitle(), { target: { value: "The next one" } });
+  const refused = await screen.findByLabelText<HTMLInputElement>("Title that was not created");
+  expect(refused.value).toContain("<script>window.attacked=true</script>");
+  expect(nextTitle().value).toBe("The next one");
+  expect(screen.getByRole("alert").textContent).toContain("<script>window.attacked=true</script>");
+  onlyText(container);
+  server.refuseNew = undefined;
+  fireEvent.change(refused, { target: { value: "Better" } });
+  fireEvent.submit(refused);
+  expect(document.activeElement).toBe(nextTitle());
+  await screen.findByText("MR-9 Better", { selector: "a" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(created).toHaveLength(1);
+  server.refuseNew = new ConnectError("no", Code.InvalidArgument);
+  sendTitle("Not needed");
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByText("Remove", { selector: ".refused button" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("an archived milestone is not suggested, and Cancel goes back to the parent", async () => {
   open(`${backlog}/new?parent=MR-1`, { details: { item: item("MR-1", { milestone: "m-1" }) }, milestones: [{ key: "m-1", title: "Phase 1", archived: true }] });
-  expect((await screen.findByLabelText<HTMLSelectElement>("Milestone")).value).toBe("");
+  await screen.findByLabelText("Title");
+  expect(chosenIn("Milestone")).toEqual([]);
+  press("Milestone", "ArrowDown");
+  expect(suggested()).toEqual([]);
   fireEvent.click(screen.getByText("Cancel"));
   expect(window.location.pathname).toBe(`${backlog}/MR-1`);
 });
@@ -381,10 +458,126 @@ test("a blocker whose link is refused stays, says why, and the link can be tried
   expect(created).toHaveLength(1);
 });
 
+const some = [
+  item("MR-1", { title: "Billing", labels: ["money", "ui"], assignees: ["mona"], takenBy: "claude, the assistant of ada", state: "in_progress" }),
+  item("MR-2", { title: "Old totals", labels: ["ui"], state: "done", takenBy: "the agent of run 1" }), item("MR-12", { title: "Totals", labels: ["ui"], takenBy: "tada" }), item("MR-20", { title: "Rounding of totals" }),
+];
+
+test("an item is found by a part of its number or title, with the keyboard, and shown with title and state", async () => {
+  open(`${backlog}/new`, { items: some });
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New" } });
+  type("Part of", "BILL");
+  await waitFor(() => expect(suggested()).toEqual(["MR-1 Billing in progress"]));
+  expect(box("Part of").getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById(box("Part of").getAttribute("aria-activedescendant")!)).toBe(marked());
+  press("Part of", "Enter");
+  expect(chosenIn("Part of")).toEqual(["MR-1 Billing in progress"]);
+  expect(box("Part of").value).toBe("");
+  type("Part of", "20");
+  press("Part of", "Enter");
+  expect(chosenIn("Part of")).toEqual(["MR-20 Rounding of totals ready"]); // in place of the first
+
+  type("Waits for", "total");
+  expect(suggested()).toEqual(["MR-12 Totals ready", "MR-20 Rounding of totals ready", "MR-2 Old totals done"]); // what is open comes first
+  press("Waits for", "ArrowDown", "Enter");
+  type("Waits for", "mr-1");
+  expect(suggested()).toEqual(["MR-1 Billing in progress", "MR-12 Totals ready"]); // the exact one first
+  press("Waits for", "Escape");
+  expect(suggested()).toEqual([]);
+  expect(box("Waits for").value).toBe("mr-1");
+  press("Waits for", "ArrowDown", "ArrowUp"); // from the first to the last
+  fireEvent.click(marked());
+  type("Waits for", "MR-99"); // younger than the page
+  press("Waits for", "Enter");
+  expect(chosenIn("Waits for")).toEqual(["MR-20 Rounding of totals ready", "MR-12 Totals ready", "MR-99"]);
+  fireEvent.click(screen.getByLabelText("Remove MR-20 from Waits for"));
+  expect(document.activeElement).toBe(box("Waits for"));
+  type("Waits for", "nothing like this");
+  screen.getByText("Nothing has this in its name.");
+  type("Waits for", "");
+  expect(fireEvent.keyDown(box("Waits for"), { key: "Enter" })).toBe(false); // one Enter too many does not send the form
+  fireEvent.click(screen.getByText("Create"));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]!.change).toMatchObject({ parent: "MR-20", blockedBy: { add: ["MR-12", "MR-99"] } });
+});
+
+test("labels and people are suggested from the repository, the most used first, and new ones are welcome", async () => {
+  open(`${backlog}/new`, { items: some });
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New" } });
+  await waitFor(() => (fireEvent.click(box("Labels")), expect(suggested()).toEqual(["ui", "money"])));
+  type("Labels", "mon");
+  press("Labels", "Enter"); // nothing is marked, so the text counts
+  type("Labels", "u");
+  press("Labels", "ArrowDown", "Enter");
+  type("Labels", "new, with a comma");
+  expect(suggested()).toEqual([]);
+  expect(chosenIn("Labels")).toEqual(["mon", "ui"]);
+  fireEvent.blur(box("Labels"));
+  fireEvent.click(box("Assigned to"));
+  expect(suggested()).toEqual(["ada", "mona"]); // not tada, and no agent
+  fireEvent.click(screen.getByText("ada"));
+  fireEvent.click(screen.getByText("Create"));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]!.change).toMatchObject({ labels: { add: ["mon", "ui", "new, with a comma"] }, assignees: { add: ["ada"] } });
+});
+
+test("the page of an item loads suggestions only when somebody goes into a field, and never suggests the item itself", async () => {
+  open(`${backlog}/MR-1`, { items: some, details: { item: item("MR-1", { milestone: "m-0" }) }, milestones: [{ key: "m-0", title: "Before", archived: true }, { key: "m-1", title: "Phase 1", itemCount: 4, doneCount: 1 }] });
+  await screen.findByText("Work and cost");
+  expect(listed).toHaveLength(0);
+  type("Item", "mr-1");
+  await waitFor(() => expect(suggested()).toEqual(["MR-12 Totals ready"]));
+  expect(listed).toHaveLength(1);
+  press("Item", "Enter");
+  fireEvent.click(screen.getByLabelText("Add the link"));
+  await waitFor(() => expect(edits.at(-1)?.change).toMatchObject({ blockedBy: { add: ["MR-12"] } }));
+  await waitFor(() => expect(chosenIn("Item")).toEqual([]));
+  fireEvent.click(screen.getAllByText("Edit")[0]!);
+  expect(chosenIn("Milestone")).toEqual(["Before"]);
+  fireEvent.click(box("Milestone"));
+  expect(suggested()).toEqual(["Phase 1 1 of 4 done"]);
+  fireEvent.click(options()[0]!);
+  fireEvent.click(screen.getByText("Save"));
+  await waitFor(() => expect(edits.at(-1)?.change).toMatchObject({ milestone: "m-1" }));
+  expect(listed).toHaveLength(1);
+});
+
+test("without suggestions the fields still take what is typed", async () => {
+  open(`${backlog}/new`, { refuseList: new ConnectError("the database is away", Code.Unavailable) });
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "New" } });
+  await screen.findByText(/So nothing is suggested here/);
+  type("Part of", "mr-7");
+  type("Labels", "ui");
+  fireEvent.click(screen.getByText("Create"));
+  await waitFor(() => expect(created).toHaveLength(1));
+  expect(created[0]!.change).toMatchObject({ parent: "MR-7", labels: { add: ["ui"] } });
+});
+
+test("a suggested filter counts at once, and the search opens the item that somebody chooses", async () => {
+  open(`${backlog}?view=list`, { items: some });
+  await screen.findByLabelText("Move MR-1 up");
+  type("Label", "mo");
+  await waitFor(() => expect(suggested()).toEqual(["money"]));
+  press("Label", "ArrowDown", "Enter");
+  expect(inAddress()).toEqual({ view: "list", label: "money" });
+  fireEvent.click(box("Taken by"));
+  expect(suggested()).toEqual(["ada", "tada"]);
+  fireEvent.click(screen.getByText("ada"));
+  expect(inAddress()).toEqual({ view: "list", label: "money", taken: "ada" });
+  type("Search", "round");
+  expect(box("Search").getAttribute("aria-activedescendant")).toBeNull(); // so Enter searches in all texts
+  fireEvent.submit(box("Search"));
+  expect(inAddress()).toMatchObject({ q: "round" });
+  type("Search", "round");
+  type("Search", "roun");
+  press("Search", "ArrowDown", "Enter");
+  expect(window.location.pathname).toBe(`${backlog}/MR-20`);
+});
+
 test("a viewer sees everything and changes nothing", async () => {
   const { container } = open(`${backlog}/MR-1`, { role: "viewer", details: { item: item("MR-1"), description: "Why", acceptanceCriteria: [{ number: 1, text: "c" }], questions: [{ number: 1, text: "q" }] } });
   await screen.findByText("Why");
-  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
+  for (const add of ["Add sub-task", "Add several sub-tasks", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
   expect([...container.querySelectorAll("main button")].map((b) => b.textContent)).toEqual(["Refresh"]);
   expect(container.querySelectorAll("main input:not(:disabled), main textarea, main select")).toHaveLength(0);
   cleanup();
@@ -398,7 +591,7 @@ test("a viewer sees everything and changes nothing", async () => {
   cleanup();
   open(backlog, { items: [item("MR-1", { children: 1 }), item("MR-2", { parent: "MR-1" })] });
   await screen.findByText("0 of 1 done");
-  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
+  for (const add of ["Add sub-task", "Add several sub-tasks", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
 });
 
 // Threat T12: every text that an agent or a person can write has this in it.
@@ -412,7 +605,7 @@ function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
   for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new(\?(parent|blocks|from)=[A-Z]+-\d+)?$|release$|view=list(&mine=1)?$)))|runs\/[0-9a-f-]+$)/);
-  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role", "tabindex"];
+  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role", "tabindex", "maxlength", "id", "for", "autocomplete", "aria-autocomplete", "aria-expanded", "aria-controls", "aria-activedescendant", "aria-describedby", "aria-selected", "aria-live"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {
     const names = element.namespaceURI === "http://www.w3.org/2000/svg" ? drawing : allowed;
@@ -446,6 +639,14 @@ test("hostile text on the map and in the list is only text", async () => {
   const list = open(`${backlog}?view=list&${new URLSearchParams(["q", "state", "milestone", "label", "assignee", "taken", "type", "priority", "work"].map((name) => [name, attack]))}`, more);
   await waitFor(() => expect(list.container.querySelector("tbody")).not.toBeNull());
   onlyText(list.container);
+  expect(chosenIn("Milestone")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("list", { name: "Milestone" }).querySelector("button")!);
+  for (const name of ["Search", "Label", "Assigned to", "Taken by", "Milestone"]) {
+    type(name, name === "Search" ? "MR-" : "IMG");
+    await waitFor(() => expect(suggested().length, name).toBeGreaterThan(0));
+    onlyText(list.container);
+    fireEvent.blur(box(name));
+  }
   expect(fetched).not.toHaveBeenCalled();
 });
 
@@ -454,7 +655,7 @@ test("hostile text on the page of an item is only text, also while it is edited 
   const criteria = [{ number: 1, text: attack }];
   const value = create(ValueSchema, { kind: { case: "structValue", value: { fields: { [attack]: { kind: { case: "stringValue", value: attack } } } } } });
   const { container } = open(`${backlog}/MR-1`, {
-    details: {
+    items: [hostile("MR-1"), hostile("MR-2"), hostile(attack)], details: {
       item: hostile("MR-1"), description: attack, plan: attack, notes: attack, finalSummary: attack, acceptanceCriteria: criteria, definitionOfDone: criteria, sourceUrl: `https://evil.example/${attack}`,
       links: [{ kind: "blocked_by", number: attack, title: attack, state: attack }, { kind: "child", number: "MR-2", title: attack, state: attack }], references: [attack], documentation: ["https://evil.example/docs"], decisions: [attack], changedFiles: [attack],
       requests: [{ number: 1, question: attack, reason: attack, askedBy: attack, answer: attack, answeredBy: attack, answerReason: attack, item: attack }],
@@ -468,6 +669,15 @@ test("hostile text on the page of an item is only text, also while it is edited 
   expect(container.textContent!.split("<script>window.attacked=true</script>").length).toBeGreaterThan(35);
 
   for (const button of screen.getAllByText("Edit")) fireEvent.click(button);
+  for (const name of ["Item", "Milestone", "Labels", "Assigned to"]) {
+    if (chosenIn(name).length > 0 && name !== "Milestone") fireEvent.click(screen.getAllByRole("list", { name })[0]!.querySelector("button")!);
+    type(name, "img");
+    await waitFor(() => expect(suggested().length, name).toBeGreaterThan(0));
+    onlyText(container);
+    if (name === "Item") press(name, "Enter"); // as chosen it is only text too
+    fireEvent.blur(box(name));
+  }
+  onlyText(container);
   server.refuse = new ConnectError(attack, Code.Aborted);
   server.history = [...server.history, change(attack, attack)];
   fireEvent.click(screen.getAllByLabelText("Remove criterion 1")[0]!);

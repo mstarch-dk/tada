@@ -2,8 +2,8 @@ import { ConnectError } from "@connectrpc/connect";
 import { useState } from "react";
 import { useLoad, type Api } from "./api";
 import type { RepositorySummary } from "./gen/tada/v1/overview_pb";
-import { Text } from "./text";
-import { backlogAddress, Badge, euro, ItemLink, Link, Problem, Time } from "./ui";
+import { plain, Text } from "./text";
+import { backlogAddress, Badge, euro, ItemLink, Link, mayChange, Problem, Time } from "./ui";
 
 interface Page<T> {
   rows: T[];
@@ -117,7 +117,7 @@ export function Runs({ api, undecided, item }: { api: Api; undecided: boolean; i
 }
 
 /** The repositories with a backlog, and the newest items of all of them. */
-export function Backlogs({ api }: { api: Api }) {
+export function Backlogs({ api, roles }: { api: Api; roles: string[] }) {
   const [repositories, setRepositories] = useState<RepositorySummary[]>([]);
   const pages = usePages(async (before) => {
     const answer = await api.overview.listWorkItems({ before });
@@ -139,6 +139,7 @@ export function Backlogs({ api }: { api: Api }) {
               <th>Repository</th>
               <th className="number">Open</th>
               <th className="number">Done</th>
+              {mayChange(roles) && <th>Add</th>}
             </tr>
           </thead>
           <tbody>
@@ -156,6 +157,13 @@ export function Backlogs({ api }: { api: Api }) {
                 </td>
                 <td className="number">{repository.openItems}</td>
                 <td className="number">{repository.doneItems}</td>
+                {mayChange(roles) && (
+                  <td>
+                    <Link to={backlogAddress(repository.name, "new")} label={`New item in ${plain(repository.name)}`}>
+                      New item
+                    </Link>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

@@ -1,5 +1,5 @@
 import { useLoad, type Api } from "./api";
-import type { Figure, ModelScore, Ranking } from "./gen/tada/v1/scoreboard_pb";
+import type { Figure, ModelScore, ProviderUse, Ranking, Use } from "./gen/tada/v1/scoreboard_pb";
 import { Text } from "./text";
 import { Link, Problem, Section } from "./ui";
 
@@ -63,6 +63,74 @@ function Best({ ranking, least }: { ranking: Ranking; least: number }) {
       {list("Most accepted", ranking.byAccepted, ranking.acceptedClose)}
       {list("Least cost for each accepted item", ranking.byCost, ranking.costClose)}
     </>
+  );
+}
+
+/** Two versions under one name are two models. */
+function Version({ of }: { of: { version: string; versionUnknown: boolean } }) {
+  if (of.versionUnknown) return <span className="under">version not known</span>;
+  return of.version ? (
+    <span className="under">
+      version <Text>{of.version}</Text>
+    </span>
+  ) : null;
+}
+
+function Calls({ use }: { use?: Use }) {
+  if (!use) return null;
+  return (
+    <>
+      <td className="number">{String(use.calls)}</td>
+      <td className="number">{String(use.outages)}</td>
+      <td className="number">{String(use.otherFailures)}</td>
+      <td className="number">{String(use.retries)}</td>
+      <td className="number">{Math.round(use.medianSeconds)} s</td>
+      <td className="number">{percent(use.cached)}</td>
+      <td className="number">{euros(Number(use.costMicroeuro))}</td>
+    </>
+  );
+}
+
+/** How the calls went. A provider can fail although its models are good. */
+function Providers({ providers }: { providers: ProviderUse[] }) {
+  return (
+    <Section title="Providers" note="All calls that reached a provider, also for evaluations. Below each provider are its models. This says nothing about the quality of their work.">
+      <div className="scores">
+        <table>
+          <thead>
+            <tr>
+              <th>Provider and model</th>
+              <th className="number">Calls</th>
+              <th className="number">Failed because of the provider</th>
+              <th className="number">Failed for another reason</th>
+              <th className="number">Tried again</th>
+              <th className="number">Time of an answer (median)</th>
+              <th className="number">Input from the cache</th>
+              <th className="number">Cost</th>
+            </tr>
+          </thead>
+          {providers.map((p) => (
+            <tbody key={p.provider}>
+              <tr>
+                <th scope="rowgroup">
+                  <Text>{p.provider}</Text>
+                </th>
+                <Calls use={p.total} />
+              </tr>
+              {p.models.map((m) => (
+                <tr key={`${m.model} ${m.version}`}>
+                  <td>
+                    <Text>{m.model}</Text>
+                    <Version of={m} />
+                  </td>
+                  <Calls use={m.use} />
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </Section>
   );
 }
 
@@ -131,9 +199,15 @@ export function Scoreboard({ api, days }: { api: Api; days: number }) {
                 </thead>
                 <tbody>
                   {scores.map((s) => (
-                    <tr key={s.model}>
+                    <tr key={`${s.provider} ${s.model} ${s.version}`}>
                       <th scope="row">
                         <Text>{s.model}</Text>
+                        <Version of={s} />
+                        {s.provider && (
+                          <span className="under">
+                            from <Text>{s.provider}</Text>
+                          </span>
+                        )}
                         <span className="under">{results(s)} with a result</span>
                         <Rest score={s} />
                       </th>
@@ -166,6 +240,7 @@ export function Scoreboard({ api, days }: { api: Api; days: number }) {
           </Section>
         );
       })}
+      {data && data.providers.length > 0 && <Providers providers={data.providers} />}
     </>
   );
 }

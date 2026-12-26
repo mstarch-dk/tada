@@ -123,7 +123,7 @@ func TestConditions(t *testing.T) {
 			func() { workflow("other.yaml", "on: pull_request_target") }},
 		{"cannot be judged", func() { workflow("other.yaml", "on: [") }, func() { workflow("other.yaml", "on: push") }},
 		{"cannot be read", func() { workflow("other.yaml", "# "+strings.Repeat("x", workflowSize)) }, func() { workflow("other.yaml", "on: push") }},
-		{"rules on main are not complete", func() { h.rules[1]["enforcement"] = "disabled" }, func() { h.rules[1]["enforcement"] = "active" }},
+		{"rules at GitHub are not complete", func() { h.rules[1]["enforcement"] = "disabled" }, func() { h.rules[1]["enforcement"] = "active" }},
 		{"CODEOWNERS", func() { h.codeowners += "x" }, func() { h.codeowners = strings.TrimSuffix(h.codeowners, "x") }},
 		{"the app of tada has an exception", func() { h.rules[0]["current_user_can_bypass"] = "always" }, func() { h.rules[0]["current_user_can_bypass"] = "never" }},
 		{"default branch is dev", func() { h.about["default_branch"] = "dev" }, func() { h.about["default_branch"] = "main" }},

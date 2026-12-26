@@ -87,7 +87,7 @@ const githubActions = 15368 // the number of the app, the same for everybody
 
 // rulesets are the rules of ADR-0016 and ADR-0025. GitHub applies all of them.
 // The owner can complete a pull request against each, also when a check fails or
-// GitHub has no machine to run it. Nobody else can.
+// GitHub has no machine to run it. Nobody else can. The last one is for tags.
 func (p Product) rulesets() []ruleset {
 	checks := func(upToDate bool) rule {
 		var list []any
@@ -117,6 +117,19 @@ func (p Product) rulesets() []ruleset {
 		made("main", owner, rule{Type: "deletion"}, rule{Type: "non_fast_forward"}, pull(0), checks(false)),
 		made("tada: only people change main", owner, rule{Type: "update"}),
 		made("tada: pull requests", owner, rule{Type: "required_signatures"}, pull(1), checks(true)),
+		onlyPeoplePushTags(),
+	}
+}
+
+// onlyPeoplePushTags is for all tags. A tag can start a workflow that publishes,
+// and the right of tada's app to push a branch would cover it (T11 and T17). The
+// exception is not only for pull requests, because a tag has none.
+func onlyPeoplePushTags() ruleset {
+	return ruleset{
+		Name: "tada: only people push tags", Target: "tag", Enforcement: "active",
+		Exceptions: &[]exception{{ID: 5, Type: "RepositoryRole", Mode: "always"}},
+		Rules:      []rule{{Type: "creation"}, {Type: "update"}, {Type: "deletion"}},
+		Conditions: object{"ref_name": object{"include": []any{"~ALL"}, "exclude": []any{}}},
 	}
 }
 
@@ -211,7 +224,11 @@ func compare(want, got ruleset) []string {
 		found = append(found, fmt.Sprintf("it is %s for a %s, want %s for a %s", got.Enforcement, got.Target, want.Enforcement, want.Target))
 	}
 	if !reflect.DeepEqual(got.Conditions, want.Conditions) {
-		found = append(found, "it is for other branches than the default one")
+		if want.Target == "tag" {
+			found = append(found, "it is not for all tags")
+		} else {
+			found = append(found, "it is for other branches than the default one")
+		}
 	}
 	rules := map[string]object{}
 	for _, r := range got.Rules {
@@ -284,12 +301,22 @@ func (g GitHub) Apply(ctx context.Context, p Product) error {
 	if g.Token == "" {
 		return errors.New("the rules of GitHub need the token of an administrator")
 	}
+	return g.set(ctx, p, p.rulesets())
+}
+
+// ProtectTags makes only the rule for tags. It is for the test repository, whose
+// other rules a person made (docs/runbooks/github-app.md).
+func (g GitHub) ProtectTags(ctx context.Context, repository string) error {
+	return g.set(ctx, Product{Repository: repository}, []ruleset{onlyPeoplePushTags()})
+}
+
+func (g GitHub) set(ctx context.Context, p Product, rulesets []ruleset) error {
 	there, err := g.rulesets(ctx, p)
 	if err != nil {
 		return err
 	}
 	path := "/repos/" + p.Repository + "/rulesets"
-	for _, want := range p.rulesets() {
+	for _, want := range rulesets {
 		got, ok := there[want.Name]
 		switch {
 		case !ok:
