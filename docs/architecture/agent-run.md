@@ -75,6 +75,7 @@ sequenceDiagram
   T->>P: result, with the id
   Note over P: cuts a long result and says so
   P-->>T: checked result
+  Note over T: passes on only this, no error,<br/>notification or request of a server
   T-->>O: result
 ```
 
@@ -123,6 +124,7 @@ The run token names one of four modes: `live`; `record`, which also stores the r
 | In replay, a request was not recorded | The call fails, and nothing is sent |
 | The budget does not allow the next model call | The call is refused, and nothing is sent |
 | `mcp-gateway` does not answer | The tool call is refused |
+| A tool server answers with an error of the protocol or of HTTP | The agent gets a text of tada with the number of the error, and none of the words of the server. The call stays `pending` in `tool_calls` |
 | `agentgateway` does not answer when the agent starts | OpenHands works without the tools |
 | The environment has no `agentgateway` | The agent works without tools, and the worker says so in its log |
 | The agent needs information | The run ends with its question. If it may wait, it does so without a sandbox, see [pipeline.md](pipeline.md#when-a-run-waits-for-a-person) |
