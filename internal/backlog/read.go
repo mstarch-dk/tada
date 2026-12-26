@@ -57,11 +57,15 @@ type Filter struct {
 	Milestone                 string   // its key or title
 	Parent                    string   // a number
 	Assignee                  string
+	TakenBy                   string // a login, also for the assistants of that person, or tada
+	Mine                      bool   // taken by whoever asks or by their assistants, or assigned to them
 	Search                    string // in all texts
 	OnlyReady, OnlyBlocked    bool
 	OnlyStartable             bool // in the order in which tada should begin them
 	OnlyWithQuestions         bool // with an open one
 	ForPerson                 *bool
+
+	of auth.Caller // for Mine. Only List sets it
 }
 
 // List returns the items of a repository in the order in which they should be
@@ -73,6 +77,12 @@ func (b Backlog) List(ctx context.Context, a Actor, repository uuid.UUID, f Filt
 	q := db.New(b.Pool)
 	if err := f.check(ctx, q, pgUUID(repository)); err != nil {
 		return nil, err
+	}
+	if f.Mine {
+		if a.caller.ID == uuid.Nil {
+			return nil, refuse(ErrInvalid, "only a person, or the assistant of one, has work of their own")
+		}
+		f.of = a.caller
 	}
 	return items(ctx, q, pgUUID(repository), pgtype.UUID{}, f)
 }
@@ -106,7 +116,7 @@ func (f Filter) check(ctx context.Context, q *db.Queries, repository pgtype.UUID
 func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Filter) ([]Item, error) {
 	filter := db.ListItemsParams{
 		RepositoryID: repository, ID: id, States: list(f.States), Types: list(f.Types), Priorities: list(f.Priorities), WithLabels: list(f.Labels),
-		Milestone: f.Milestone, Parent: strings.ToUpper(strings.TrimSpace(f.Parent)), Assignee: f.Assignee, Search: f.Search,
+		Milestone: f.Milestone, Parent: strings.ToUpper(strings.TrimSpace(f.Parent)), Assignee: f.Assignee, TakenBy: f.TakenBy, MineOf: pgtype.UUID{Bytes: f.of.ID, Valid: f.of.ID != uuid.Nil}, MineLogin: f.of.Login, Search: f.Search,
 		OnlyReady: f.OnlyReady, OnlyBlocked: f.OnlyBlocked, OnlyStartable: f.OnlyStartable, OnlyQuestions: f.OnlyWithQuestions,
 	}
 	if f.ForPerson != nil {

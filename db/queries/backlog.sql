@@ -161,12 +161,17 @@ WHERE w.repository_id = @repository_id
   AND (sqlc.narg(id)::uuid IS NULL OR w.id = sqlc.narg(id)::uuid)
   AND (cardinality(@states::text[]) = 0 OR w.state = ANY (@states::text[]))
   AND (cardinality(@types::text[]) = 0 OR w.type = ANY (@types::text[]))
-  AND (cardinality(@priorities::text[]) = 0 OR w.priority = ANY (@priorities::text[]))
+  AND (cardinality(@priorities::text[]) = 0 OR coalesce(w.priority, 'medium') = ANY (@priorities::text[]))
   AND w.labels @> @with_labels::text[]
   AND (@milestone::text = '' OR m.key = @milestone::text OR m.title = @milestone::text)
   AND (@parent::text = '' OR up.number = @parent::text)
   AND (@assignee::text = '' OR EXISTS (SELECT FROM item_assignees a LEFT JOIN people ap ON ap.id = a.person_id
-       WHERE a.item_id = w.id AND coalesce(ap.login, a.name) = @assignee::text))
+       WHERE a.item_id = w.id AND lower(coalesce(ap.login, a.name)) = lower(@assignee::text)))
+  -- An assistant has the login of its person.
+  AND (@taken_by::text = '' OR lower(coalesce(tp.login, t.name, t.kind)) = lower(@taken_by::text))
+  -- Whoever was assigned before their first login is there by name.
+  AND (sqlc.narg(mine_of)::uuid IS NULL OR t.person_id = sqlc.narg(mine_of)::uuid OR EXISTS (SELECT FROM item_assignees a
+       WHERE a.item_id = w.id AND (a.person_id = sqlc.narg(mine_of)::uuid OR lower(a.name) = lower(@mine_login::text))))
   AND (NOT @only_ready::boolean OR r.ready)
   AND (NOT @only_blocked::boolean OR r.blocked)
   AND (NOT @only_startable::boolean OR r.startable)
