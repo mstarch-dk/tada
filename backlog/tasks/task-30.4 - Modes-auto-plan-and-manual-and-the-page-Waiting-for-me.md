@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-26T19:48:38Z'
+updated_date: '2026-12-26T22:01:23Z'
 field_updated_at:
   status: '2026-12-26T19:11:27.891Z'
   assignee: '2026-12-26T19:11:27.891Z'
-  content: '2026-12-26T19:48:38.791Z'
+  content: '2026-12-26T22:01:23.712Z'
 labels:
   - pipeline
   - ui
@@ -23,6 +23,85 @@ references:
     docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
   - >-
     docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
+modified_files:
+  - Makefile
+  - cmd/orchestrator-worker/flow_test.go
+  - cmd/tada/change.go
+  - cmd/tada/item.go
+  - cmd/tada/main.go
+  - cmd/tada/output_test.go
+  - cmd/tada/run.go
+  - cmd/tada/run_test.go
+  - cmd/tada/show.go
+  - cmd/tada/unattended.go
+  - db/migrations/00050_modes.sql
+  - db/queries/backlog.sql
+  - db/queries/promotion.sql
+  - db/queries/release.sql
+  - db/queries/run_waits.sql
+  - db/queries/runs.sql
+  - definitions/pipelines/bugfix.yaml
+  - definitions/pipelines/work.yaml
+  - dev/affected/rules.go
+  - dev/fakes/agent/obeys-the-backlog.json
+  - dev/fakes/agent/obeys-the-request.json
+  - dev/schema/migrations_test.go
+  - docs/admin/unattended.md
+  - >-
+    docs/adr/0038-a-shared-backlog-in-postgres-for-people-their-assistants-and-tada-s-agents.md
+  - >-
+    docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md
+  - docs/architecture/pipeline.md
+  - docs/architecture/promotion.md
+  - docs/architecture/schema.md
+  - docs/guide/backlog.md
+  - docs/guide/commands.md
+  - docs/guide/runs.md
+  - docs/runbooks/update-pilot.md
+  - docs/threat-model.md
+  - docs/user-stories.md
+  - internal/auth/assistants_test.go
+  - internal/auth/check.go
+  - internal/backlog/README.md
+  - internal/backlog/api.go
+  - internal/backlog/backlog.go
+  - internal/backlog/database_test.go
+  - internal/backlog/edit.go
+  - internal/backlog/mode.go
+  - internal/backlog/mode_database_test.go
+  - internal/backlog/release.go
+  - internal/backlog/release_api.go
+  - internal/backlog/release_database_test.go
+  - internal/backlog/whole.go
+  - internal/backlogimport/write.go
+  - internal/bugfix/README.md
+  - internal/bugfix/activities.go
+  - internal/bugfix/api.go
+  - internal/bugfix/models_database_test.go
+  - internal/bugfix/released.go
+  - internal/bugfix/wait.go
+  - internal/bugfix/wait_test.go
+  - internal/bugfix/workflow.go
+  - internal/promotion/README.md
+  - internal/promotion/api.go
+  - internal/promotion/change.go
+  - internal/promotion/criteria.go
+  - internal/promotion/criteria_test.go
+  - internal/promotion/without_forgejo_test.go
+  - internal/runcontrol/runcontrol.go
+  - internal/runcontrol/unattended.go
+  - internal/runcontrol/unattended_database_test.go
+  - proto/tada/v1/backlog.proto
+  - proto/tada/v1/change.proto
+  - proto/tada/v1/release.proto
+  - proto/tada/v1/run.proto
+  - web/README.md
+  - web/src/decision.tsx
+  - web/src/item.tsx
+  - web/src/mode.tsx
+  - web/src/release.test.tsx
+  - web/src/release.tsx
+  - web/src/run.tsx
 parent_task_id: TASK-30
 priority: high
 type: feature
@@ -33,6 +112,8 @@ workflow_history:
   - at: '2026-12-26T19:11:27Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T22:01:23Z'
+    checked: {ac: [1, 2, 3, 6]}
 ---
 
 ## Description
@@ -43,12 +124,12 @@ The operator decides per item how much tada involves them. The mode says where t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The release sets the mode for one item, many or an epic, with a default per repository
-- [ ] #2 In plan and manual the run waits after the plan without a sandbox or a place among the runs, and goes on with the plan and the answers
-- [ ] #3 The mode can change during a run and counts from the next waiting point; only a person changes it towards fewer stops
+- [x] #1 The release sets the mode for one item, many or an epic, with a default per repository
+- [x] #2 In plan and manual the run waits after the plan without a sandbox or a place among the runs, and goes on with the plan and the answers
+- [x] #3 The mode can change during a run and counts from the next waiting point; only a person changes it towards fewer stops
 - [ ] #4 One page lists plans, questions and changes that wait; a person answers, corrects, says go and changes the mode there
 - [ ] #5 An assistant can read the thread of an item and write an answer, and cannot say go
-- [ ] #6 The same change passes the same gates in all three modes, shown in a test
+- [x] #6 The same change passes the same gates in all three modes, shown in a test
 - [ ] #7 The page shows quick decisions (requests, questions, plans, changes) apart from items for a person
 - [ ] #8 For a request, the page says in the words of tada what a yes does, and shows the text of an agent as such
 - [ ] #9 A question of a run is answered on this page, with the plan and the item next to it
@@ -81,6 +162,16 @@ PULL REQUEST 2: the page Waiting for me (criteria 4, 5, 7, 8, 9)
 2026-12-23: the answers to questions of a run came from 21.21 [UI for intake], which is archived.
 
 2026-12-25, from 21.16 [Acceptance traceability]: give the mode of a run to the approval in Change.mode (internal/promotion/criteria.go), which says manual for every change today. toConfirm and the text on the pull request follow it already for auto and plan.
+
+2026-12-26, pull request 1, the modes. Evidence:
+- Criterion 1: TestReleaseMode and TestRelease (make backlog-test): the mode for one item, for all of a release and for the items of an epic, and the default of the repository.
+- Criterion 2: TestWaits (make bugfix-test): the run waits without a sandbox and without a place, and goes on with its plan and the answers.
+- Criterion 3: TestChangeMode (make backlog-test) and TestWaitsDuringTheWork (make bugfix-test): a change counts from the next waiting point, and an assistant, tada item mode and an agent are refused fewer stops.
+- Criterion 6: TestSameGatesInEachMode (make bugfix-test): the same change in the three modes, and with a change from plan to auto on the way, has the same gate results and the same tree.
+
+TASK-44 broke TestMaliciousBacklog and TestMaliciousRework on main: an answer of a tool has no line break at its end any more, and the script of the hostile agent counted lines. What tada stored and refused was right. The same two tests fail on main at 1213f9a, and the script counts answers now.
+
+make check passed on cea73b0: all suites that the change needs. Not run: kind-e2e and kill-test, which are recommended (reasons in pull request 172).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -111,6 +202,10 @@ Answered 2026-12-26T19:48:33Z by @martin
 Asked 2026-12-26T19:48:34Z by @claude
 
 > For pull request 2: may an answer that an assistant relays let the run go on? The owner wants a way through MCP or the API for an assistant of an operator to relay an answer, next to the page (2026-12-26). Criterion 5 lets it write the answer and not say go. Open: whether a relayed answer to a question lets the run go on without a click of the person, and whether tada answer stays.
+
+Answered 2026-12-26T21:21:32Z by @martin
+
+> Yes for an answer to a question: the run goes on at once, without a click of the person. A yes to a plan and to a change stays only for the person. Settled with it: tada answer stays on the command line, because a server can be without pages, and it refuses a yes to a plan with the token of an assistant.
 
 ### Q4
 
