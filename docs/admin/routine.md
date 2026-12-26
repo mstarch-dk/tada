@@ -24,6 +24,7 @@ There is no fixed duty. These are worth a look, and nothing reminds you of them:
 
 - [ ] **[The audit log](../runbooks/check-audit-log.md)** equals its copy.
 - [ ] **[Who has access](access.md):** `tada people`, the VPN, and the SSH keys.
+- [ ] **`tada scoreboard`,** or the page *Models*: which models did good work, and what it cost ([how to read it](models.md#see-which-models-did-good-work)). Is another model better for a role?
 - [ ] **`tada outcomes`:** were changes reverted? Is one check accepted again and again although it failed? Then its rule needs a look. The same counts for `reviewer:blocked` and `reviewer:missing`, the words for a change without the yes of the reviewer.
 
 ## Twice a year

@@ -94,3 +94,13 @@ JOIN LATERAL (
 LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
 WHERE r.status = 'succeeded' AND (@repository::text = '' OR p.staging_name = @repository OR p.product_name = @repository)
 GROUP BY g.gate ORDER BY g.gate;
+
+-- name: ListMergesToCompare :many
+-- Merged changes of which nobody knows yet whether a person changed their code.
+SELECT p.id, p.run_id, p.staging_commit, p.tree_hash, p.merge_commits, coalesce(r.base_commit, '')::text AS base_commit
+FROM promotions p JOIN outcome_metrics m ON m.promotion_id = p.id JOIN runs r ON r.id = p.run_id
+WHERE p.repository_id = $1 AND p.status = 'merged' AND m.code_edited IS NULL
+ORDER BY p.merged_at;
+
+-- name: SetCodeEdited :execrows
+UPDATE outcome_metrics SET code_edited = @code_edited::boolean, updated_at = now() WHERE promotion_id = @promotion_id AND code_edited IS NULL;

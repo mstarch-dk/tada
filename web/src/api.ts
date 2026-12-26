@@ -9,6 +9,7 @@ import { OverviewService } from "./gen/tada/v1/overview_pb";
 import { PlanService } from "./gen/tada/v1/plan_pb";
 import { ReleaseService } from "./gen/tada/v1/release_pb";
 import { RunService } from "./gen/tada/v1/run_pb";
+import { ScoreboardService } from "./gen/tada/v1/scoreboard_pb";
 
 /** The services that the pages use. */
 export interface Api {
@@ -20,6 +21,7 @@ export interface Api {
   backlog: Client<typeof BacklogService>;
   release: Client<typeof ReleaseService>;
   plans: Client<typeof PlanService>;
+  scoreboard: Client<typeof ScoreboardService>;
 }
 
 /** The API is on the same site, so the browser sends the cookie of the session. */
@@ -33,6 +35,7 @@ export function connect(transport: Transport = createConnectTransport({ baseUrl:
     backlog: createClient(BacklogService, transport),
     release: createClient(ReleaseService, transport),
     plans: createClient(PlanService, transport),
+    scoreboard: createClient(ScoreboardService, transport),
   };
 }
 

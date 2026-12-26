@@ -48,14 +48,15 @@ var rules = map[string]Action{
 	tadav1connect.OverviewServiceListRunsProcedure:        See,
 	tadav1connect.OverviewServiceGetGateEvidenceProcedure: See,
 
-	tadav1connect.ChangeServiceGetChangeProcedure:      See,
-	tadav1connect.ChangeServiceGetChangedFileProcedure: See,
-	tadav1connect.ChangeServiceApproveChangeProcedure:  Approve,
-	tadav1connect.ChangeServiceRejectChangeProcedure:   Approve,
-	tadav1connect.ControlServiceGetStatusProcedure:     See,
-	tadav1connect.OutcomeServiceGetOutcomesProcedure:   See,
-	tadav1connect.ControlServiceStopProcedure:          StopRun,
-	tadav1connect.ControlServiceResumeProcedure:        ChangeRepositories,
+	tadav1connect.ChangeServiceGetChangeProcedure:         See,
+	tadav1connect.ChangeServiceGetChangedFileProcedure:    See,
+	tadav1connect.ChangeServiceApproveChangeProcedure:     Approve,
+	tadav1connect.ChangeServiceRejectChangeProcedure:      Approve,
+	tadav1connect.ControlServiceGetStatusProcedure:        See,
+	tadav1connect.OutcomeServiceGetOutcomesProcedure:      See,
+	tadav1connect.ScoreboardServiceGetScoreboardProcedure: See,
+	tadav1connect.ControlServiceStopProcedure:             StopRun,
+	tadav1connect.ControlServiceResumeProcedure:           ChangeRepositories,
 
 	tadav1connect.ControlServiceAllowUnattendedProcedure: AllowUnattended,
 	tadav1connect.ControlServiceEndUnattendedProcedure:   StopRun, // back to more stops

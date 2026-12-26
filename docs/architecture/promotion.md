@@ -240,7 +240,7 @@ This is the goal. Where it says "gates run again", a person starts a new run tod
 | Event | Effect |
 | --- | --- |
 | A commit to GitHub's `main` | Staging is reset and replayed; branches in progress are rebased; gates run again |
-| A person edits the promotion pull request | Stored as `human_edits`; gates run again. Not built: only the rules on GitHub notice it |
+| A person edits the promotion pull request | Gates run again. Not built: only the rules on GitHub notice it. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
 | A conflict with a commit on GitHub's `main` | The change leaves staging and goes to a person |
@@ -262,10 +262,10 @@ flowchart LR
   subgraph postgres["postgres"]
     promotions[("promotions<br/>every commit of the merge")]
     signals[("outcome_signals<br/>hashes, numbers, logins")]
-    metrics[("outcome_metrics<br/>reverted, blamed")]
+    metrics[("outcome_metrics<br/>reverted, blamed,<br/>code edited")]
   end
   api["api"]
-  viewer["Person<br/>tada outcomes"]
+  viewer["Person<br/>tada outcomes,<br/>tada scoreboard"]
   incident["Issues, alerts"]
 
   integrations -->|"reads, fixed patterns"| main

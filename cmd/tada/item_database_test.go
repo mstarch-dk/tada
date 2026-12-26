@@ -35,6 +35,7 @@ import (
 	"tada/internal/promotion"
 	"tada/internal/recordeddata"
 	"tada/internal/runcontrol"
+	scores "tada/internal/scoreboard"
 )
 
 type cli struct {
@@ -85,6 +86,7 @@ func newCLI(t *testing.T) *cli {
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool}, options)) // no evidence of gates: that needs object storage
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewFailureServiceHandler(classes.API{Pool: pool}, options))
+	mux.Handle(tadav1connect.NewScoreboardServiceHandler(scores.API{Pool: pool}, options))
 	mux.Handle(tadav1connect.NewBacklogFilesServiceHandler(backlogimport.API{Backlog: backlog.Backlog{Pool: pool, Service: "api"}}, options))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

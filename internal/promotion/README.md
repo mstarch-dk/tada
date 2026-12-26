@@ -23,6 +23,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
 | [look.go](look.go) | `integrations` | Looks every five minutes whether a repository meets the conditions for work without an approval (ADR-0040) |
+| [edits.go](edits.go) | `integrations` | Records whether somebody changed the code between the approval and the merge |
 | [outcome_api.go](outcome_api.go) | `api` | Shows the revert rate and the signals |
 
 ## What to know
@@ -42,6 +43,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 - **`main` on Forgejo is never pushed by force.** If it has something that the product has not, nothing new opens, open pull requests are still followed, and a person [decides](../../docs/runbooks/changes-side-by-side.md#the-product-was-rewritten).
 - **A repository from before migration 00044 goes over** when no change waits in `staging/main` any more: `sideBySide` sets `repositories.side_by_side_at`, and no run begins before.
 - **After the merge, tada only watches.** In the round of the keeper, once an hour, it reads the new commits on the product's `main` and the pull requests merged since the last look. Only fixed patterns count: `This reverts commit <sha>`, `Reverts #<n>` and `Caused-by: #<n>`. It keeps their hashes and numbers and the login of the author, and no text, so nothing of a signal can reach an agent; and `integrations` cannot start a run. GitHub never calls tada.
+- **An edit by a person is found in the result, not in the branch.** `edits.go` merges the approved change alone into the `main` from before the merge, and compares that with what the merge gave. So "Update branch", a squash and a rebase are no edits, and a commit of a person or a conflict that somebody solved is one. It runs with the look at the product, once an hour, so a problem there never holds back a merge. What it cannot compare stays unknown and is tried again.
 - **Only a certain link counts** in the revert rate: a revert of a commit of the merge, or of its pull request, and `Caused-by` or `Reverts` from an author who may write. Uncertain ones are shown with `tada outcomes`. A revert of a revert cancels the first one. The links are worked out again from all signals in each look, so a late merge record or a later revert is taken into account.
 - **A person's pull request names an item** with the line `Item: MR-12`, or `Completes: MR-12`, which also makes it done. tada keeps the numbers and the login of the author, and no other text. [promotion.md](../../docs/architecture/promotion.md#work-of-people-without-tada) has the rules, and [internal/backlog](../backlog/README.md) enforces them.
 - **The branch, the commit and the pull request of tada have the number of the item.** `promotions` keeps the name of the branch, so a promotion from before this rule goes on with its old one.
