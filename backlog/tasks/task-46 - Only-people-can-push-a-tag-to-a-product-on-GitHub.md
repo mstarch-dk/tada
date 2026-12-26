@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:30Z'
-updated_date: '2026-12-26T15:29:04Z'
+updated_date: '2026-12-26T16:54:49Z'
 field_updated_at:
   status: '2026-12-26T15:29:01.664Z'
   assignee: '2026-12-26T15:29:01.664Z'
-  content: '2026-12-26T15:29:04.566Z'
+  content: '2026-12-26T16:54:49.261Z'
 labels:
   - security
 dependencies: []
@@ -31,6 +31,8 @@ workflow_history:
   - at: '2026-12-26T15:29:01Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T16:54:49Z'
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -41,7 +43,7 @@ Threats T11 and T17. The rules that cmd/protection makes on GitHub cover the def
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 cmd/protection makes a rule for all tags on a product, and the check every 15 minutes notices when it is missing
+- [x] #1 cmd/protection makes a rule for all tags on a product, and the check every 15 minutes notices when it is missing
 - [ ] #2 The test against GitHub shows that the app cannot create, move or delete a tag, and that the owner can
 - [ ] #3 The rule is active on market-radar after the yes of the owner
 <!-- AC:END -->
@@ -54,3 +56,10 @@ Threats T11 and T17. The rules that cmd/protection makes on GitHub cover the def
 3. Docs: internal/protection, runbooks github-app and update-pilot, threat model T11, ADR-0025 and 0040, promotion diagram.
 4. The owner says yes to the run at GitHub (criterion 2) and to the rule on market-radar (criterion 3).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Criterion 1 shown on 2026-12-26: go test ./internal/protection ./internal/promotion for the rule and for one that is missing, and make pilot-test on e5136d4, where the check of the timer names each missing rule set, and nothing after apply-github, for every product in definitions/products. Before, the step knew only market-radar.
+Open, for the owner: criterion 2 (make github-contract-test, TestGitHubContractTags has never run at GitHub) and criterion 3 (apply-github for market-radar and tada-rehearsal, before the pilot gets this version).
+<!-- SECTION:NOTES:END -->
