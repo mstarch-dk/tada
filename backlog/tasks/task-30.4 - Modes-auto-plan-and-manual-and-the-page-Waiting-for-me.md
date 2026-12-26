@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-26T22:01:23Z'
+updated_date: '2026-12-26T23:00:08Z'
 field_updated_at:
   status: '2026-12-26T19:11:27.891Z'
   assignee: '2026-12-26T19:11:27.891Z'
-  content: '2026-12-26T22:01:23.712Z'
+  content: '2026-12-26T23:00:08.772Z'
 labels:
   - pipeline
   - ui
@@ -102,6 +102,32 @@ modified_files:
   - web/src/release.test.tsx
   - web/src/release.tsx
   - web/src/run.tsx
+  - cmd/tada/agent-instructions.md
+  - cmd/tada/mcp.go
+  - cmd/tada/mcp_database_test.go
+  - cmd/tada/mcp_pages.go
+  - cmd/tada/mcp_prompts.go
+  - cmd/tada/mcp_test.go
+  - db/queries/overview.sql
+  - docs/assistants.md
+  - docs/capabilities/README.md
+  - internal/auth/assistants.go
+  - internal/auth/auth_test.go
+  - internal/auth/roles.go
+  - internal/backlog/api_test.go
+  - internal/backlog/wait.go
+  - internal/bugfix/wait_database_test.go
+  - internal/overview/README.md
+  - internal/overview/database_test.go
+  - internal/overview/overview.go
+  - proto/tada/v1/overview.proto
+  - web/src/App.test.tsx
+  - web/src/App.tsx
+  - web/src/answer.tsx
+  - web/src/backlog.test.tsx
+  - web/src/requests.tsx
+  - web/src/waiting.test.tsx
+  - web/src/waiting.tsx
 parent_task_id: TASK-30
 priority: high
 type: feature
@@ -114,6 +140,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T22:01:23Z'
     checked: {ac: [1, 2, 3, 6]}
+  - at: '2026-12-26T23:00:08Z'
+    checked: {ac: [4, 5, 7, 8, 9]}
 ---
 
 ## Description
@@ -127,12 +155,12 @@ The operator decides per item how much tada involves them. The mode says where t
 - [x] #1 The release sets the mode for one item, many or an epic, with a default per repository
 - [x] #2 In plan and manual the run waits after the plan without a sandbox or a place among the runs, and goes on with the plan and the answers
 - [x] #3 The mode can change during a run and counts from the next waiting point; only a person changes it towards fewer stops
-- [ ] #4 One page lists plans, questions and changes that wait; a person answers, corrects, says go and changes the mode there
-- [ ] #5 An assistant can read the thread of an item and write an answer, and cannot say go
+- [x] #4 One page lists plans, questions and changes that wait; a person answers, corrects, says go and changes the mode there
+- [x] #5 An assistant can read the thread of an item and write an answer, and cannot say go
 - [x] #6 The same change passes the same gates in all three modes, shown in a test
-- [ ] #7 The page shows quick decisions (requests, questions, plans, changes) apart from items for a person
-- [ ] #8 For a request, the page says in the words of tada what a yes does, and shows the text of an agent as such
-- [ ] #9 A question of a run is answered on this page, with the plan and the item next to it
+- [x] #7 The page shows quick decisions (requests, questions, plans, changes) apart from items for a person
+- [x] #8 For a request, the page says in the words of tada what a yes does, and shows the text of an agent as such
+- [x] #9 A question of a run is answered on this page, with the plan and the item next to it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -172,7 +200,17 @@ PULL REQUEST 2: the page Waiting for me (criteria 4, 5, 7, 8, 9)
 TASK-44 broke TestMaliciousBacklog and TestMaliciousRework on main: an answer of a tool has no line break at its end any more, and the script of the hostile agent counted lines. What tada stored and refused was right. The same two tests fail on main at 1213f9a, and the script counts answers now.
 
 make check passed on cea73b0: all suites that the change needs. Not run: kind-e2e and kill-test, which are recommended (reasons in pull request 172).
+
+2026-12-27, pull request 2, the page Waiting for me. Evidence:
+- Criteria 4, 7, 8 and 9: waiting.test.tsx (make web-test) for the page, TestWaitingList (make overview-test) for what is on it. Seen in a browser on the local stack with fake agents: a question with the item and the plan next to it was answered, and a plan got its Go. Both runs went on.
+- Criterion 5: TestWaiting and the tests of tada mcp (make backlog-test): an assistant lists what waits, reads the run and passes on an answer, the run goes on, and the history names the assistant and its person. A yes to a plan is refused for it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Whoever releases an item sets where tada stops for a person: auto, plan or manual, with a default for each repository, and can change it while the run works. The gates are the same in all three modes. The page Waiting for me has all questions, plans, requests and changes that wait in all repositories, and apart from them the items for a person. A person answers and says go there, and an assistant can pass on the answer to a question. Pull requests 172 and 175.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

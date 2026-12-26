@@ -85,7 +85,7 @@ export function AnswerRun({ api, run, wait, roles, busy, onAnswered }: { api: Ap
             </p>
           )}
           {mayChange(roles) ? (
-            <textarea aria-label={`Answer to question ${q.number}`} rows={2} value={textOf(q.number, q.answer)} onChange={(e) => setAnswers({ ...answers, [q.number]: e.target.value })} />
+            <textarea aria-label={`Answer to question ${q.number}`} placeholder="Your answer" rows={2} value={textOf(q.number, q.answer)} onChange={(e) => setAnswers({ ...answers, [q.number]: e.target.value })} />
           ) : (
             q.answer && <Block>{q.answer}</Block>
           )}

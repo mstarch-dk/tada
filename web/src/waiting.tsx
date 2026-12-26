@@ -46,7 +46,7 @@ export function Waiting({ api, roles }: { api: Api; roles: string[] }) {
       </div>
       {error && <Problem error={error} />}
       {refusal && <Problem error={refusal} />}
-      {data.more && <p className="warning">There is more than this page shows. Decide about some of these, and refresh.</p>}
+      {data.more && <p className="warning">Each list ends after 100 entries, and at least one of them has more.</p>}
       <h2>Quick decisions: {quick}</h2>
       {quick === 0 && <p className="note">Nothing waits for a decision.</p>}
       {questions.length > 0 && (

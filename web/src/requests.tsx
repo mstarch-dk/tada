@@ -53,7 +53,7 @@ export function RequestEntry({ repository, request, roles, busy, onAnswer }: { r
           )}
         </span>
       )}
-      {open && onAnswer && (request.widens && !isAdmin(roles) ? <p className="note">Only an administrator can answer it.</p> : <AnswerForm name={`request ${request.number}`} busy={busy} onAnswer={onAnswer} effect={effectOfYes(request)} />)}
+      {open && onAnswer && (request.widens && !isAdmin(roles) ? <><p className="note">{effectOfYes(request)}</p><p className="note">Only an administrator can answer it.</p></> : <AnswerForm name={`request ${request.number}`} busy={busy} onAnswer={onAnswer} effect={effectOfYes(request)} />)}
     </li>
   );
 }
