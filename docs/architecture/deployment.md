@@ -64,7 +64,7 @@ flowchart LR
   class agentgw,tools planned
 ```
 
-**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is built and rehearsed, and [its deployment](../runbooks/update-pilot.md#integrations-for-the-first-time) is still open. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
+**Both servers run since 2026-12-21,** without a real repository so far. `integrations` is [there](../runbooks/update-pilot.md#integrations-for-the-first-time) since 2026-12-24. The set-up is in [deploy/pilot/](../../deploy/pilot/README.md). The platform server runs the services with Docker Compose, as decided in [ADR-0024](../adr/0024-run-the-platform-server-with-docker-compose.md).
 
 - "tada's other services" are `api`, `dex`, `orchestrator-worker`, `audit-copier`, `env-builder` and `temporal`. The dashed part is the way of agents to the backlog: `agentgateway`, `mcp-gateway` and `backlog-tools`. They run in compose and kind only, until the owner agrees to have them on the pilot (TASK-21.17). Telemetry runs there too: `prometheus`, `loki`, `grafana`, `alertmanager`, which sends mails, and `alloy`, which reads the logs.
 - **`orchestrator-worker` starts and removes sandboxes** with Docker over SSH. Its key opens only the socket of `docker-proxy` on the sandbox server, and not the whole daemon.

@@ -110,10 +110,12 @@ tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it na
 
 1. **tada opens the pull request,** within a minute or two, whatever became of other changes. A pause holds it back.
 2. **The CI of the product runs** on GitHub. tada does not react to a failed check or to a review comment.
-3. **A person merges it on GitHub,** in any order. tada never can. If `main` has moved, GitHub first wants *Update branch* on the pull request: press it, and wait for the CI, which then sees both together.
+3. **A person merges it on GitHub.** tada never can. `tada status` lists the open changes in the order in which they are prepared: merge the one that is `ready`. A few seconds later, tada brings the next one up to date, and you wait only for its CI. Approve each one on GitHub when it is its turn, because the update removes an earlier approval there.
 4. **tada notices the merge,** and makes the item done.
 
-**If the product changes, your approval stays.** Only a change that no longer fits goes to a person, who can start a new run. Once the pull request is open, tada leaves it open, and GitHub shows a conflict: solve it there, or close it.
+**If the product changes, your approval stays.** Only a change that no longer fits goes to a person, who can start a new run. Once the pull request is open, tada leaves it open. If it does not fit together with `main` or with another change, `tada status` says so: solve it on its branch, or close it.
+
+**Another order is possible.** Then tada tests the rest again before it goes on. If you do not want to wait for that, press *Update branch* on GitHub; only the CI then sees both together.
 
 **At most ten changes of a repository are open,** with those that still wait for you. Then nothing new begins until you merge, close or reject some.
 

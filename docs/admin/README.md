@@ -11,6 +11,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 2. [What runs where](../architecture/overview.md#the-platform): the platform in one picture
 3. [Deployment](../architecture/deployment.md): which machine holds what, and what can reach it
 4. [The pilot](../../deploy/pilot/README.md): its files, its rules, and what is still open
+5. [Security review before the first real run](security-review.md): what is safe to rely on, and the steps that only the owner can do
 
 ## Set up
 
@@ -62,7 +63,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 | tada paused a repository | [Why, and how to resume](../runbooks/stop-runs.md#when-tada-paused-a-repository-itself) |
 | An update failed, or tada does not start | [When something is wrong](../runbooks/update-pilot.md#when-something-is-wrong) |
 | The platform server is lost | [Restore it](../runbooks/restore-pilot.md) |
-| `tada status` says `HELD`, or the history of a product was rewritten | [Changes side by side](../runbooks/changes-side-by-side.md) |
+| `tada status` says `HELD`, a change does not move on in its `row`, or the history of a product was rewritten | [Changes side by side](../runbooks/changes-side-by-side.md) |
 | The rules of a git host differ | [Set them again](../runbooks/protected-paths.md) |
 | Nobody can log in | [Access](access.md#when-nobody-can-log-in) |
 | A mail with an alert came | [All alerts](alerts.md): what each means, how urgent it is, and what to do first |

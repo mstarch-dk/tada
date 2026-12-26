@@ -97,7 +97,7 @@ flowchart LR
   m1 --> a["Change A"]
   a -->|"merged"| m2
   m1 --> b["Change B<br/>approved tree"]
-  b --> up["Update branch,<br/>by a person"]
+  b --> up["Update by tada:<br/>merge commit"]
   m3 --> up
   up -->|"CI, merge"| later["main<br/>with A and B"]
   m3 --> later
@@ -106,18 +106,78 @@ flowchart LR
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
   classDef planned stroke-width:2.5px,stroke-dasharray:7 5
-  class m1,m2,m3,a,b,later external
-  class up person
+  class m1,m2,m3,a,b,later,up external
 ```
 
 - **No change contains another one.** Its pull request is one commit, with the approved tree, on the `main` where its run began. So people see only its own difference, and can merge in any order.
 - **Results and an approval belong to the tree of the change,** and stay when `main` moves.
-- **When `main` has moved,** GitHub asks for a branch that is up to date before the merge. A person presses *Update branch* on the pull request, and GitHub's CI tests both together. tada's gates do not do that yet; it is part 3 of TASK-30.2 [Pull requests without an approval].
-- **A change that no longer fits** goes to a person before it has a pull request: when both changed the same place, or when the product already has it. An open pull request stays open, and GitHub shows the conflict.
+- **When `main` has moved,** GitHub asks for a branch that is up to date before the merge. tada does that for the next pull request, with a tree that its gates have [tested in advance](#the-prepared-row).
+- **A change that no longer fits** goes to a person before it has a pull request: when both changed the same place, or when the product already has it. An open pull request stays open and as it is. `tada status` has the reason, and GitHub shows a conflict.
 - **At most ten changes of a repository are open.** Runs that work and changes that wait for a decision count too, so an approval never waits for a place. At the limit, no new item begins. Runs of a script or a recording and plans do not count, because they never get to GitHub.
 - **A change counts as merged when its pull request says so.** After a squash or a rebase, no hash shows it.
 - **If somebody rewrote the history of GitHub's `main`,** tada opens nothing more there and asks a person ([what to do](../runbooks/changes-side-by-side.md#the-product-was-rewritten)).
 - **A repository from before 2026-12-25** first [finishes what waits in `staging/main`](../runbooks/changes-side-by-side.md#go-over-from-stagingmain). Until then, no run begins there.
+
+## The prepared row
+
+**A person merges several changes in one sitting, and waits only for GitHub's CI.** tada puts the open changes in a row and tests in advance what `main` will be after each merge ([ADR-0010](../adr/0010-forgejo-as-staging-layer-with-github-as-product.md#note-2026-12-22-independent-changes-and-a-prepared-row-for-the-merges)).
+
+```mermaid
+%%{init: {"theme":"base","look":"classic","themeVariables":{"fontFamily":"arial","fontSize":"15px","primaryColor":"#e3edfb","primaryTextColor":"#1f2a3a","primaryBorderColor":"#4a7fc1","lineColor":"#7a8699","textColor":"#1f2a3a","titleColor":"#1f2a3a","clusterBkg":"#f6f8fb","clusterBorder":"#c3ccd8","edgeLabelBackground":"#eef1f5"},"flowchart":{"curve":"basis","nodeSpacing":40,"rankSpacing":50}}}%%
+flowchart LR
+  subgraph product_layer["GitHub: product"]
+    pulls["Open pull requests<br/>A, B, C"]
+  end
+  integrations["integrations<br/>makes the row"]
+  subgraph staging_layer["forgejo"]
+    candidate["candidate<br/>main with A, B, C"]
+  end
+  subgraph postgres["postgres"]
+    places[("row_places<br/>state, reason")]
+    checks[("row_checks<br/>result of a tree")]
+  end
+  worker["orchestrator-worker<br/>gates, one state at a time"]
+  person["Person<br/>tada status"]
+
+  pulls -->|"main and branches"| integrations
+  integrations -->|"publish"| candidate
+  integrations --> places
+  places -->|"not tested yet"| worker
+  candidate -->|"read"| worker
+  worker --> checks
+  checks -->|"passed"| integrations
+  integrations -->|"update the next one"| pulls
+  places --> person
+
+  classDef service fill:#e3edfb,stroke:#4a7fc1,color:#1f2a3a
+  classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
+  classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
+  classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
+  class integrations,worker service
+  class candidate,places,checks store
+  class pulls external
+  class person person
+```
+
+- **The order:** the open pull requests, the one opened first in front, then the changes that a person can approve as they are.
+- **Each state has a foreseen `main` before it and one with the change.** The gates of the change's pipeline judge the difference between the two, by its type of work, its criteria and the plan of its agent. The reviewer does not work again, because the change is the same.
+- **A result belongs to a tree and the environment,** so it still counts after a merge or a squash, and in another order.
+- **Only the next pull request is updated,** with a merge commit and never by force. If somebody pushed to it at that moment, their commit stays, and the row is made again with it.
+- **The approval in tada stays,** because the update adds only what `main` has already. GitHub removes the approval that somebody gave there before.
+- **A change that conflicts, or that the gates refuse twice together with others, is left out.** Its pull request stays as it is, and the row goes on without it. A person decides; the repair by an agent comes with TASK-30.3 [Changes requested on GitHub].
+- **`candidate` is the presumed `main`,** for looking and trying. No run starts there, and nothing is promoted from there. It can have changes that nobody has approved, so it stays on Forgejo.
+- **Any other event makes only what follows it new:** a commit on `main`, a merge in another order, a rejection. Those states are then tested once more.
+
+| State in `tada status` | Meaning |
+| --- | --- |
+| `testing` | The gates have not answered yet |
+| `passed` | Tested. Its turn comes after the ones before it |
+| `ready` | Up to date with `main`, and tested: merge this one next |
+| `conflict` | It changed the same place as `main`, or as a change before it |
+| `refused` | The gates refuse it together with `main`, or with the changes before it |
+| `broken` | `main` itself does not pass its checks, so no change is blamed |
+
+**What it costs:** one round of the gates for each change after the first, one more for each state that becomes new, and a record of the foreseen `main`. tada's own part of a round is about 8 s with runc and 12 s with gVisor; the commands of the project come on top. One state is tested at a time in the whole installation, next to the runs, and its sandboxes wait for memory like all others.
 
 ## A person commits at a bad moment
 
@@ -142,7 +202,8 @@ sequenceDiagram
     I->>G: the branch as expected?
     I->>G: open pull request
     opt main moves afterwards
-      H->>G: Update branch
+      I->>F: the gates pass with the new main?
+      I->>G: update the branch
     end
     G->>G: run CI
     H->>G: merge
@@ -154,11 +215,11 @@ If the branch of the run or the branch on GitHub has something else than the app
 
 **A pause of the repository or of everything** stops this before step 5 and again before step 7, until somebody [resumes it](../runbooks/stop-runs.md). What is open already goes on.
 
-**The gates do not run again by themselves yet.** When `main` moves after the pull request was opened, only GitHub's CI sees both together. So GitHub must refuse the merge until the branch is up to date. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
+**When `main` moves after the pull request was opened,** the gates test both together, and then tada updates the branch. GitHub must refuse a merge before that. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
 
-**One thing is not tried on GitHub:** the rules also want an approval of the most recent push by somebody else than who pushed. Whoever presses *Update branch* may count as that person, and then cannot approve the merge alone.
+**Two things are not tried on GitHub:** the update of a branch by the app, and who can approve after it. The rules want an approval of the most recent push by somebody else than who pushed. After an update by tada, that is the app, so the owner should be able to approve. Whoever presses *Update branch* may count as the one who pushed, and then cannot. `make github-contract-test` shows both.
 
-Webhooks come in phase 3. Until then, tada asks GitHub once a minute.
+Webhooks come in phase 3. Until then, tada asks GitHub once a minute, and every 10 seconds while a pull request is open, or less often with more than five.
 
 The plan calls the part that copies `main` the *sync controller*. It is in `integrations`, because only this service may hold the credential for GitHub.
 
@@ -235,16 +296,16 @@ People find the item of the backlog in everything that tada puts on the product 
 
 ## What makes gate results stale
 
-This is the goal. Where it says "gates run again", a person starts a new run today.
+This is the goal. The merge queue is not built.
 
 | Event | Effect |
 | --- | --- |
-| A commit to GitHub's `main` | Staging is reset and replayed; branches in progress are rebased; gates run again |
-| A person edits the promotion pull request | Gates run again. Not built: only the rules on GitHub notice it. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
+| A commit to GitHub's `main` | The row is made again on it, and the gates run for each state that is new |
+| A person pushes to the pull request | The gates run for the row with their commit. After the merge, tada records in `outcome_metrics.code_edited` that the code was edited |
 | A rebase in the merge queue | Only the result on the rebased tip counts |
 | A conflict in the merge queue | Back to the agent a limited number of times, then to a person |
-| A conflict with a commit on GitHub's `main` | The change leaves staging and goes to a person |
-| A change before it leaves staging without a merge | The changes after it were tested together with it, so their gates run again |
+| A conflict with a commit on GitHub's `main` | Before the pull request, the change goes to a person. Afterwards it is left out of the row |
+| A change before it leaves the row without a merge | The changes after it were tested together with it, so their gates run again |
 | A squash merge on GitHub | Commit hashes differ; the `promotions` table keeps the link between both sides |
 
 ## After the merge

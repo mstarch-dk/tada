@@ -298,6 +298,7 @@ func TestReplay(t *testing.T) {
 			replayer.RegisterWorkflow(Pipeline)
 			replayer.RegisterWorkflow(AgentStep)
 			replayer.RegisterWorkflow(ReviewStep)
+			replayer.RegisterWorkflow(RowGates)
 			require.NoError(t, replayer.ReplayWorkflowHistoryFromJSONFile(nil, history))
 		})
 	}

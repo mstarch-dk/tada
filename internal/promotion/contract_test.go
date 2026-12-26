@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"tada/internal/gen/db"
 	"tada/internal/gitclone"
 	"tada/internal/protection"
 )
@@ -155,13 +156,16 @@ func TestGitHubContract(t *testing.T) {
 	require.NoError(t, err)
 	main, err := clone.Fetch(ctx, remote("main"), "refs/test/main")
 	require.NoError(t, err)
-	// with makes a commit on main with one more file.
+	before, err := clone.Resolve(ctx, main+"~1")
+	require.NoError(t, err, "main of the test repository needs two commits, so push one more")
+	// with makes a commit on the main of before with one more file, as if main had
+	// moved since.
 	with := func(name, content string) gitclone.Commit {
 		now := time.Now().UTC().Format(time.RFC3339)
 		patch := fmt.Sprintf("diff --git a/%[1]s b/%[1]s\nnew file mode 100644\n--- /dev/null\n+++ b/%[1]s\n@@ -0,0 +1 @@\n+%[2]s\n", name, content)
 		tree, err := clone.Apply(ctx, main, []byte(patch))
 		require.NoError(t, err)
-		hash, err := clone.Write(ctx, tree, "Contract test of tada", now, now, main)
+		hash, err := clone.Write(ctx, tree, "Contract test of tada", now, now, before)
 		require.NoError(t, err)
 		commit, err := clone.Read(ctx, hash)
 		require.NoError(t, err)
@@ -191,6 +195,24 @@ func TestGitHubContract(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, pull.Number, found.Number)
 	require.Equal(t, signed, found.Head.SHA)
+
+	// TASK-30.2: tada brings the open pull request up to date, with a signed commit
+	// and without force. The approval below then comes after a push by the app, as
+	// "Require approval of the most recent push" sees it.
+	now, err := clone.Read(ctx, main)
+	require.NoError(t, err)
+	next, err := bring(ctx, clone, now, member{run: id, item: "TEST-1", head: signed, branch: branch})
+	require.NoError(t, err)
+	require.Empty(t, next.files)
+	r := round{Keeper: &Keeper{GitHub: g}, repository: db.ListRepositoriesRow{ProductName: repository}, clone: clone}
+	require.NoError(t, r.updateSigned(ctx, remote(branch), next))
+	tip, err := clone.Fetch(ctx, remote(branch), "refs/test/updated")
+	require.NoError(t, err)
+	updated, err := clone.Read(ctx, tip)
+	require.NoError(t, err)
+	require.Equal(t, []string{signed, main}, updated.Parents)
+	require.Equal(t, next.commit.Tree, updated.Tree)
+	require.ErrorIs(t, g.MoveBranch(ctx, repository, branch, signed), gitclone.ErrMoved, "back, which only force could do")
 
 	merge := func() error {
 		return g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
