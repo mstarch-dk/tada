@@ -33,14 +33,17 @@ func (a API) GetScoreboard(ctx context.Context, req *connect.Request[tadav1.GetS
 	case days < 0 || days > maxDays:
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("the number of days is between 1 and %d", maxDays))
 	}
-	rows, err := db.New(a.Pool).ListWorkOfModels(ctx, db.ListWorkOfModelsParams{
-		Since: pgtype.Timestamptz{Time: time.Now().AddDate(0, 0, -int(days)), Valid: true}, Repository: req.Msg.Repository,
-	})
+	q, since := db.New(a.Pool), pgtype.Timestamptz{Time: time.Now().AddDate(0, 0, -int(days)), Valid: true}
+	rows, err := q.ListWorkOfModels(ctx, db.ListWorkOfModelsParams{Since: since, Repository: req.Msg.Repository})
+	var use []db.ListUseOfProvidersRow
+	if err == nil {
+		use, err = q.ListUseOfProviders(ctx, db.ListUseOfProvidersParams{Since: since, Repository: req.Msg.Repository})
+	}
 	if err != nil {
 		log.Printf("scoreboard: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
 	}
-	answer := &tadav1.GetScoreboardResponse{Days: days, LeastItems: leastItems}
+	answer := &tadav1.GetScoreboardResponse{Days: days, LeastItems: leastItems, Providers: providers(use)}
 	answer.Scores, answer.Rankings = score(rows)
 	return connect.NewResponse(answer), nil
 }

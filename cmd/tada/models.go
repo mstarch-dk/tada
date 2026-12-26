@@ -55,7 +55,17 @@ func printModels(to io.Writer, answer *tadav1.ListModelsResponse) {
 		}
 		_, _ = fmt.Fprintf(to, "%-12s %-20s %s: %s\n", oneLine(m.Role), oneLine(cmp.Or(m.Model, "-")), oneLine(cmp.Or(m.Repository, "everywhere")), why)
 	}
-	_, _ = fmt.Fprintf(to, "Known models: %s\n", oneLine(strings.Join(answer.Known, ", ")))
+	_, _ = fmt.Fprintln(to, "Known models:")
+	for _, m := range answer.KnownModels {
+		levels := "at the data levels " + strings.Join(m.DataLevels, " and ")
+		switch len(m.DataLevels) {
+		case 0:
+			levels = "not approved yet, so no repository can use it"
+		case 1:
+			levels = "at the data level " + m.DataLevels[0]
+		}
+		_, _ = fmt.Fprintf(to, "  %-30s from %s, family %s, %s\n", oneLine(m.Name), oneLine(m.Provider), oneLine(m.Family), oneLine(levels))
+	}
 }
 
 func setModel(ctx context.Context, args []string) error {

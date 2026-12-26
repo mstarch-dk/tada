@@ -62,7 +62,9 @@ type ListModelsResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Models []*RoleModel           `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
 	// Those that model-gateway knows.
-	Known         []string `protobuf:"bytes,2,rep,name=known,proto3" json:"known,omitempty"`
+	Known []string `protobuf:"bytes,2,rep,name=known,proto3" json:"known,omitempty"`
+	// The same models, with what a choice depends on.
+	KnownModels   []*KnownModel `protobuf:"bytes,3,rep,name=known_models,json=knownModels,proto3" json:"known_models,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -111,6 +113,84 @@ func (x *ListModelsResponse) GetKnown() []string {
 	return nil
 }
 
+func (x *ListModelsResponse) GetKnownModels() []*KnownModel {
+	if x != nil {
+		return x.KnownModels
+	}
+	return nil
+}
+
+type KnownModel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// One provider can serve several models.
+	Provider string `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	// By its maker. A reviewer needs another one than the implementer.
+	Family string `protobuf:"bytes,3,opt,name=family,proto3" json:"family,omitempty"`
+	// The levels of repositories that may use it. Empty: it is not approved yet.
+	DataLevels    []string `protobuf:"bytes,4,rep,name=data_levels,json=dataLevels,proto3" json:"data_levels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KnownModel) Reset() {
+	*x = KnownModel{}
+	mi := &file_tada_v1_model_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnownModel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnownModel) ProtoMessage() {}
+
+func (x *KnownModel) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_model_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnownModel.ProtoReflect.Descriptor instead.
+func (*KnownModel) Descriptor() ([]byte, []int) {
+	return file_tada_v1_model_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *KnownModel) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *KnownModel) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *KnownModel) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *KnownModel) GetDataLevels() []string {
+	if x != nil {
+		return x.DataLevels
+	}
+	return nil
+}
+
 type RoleModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Role  string                 `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
@@ -131,7 +211,7 @@ type RoleModel struct {
 
 func (x *RoleModel) Reset() {
 	*x = RoleModel{}
-	mi := &file_tada_v1_model_proto_msgTypes[2]
+	mi := &file_tada_v1_model_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -143,7 +223,7 @@ func (x *RoleModel) String() string {
 func (*RoleModel) ProtoMessage() {}
 
 func (x *RoleModel) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_model_proto_msgTypes[2]
+	mi := &file_tada_v1_model_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -156,7 +236,7 @@ func (x *RoleModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoleModel.ProtoReflect.Descriptor instead.
 func (*RoleModel) Descriptor() ([]byte, []int) {
-	return file_tada_v1_model_proto_rawDescGZIP(), []int{2}
+	return file_tada_v1_model_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RoleModel) GetRole() string {
@@ -221,7 +301,7 @@ type SetModelRequest struct {
 
 func (x *SetModelRequest) Reset() {
 	*x = SetModelRequest{}
-	mi := &file_tada_v1_model_proto_msgTypes[3]
+	mi := &file_tada_v1_model_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -233,7 +313,7 @@ func (x *SetModelRequest) String() string {
 func (*SetModelRequest) ProtoMessage() {}
 
 func (x *SetModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_model_proto_msgTypes[3]
+	mi := &file_tada_v1_model_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -246,7 +326,7 @@ func (x *SetModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelRequest.ProtoReflect.Descriptor instead.
 func (*SetModelRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_model_proto_rawDescGZIP(), []int{3}
+	return file_tada_v1_model_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SetModelRequest) GetRole() string {
@@ -278,7 +358,7 @@ type SetModelResponse struct {
 
 func (x *SetModelResponse) Reset() {
 	*x = SetModelResponse{}
-	mi := &file_tada_v1_model_proto_msgTypes[4]
+	mi := &file_tada_v1_model_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -290,7 +370,7 @@ func (x *SetModelResponse) String() string {
 func (*SetModelResponse) ProtoMessage() {}
 
 func (x *SetModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_model_proto_msgTypes[4]
+	mi := &file_tada_v1_model_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -303,7 +383,7 @@ func (x *SetModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelResponse.ProtoReflect.Descriptor instead.
 func (*SetModelResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_model_proto_rawDescGZIP(), []int{4}
+	return file_tada_v1_model_proto_rawDescGZIP(), []int{5}
 }
 
 var File_tada_v1_model_proto protoreflect.FileDescriptor
@@ -311,10 +391,18 @@ var File_tada_v1_model_proto protoreflect.FileDescriptor
 const file_tada_v1_model_proto_rawDesc = "" +
 	"\n" +
 	"\x13tada/v1/model.proto\x12\atada.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x13\n" +
-	"\x11ListModelsRequest\"V\n" +
+	"\x11ListModelsRequest\"\x8e\x01\n" +
 	"\x12ListModelsResponse\x12*\n" +
 	"\x06models\x18\x01 \x03(\v2\x12.tada.v1.RoleModelR\x06models\x12\x14\n" +
-	"\x05known\x18\x02 \x03(\tR\x05known\"\xe4\x01\n" +
+	"\x05known\x18\x02 \x03(\tR\x05known\x126\n" +
+	"\fknown_models\x18\x03 \x03(\v2\x13.tada.v1.KnownModelR\vknownModels\"u\n" +
+	"\n" +
+	"KnownModel\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x16\n" +
+	"\x06family\x18\x03 \x01(\tR\x06family\x12\x1f\n" +
+	"\vdata_levels\x18\x04 \x03(\tR\n" +
+	"dataLevels\"\xe4\x01\n" +
 	"\tRoleModel\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x1e\n" +
 	"\n" +
@@ -351,27 +439,29 @@ func file_tada_v1_model_proto_rawDescGZIP() []byte {
 	return file_tada_v1_model_proto_rawDescData
 }
 
-var file_tada_v1_model_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_tada_v1_model_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_tada_v1_model_proto_goTypes = []any{
 	(*ListModelsRequest)(nil),     // 0: tada.v1.ListModelsRequest
 	(*ListModelsResponse)(nil),    // 1: tada.v1.ListModelsResponse
-	(*RoleModel)(nil),             // 2: tada.v1.RoleModel
-	(*SetModelRequest)(nil),       // 3: tada.v1.SetModelRequest
-	(*SetModelResponse)(nil),      // 4: tada.v1.SetModelResponse
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*KnownModel)(nil),            // 2: tada.v1.KnownModel
+	(*RoleModel)(nil),             // 3: tada.v1.RoleModel
+	(*SetModelRequest)(nil),       // 4: tada.v1.SetModelRequest
+	(*SetModelResponse)(nil),      // 5: tada.v1.SetModelResponse
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 }
 var file_tada_v1_model_proto_depIdxs = []int32{
-	2, // 0: tada.v1.ListModelsResponse.models:type_name -> tada.v1.RoleModel
-	5, // 1: tada.v1.RoleModel.set_at:type_name -> google.protobuf.Timestamp
-	0, // 2: tada.v1.ModelService.ListModels:input_type -> tada.v1.ListModelsRequest
-	3, // 3: tada.v1.ModelService.SetModel:input_type -> tada.v1.SetModelRequest
-	1, // 4: tada.v1.ModelService.ListModels:output_type -> tada.v1.ListModelsResponse
-	4, // 5: tada.v1.ModelService.SetModel:output_type -> tada.v1.SetModelResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 0: tada.v1.ListModelsResponse.models:type_name -> tada.v1.RoleModel
+	2, // 1: tada.v1.ListModelsResponse.known_models:type_name -> tada.v1.KnownModel
+	6, // 2: tada.v1.RoleModel.set_at:type_name -> google.protobuf.Timestamp
+	0, // 3: tada.v1.ModelService.ListModels:input_type -> tada.v1.ListModelsRequest
+	4, // 4: tada.v1.ModelService.SetModel:input_type -> tada.v1.SetModelRequest
+	1, // 5: tada.v1.ModelService.ListModels:output_type -> tada.v1.ListModelsResponse
+	5, // 6: tada.v1.ModelService.SetModel:output_type -> tada.v1.SetModelResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_model_proto_init() }
@@ -385,7 +475,7 @@ func file_tada_v1_model_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_model_proto_rawDesc), len(file_tada_v1_model_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

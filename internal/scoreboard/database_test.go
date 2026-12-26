@@ -221,3 +221,56 @@ func TestPlans(t *testing.T) {
 	s := find(t, w.scores(0).Scores, planner, "model-a", "plan")
 	assert.Equal(t, []int32{1, 1, 1}, []int32{s.EditUnknown, s.Closed, s.Open})
 }
+
+// TestProvidersAndVersions: TASK-48.4. One provider with two models, one of which
+// changed its version, also in the middle of a run.
+func TestProvidersAndVersions(t *testing.T) {
+	w := newWorld(t, "acme/providers-"+uuid.NewString())
+	work := runOf{mode: "live", pipeline: "work", kind: "bug_fix", status: "succeeded", change: true}
+	const deepseek = "deepseek/deepseek-v4.1-flash"
+	call := func(step uuid.UUID, model, version, status, problem string, seconds, retries, cost int) {
+		w.exec(`INSERT INTO model_calls (step_id, provider, endpoint, model, model_version, status, error, started_at, ended_at, retries, input_tokens, cache_read_tokens, output_tokens, cost_microeuro)
+			VALUES ($1, 'openscale', 'e', $2, $3, $4, nullif($5, ''), now() - make_interval(secs => $6::int), now(), $7, 100, 300, 10, $8)`, step, model, version, status, problem, seconds, retries, cost)
+	}
+	step := func(run uuid.UUID, model string, ago int) uuid.UUID {
+		id := w.step(run, "implement", model, "live", "openhands", 0)
+		w.exec("DELETE FROM model_calls WHERE step_id = $1", id)
+		w.exec("UPDATE steps SET started_at = now() - make_interval(mins => $2) WHERE id = $1", id, ago)
+		return id
+	}
+	changed := w.run(w.item(), work)
+	first, second := step(changed, deepseek, 30), step(changed, deepseek, 20)
+	call(first, deepseek, "V-1", "succeeded", "", 10, 0, 1000)
+	call(second, deepseek, "V-2", "succeeded", "", 20, 1, 1000)
+	call(second, deepseek, "", "succeeded", "", 5, 0, 1000) // just after a restart of the gateway
+	w.merge(changed, yes(false), false)
+	other := w.run(w.item(), work)
+	last := step(other, "other/model", 10)
+	call(last, "other/model", "", "failed", "status 503: busy", 5, 2, 0)
+	call(last, "other/model", "", "failed", "status 400: no", 5, 0, 0)
+	call(last, "other/model", "", "succeeded", "", 40, 0, 500)
+	call(last, "other/model", "", "refused", "no money", 0, 0, 0)
+	w.exec("INSERT INTO model_calls (step_id, provider, endpoint, model, status, ended_at) VALUES ($1, 'fake', 'e', $2, 'succeeded', now())", last, "other/model")
+
+	answer := w.scores(30)
+	s := find(t, answer.Scores, implementer, deepseek, "bug_fix")
+	assert.Equal(t, []string{"openscale", "V-2"}, []string{s.Provider, s.Version}, "the last version made the result")
+	assert.Equal(t, int64(3000), s.CostMicroeuro)
+	require.Len(t, answer.Scores, 2)
+
+	require.Len(t, answer.Providers, 1)
+	p := answer.Providers[0]
+	assert.Equal(t, "openscale", p.Provider)
+	assert.Equal(t, []int64{6, 1, 1, 3, 3500}, []int64{p.Total.Calls, p.Total.Outages, p.Total.OtherFailures, p.Total.Retries, p.Total.CostMicroeuro})
+	assert.InDelta(t, 0.75, p.Total.Cached, 0.001)
+	assert.InDelta(t, 15, p.Total.MedianSeconds, 0.1)
+	var names []string
+	var calls int64
+	for _, m := range p.Models {
+		names = append(names, m.Model+" "+m.Version)
+		calls += m.Use.Calls
+	}
+	assert.Equal(t, []string{deepseek + " ", deepseek + " V-1", deepseek + " V-2", "other/model "}, names)
+	assert.Equal(t, p.Total.Calls, calls)
+	assert.True(t, p.Models[0].VersionUnknown)
+}

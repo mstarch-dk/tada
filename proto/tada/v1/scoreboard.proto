@@ -24,10 +24,12 @@ message GetScoreboardResponse {
   int32 days = 3;
   // A model with fewer items with a result is not ranked.
   int32 least_items = 4;
+  // By name. Not about work, but about calls.
+  repeated ProviderUse providers = 5;
 }
 
-// ModelScore counts items for one model in one role and type of work. Each item
-// is judged only by the runs of this model on it.
+// ModelScore counts items for one version of a model in one role and type of work.
+// Each item is judged only by the runs of this version on it.
 message ModelScore {
   // implementer, reviewer or planner.
   string role = 1;
@@ -65,6 +67,13 @@ message ModelScore {
   // In microeuro and in seconds, for each accepted item, with what failed.
   Figure cost_per_accepted = 17;
   Figure seconds_per_accepted = 18;
+
+  // Who served the model. Empty: no call was made, and tada no longer has it.
+  string provider = 19;
+  // As the provider names it. Empty: the name of the model is all that it says.
+  string version = 20;
+  // The provider names versions, but tada did not know the one of these runs.
+  bool version_unknown = 21;
 }
 
 // Figure is a number with its 95 % interval.
@@ -80,10 +89,42 @@ message Figure {
 
 message Ranking {
   string type = 1;
-  // The best first. Empty with fewer than two models that have enough items.
+  // The best first, with the version in brackets if there is one. Empty with
+  // fewer than two models that have enough items.
   repeated string by_accepted = 2;
   repeated string by_cost = 3;
   // The intervals of the first two overlap, so their order can be chance.
   bool accepted_close = 4;
   bool cost_close = 5;
+}
+
+// ProviderUse is how the calls to one provider went.
+message ProviderUse {
+  string provider = 1;
+  Use total = 2;
+  repeated ModelUse models = 3;
+}
+
+message ModelUse {
+  string model = 1;
+  // As in ModelScore.
+  string version = 2;
+  bool version_unknown = 3;
+  Use use = 4;
+}
+
+message Use {
+  int64 calls = 1;
+  // No answer, no capacity or an error of the provider, after all retries.
+  int64 outages = 2;
+  // Such as a request that it refused, or an answer that cannot be used.
+  int64 other_failures = 3;
+  int64 retries = 4;
+  // Of calls that succeeded, with their retries.
+  double median_seconds = 5;
+  // Of the input tokens, those from the cache: 0 to 1.
+  double cached = 6;
+  int64 cost_microeuro = 7;
+  int64 input_tokens = 8;
+  int64 output_tokens = 9;
 }
