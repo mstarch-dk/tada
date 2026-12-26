@@ -22,6 +22,7 @@ go run ./cmd/tada outcomes [owner/name]          # the revert rate within 30 day
 | [review.go](review.go) | `api` | The result of the reviewer, without its words |
 | [criteria.go](criteria.go) | both | What the person sees of the acceptance criteria, and how many they must confirm |
 | [outcome.go](outcome.go) | `integrations` | Records what a merge put on main, and reads reverts and blames once an hour (ADR-0018) |
+| [links.go](links.go) | `integrations` | Works out which merged change each revert and blame is about, and whether it counts (ADR-0018) |
 | [items.go](items.go) | `integrations` | Reads which items of the backlog the merged pull requests of people name or complete, every five minutes (ADR-0038) |
 | [look.go](look.go) | `integrations` | Looks every five minutes whether a repository meets the conditions for work without an approval (ADR-0040) |
 | [edits.go](edits.go) | `integrations` | Records whether somebody changed the code between the approval and the merge |

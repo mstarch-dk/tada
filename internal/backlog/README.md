@@ -72,7 +72,7 @@ Three things, and each only for their own run: a request to a person, a closing 
 - **A plan can grow beyond one call:** the planner adds items one by one with the steps below.
 - **The specification can be planned again** when a person has declined the epic and its drafts. A released one is refused, because tada would build it.
 
-**A round** changes a plan after a request of a person, until a person approves the plan ([rework.go](rework.go), [rounds.go](rounds.go)).
+**A round** changes a plan after a request of a person, until a person approves the plan ([rework.go](rework.go) begins a round, [rework_plan.go](rework_plan.go) loads and stores the plan, [rework_steps.go](rework_steps.go) has the steps of the agent, [rework_show.go](rework_show.go) what it reads, and [rounds.go](rounds.go) the history).
 
 - **`plans` and `work_items.planned` have what the texts only say:** the specification that the plan counts for, what each item covers, its type of work, its estimate and its place. A plan from before these is read from its texts when it is first used.
 - **The steps** are `AddToPlan`, `ChangeInPlan`, `RemoveFromPlan` and `ChangePlan`. Each one locks the backlog, checks that the run is active and the plan open, changes one thing, finds the faults again and writes them first, as in `Plan.judge`. So nothing is half done, and what a run did before it ended stays.

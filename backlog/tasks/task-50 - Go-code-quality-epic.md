@@ -4,9 +4,9 @@ title: Go code quality (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
-updated_date: '2026-12-26T18:08:43Z'
+updated_date: '2026-12-26T18:35:59Z'
 field_updated_at:
-  content: '2026-12-26T18:08:43.690Z'
+  content: '2026-12-26T18:35:59.722Z'
 labels:
   - go
   - epic
@@ -37,4 +37,6 @@ An assessment of the Go code on 2026-12-26 found good code without a need for a 
 Decided by the owner on 2026-12-26: no slow checks for each pull request of this refactoring, and one consolidated test after it. Skipped so far: 50.1 (pull request 164): dev-e2e, kind-e2e, bugfix-test.
 
 Skipped in 50.2: gateway-test, mcp-test, auth-test, runcontrol-test, failures-test, scoreboard-test, backlog-test, recorded-data-test, overview-test, artifacts-test, dev-e2e, kind-e2e, promotion-test, credentials-test, agentrun-test, bugfix-test, gates-test.
+
+Skipped in 50.4: mcp-test, backlog-test, dev-e2e, promotion-test, bugfix-test, gates-test.
 <!-- SECTION:NOTES:END -->
