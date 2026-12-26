@@ -298,7 +298,7 @@ test("a blocker whose link is refused stays, says why, and the link can be tried
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("MR-9 was created, but MR-1 does not wait for it yet.");
   expect(alert.textContent).toContain("this would make a circle");
-  expect(alert.textContent).toContain("MR-9 itself waits for MR-2. If one of these waits for MR-1");
+  expect(alert.textContent).toContain("MR-9 itself waits for MR-2. Two items cannot wait for each other");
   onlyText(alert);
   // Still refused, for another reason.
   server.refuse = new ConnectError("MR-1 was changed since you read it", Code.Aborted);

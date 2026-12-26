@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-26T09:51:49Z'
+updated_date: '2026-12-26T09:58:17Z'
 field_updated_at:
   status: '2026-12-26T09:51:48.471Z'
   assignee: '2026-12-26T09:51:48.471Z'
-  content: '2026-12-26T09:51:49.544Z'
+  content: '2026-12-26T09:58:17.968Z'
 labels:
   - backlog
   - ui
@@ -53,6 +53,12 @@ Together with TASK-31.2, in one pull request, with the same form.
 5. A circle can come from "Waits for" in the form. The database refuses it; the page explains it and says which link to remove, which is on the same page.
 6. Tests in backlog.test.tsx, and one in internal/backlog for the follow-up and the circle against the database. No migration, no change of the API.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26: built, in draft pull request 146. Seen in a browser, wide and at 390 px and with the keyboard, but with a made-up server behind the built pages: Docker Desktop had taken over the Docker socket. Still to do once Docker is decided: the same against the real local stack, web-test after the last change of a sentence, and make check.
+<!-- SECTION:NOTES:END -->
 
 ## Questions & answers
 

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:34Z'
-updated_date: '2026-12-26T09:51:47Z'
+updated_date: '2026-12-26T09:58:17Z'
 field_updated_at:
   status: '2026-12-26T09:51:47.911Z'
   assignee: '2026-12-26T09:51:47.911Z'
-  content: '2026-12-26T09:51:47.911Z'
+  content: '2026-12-26T09:58:17.326Z'
 labels:
   - backlog
   - ui
@@ -52,3 +52,9 @@ Together with TASK-31.4, in one pull request: one form (newitem.tsx) that knows 
 4. After creating, the page of the new item says how it is linked, and has the way back to the parent.
 5. Tests in backlog.test.tsx, the guide and web/README.md, a look in the browser.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26: built, in draft pull request 146. Seen in a browser, wide and at 390 px and with the keyboard, but with a made-up server behind the built pages: Docker Desktop had taken over the Docker socket. Still to do once Docker is decided: the same against the real local stack, web-test after the last change of a sentence, and make check.
+<!-- SECTION:NOTES:END -->

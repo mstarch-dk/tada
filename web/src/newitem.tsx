@@ -235,7 +235,7 @@ export function Created({ api, repository, details, canChange, busy, onLinked }:
       ) : (
         own.length > 0 && (
           <p>
-            <Text>{`${number} itself waits for ${own.map((l) => l.number).join(", ")}`}</Text>. If one of these waits for <Text>{made.number}</Text>, also through others, none of them could ever begin. Then remove a link under “Links to other items” first.
+            <Text>{`${number} itself waits for ${own.map((l) => l.number).join(", ")}`}</Text>. Two items cannot wait for each other, also not through others: neither could begin. If that is the reason, remove the link under “Links to other items” first.
           </p>
         )
       )}
