@@ -226,8 +226,9 @@ A page that an agent searches for or fetches carries instructions, and the reque
 An MCP server returns text from elsewhere, such as a ticket or a search result, with instructions in it.
 
 - **Mitigation:** Allowlist per tool and per agent, denied by default. Output is limited in size, labelled with its source, and flagged when it looks like instructions; the flag is a signal for people, not a barrier. Tools that write are separate from tools that read. Built in TASK-21.17 [MCP gateway]: [`mcp-gateway`](../internal/mcpgateway/README.md) decides behind agentgateway, and the agent gets text only.
-- **Not covered:** agentgateway does not show `mcp-gateway` the JSON-RPC errors, notifications and own requests of an MCP server, so their text reaches the agent without limit, label or flag (TASK-44 [Errors of a tool server]). Until that is closed, register only servers that tada runs itself, and let them answer a failure as a result.
-- **Test:** `make mcp-test`: a server returns an instruction to call another tool. The result arrives labelled and flagged; the call that it asks for is refused and recorded. The first real tools read the backlog, see [T30](#t30-hostile-item-in-the-backlog). No paid model has used one yet, so nobody has seen how one reacts.
+- **Only a checked result gets through** (TASK-44 [Errors of a tool server]). `mcp-gateway` does not see the errors, notifications and requests of an MCP server, nor an HTTP error or redirect. The [configuration of agentgateway](../deploy/agentgateway/config.yaml) keeps all of them from the agent, which reads a fixed text of tada and the number of the error instead. If this check itself fails, nothing of the answer gets through.
+- **Left over:** `structuredContent` in a result is limited to 256 KiB and flagged, but not labelled or shortened to what an agent reads. The words of an error are recorded nowhere: the call stays `pending` in `tool_calls`.
+- **Test:** `make mcp-test`: a server returns an instruction to call another tool. The result arrives labelled and flagged; the call that it asks for is refused and recorded. A hostile server writes orders into an error, a notification, a request, an HTTP error and a redirect: none of its words arrive, and a good result next to them does. The first real tools read the backlog, see [T30](#t30-hostile-item-in-the-backlog). No paid model has used one yet, so nobody has seen how one reacts.
 
 #### T05 MCP tool-description injection
 
@@ -625,7 +626,7 @@ Everything that is undecided, with the task that settles it.
 | O15 | A waiting time for new versions of packages (T15) | Work without an approval | TASK-41 |
 | O16 | A role in the database for each service, encrypted connections, and rights in Temporal (T24) | Staging | TASK-42 |
 | O17 | A write-once copy of the audit log outside the platform server, and no promotion without the log (T28) | Staging | TASK-43 |
-| O18 | Errors and notifications of a tool server pass the checks (T04) | The first tool server of somebody else | TASK-44 |
+| O18 | **Done 2026-12-26:** errors, notifications and requests of a tool server do not reach an agent ([T04](#t04-prompt-injection-through-tool-output)) | The first tool server of somebody else | TASK-44 |
 | O19 | A warning about secrets that a person types (T13, T30) | Phase 2 | TASK-45 |
 | O20 | Limits on what may wait (T29) | Work without a person nearby | TASK-33.5 |
 | O21 | A rule at GitHub that only people push tags (T11, T17). Built on 2026-12-26, and shown on the test repository at GitHub; open is the rule on the products | Pull requests without an approval, TASK-30.2 part 4 | TASK-46 |

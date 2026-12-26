@@ -155,7 +155,7 @@
   <use href="#check" x="985" y="568" width="15" height="15"/>
   <text class="small" x="1007" y="580">the only way to tools</text>
   <use href="#check" x="985" y="589" width="15" height="15"/>
-  <text class="small" x="1007" y="601">mcp-gateway decides on each call and result</text>
+  <text class="small" x="1007" y="601">mcp-gateway decides; only checked results pass</text>
   <use href="#check" x="985" y="610" width="15" height="15"/>
   <text class="small" x="1007" y="622">implementer: read, ask, leave a note, propose drafts</text>
   <use href="#check" x="985" y="631" width="15" height="15"/>

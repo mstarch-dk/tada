@@ -88,7 +88,7 @@ On a server that is running, an update counts only when it is deployed.
 
 ### agentgateway
 
-It had 12 advisories in 2026, four of them about calls that escaped the rules (ADR-0015), and stands between a sandbox and the keys of MCP servers. Look at [its advisories](https://github.com/agentgateway/agentgateway/security/advisories) in the weekly round too. On 2026-12-22 one had no version with a fix, GHSA-865q-jmwq-g7g3 (low, tunnelling with an upgrade to HTTP/2). With a new version, compare `proto/agentgateway/ext_mcp.proto` with the one of that version, and run `make mcp-test`.
+It had 12 advisories in 2026, four of them about calls that escaped the rules (ADR-0015), and stands between a sandbox and the keys of MCP servers. Look at [its advisories](https://github.com/agentgateway/agentgateway/security/advisories) in the weekly round too. On 2026-12-22 one had no version with a fix, GHSA-865q-jmwq-g7g3 (low, tunnelling with an upgrade to HTTP/2). With a new version, compare `proto/agentgateway/ext_mcp.proto` with the one of that version, and run `make mcp-test`. It also shows whether the expressions in its configuration still keep the errors and notifications of a tool server from an agent (T04).
 
 ## Updates
 

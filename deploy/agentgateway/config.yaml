@@ -64,4 +64,38 @@ mcp:
             backendAuth:
               key:
                 value: {file: /run/keys/hook.key}
+    # The last gate before a sandbox (T04). mcp-gateway sees only the result of a
+    # call. agentgateway would pass on the errors, notifications and requests of
+    # an MCP server as they are, and the whole body of an HTTP error or redirect.
+    # So only this gets through: one result, and what agentgateway itself says
+    # about a request, which it answers in JSON and never as a stream. Instead of
+    # anything else, the agent reads a text of tada with the number of the error.
+    # If an expression fails, such as on an answer over 2 MiB, agentgateway sends
+    # "internal error" and nothing of the answer.
+    transformations:
+      response:
+        metadata: # read before the headers are replaced
+          own: 'response.code == 200 && response.headers["content-type"].startsWith("application/json")'
+          # The messages. agentgateway writes each in one line.
+          messages: |
+            response.code == 200 && request.method == "POST"
+              ? string(response.body).split("\n").map(l, l.stripPrefix("data:").trim()).filter(l, l.startsWith("{"))
+              : []
+          number: |
+            (metadata.messages.filter(m, has(json(m).error)).map(m, string(int(json(m).error.code)))
+              + [response.code == 200 ? "none" : "HTTP " + string(response.code)])[0]
+        replace: '{"content-type": "application/json"}'
+        set:
+          # A client could follow a redirect.
+          ":status": "response.code >= 300 && response.code < 400 ? 502 : response.code"
+        body: |
+          response.code == 202 ? "" : (
+            metadata.messages.filter(m, has(json(m).result) && !has(json(m).method))
+            + metadata.messages.filter(m, metadata.own && has(json(m).error))
+            + [toJson({"jsonrpc": "2.0", "id": default(json(request.body).id, null), "error": {"code": -32603, "message":
+                "tada: there is no result, and tada does not pass on what the server said instead. Number of the error: " + metadata.number + "."
+                + (metadata.number == "-32602" ? " It means that the arguments are wrong: compare them with the description of the tool." : "")
+                + (metadata.number == "HTTP 429" ? " It means that there were too many requests: wait a minute." : "")
+                + " If the call changes something, look whether that is done before you repeat it."}})]
+          )[0]
   targets: ${MCP_TARGETS}

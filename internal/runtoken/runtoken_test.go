@@ -1,6 +1,7 @@
 package runtoken
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -130,5 +131,49 @@ func TestKeySet(t *testing.T) {
 	}
 	if _, err := KeySet(file + ".missing"); err == nil {
 		t.Error("a missing file gives keys")
+	}
+}
+
+// TestWrongKeyFiles: no token counts, and none is made, with a file that has
+// something else than the keys.
+func TestWrongKeyFiles(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, good := newKey(t)
+	token, err := Sign(key, MCPGateway, time.Hour, Claims{RunID: uuid.New(), StepID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
+	for name, content := range map[string][]byte{
+		"empty": nil, "text": []byte("hello"), "another kind of key": other, "a good key and another kind": append(good, other...),
+	} {
+		file := filepath.Join(t.TempDir(), "public.pem")
+		if err := os.WriteFile(file, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Verify(file, MCPGateway, token); err == nil {
+			t.Errorf("%s: the token counts", name)
+		}
+		if _, err := KeySet(file); err == nil {
+			t.Errorf("%s: gives keys", name)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "private.pem")
+	if err := os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: secret}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadSigningKey(file); err == nil {
+		t.Error("signs with another kind of key")
 	}
 }
