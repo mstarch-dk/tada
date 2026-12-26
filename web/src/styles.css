@@ -119,6 +119,7 @@ input:not([type="checkbox"]), select { font: inherit; padding: 0.3rem 0.5rem; bo
 .add-link { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: end; margin-top: 0.9rem; }
 .add-link label { display: flex; gap: 0.5rem; align-items: center; }
 .states { margin-bottom: 1rem; }
+.created { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 1.25rem; overflow-wrap: anywhere; border-color: var(--good); }
 .nowrap a, .small { white-space: nowrap; }
 .small { flex: none; font-size: 0.83rem; padding: 0.05rem 0.5rem; margin-left: 0.5rem; }
 /* Not sticky: main scrolls by itself. */

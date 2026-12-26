@@ -3,7 +3,7 @@ import { Assistants } from "./assistants";
 import { BacklogPage } from "./backlog";
 import { ItemPage } from "./item";
 import { Backlogs, Runs } from "./lists";
-import { NewItem } from "./newitem";
+import { NewItem, originOf } from "./newitem";
 import { PlanPage } from "./planpage";
 import { ReleasePage } from "./release";
 import { RunPage } from "./run";
@@ -77,7 +77,7 @@ export function App({ api }: { api: Api }) {
         ) : url.pathname === "/backlog" ? (
           <Backlogs api={api} />
         ) : backlog?.[2] === "new" ? (
-          <NewItem key={address} api={api} repository={backlog[1]!} parent={url.searchParams.get("parent") ?? ""} roles={person.roles} />
+          <NewItem key={address} api={api} repository={backlog[1]!} origin={originOf(url.searchParams)} roles={person.roles} />
         ) : backlog?.[2] === "release" ? (
           <ReleasePage key={address} api={api} repository={backlog[1]!} query={url.searchParams} roles={person.roles} />
         ) : backlog?.[3] && /-/.test(backlog[2]!) ? (

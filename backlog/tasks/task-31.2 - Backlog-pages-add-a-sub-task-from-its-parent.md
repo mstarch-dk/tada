@@ -1,9 +1,15 @@
 ---
 id: TASK-31.2
 title: 'Backlog pages: add a sub-task from its parent'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T11:40:34Z'
+updated_date: '2026-12-26T09:51:47Z'
+field_updated_at:
+  status: '2026-12-26T09:51:47.911Z'
+  assignee: '2026-12-26T09:51:47.911Z'
+  content: '2026-12-26T09:51:47.911Z'
 labels:
   - backlog
   - ui
@@ -18,6 +24,9 @@ ordinal: 95000
 workflow_history:
   - at: '2026-12-23T11:40:34Z'
     status: To Do
+  - at: '2026-12-26T09:51:47Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -32,3 +41,14 @@ The button exists as "New item inside this one", but under "Links to other items
 - [ ] #2 The new item is linked to its parent, and the form suggests the milestone and labels of the parent, which the person can change
 - [ ] #3 After creating it, the person can go back to the parent
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Together with TASK-31.4, in one pull request: one form (newitem.tsx) that knows from which item it was opened, and how the new item is linked to it.
+1. The form gets ?parent=, ?blocks= or ?from= with the number of the item. It loads that item, says in the title what the new item will be, and Cancel goes back to it.
+2. For a sub-task it suggests the milestone (if it is not archived) and the labels of the parent. Not the label plan: it marks the epic of a plan, and brings the link to the page of the plan.
+3. "Add sub-task" stands at the top of the page of an item and in the title of each epic on the map, only for people who may change the backlog. "New item inside this one" goes away.
+4. After creating, the page of the new item says how it is linked, and has the way back to the parent.
+5. Tests in backlog.test.tsx, the guide and web/README.md, a look in the browser.
+<!-- SECTION:PLAN:END -->

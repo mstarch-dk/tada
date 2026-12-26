@@ -6,12 +6,13 @@ import { Add, Buttons, Choice, Entries, Field, isTooLate, lines, listChange, Ove
 import type { BacklogItem, BacklogItemDetails, BacklogRequest, Criterion, HistoryEntry, ItemWork, Milestone } from "./gen/tada/v1/backlog_pb";
 import type { Person } from "./gen/tada/v1/auth_pb";
 import { fieldName, History } from "./history";
+import { Created, newItemAddress, origins, type Origin } from "./newitem";
 import { isOpen, know, personReasons } from "./plan";
 import { planAddress } from "./planpage";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { Block, Note, plain, Text } from "./text";
-import { backlogAddress, Badge, euro, go, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
+import { backlogAddress, Badge, euro, ItemLink, Link, mayChange, Problem, Section, Time } from "./ui";
 
 interface Refusal {
   error: ConnectError;
@@ -77,6 +78,14 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {save &&
+          (Object.keys(origins) as Origin["as"][])
+            .filter((as) => as !== "blocks" || isOpen(item))
+            .map((as) => (
+              <Link key={as} to={newItemAddress(repository, as, number)} button>
+                {origins[as].add}
+              </Link>
+            ))}
         {item.labels.includes("plan") && <Link to={planAddress(repository, number)}>Faults, changes and approval of the plan</Link>}
         {save && releasable && (
           <Link to={releaseAddress(repository, [number])} button>
@@ -94,6 +103,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       </Title>
       {loaded.error && <Problem error={loaded.error} />}
       {refusal && <Refused refusal={refusal} busy={busy} onShow={() => (setRefusal(undefined), loaded.reload())} onClose={() => setRefusal(undefined)} />}
+      <Created api={api} repository={repository} details={details} canChange={save !== undefined} busy={busy} onLinked={loaded.reload} />
       <Facts {...part} details={details} milestones={milestones} />
       {reasons.length > 0 && (
         <p className="warning">
@@ -425,7 +435,7 @@ const linkChange: Record<string, (number: string, add: boolean) => Change> = {
   parent: (number, add) => ({ parent: add ? number : "" }),
 };
 
-function Links({ repository, details, save, busy, item }: Editable & { repository: string; details: BacklogItemDetails }) {
+function Links({ repository, details, save, busy }: Editable & { repository: string; details: BacklogItemDetails }) {
   const [kind, setKind] = useState("blocked_by");
   return (
     <Section title="Links to other items">
@@ -455,7 +465,6 @@ function Links({ repository, details, save, busy, item }: Editable & { repositor
         <div className="add-link">
           <Choice name="New link" value={kind} options={Object.keys(linkChange).map((key): [string, string] => [key, kinds[key]!])} onChange={setKind} />
           <Add name="Number, such as MR-12" busy={busy} onSave={(number) => save(linkChange[kind]!(number.trim(), true))} />
-          <button onClick={() => go(`${backlogAddress(repository, "new")}?parent=${encodeURIComponent(item.number)}`)}>New item inside this one</button>
         </div>
       )}
     </Section>

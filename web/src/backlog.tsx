@@ -123,7 +123,7 @@ function MapPage({ api, repository, query, address, roles }: View & { roles: str
           <Counts items={items} known={data.known} />
           <WaitsForPerson repository={repository} items={items} requests={data.requests.filter((request) => request.waiting.length > 0)} known={data.known} />
           <HoldsBack repository={repository} items={items} known={data.known} />
-          <BacklogMap repository={repository} items={items} known={data.known} finished={finished} />
+          <BacklogMap repository={repository} items={items} known={data.known} finished={finished} canChange={mayChange(roles)} />
         </>
       )}
     </>
