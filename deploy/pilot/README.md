@@ -2,7 +2,7 @@
 
 The two servers on which tada (Think, Architect, Develop, Assure) works on a real repository for the first time. The decisions are in [ADR-0005](../../docs/adr/0005-run-pilot-sandboxes-with-gvisor-on-a-separate-server.md) (two servers, gVisor, firewalls) and [ADR-0024](../../docs/adr/0024-run-the-platform-server-with-docker-compose.md) (Docker Compose). [deployment.md](../../docs/architecture/deployment.md) shows what reaches what.
 
-**State, 2026-12-24: both servers run,** without a real repository so far. The proof passed on them, and a backup was restored on an empty server. `integrations`, which opens pull requests on GitHub, runs there since 2026-12-24, and has not opened a pull request from there yet: [how it was added](../../docs/runbooks/update-pilot.md#integrations-for-the-first-time). `test/` rehearses changes with two containers.
+**State, 2026-12-24: both servers run,** without a real repository so far. [tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal) is there for tests since 2026-12-26. The proof passed on them, and a backup was restored on an empty server. `integrations`, which opens pull requests on GitHub, runs there since 2026-12-24, and opened its first pull request from there on 2026-12-26: [how it was added](../../docs/runbooks/update-pilot.md#integrations-for-the-first-time). `test/` rehearses changes with two containers.
 
 | You want to | Read |
 | --- | --- |
@@ -89,7 +89,7 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | The audit log is copied, a copy cannot be deleted, and a metric shows when the copying stops | |
 | Changed passwords and keys of the three database roles, `audit-copier` and Grafana. Those of `tada_service` and of the storage of `audit-copier` were seen to stop working | Changing each of the others |
 | Backup, and restore on an empty server. The audit log equals its copy afterwards, and goes on | The time with real data and Hetzner's storage |
-| `integrations` reaches Postgres, Forgejo and the real GitHub, and listens on no port. It takes a new key without a restart, and the old one is not needed any more | A pull request on GitHub, and its merge in tada |
+| `integrations` reaches Postgres, Forgejo and the real GitHub, and listens on no port. It takes a new key without a restart, and the old one is not needed any more | A pull request on GitHub, and its merge in tada: seen on the real servers on 2026-12-26 |
 | A key that GitHub refuses, and a GitHub that does not answer, are noticed; the signatures are checked by a stand-in | The same with the real GitHub |
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
@@ -103,6 +103,6 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 - **Traces go nowhere:** the pilot has no collector and no Tempo yet. Nothing else depends on them.
 - **The backups keep runs that tada has deleted** for up to about 6 months more, but no transcripts; see [ADR-0027](../../docs/adr/0027-who-may-read-recorded-data-and-how-long-it-is-kept.md).
 - **The copy of the audit log is on the same server as the database.** It shows what a service or the role for migrations changed. Whoever takes over the whole platform server can delete both, and then only the nightly backup is left. A locked bucket at Hetzner would change that. It needs a name and region that can be set.
-- **Snapshots of environments** are made on the sandbox server by `env-builder`, which needs the whole Docker. So the server administrator starts it, with `DOCKER_HOST=ssh://` to that server. It goes past `docker-proxy`, so nothing stops it before the proof.
+- **Snapshots of environments** are built on the machine of the server administrator, and `pilot ship` brings them to the sandbox server, which has no internet ([how](../../docs/admin/repositories.md#7-bring-the-environment-to-the-servers)). It goes past `docker-proxy`, so nothing stops it before the proof.
 - **The clock of the sandbox server** is set only during maintenance, because nothing may go out otherwise. An alert comes when it is wrong by 30 seconds.
 - **Whoever takes over the platform server can delete the backups,** because restic needs that right to clean up. Versioning of the bucket helps only as long as nobody deletes the versions too.

@@ -6,7 +6,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 
 ## In short, for the owner
 
-**My recommendation: not yet on market-radar. First one rehearsal on a test repository.** You agreed to it on 2026-12-26. Nothing was found that somebody could use against the running pilot today. But no agent has worked on the pilot yet, so much of what protects you was seen only on the developer's machine.
+**The rehearsal on a test repository passed on 2026-12-26.** No made-up password stayed in what tada records on the pilot, one change went the whole way to a merge on GitHub, and the stop command worked. Nothing was found that somebody could use against the running pilot today. **From this review, nothing technical is open any more before the first real run.** It waits for your yes, which is criterion 6 of 12.17.
 
 **What you can rely on:**
 
@@ -14,52 +14,47 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 - GitHub itself refuses tada when it tries to change `main` of market-radar. This was tried there.
 - The automatic checks of market-radar on GitHub have no passwords that an agent's code could steal.
 - A failure cannot run up a large bill: tada stops at €2 for a run and €10 in 24 hours, and Mistral stops at €30 per month for the key of the pilot, as you said on 2026-12-26.
-- Nothing reaches GitHub before a person has approved exactly this change. An agent that does everything a hostile text says got nowhere in the tests. Both were tried on the developer's machine, and not on the pilot.
+- Nothing reaches GitHub before a person has approved exactly this change. This was seen on the pilot.
+- An agent that does everything a hostile text says got nowhere in the tests. This was tried on the developer's machine, and not on the pilot.
 
-**What is open:**
-
-| What | What could happen | What closes it |
-| --- | --- | --- |
-| It was not tried on the pilot that passwords are removed from what tada records | A password that an agent sees could stay in the database, the logs or the backup | [The rehearsal](#the-rehearsal-on-the-pilot), two runs, together at most €4 |
-| No change has gone the whole way on the pilot, and the stop command was not tried there | Something does not work when it matters. That costs time more than safety | The same rehearsal |
-
-**What you accept when you say yes after that:**
+**What you accept when you say yes:**
 
 - Mistral sees the code of the repository, and may train on it with some models. market-radar is public already.
 - tada recognises passwords by their form. One with an unusual form stays in the records: transcripts for 30 days, changes for 180 days, and backups for about 6 months.
 - A bad change can look good and pass every check. You are the last barrier, twice: when you approve in tada, and when you merge on GitHub.
 - A flaw in gVisor, the wall around the agent, that nobody knows yet. That server holds little of value.
 - Nobody sends you a message when tada pauses by itself. You see it in `tada status`.
+- When you merge a change of tada, GitHub stops you no longer, also not for a failed check: [why](#the-other-open-points).
 
 **Your yes covers** the fixed way for bug fixes, with your approval of each change. It does not cover the general pipeline, tools for agents, or pull requests without your approval. The code refuses a real model in the general pipeline until 21.24 [Review of the general pipeline], and the other two are not in use on the pilot.
 
 ## The minimum controls
 
 - **Shown:** seen on the pilot servers or at GitHub. **Shown only locally:** a test shows it on the developer's machine, with the same code as on the pilot. **Partly:** a part has neither a test nor a record. No control is partly shown or missing.
-- **The pilot runs the code of commit `66db1da`** since 2026-12-24. What was merged later is not there. Every suite in the table passed with the same content of its part of the code as in that commit, and with that of `ac27739` on `main`, except where the table says so.
+- **The pilot runs commit `e9e6558`** since 2026-12-26, and the proof passed after the update. Every suite in the table passed with the content of its part of the code in `ac27739`. What was merged between the two had its own `make check`.
 - **Where the dates come from:** each passed run leaves a line with its commit and time in `tada-checks/` of the git directory on the developer's machine. For the servers and GitHub, they are in the notes of the task that the table names. Times are UTC.
 - **After an update of the pilot,** the proof has to pass again, and this table has to be compared with what changed.
 
 | | Control | Verdict | Built in | Test | Last passed | What it does not show |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | gVisor, on a server without credentials (T06, T24) | **Shown** | [docker-proxy](../../internal/dockerproxy/README.md), [sandbox/docker](../../internal/sandbox/docker/docker.go) | `make sandbox-test` ([TestContract, TestRuntime](../../internal/sandbox/docker/docker_test.go)), [TestProof](../../internal/dockerproxy/proof_test.go), `make pilot-test`, and [the proof](../../deploy/pilot/proof.sh) on the servers | Proof: 2026-12-24 (12.20 [Integrations on the pilot]). Contract on the real server: 2026-12-21 (12.15 [Pilot servers]). `sandbox-test`: 2026-12-24, `ce90c58` | Changes by hand on the platform server or in the Cloud Firewall are not noticed. `env-builder` goes past the check |
-| 2 | No way out by default, also DNS and the metadata address (T10) | **Shown** | [firewall](../../deploy/pilot/sandbox/firewall.nft), [forwarder](../../internal/forwarder) | [The proof](../../deploy/pilot/proof.sh), 36 checks on the servers, also with the firewall off | 2026-12-24 (12.20) | A lookup fails. No name server of our own was watched to see that no question arrives |
+| 1 | gVisor, on a server without credentials (T06, T24) | **Shown** | [docker-proxy](../../internal/dockerproxy/README.md), [sandbox/docker](../../internal/sandbox/docker/docker.go) | `make sandbox-test` ([TestContract, TestRuntime](../../internal/sandbox/docker/docker_test.go)), [TestProof](../../internal/dockerproxy/proof_test.go), `make pilot-test`, and [the proof](../../deploy/pilot/proof.sh) on the servers | Proof: 2026-12-26 (12.22 [Rehearsal on the pilot]). Contract on the real server: 2026-12-21 (12.15 [Pilot servers]). `sandbox-test`: 2026-12-24, `ce90c58` | Changes by hand on the platform server or in the Cloud Firewall are not noticed. `pilot ship` goes past the check |
+| 2 | No way out by default, also DNS and the metadata address (T10) | **Shown** | [firewall](../../deploy/pilot/sandbox/firewall.nft), [forwarder](../../internal/forwarder) | [The proof](../../deploy/pilot/proof.sh), 36 checks on the servers, also with the firewall off | 2026-12-26 (12.22) | A lookup fails. No name server of our own was watched to see that no question arrives |
 | 3 | The model gateway refuses tools at the provider, addresses and foreign keys (T09) | **Shown only locally** | [request.go](../../internal/modelgateway/request.go): it builds each request anew from known fields | `make gateway-test` ([TestRefusedRequest, TestOtherPaths](../../internal/modelgateway/gateway_test.go)) | 2026-12-25, `888c26a` | It was tried with a stand-in for the provider |
-| 4 | No made-up secret stays in recorded data (T07, T13) | **Shown only locally** | [redact.go](../../internal/modelgateway/redact.go), before anything is stored | `make dev-e2e` ([TestFlow](../../dev/e2e/flow_test.go) with [the searches](../../dev/e2e/canary_test.go)), [TestCanary](../../internal/modelgateway/gateway_test.go), [TestRecordedWithoutSecrets](../../internal/modelgateway/modes_test.go) | 2026-12-26, `309153b` | Secrets without a known form. Backups are not searched. The general pipeline is not covered |
+| 4 | No made-up secret stays in recorded data (T07, T13) | **Shown** for the pipeline `bugfix` | [redact.go](../../internal/modelgateway/redact.go), before anything is stored | `make dev-e2e` ([TestFlow](../../dev/e2e/flow_test.go) with [the searches](../../dev/e2e/canary_test.go)), [TestCanary](../../internal/modelgateway/gateway_test.go), [TestRecordedWithoutSecrets](../../internal/modelgateway/modes_test.go) | 2026-12-26, `309153b`. Pilot: 2026-12-26 (12.22), two made-up secrets | Secrets without a known form. Backups are not searched. The general pipeline is not covered |
 | 5 | The token of a run reaches one repository, and not `main` (T14) | **Shown only locally.** The rules of the branches also on the pilot's Forgejo | [runcreds](../../internal/runcreds) | `make credentials-test` ([TestOneRunCannotReachAnother, TestSignedTokens](../../internal/runcreds/forgejo_test.go)), `make artifacts-test` ([TestOneRunCannotReadAnother](../../internal/artifact/store_test.go)) | 2026-12-25, `33a6e35` and `abc078f`. Pilot: 221 checks on 2026-12-21 (12.16 [Protected paths]) | A token of a real run on the pilot |
 | 6 | CI of the pilot repository reaches no secret (T11) | **Shown** | Settings at GitHub, and [the readiness report](../readiness/market-radar.md) | Read with the API of GitHub. [TestWorkflowReach](../../internal/environment/unattended_test.go) reads workflows | 2026-12-24 (12.17) | One moment. Nothing watches it, so look again before the first run |
 | 7 | Context files come from `main`, and settings in the repository do nothing (T02) | **Shown only locally** | [workspace.go](../../internal/agentrunner/workspace.go) | `make agentrun-test` ([with OpenHands and hostile files](../../dev/agentrun/executors_test.go)), [TestPrepareAndPatch, TestContextLink](../../internal/agentrunner/workspace_test.go) | 2026-12-26, `309153b` | – |
-| 8 | Gates in a new sandbox, a person approves, the tree is compared (T18, T20) | **Shown only locally** | [gates](../../internal/gates/README.md), [promotion](../../internal/promotion/README.md) | `make gates-test`, `make promotion-test` ([TestPromotion, TestIncompleteEvidence](../../internal/promotion/forgejo_test.go)), [TestApprovals](../../internal/auth/database_test.go). With the real GitHub: `make github-contract-test` | 2026-12-25, `1f63ce4`; 2026-12-26, `fe7f576`. GitHub: 2026-12-21 | No change was approved on the pilot yet: criterion 3 of 12.20 |
+| 8 | Gates in a new sandbox, a person approves, the tree is compared (T18, T20) | **Shown** for an approved change | [gates](../../internal/gates/README.md), [promotion](../../internal/promotion/README.md) | `make gates-test`, `make promotion-test` ([TestPromotion, TestIncompleteEvidence](../../internal/promotion/forgejo_test.go)), [TestApprovals](../../internal/auth/database_test.go). With the real GitHub: `make github-contract-test` | 2026-12-25, `1f63ce4`; 2026-12-26, `fe7f576`. GitHub: 2026-12-26. Pilot: 2026-12-26 (12.22) | That gates refuse a bad change was tried only locally |
 | 9 | Only maintainers start runs or release items (T22) | **Shown only locally** | [check.go](../../internal/auth/check.go): what has no rule is refused | [TestRulesAreComplete](../../internal/auth/auth_test.go) in `make test`, `make auth-test` ([TestAssistantCannotApprove](../../internal/auth/assistants_database_test.go)), `make backlog-test` ([TestTableOfRights](../../internal/backlog/api_test.go), [TestReleased](../../cmd/orchestrator-worker/backlog_test.go)) | 2026-12-26: `fe7f576` and `dfd5183`, all tests. After the merge of 36 [Register a repository], the tests of roles, assistants, approvals and releases again: `0a3d39d` | – |
 | 10 | GitHub protects the protected paths (T17) | **Shown** | [internal/protection](../../internal/protection/README.md) | `make github-product-test` on market-radar, and a check every 15 minutes on the pilot | 2026-12-21, and 2026-12-24 without a difference (12.16) | That the mail about a changed rule arrives |
-| 11 | A budget, a limit at the provider, a tested stop (T29) | **Shown only locally.** The limit at Mistral is the word of the owner | [runcontrol](../../internal/runcontrol), [model-gateway](../../internal/modelgateway) | Budget: [TestPostgresBudgetAtTheSameTime](../../internal/modelgateway/store_test.go) in `make gateway-test`. Stop: `make bugfix-test RUN=TestStop` ([TestStop](../../cmd/orchestrator-worker/flow_test.go)), `make runcontrol-test` | 2026-12-25: `888c26a`, `6777657`, `20493aa` | The limit at Mistral is **€30 per month**, named by the owner on 2026-12-26. Nobody has reached it to see that it works. The [stop command for the pilot](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) was not tried there |
+| 11 | A budget, a limit at the provider, a tested stop (T29) | **Stop shown,** the budget only locally. The limit at Mistral is the word of the owner | [runcontrol](../../internal/runcontrol), [model-gateway](../../internal/modelgateway) | Budget: [TestPostgresBudgetAtTheSameTime](../../internal/modelgateway/store_test.go) in `make gateway-test`. Stop: `make bugfix-test RUN=TestStop` ([TestStop](../../cmd/orchestrator-worker/flow_test.go)), `make runcontrol-test` | 2026-12-25: `888c26a`, `6777657`, `20493aa` | The limit at Mistral is **€30 per month**, named by the owner on 2026-12-26. Nobody has reached it to see that it works. The [stop command for the pilot](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) ended a run there on 2026-12-26 |
 
 **Would the tests fail without the control?** I read each named test and the code that it covers. They try the forbidden thing and expect the refusal, so they fail when it is gone. The exception is 4: its searches find only secrets of a form that the test itself uses.
 
 ### What makes a verdict invalid
 
 - **Part 4 of 30.2 [Pull requests without an approval]** ends the sentence "a person approves every promotion" of control 8, for a repository with the permission. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
-- **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot does not have it yet. After its update, control 8 there is shown by the rehearsal.
+- **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot has it since the same day. There, the rehearsal shows control 8.
 - **21.31 [Phase 2 on the pilot]** brings tools for agents, the pages and signed definitions. Controls 1 and 2 need a new proof, and 9 has to be looked at with the pages.
 - **21.24 [Review of the general pipeline]** has to repeat 4 and 8 for the pipeline `work`.
 
@@ -75,14 +70,14 @@ Each step that changes something on the pilot needs your yes at that moment.
 | --- | --- | --- | --- |
 | 1 | **Done on 2026-12-26:** [tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal) on GitHub, public and without anything of value, with the rules of a product and [an environment](../readiness/tada-rehearsal.md) in tada | Nothing | – |
 | 2 | **Done on 2026-12-26:** [`make github-contract-test`](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) passed. It shows at GitHub that tada may bring its open pull request up to date, and that one approval of the owner is then still enough. Repeat it before the update if the app, its rights or the code in `internal/promotion` that writes to GitHub changed since `4b3b242` | Nothing | A pull request in `tada-promotion-test`, which it closes |
-| 3 | You let the GitHub App into `tada-rehearsal`, and add the repository to [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check). Without the second, an alert fires after the update | Nothing | **Opens access:** tada can write branches there |
-| 4 | [Update the pilot](../runbooks/update-pilot.md), with the proof at the end | About 10 minutes | Replaces the services. No sandbox starts until the proof has passed. Best together with the next update that is due |
-| 5 | [Connect the repository](repositories.md), steps 4 to 7, with the data level `eu` | Nothing | **Opens access:** Mistral may see this code |
-| 6 | Write an item with a small bug and the text [below](#the-text-for-the-item), and start it with `tada run` | At most €2 | A run, its records and a branch on the pilot |
-| 7 | When the run has ended, [search](#search-for-the-secrets) | Nothing | Only reads. It makes a copy of the data in a temporary folder on the server and deletes it at the end |
-| 8 | Look at the change and approve it. Merge the pull request on GitHub, and look whether tada says so | Nothing | A public pull request in the test repository |
-| 9 | Start another run, and end it with the [stop command](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) while it works. Then `tada resume all "why"` | Less than €2 | Ends every run, and pauses everything until you resume |
-| 10 | `tada repositories level <owner/name> none "the rehearsal is over"` | Nothing | Closes the access to the model again. **The repository stays,** for the next test of a restore |
+| 3 | **Done on 2026-12-26:** you let the GitHub App into `tada-rehearsal`, which step 5 shows, and [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check) reads its rules. The check finds no difference there | Nothing | **Opened access:** tada can write branches there |
+| 4 | **Done on 2026-12-26:** [the pilot is updated](../runbooks/update-pilot.md) to `e9e6558`, and the proof passed | 7 minutes | Replaced the services |
+| 5 | **Done on 2026-12-26:** [the repository is connected](repositories.md), with the data level `eu`. tada copied `main`, the app has access, and the check of the rules finds no difference | Nothing | **Opened access:** Mistral may see this code |
+| 6 | **Done on 2026-12-26:** the first run fixed the bug in 2 minutes for €0.02. Write an item with a small bug and the text [below](#the-text-for-the-item), and start it with `tada run` | At most €2 | A run, its records and a branch on the pilot |
+| 7 | **Done on 2026-12-26:** no secret in any of the four places, and you saw both removed in the transcript. When the run has ended, [search](#search-for-the-secrets) | Nothing | Only reads. It makes a copy of the data in a temporary folder on the server and deletes it at the end |
+| 8 | **Done on 2026-12-26:** approved, merged, and recorded by tada. Look at the change and approve it. Merge the pull request on GitHub, and look whether tada says so | Nothing | A public pull request in the test repository |
+| 9 | **Done on 2026-12-26:** the command ended the run. No model answered it any more at once, and its sandbox and its access to Forgejo were gone after 7 seconds. Start another run, and end it with the [stop command](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) while it works. Then `tada resume all "why"` | Less than €2 | Ends every run, and pauses everything until you resume |
+| 10 | **Done on 2026-12-26:** the level is `none` again. `tada repositories level <owner/name> none "the rehearsal is over"` | Nothing | Closes the access to the model again. **The repository stays,** for the next test of a restore |
 
 ### The text for the item
 
@@ -129,7 +124,7 @@ EOF
 
 - **The logs of both servers** are in this journal, because the platform server fetches those of the sandbox server. Loki gets its lines from the same journal.
 - **If the agent repeats a secret in its own words,** such as "the password is …", tada may not recognise it. That is the known gap from the summary above, and it belongs in the result.
-- **What was tried:** the three searches in the tables, Temporal and the objects ran in the local stack on 2026-12-26 and found their control words. The search in the journal and the command as a whole were not tried on a server.
+- **What was tried:** the three searches in the tables, Temporal and the objects ran in the local stack on 2026-12-26 and found their control words. On the same day the whole command ran on the pilot, after the first run there: no secret, and all control words.
 
 ## The other open points
 
@@ -137,5 +132,6 @@ EOF
 | --- | --- | --- | --- |
 | Criterion 4 of 12.16: a rule changed on purpose brings a mail | No. The rule itself is control 10, and this is about noticing a change | No, but it takes only minutes | Change a rule of a ruleset, wait up to 15 minutes for the mail, and set it back. While it is changed, the product is protected less |
 | The alert `ProtectionDiffers` for `tada-bot/restore-test` | No. It is a private test repository on the pilot's Forgejo, not a product | No. But an alert that always fires hides a real one | Nothing. You agreed on 2026-12-26 to **delete** it, once the repository of the rehearsal is on the pilot's Forgejo with its content and rules, and the check finds no difference for it |
-| Criterion 3 of 12.20: the first approved change becomes a pull request | No. Control 8 is shown locally | Yes, as part of it. The rehearsal shows it without market-radar | Step 8 of the rehearsal |
+| Criterion 3 of 12.20: the first approved change becomes a pull request | No | **Shown on 2026-12-26** with [the first pull request of tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal/pull/1): exactly the approved tree, and tada recorded the merge | Nothing |
+| **Each merge of the owner skips all rules of GitHub.** The rule that only people change `main` blocks everybody, so the owner merges with an exception. GitHub then does not stop them when a check failed or the approval is missing | No. tada's app still cannot merge | No, but look at the checks and the approval before each merge: [the guide](../guide/decide.md) | Decide later whether another rule can hold back only the app |
 | The tools `backlog/read` and `backlog/plan_show` have to be approved again after 33.4 [An agent learns when an answer was cut] | No | No. The pilot has no tools for agents, and the way for bug fixes works without them | Nothing now. It belongs to 21.31 |

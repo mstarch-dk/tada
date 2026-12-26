@@ -21,7 +21,7 @@ You need the role operator, and to resume the role admin.
 
 For when GitHub, Dex, `api`, Temporal or the worker does not work ([ADR-0019](../adr/0019-dex-for-people-and-own-credentials-for-each-run.md#people)). You need access to the server. Say in the text who you are: tada cannot know it. There is no such way to *approve* anything.
 
-On the pilot (*put together from the scripts, not tried there*):
+On the pilot (*tried there on 2026-12-26 with one run: no model answered it any more at once, and its sandbox and access to Forgejo were gone after 7 seconds*):
 
 ```bash
 PILOT_DIR=~/tada-pilot deploy/pilot/pilot ssh platform "docker exec tada-orchestrator-worker-1 orchestrator-worker stop all 'your name, and why'"

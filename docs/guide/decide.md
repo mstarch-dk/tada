@@ -111,6 +111,9 @@ tada approve --in-spite-of reviewer:blocked <run id> <tree> "The case that it na
 1. **tada opens the pull request,** within a minute or two, whatever became of other changes. A pause holds it back.
 2. **The CI of the product runs** on GitHub. tada does not react to a failed check or to a review comment.
 3. **A person merges it on GitHub.** tada never can. `tada status` lists the open changes in the order in which they are prepared: merge the one that is `ready`. A few seconds later, tada brings the next one up to date, and you wait only for its CI. Approve each one on GitHub when it is its turn, because the update removes an earlier approval there.
+
+   **GitHub says that the merge is blocked,** also when everything is in order, because a rule of tada lets nobody but the owner change `main`. First look that the checks are green and that your approval of the last push is there. Then tick *Merge without waiting for requirements to be met (bypass rules)*, and merge. **The tick skips every rule,** so GitHub no longer stops you when a check failed.
+
 4. **tada notices the merge,** and makes the item done.
 
 **If the product changes, your approval stays.** Only a change that no longer fits goes to a person, who can start a new run. Once the pull request is open, tada leaves it open. If it does not fit together with `main` or with another change, `tada status` says so: solve it on its branch, or close it.

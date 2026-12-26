@@ -155,4 +155,4 @@ PILOT_DIR=~/tada-pilot deploy/pilot/pilot proof
 | `pilot setup`, `pilot deploy`, another kernel, a changed `firewall.nft`, `daemon.json` or `images.env` on the sandbox server, or its way to the internet open | tada. No sandbox starts until the proof has passed again |
 | Changes by hand on the platform server, and changes in Hetzner's Cloud Firewall | **Only you** |
 
-Leave the data level of a real repository at `none` until the proof has passed. `env-builder` goes past this check, because you start it with the whole Docker: run it for a real repository only after the proof.
+Leave the data level of a real repository at `none` until the proof has passed. `pilot ship`, which brings a snapshot there, goes past this check: use it for a real repository only after the proof.
