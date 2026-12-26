@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Write stores a plan in the backlog of a repository. q belongs to a transaction
@@ -17,7 +18,7 @@ import (
 // as a loss is not there. A number that exists already ends it. It does not ask
 // who may: use Import.
 func Write(ctx context.Context, q *db.Queries, repository uuid.UUID, p Plan) error {
-	id := pgtype.UUID{Bytes: repository, Valid: true}
+	id := pg.UUID(repository)
 	settings, err := q.LockBacklog(ctx, id)
 	if err != nil {
 		return fmt.Errorf("the backlog of the repository: %w", err)
@@ -59,10 +60,10 @@ func writeItem(ctx context.Context, q *db.Queries, repository pgtype.UUID, i Ite
 		return pgtype.UUID{}, err
 	}
 	row := db.ImportItemParams{
-		RepositoryID: repository, Number: i.Number, Type: maybe(i.Type), State: i.State, Title: i.Title, Body: i.Body, ParentID: parent, MilestoneID: milestone,
-		ForPerson: i.ForPerson, Labels: i.Labels, Priority: maybe(i.Priority), DueDate: due, Plan: i.Plan, Notes: i.Notes, FinalSummary: i.FinalSummary,
+		RepositoryID: repository, Number: i.Number, Type: pg.Text(i.Type), State: i.State, Title: i.Title, Body: i.Body, ParentID: parent, MilestoneID: milestone,
+		ForPerson: i.ForPerson, Labels: i.Labels, Priority: pg.Text(i.Priority), DueDate: due, Plan: i.Plan, Notes: i.Notes, FinalSummary: i.FinalSummary,
 		References: i.References, Documentation: some(i.Documentation), Decisions: some(i.Decisions), ChangedFiles: i.ChangedFiles,
-		DeclineReason: maybe(i.DeclineReason), CreatedAt: at(i.CreatedAt), UpdatedAt: at(i.UpdatedAt),
+		DeclineReason: pg.Text(i.DeclineReason), CreatedAt: at(i.CreatedAt), UpdatedAt: at(i.UpdatedAt),
 	}
 	if i.Rank != nil {
 		row.Rank = pgtype.Float8{Float64: *i.Rank, Valid: true}
@@ -72,7 +73,7 @@ func writeItem(ctx context.Context, q *db.Queries, repository pgtype.UUID, i Ite
 		return id, err
 	}
 	for _, name := range i.Assignees {
-		if err := q.AddAssignee(ctx, db.AddAssigneeParams{ItemID: id, Name: maybe(name)}); err != nil {
+		if err := q.AddAssignee(ctx, db.AddAssigneeParams{ItemID: id, Name: pg.Text(name)}); err != nil {
 			return id, err
 		}
 	}
@@ -88,14 +89,14 @@ func writeItem(ctx context.Context, q *db.Queries, repository pgtype.UUID, i Ite
 	}
 	for _, o := range i.Questions {
 		if err := q.ImportQuestion(ctx, db.ImportQuestionParams{
-			ItemID: id, Number: o.Number, Text: o.Text, AskedBy: maybe(o.AskedBy), AskedAt: at(o.AskedAt),
-			Answer: maybe(o.Answer), AnsweredBy: maybe(o.AnsweredBy), AnsweredAt: at(o.AnsweredAt),
+			ItemID: id, Number: o.Number, Text: o.Text, AskedBy: pg.Text(o.AskedBy), AskedAt: at(o.AskedAt),
+			Answer: pg.Text(o.Answer), AnsweredBy: pg.Text(o.AnsweredBy), AnsweredAt: at(o.AnsweredAt),
 		}); err != nil {
 			return id, err
 		}
 	}
 	for _, c := range i.Comments {
-		if err := q.ImportComment(ctx, db.ImportCommentParams{ItemID: id, Number: c.Number, Text: c.Text, Author: maybe(c.Author), CreatedAt: at(c.At)}); err != nil {
+		if err := q.ImportComment(ctx, db.ImportCommentParams{ItemID: id, Number: c.Number, Text: c.Text, Author: pg.Text(c.Author), CreatedAt: at(c.At)}); err != nil {
 			return id, err
 		}
 	}
@@ -111,15 +112,13 @@ func writeItem(ctx context.Context, q *db.Queries, repository pgtype.UUID, i Ite
 			return id, err
 		}
 		if err := q.ImportHistory(ctx, db.ImportHistoryParams{
-			RepositoryID: repository, ItemID: id, Field: e.Field, Before: before, After: after, Actor: maybe(e.By), OccurredAt: at(e.At),
+			RepositoryID: repository, ItemID: id, Field: e.Field, Before: before, After: after, Actor: pg.Text(e.By), OccurredAt: at(e.At),
 		}); err != nil {
 			return id, err
 		}
 	}
 	return id, nil
 }
-
-func maybe(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 
 func at(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: !t.IsZero()} }
 

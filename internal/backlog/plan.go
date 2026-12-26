@@ -16,7 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 )
 
 // Planner is the pipeline whose agent turns a specification into drafts. It is
@@ -238,7 +239,7 @@ var faultsLine = regexp.MustCompile(`^\*\*Faults: (\d+)\*\*\n`)
 // PlanOf says where the plan is that a run has stored or changed, or returns
 // nothing.
 func PlanOf(ctx context.Context, q *db.Queries, run uuid.UUID) (string, error) {
-	epic, err := q.GetPlanOfRun(ctx, pgUUID(run))
+	epic, err := q.GetPlanOfRun(ctx, pg.UUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return roundOf(ctx, q, run)
 	}
@@ -284,7 +285,7 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	if err != nil {
 		return planned, err
 	}
-	row, err := db.New(b.Pool).GetPlannerRun(ctx, pgUUID(a.run))
+	row, err := db.New(b.Pool).GetPlannerRun(ctx, pg.UUID(a.run))
 	if err != nil {
 		return planned, missing(err, "run")
 	}
@@ -336,15 +337,15 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 		// Last, when no wait of the version before is left that could close a circle.
 		for i, item := range plan.Items {
 			for _, n := range item.WaitsFor {
-				if err := q.AddRelation(ctx, db.AddRelationParams{RepositoryID: pgUUID(repository), ItemID: items[i].ID, Kind: "blocked_by", OtherID: items[n-1].ID}); err != nil {
+				if err := q.AddRelation(ctx, db.AddRelationParams{RepositoryID: pg.UUID(repository), ItemID: items[i].ID, Kind: "blocked_by", OtherID: items[n-1].ID}); err != nil {
 					return err
 				}
 			}
 		}
 		for i := range plan.NotCovered {
-			plan.NotCovered[i].Reason = modelgateway.Redact(plan.NotCovered[i].Reason, nil)
+			plan.NotCovered[i].Reason = redact.Text(plan.NotCovered[i].Reason, nil)
 		}
-		head := modelgateway.Redact(plan.head(specification.Number, parts, numbers, found, bodyText-5000), nil)
+		head := redact.Text(plan.head(specification.Number, parts, numbers, found, bodyText-5000), nil)
 		title, body := plan.Title, head+aboutLine+plan.Summary
 		planned = Planned{Epic: epic.Number, Items: len(numbers), Faults: said.all()}
 		if err := b.edit(ctx, q, a, epic, redacted(Change{
@@ -366,13 +367,13 @@ func (b Backlog) PlanAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 func (b Backlog) planItems(ctx context.Context, q *db.Queries, a Actor, specification db.WorkItem, repository uuid.UUID, plan Plan, done []string) (epic db.WorkItem, items []db.WorkItem, err error) {
 	insert := func(title string) (db.WorkItem, error) {
 		// The history keeps this title too.
-		id, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pgUUID(repository), Title: modelgateway.Redact(title, nil)})
+		id, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pg.UUID(repository), Title: redact.Text(title, nil)})
 		if err != nil {
 			return db.WorkItem{}, err
 		}
 		return q.LockItem(ctx, id)
 	}
-	before, err := q.GetPlanOfRun(ctx, pgUUID(a.run))
+	before, err := q.GetPlanOfRun(ctx, pg.UUID(a.run))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if err := noPlan(ctx, q, specification); err != nil {
@@ -399,7 +400,7 @@ func (b Backlog) planItems(ctx context.Context, q *db.Queries, a Actor, specific
 			items = append(items, item)
 		}
 		// After the locks, so that no change of a person comes in between.
-		touched, err := q.IsPlanTouched(ctx, db.IsPlanTouchedParams{Epic: before.ID, RunID: pgUUID(a.run)})
+		touched, err := q.IsPlanTouched(ctx, db.IsPlanTouchedParams{Epic: before.ID, RunID: pg.UUID(a.run)})
 		if err != nil {
 			return epic, nil, err
 		}

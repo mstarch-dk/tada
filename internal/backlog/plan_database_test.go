@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // planner adds a run of the planner on an item, as bugfix.API does, after the end
@@ -26,7 +27,7 @@ func (w world) planner(item uuid.UUID) uuid.UUID {
 }
 
 func (w world) mayPlan(item uuid.UUID) error {
-	return pgx.BeginFunc(w.Context(), w.Pool, func(tx pgx.Tx) error { return MayPlan(w.Context(), db.New(tx), pgUUID(item)) })
+	return pgx.BeginFunc(w.Context(), w.Pool, func(tx pgx.Tx) error { return MayPlan(w.Context(), db.New(tx), pg.UUID(item)) })
 }
 
 // TestPlanIsStored: criteria 1 to 4 of TASK-29.10 in the database.
@@ -142,7 +143,7 @@ func TestPlanWithFaults(t *testing.T) {
 		t.Helper()
 		id, err := w.Find(t.Context(), w.viewer, w.repository, epic)
 		require.NoError(t, err)
-		ids, err := db.New(w.Pool).ListPlannedItems(t.Context(), pgUUID(id))
+		ids, err := db.New(w.Pool).ListPlannedItems(t.Context(), pg.UUID(id))
 		require.NoError(t, err)
 		for _, id := range ids {
 			all = append(all, w.get(id.Bytes))
@@ -179,8 +180,8 @@ func TestPlanWithFaults(t *testing.T) {
 	p, err := w.PreviewRelease(t.Context(), w.operator, w.repository, []string{w.get(loose).Number})
 	require.NoError(t, err)
 	require.Contains(t, p.Items[0].Refused, "has no acceptance criteria")
-	require.ErrorIs(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(loose)), ErrRefused)
-	require.NoError(t, Unfinished(t.Context(), db.New(w.Pool), pgUUID(other)))
+	require.ErrorIs(t, Unfinished(t.Context(), db.New(w.Pool), pg.UUID(loose)), ErrRefused)
+	require.NoError(t, Unfinished(t.Context(), db.New(w.Pool), pg.UUID(other)))
 	require.NoError(t, w.edit(w.operator, loose, Change{Criteria: Checklist{Add: []string{"It works"}}}))
 	require.NoError(t, w.release(loose))
 	require.NoError(t, w.release(w.item("by a person", Change{})), "the rule is only for plans")

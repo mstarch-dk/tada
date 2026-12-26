@@ -18,6 +18,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 // AssistantPrefix is how the token of an assistant begins. So the command line,
@@ -89,9 +90,9 @@ func (a AssistantAPI) CreateAssistantToken(ctx context.Context, req *connect.Req
 		if row, err = q.CreateAssistantToken(ctx, db.CreateAssistantTokenParams{TokenSha256: hash(token), Name: name, SessionSha256: hash(session)}); err != nil {
 			return err
 		}
-		return writeEvent(ctx, q, "assistant.token_created", pgUUID(caller.ID), map[string]string{"assistant": name})
+		return writeEvent(ctx, q, "assistant.token_created", pg.UUID(caller.ID), map[string]string{"assistant": name})
 	})
-	if pg := (*pgconn.PgError)(nil); errors.As(err, &pg) && pg.ConstraintName == "one_assistant_of_a_name" {
+	if refused := (*pgconn.PgError)(nil); errors.As(err, &refused) && refused.ConstraintName == "one_assistant_of_a_name" {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("you have an assistant with this name: end its token first, or choose another name"))
 	}
 	if errors.Is(err, pgx.ErrNoRows) { // it ended since the check
@@ -107,7 +108,7 @@ func (a AssistantAPI) CreateAssistantToken(ctx context.Context, req *connect.Req
 func (a AssistantAPI) ListAssistantTokens(ctx context.Context, _ *connect.Request[tadav1.ListAssistantTokensRequest]) (*connect.Response[tadav1.ListAssistantTokensResponse], error) {
 	caller, _ := CallerFrom(ctx)
 	rows, err := db.New(a.Sessions.Pool).ListAssistantTokens(ctx, db.ListAssistantTokensParams{
-		PersonID: pgUUID(caller.ID), Life: interval(assistantLife), Unused: interval(assistantUnused),
+		PersonID: pg.UUID(caller.ID), Life: interval(assistantLife), Unused: interval(assistantUnused),
 	})
 	if err != nil {
 		return nil, internal("list the assistants", err)
@@ -128,11 +129,11 @@ func (a AssistantAPI) EndAssistantToken(ctx context.Context, req *connect.Reques
 	caller, _ := CallerFrom(ctx)
 	err = pgx.BeginFunc(ctx, a.Sessions.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		name, err := q.EndAssistantToken(ctx, db.EndAssistantTokenParams{ID: pgUUID(id), PersonID: pgUUID(caller.ID)})
+		name, err := q.EndAssistantToken(ctx, db.EndAssistantTokenParams{ID: pg.UUID(id), PersonID: pg.UUID(caller.ID)})
 		if err != nil {
 			return err
 		}
-		return writeEvent(ctx, q, "assistant.token_ended", pgUUID(caller.ID), map[string]string{"assistant": name})
+		return writeEvent(ctx, q, "assistant.token_ended", pg.UUID(caller.ID), map[string]string{"assistant": name})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("you have no such assistant, or its token has ended already"))

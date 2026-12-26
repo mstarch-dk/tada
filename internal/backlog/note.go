@@ -13,7 +13,8 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 )
 
 // mostNote is the longest text of each part of a closing note.
@@ -47,7 +48,7 @@ func (b Backlog) NoteAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	}{{"text about what was done", &note.Done}, {"text about what was decided", &note.Decided}, {"text about what was not checked", &note.NotChecked}} {
 		// First, because it can make a text longer. Other agents and an export
 		// will have it.
-		*part.text = strings.TrimSpace(modelgateway.Redact(*part.text, nil))
+		*part.text = strings.TrimSpace(redact.Text(*part.text, nil))
 		if err := text(part.what, *part.text, mostNote, true); err != nil {
 			return err
 		}
@@ -59,7 +60,7 @@ func (b Backlog) NoteAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 		return err
 	}
 	written, err := db.New(b.Pool).WriteNote(ctx, db.WriteNoteParams{
-		StepID: pgUUID(note.Step), RunID: pgUUID(a.run), Done: note.Done, Decided: note.Decided, NotChecked: note.NotChecked,
+		StepID: pg.UUID(note.Step), RunID: pg.UUID(a.run), Done: note.Done, Decided: note.Decided, NotChecked: note.NotChecked,
 	})
 	if err != nil {
 		return explain(err)
@@ -72,7 +73,7 @@ func (b Backlog) NoteAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 
 // NoteOf returns the note of a step, or nil if its agent left none.
 func NoteOf(ctx context.Context, q *db.Queries, step uuid.UUID) (*ClosingNote, error) {
-	row, err := q.GetNote(ctx, pgUUID(step))
+	row, err := q.GetNote(ctx, pg.UUID(step))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil //nolint:nilnil // none is an answer
 	}
@@ -91,7 +92,7 @@ func ApproveNote(ctx context.Context, q *db.Queries, a Actor, run uuid.UUID, see
 		return err
 	}
 	return q.ApproveNote(ctx, db.ApproveNoteParams{
-		StepID: pgUUID(seen.Step), RunID: pgUUID(run), PersonID: pgUUID(a.caller.ID), Done: seen.Done, Decided: seen.Decided, NotChecked: seen.NotChecked,
+		StepID: pg.UUID(seen.Step), RunID: pg.UUID(run), PersonID: pg.UUID(a.caller.ID), Done: seen.Done, Decided: seen.Decided, NotChecked: seen.NotChecked,
 	})
 }
 

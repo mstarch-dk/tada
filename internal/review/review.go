@@ -284,13 +284,7 @@ func Read(content []byte, about artifact.GateResults) (artifact.ReviewFindings, 
 	return review, nil
 }
 
-func shorten(text string, most int) string {
-	text = strings.TrimSpace(text)
-	if runes := []rune(text); len(runes) > most {
-		return string(runes[:most-1]) + "…"
-	}
-	return text
-}
+func shorten(text string, most int) string { return untrusted.Shorten(strings.TrimSpace(text), most) }
 
 // Stops says whether the reviewer wants the change to stop here. It is advice:
 // a gate or a person decides.

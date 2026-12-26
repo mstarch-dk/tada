@@ -18,6 +18,7 @@ import (
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/interpreter"
+	"tada/internal/pg"
 )
 
 // pipelineName is the pipeline for bug fixes, the only type of work so far
@@ -381,7 +382,7 @@ func (a *Activities) Drafted(ctx context.Context, run uuid.UUID) (string, error)
 		return "", err
 	}
 	if plan == "" {
-		_, err := q.GetPlanRound(ctx, pgUUID(run))
+		_, err := q.GetPlanRound(ctx, pg.UUID(run))
 		if err == nil {
 			return "", person("the agent ended without a change of the plan. Its transcript says why. If it could not use the tools for that, an administrator has to approve them: tada tools show backlog/plan_change")
 		}
@@ -399,7 +400,7 @@ func (a *Activities) Definition(ctx context.Context, run uuid.UUID) (Flow, error
 	if run == uuid.Nil { // from a workflow of an older worker, which had only this one
 		return a.flow(pipelineName)
 	}
-	row, err := db.New(a.Pool).GetRun(ctx, pgUUID(run))
+	row, err := db.New(a.Pool).GetRun(ctx, pg.UUID(run))
 	if err != nil {
 		return Flow{}, err
 	}

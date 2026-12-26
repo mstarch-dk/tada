@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runtoken"
 )
 
@@ -268,7 +269,7 @@ func TestPostgresRepeatedRequest(t *testing.T) {
 	if err := store.Finish(t.Context(), id, Result{Cost: 10, Stop: StopCutOff}); err != nil {
 		t.Fatal(err)
 	}
-	last, err := db.New(pool).GetLastModelCall(t.Context(), pgUUID(step))
+	last, err := db.New(pool).GetLastModelCall(t.Context(), pg.UUID(step))
 	if err != nil || last.Status != "succeeded" || last.StopReason.String != StopCutOff {
 		t.Errorf("the last call is %+v, %v", last, err)
 	}

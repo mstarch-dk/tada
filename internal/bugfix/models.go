@@ -23,6 +23,7 @@ import (
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/modelgateway"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runtoken"
 )
@@ -252,7 +253,7 @@ func (a ModelAPI) SetModel(ctx context.Context, req *connect.Request[tadav1.SetM
 			}
 			err = q.DeleteRoleModel(ctx, db.DeleteRoleModelParams{RepositoryID: repository, Role: m.Role})
 		} else {
-			err = q.SetRoleModel(ctx, db.SetRoleModelParams{RepositoryID: repository, Role: m.Role, Model: m.Model, SetBy: pgUUID(caller.ID)})
+			err = q.SetRoleModel(ctx, db.SetRoleModelParams{RepositoryID: repository, Role: m.Role, Model: m.Model, SetBy: pg.UUID(caller.ID)})
 		}
 		return map[string]any{"role": m.Role, "model": m.Model, "before": before}, err
 	}

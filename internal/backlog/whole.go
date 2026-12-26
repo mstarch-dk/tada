@@ -9,6 +9,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Whole is the backlog of a repository with everything in it, for the way in
@@ -52,7 +53,7 @@ func (b Backlog) Export(ctx context.Context, a Actor, repository uuid.UUID) (who
 		if whole, err = ReadWhole(ctx, q, repository); err != nil {
 			return err
 		}
-		return b.audit(ctx, q, a, "backlog.exported", pgUUID(repository), pgtype.UUID{}, map[string]any{"items": len(whole.Items)})
+		return b.audit(ctx, q, a, "backlog.exported", pg.UUID(repository), pgtype.UUID{}, map[string]any{"items": len(whole.Items)})
 	})
 	return whole, err
 }
@@ -70,14 +71,14 @@ func (b Backlog) Import(ctx context.Context, a Actor, repository uuid.UUID, work
 		if err != nil || stored == 0 {
 			return err
 		}
-		return b.audit(ctx, q, a, "backlog.imported", pgUUID(repository), pgtype.UUID{}, map[string]any{"items": stored})
+		return b.audit(ctx, q, a, "backlog.imported", pg.UUID(repository), pgtype.UUID{}, map[string]any{"items": stored})
 	})
 }
 
 // ReadWhole reads it in the transaction of q. It does not ask who may.
 func ReadWhole(ctx context.Context, q *db.Queries, repository uuid.UUID) (Whole, error) {
 	var w Whole
-	id := pgUUID(repository)
+	id := pg.UUID(repository)
 	settings, err := q.GetBacklog(ctx, id)
 	if err != nil {
 		return w, missing(err, "repository")
@@ -94,11 +95,11 @@ func ReadWhole(ctx context.Context, q *db.Queries, repository uuid.UUID) (Whole,
 		return w, err
 	}
 	for _, i := range all {
-		d, err := details(ctx, q, pgUUID(i.ID))
+		d, err := details(ctx, q, pg.UUID(i.ID))
 		if err != nil {
 			return w, err
 		}
-		history, err := entries(ctx, q, db.ListHistoryParams{ItemID: pgUUID(i.ID)})
+		history, err := entries(ctx, q, db.ListHistoryParams{ItemID: pg.UUID(i.ID)})
 		if err != nil {
 			return w, err
 		}

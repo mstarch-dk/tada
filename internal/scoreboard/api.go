@@ -2,9 +2,7 @@ package scoreboard
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"connectrpc.com/connect"
@@ -13,6 +11,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/rpc"
 )
 
 const (
@@ -40,8 +39,7 @@ func (a API) GetScoreboard(ctx context.Context, req *connect.Request[tadav1.GetS
 		use, err = q.ListUseOfProviders(ctx, db.ListUseOfProvidersParams{Since: since, Repository: req.Msg.Repository})
 	}
 	if err != nil {
-		log.Printf("scoreboard: %v", err)
-		return nil, connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+		return nil, rpc.Internal("scoreboard", err)
 	}
 	answer := &tadav1.GetScoreboardResponse{Days: days, LeastItems: leastItems, Providers: providers(use)}
 	answer.Scores, answer.Rankings = score(rows)

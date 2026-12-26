@@ -25,6 +25,7 @@ import (
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 )
 
@@ -137,7 +138,7 @@ func (w released) start() (titles []string) {
 
 func (w released) run(id uuid.UUID) db.GetRunRow {
 	w.Helper()
-	row, err := db.New(w.Pool).GetRun(w.Context(), pgUUID(id))
+	row, err := db.New(w.Pool).GetRun(w.Context(), pg.UUID(id))
 	require.NoError(w, err)
 	return row
 }

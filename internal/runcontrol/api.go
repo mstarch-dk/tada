@@ -3,7 +3,6 @@ package runcontrol
 import (
 	"context"
 	"errors"
-	"log"
 	"strings"
 	"time"
 	"unicode"
@@ -16,6 +15,8 @@ import (
 
 	"tada/internal/auth"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/rpc"
+	"tada/internal/untrusted"
 )
 
 // MaxReason of a stop, in characters. The columns also hold who gave it.
@@ -40,17 +41,13 @@ func Reason(text string) (string, error) {
 type API struct{ Pool *pgxpool.Pool }
 
 func failure(err error) error {
-	code := connect.CodeInternal
 	switch {
 	case errors.Is(err, ErrNoRepository), errors.Is(err, ErrNoRun):
-		code = connect.CodeNotFound
+		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ErrEnded), errors.Is(err, ErrNotPaused):
-		code = connect.CodeFailedPrecondition
-	default:
-		log.Printf("control: %v", err)
-		err = errors.New("the server has a problem; its log says more")
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewError(code, err)
+	return rpc.Internal("control", err)
 }
 
 func invalid(message string) error {
@@ -66,7 +63,7 @@ func command(ctx context.Context, name, reason string) (by By, text string, err 
 	if text, err = Reason(reason); err != nil {
 		return By{}, "", invalid(err.Error())
 	}
-	return By{Service: "api", Person: caller.ID, Command: name}, "by " + cut(caller.Login, 100) + ": " + text, nil
+	return By{Service: "api", Person: caller.ID, Command: name}, "by " + untrusted.Shorten(caller.Login, 100) + ": " + text, nil
 }
 
 // GetStatus implements tadav1connect.ControlServiceHandler.

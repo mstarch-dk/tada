@@ -15,6 +15,7 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 )
 
@@ -124,11 +125,11 @@ func TestWaiting(t *testing.T) {
 	require.Equal(t, []any{backlog.NeedsPerson, true}, []any{w.get(first).State, !w.get(first).Released})
 	toBegin, err := db.New(w.Pool).ListRunsToBegin(t.Context())
 	require.NoError(t, err)
-	require.Contains(t, toBegin, pgUUID(run), "its workflow still sleeps")
-	require.NoError(t, db.New(w.Pool).SetResumed(t.Context(), pgUUID(run)))
+	require.Contains(t, toBegin, pg.UUID(run), "its workflow still sleeps")
+	require.NoError(t, db.New(w.Pool).SetResumed(t.Context(), pg.UUID(run)))
 	toBegin, err = db.New(w.Pool).ListRunsToBegin(t.Context())
 	require.NoError(t, err)
-	require.NotContains(t, toBegin, pgUUID(run))
+	require.NotContains(t, toBegin, pg.UUID(run))
 }
 
 // TestWaitingAnswersForTheNextRun: in a run that may not wait, the question ends

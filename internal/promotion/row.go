@@ -15,6 +15,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 	"tada/internal/runcreds"
 )
 
@@ -86,7 +87,7 @@ func (r round) prepare(ctx context.Context, active []db.ListActivePromotionsRow,
 	// and each takes an approval on GitHub away.
 	if at := slices.IndexFunc(places, place.stands); at >= 0 {
 		if first := places[at]; first.state == rowPassed && first.branch != "" {
-			return errors.Join(problem, about(pgUUID(first.run), r.update(ctx, first.step)))
+			return errors.Join(problem, about(pg.UUID(first.run), r.update(ctx, first.step)))
 		}
 	}
 	return problem
@@ -162,7 +163,7 @@ func (r round) places(ctx context.Context, members []member) ([]place, error) {
 	for _, m := range members {
 		made, err := bring(ctx, r.clone, base, m)
 		if err != nil {
-			return nil, about(pgUUID(m.run), err)
+			return nil, about(pg.UUID(m.run), err)
 		}
 		p := place{step: made}
 		switch {
@@ -171,7 +172,7 @@ func (r round) places(ctx context.Context, members []member) ([]place, error) {
 			alone := made
 			if len(before) > 0 {
 				if alone, err = bring(ctx, r.clone, main, m); err != nil {
-					return nil, about(pgUUID(m.run), err)
+					return nil, about(pg.UUID(m.run), err)
 				}
 			}
 			with := "main"
@@ -250,7 +251,7 @@ func (r round) verdict(ctx context.Context, s step) (state, reason string, err e
 	}
 	environment, last, no := "", "", map[string]int{}
 	for _, c := range checks {
-		own := c.RunID == pgUUID(s.run) && c.BaseTree == s.base.Tree && c.TreeHash == s.commit.Tree
+		own := c.RunID == pg.UUID(s.run) && c.BaseTree == s.base.Tree && c.TreeHash == s.commit.Tree
 		switch {
 		case c.Status == rowPassed && c.TreeHash == s.commit.Tree:
 		case (c.Status == rowRefused || c.Status == "error") && own:
@@ -329,7 +330,7 @@ func (r round) store(ctx context.Context, places []place) error {
 		q := db.New(tx)
 		staying := make([]pgtype.UUID, len(places))
 		for i, p := range places {
-			staying[i] = pgUUID(p.run)
+			staying[i] = pg.UUID(p.run)
 			row := db.SetRowPlaceParams{RunID: staying[i], RepositoryID: r.repository.ID, Position: int32(i + 1), State: p.state, Reason: shorten(p.reason, 2000)} //nolint:gosec // few
 			if p.state != rowConflict {
 				text := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
@@ -354,7 +355,7 @@ func (r round) update(ctx context.Context, s step) error {
 	if held, err := r.held(ctx, r.repository, s.run); err != nil || held {
 		return err
 	}
-	change, err := db.New(r.Pool).GetChange(ctx, pgUUID(s.run))
+	change, err := db.New(r.Pool).GetChange(ctx, pg.UUID(s.run))
 	if err != nil || change.WithdrawnReason.Valid {
 		return err // an approver took it back
 	}

@@ -25,8 +25,9 @@ import (
 	"tada/internal/environment"
 	"tada/internal/gates/packages"
 	"tada/internal/gates/rule"
-	"tada/internal/modelgateway"
+	"tada/internal/redact"
 	"tada/internal/sandbox"
+	"tada/internal/untrusted"
 )
 
 // Gate is the name of a check.
@@ -231,12 +232,12 @@ func (r Report) Handoff() artifact.GateResults {
 	handoff := artifact.GateResults{Tree: r.Tree, Results: []artifact.GateResult{}}
 	for _, result := range r.Results {
 		short := artifact.GateResult{
-			Gate: string(result.Gate), Outcome: string(result.Outcome), Summary: shorten(strings.TrimSpace(result.Summary), 10000), NotChecked: []string{},
+			Gate: string(result.Gate), Outcome: string(result.Outcome), Summary: untrusted.Shorten(strings.TrimSpace(result.Summary), 10000), NotChecked: []string{},
 			ForPerson: result.ForPerson,
 		}
 		short.Summary = cmp.Or(short.Summary, short.Outcome)
 		for _, text := range result.NotChecked {
-			if text = shorten(text, 2000); text != "" && len(short.NotChecked) < 1000 {
+			if text = untrusted.Shorten(text, 2000); text != "" && len(short.NotChecked) < 1000 {
 				short.NotChecked = append(short.NotChecked, text)
 			}
 		}
@@ -267,13 +268,6 @@ func (r Report) criteria() (all []artifact.CriterionResult) {
 		all = append(all, one)
 	}
 	return all
-}
-
-func shorten(text string, most int) string {
-	if runes := []rune(text); len(runes) > most {
-		return string(runes[:most-1]) + "…"
-	}
-	return text
 }
 
 func (r Result) feedback() string {
@@ -314,7 +308,7 @@ func Feedback(r artifact.GateResults) string {
 // maxFeedback is what an agent gets to read, in bytes.
 const maxFeedback = 16 << 10
 
-// cut keeps the start of a text.
+// cut keeps the start of a text. It counts bytes, unlike untrusted.Shorten.
 func cut(text string, most int) string {
 	if len(text) <= most {
 		return text
@@ -526,7 +520,7 @@ const maxNames = 1 << 20
 func (p place) command(ctx context.Context, line string, result environment.Result, outcomes environment.Outcomes, err error) (Command, error) {
 	command := Command{
 		Run: line, ExitCode: result.ExitCode, Seconds: result.Duration.Seconds(),
-		Output: modelgateway.Redact(result.Output, nil), Outcomes: outcomes,
+		Output: redact.Text(result.Output, nil), Outcomes: outcomes,
 	}
 	size := 0
 	for name := range outcomes {

@@ -19,8 +19,9 @@ import (
 	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
 	"tada/internal/promotion"
+	"tada/internal/redact"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -172,11 +173,11 @@ func (a *Activities) keepDiff(ctx context.Context, in StepInput, step uuid.UUID,
 		return "", err
 	}
 	diff.SetPatch(whole)
-	text, err := db.New(a.Pool).GetLastAnswer(ctx, pgUUID(step))
+	text, err := db.New(a.Pool).GetLastAnswer(ctx, pg.UUID(step))
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	diff.Explanation = shorten(modelgateway.Redact(text, nil), 60000)
+	diff.Explanation = shorten(redact.Text(text, nil), 60000)
 	_, err = a.artifacts().Write(ctx, step, diff)
 	var invalid *artifact.InvalidError
 	if errors.As(err, &invalid) || errors.Is(err, artifact.ErrWritten) {

@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 // Work without an approval in tada (ADR-0040). The owner allows it once for each
@@ -135,7 +136,7 @@ func (a API) AllowUnattended(ctx context.Context, req *connect.Request[tadav1.Al
 			return nil, err
 		}
 		if err := q.AllowUnattended(ctx, db.AllowUnattendedParams{
-			RepositoryID: row.ID, AllowedBy: pgtype.UUID{Bytes: by.Person, Valid: true}, Reason: reason, Private: now.Private,
+			RepositoryID: row.ID, AllowedBy: pg.UUID(by.Person), Reason: reason, Private: now.Private,
 		}); err != nil {
 			return nil, err
 		}

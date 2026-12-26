@@ -12,6 +12,7 @@ import (
 
 	"tada/internal/artifact"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // mostEnding fits decline_reason and the reason of a run.
@@ -23,17 +24,17 @@ const mostEnding = 2000
 // caller ends the run in the same transaction. If a person has taken the item in
 // the meantime, it stays as it is. reason says for people how the run ended.
 func Settle(ctx context.Context, q *db.Queries, id uuid.UUID, plan artifact.Plan) (reason string, err error) {
-	own, err := q.GetRunItem(ctx, pgUUID(id))
+	own, err := q.GetRunItem(ctx, pg.UUID(id))
 	if err != nil {
 		return "", missing(err, "run")
 	}
 	if _, err := q.LockBacklog(ctx, own.RepositoryID); err != nil {
 		return "", err
 	}
-	if err := q.ActAs(ctx, db.ActAsParams{Kind: run, RunID: pgUUID(id)}); err != nil {
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: run, RunID: pg.UUID(id)}); err != nil {
 		return "", err
 	}
-	move := db.SettleItemParams{RunID: pgUUID(id)}
+	move := db.SettleItemParams{RunID: pg.UUID(id)}
 	switch plan.End {
 	case artifact.EndQuestion:
 		move.State, reason = NeedsInfo, fmt.Sprintf("the agent needs an answer before it can do the work: %s", plan.Questions[0].Text)
@@ -98,7 +99,7 @@ func questionText(q artifact.Question) string {
 // CheckSplit says why the drafts of a proposal to split the item of a run cannot
 // be used, or nothing. An agent can only name what agents proposed for this item.
 func CheckSplit(ctx context.Context, q *db.Queries, id uuid.UUID, drafts []string) (problem string, err error) {
-	known, err := q.ListDraftsOfItem(ctx, pgUUID(id))
+	known, err := q.ListDraftsOfItem(ctx, pg.UUID(id))
 	if err != nil {
 		return "", err
 	}

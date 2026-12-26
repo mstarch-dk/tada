@@ -40,6 +40,7 @@ import (
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 	"tada/internal/runtoken"
 )
 
@@ -561,9 +562,9 @@ func TestHostile(t *testing.T) {
 			_, err := b.pool.Exec(t.Context(), `INSERT INTO model_calls (step_id, provider, endpoint, model, status, stop_reason, ended_at) VALUES ($1, 'p', 'e', 'm', 'succeeded', $2, now())`, c.StepID, stop)
 			require.NoError(t, err)
 		}
-		cut, err := db.New(b.pool).ListCutAnswers(t.Context(), pgUUID(c.RunID))
+		cut, err := db.New(b.pool).ListCutAnswers(t.Context(), pg.UUID(c.RunID))
 		require.NoError(t, err)
-		require.Equal(t, []db.ListCutAnswersRow{{StepID: pgUUID(c.StepID), OfModels: 1, OfTools: 2}}, cut, "what the page of the run says")
+		require.Equal(t, []db.ListCutAnswersRow{{StepID: pg.UUID(c.StepID), OfModels: 1, OfTools: 2}}, cut, "what the page of the run says")
 		// Larger than what agentgateway or the hook reads at all.
 		huge := b.call(t, token, "big", map[string]int{"bytes": 20 << 20})
 		require.Less(t, len(huge.Result), 1000)

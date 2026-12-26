@@ -20,6 +20,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 )
 
 func TestAppToken(t *testing.T) {
@@ -142,7 +143,7 @@ func TestPullRequestText(t *testing.T) {
 	run := uuid.New()
 	c := Change{
 		GetChangeRow: db.GetChangeRow{
-			ID: pgUUID(run), ItemNumber: "MR-12", Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
+			ID: pg.UUID(run), ItemNumber: "MR-12", Title: "Totals\nare\u202e wrong " + strings.Repeat("x", 300), StagingTree: pgtype.Text{String: "abc", Valid: true},
 		},
 		Results: []db.ListResultsForTreeRow{{Gate: "tests", Outcome: "passed"}, {Gate: "lint", Outcome: "failed"}, {Gate: "existing_tests", Outcome: "quarantined"}, {Gate: "changed_lines", Outcome: "warned"}},
 	}

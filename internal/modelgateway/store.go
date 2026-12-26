@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Run is what the database says about the run that calls.
@@ -93,7 +94,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 	var refused error
 	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		row, err := q.LockRunForModelCall(ctx, db.LockRunForModelCallParams{StepID: pgUUID(stepID), RunID: pgUUID(runID)})
+		row, err := q.LockRunForModelCall(ctx, db.LockRunForModelCallParams{StepID: pg.UUID(stepID), RunID: pg.UUID(runID)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errUnknownRun
 		}
@@ -102,7 +103,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 		}
 		// A statement of its own after the lock, so that it sees the calls of
 		// whoever had the lock before.
-		spent, err := q.GetSpentByRun(ctx, db.GetSpentByRunParams{StepID: pgUUID(stepID), RunID: pgUUID(runID)})
+		spent, err := q.GetSpentByRun(ctx, db.GetSpentByRunParams{StepID: pg.UUID(stepID), RunID: pg.UUID(runID)})
 		if err != nil {
 			return err
 		}
@@ -113,7 +114,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 			Calls: spent.CallsOfStep, StepLimit: int64(row.StepLimit),
 		})
 		params := db.CreateModelCallParams{
-			StepID: pgUUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model, ModelVersion: call.Version,
+			StepID: pg.UUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model, ModelVersion: call.Version,
 			Status: "pending", CostMicroeuro: call.Highest, Settings: call.Settings,
 		}
 		if refused != nil {
@@ -137,7 +138,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 // Finish implements Store.
 func (p Postgres) Finish(ctx context.Context, id uuid.UUID, r Result) error {
 	params := db.FinishModelCallParams{
-		ID: pgUUID(id), Status: "succeeded", Retries: int32(r.Retries),
+		ID: pg.UUID(id), Status: "succeeded", Retries: int32(r.Retries),
 		InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output,
 		CacheReadTokens: r.Usage.CacheRead, CacheWriteTokens: r.Usage.CacheWrite, CostMicroeuro: r.Cost,
 		StopReason: pgtype.Text{String: shortReason(r.Stop), Valid: r.Stop != ""},
@@ -161,22 +162,20 @@ func shortReason(s string) string {
 // Record implements Store.
 func (p Postgres) Record(ctx context.Context, stepID, callID uuid.UUID, o Object) error {
 	return db.New(p.Pool).CreateRecordedActivity(ctx, db.CreateRecordedActivityParams{
-		StepID: pgUUID(stepID), ModelCallID: pgUUID(callID), Kind: o.Kind, ObjectKey: o.Key, Sha256: o.SHA256, SizeBytes: o.Size,
-		MatchSha256: pgtype.Text{String: o.Match, Valid: o.Match != ""},
+		StepID: pg.UUID(stepID), ModelCallID: pg.UUID(callID), Kind: o.Kind, ObjectKey: o.Key, Sha256: o.SHA256, SizeBytes: o.Size,
+		MatchSha256: pg.Text(o.Match),
 	})
 }
 
 // Recorded implements Store.
 func (p Postgres) Recorded(ctx context.Context, runID, recordedRun uuid.UUID, match string) (Object, error) {
 	row, err := db.New(p.Pool).GetRecordedAnswer(ctx, db.GetRecordedAnswerParams{
-		RunID: pgUUID(runID), RecordedRunID: pgUUID(recordedRun), MatchSha256: match,
+		RunID: pg.UUID(runID), RecordedRunID: pg.UUID(recordedRun), MatchSha256: match,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Object{}, errNotRecorded
 	}
 	return Object{Kind: kindAnswer, Key: row.ObjectKey, SHA256: row.Sha256}, err
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func pgText(s string) pgtype.Text { return pgtype.Text{String: clean(s), Valid: true} }

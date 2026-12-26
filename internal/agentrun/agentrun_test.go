@@ -803,7 +803,7 @@ func TestSweep(t *testing.T) {
 }
 
 func TestRedact(t *testing.T) {
-	out := redact(executor.Batch{
+	out := redacted(executor.Batch{
 		Raw: []json.RawMessage{json.RawMessage(`{"a":["x git-token\u0000"]}`)},
 		Events: []executor.Event{
 			{Text: "git-token and ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \x1b[31mred\x00\xff\n"},

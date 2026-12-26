@@ -39,3 +39,15 @@ func Reveal(text string) string {
 func Line(text string) string {
 	return strings.NewReplacer("\n", "<U+000A>", "\t", "<U+0009>").Replace(Reveal(text))
 }
+
+// Shorten keeps the start of a text, with at most this many characters.
+func Shorten(text string, most int) string {
+	runes := []rune(text)
+	switch {
+	case len(runes) <= most:
+		return text
+	case most < 1:
+		return ""
+	}
+	return string(runes[:most-1]) + "…"
+}

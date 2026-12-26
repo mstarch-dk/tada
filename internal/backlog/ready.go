@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Whether an item says enough for an agent: fixed rules, before anybody is paid.
@@ -45,19 +46,19 @@ func (b Backlog) check(ctx context.Context, item *PreviewItem) (err error) {
 	if item.Refused = unfit(item.Number, item.State, item.ForPerson, false); item.Refused != "" {
 		return nil
 	}
-	if item.RefusedWork, item.OverruledReason, err = refusedNow(ctx, q, pgUUID(item.ID)); err != nil {
+	if item.RefusedWork, item.OverruledReason, err = refusedNow(ctx, q, pg.UUID(item.ID)); err != nil {
 		return err
 	}
 	all := []string{lacking(item.Number, item.Item.Type, item.Type, item.Body, len(item.AcceptanceCriteria))}
 	if len(item.AcceptanceCriteria) == 0 && all[0] == "" {
-		why, err := unfinished(ctx, q, pgUUID(item.ID), item.Number)
+		why, err := unfinished(ctx, q, pg.UUID(item.ID), item.Number)
 		if err != nil {
 			return err
 		}
 		all = append(all, why)
 	}
 	all = append(all, blocking(item.Number, item.RefusedWork))
-	if err := MayRead(ctx, q, pgUUID(item.ID)); errors.As(err, new(refusal)) {
+	if err := MayRead(ctx, q, pg.UUID(item.ID)); errors.As(err, new(refusal)) {
 		all = append(all, item.Number+": "+err.Error())
 	} else if err != nil {
 		return err
@@ -68,7 +69,7 @@ func (b Backlog) check(ctx context.Context, item *PreviewItem) (err error) {
 
 // alike adds the likely duplicates.
 func (b Backlog) alike(ctx context.Context, items []PreviewItem) error {
-	ids := each(items, func(i PreviewItem) pgtype.UUID { return pgUUID(i.ID) })
+	ids := each(items, func(i PreviewItem) pgtype.UUID { return pg.UUID(i.ID) })
 	found, err := similar(ctx, db.New(b.Pool), ids...)
 	for i := range items {
 		items[i].Similar = found[ids[i]]

@@ -16,6 +16,7 @@ import (
 	"tada/definitions"
 	"tada/internal/definition"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 func TestRowGates(t *testing.T) {
@@ -59,7 +60,7 @@ func TestActivities(t *testing.T) {
 
 func TestToTest(t *testing.T) {
 	now := time.Now()
-	mine, other := pgUUID(uuid.New()), pgUUID(uuid.New())
+	mine, other := pg.UUID(uuid.New()), pg.UUID(uuid.New())
 	p := db.ListRowPlacesToTestRow{RunID: mine, BaseTree: "base", TreeHash: "tree"}
 	check := func(run pgtype.UUID, base, tree, environment, status string, ago time.Duration) db.ListRowChecksRow {
 		return db.ListRowChecksRow{RunID: run, BaseTree: base, TreeHash: tree, Environment: environment, Status: status, EndedAt: pgtype.Timestamptz{Time: now.Add(-ago), Valid: true}}

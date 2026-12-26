@@ -25,6 +25,7 @@ import (
 	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 )
 
 // Prefix is where the evidence is in the bucket for artifacts. The service api
@@ -285,7 +286,7 @@ func (e Evidence) Store(ctx context.Context, q *db.Queries, objects *s3.Client, 
 		kind = typeEvidencePartly
 	}
 	_, err = q.CreateArtifactIfNew(ctx, db.CreateArtifactIfNewParams{
-		StepID: pgUUID(step), Type: kind, ObjectKey: key, Sha256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(data)),
+		StepID: pg.UUID(step), Type: kind, ObjectKey: key, Sha256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(data)),
 	})
 	return err
 }

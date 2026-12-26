@@ -16,13 +16,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/agentrun"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -245,7 +245,7 @@ func (c console) patch(ctx context.Context, run string) error {
 	if err != nil {
 		return errors.New(usage)
 	}
-	row, err := db.New(c.pool).GetLastPatch(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	row, err := db.New(c.pool).GetLastPatch(ctx, pg.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errors.New("no agent of this run has left a change")
 	}

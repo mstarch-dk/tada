@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // MergedPull is a line of a merged pull request that names an item. It has no
@@ -46,7 +47,7 @@ func (b Backlog) RecordPull(ctx context.Context, a Actor, repository uuid.UUID, 
 		result, item := pullNoAccess, pgtype.UUID{}
 		if p.CanWrite && p.Author != "" {
 			var err error
-			switch item, err = byNumber(ctx, q, pgUUID(repository), p.Item); {
+			switch item, err = byNumber(ctx, q, pg.UUID(repository), p.Item); {
 			case errors.Is(err, ErrNotFound):
 				result = pullNoItem
 			case err != nil:
@@ -58,8 +59,8 @@ func (b Backlog) RecordPull(ctx context.Context, a Actor, repository uuid.UUID, 
 			}
 		}
 		count, err := q.AddItemPull(ctx, db.AddItemPullParams{
-			RepositoryID: pgUUID(repository), PullRequestNumber: p.Number, ItemNumber: p.Item, Completes: p.Completes,
-			Author: pgText(p.Author), MergedAt: pgtype.Timestamptz{Time: p.MergedAt, Valid: true}, Result: result,
+			RepositoryID: pg.UUID(repository), PullRequestNumber: p.Number, ItemNumber: p.Item, Completes: p.Completes,
+			Author: pg.Text(p.Author), MergedAt: pgtype.Timestamptz{Time: p.MergedAt, Valid: true}, Result: result,
 		})
 		if err != nil || count == 0 || !item.Valid {
 			return err
@@ -86,19 +87,19 @@ func (b Backlog) CompleteWaiting(ctx context.Context, a Actor, repository uuid.U
 	if a.kind != tada {
 		return refuse(ErrForbidden, "only tada records merged pull requests, and this is %s", a.what())
 	}
-	if rows, err := db.New(b.Pool).ListWaitingItemPulls(ctx, pgUUID(repository)); err != nil || len(rows) == 0 {
+	if rows, err := db.New(b.Pool).ListWaitingItemPulls(ctx, pg.UUID(repository)); err != nil || len(rows) == 0 {
 		return err // most of the time, without a lock
 	}
 	return b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
-		rows, err := q.ListWaitingItemPulls(ctx, pgUUID(repository))
+		rows, err := q.ListWaitingItemPulls(ctx, pg.UUID(repository))
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			item, err := byNumber(ctx, q, pgUUID(repository), row.ItemNumber)
+			item, err := byNumber(ctx, q, pg.UUID(repository), row.ItemNumber)
 			if errors.Is(err, ErrNotFound) { // deleted meanwhile
 				err = q.SetItemPullResult(ctx, db.SetItemPullResultParams{
-					RepositoryID: pgUUID(repository), PullRequestNumber: row.PullRequestNumber, ItemNumber: row.ItemNumber, Result: pullNoItem,
+					RepositoryID: pg.UUID(repository), PullRequestNumber: row.PullRequestNumber, ItemNumber: row.ItemNumber, Result: pullNoItem,
 				})
 			} else if err == nil {
 				err = b.complete(ctx, q, a, item, row.PullRequestNumber, row.ItemNumber, row.Author.String)

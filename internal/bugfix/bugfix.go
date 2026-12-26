@@ -15,11 +15,11 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/backlog"
 	"tada/internal/gates"
 	"tada/internal/runtoken"
+	"tada/internal/untrusted"
 )
 
 // TaskQueue is where api puts runs and the worker takes them from.
@@ -132,16 +132,9 @@ func parseSettings(data []byte) (Settings, error) {
 // WorkflowID of a run. There is never a second workflow for it.
 func WorkflowID(run uuid.UUID) string { return "run-" + run.String() }
 
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
-func pgText(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
-
 // shorten fits a text into a column, and removes what Postgres or a terminal
 // would not like.
 func shorten(s string, most int) string {
 	s, _ = clean(strings.ToValidUTF8(s, "\uFFFD"))
-	if runes := []rune(s); len(runes) > most {
-		s = string(runes[:most-1]) + "…"
-	}
-	return s
+	return untrusted.Shorten(s, most)
 }

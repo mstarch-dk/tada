@@ -15,6 +15,7 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The item of a run that waits for a person (internal/bugfix/wait.go). It is in
@@ -27,17 +28,17 @@ const mostAnswer = 200000
 // agent on it. The run must be in the state waiting already, or the release of the
 // item ends. It returns the numbers of the questions, or none for a plan.
 func Ask(ctx context.Context, q *db.Queries, id uuid.UUID, plan artifact.Plan) (questions []int32, err error) {
-	own, err := q.GetRunItem(ctx, pgUUID(id))
+	own, err := q.GetRunItem(ctx, pg.UUID(id))
 	if err != nil {
 		return nil, missing(err, "run")
 	}
 	if _, err := q.LockBacklog(ctx, own.RepositoryID); err != nil {
 		return nil, err
 	}
-	if err := q.ActAs(ctx, db.ActAsParams{Kind: run, RunID: pgUUID(id)}); err != nil {
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: run, RunID: pg.UUID(id)}); err != nil {
 		return nil, err
 	}
-	count, err := q.SettleItem(ctx, db.SettleItemParams{RunID: pgUUID(id), State: NeedsInfo})
+	count, err := q.SettleItem(ctx, db.SettleItemParams{RunID: pg.UUID(id), State: NeedsInfo})
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +81,7 @@ func answerRun(ctx context.Context, q *db.Queries, a Actor, wait db.GetOpenWaitR
 	if _, err := lockVersion(ctx, q, wait.WorkItemID, answer.Version); err != nil {
 		return "", err
 	}
-	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID)}); err != nil {
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID)}); err != nil {
 		return "", err
 	}
 	for number := range answer.Answers {

@@ -8,7 +8,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 )
 
 // Proposal is the answer to a run that proposed an item.
@@ -34,10 +35,10 @@ func (b Backlog) ProposeAsAgent(ctx context.Context, a Actor, repository uuid.UU
 		return p, err
 	}
 	q := db.New(b.Pool)
-	if p.Number, err = q.GetItemNumber(ctx, pgUUID(id)); err != nil {
+	if p.Number, err = q.GetItemNumber(ctx, pg.UUID(id)); err != nil {
 		return p, missing(err, "item")
 	}
-	count, err := q.CountItemsOfRun(ctx, pgUUID(a.run))
+	count, err := q.CountItemsOfRun(ctx, pg.UUID(a.run))
 	p.Known, p.Left = known, max(0, mostDrafts-int(count))
 	return p, err
 }
@@ -49,18 +50,18 @@ func redacted(c Change) Change {
 		if s == nil {
 			return nil
 		}
-		without := modelgateway.Redact(*s, nil)
+		without := redact.Text(*s, nil)
 		return &without
 	}
 	c.Title, c.Body = clean(c.Title), clean(c.Body)
 	add := make([]string, len(c.Criteria.Add))
 	for i, s := range c.Criteria.Add {
-		add[i] = modelgateway.Redact(s, nil)
+		add[i] = redact.Text(s, nil)
 	}
 	c.Criteria.Add = add
 	set := make([]string, len(c.Criteria.Set))
 	for i, s := range c.Criteria.Set {
-		set[i] = modelgateway.Redact(s, nil)
+		set[i] = redact.Text(s, nil)
 	}
 	c.Criteria.Set = set
 	return c

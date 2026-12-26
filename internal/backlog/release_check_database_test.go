@@ -14,6 +14,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 func (w world) previewed(number string) *tadav1.ReleasePreview {
@@ -60,7 +61,7 @@ func TestRefusedWorkIsNotReleased(t *testing.T) {
 	require.Equal(t, "Add a migration", i.RefusedWork[0].Found)
 	require.Contains(t, i.RefusedWork[0].Message, "tada did not take this task. It needs a database migration")
 	require.ErrorContains(t, w.release(id), "work that tada does not do")
-	start := func() error { return NotRefused(t.Context(), db.New(w.Pool), pgUUID(id)) }
+	start := func() error { return NotRefused(t.Context(), db.New(w.Pool), pg.UUID(id)) }
 	require.ErrorIs(t, start(), ErrRefused, "nor does it start by hand")
 
 	wrong := func(a Actor, reason string, rules ...string) error {
@@ -133,7 +134,7 @@ func TestReleaseNeedsMarkAndRules(t *testing.T) {
 	require.Equal(t, []string{"MR-2"}, w.found(host, "secretword"))
 	seen, err := w.ReadAsAgent(t.Context(), Run(host), w.repository, "MR-2")
 	require.NoError(t, err)
-	begin, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(id))
+	begin, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(id))
 	require.NoError(t, err)
 	for _, text := range []string{fmt.Sprintf("%+v", seen), begin} {
 		require.NotContains(t, text, "MR-3")

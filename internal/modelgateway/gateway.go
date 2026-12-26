@@ -25,6 +25,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"tada/internal/modelgateway/calltime"
+	"tada/internal/redact"
 	"tada/internal/runtoken"
 	"tada/internal/tracing"
 )
@@ -475,7 +476,7 @@ func (p prepared) failure(status int, err error, body []byte) *refusal {
 // redact removes the key, and secrets that the provider repeats from the
 // request, before a text is stored.
 func (p prepared) redact(s string) string {
-	return shorten(Redact(s, []string{p.key}))
+	return shorten(redact.Text(s, []string{p.key}))
 }
 
 // shorten makes a text fit for a column and an answer.
@@ -487,7 +488,8 @@ func shorten(s string) string {
 	return s
 }
 
-// clean removes what Postgres does not accept in a text.
+// clean removes what Postgres does not accept in a text. Unlike pg.Clean it
+// writes a plain ?, because the text is also in answers to the agent.
 func clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "?"), "\x00", "")
 }

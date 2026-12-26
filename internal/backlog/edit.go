@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The states of an item. "Blocked" and "ready to begin" follow from its
@@ -258,7 +259,7 @@ func (b Backlog) create(ctx context.Context, a Actor, repository uuid.UUID, c Ch
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
-			count, err := q.CountItemsOfRun(ctx, pgUUID(a.run))
+			count, err := q.CountItemsOfRun(ctx, pg.UUID(a.run))
 			if err != nil {
 				return err
 			}
@@ -266,7 +267,7 @@ func (b Backlog) create(ctx context.Context, a Actor, repository uuid.UUID, c Ch
 				return refuse(ErrRefused, "a run may propose at most %d items", mostDrafts)
 			}
 		}
-		created, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pgUUID(repository), Title: strings.TrimSpace(*c.Title), CreatedBy: maybeUUID(a.caller.ID)})
+		created, err := q.InsertItem(ctx, db.InsertItemParams{RepositoryID: pg.UUID(repository), Title: strings.TrimSpace(*c.Title), CreatedBy: pg.MaybeUUID(a.caller.ID)})
 		if err != nil {
 			return err
 		}
@@ -300,7 +301,7 @@ func proposal(origin string, c Change) (Change, error) {
 
 // itemOfRun makes sure that a run works, and only in its own repository.
 func itemOfRun(ctx context.Context, q *db.Queries, a Actor, repository uuid.UUID) (db.GetRunItemRow, error) {
-	own, err := q.GetRunItem(ctx, pgUUID(a.run))
+	own, err := q.GetRunItem(ctx, pg.UUID(a.run))
 	if err != nil {
 		return own, missing(err, "run")
 	}
@@ -344,7 +345,7 @@ func (b Backlog) EditAll(ctx context.Context, a Actor, repository uuid.UUID, ite
 	}
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
 		for _, one := range items {
-			id, err := byNumber(ctx, q, pgUUID(repository), one.Number)
+			id, err := byNumber(ctx, q, pg.UUID(repository), one.Number)
 			if err != nil {
 				return err
 			}
@@ -507,7 +508,7 @@ func fields(item *db.WorkItem, c Change) error {
 		if *f.set != "" && !slices.Contains(f.allowed, *f.set) {
 			return refuse(ErrInvalid, "the %s %q does not exist: it is one of %s", f.what, *f.set, strings.Join(f.allowed, ", "))
 		}
-		*f.to = pgText(*f.set)
+		*f.to = pg.Text(*f.set)
 	}
 	if c.Rank != nil || c.NoRank {
 		item.Rank = pgtype.Float8{}
@@ -667,7 +668,7 @@ func state(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, c Cha
 		if err := text("reason", c.DeclineReason, 2000, true); err != nil {
 			return err
 		}
-		item.DeclineReason = pgText(c.DeclineReason)
+		item.DeclineReason = pg.Text(c.DeclineReason)
 	}
 	if *c.State != Declined {
 		item.DeclineReason = pgtype.Text{}
@@ -677,7 +678,7 @@ func state(ctx context.Context, q *db.Queries, a Actor, item *db.WorkItem, c Cha
 }
 
 func (a Actor) is(holder db.GetActorRow) bool {
-	return a.kind == holder.Kind && a.name == holder.Name && maybeUUID(a.caller.ID) == holder.PersonID && maybeUUID(a.run) == holder.RunID
+	return a.kind == holder.Kind && a.name == holder.Name && pg.MaybeUUID(a.caller.ID) == holder.PersonID && pg.MaybeUUID(a.run) == holder.RunID
 }
 
 // relations changes the links to other items. Triggers refuse circles.
@@ -769,7 +770,7 @@ func assignees(ctx context.Context, q *db.Queries, item pgtype.UUID, change List
 		if err != nil {
 			return err
 		}
-		one := db.AddAssigneeParams{ItemID: item, Name: pgText(name)}
+		one := db.AddAssigneeParams{ItemID: item, Name: pg.Text(name)}
 		if len(people) == 1 {
 			one = db.AddAssigneeParams{ItemID: item, PersonID: people[0]}
 		}
@@ -857,7 +858,7 @@ func (b Backlog) Delete(ctx context.Context, a Actor, id uuid.UUID, version int3
 		return err
 	}
 	return b.writeItem(ctx, a, id, version, func(q *db.Queries, item db.WorkItem) error {
-		return q.DeleteItem(ctx, db.DeleteItemParams{ID: item.ID, PersonID: pgUUID(a.caller.ID), Service: b.Service})
+		return q.DeleteItem(ctx, db.DeleteItemParams{ID: item.ID, PersonID: pg.UUID(a.caller.ID), Service: b.Service})
 	})
 }
 
@@ -907,7 +908,7 @@ func (b Backlog) CreateMilestone(ctx context.Context, a Actor, repository uuid.U
 		return "", refuse(ErrInvalid, "a milestone needs a title")
 	}
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
-		created, err := q.InsertMilestone(ctx, db.InsertMilestoneParams{RepositoryID: pgUUID(repository), Title: m.Title, Body: m.Body, DueDate: m.DueDate})
+		created, err := q.InsertMilestone(ctx, db.InsertMilestoneParams{RepositoryID: pg.UUID(repository), Title: m.Title, Body: m.Body, DueDate: m.DueDate})
 		key = created.Key
 		return err
 	})
@@ -919,12 +920,12 @@ func (b Backlog) EditMilestone(ctx context.Context, a Actor, id uuid.UUID, versi
 	if err := a.may(auth.ChangeBacklog); err != nil {
 		return err
 	}
-	repository, err := db.New(b.Pool).GetMilestoneRepository(ctx, pgUUID(id))
+	repository, err := db.New(b.Pool).GetMilestoneRepository(ctx, pg.UUID(id))
 	if err != nil {
 		return missing(err, "milestone")
 	}
 	return b.write(ctx, a, repository.Bytes, func(q *db.Queries, _ db.Backlog) error {
-		m, err := q.LockMilestone(ctx, pgUUID(id))
+		m, err := q.LockMilestone(ctx, pg.UUID(id))
 		if err != nil {
 			return missing(err, "milestone")
 		}

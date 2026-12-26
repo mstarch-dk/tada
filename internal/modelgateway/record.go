@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 
+	"tada/internal/redact"
 	"tada/internal/runtoken"
 )
 
@@ -92,7 +93,7 @@ func (g *Gateway) store(ctx context.Context, claims runtoken.Claims, id uuid.UUI
 	// Also when the agent no longer waits.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storageTime)
 	defer cancel()
-	redacted, err := redact(content, secrets)
+	redacted, err := redact.Value(content, secrets)
 	if err != nil {
 		return err
 	}
@@ -135,7 +136,7 @@ func (g *Gateway) recorded(ctx context.Context, claims runtoken.Claims, token st
 	if err != nil {
 		return Answer{}, "", err
 	}
-	redacted, err := redact(req, secrets)
+	redacted, err := redact.Value(req, secrets)
 	if err != nil {
 		return Answer{}, "", err
 	}

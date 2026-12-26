@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Item is one entry of a list. What follows from its relations is calculated
@@ -75,7 +76,7 @@ func (b Backlog) List(ctx context.Context, a Actor, repository uuid.UUID, f Filt
 		return nil, err
 	}
 	q := db.New(b.Pool)
-	if err := f.check(ctx, q, pgUUID(repository)); err != nil {
+	if err := f.check(ctx, q, pg.UUID(repository)); err != nil {
 		return nil, err
 	}
 	if f.Mine {
@@ -84,7 +85,7 @@ func (b Backlog) List(ctx context.Context, a Actor, repository uuid.UUID, f Filt
 		}
 		f.of = a.caller
 	}
-	return items(ctx, q, pgUUID(repository), pgtype.UUID{}, f)
+	return items(ctx, q, pg.UUID(repository), pgtype.UUID{}, f)
 }
 
 // check refuses a value that does not exist. An empty list would look like an
@@ -116,7 +117,7 @@ func (f Filter) check(ctx context.Context, q *db.Queries, repository pgtype.UUID
 func items(ctx context.Context, q *db.Queries, repository, id pgtype.UUID, f Filter) ([]Item, error) {
 	filter := db.ListItemsParams{
 		RepositoryID: repository, ID: id, States: list(f.States), Types: list(f.Types), Priorities: list(f.Priorities), WithLabels: list(f.Labels),
-		Milestone: f.Milestone, Parent: strings.ToUpper(strings.TrimSpace(f.Parent)), Assignee: f.Assignee, TakenBy: f.TakenBy, MineOf: pgtype.UUID{Bytes: f.of.ID, Valid: f.of.ID != uuid.Nil}, MineLogin: f.of.Login, Search: f.Search,
+		Milestone: f.Milestone, Parent: strings.ToUpper(strings.TrimSpace(f.Parent)), Assignee: f.Assignee, TakenBy: f.TakenBy, MineOf: pg.MaybeUUID(f.of.ID), MineLogin: f.of.Login, Search: f.Search,
 		OnlyReady: f.OnlyReady, OnlyBlocked: f.OnlyBlocked, OnlyStartable: f.OnlyStartable, OnlyQuestions: f.OnlyWithQuestions,
 	}
 	if f.ForPerson != nil {
@@ -247,7 +248,7 @@ func (b Backlog) Find(ctx context.Context, a Actor, repository uuid.UUID, number
 	if err := a.may(auth.See); err != nil {
 		return uuid.Nil, err
 	}
-	id, err := byNumber(ctx, db.New(b.Pool), pgUUID(repository), number)
+	id, err := byNumber(ctx, db.New(b.Pool), pg.UUID(repository), number)
 	return id.Bytes, err
 }
 
@@ -259,13 +260,13 @@ func (b Backlog) Get(ctx context.Context, a Actor, id uuid.UUID) (d Details, err
 	// One snapshot, so that the version fits everything else.
 	err = pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if d, err = details(ctx, q, pgUUID(id)); err == nil {
-			d.Work, err = workOf(ctx, q, pgUUID(id))
+		if d, err = details(ctx, q, pg.UUID(id)); err == nil {
+			d.Work, err = workOf(ctx, q, pg.UUID(id))
 		}
 		if err == nil && d.State == Draft {
 			var found map[pgtype.UUID][]Similar
-			found, err = similar(ctx, q, pgUUID(id))
-			d.Similar = found[pgUUID(id)]
+			found, err = similar(ctx, q, pg.UUID(id))
+			d.Similar = found[pg.UUID(id)]
 		}
 		return err
 	})
@@ -336,13 +337,13 @@ type Entry struct {
 
 // History returns every change of an item, the oldest first.
 func (b Backlog) History(ctx context.Context, a Actor, item uuid.UUID) ([]Entry, error) {
-	return b.history(ctx, a, db.ListHistoryParams{ItemID: pgUUID(item)})
+	return b.history(ctx, a, db.ListHistoryParams{ItemID: pg.UUID(item)})
 }
 
 // RequestHistory returns every change of a request, with answers that were
 // withdrawn.
 func (b Backlog) RequestHistory(ctx context.Context, a Actor, request uuid.UUID) ([]Entry, error) {
-	return b.history(ctx, a, db.ListHistoryParams{RequestID: pgUUID(request)})
+	return b.history(ctx, a, db.ListHistoryParams{RequestID: pg.UUID(request)})
 }
 
 func (b Backlog) history(ctx context.Context, a Actor, of db.ListHistoryParams) ([]Entry, error) {
@@ -380,7 +381,7 @@ func (b Backlog) Milestones(ctx context.Context, a Actor, repository uuid.UUID) 
 	if err := a.may(auth.See); err != nil {
 		return nil, err
 	}
-	return milestones(ctx, db.New(b.Pool), pgUUID(repository))
+	return milestones(ctx, db.New(b.Pool), pg.UUID(repository))
 }
 
 func milestones(ctx context.Context, q *db.Queries, repository pgtype.UUID) ([]Milestone, error) {
@@ -417,17 +418,17 @@ func (b Backlog) Flow(ctx context.Context, a Actor, repository uuid.UUID, milest
 	var blockers []db.ListBlockersRow
 	err := pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
 		q := db.New(tx)
-		if err := (Filter{Milestone: milestone}).check(ctx, q, pgUUID(repository)); err != nil {
+		if err := (Filter{Milestone: milestone}).check(ctx, q, pg.UUID(repository)); err != nil {
 			return err
 		}
 		open := []string{Draft, NeedsInfo, Ready, InProgress, NeedsPerson}
-		if all, err = items(ctx, q, pgUUID(repository), pgtype.UUID{}, Filter{States: open}); err != nil {
+		if all, err = items(ctx, q, pg.UUID(repository), pgtype.UUID{}, Filter{States: open}); err != nil {
 			return err
 		}
-		if shown, err = items(ctx, q, pgUUID(repository), pgtype.UUID{}, Filter{States: open, Milestone: milestone}); err != nil {
+		if shown, err = items(ctx, q, pg.UUID(repository), pgtype.UUID{}, Filter{States: open, Milestone: milestone}); err != nil {
 			return err
 		}
-		blockers, err = q.ListBlockers(ctx, pgUUID(repository))
+		blockers, err = q.ListBlockers(ctx, pg.UUID(repository))
 		return err
 	})
 	if err != nil {

@@ -21,6 +21,7 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gitclone"
 	"tada/internal/interpreter"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -166,7 +167,7 @@ func (a *Activities) Wait(ctx context.Context, in WaitInput) (decision Decision,
 			return nil
 		}
 		if !point.Waited {
-			content, err := q.GetEndingPlan(ctx, db.GetEndingPlanParams{RunID: pgUUID(in.Run), EndedWith: in.Ended})
+			content, err := q.GetEndingPlan(ctx, db.GetEndingPlanParams{RunID: pg.UUID(in.Run), EndedWith: in.Ended})
 			if err != nil {
 				return err
 			}
@@ -220,9 +221,9 @@ func decide(point db.GetWaitingPointRow, in WaitInput) Decision {
 func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed, err error) {
 	resumed = Resumed{Plan: in.Plan, Head: in.Head}
 	err = a.guard(ctx, in.Run, func(ctx context.Context) error {
-		_, err := db.New(a.Pool).BeginRun(ctx, db.BeginRunParams{ID: pgUUID(in.Run), BaseCommit: in.Plan.Base.Commit})
+		_, err := db.New(a.Pool).BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(in.Run), BaseCommit: in.Plan.Base.Commit})
 		if errors.Is(err, pgx.ErrNoRows) {
-			if active, err := db.New(a.Pool).IsRunActive(ctx, pgUUID(in.Run)); err != nil || !active {
+			if active, err := db.New(a.Pool).IsRunActive(ctx, pg.UUID(in.Run)); err != nil || !active {
 				return errors.Join(err, errEnded) // guard makes it the end of the run
 			}
 			resumed.Waits = true
@@ -247,7 +248,7 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 		}
 		q := db.New(a.Pool)
 		// main can move between two calls of this, so the first one decides.
-		base, err := q.SetBase(ctx, db.SetBaseParams{ID: pgUUID(in.Run), Before: in.Plan.Base.Commit, BaseCommit: main.Commit})
+		base, err := q.SetBase(ctx, db.SetBaseParams{ID: pg.UUID(in.Run), Before: in.Plan.Base.Commit, BaseCommit: main.Commit})
 		if err != nil {
 			return err
 		}
@@ -258,11 +259,11 @@ func (a *Activities) Resume(ctx context.Context, in StepInput) (resumed Resumed,
 			if resumed.Plan.Base, resumed.Head, files, err = a.follow(ctx, in, run, base.String); err != nil {
 				return err
 			}
-			if err := q.SetMoved(ctx, db.SetMovedParams{RunID: pgUUID(in.Run), Moved: movedText(files)}); err != nil {
+			if err := q.SetMoved(ctx, db.SetMovedParams{RunID: pg.UUID(in.Run), Moved: movedText(files)}); err != nil {
 				return err
 			}
 		}
-		if err := q.SetResumed(ctx, pgUUID(in.Run)); err != nil {
+		if err := q.SetResumed(ctx, pg.UUID(in.Run)); err != nil {
 			return err
 		}
 		return a.endStep(ctx, step, "succeeded", "")
@@ -349,7 +350,7 @@ func movedText(files []string) string {
 // answersText is what people said to a run, in the order in which it got that, or
 // nothing if nobody has answered.
 func (a *Activities) answersText(ctx context.Context, run uuid.UUID) (string, error) {
-	rows, err := db.New(a.Pool).ListAnswers(ctx, pgUUID(run))
+	rows, err := db.New(a.Pool).ListAnswers(ctx, pg.UUID(run))
 	if err != nil {
 		return "", err
 	}
@@ -447,7 +448,7 @@ func (a API) AnswerRun(ctx context.Context, req *connect.Request[tadav1.AnswerRu
 
 // waitOf is what a person reads before they answer.
 func waitOf(ctx context.Context, q *db.Queries, run uuid.UUID) (*tadav1.RunWait, error) {
-	row, err := q.GetOpenWait(ctx, pgUUID(run))
+	row, err := q.GetOpenWait(ctx, pg.UUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil //nolint:nilnil // somebody has just answered
 	}

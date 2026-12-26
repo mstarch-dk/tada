@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The answers to a request.
@@ -56,7 +57,7 @@ func (b Backlog) Raise(ctx context.Context, a Actor, repository uuid.UUID, r New
 		return 0, err
 	}
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
-		request, err := raise(ctx, q, pgUUID(repository), r, !r.NotWidening || a.kind == run || a.kind == assistant)
+		request, err := raise(ctx, q, pg.UUID(repository), r, !r.NotWidening || a.kind == run || a.kind == assistant)
 		number = request.Number
 		return err
 	})
@@ -156,12 +157,12 @@ func (b Backlog) decide(ctx context.Context, a Actor, id uuid.UUID, version int3
 	if err := text("reason", reason, 2000, true); err != nil {
 		return err
 	}
-	repository, err := db.New(b.Pool).GetRequestRepository(ctx, pgUUID(id))
+	repository, err := db.New(b.Pool).GetRequestRepository(ctx, pg.UUID(id))
 	if err != nil {
 		return missing(err, "request")
 	}
 	return b.write(ctx, a, repository.Bytes, func(q *db.Queries, _ db.Backlog) error {
-		request, err := q.LockRequest(ctx, pgUUID(id))
+		request, err := q.LockRequest(ctx, pg.UUID(id))
 		if err != nil {
 			return missing(err, "request")
 		}
@@ -181,7 +182,7 @@ func (b Backlog) decide(ctx context.Context, a Actor, id uuid.UUID, version int3
 		if answer != Withdrawn && answered {
 			return refuse(ErrRefused, "the request has the answer %s: withdraw it first", request.Answer.String)
 		}
-		if err := q.SetAnswer(ctx, db.SetAnswerParams{ID: request.ID, Answer: answer, AnsweredBy: pgUUID(a.caller.ID), AnswerReason: reason}); err != nil {
+		if err := q.SetAnswer(ctx, db.SetAnswerParams{ID: request.ID, Answer: answer, AnsweredBy: pg.UUID(a.caller.ID), AnswerReason: reason}); err != nil {
 			return err
 		}
 		event := "request.answered"
@@ -213,7 +214,7 @@ func (b Backlog) Requests(ctx context.Context, a Actor, repository uuid.UUID, on
 	if err := a.may(auth.See); err != nil {
 		return nil, err
 	}
-	return requests(ctx, db.New(b.Pool), db.ListRequestsParams{RepositoryID: pgUUID(repository), OnlyOpen: onlyOpen})
+	return requests(ctx, db.New(b.Pool), db.ListRequestsParams{RepositoryID: pg.UUID(repository), OnlyOpen: onlyOpen})
 }
 
 func requests(ctx context.Context, q *db.Queries, filter db.ListRequestsParams) ([]Request, error) {

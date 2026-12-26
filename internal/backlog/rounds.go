@@ -16,6 +16,8 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
+	"tada/internal/untrusted"
 )
 
 // Round is one time that a person sent an agent to change a plan.
@@ -68,7 +70,7 @@ func (c RoundChange) line() string {
 		}
 		said = append(said, "changed: "+strings.Join(names, ", "))
 	}
-	return fmt.Sprintf("%s %s: %s", c.Number, atMost(oneLine(c.Title), 100), strings.Join(said, "; "))
+	return fmt.Sprintf("%s %s: %s", c.Number, untrusted.Shorten(oneLine(c.Title), 100), strings.Join(said, "; "))
 }
 
 // roundsOf builds the overview of each round from the history, which has every
@@ -241,7 +243,7 @@ func leftOut(body string) string {
 
 // roundOf says what a run changed in a plan, or nothing if it changed nothing.
 func roundOf(ctx context.Context, q *db.Queries, run uuid.UUID) (string, error) {
-	round, err := q.GetPlanRound(ctx, pgUUID(run))
+	round, err := q.GetPlanRound(ctx, pg.UUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -318,7 +320,7 @@ func (b Backlog) Plan(ctx context.Context, a Actor, id uuid.UUID) (v PlanView, e
 	// One moment, because the parts of it must fit together.
 	err = pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		p, err := openPlan(ctx, q, pgUUID(id))
+		p, err := openPlan(ctx, q, pg.UUID(id))
 		if err != nil {
 			return err
 		}
@@ -376,12 +378,12 @@ func (b Backlog) ApprovePlan(ctx context.Context, a Actor, epic uuid.UUID, seen 
 	if err := a.decides(auth.ApprovePlan); err != nil {
 		return err
 	}
-	repository, err := db.New(b.Pool).GetItemRepository(ctx, pgUUID(epic))
+	repository, err := db.New(b.Pool).GetItemRepository(ctx, pg.UUID(epic))
 	if err != nil {
 		return missing(err, "item")
 	}
 	return b.write(ctx, a, repository.Bytes, func(q *db.Queries, _ db.Backlog) error {
-		p, err := loadPlan(ctx, q, pgUUID(epic))
+		p, err := loadPlan(ctx, q, pg.UUID(epic))
 		if err != nil {
 			return err
 		}
@@ -407,7 +409,7 @@ func (b Backlog) ApprovePlan(ctx context.Context, a Actor, epic uuid.UUID, seen 
 		if p, err = b.settle(ctx, q, Tada(), p.epic.ID, nil); err != nil {
 			return err
 		}
-		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID)}); err != nil {
+		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID)}); err != nil {
 			return err
 		}
 		ready := Ready
@@ -430,7 +432,7 @@ func (b Backlog) ApprovePlan(ctx context.Context, a Actor, epic uuid.UUID, seen 
 		if err := b.edit(ctx, q, a, row, Change{State: &ready}); err != nil {
 			return err
 		}
-		if _, err := q.ApprovePlan(ctx, db.ApprovePlanParams{EpicID: p.epic.ID, ApprovedBy: pgUUID(a.caller.ID)}); err != nil {
+		if _, err := q.ApprovePlan(ctx, db.ApprovePlanParams{EpicID: p.epic.ID, ApprovedBy: pg.UUID(a.caller.ID)}); err != nil {
 			return err
 		}
 		return b.audit(ctx, q, a, "plan.approved", p.epic.RepositoryID, p.epic.ID, map[string]any{"number": p.epic.Number, "items": len(now) - 1, "faults": len(p.faults)})

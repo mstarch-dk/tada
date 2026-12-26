@@ -19,6 +19,7 @@ import (
 
 	"tada/internal/gates"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 )
 
@@ -53,7 +54,7 @@ type Change struct {
 func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	var c Change
 	var err error
-	if c.GetChangeRow, err = q.GetChange(ctx, pgUUID(run)); err != nil {
+	if c.GetChangeRow, err = q.GetChange(ctx, pg.UUID(run)); err != nil {
 		return c, err
 	}
 	problem := func(format string, args ...any) { c.Problems = append(c.Problems, fmt.Sprintf(format, args...)) }
@@ -73,7 +74,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		return c, nil
 	}
 
-	c.Results, err = q.ListResultsForTree(ctx, db.ListResultsForTreeParams{TreeHash: c.StagingTree.String, RunID: pgUUID(run)})
+	c.Results, err = q.ListResultsForTree(ctx, db.ListResultsForTreeParams{TreeHash: c.StagingTree.String, RunID: pg.UUID(run)})
 	if err != nil {
 		return c, err
 	}
@@ -83,14 +84,14 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	problems, open := judge(c.required, c.StagingTree.String, c.WorkType, c.Review.String, c.Results)
 	c.Problems, c.Open = append(c.Problems, problems...), open
 
-	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pgUUID(run), TreeHash: c.StagingTree.String}); {
+	switch approval, err := q.GetApproval(ctx, db.GetApprovalParams{RunID: pg.UUID(run), TreeHash: c.StagingTree.String}); {
 	case err == nil:
 		c.Approval = &approval
 	case !isNoRows(err):
 		return c, err
 	}
 
-	origin, err := q.GetOrigin(ctx, pgUUID(run))
+	origin, err := q.GetOrigin(ctx, pg.UUID(run))
 	if err != nil {
 		return c, err
 	}
@@ -101,7 +102,7 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 		problem("No call to a model is recorded for this run, so it is not known who did the work.")
 	}
 
-	c.evidence, err = q.GetEvidence(ctx, db.GetEvidenceParams{RunID: pgUUID(run), Types: []string{typeEvidence, typeEvidencePartly, typeEvidenceCut}})
+	c.evidence, err = q.GetEvidence(ctx, db.GetEvidenceParams{RunID: pg.UUID(run), Types: []string{typeEvidence, typeEvidencePartly, typeEvidenceCut}})
 	switch {
 	case isNoRows(err):
 		problem("The difference is not stored, so nobody can look at it.")
@@ -287,5 +288,3 @@ func whoTook(mode string) string {
 	}
 	return "The approver confirmed that the change may go on without one."
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

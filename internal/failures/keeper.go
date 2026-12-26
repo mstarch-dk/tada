@@ -18,6 +18,7 @@ import (
 	"tada/internal/environment"
 	"tada/internal/gen/db"
 	"tada/internal/modelgateway"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
@@ -91,8 +92,8 @@ func (k *Keeper) Classify(ctx context.Context) error {
 				err = q.NoteNoRule(ctx, db.NoteNoRuleParams{RunID: run, RulesSha256: rules})
 			} else {
 				_, err = q.AddClass(ctx, db.AddClassParams{
-					RunID: run, Class: string(rule.Class), Source: "rule", Rule: text(rule.Name), Reason: rule.Why,
-					StepID: maybe(facts.CountsFor(rule.Class)), ToCheck: sampled(run.Bytes, ruleSample),
+					RunID: run, Class: string(rule.Class), Source: "rule", Rule: pg.Text(rule.Name), Reason: rule.Why,
+					StepID: pg.MaybeUUID(facts.CountsFor(rule.Class)), ToCheck: sampled(run.Bytes, ruleSample),
 				})
 			}
 			if err != nil {
@@ -231,8 +232,8 @@ func (k *Keeper) ask(ctx context.Context, in question) error {
 		return k.problem(ctx, in.id, problem)
 	}
 	_, err = q.AddClass(ctx, db.AddClassParams{
-		RunID: in.id, Class: string(class), Source: "model", Model: text(in.model), Reason: reason,
-		StepID: maybe(in.facts.CountsFor(class)), ToCheck: checkProposal(in.id.Bytes, class, classes),
+		RunID: in.id, Class: string(class), Source: "model", Model: pg.Text(in.model), Reason: reason,
+		StepID: pg.MaybeUUID(in.facts.CountsFor(class)), ToCheck: checkProposal(in.id.Bytes, class, classes),
 	})
 	return err
 }
@@ -297,7 +298,7 @@ func (k *Keeper) end(ctx context.Context, run pgtype.UUID, failed error) error {
 	q := db.New(k.Pool)
 	status, reason := "succeeded", pgtype.Text{}
 	if failed != nil {
-		status, reason = "failed", text("the question failed")
+		status, reason = "failed", pg.Text("the question failed")
 	}
 	_, err := q.EndRun(ctx, db.EndRunParams{ID: run, Status: status, EndReason: reason})
 	return errors.Join(q.EndQuestionSteps(ctx, db.EndQuestionStepsParams{RunID: run, Status: status}), err)
@@ -306,7 +307,7 @@ func (k *Keeper) end(ctx context.Context, run pgtype.UUID, failed error) error {
 func (k *Keeper) problem(ctx context.Context, run pgtype.UUID, problem string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	return db.New(k.Pool).SetQuestionProblem(ctx, db.SetQuestionProblemParams{RunID: run, Problem: text(clean(problem, maxPart))})
+	return db.New(k.Pool).SetQuestionProblem(ctx, db.SetQuestionProblemParams{RunID: run, Problem: pg.Text(clean(problem, maxPart))})
 }
 
 // checkProposal: a person sees every proposal that frees a model of the blame,
@@ -324,9 +325,3 @@ func checkProposal(run uuid.UUID, class Class, classes []db.FailureClass) bool {
 func sampled(run uuid.UUID, n int) bool {
 	return (int(run[14])<<8|int(run[15]))%n == 0
 }
-
-func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
-func maybe(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: id != uuid.Nil} }

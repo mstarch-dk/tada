@@ -11,6 +11,7 @@ import (
 	"tada/internal/askmodel"
 	"tada/internal/definition"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
 )
@@ -159,9 +160,10 @@ func ReadAnswer(text string) Answer {
 	return answer
 }
 
-// shorten makes a text of a model fit into a column.
+// shorten makes a text of a model fit into a column. It keeps the end, unlike
+// untrusted.Shorten.
 func shorten(text string) string {
-	text = strings.ReplaceAll(strings.ToValidUTF8(strings.TrimSpace(text), "\uFFFD"), "\x00", "")
+	text = pg.Clean(strings.TrimSpace(text))
 	if runes := []rune(text); len(runes) > maxReason {
 		return "…" + string(runes[len(runes)-maxReason+1:]) // the verdict is at the end
 	}

@@ -27,6 +27,8 @@ import (
 	"tada/internal/definition"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 	"tada/internal/tracing"
@@ -53,13 +55,7 @@ func parseID(id string) (uuid.UUID, error) {
 
 // internal hides what went wrong from the client. It can have an address or a
 // part of a query in it.
-func internal(err error) error {
-	if connect.CodeOf(err) != connect.CodeUnknown {
-		return err
-	}
-	log.Printf("runs: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
-}
+func internal(err error) error { return rpc.Internal("runs", err) }
 
 // CreateWorkItem implements tadav1connect.RunServiceHandler. The text is stored
 // as it came. What cannot be seen in it goes back to the person, and is removed
@@ -91,11 +87,11 @@ func (a API) CreateWorkItem(ctx context.Context, req *connect.Request[tadav1.Cre
 	var id pgtype.UUID
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(caller.ID)}); err != nil {
+		if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(caller.ID)}); err != nil {
 			return err
 		}
 		id, err = q.CreateWorkItem(ctx, db.CreateWorkItemParams{
-			RepositoryID: repository.ID, Title: m.Title, Body: m.Body, SourceUrl: pgText(m.SourceUrl), CreatedBy: pgUUID(caller.ID),
+			RepositoryID: repository.ID, Title: m.Title, Body: m.Body, SourceUrl: pg.Text(m.SourceUrl), CreatedBy: pg.UUID(caller.ID),
 		})
 		return err
 	})
@@ -195,7 +191,7 @@ type beginning struct {
 // fixes the models, which it returns.
 func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning) (*tadav1.HiddenText, map[string]string, error) {
 	person, item, run, settings := b.Person, b.Item, b.Run, b.Settings
-	repository, err := q.GetItemRepository(ctx, pgUUID(item))
+	repository, err := q.GetItemRepository(ctx, pg.UUID(item))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such work item"))
 	}
@@ -208,7 +204,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	}
 	switch rework := settings.Pipeline == backlog.Rework; {
 	case rework:
-		specification, err := backlog.MayRework(ctx, q, pgUUID(item))
+		specification, err := backlog.MayRework(ctx, q, pg.UUID(item))
 		if err != nil {
 			return nil, nil, precondition(err)
 		}
@@ -216,7 +212,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	case b.Request != "":
 		return nil, nil, invalid("only a rework of a plan has a request")
 	}
-	row, err := q.LockWorkItem(ctx, pgUUID(item))
+	row, err := q.LockWorkItem(ctx, pg.UUID(item))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -226,16 +222,16 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	case "done", "declined":
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is "+row.State))
 	}
-	if err := backlog.NotWaiting(ctx, q, pgUUID(item)); err != nil {
+	if err := backlog.NotWaiting(ctx, q, pg.UUID(item)); err != nil {
 		return nil, nil, precondition(err)
 	}
-	if err := backlog.MayRead(ctx, q, pgUUID(item)); err != nil {
+	if err := backlog.MayRead(ctx, q, pg.UUID(item)); err != nil {
 		return nil, nil, precondition(err)
 	}
 	if row.ForPerson {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the work item is for a person"))
 	}
-	open, err := q.ListOpenRequestsOfItem(ctx, pgUUID(item))
+	open, err := q.ListOpenRequestsOfItem(ctx, pg.UUID(item))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -255,10 +251,10 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	switch settings.Pipeline {
 	case backlog.Rework:
 	case backlog.Planner:
-		err = backlog.MayPlan(ctx, q, pgUUID(item))
+		err = backlog.MayPlan(ctx, q, pg.UUID(item))
 	default:
-		if err = backlog.Unfinished(ctx, q, pgUUID(item)); err == nil {
-			err = backlog.NotRefused(ctx, q, pgUUID(item))
+		if err = backlog.Unfinished(ctx, q, pg.UUID(item)); err == nil {
+			err = backlog.NotRefused(ctx, q, pg.UUID(item))
 		}
 	}
 	if err != nil {
@@ -277,7 +273,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, err
 	}
-	released, err := q.GetReleaseType(ctx, pgUUID(item))
+	released, err := q.GetReleaseType(ctx, pg.UUID(item))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -285,23 +281,23 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, invalid(err.Error())
 	}
-	around, err := backlog.ForStart(ctx, q, pgUUID(item))
+	around, err := backlog.ForStart(ctx, q, pg.UUID(item))
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
-		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
-		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever), WithoutApproval: b.WithoutApproval, WorkType: pgText(workType),
+		ID: pg.UUID(run), WorkItemID: pg.UUID(item), Title: row.Title, Body: row.Body, Backlog: around,
+		StartedBy: pg.UUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever), WithoutApproval: b.WithoutApproval, WorkType: pg.Text(workType),
 	}); err != nil {
 		return nil, nil, err
 	}
 	if settings.Pipeline == backlog.Rework {
 		plans := backlog.Backlog{Service: b.Service}
-		if err := plans.StartRound(ctx, q, backlog.Person(b.Caller), pgUUID(item), run, b.Request); err != nil {
+		if err := plans.StartRound(ctx, q, backlog.Person(b.Caller), pg.UUID(item), run, b.Request); err != nil {
 			return nil, nil, precondition(err)
 		}
 	}
-	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(person)}), q.StartWorkItem(ctx, pgUUID(item))); err != nil {
+	if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(person)}), q.StartWorkItem(ctx, pg.UUID(item))); err != nil {
 		return nil, nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body+"\n"+around+"\n"+b.Request)
@@ -310,8 +306,8 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		return nil, nil, err
 	}
 	return hidden, settings.Models, q.WriteEvent(ctx, db.WriteEventParams{
-		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
-		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
+		Type: "run.started", Service: b.Service, PersonID: pg.UUID(person), RepositoryID: row.RepositoryID,
+		WorkItemID: pg.UUID(item), RunID: pg.UUID(run), Data: about,
 	})
 }
 
@@ -431,14 +427,14 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		return nil, err
 	}
 	q := db.New(a.Pool)
-	run, err := q.GetRun(ctx, pgUUID(id))
+	run, err := q.GetRun(ctx, pg.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("there is no such run"))
 	}
 	if err != nil {
 		return nil, internal(err)
 	}
-	steps, err := q.ListSteps(ctx, pgUUID(id))
+	steps, err := q.ListSteps(ctx, pg.UUID(id))
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -448,7 +444,7 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
 		WithoutApproval: run.WithoutApproval,
 	}
-	fate, err := q.GetFateOfChange(ctx, pgUUID(id))
+	fate, err := q.GetFateOfChange(ctx, pg.UUID(id))
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -470,7 +466,7 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 	if err := details(ctx, q, id, byStep); err != nil {
 		return nil, internal(err)
 	}
-	if answer.TranscriptDeleted, err = q.IsTranscriptDeleted(ctx, pgUUID(id)); err != nil {
+	if answer.TranscriptDeleted, err = q.IsTranscriptDeleted(ctx, pg.UUID(id)); err != nil {
 		return nil, internal(err)
 	}
 	return connect.NewResponse(answer), nil
@@ -478,7 +474,7 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 
 // details adds to each step its cost, its agent and its gates.
 func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.UUID]*tadav1.Step) error {
-	costs, err := q.ListStepCosts(ctx, pgUUID(run))
+	costs, err := q.ListStepCosts(ctx, pg.UUID(run))
 	if err != nil {
 		return err
 	}
@@ -487,7 +483,7 @@ func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.U
 			step.CostMicroeuro = c.CostMicroeuro
 		}
 	}
-	agents, err := q.ListAgentsOfRun(ctx, pgUUID(run))
+	agents, err := q.ListAgentsOfRun(ctx, pg.UUID(run))
 	if err != nil {
 		return err
 	}
@@ -499,7 +495,7 @@ func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.U
 			}
 		}
 	}
-	cut, err := q.ListCutAnswers(ctx, pgUUID(run))
+	cut, err := q.ListCutAnswers(ctx, pg.UUID(run))
 	if err != nil {
 		return err
 	}
@@ -508,7 +504,7 @@ func details(ctx context.Context, q *db.Queries, run uuid.UUID, steps map[uuid.U
 			step.Agent.CutModelAnswers, step.Agent.CutToolAnswers = c.OfModels, c.OfTools
 		}
 	}
-	gates, err := q.ListGateResultsOfRun(ctx, pgUUID(run))
+	gates, err := q.ListGateResultsOfRun(ctx, pg.UUID(run))
 	if err != nil {
 		return err
 	}

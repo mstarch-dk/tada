@@ -20,6 +20,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -584,7 +585,7 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	promotion, err := q.GetPromotion(ctx, pgUUID(run))
+	promotion, err := q.GetPromotion(ctx, pg.UUID(run))
 	if err != nil {
 		return err // also when the change was withdrawn or the permission ended just now
 	}

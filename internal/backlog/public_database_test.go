@@ -11,6 +11,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // allow writes the permission for unattended work, and what integrations saw of
@@ -46,7 +47,7 @@ func TestOnlyPublicItems(t *testing.T) {
 	run := w.run(w.item("own", Change{}))
 
 	start := func() string {
-		text, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(id))
+		text, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(id))
 		require.NoError(t, err)
 		return text
 	}
@@ -95,7 +96,7 @@ func TestOnlyPublicItems(t *testing.T) {
 	require.ErrorContains(t, w.release(other), "marked as public")
 	p := w.preview(w.operator, w.get(other).Number)
 	require.Contains(t, p.Items[0].Refused, "marked as public")
-	require.ErrorIs(t, MayRead(t.Context(), db.New(w.Pool), pgUUID(other)), ErrRefused)
+	require.ErrorIs(t, MayRead(t.Context(), db.New(w.Pool), pg.UUID(other)), ErrRefused)
 	mark(other, true)
 	require.NoError(t, w.release(other))
 

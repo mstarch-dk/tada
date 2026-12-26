@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"tada/internal/redact"
 	"tada/internal/runtoken"
 )
 
@@ -364,7 +365,7 @@ func TestRecordedWithoutSecrets(t *testing.T) {
 			t.Fatalf("%s: %d objects", name, len(s.objects))
 		}
 		for key, data := range s.objects {
-			if bytes.Contains(data, []byte("CANARY")) || !bytes.Contains(data, []byte("before ")) || !bytes.Contains(data, []byte(removed)) {
+			if bytes.Contains(data, []byte("CANARY")) || !bytes.Contains(data, []byte("before ")) || !bytes.Contains(data, []byte(redact.Removed)) {
 				t.Errorf("%s, %s: %s", name, key, data)
 			}
 		}
@@ -401,26 +402,11 @@ func TestRecordedWithoutSecrets(t *testing.T) {
 	}
 }
 
-// What an agent writes must not be taken for a secret, because the replay
-// would then give it other code.
-func TestNotASecret(t *testing.T) {
-	for _, text := range []string{
-		`token := strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))`, `DB_PASSWORD=$OTHER`, `API_KEY=${API_KEY}`, `password = "x"`,
-		`CONSTRAINT pk_orders_customer_number PRIMARY KEY`, `https://example.com/a@b`, `http://localhost:8080/x?y=a@b`,
-		`git@github.com:acme/repo.git`, `commit 3115807d9f3104aaaaaaaaaaaaaaaaaaaaaaaaaa`, `MAX_TOKENS=32000`, `curl -H "Authorization: Bearer $TOKEN"`,
-	} {
-		got, err := redact(text, nil)
-		if err != nil || got != text {
-			t.Errorf("%s became %s, %v", text, got, err)
-		}
-	}
-}
-
 // Which requests are the same for replay.
 func TestMatch(t *testing.T) {
 	match := func(v any) string {
 		t.Helper()
-		redacted, err := redact(v, nil)
+		redacted, err := redact.Value(v, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

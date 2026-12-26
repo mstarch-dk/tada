@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/protection"
 )
 
@@ -198,7 +199,7 @@ func (k *Keeper) withoutRule(ctx context.Context, repository string, gone []bran
 		// be wrong, a missing one only incomplete. Not in the transaction of
 		// the lock, which a failure later on would roll back.
 		if err := k.Queries.RecordBranchDeleted(ctx, db.RecordBranchDeletedParams{
-			RunID: pgUUID(run), Branch: b.Name, Commit: b.Commit.ID, Repository: repository,
+			RunID: pg.UUID(run), Branch: b.Name, Commit: b.Commit.ID, Repository: repository,
 		}); err != nil {
 			return err
 		}
@@ -211,7 +212,7 @@ func (k *Keeper) deleted(ctx context.Context, branches []string) (map[uuid.UUID]
 	var ids []pgtype.UUID
 	for _, name := range branches {
 		if run, ok := runOf(name); ok {
-			ids = append(ids, pgUUID(run))
+			ids = append(ids, pg.UUID(run))
 		}
 	}
 	if len(ids) == 0 {

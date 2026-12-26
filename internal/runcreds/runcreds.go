@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runtoken"
 )
 
@@ -134,7 +135,7 @@ func (k *Keeper) Renew(ctx context.Context, claims runtoken.Claims, lifetime tim
 }
 
 func (k *Keeper) sign(ctx context.Context, claims runtoken.Claims, lifetime time.Duration) (Credentials, db.GetRunForCredentialsRow, error) {
-	run, err := k.Queries.GetRunForCredentials(ctx, db.GetRunForCredentialsParams{StepID: pgUUID(claims.StepID), RunID: pgUUID(claims.RunID)})
+	run, err := k.Queries.GetRunForCredentials(ctx, db.GetRunForCredentialsParams{StepID: pg.UUID(claims.StepID), RunID: pg.UUID(claims.RunID)})
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !run.Active {
 		err = ErrNotActive
 	}
@@ -264,7 +265,7 @@ func (k *Keeper) usersOf(ctx context.Context, run uuid.UUID) ([]user, error) {
 func (k *Keeper) runs(ctx context.Context, users []user) (map[uuid.UUID]db.ListRunsForCredentialsRow, error) {
 	ids := make([]pgtype.UUID, len(users))
 	for i, u := range users {
-		ids[i] = pgUUID(u.run)
+		ids[i] = pg.UUID(u.run)
 	}
 	rows, err := k.Queries.ListRunsForCredentials(ctx, ids)
 	runs := map[uuid.UUID]db.ListRunsForCredentialsRow{}
@@ -288,5 +289,3 @@ func result(err error) string {
 	}
 	return "done"
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

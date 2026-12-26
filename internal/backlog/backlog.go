@@ -21,6 +21,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Why something was refused, for errors.Is. The message of the error is for the
@@ -144,14 +145,14 @@ type Backlog struct {
 func (b Backlog) write(ctx context.Context, a Actor, repository uuid.UUID, work func(q *db.Queries, settings db.Backlog) error) error {
 	return explain(pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		settings, err := q.LockBacklog(ctx, pgUUID(repository))
+		settings, err := q.LockBacklog(ctx, pg.UUID(repository))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return refuse(ErrNotFound, "tada does not know this repository")
 		}
 		if err != nil {
 			return err
 		}
-		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID), RunID: maybeUUID(a.run), Name: pgText(a.name)}); err != nil {
+		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID), RunID: pg.MaybeUUID(a.run), Name: pg.Text(a.name)}); err != nil {
 			return err
 		}
 		return work(q, settings)
@@ -160,12 +161,12 @@ func (b Backlog) write(ctx context.Context, a Actor, repository uuid.UUID, work 
 
 // writeItem is write for one item that the caller has read.
 func (b Backlog) writeItem(ctx context.Context, a Actor, id uuid.UUID, version int32, work func(q *db.Queries, item db.WorkItem) error) error {
-	repository, err := db.New(b.Pool).GetItemRepository(ctx, pgUUID(id))
+	repository, err := db.New(b.Pool).GetItemRepository(ctx, pg.UUID(id))
 	if err != nil {
 		return missing(err, "item")
 	}
 	return b.write(ctx, a, repository.Bytes, func(q *db.Queries, _ db.Backlog) error {
-		item, err := lockVersion(ctx, q, pgUUID(id), version)
+		item, err := lockVersion(ctx, q, pg.UUID(id), version)
 		if err != nil {
 			return err
 		}
@@ -207,7 +208,7 @@ func (b Backlog) audit(ctx context.Context, q *db.Queries, a Actor, event string
 		return err
 	}
 	return q.WriteEvent(ctx, db.WriteEventParams{
-		Type: event, Service: b.Service, PersonID: maybeUUID(a.caller.ID), RepositoryID: repository, WorkItemID: item, RunID: maybeUUID(a.run), Data: about,
+		Type: event, Service: b.Service, PersonID: pg.MaybeUUID(a.caller.ID), RepositoryID: repository, WorkItemID: item, RunID: pg.MaybeUUID(a.run), Data: about,
 	})
 }
 
@@ -232,15 +233,15 @@ var said = map[string]struct {
 
 // explain turns a refusal of the database into one of this package.
 func explain(err error) error {
-	pg := new(pgconn.PgError)
-	if !errors.As(err, &pg) {
+	broken := new(pgconn.PgError)
+	if !errors.As(err, &broken) {
 		return err
 	}
-	if known, ok := said[pg.ConstraintName]; ok {
+	if known, ok := said[broken.ConstraintName]; ok {
 		return refuse(known.reason, "%s", known.message)
 	}
-	if pg.Code == "23514" { // check_violation: a limit that the package does not name
-		return refuse(ErrInvalid, "a value is too long or not allowed (%s)", pg.ConstraintName)
+	if broken.Code == "23514" { // check_violation: a limit that the package does not name
+		return refuse(ErrInvalid, "a value is too long or not allowed (%s)", broken.ConstraintName)
 	}
 	return err
 }
@@ -257,7 +258,7 @@ func (b Backlog) Settings(ctx context.Context, a Actor, repository uuid.UUID) (S
 	if err := a.may(auth.See); err != nil {
 		return Settings{}, err
 	}
-	row, err := db.New(b.Pool).GetBacklog(ctx, pgUUID(repository))
+	row, err := db.New(b.Pool).GetBacklog(ctx, pg.UUID(repository))
 	if err != nil {
 		return Settings{}, missing(err, "repository")
 	}
@@ -294,9 +295,3 @@ func text(what, s string, most int, needed bool) error {
 	}
 	return nil
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
-func maybeUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: id != uuid.Nil} }
-
-func pgText(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }

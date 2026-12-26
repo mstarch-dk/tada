@@ -3288,7 +3288,7 @@ left_out:
   - {in: cmd/mcp-gateway/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
   - {in: internal/agentrun/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/gates/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/gates/gates.go, text: 'shorten(text, 2000)', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/gates/gates.go, text: 'Shorten(text, 2000)', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/changelimits/changelimits.go, text: 'const most = 10', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/changelimits/changelimits.go, text: '> 120', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/promotion/evidence.go, text: 'maxFileDiff    = 32 << 20', reason: 'Refuses nothing: above it, the approver can save the new content instead of the difference'}

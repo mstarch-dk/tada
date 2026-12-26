@@ -8,9 +8,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The types of the events that make a person part of a run. Whoever lets a
@@ -50,7 +50,7 @@ func Decide(ctx context.Context, tx pgx.Tx, caller Caller, d Decision) (approval
 	}
 	q := db.New(tx)
 	ties, err := q.GetTiesToRun(ctx, db.GetTiesToRunParams{
-		PersonID: pgUUID(caller.ID), RunID: pgUUID(d.RunID), Steering: []string{RunSteered, RunTakenOver},
+		PersonID: pg.UUID(caller.ID), RunID: pg.UUID(d.RunID), Steering: []string{RunSteered, RunTakenOver},
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, false, connect.NewError(connect.CodeNotFound, fmt.Errorf("there is no run %s", d.RunID))
@@ -68,8 +68,8 @@ func Decide(ctx context.Context, tx pgx.Tx, caller Caller, d Decision) (approval
 		decision = "approved"
 	}
 	id, err := q.CreateApproval(ctx, db.CreateApprovalParams{
-		RunID: pgUUID(d.RunID), TreeHash: d.TreeHash, Decision: decision,
-		Reason: pgtype.Text{String: d.Reason, Valid: d.Reason != ""}, IsException: exception, DecidedBy: pgUUID(caller.ID), InSpiteOf: append([]string{}, d.InSpiteOf...),
+		RunID: pg.UUID(d.RunID), TreeHash: d.TreeHash, Decision: decision,
+		Reason: pg.Text(d.Reason), IsException: exception, DecidedBy: pg.UUID(caller.ID), InSpiteOf: append([]string{}, d.InSpiteOf...),
 	})
 	if err != nil {
 		return uuid.Nil, false, internal("record the decision", err)

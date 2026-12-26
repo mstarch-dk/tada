@@ -24,6 +24,7 @@ import (
 
 	"tada/internal/definition"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Bucket has the contents, next to the patches and reports of phase 1.
@@ -69,7 +70,7 @@ func (s *Store) Begin(ctx context.Context, step uuid.UUID, inputs definition.Inp
 	var run uuid.UUID
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		row, err := q.LockStepForInputs(ctx, pgUUID(step))
+		row, err := q.LockStepForInputs(ctx, pg.UUID(step))
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && !row.Active {
 			return ErrNotActive
 		}
@@ -103,11 +104,11 @@ func (s *Store) Begin(ctx context.Context, step uuid.UUID, inputs definition.Inp
 			if typed && inputs[name] == definition.Required && !found[name].Valid {
 				return fmt.Errorf("step %s needs the artifact %s, and the run has none", step, name)
 			}
-			if err := q.CreateStepInput(ctx, db.CreateStepInputParams{StepID: pgUUID(step), Type: string(name), ArtifactID: found[name]}); err != nil {
+			if err := q.CreateStepInput(ctx, db.CreateStepInputParams{StepID: pg.UUID(step), Type: string(name), ArtifactID: found[name]}); err != nil {
 				return err
 			}
 		}
-		return q.SetStepUntrusted(ctx, db.SetStepUntrustedParams{ID: pgUUID(step), Untrusted: pgtype.Bool{Bool: untrusted, Valid: true}})
+		return q.SetStepUntrusted(ctx, db.SetStepUntrustedParams{ID: pg.UUID(step), Untrusted: pgtype.Bool{Bool: untrusted, Valid: true}})
 	})
 	if err != nil {
 		return nil, err
@@ -117,7 +118,7 @@ func (s *Store) Begin(ctx context.Context, step uuid.UUID, inputs definition.Inp
 
 // sameInputs fails if a step begins again with another definition.
 func sameInputs(ctx context.Context, q *db.Queries, step uuid.UUID, names []definition.Artifact) error {
-	before, err := q.ListInputTypes(ctx, pgUUID(step))
+	before, err := q.ListInputTypes(ctx, pg.UUID(step))
 	if err != nil {
 		return err
 	}
@@ -185,12 +186,12 @@ func (s *Store) write(ctx context.Context, q *db.Queries, step uuid.UUID, kind d
 		return Ref{}, fmt.Errorf("store the artifact %s: %w", kind, err)
 	}
 	added, err := q.CreateTypedArtifact(ctx, db.CreateTypedArtifactParams{
-		StepID: pgUUID(step), Type: string(kind), SchemaVersion: int32(versions[kind]), ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
+		StepID: pg.UUID(step), Type: string(kind), SchemaVersion: int32(versions[kind]), ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
 	})
 	if err != nil {
 		return Ref{}, err
 	}
-	row, err := q.GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pgUUID(step), Type: string(kind)})
+	row, err := q.GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pg.UUID(step), Type: string(kind)})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Ref{}, whyNot(ctx, q, step)
@@ -204,7 +205,7 @@ func (s *Store) write(ctx context.Context, q *db.Queries, step uuid.UUID, kind d
 
 // whyNot says why a step could not write.
 func whyNot(ctx context.Context, q *db.Queries, step uuid.UUID) error {
-	row, err := q.GetStepForArtifacts(ctx, pgUUID(step))
+	row, err := q.GetStepForArtifacts(ctx, pg.UUID(step))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows) || err == nil && !row.Active:
 		return ErrNotActive
@@ -227,16 +228,16 @@ func (s *Store) Inputs(ctx context.Context, run, step uuid.UUID) ([]Ref, error) 
 
 func (s *Store) inputs(ctx context.Context, run, step uuid.UUID) ([]db.ListStepInputsRow, error) {
 	q := db.New(s.Pool)
-	state, err := q.GetStepForArtifacts(ctx, pgUUID(step))
+	state, err := q.GetStepForArtifacts(ctx, pg.UUID(step))
 	switch {
-	case errors.Is(err, pgx.ErrNoRows) || err == nil && (!state.Active || state.RunID != pgUUID(run)):
+	case errors.Is(err, pgx.ErrNoRows) || err == nil && (!state.Active || state.RunID != pg.UUID(run)):
 		return nil, ErrNotActive
 	case err != nil:
 		return nil, err
 	case !state.Untrusted.Valid:
 		return nil, ErrNotBegun
 	}
-	return q.ListStepInputs(ctx, db.ListStepInputsParams{StepID: pgUUID(step), RunID: pgUUID(run)})
+	return q.ListStepInputs(ctx, db.ListStepInputsParams{StepID: pg.UUID(step), RunID: pg.UUID(run)})
 }
 
 func ref(row db.ListStepInputsRow) Ref {
@@ -253,7 +254,7 @@ func (s *Store) Read(ctx context.Context, run, step, id uuid.UUID) (Ref, json.Ra
 	if err != nil {
 		return Ref{}, nil, err
 	}
-	i := slices.IndexFunc(rows, func(row db.ListStepInputsRow) bool { return row.ID == pgUUID(id) })
+	i := slices.IndexFunc(rows, func(row db.ListStepInputsRow) bool { return row.ID == pg.UUID(id) })
 	if i < 0 {
 		return Ref{}, nil, ErrRefused
 	}
@@ -267,7 +268,7 @@ func (s *Store) Read(ctx context.Context, run, step, id uuid.UUID) (Ref, json.Ra
 // Written returns what a step wrote, also after its end. It is for tada itself:
 // a step reads only its inputs, with Read.
 func (s *Store) Written(ctx context.Context, step uuid.UUID, kind definition.Artifact) (json.RawMessage, error) {
-	row, err := db.New(s.Pool).GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pgUUID(step), Type: string(kind)})
+	row, err := db.New(s.Pool).GetTypedArtifact(ctx, db.GetTypedArtifactParams{StepID: pg.UUID(step), Type: string(kind)})
 	if err != nil {
 		return nil, fmt.Errorf("the artifact %s of step %s: %w", kind, step, err)
 	}
@@ -295,5 +296,3 @@ func hash(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

@@ -34,9 +34,10 @@ import (
 	"tada/internal/executor"
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
 	"tada/internal/platformconfig"
 	"tada/internal/promotion"
+	"tada/internal/redact"
 	findings "tada/internal/review" // a variable here is a review
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
@@ -115,7 +116,7 @@ var errEnded = errors.New("the run has ended")
 // guard does work while the run is active. It tells Temporal that this worker
 // lives. When somebody stops the run, it ends the work and removes the sandbox.
 func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context.Context) error) error {
-	return a.while(ctx, func(ctx context.Context) (bool, error) { return db.New(a.Pool).IsRunActive(ctx, pgUUID(run)) }, ended(), work)
+	return a.while(ctx, func(ctx context.Context) (bool, error) { return db.New(a.Pool).IsRunActive(ctx, pg.UUID(run)) }, ended(), work)
 }
 
 // while does work as long as active says so. Otherwise it returns stopped.
@@ -169,11 +170,11 @@ func (a *Activities) sweep(ctx context.Context) {
 func (a *Activities) step(ctx context.Context, name string, in StepInput, work func(ctx context.Context, step uuid.UUID, run db.GetRunRow) error) error {
 	return a.guard(ctx, in.Run, func(ctx context.Context) error {
 		q := db.New(a.Pool)
-		run, err := q.GetRun(ctx, pgUUID(in.Run))
+		run, err := q.GetRun(ctx, pg.UUID(in.Run))
 		if err != nil {
 			return err
 		}
-		if err := q.CreateStep(ctx, db.CreateStepParams{Name: name, Attempt: int32(in.Attempt), RunID: pgUUID(in.Run)}); err != nil { //nolint:gosec // small
+		if err := q.CreateStep(ctx, db.CreateStepParams{Name: name, Attempt: int32(in.Attempt), RunID: pg.UUID(in.Run)}); err != nil { //nolint:gosec // small
 			return err
 		}
 		step, err := a.find(ctx, in.Run, name, in.Attempt)
@@ -191,7 +192,7 @@ func (a *Activities) step(ctx context.Context, name string, in StepInput, work f
 }
 
 func (a *Activities) find(ctx context.Context, run uuid.UUID, name string, attempt int) (db.FindStepRow, error) {
-	step, err := db.New(a.Pool).FindStep(ctx, db.FindStepParams{RunID: pgUUID(run), Name: name, Attempt: int32(attempt)}) //nolint:gosec // small
+	step, err := db.New(a.Pool).FindStep(ctx, db.FindStepParams{RunID: pg.UUID(run), Name: name, Attempt: int32(attempt)}) //nolint:gosec // small
 	if err != nil {
 		err = fmt.Errorf("step %s %d: %w", name, attempt, err)
 	}
@@ -199,7 +200,7 @@ func (a *Activities) find(ctx context.Context, run uuid.UUID, name string, attem
 }
 
 func (a *Activities) endStep(ctx context.Context, step uuid.UUID, status, reason string) error {
-	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgText(shorten(modelgateway.Redact(reason, nil), 2000))})
+	return db.New(a.Pool).EndStep(ctx, db.EndStepParams{ID: pg.UUID(step), Status: status, EndReason: pg.Text(shorten(redact.Text(reason, nil), 2000))})
 }
 
 // remote is a branch on Forgejo, with the rights of tada-bot.
@@ -243,7 +244,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 	defer func() { end(err) }()
 	err = a.guard(ctx, run, func(ctx context.Context) error {
 		q := db.New(a.Pool)
-		row, err := q.GetRun(ctx, pgUUID(run))
+		row, err := q.GetRun(ctx, pg.UUID(run))
 		if err != nil {
 			return err
 		}
@@ -263,7 +264,7 @@ func (a *Activities) Start(ctx context.Context, run uuid.UUID) (plan Plan, err e
 			return err
 		}
 		plan.Product = plan.Base.Commit
-		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pgUUID(run), BaseCommit: plan.Base.Commit})
+		base, err := q.BeginRun(ctx, db.BeginRunParams{ID: pg.UUID(run), BaseCommit: plan.Base.Commit})
 		if err != nil {
 			return err
 		}
@@ -479,7 +480,7 @@ func (a *Activities) Implement(ctx context.Context, in StepInput) (outcome agent
 			}
 			// The workflow BugFix, which names no agent, only knows a change.
 			if in.Definition != "" && slices.Contains(agent.Outputs, definition.Plan) {
-				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pgUUID(step), May: in.Awaits && in.Head == in.Plan.Base && in.From == ""})
+				only, err := db.New(a.Pool).FixOnlyPlan(ctx, db.FixOnlyPlanParams{ID: pg.UUID(step), May: in.Awaits && in.Head == in.Plan.Base && in.From == ""})
 				if err != nil {
 					return err
 				}
@@ -777,7 +778,7 @@ func (a *Activities) Deliver(ctx context.Context, in StepInput) (delivery Delive
 			}
 		}
 		if err := db.New(a.Pool).SetStaging(ctx, db.SetStagingParams{
-			ID: pgUUID(in.Run), StagingCommit: pgText(delivery.Staging.Commit), StagingTree: pgText(delivery.Staging.Tree), Review: pgText(verdict), Requirements: required,
+			ID: pg.UUID(in.Run), StagingCommit: pg.Text(delivery.Staging.Commit), StagingTree: pg.Text(delivery.Staging.Tree), Review: pg.Text(verdict), Requirements: required,
 		}); err != nil {
 			return err
 		}
@@ -816,7 +817,7 @@ func (a *Activities) describe(ctx context.Context, in StepInput, run db.GetRunRo
 // are about another change.
 func (a *Activities) words(ctx context.Context, run uuid.UUID, agent string) (explanation string, note *backlog.ClosingNote, err error) {
 	q := db.New(a.Pool)
-	steps, err := q.ListSteps(ctx, pgUUID(run))
+	steps, err := q.ListSteps(ctx, pg.UUID(run))
 	if err != nil {
 		return "", nil, err
 	}
@@ -830,7 +831,7 @@ func (a *Activities) words(ctx context.Context, run uuid.UUID, agent string) (ex
 		}
 		note, err := backlog.NoteOf(ctx, q, step.ID.Bytes)
 		// For another person than the one who gave the task, so no secrets.
-		return modelgateway.Redact(text, nil), note, err
+		return redact.Text(text, nil), note, err
 	}
 	return "", nil, nil
 }
@@ -843,7 +844,7 @@ func (a *Activities) End(ctx context.Context, e Ending) error {
 	var paused string
 	var err error
 	if e.With == "" {
-		paused, err = runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(modelgateway.Redact(e.Reason, nil), 2000))
+		paused, err = runcontrol.Finish(ctx, a.Pool, e.Run, e.Status, shorten(redact.Text(e.Reason, nil), 2000))
 	} else {
 		paused, err = a.endWith(ctx, e)
 	}
@@ -855,7 +856,7 @@ func (a *Activities) End(ctx context.Context, e Ending) error {
 	}
 	activity.RecordHeartbeat(ctx)
 	a.sweep(ctx)
-	if err := errors.Join(a.Keeper.End(ctx, e.Run), db.New(a.Pool).SetResumed(ctx, pgUUID(e.Run))); err != nil {
+	if err := errors.Join(a.Keeper.End(ctx, e.Run), db.New(a.Pool).SetResumed(ctx, pg.UUID(e.Run))); err != nil {
 		return err
 	}
 	return a.trace(ctx, e.Run)
@@ -864,11 +865,11 @@ func (a *Activities) End(ctx context.Context, e Ending) error {
 // trace adds the run and its steps, to which the spans of all services belong.
 func (a *Activities) trace(ctx context.Context, id uuid.UUID) error {
 	q := db.New(a.Pool)
-	run, err := q.GetRun(ctx, pgUUID(id))
+	run, err := q.GetRun(ctx, pg.UUID(id))
 	if err != nil {
 		return err
 	}
-	rows, err := q.ListSteps(ctx, pgUUID(id))
+	rows, err := q.ListSteps(ctx, pg.UUID(id))
 	if err != nil {
 		return err
 	}

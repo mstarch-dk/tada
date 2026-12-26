@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 func (w world) step(run uuid.UUID, attempt int) uuid.UUID {
@@ -79,7 +80,7 @@ func TestClosingNote(t *testing.T) {
 		t.Helper()
 		item, err := w.ReadAsAgent(t.Context(), Run(reader), w.repository, w.get(host).Number)
 		require.NoError(t, err)
-		start, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(next))
+		start, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(next))
 		require.NoError(t, err)
 		is := strings.Contains(item.FinalSummary, "closingnote")
 		require.Equal(t, is, strings.Contains(start, "closingnote"))

@@ -19,6 +19,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
+
+	"tada/internal/pg"
 )
 
 // deleter is the value of TADA_TEST_WORKER for a worker that deletes branches.
@@ -166,7 +168,7 @@ func (b *bench) deletedRun(t *testing.T) deletedRun {
 	b.finish(claims.RunID, "failed")
 	require.NoError(t, b.End(t.Context(), claims.RunID))
 	b.sql("UPDATE runs SET ended_at = now() - interval '200 days' WHERE id = $1", claims.RunID)
-	deleted, err := b.Queries.DeleteExpiredRun(t.Context(), pgUUID(claims.RunID))
+	deleted, err := b.Queries.DeleteExpiredRun(t.Context(), pg.UUID(claims.RunID))
 	require.NoError(t, err)
 	require.True(t, deleted)
 	b.rules(t, c.Branch)

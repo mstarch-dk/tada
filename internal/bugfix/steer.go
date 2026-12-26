@@ -13,6 +13,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 // The longest message to an agent and reason for an interrupt.
@@ -55,7 +56,7 @@ func (a API) SendMessage(ctx context.Context, req *connect.Request[tadav1.SendMe
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("the agent of this run has been told to stop, so it gets no message"))
 		}
 		step = agent.ID.Bytes
-		if err := q.CreateRunMessage(ctx, db.CreateRunMessageParams{StepID: agent.ID, PersonID: pgUUID(caller.ID), Text: cleaned}); err != nil {
+		if err := q.CreateRunMessage(ctx, db.CreateRunMessageParams{StepID: agent.ID, PersonID: pg.UUID(caller.ID), Text: cleaned}); err != nil {
 			return err
 		}
 		// Without the text: the audit log outlives transcripts (ADR-0027).
@@ -107,9 +108,9 @@ func (a API) InterruptRun(ctx context.Context, req *connect.Request[tadav1.Inter
 }
 
 func workingAgent(ctx context.Context, q *db.Queries, run uuid.UUID) (db.FindWorkingAgentRow, error) {
-	agent, err := q.FindWorkingAgent(ctx, pgUUID(run))
+	agent, err := q.FindWorkingAgent(ctx, pg.UUID(run))
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, err := q.IsRunActive(ctx, pgUUID(run)); errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.IsRunActive(ctx, pg.UUID(run)); errors.Is(err, pgx.ErrNoRows) {
 			return agent, connect.NewError(connect.CodeNotFound, errors.New("there is no such run"))
 		}
 		return agent, connect.NewError(connect.CodeFailedPrecondition,
@@ -124,7 +125,7 @@ func event(ctx context.Context, q *db.Queries, kind string, person, run uuid.UUI
 		return err
 	}
 	return q.WriteEvent(ctx, db.WriteEventParams{
-		Type: kind, Service: "api", PersonID: pgUUID(person), RepositoryID: agent.RepositoryID,
-		WorkItemID: agent.WorkItemID, RunID: pgUUID(run), Data: about,
+		Type: kind, Service: "api", PersonID: pg.UUID(person), RepositoryID: agent.RepositoryID,
+		WorkItemID: agent.WorkItemID, RunID: pg.UUID(run), Data: about,
 	})
 }
