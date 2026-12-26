@@ -123,6 +123,9 @@ export function Combo({ id, text, onText, options, onPick, onEnter, marksFirst, 
     onPick(option);
   };
   useEffect(() => {
+    if (visible) list.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
+  }, [visible]);
+  useEffect(() => {
     if (visible && at >= 0) list.current?.children[at]?.scrollIntoView?.({ block: "nearest" });
   }, [visible, at]);
   const key = (e: KeyboardEvent) => {

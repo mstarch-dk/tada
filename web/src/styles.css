@@ -135,6 +135,9 @@ legend { float: left; margin-right: 1.25rem; padding: 0; }
 .refused { margin: 0.6rem 0 0; }
 .add + .actions { margin-top: 0.75rem; }
 .several { min-width: 0; }
+.several label { display: inline; }
+/* main scrolls by itself, and would cut off a list at its end. */
+main:has(.suggestions) { padding-bottom: 23rem; }
 .combo { position: relative; display: inline-block; max-width: 100%; }
 .several .combo { display: block; }
 .several input { width: 100%; }
@@ -142,7 +145,7 @@ legend { float: left; margin-right: 1.25rem; padding: 0; }
 .fields .combo input { margin-top: 0; }
 .filters .several, .add-link .several { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; }
 .add-link .combo { width: 20rem; }
-.suggestions { position: absolute; z-index: 2; top: 100%; left: 0; min-width: 100%; width: max-content; max-width: min(26rem, 80vw); max-height: 20rem; overflow-y: auto; background: var(--card); border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 4px 16px #0004; }
+.suggestions { position: absolute; z-index: 2; top: 100%; left: 0; min-width: 100%; width: max-content; max-width: min(26rem, 70vw); max-height: 22rem; overflow-y: auto; background: var(--card); border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 4px 16px #0004; }
 .suggestions ul, .chosen { list-style: none; margin: 0; padding: 0; }
 .suggestions li { padding: 0.4rem 0.6rem; cursor: pointer; overflow-wrap: anywhere; }
 .suggestions li:hover { background: var(--page); }
