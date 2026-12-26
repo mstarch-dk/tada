@@ -104,13 +104,15 @@ export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse
  */
 export type AddRepositoryRequest = Message<"tada.v1.AddRepositoryRequest"> & {
   /**
-   * Both as owner/name.
+   * The name in staging as owner/name. Empty: the same as on GitHub.
    *
    * @generated from field: string name = 1;
    */
   name: string;
 
   /**
+   * The name on GitHub as owner/name.
+   *
    * @generated from field: string product = 2;
    */
   product: string;

@@ -38,7 +38,7 @@ func TestRepositories(t *testing.T) {
 	name, product := "staging/new-"+id, "Owner/New-"+id
 	const count = "SELECT count(*) FROM repositories WHERE lower(staging_name) = lower($1) OR lower(product_name) = lower($2)"
 
-	out, err := c.as("admin", "repositories", "add", name, product)
+	out, err := c.as("admin", "repositories", "add", "--forgejo", name, product)
 	require.NoError(t, err)
 	require.Contains(t, out, "none      "+name+" (on GitHub: "+product+")")
 	require.Contains(t, out, "no model provider may see its code")
@@ -47,18 +47,30 @@ func TestRepositories(t *testing.T) {
 
 	// Either name, also in other capitals.
 	for _, names := range [][2]string{{name, product}, {name, "owner/other-" + id}, {"staging/other-" + id, product}, {strings.ToUpper(name), "owner/other-" + id}, {"staging/other-" + id, strings.ToLower(product)}} {
-		_, err := c.as("admin", "repositories", "add", names[0], names[1])
+		_, err := c.as("admin", "repositories", "add", "--forgejo", names[0], names[1])
 		require.ErrorContains(t, err, "already", names)
 	}
 	require.Equal(t, "1", c.text(count, name, product))
 	require.Equal(t, "0", c.text(count, "staging/other-"+id, "owner/other-"+id))
 	for _, wrong := range []string{"name", "a/b/c", "https://github.com/a/b", "a/b.git", "a/..", "-a/b", "a/b c", "failures:eu", "a/\u202eb"} {
-		_, err := c.as("admin", "repositories", "add", wrong, "owner/other-"+id)
+		_, err := c.as("admin", "repositories", "add", "--forgejo="+wrong, "owner/other-"+id)
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
-		_, err = c.as("admin", "repositories", "add", "staging/other-"+id, wrong)
+		_, err = c.as("admin", "repositories", "add", "--forgejo", "staging/other-"+id, "--", wrong)
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
 		_, err = c.as("admin", "repositories", "level", wrong, "eu", "why")
 		require.ErrorContains(t, err, "want the name of a repository", wrong)
+	}
+
+	// The name on GitHub is enough, and is then the one in Forgejo too.
+	out, err = c.as("admin", "repositories", "add", "Owner/same-"+id)
+	require.NoError(t, err)
+	require.Contains(t, out, "none      Owner/same-"+id+"\n")
+	require.Equal(t, "Owner/same-"+id, c.text("SELECT staging_name FROM repositories WHERE product_name = $1", "Owner/same-"+id))
+	_, err = c.as("admin", "repositories", "add", "owner/SAME-"+id)
+	require.ErrorContains(t, err, "already")
+	for _, args := range [][]string{nil, {"owner/a", "owner/b"}} {
+		_, err = c.as("admin", append([]string{"repositories", "add"}, args...)...)
+		require.ErrorContains(t, err, "which repository on GitHub?")
 	}
 
 	out, err = c.as("admin", "repositories", "level", name, "eu", "It", "is", "public")
@@ -103,7 +115,7 @@ func TestRepositoriesOnlyAdmin(t *testing.T) {
 		"viewer": "you need the role admin", "operator": "you need the role admin", "approver": "you need the role admin",
 		"claude": "an assistant may not change repositories", "agent": "log in",
 	} {
-		_, err := c.as(who, "repositories", "add", "staging/"+who+c.repository[5:], "owner/"+who+c.repository[5:])
+		_, err := c.as(who, "repositories", "add", "staging/"+who+c.repository[5:])
 		require.ErrorContains(t, err, why, who)
 		_, err = c.as(who, "repositories", "level", c.repository, "standard", "why")
 		require.ErrorContains(t, err, why, who)
@@ -130,7 +142,7 @@ func TestRepositoriesNeedTheirEntry(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, admin.Close(ctx))
 	})
-	_, err = c.as("admin", "repositories", "add", "staging/"+mark, "owner/"+mark)
+	_, err = c.as("admin", "repositories", "add", "staging/"+mark)
 	require.ErrorContains(t, err, "the server has a problem")
 	require.Equal(t, "0", c.text("SELECT count(*) FROM repositories WHERE staging_name = $1", "staging/"+mark))
 	_, err = c.as("admin", "repositories", "level", c.repository, "standard", mark)

@@ -65,7 +65,7 @@ var commands = append([]command{
 	{"unattended allow", "[flags] <owner/name> <reason>", "let a repository work without an approval in tada, while GitHub meets the conditions; needs the role admin. Not in use yet: every change still needs an approval. tada unattended allow -h shows what you confirm", ownHelp, allowUnattended},
 	{"unattended end", "<owner/name> <reason>", "let every change of a repository need an approval again", 2, endUnattended},
 	{"unattended", "", "show which repositories may work without an approval, and what is missing", 0, unattended},
-	{"repositories add", "<name in Forgejo> <name on GitHub>", "make a repository known to tada, both names as owner/name. Its data level is none, so no model gets its code; needs the role admin", 2, addRepository},
+	{"repositories add", "[--forgejo <owner/name>] <owner/name on GitHub>", "make a repository known to tada. Its data level is none, so no model gets its code; needs the role admin. --forgejo names its copy in Forgejo if that has another name", ownHelp, addRepository},
 	{"repositories level", "<owner/name> none|eu|standard <reason>", "set which model providers may see the code of a repository, from the next call on, also in active runs; needs the role admin", 3, setDataLevel},
 	{"repositories", "", "show the repositories that tada knows, and which model providers may see the code of each", 0, listRepositories},
 	{"models set", "<role> <model> [<owner/name>]", "let the agents of a role use this model, everywhere or in one repository, from the next run on; needs the role admin", 2, setModel},

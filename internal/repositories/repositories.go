@@ -4,6 +4,7 @@
 package repositories
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -64,8 +65,8 @@ func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddR
 	if err != nil {
 		return nil, err
 	}
-	name, product := req.Msg.Name, req.Msg.Product
-	if err := errors.Join(checkName(name), checkName(product)); err != nil {
+	name, product := cmp.Or(req.Msg.Name, req.Msg.Product), req.Msg.Product
+	if err := cmp.Or(checkName(product), checkName(name)); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
@@ -79,7 +80,7 @@ func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddR
 			return err
 		}
 		if len(same) > 0 {
-			return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("tada knows a repository with one of these names already: %s in Forgejo, %s on GitHub", same[0].StagingName, same[0].ProductName))
+			return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("tada knows %s already, which is %s on GitHub", same[0].StagingName, same[0].ProductName))
 		}
 		id, err := q.AddRepository(ctx, db.AddRepositoryParams{StagingName: name, ProductName: product})
 		if err != nil {
@@ -155,7 +156,7 @@ func failure(err error) error {
 	case errors.As(err, new(*connect.Error)):
 		return err
 	case errors.Is(err, runcontrol.ErrNoRepository):
-		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%w by its name in Forgejo; tada repositories shows the names", err))
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%w; tada repositories shows the names", err))
 	}
 	log.Printf("repositories: %v", err)
 	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))

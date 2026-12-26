@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T07:32:05Z'
-updated_date: '2026-12-25T21:51:21Z'
+updated_date: '2026-12-26T08:27:15Z'
 field_updated_at:
   status: '2026-12-25T21:31:45.615Z'
   assignee: '2026-12-25T21:31:45.615Z'
-  content: '2026-12-25T21:51:21.408Z'
+  content: '2026-12-26T08:27:15.340Z'
 labels:
   - administration
   - security
@@ -96,4 +96,14 @@ Asked 2026-12-25T21:31:46Z by @claude
 Answered 2026-12-25T21:47:13Z by @claude
 
 > The owner on 2026-12-25: yes, the database, and without the extra login for a raise. A session ends after 12 hours or 1 hour without use anyway, so the extra login adds little. Instead the command shows the level before and after, and which providers may see the code.
+
+### Q2
+
+Asked 2026-12-26T08:27:14Z by @claude
+
+> Does an administrator have to name the repository in Forgejo too?
+
+Answered 2026-12-26T08:27:15Z by @claude
+
+> The owner on 2026-12-25: no, only the name on GitHub is required. It is then the name in Forgejo too, unless --forgejo names another.
 <!-- SECTION:QUESTIONS:END -->

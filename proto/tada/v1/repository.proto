@@ -36,8 +36,9 @@ message ListRepositoriesResponse {
 }
 
 message AddRepositoryRequest {
-  // Both as owner/name.
+  // The name in staging as owner/name. Empty: the same as on GitHub.
   string name = 1;
+  // The name on GitHub as owner/name.
   string product = 2;
 }
 

@@ -51,15 +51,15 @@ On GitHub: *Settings → Applications → Installed GitHub Apps → Configure �
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
+Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
 
 ## 5. Tell tada about it
 
 ```bash
-tada repositories add <owner>/<name on Forgejo> <owner>/<name on GitHub>
+tada repositories add <owner/name on GitHub>
 ```
 
-It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub.
+It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub. If the repository of step 4 has another name than on GitHub, add `--forgejo <owner/name>`; the other commands then use that name.
 
 ## 6. Decide who may see its code
 
@@ -71,7 +71,7 @@ The data level is `none` at first, and then no model gets the code, so no run wo
 | `eu`, `standard` | The providers in [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md#decision). **At both, Mistral may train on it** ([terms](../research/provider-terms.md#mistral)) |
 
 ```bash
-tada repositories level <owner>/<name on Forgejo> eu "<why>"
+tada repositories level <owner/name> eu "<why>"
 ```
 
 - **It needs the role `admin` and a reason,** and shows the level before and the providers that may see the code now. `tada repositories` shows this for each repository, with who set it and when.

@@ -200,8 +200,9 @@ func (x *ListRepositoriesResponse) GetRepositories() []*Repository {
 
 type AddRepositoryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Both as owner/name.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The name in staging as owner/name. Empty: the same as on GitHub.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The name on GitHub as owner/name.
 	Product       string `protobuf:"bytes,2,opt,name=product,proto3" json:"product,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

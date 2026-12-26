@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"strings"
@@ -45,7 +46,11 @@ func listRepositories(ctx context.Context, args []string) error {
 
 func printRepository(to io.Writer, r *tadav1.Repository) {
 	line := liner(to)
-	line("%-9s %s (on GitHub: %s)", oneLine(r.DataLevel), oneLine(r.Name), oneLine(r.Product))
+	other := ""
+	if r.Name != r.Product {
+		other = fmt.Sprintf(" (on GitHub: %s)", oneLine(r.Product))
+	}
+	line("%-9s %s%s", oneLine(r.DataLevel), oneLine(r.Name), other)
 	line("          %s", maySee(r))
 	if r.SetAt == nil {
 		line("          nobody has set the level yet")
@@ -62,14 +67,27 @@ func maySee(r *tadav1.Repository) string {
 }
 
 func addRepository(ctx context.Context, args []string) error {
-	if len(args) != 2 {
-		return errors.New("want two names, that in Forgejo and that on GitHub")
+	f := flag.NewFlagSet("tada repositories add", flag.ContinueOnError)
+	f.SetOutput(stderr)
+	f.Usage = func() {
+		_, _ = fmt.Fprint(stderr, "usage: tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>\n\n")
+		f.PrintDefaults()
 	}
+	req := &tadav1.AddRepositoryRequest{}
+	f.StringVar(&req.Name, "forgejo", "", "the name of its copy in Forgejo, as owner/name, if that is not the one on GitHub")
+	if err := f.Parse(args); err != nil {
+		return helped(err)
+	}
+	if f.NArg() != 1 {
+		f.Usage()
+		return errors.New("which repository on GitHub?")
+	}
+	req.Product = f.Arg(0)
 	c, err := repositoryService()
 	if err != nil {
 		return err
 	}
-	answer, err := c.AddRepository(ctx, connect.NewRequest(&tadav1.AddRepositoryRequest{Name: args[0], Product: args[1]}))
+	answer, err := c.AddRepository(ctx, connect.NewRequest(req))
 	if err != nil {
 		return err
 	}
