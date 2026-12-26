@@ -80,6 +80,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {save && !adding && <button onClick={() => setAdding(true)}>Add several sub-tasks</button>}
         {save &&
           (Object.keys(origins) as Origin["as"][])
             .filter((as) => as !== "blocks" || isOpen(item))
@@ -88,7 +89,6 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
                 {origins[as].add}
               </Link>
             ))}
-        {save && !adding && <button onClick={() => setAdding(true)}>Add several sub-tasks</button>}
         {item.labels.includes("plan") && <Link to={planAddress(repository, number)}>Faults, changes and approval of the plan</Link>}
         {save && releasable && (
           <Link to={releaseAddress(repository, [number])} button>

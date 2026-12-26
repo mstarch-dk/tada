@@ -25,6 +25,8 @@ export function QuickAdd({ api, repository, parent, milestones, onCreated, onClo
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef(0);
   const last = useRef<Promise<void>>(Promise.resolve());
+  /** Whether something was created that the rest of the page does not show yet. */
+  const unseen = useRef(false);
   const given = fromParent(parent, milestones);
 
   const create = async (key: number, title: string) => {
@@ -32,11 +34,14 @@ export function QuickAdd({ api, repository, parent, milestones, onCreated, onClo
     try {
       const { item } = await api.backlog.createItem({ repository, change: { title, parent: parent.number, state, milestone: given.milestone, labels: { add: given.labels } } });
       done({ number: item!.number });
-      if (key === keys.current) onCreated(); // the last one for now: the page shows them all
+      unseen.current = true;
     } catch (e) {
       done({ error: ConnectError.from(e) });
-      onCreated(); // those before it may be new
     }
+    // Only after the last one for now, so that the page does not load for each.
+    if (key !== keys.current || !unseen.current) return;
+    unseen.current = false;
+    onCreated();
   };
   const send = (title: string, instead?: number) => {
     const key = ++keys.current;
