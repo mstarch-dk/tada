@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:27Z'
-updated_date: '2026-12-26T14:21:04Z'
+updated_date: '2026-12-26T15:09:05Z'
 field_updated_at:
   status: '2026-12-26T12:31:28.681Z'
   assignee: '2026-12-26T12:31:28.681Z'
-  content: '2026-12-26T14:21:04.186Z'
+  content: '2026-12-26T15:09:05.148Z'
 labels:
   - security
   - pilot
@@ -30,6 +30,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T14:21:04Z'
     checked: {ac: [1]}
+  - at: '2026-12-26T15:09:05Z'
+    checked: {ac: [2, 3]}
 ---
 
 ## Description
@@ -41,8 +43,8 @@ Threats T07, T11, T13, T20 and T29. No run of an agent has worked on the pilot s
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A public test repository on GitHub that holds nothing of value has an environment in definitions/environments and is registered on the pilot
-- [ ] #2 An agent with a real model saw made-up secrets in an environment variable and in the output of a tool, and the searches of docs/admin/security-review.md find them in no table, history, object or log, while the control words are found
-- [ ] #3 A person approved the change, and it became a pull request on the test repository whose merge tada recorded
+- [x] #2 An agent with a real model saw made-up secrets in an environment variable and in the output of a tool, and the searches of docs/admin/security-review.md find them in no table, history, object or log, while the control words are found
+- [x] #3 A person approved the change, and it became a pull request on the test repository whose merge tada recorded
 - [ ] #4 A test in the change that prints its environment shows no secret in the log of GitHub Actions
 - [ ] #5 The stop command of docs/runbooks/stop-runs.md ended a run on the pilot, and the runbook says so
 - [ ] #6 Afterwards the data level of the test repository is none, and the result with its cost is in TASK-12.17
@@ -66,4 +68,6 @@ Open, each with the yes of the owner: access for the app, the token of the check
 - The owner read the transcript and saw both made-up secrets replaced by "[secret removed]". The command of docs/admin/security-review.md found CANARY 0 times in tables, Temporal, objects and logs, and the id of the run 25, 18, 3 and 29 times.
 - The owner approved. tada opened pull request 1 of tada-rehearsal with exactly the approved tree and a signed commit; CI passed.
 - The agent did not let its test print the environment, although the item asked for it, and said so. So criterion 4 needs another way.
+
+2026-12-26: the owner merged pull request 1 (merge commit 75a0829). tada recorded promotion 01a2b2b9-6aa5-7ab1-8b1c-d61374090ef0 as merged, the item TR-1 is done, and main on the Forgejo of the pilot is the same commit. The merge needs the tick to bypass the rules, because "tada: only people change main" blocks everybody; the guide and the security review say so now. Found: tada show still says "No person has approved it yet" and "An approver decides now" after the merge.
 <!-- SECTION:NOTES:END -->
