@@ -22,7 +22,7 @@ let edits: EditItemsRequest[];
 let created: CreateItemRequest[];
 let taken: TakeItemRequest[];
 let listed: ListItemsRequest[];
-let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError };
+let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError; refuseNew?: ConnectError; slow?: Promise<void> };
 
 /** What `server` says, for the page at the address where the browser is. */
 function show() {
@@ -43,9 +43,11 @@ function show() {
         edits.push(request);
         return {};
       },
-      createItem(request) {
+      async createItem(request) {
+        await server.slow;
+        if (server.refuseNew) throw server.refuseNew;
         created.push(request);
-        return { item: item("MR-9") };
+        return { item: item(`MR-${8 + created.length}`) };
       },
       takeItem(request) {
         taken.push(request);
@@ -315,6 +317,62 @@ test("a sub-task is one click from its parent, on the page and on the map, and b
   expect(window.location.pathname).toBe(`${backlog}/MR-1`);
 });
 
+const nextTitle = () => screen.getByLabelText<HTMLInputElement>("Title of the next sub-task");
+const sendTitle = (title: string) => {
+  fireEvent.change(nextTitle(), { target: { value: title } });
+  fireEvent.submit(nextTitle());
+};
+
+test("several sub-tasks are added title by title, without waiting for the server, all ready or all drafts", async () => {
+  let answer = () => {};
+  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { milestone: "m-1", labels: ["ui", "plan"] }) }, milestones: [{ key: "m-1", title: "Phase 1" }], slow: new Promise((done) => (answer = done)) });
+  fireEvent.click(await screen.findByText("Add several sub-tasks"));
+  expect(document.activeElement).toBe(nextTitle());
+  screen.getByText(/Each gets the milestone Phase 1 and the label ui\./);
+  fireEvent.click(screen.getByLabelText(/^Only drafts/));
+  sendTitle(" First ");
+  expect(nextTitle().value).toBe("");
+  expect(document.activeElement).toBe(nextTitle());
+  sendTitle("   "); // no item without a title
+  sendTitle("Second");
+  fireEvent.change(nextTitle(), { target: { value: "Half ty" } });
+  expect(screen.getByText<HTMLButtonElement>("Close").disabled).toBe(true);
+  answer();
+  const log = screen.getByRole("log");
+  await waitFor(() => expect([...log.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["MR-9 First", "MR-10 Second"]));
+  expect(created.map(({ change }) => change)).toMatchObject(["First", "Second"].map((title) => ({ title, parent: "MR-1", state: "draft", milestone: "m-1", labels: { add: ["ui"] } })));
+  // The page loads its links again, and what is typed stays.
+  await waitFor(() => expect(screen.getByText<HTMLButtonElement>("Refresh").disabled).toBe(false));
+  expect(nextTitle().value).toBe("Half ty");
+  fireEvent.click(screen.getByLabelText("Ready"));
+  sendTitle("Third");
+  await waitFor(() => expect(created.at(-1)!.change).toMatchObject({ title: "Third", state: "ready" }));
+});
+
+test("a sub-task that was refused keeps its title in a field, says why, and can be sent again", async () => {
+  const { container } = open(`${backlog}/MR-1`, { details: { item: hostile("MR-1") }, refuseNew: new ConnectError(attack, Code.InvalidArgument), milestones: [{ key: attack, title: attack }] });
+  fireEvent.click(await screen.findByText("Add several sub-tasks"));
+  sendTitle(attack.replaceAll("\n", " "));
+  fireEvent.change(nextTitle(), { target: { value: "The next one" } });
+  const refused = await screen.findByLabelText<HTMLInputElement>("Title that was not created");
+  expect(refused.value).toContain("<script>window.attacked=true</script>");
+  expect(nextTitle().value).toBe("The next one");
+  expect(screen.getByRole("alert").textContent).toContain("<script>window.attacked=true</script>");
+  onlyText(container);
+  server.refuseNew = undefined;
+  fireEvent.change(refused, { target: { value: "Better" } });
+  fireEvent.submit(refused);
+  expect(document.activeElement).toBe(nextTitle());
+  await screen.findByText("MR-9 Better", { selector: "a" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(created).toHaveLength(1);
+  server.refuseNew = new ConnectError("no", Code.InvalidArgument);
+  sendTitle("Not needed");
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByText("Remove", { selector: ".refused button" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("an archived milestone is not suggested, and Cancel goes back to the parent", async () => {
   open(`${backlog}/new?parent=MR-1`, { details: { item: item("MR-1", { milestone: "m-1" }) }, milestones: [{ key: "m-1", title: "Phase 1", archived: true }] });
   expect((await screen.findByLabelText<HTMLSelectElement>("Milestone")).value).toBe("");
@@ -384,7 +442,7 @@ test("a blocker whose link is refused stays, says why, and the link can be tried
 test("a viewer sees everything and changes nothing", async () => {
   const { container } = open(`${backlog}/MR-1`, { role: "viewer", details: { item: item("MR-1"), description: "Why", acceptanceCriteria: [{ number: 1, text: "c" }], questions: [{ number: 1, text: "q" }] } });
   await screen.findByText("Why");
-  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
+  for (const add of ["Add sub-task", "Add several sub-tasks", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
   expect([...container.querySelectorAll("main button")].map((b) => b.textContent)).toEqual(["Refresh"]);
   expect(container.querySelectorAll("main input:not(:disabled), main textarea, main select")).toHaveLength(0);
   cleanup();
@@ -398,7 +456,7 @@ test("a viewer sees everything and changes nothing", async () => {
   cleanup();
   open(backlog, { items: [item("MR-1", { children: 1 }), item("MR-2", { parent: "MR-1" })] });
   await screen.findByText("0 of 1 done");
-  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
+  for (const add of ["Add sub-task", "Add several sub-tasks", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
 });
 
 // Threat T12: every text that an agent or a person can write has this in it.
@@ -412,7 +470,7 @@ function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
   for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new(\?(parent|blocks|from)=[A-Z]+-\d+)?$|release$|view=list(&mine=1)?$)))|runs\/[0-9a-f-]+$)/);
-  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role", "tabindex"];
+  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role", "tabindex", "maxlength"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {
     const names = element.namespaceURI === "http://www.w3.org/2000/svg" ? drawing : allowed;

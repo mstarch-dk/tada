@@ -31,6 +31,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are filtered and ordered, also as "My work" |
 | [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
 | [newitem.tsx](src/newitem.tsx) | A new item, also as a sub-task, a blocker or a follow-up of another one; what became of the link between them, and trying it again |
+| [quickadd.tsx](src/quickadd.tsx) | On the page of an item: several sub-tasks, title by title |
 | [release.tsx](src/release.tsx), [releasecheck.tsx](src/releasecheck.tsx), [requests.tsx](src/requests.tsx) | Releasing items to tada, with the texts that the agents get, what fixed rules found in them, and the probable cost; a request and its answer |
 | [planpage.tsx](src/planpage.tsx) | The plan of a specification: its faults, what each round of an agent changed, and the approval |
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |

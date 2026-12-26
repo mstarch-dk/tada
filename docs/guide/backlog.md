@@ -27,6 +27,8 @@ On the pages: *Backlog*, your repository, *New item*. The page of an item has ev
 | *Add blocker* | Must be done first: this one waits for it | You cannot go on without it |
 | *Add follow-up* | Was found while working on this one, and holds nothing back | It can be done later |
 
+**To split an item quickly,** use *Add several sub-tasks* at the top of its page. Choose once whether all of them are ready or only drafts. Then write a title, press Enter, and write the next one: you do not have to wait. Each gets the milestone and labels of the item you are on, and you fill in the rest later on its own page. A title that was refused stays in a field with the reason, where you can change it and send it again.
+
 **If the link of a blocker is refused,** the new item is there all the same. Its page says why, and *Try the link again* adds only the link, not a second item. The usual reasons:
 
 - **Somebody changed the first item** while you wrote. Try again.
@@ -64,7 +66,7 @@ tada item view GS-2
 
 ## Order and goals
 
-- **An epic** is an item that holds others. Create the items with `--parent`, or with *Add sub-task* on the page of the epic or on the map.
+- **An epic** is an item that holds others. Create the items with `--parent`, with *Add sub-task* on the page of the epic or on the map, or many at once with *Add several sub-tasks* on its page.
 - **`--blocked-by`** names what must be done first. tada keeps to it.
 - **Priority** decides among those that can begin, and the rank among those with the same priority.
 - **A milestone** groups items for a date or a release.

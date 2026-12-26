@@ -35,6 +35,12 @@ export function originOf(query: URLSearchParams): Origin | undefined {
 /** tada marks the epic of a plan with it, and the item then has a page of a plan. */
 const planLabel = "plan";
 
+/** What a sub-task takes over from its parent, unless the person changes it. */
+export const fromParent = (parent: BacklogItem | undefined, milestones: Milestone[]) => ({
+  milestone: milestones.find((m) => m.key === parent?.milestone && !m.archived)?.key ?? "",
+  labels: parent?.labels.filter((label) => label !== planLabel) ?? [],
+});
+
 export function NewItem({ api, repository, origin, roles }: { api: Api; repository: string; origin?: Origin; roles: string[] }) {
   const { data, error } = useLoad(async () => {
     const [milestones, from] = await Promise.all([api.backlog.listMilestones({ repository }), origin && api.backlog.getItem({ repository, number: origin.number })]);
@@ -48,7 +54,8 @@ export function NewItem({ api, repository, origin, roles }: { api: Api; reposito
 
 function Form({ api, repository, milestones, as, from }: { api: Api; repository: string; milestones: Milestone[]; as?: Origin["as"]; from?: BacklogItem }) {
   const parent = as === "parent" ? from : undefined;
-  const [chosen, setChosen] = useState({ type: "", priority: "", milestone: milestones.find((m) => m.key === parent?.milestone)?.key ?? "" });
+  const given = fromParent(parent, milestones);
+  const [chosen, setChosen] = useState({ type: "", priority: "", milestone: given.milestone });
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
 
@@ -123,7 +130,7 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
           </label>
           <label>
             Labels <span className="note">One in each line</span>
-            <textarea name="labels" rows={2} defaultValue={parent?.labels.filter((label) => label !== planLabel).join("\n")} />
+            <textarea name="labels" rows={2} defaultValue={given.labels.join("\n")} />
           </label>
           <label>
             Assigned to <span className="note">One in each line</span>

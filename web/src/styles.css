@@ -106,7 +106,7 @@ textarea { display: block; width: 100%; font: inherit; margin-top: 0.25rem; padd
 .login .button { display: inline-block; margin-top: 1rem; }
 
 /* Forms */
-input:not([type="checkbox"]), select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); max-width: 100%; }
+input:not([type="checkbox"], [type="radio"]), select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--page); color: var(--ink); max-width: 100%; }
 .filters select { max-width: 22rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: center; margin-bottom: 1rem; }
 .filter-form > .filters { margin-bottom: 0.4rem; }
@@ -130,6 +130,10 @@ input:not([type="checkbox"]), select { font: inherit; padding: 0.3rem 0.5rem; bo
 .add input, .add textarea { flex: 1; margin: 0; min-width: 8rem; }
 .add-link { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: end; margin-top: 0.9rem; }
 .add-link label { display: flex; gap: 0.5rem; align-items: center; }
+fieldset { border: 0; margin: 0.6rem 0; padding: 0; }
+legend { float: left; margin-right: 1.25rem; padding: 0; }
+.refused { margin: 0.6rem 0 0; }
+.add + .actions { margin-top: 0.75rem; }
 .states { margin-bottom: 1rem; }
 .created { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 1.25rem; overflow-wrap: anywhere; border-color: var(--good); }
 .nowrap a, .small { white-space: nowrap; }
