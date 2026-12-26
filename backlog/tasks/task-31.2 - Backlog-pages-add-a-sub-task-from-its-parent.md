@@ -5,17 +5,28 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:34Z'
-updated_date: '2026-12-26T09:58:17Z'
+updated_date: '2026-12-26T10:42:55Z'
 field_updated_at:
   status: '2026-12-26T09:51:47.911Z'
   assignee: '2026-12-26T09:51:47.911Z'
-  content: '2026-12-26T09:58:17.326Z'
+  content: '2026-12-26T10:42:55.513Z'
 labels:
   - backlog
   - ui
 dependencies:
   - TASK-29.9
 references:
+  - web/README.md
+modified_files:
+  - web/src/newitem.tsx
+  - web/src/item.tsx
+  - web/src/map.tsx
+  - web/src/backlog.tsx
+  - web/src/App.tsx
+  - web/src/ui.tsx
+  - web/src/backlog.test.tsx
+  - web/src/styles.css
+  - docs/guide/backlog.md
   - web/README.md
 parent_task_id: TASK-31
 priority: low
@@ -27,6 +38,8 @@ workflow_history:
   - at: '2026-12-26T09:51:47Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T10:42:55Z'
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -37,9 +50,9 @@ The button exists as "New item inside this one", but under "Links to other items
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The page of an item has "Add sub-task" at the top, and the map has it on each epic, for people who may change the backlog
-- [ ] #2 The new item is linked to its parent, and the form suggests the milestone and labels of the parent, which the person can change
-- [ ] #3 After creating it, the person can go back to the parent
+- [x] #1 The page of an item has "Add sub-task" at the top, and the map has it on each epic, for people who may change the backlog
+- [x] #2 The new item is linked to its parent, and the form suggests the milestone and labels of the parent, which the person can change
+- [x] #3 After creating it, the person can go back to the parent
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -57,4 +70,16 @@ Together with TASK-31.4, in one pull request: one form (newitem.tsx) that knows 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-26: built, in draft pull request 146. Seen in a browser, wide and at 390 px and with the keyboard, but with a made-up server behind the built pages: Docker Desktop had taken over the Docker socket. Still to do once Docker is decided: the same against the real local stack, web-test after the last change of a sentence, and make check.
+
+2026-12-26, seen on the local stack in a browser (the database was at migration 47 of another branch), and in the tests of backlog.test.tsx:
+#1 The buttons at the top of an item and at the epic on the map. A viewer sees none of them, and api refuses their write with 403.
+#2 From the map: the form had the milestone and the label of the epic, without its label plan. The new item is part of the epic. Changing the suggestions: in the test.
+#3 Back to the epic from the page of the new item, and with Cancel.
+The narrow screen (390 px) and the way with the keyboard were seen with a made-up server behind the same pages.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Add sub-task stands at the top of an item and at each epic on the map, and replaces New item inside this one. The form suggests the milestone and labels of the parent, and the page of the new item has the way back. Only the pages changed. make check passed on 5b369f5.
+<!-- SECTION:FINAL_SUMMARY:END -->

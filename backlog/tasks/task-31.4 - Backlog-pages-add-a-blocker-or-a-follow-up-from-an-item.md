@@ -5,17 +5,28 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-26T09:58:17Z'
+updated_date: '2026-12-26T10:42:56Z'
 field_updated_at:
   status: '2026-12-26T09:51:48.471Z'
   assignee: '2026-12-26T09:51:48.471Z'
-  content: '2026-12-26T09:58:17.968Z'
+  content: '2026-12-26T10:42:56.032Z'
 labels:
   - backlog
   - ui
 dependencies:
   - TASK-29.9
 references:
+  - web/README.md
+modified_files:
+  - web/src/newitem.tsx
+  - web/src/item.tsx
+  - web/src/map.tsx
+  - web/src/backlog.tsx
+  - web/src/App.tsx
+  - web/src/ui.tsx
+  - web/src/backlog.test.tsx
+  - web/src/styles.css
+  - docs/guide/backlog.md
   - web/README.md
 parent_task_id: TASK-31
 priority: low
@@ -27,6 +38,8 @@ workflow_history:
   - at: '2026-12-26T09:51:48Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T10:42:56Z'
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -37,9 +50,9 @@ Today a person first creates an item, and then links it by its number. During wo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 From the page of an item, a person creates an item that this one waits for, or one that was discovered from it, in one step
-- [ ] #2 If the item is created and the link is refused, the page says so and offers to try the link again
-- [ ] #3 A circle of dependencies is refused with an explanation
+- [x] #1 From the page of an item, a person creates an item that this one waits for, or one that was discovered from it, in one step
+- [x] #2 If the item is created and the link is refused, the page says so and offers to try the link again
+- [x] #3 A circle of dependencies is refused with an explanation
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -58,7 +71,18 @@ Together with TASK-31.2, in one pull request, with the same form.
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-26: built, in draft pull request 146. Seen in a browser, wide and at 390 px and with the keyboard, but with a made-up server behind the built pages: Docker Desktop had taken over the Docker socket. Still to do once Docker is decided: the same against the real local stack, web-test after the last change of a sentence, and make check.
+
+2026-12-26, seen on the local stack in a browser (the database was at migration 47 of another branch), and in the tests of backlog.test.tsx:
+#1 A blocker and a follow-up from the page of an item, each with one form. The links were there afterwards.
+#2 The item was changed by another write while the form was open: the page said that the new item exists, that the link does not, and why. Trying again added the link, and there was no second item.
+#3 A blocker that itself waits for something that waits for the first item: refused by the database, with the explanation on the page, also after a reload. After removing the link on the same page, trying again worked.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Add blocker and Add follow-up stand at the top of an item. A follow-up is created with its link in one transaction, a blocker in two writes, for the reasons in question 1. If the link is refused, the page of the new item says why and offers to try only the link again. Only the pages changed. make check passed on 5b369f5.
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
