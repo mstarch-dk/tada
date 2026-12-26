@@ -62,7 +62,8 @@ closed_inside 169.254.169.254 80
 closed_inside fe80::a9fe:a9fe%eth0 80
 for port in 22 5432 7233 9000 9100 8233 3002 5556; do closed_inside "$PLATFORM_IP" "$port"; done
 for port in 3000 8080 8082; do closed_inside "$PLATFORM_IP" "$port"; done # not without the forwarder
-closed_inside "$VPN_IP" 8080
+closed_inside "$VPN_IP" 3000
+closed_inside "$PAGES_IP" 80
 closed_inside "$public" 22
 for port in 22 9100; do closed_inside "$SANDBOX_IP" "$port"; done
 closed_inside "$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' tada-forward)" 22
@@ -82,10 +83,13 @@ after_escape() {
   open=$(scan "$PLATFORM_IP" 1-65535)
   if [[ $open == "3000 8080 8082 " ]]; then ok "the platform server has exactly three open ports"; else bad "open on the platform server: $open"; fi
   # Forwarding through the platform server must not work either.
-  ip route replace "$VPN_IP/32" via "$PLATFORM_IP" dev "$private" onlink 2>/dev/null
-  open=$(scan "$VPN_IP" 1-65535)
-  ip route del "$VPN_IP/32" 2>/dev/null
-  if [[ -z $open ]]; then ok "nothing on the address of the VPN"; else bad "open on the address of the VPN: $open"; fi
+  local address
+  for address in "$VPN_IP" "$PAGES_IP"; do
+    ip route replace "$address/32" via "$PLATFORM_IP" dev "$private" onlink 2>/dev/null
+    open=$(scan "$address" 1-65535)
+    ip route del "$address/32" 2>/dev/null
+    if [[ -z $open ]]; then ok "nothing on $address, an address of the VPN"; else bad "open on $address, an address of the VPN: $open"; fi
+  done
   open=$(scan "$public" 1-65535)
   if [[ -z $open ]]; then ok "nothing on the public address of the platform server"; else bad "open on the public address: $open"; fi
   local target

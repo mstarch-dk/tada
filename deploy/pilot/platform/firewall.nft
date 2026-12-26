@@ -27,8 +27,9 @@ table inet tada {
   chain forward {
     type filter hook forward priority -10; policy drop;
     ct state established,related accept
-    # People, to what is published on the address of the VPN.
-    iifname "wg0" ct status dnat ct original ip daddr $vpn accept
+    # People, to what is published on the addresses of the VPN: that of the
+    # pages, and that of everything else.
+    iifname "wg0" ct status dnat ct original ip daddr { $vpn, $pages } accept
     # The sandbox server, to three services.
     iifname $private ip saddr $sandbox ct status dnat ct original ip daddr $platform ct original proto-dst { 3000, 8080, 8082 } accept
     # To the sandbox server: orchestrator-worker and Prometheus.

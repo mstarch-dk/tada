@@ -37,7 +37,7 @@ This person gets the role `admin` with each login. Taking the role away only in 
 
 Each role includes the ones before it. [All commands](../guide/commands.md) says which one needs which role.
 
-**A role in tada is not access to the servers,** and the other way round. On the pilot, a person also needs [a place in the VPN](../runbooks/change-pilot-secrets.md#yours) to reach tada at all.
+**A role in tada is not access to the servers,** and the other way round. On the pilot, a person also needs [a place in the VPN](../runbooks/change-pilot-secrets.md#yours) to reach tada at all, and the address is `http://10.78.0.254`.
 
 ## Take a role away
 
