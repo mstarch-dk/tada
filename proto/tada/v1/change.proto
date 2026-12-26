@@ -67,6 +67,16 @@ message GetChangeResponse {
   Review review = 21;
   // The gates of the pipeline that this change did not have to pass.
   repeated SkippedGate not_applied = 22;
+  // Not set: the run needs an approval, as every run by default.
+  WithoutApproval without_approval = 23;
+}
+
+// WithoutApproval is for a run that a person started without the need for an
+// approval (ADR-0040).
+message WithoutApproval {
+  // Why the change waits for a person nevertheless. Empty, with no problems: tada
+  // opens the pull request by itself, or has done so.
+  repeated string needs_person = 1;
 }
 
 // Review is the opinion of an agent that did not make the change. Nobody has

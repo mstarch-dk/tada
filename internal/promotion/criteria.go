@@ -44,8 +44,17 @@ func (c *Criteria) NotShown() int {
 
 // mode in which the work on a change is done. This is the one place where the
 // approval learns it. A run has none of its own before TASK-30.4 [Modes], which
-// gives it here; until then a person decides about every change.
-func (c Change) mode() string { return backlog.Manual }
+// gives it here. Until then, it follows from what was chosen at the start of the
+// run. A change that needs a person after all is one with an approval.
+func (c Change) mode() string {
+	switch {
+	case !c.byPermission():
+		return backlog.Manual
+	case c.Waits == "never":
+		return "auto"
+	}
+	return "plan"
+}
 
 // toConfirm is how many criteria the approver must confirm because no test shows
 // them. In the modes auto and plan they only are on the list of what is not

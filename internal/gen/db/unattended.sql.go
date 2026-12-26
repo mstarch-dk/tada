@@ -13,7 +13,6 @@ import (
 
 const allowUnattended = `-- name: AllowUnattended :exec
 INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, $3, $4)
-ON CONFLICT (repository_id) DO UPDATE SET allowed_at = now(), allowed_by = excluded.allowed_by, reason = excluded.reason, private = excluded.private
 `
 
 type AllowUnattendedParams struct {
@@ -23,6 +22,7 @@ type AllowUnattendedParams struct {
 	Private      bool
 }
 
+// After EndUnattended, if there is a permission already.
 func (q *Queries) AllowUnattended(ctx context.Context, arg AllowUnattendedParams) error {
 	_, err := q.db.Exec(ctx, allowUnattended,
 		arg.RepositoryID,
@@ -34,7 +34,7 @@ func (q *Queries) AllowUnattended(ctx context.Context, arg AllowUnattendedParams
 }
 
 const endUnattended = `-- name: EndUnattended :execrows
-DELETE FROM unattended_permissions WHERE repository_id = $1
+UPDATE unattended_permissions SET ended_at = now() WHERE repository_id = $1 AND ended_at IS NULL
 `
 
 func (q *Queries) EndUnattended(ctx context.Context, repositoryID pgtype.UUID) (int64, error) {
@@ -48,11 +48,11 @@ func (q *Queries) EndUnattended(ctx context.Context, repositoryID pgtype.UUID) (
 const getUnattended = `-- name: GetUnattended :one
 SELECT r.id, r.staging_name, r.product_name,
        l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
-       p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
+       p.id AS permission_id, p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
        (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
        (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
 FROM repositories r LEFT JOIN product_looks l ON l.repository_id = r.id
-LEFT JOIN unattended_permissions p ON p.repository_id = r.id LEFT JOIN people a ON a.id = p.allowed_by
+LEFT JOIN unattended_permissions p ON p.repository_id = r.id AND p.ended_at IS NULL LEFT JOIN people a ON a.id = p.allowed_by
 WHERE r.id = $1
 `
 
@@ -65,6 +65,7 @@ type GetUnattendedRow struct {
 	RulesChangedAt pgtype.Timestamptz
 	Obstacles      []string
 	Failure        pgtype.Text
+	PermissionID   pgtype.UUID
 	AllowedAt      pgtype.Timestamptz
 	Reason         pgtype.Text
 	AllowedPrivate bool
@@ -85,6 +86,7 @@ func (q *Queries) GetUnattended(ctx context.Context, id pgtype.UUID) (GetUnatten
 		&i.RulesChangedAt,
 		&i.Obstacles,
 		&i.Failure,
+		&i.PermissionID,
 		&i.AllowedAt,
 		&i.Reason,
 		&i.AllowedPrivate,
@@ -115,11 +117,11 @@ func (q *Queries) HasProductLookSince(ctx context.Context, arg HasProductLookSin
 const listUnattended = `-- name: ListUnattended :many
 SELECT r.id, r.staging_name, r.product_name,
        l.looked_at, coalesce(l.private, false)::boolean AS private, l.rules_changed_at, coalesce(l.obstacles, '{}')::text[] AS obstacles, l.failure,
-       p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
+       p.id AS permission_id, p.allowed_at, p.reason, coalesce(p.private, false)::boolean AS allowed_private, coalesce(a.login, '')::text AS allowed_by,
        (r.id IN (SELECT o.repository_id FROM only_public_items o))::boolean AS only_public,
        (SELECT count(*) FROM work_items w WHERE w.repository_id = r.id AND w.released_at IS NOT NULL AND w.state = 'ready' AND NOT w.public)::integer AS unmarked
 FROM repositories r LEFT JOIN product_looks l ON l.repository_id = r.id
-LEFT JOIN unattended_permissions p ON p.repository_id = r.id LEFT JOIN people a ON a.id = p.allowed_by
+LEFT JOIN unattended_permissions p ON p.repository_id = r.id AND p.ended_at IS NULL LEFT JOIN people a ON a.id = p.allowed_by
 WHERE r.staging_name LIKE '%/%' ORDER BY r.staging_name
 `
 
@@ -132,6 +134,7 @@ type ListUnattendedRow struct {
 	RulesChangedAt pgtype.Timestamptz
 	Obstacles      []string
 	Failure        pgtype.Text
+	PermissionID   pgtype.UUID
 	AllowedAt      pgtype.Timestamptz
 	Reason         pgtype.Text
 	AllowedPrivate bool
@@ -159,6 +162,7 @@ func (q *Queries) ListUnattended(ctx context.Context) ([]ListUnattendedRow, erro
 			&i.RulesChangedAt,
 			&i.Obstacles,
 			&i.Failure,
+			&i.PermissionID,
 			&i.AllowedAt,
 			&i.Reason,
 			&i.AllowedPrivate,
@@ -195,7 +199,7 @@ INSERT INTO product_looks (repository_id, looked_at, private, rules_changed_at, 
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (repository_id) DO UPDATE SET looked_at = excluded.looked_at, private = excluded.private,
     rules_changed_at = excluded.rules_changed_at, obstacles = excluded.obstacles, failure = NULL, failed_at = NULL
-RETURNING (EXISTS (SELECT FROM unattended_permissions p WHERE p.repository_id = $1))::boolean AS allowed,
+RETURNING (EXISTS (SELECT FROM unattended_permissions p WHERE p.repository_id = $1 AND p.ended_at IS NULL))::boolean AS allowed,
     coalesce((SELECT b.obstacles FROM before b), '{}')::text[] AS before
 `
 

@@ -18,7 +18,7 @@ import (
 func (w world) allow(then, now bool) {
 	w.Helper()
 	w.exec("INSERT INTO product_looks (repository_id, looked_at, private) VALUES ($1, now(), $2) ON CONFLICT (repository_id) DO UPDATE SET private = excluded.private", w.repository, now)
-	w.exec("INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, 'r', $3) ON CONFLICT (repository_id) DO UPDATE SET private = excluded.private",
+	w.exec("INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, 'r', $3) ON CONFLICT (repository_id) WHERE ended_at IS NULL DO UPDATE SET private = excluded.private",
 		w.repository, w.admin.caller.ID, then)
 }
 

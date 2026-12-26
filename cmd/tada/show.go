@@ -129,7 +129,9 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 			break
 		}
 		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))
-		if run.Change == "undecided" {
+		if run.Change == "undecided" && run.WithoutApproval {
+			line("tada opens the pull request without an approval, unless something is missing: tada review %s", id)
+		} else if run.Change == "undecided" {
 			line("An approver decides now: tada review %s", id)
 		}
 	case "failed", "stopped":
@@ -147,19 +149,24 @@ func fate(run *tadav1.GetRunResponse) string {
 	if reason := strings.TrimPrefix(run.WithdrawnReason, "rejected: "); reason != "" {
 		because = ": " + oneLine(reason)
 	}
+	who := "A person approved it"
+	if run.WithoutApproval {
+		// It can still have needed one, which tada review shows.
+		who = "It was started to need no approval"
+	}
 	switch run.Change {
 	case "undecided":
 		return "No person has decided about it yet"
 	case "approved":
 		return "A person approved it. It has no pull request yet"
 	case "opening":
-		return "A person approved it, and tada opens the pull request"
+		return who + ", and tada opens the pull request"
 	case "open":
-		return "A person approved it, and " + pull + " is open. A person merges it on GitHub"
+		return who + ", and " + pull + " is open. A person merges it on GitHub"
 	case "merged":
 		return "It was merged with " + pull
 	case "closed":
-		return "A person approved it, but " + pull + " was closed without a merge"
+		return who + ", but " + pull + " was closed without a merge"
 	case "rejected":
 		return "A person rejected it" + because
 	case "withdrawn":

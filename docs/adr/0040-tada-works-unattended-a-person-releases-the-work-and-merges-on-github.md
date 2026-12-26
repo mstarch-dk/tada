@@ -179,6 +179,8 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 *Note 2026-12-26, TASK-46 [Tags on GitHub]: the rule for tags covers all of them and not only `v*`, and belongs to the rules that tada compares. So the permission does not count in a repository without it.*
 
+*Note 2026-12-26, TASK-30.2, part 4 of 4: a change can go to GitHub without an approval in tada ([how it works](../architecture/promotion.md#without-an-approval)). Until 30.4 [Modes], a person chooses it for each run with `--without-approval`, and the default stays an approval; items that tada starts by itself keep it. A run counts only if it was started after the permission, because an agent from before could read items that are not public. The gates and the review ask for as much as before. What a person would have to accept, such as a gate that failed or a file that tada cannot show, still makes the change wait for an approval, and is not only listed on the pull request: that follows with 30.3 [Drafts and notes].*
+
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 
 *Note 2026-12-25: TASK-21.16 [Acceptance traceability] built what happens to an acceptance criterion that no test shows. In `manual`, the approver confirms it. In `auto` and `plan` it stops nothing and is listed, also on the pull request. Every change is `manual` until 30.4 [Modes].*

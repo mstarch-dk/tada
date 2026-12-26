@@ -99,7 +99,7 @@ Look at two things on GitHub first, which the app of tada cannot see:
 		return err
 	}
 	printUnattended(stdout, answer.Msg.Unattended)
-	printLine("Until tada opens pull requests without an approval (TASK-30.2), every change still needs one.")
+	printLine("A change goes without an approval only if its run is started from now on, with --without-approval. The others wait for you as before.")
 	return nil
 }
 

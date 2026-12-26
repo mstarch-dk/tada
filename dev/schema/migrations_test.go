@@ -174,7 +174,7 @@ INSERT INTO work_items (id, repository_id, type, state, title, body, created_by,
     (id(3), id(1), 'bug_fix', 'declined', 'newer', 'b', id(1), now() + interval '1 minute');
 UPDATE work_items SET state = 'in_progress' WHERE id = id(1);`)
 	var runs string
-	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind' - 'waits' - 'work_type' - 'review' - 'requirements')::text, ',' ORDER BY id) FROM runs r" // these are new
+	const allRuns = "SELECT string_agg((to_jsonb(r) - 'backlog' - 'pull_packages' - 'end_kind' - 'waits' - 'work_type' - 'review' - 'requirements' - 'without_approval')::text, ',' ORDER BY id) FROM runs r" // these are new
 	if err := conn.QueryRow(t.Context(), allRuns).Scan(&runs); err != nil {
 		t.Fatal(err)
 	}

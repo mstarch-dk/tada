@@ -17,8 +17,8 @@ import (
 
 // Work without an approval in tada (ADR-0040). The owner allows it once for each
 // repository, and it counts only while GitHub meets the conditions, which
-// integrations looks at again and again (internal/promotion). Until TASK-30.2 is
-// done, every change needs an approval anyway.
+// integrations looks at again and again (internal/promotion). Whoever starts a run
+// chooses whether its change goes without an approval; the default is no.
 
 // lookAge is how old the last look at GitHub may be. integrations looks every
 // five minutes, so GitHub can be away for a while.
@@ -67,6 +67,33 @@ func (u Unattended) Missing(now time.Time) []string {
 	return missing
 }
 
+// MissingFor is what forbids that the change of a run goes to GitHub without an
+// approval now. The agents of a run from before the permission could read items
+// that are not public, so it does not count for that one.
+func (u Unattended) MissingFor(now, began time.Time, public bool) []string {
+	missing := u.Missing(now)
+	if u.AllowedAt.Valid && !began.After(u.AllowedAt.Time) {
+		missing = append(missing, "the run was started before the owner allowed it")
+	}
+	if u.OnlyPublic && !public {
+		missing = append(missing, "the work item is not marked as public any more")
+	}
+	return missing
+}
+
+// MayStartWithout refuses a run whose change shall need no approval, while the
+// repository may not work that way.
+func MayStartWithout(ctx context.Context, q *db.Queries, repository pgtype.UUID) error {
+	now, err := q.GetUnattended(ctx, repository)
+	if err != nil {
+		return err
+	}
+	if missing := Unattended(now).Missing(time.Now()); len(missing) > 0 {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the change of this run needs an approval: "+strings.Join(missing, "; ")))
+	}
+	return nil
+}
+
 func (u Unattended) message(now time.Time) *tadav1.Unattended {
 	m := &tadav1.Unattended{
 		Repository: u.StagingName, Product: u.ProductName, Allowed: u.AllowedAt.Valid, AllowedBy: u.AllowedBy, Reason: u.Reason.String,
@@ -102,6 +129,10 @@ func (a API) AllowUnattended(ctx context.Context, req *connect.Request[tadav1.Al
 		}
 		if missing := Unattended(now).Conditions(time.Now()); len(missing) > 0 {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this repository cannot work without an approval: "+strings.Join(missing, "; ")))
+		}
+		// One that is there already ends: runs from before it need an approval.
+		if _, err := q.EndUnattended(ctx, row.ID); err != nil {
+			return nil, err
 		}
 		if err := q.AllowUnattended(ctx, db.AllowUnattendedParams{
 			RepositoryID: row.ID, AllowedBy: pgtype.UUID{Bytes: by.Person, Valid: true}, Reason: reason, Private: now.Private,

@@ -63,6 +63,8 @@ In version 1 every role is a starter role, and every input can carry text of an 
 
 *Note 2026-12-22, decided and not built yet: in the modes `auto` and `plan`, `promote` no longer needs a `human_approval` before it. The mode of an item says where a pipeline waits ([ADR-0040](0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).*
 
+*Note 2026-12-26, TASK-30.2 [Pull requests without an approval]: the definitions did not change. `promote` still needs a `human_approval` before it, and the choice at the start of a run, together with the permission of the repository, says whether that step waits. Rule 3 is checked at that start: the catalog says of each tool that reads private data whether a person marks what may be public, as for the items of the backlog. A pipeline with another such tool cannot start without an approval.*
+
 ## Consequences
 
 - **The first pipeline is the flow of phase 1,** in [bugfix.yaml](../../definitions/pipelines/bugfix.yaml). Unit tests compare its gates, tries and prompt with the code. Nothing runs it before TASK-21.5 [PipelineInterpreter].

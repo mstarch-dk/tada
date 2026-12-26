@@ -7,7 +7,7 @@
 TIMED := check e2e-full \
 	test generate-check lint helm-lint supply-chain-due limits-check secrets diagrams-check \
 	web-test gateway-test mcp-test auth-test runcontrol-test failures-test scoreboard-test backlog-test migrations-test audit-test recorded-data-test overview-test \
-	artifacts-test fixtures-check dev-e2e kind-e2e side-by-side-test promotion-test definitions-test protection-test mirror-test scan \
+	artifacts-test fixtures-check dev-e2e kind-e2e promotion-test definitions-test protection-test mirror-test scan \
 	credentials-test sandbox-test kind-sandbox-test kind-gvisor-test agentrun-test bugfix-test kill-test gates-test \
 	pilot-test environment-test baseline-test scan-test kind-test kind-policies release-check
 

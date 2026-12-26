@@ -43,6 +43,28 @@ func (q *Queries) CreatePromotion(ctx context.Context, arg CreatePromotionParams
 	return err
 }
 
+const createPromotionWithoutApproval = `-- name: CreatePromotionWithoutApproval :exec
+INSERT INTO promotions (run_id, permission_id, tree_hash, staging_commit, repository_id, branch)
+SELECT r.id, p.id, r.staging_tree, r.staging_commit, w.repository_id, $1::text
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+JOIN unattended_permissions p ON p.repository_id = w.repository_id AND p.ended_at IS NULL AND r.created_at > p.allowed_at
+WHERE r.id = $2 AND p.id = $3 AND r.without_approval AND r.withdrawn_at IS NULL
+  AND (w.public OR w.repository_id NOT IN (SELECT o.repository_id FROM only_public_items o))
+`
+
+type CreatePromotionWithoutApprovalParams struct {
+	Branch       string
+	RunID        pgtype.UUID
+	PermissionID pgtype.UUID
+}
+
+// Load has looked at everything. What can change at the same moment is asked here
+// again: the permission, when the run began, and the mark of the item.
+func (q *Queries) CreatePromotionWithoutApproval(ctx context.Context, arg CreatePromotionWithoutApprovalParams) error {
+	_, err := q.db.Exec(ctx, createPromotionWithoutApproval, arg.Branch, arg.RunID, arg.PermissionID)
+	return err
+}
+
 const finishWorkItem = `-- name: FinishWorkItem :exec
 UPDATE work_items w SET state = 'done', updated_at = now()
 FROM runs r WHERE r.id = $1 AND w.id = r.work_item_id
@@ -92,7 +114,7 @@ func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetAp
 const getChange = `-- name: GetChange :one
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
-       r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       r.base_commit, r.created_at, r.without_approval, r.waits, w.public, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -119,6 +141,10 @@ type GetChangeRow struct {
 	StagingName     string
 	ProductName     string
 	BaseCommit      pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	WithoutApproval bool
+	Waits           string
+	Public          bool
 	SideBySide      bool
 	CostMicroeuro   int64
 }
@@ -146,6 +172,10 @@ func (q *Queries) GetChange(ctx context.Context, id pgtype.UUID) (GetChangeRow, 
 		&i.StagingName,
 		&i.ProductName,
 		&i.BaseCommit,
+		&i.CreatedAt,
+		&i.WithoutApproval,
+		&i.Waits,
+		&i.Public,
 		&i.SideBySide,
 		&i.CostMicroeuro,
 	)
@@ -251,7 +281,7 @@ func (q *Queries) GetPlaces(ctx context.Context, id pgtype.UUID) (GetPlacesRow, 
 }
 
 const getPromotion = `-- name: GetPromotion :one
-SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
+SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch, permission_id
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
@@ -265,6 +295,7 @@ type GetPromotionRow struct {
 	MergeCommits      []string
 	MergedAt          pgtype.Timestamptz
 	Branch            string
+	PermissionID      pgtype.UUID
 }
 
 func (q *Queries) GetPromotion(ctx context.Context, runID pgtype.UUID) (GetPromotionRow, error) {
@@ -280,6 +311,7 @@ func (q *Queries) GetPromotion(ctx context.Context, runID pgtype.UUID) (GetPromo
 		&i.MergeCommits,
 		&i.MergedAt,
 		&i.Branch,
+		&i.PermissionID,
 	)
 	return i, err
 }
@@ -312,10 +344,10 @@ func (q *Queries) GoSideBySide(ctx context.Context, id pgtype.UUID) (int64, erro
 }
 
 const listActivePromotions = `-- name: ListActivePromotions :many
-SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, p.permission_id, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
 FROM promotions p JOIN runs r ON r.id = p.run_id
 WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
-ORDER BY p.created_at, p.id
+ORDER BY p.pull_request_number NULLS LAST, p.created_at, p.id
 `
 
 type ListActivePromotionsRow struct {
@@ -325,10 +357,12 @@ type ListActivePromotionsRow struct {
 	Status            string
 	PullRequestNumber pgtype.Int4
 	Branch            string
+	PermissionID      pgtype.UUID
 	Withdrawn         bool
 	WithdrawnReason   pgtype.Text
 }
 
+// In the order of their pull requests, which is that of the prepared row.
 func (q *Queries) ListActivePromotions(ctx context.Context, repositoryID pgtype.UUID) ([]ListActivePromotionsRow, error) {
 	rows, err := q.db.Query(ctx, listActivePromotions, repositoryID)
 	if err != nil {
@@ -345,6 +379,7 @@ func (q *Queries) ListActivePromotions(ctx context.Context, repositoryID pgtype.
 			&i.Status,
 			&i.PullRequestNumber,
 			&i.Branch,
+			&i.PermissionID,
 			&i.Withdrawn,
 			&i.WithdrawnReason,
 		); err != nil {
@@ -516,6 +551,20 @@ type OpenPromotionParams struct {
 
 func (q *Queries) OpenPromotion(ctx context.Context, arg OpenPromotionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, openPromotion, arg.ID, arg.PullRequestNumber)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const takePromotionBack = `-- name: TakePromotionBack :execrows
+DELETE FROM promotions WHERE id = $1 AND status = 'opening' AND permission_id IS NOT NULL
+`
+
+// One without an approval that never became a pull request. The change then waits
+// for a person.
+func (q *Queries) TakePromotionBack(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, takePromotionBack, id)
 	if err != nil {
 		return 0, err
 	}

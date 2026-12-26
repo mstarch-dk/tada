@@ -40,7 +40,10 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
   const notShown = change.criteria?.toConfirm ?? 0;
   const mayDecide = roles.includes("approver") || roles.includes("admin");
   const over = promotion?.status === "merged" || promotion?.status === "closed";
-  const canApprove = mayDecide && !decision && change.problems.length === 0;
+  const needsPerson = change.withoutApproval?.needsPerson ?? [];
+  // Started for a pull request without an approval, and nothing speaks against it.
+  const alone = !!change.withoutApproval && needsPerson.length === 0 && !decision;
+  const canApprove = mayDecide && !decision && !alone && change.problems.length === 0;
   // An approval can be taken back until the merge. A change without a decision can always be rejected.
   const canReject = mayDecide && !over && (!decision || (decision.decision === "approved" && change.problems.length === 0));
 
@@ -84,6 +87,24 @@ export function Decision({ api, run, change, roles, onDecided }: { api: Api; run
             </span>
           )}
         </p>
+      )}
+      {alone && (
+        <p>
+          This change needs no approval in tada, because its run was started that way. The decision is the merge on GitHub.
+          {!promotion && change.problems.length === 0 && " tada opens the pull request within a minute or two, or after a pause."}
+        </p>
+      )}
+      {!decision && !over && needsPerson.length > 0 && (
+        <>
+          <p className="warning">The run was started for a pull request without an approval, but this change needs one:</p>
+          <ul>
+            {needsPerson.map((why) => (
+              <li key={why}>
+                <Text>{why}</Text>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {promotion ? (
         <p>

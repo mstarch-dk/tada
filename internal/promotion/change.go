@@ -1,5 +1,6 @@
 // Package promotion brings a change from Forgejo to the product on GitHub, after
-// a person has approved exactly its tree (threat T20). API is for that person
+// a person has approved exactly its tree, or without that if the owner allows it
+// for the repository (threat T20, ADR-0040). API is for the person who decides
 // and runs in the service api. Keeper runs in the service integrations, which
 // alone holds the credential for GitHub. See README.md.
 package promotion
@@ -10,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/google/uuid"
@@ -17,6 +19,7 @@ import (
 
 	"tada/internal/gates"
 	"tada/internal/gen/db"
+	"tada/internal/runcontrol"
 )
 
 // Change is the change of a run with everything that decides whether it may go
@@ -31,13 +34,21 @@ type Change struct {
 	Open []string
 	// Approval is the decision about this tree, or nil.
 	Approval *db.GetApprovalRow
+	// Permission is that of the owner for pull requests without an approval, if the
+	// run was started for that and the permission is there now.
+	Permission pgtype.UUID
+	// NeedsPerson says why such a change needs an approval after all.
+	NeedsPerson []string
+	// Went: it has a pull request without an approval, which stays when the
+	// permission ends.
+	Went     bool
 	evidence db.GetEvidenceRow
 	// required is what the change had to show. Nil: the fixed list of gates.
 	required *Requirements
 }
 
-// Load reads a change and judges it. The approval and the promotion both use
-// it, so that nothing that changed in between is missed. There is no setting
+// Load reads a change and judges it. The approval and the promotion, also one
+// without an approval, use it, so that nothing that changed in between is missed. There is no setting
 // that makes it less strict.
 func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	var c Change
@@ -99,13 +110,57 @@ func Load(ctx context.Context, q *db.Queries, run uuid.UUID) (Change, error) {
 	case c.evidence.Type == typeEvidenceCut:
 		problem("tada stored this change before it could say which files a person does not see. Start a new run.")
 	}
+	if c.WithoutApproval {
+		return c, c.without(ctx, q)
+	}
 	return c, nil
 }
 
-// obstacles say why the approved change cannot go to the product. What the
+// without looks whether the change of a run that was started for it may go to
+// GitHub without an approval now. Everything that a person would have to accept is
+// a reason to ask one.
+func (c *Change) without(ctx context.Context, q *db.Queries) error {
+	switch promotion, err := q.GetPromotion(ctx, c.ID); {
+	case err != nil && !isNoRows(err):
+		return err
+	case err == nil && promotion.PermissionID.Valid && promotion.Status != "opening":
+		c.Went = true
+		return nil
+	}
+	now, err := q.GetUnattended(ctx, c.RepositoryID)
+	if err != nil {
+		return err
+	}
+	c.Permission = now.PermissionID
+	c.NeedsPerson = runcontrol.Unattended(now).MissingFor(time.Now(), c.CreatedAt.Time, c.Public)
+	if len(c.Open) > 0 {
+		c.NeedsPerson = append(c.NeedsPerson, openText(c.Open))
+	}
+	if c.evidence.Type == typeEvidencePartly {
+		c.NeedsPerson = append(c.NeedsPerson, "the change has files that tada cannot show as text, and a person must look at them")
+	}
+	return nil
+}
+
+// byPermission says that nobody has to approve the change in tada. As soon as
+// somebody has decided, that counts.
+func (c Change) byPermission() bool {
+	return c.Went || c.WithoutApproval && c.Approval == nil && len(c.NeedsPerson) == 0
+}
+
+// obstacles say why the change cannot go to the product on the ground that its
+// promotion names: this permission, or an approval if there is none. What an
 // approver accepted must still be exactly what did not pass.
-func (c Change) obstacles() []string {
+func (c Change) obstacles(permission pgtype.UUID) []string {
 	switch {
+	case permission.Valid && !c.WithoutApproval:
+		return append(slices.Clone(c.Problems), "The run was started for a change that needs an approval.")
+	case permission.Valid && len(c.NeedsPerson) > 0:
+		return append(slices.Clone(c.Problems), "It needs an approval: "+strings.Join(c.NeedsPerson, "; ")+".")
+	case permission.Valid && c.Permission != permission:
+		return append(slices.Clone(c.Problems), "The permission of the owner is not the one that it began with.")
+	case permission.Valid:
+		return c.Problems
 	case c.Approval == nil || c.Approval.Decision != "approved":
 		return append(slices.Clone(c.Problems), "Nobody has approved this tree.")
 	case !sameGates(c.Approval.InSpiteOf, c.Open):
@@ -151,7 +206,11 @@ func pullRequest(c Change) (title, body string) {
 		title = string(runes[:199]) + "…"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+	if c.byPermission() {
+		b.WriteString("An agent of tada made this change. **Nobody has looked at it in tada:** its gates let it pass, and the owner of tada allowed pull requests without an approval for this repository. Whoever merges it is the first person to decide about it.\n\n")
+	} else {
+		b.WriteString("An agent of tada made this change, and a person approved exactly this tree in tada.\n\n")
+	}
 	var withTest string
 	for _, result := range c.Results {
 		if result.Gate == string(gates.Criteria) {

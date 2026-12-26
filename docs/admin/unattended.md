@@ -2,7 +2,13 @@
 
 tada (Think, Architect, Develop, Assure) opens a pull request only after a person approved the change in tada. The owner can allow a repository to work without that, for example at night. A person still merges every pull request on GitHub ([ADR-0040](../adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md)).
 
-**Not in use yet:** the permission, its conditions and the public items below are built. Every change still needs an approval, until the rest of TASK-30.2 is done.
+**The permission alone changes no change.** Whoever starts a run chooses it for that run:
+
+```bash
+tada start --type bug_fix --without-approval <id of the item>
+```
+
+Without `--without-approval`, and for released items that tada starts by itself, a person approves as before. 30.4 [Modes] will let the release say it.
 
 ## What must hold
 
@@ -28,6 +34,22 @@ tada unattended allow --exceptions-checked --token-checked <owner/name> "why"
 
 **Before you do this for a public repository,** mark the items that agents may read. All others are out of their sight from then on, also finished ones, and released items without the mark do not begin. `tada unattended` counts those.
 
+## What then happens
+
+- **tada opens the pull request by itself,** usually within a minute after the run. It says that nobody has looked at the change in tada. You merge or close it on GitHub, and that is the decision.
+- **The gates ask for as much as before.** A run without a real model never gets there.
+- **At most ten pull requests are open,** and they stand in the [prepared row](../architecture/promotion.md#the-prepared-row) in their order.
+- **The closing note of the agent stays out of sight of later agents,** because nobody has read it.
+- **To end a change in tada,** reject it as always. tada closes its pull request.
+
+**The change waits for your approval instead,** and `tada review` and the page of the run say why, if:
+
+- the permission has ended or does not count at the moment;
+- the run was started before you gave the permission;
+- the item is not marked as public any more, in a public repository;
+- a gate failed that a person can accept, or the reviewer has a finding that blocks or did not look;
+- the change has a file that tada cannot show as text.
+
 ## Mark an item as public
 
 A person with the role `approver` does it, on the page of the item under *Edit*, or with:
@@ -51,7 +73,7 @@ The permission stays, but the repository needs approvals again, and `tada status
 | Somebody changed the rules on `main` | Look at the exceptions, and allow it again |
 | The repository was private and is public now | Mark items, and allow it again |
 
-Agents get only public items as long as the permission is there, also while it does not count.
+Agents get only public items as long as the permission is there, also while it does not count. When it counts again, waiting changes go on by themselves, unless you allowed it anew: then runs from before need an approval.
 
 ## End it
 
@@ -61,4 +83,6 @@ An operator can do this:
 tada unattended end <owner/name> "why"
 ```
 
-The audit log records each step as `unattended.allowed`, `unattended.ended` and `unattended.conditions_changed`.
+**Pull requests that are open stay open,** and you decide about them on GitHub. One that was not open yet comes back and waits for your approval.
+
+The audit log records each step as `unattended.allowed`, `unattended.ended` and `unattended.conditions_changed`, and a change that came back as `promotion.needs_approval`.

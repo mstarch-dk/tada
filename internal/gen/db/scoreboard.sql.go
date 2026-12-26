@@ -90,7 +90,7 @@ func (q *Queries) ListUseOfProviders(ctx context.Context, arg ListUseOfProviders
 const listWorkOfModels = `-- name: ListWorkOfModels :many
 
 WITH counted AS (
-    SELECT r.id, r.work_item_id, r.status, r.title, r.body, r.base_commit, r.cost_limit_microeuro, r.started_by, r.end_reason, r.created_at, r.ended_at, r.settings, r.staging_commit, r.staging_tree, r.withdrawn_at, r.withdrawn_reason, r.admitted_at, r.deadline, r.step_limit, r.try_seconds, r.quiet_seconds, r.transcript_deleted_at, r.backlog, r.pull_packages, r.end_kind, r.waits, r.work_type, r.review, r.requirements, coalesce(r.settings->>'pipeline', '') IN ('planner', 'rework') AS plans
+    SELECT r.id, r.work_item_id, r.status, r.title, r.body, r.base_commit, r.cost_limit_microeuro, r.started_by, r.end_reason, r.created_at, r.ended_at, r.settings, r.staging_commit, r.staging_tree, r.withdrawn_at, r.withdrawn_reason, r.admitted_at, r.deadline, r.step_limit, r.try_seconds, r.quiet_seconds, r.transcript_deleted_at, r.backlog, r.pull_packages, r.end_kind, r.waits, r.work_type, r.review, r.requirements, r.without_approval, coalesce(r.settings->>'pipeline', '') IN ('planner', 'rework') AS plans
     FROM runs r JOIN work_items w ON w.id = r.work_item_id JOIN repositories p ON p.id = w.repository_id
     WHERE p.staging_name LIKE '%/%' AND ($1::text = '' OR p.staging_name = $1 OR p.product_name = $1)
       AND EXISTS (SELECT FROM runs l WHERE l.work_item_id = r.work_item_id AND (l.ended_at IS NULL OR l.ended_at > $2))

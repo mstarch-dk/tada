@@ -5,6 +5,7 @@ package definition
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -249,4 +250,18 @@ func (s *Set) AgentsOf(p Pipeline) (agents []Agent) {
 	}
 	walk(p.Steps)
 	return agents
+}
+
+// ReadsElsewhere returns the tools of a pipeline that read private data without a
+// mark of what may be seen in public. Unknown tools are among them.
+func (s *Set) ReadsElsewhere(p Pipeline) (names []string) {
+	for _, agent := range s.AgentsOf(p) {
+		for _, name := range agent.Tools {
+			tool, known := Known.Tools[name]
+			if (!known || tool.PrivateData && !tool.Marked) && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }

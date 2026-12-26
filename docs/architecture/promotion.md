@@ -1,6 +1,6 @@
 # Promotion in tada (Think, Architect, Develop, Assure)
 
-**How does code get from an agent's branch to the product, and when do gate results expire?** Each change is made on the product's `main` alone, on a branch of its own on Forgejo ([bug-fix flow](../../internal/bugfix/README.md)). `integrations` copies the product's `main` there and opens a pull request for each change that a person approved ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. It also reads which items of the backlog the merged pull requests of people complete. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
+**How does code get from an agent's branch to the product, and when do gate results expire?** Each change is made on the product's `main` alone, on a branch of its own on Forgejo ([bug-fix flow](../../internal/bugfix/README.md)). `integrations` copies the product's `main` there and opens a pull request for each change that a person approved, or that may go [without an approval](#without-an-approval) ([internal/promotion](../../internal/promotion/README.md)). It has run only with the local stand-in for GitHub. After the merge it records reverts and blames of the change. It also reads which items of the backlog the merged pull requests of people complete. The merge queue and the CI on GitHub are planned. [How to read the diagrams](README.md#how-to-read-them).
 
 ## The layers
 
@@ -234,8 +234,17 @@ The plan calls the part that copies `main` the *sync controller*. It is in `inte
 - **Not possible to approve:** a tree for which any other gate did not pass, and a run in which a script or a recording took the place of the model.
 - **Every type of file can be approved** ([ADR-0042](../adr/0042-a-person-can-approve-any-file-and-confirms-what-the-page-did-not-show.md)). Where the page cannot show the content, or the difference is too long, it says what it knows about the file. The person can save it with `tada file`, and must confirm it to approve. The pull request says that this happened.
 - **A rejection needs a reason.** The change is withdrawn and the work item goes to a person. The same ends an approval that was a mistake, until the merge.
-- **The owner can [allow a repository to work without an approval](../admin/unattended.md).** The permission and its conditions are built, and nothing uses them yet: every change still needs this decision.
 - Before the approval, no branch of the change is on GitHub. Afterwards, each change has its own pull request, at most ten for each repository.
+
+### Without an approval
+
+The owner can [allow a repository to work without an approval in tada](../admin/unattended.md). Whoever starts a run then chooses it for that run. The merge on GitHub is the decision of a person.
+
+- **A promotion names either an approval or the permission.** Postgres demands exactly one of them. With the permission, it also demands that the run was started for this, that the permission is of this repository, and that the tree is the one that the run delivered.
+- **The same check as before an approval** asks for every gate and a real model. What a person would have to accept or confirm makes the change wait for one, except criteria without a test, which the pull request lists.
+- **It looks twice:** when it begins, and right before the pull request opens. If something is missing by then, the branch goes away again and the change waits for an approval.
+- **tada's own repository always needs an approval.** That is in the code, and a permission in the database does not change it.
+- **No call of tada merges, approves or switches on auto-merge.** Tests look at the code and at each call, and the rules on GitHub refuse it too.
 
 ### The conditions for work without an approval
 
@@ -272,12 +281,10 @@ flowchart LR
   classDef store fill:#e2f4ea,stroke:#3f9a68,color:#1f2a3a
   classDef external fill:#eceff3,stroke:#8a94a3,color:#1f2a3a
   classDef person fill:#fff3d6,stroke:#d19a1d,color:#1f2a3a
-  classDef planned stroke-width:2.5px,stroke-dasharray:7 5
   class integrations,api,keeper service
   class looks,permission,items store
   class rules,workflows,readers external
   class owner person
-  class keeper planned
 ```
 
 `api` has no credential for GitHub, so it decides with what `integrations` saw last. A look that is older than 30 minutes counts as a missing condition.

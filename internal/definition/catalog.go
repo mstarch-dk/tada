@@ -26,6 +26,11 @@ type Tool struct {
 	// outsiders read. This is so for every search or fetch on the web, and for
 	// everything that writes to GitHub or an issue tracker.
 	OutboundChannel bool
+	// Marked: a person decides, item by item, whether what it reads may be seen in
+	// public. In a public repository, runs then read only what has the mark. A pull
+	// request without an approval can show nothing else, so an agent with a tool
+	// that reads private data and has no such mark needs one.
+	Marked bool
 }
 
 // Known is the catalog of this version of tada. The unit tests compare it with
@@ -40,21 +45,21 @@ var Known = Catalog{
 	Checks: rule.Results,
 	Tools: map[string]Tool{
 		// Outsiders and agents write items too, also those that a person released.
-		"backlog/search": {PrivateData: true, UntrustedContent: true},
-		"backlog/read":   {PrivateData: true, UntrustedContent: true},
+		"backlog/search": {PrivateData: true, UntrustedContent: true, Marked: true},
+		"backlog/read":   {PrivateData: true, UntrustedContent: true, Marked: true},
 		// It writes only into tada's own backlog, which no outsider reads. The
 		// answer is the text of a person of tada.
-		"backlog/ask": {PrivateData: true},
+		"backlog/ask": {PrivateData: true, Marked: true},
 		// The same, and the answer is a text of tada.
-		"backlog/note":    {PrivateData: true},
-		"backlog/propose": {PrivateData: true},
-		"backlog/plan":    {PrivateData: true},
+		"backlog/note":    {PrivateData: true, Marked: true},
+		"backlog/propose": {PrivateData: true, Marked: true},
+		"backlog/plan":    {PrivateData: true, Marked: true},
 		// Their answers have texts of the plan, which come from an agent and people.
-		"backlog/plan_show":   {PrivateData: true, UntrustedContent: true},
-		"backlog/plan_add":    {PrivateData: true, UntrustedContent: true},
-		"backlog/plan_change": {PrivateData: true, UntrustedContent: true},
-		"backlog/plan_remove": {PrivateData: true, UntrustedContent: true},
-		"backlog/plan_about":  {PrivateData: true, UntrustedContent: true},
+		"backlog/plan_show":   {PrivateData: true, UntrustedContent: true, Marked: true},
+		"backlog/plan_add":    {PrivateData: true, UntrustedContent: true, Marked: true},
+		"backlog/plan_change": {PrivateData: true, UntrustedContent: true, Marked: true},
+		"backlog/plan_remove": {PrivateData: true, UntrustedContent: true, Marked: true},
+		"backlog/plan_about":  {PrivateData: true, UntrustedContent: true, Marked: true},
 	},
 }
 

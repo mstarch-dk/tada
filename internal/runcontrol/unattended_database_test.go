@@ -8,9 +8,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/auth"
+	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
@@ -111,6 +113,7 @@ func TestUnattended(t *testing.T) {
 	look(0, true)
 	require.NoError(t, allow(nil), "again")
 	require.False(t, state("acme/a").OnlyPublicItems)
+	require.Equal(t, "2 1", w.text("SELECT count(*) || ' ' || count(ended_at) FROM unattended_permissions WHERE repository_id = $1", id), "the first one ended, and stays in the history")
 	look(0, false)
 	missing("was private")
 	require.True(t, state("acme/a").OnlyPublicItems, "at once")
@@ -131,4 +134,5 @@ func TestUnattended(t *testing.T) {
 	require.ErrorContains(t, err, "never changes its own code")
 	w.exec("INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, 'r', false)", own, owner)
 	require.Contains(t, state("mstarch-dk/tada").Missing[0], "never changes its own code")
+	require.ErrorContains(t, MayStartWithout(t.Context(), db.New(w.pool), pgtype.UUID{Bytes: own, Valid: true}), "never changes its own code")
 }

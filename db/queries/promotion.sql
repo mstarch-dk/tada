@@ -2,7 +2,7 @@
 -- The change of a run, for the person who decides about it and for integrations.
 SELECT r.id, r.status, r.title, r.staging_commit, r.staging_tree, r.review, r.requirements, coalesce(r.work_type, '')::text AS work_type, r.withdrawn_reason, r.work_item_id, r.ended_at,
        w.number AS item_number, w.state AS work_item_state, w.source_url, w.repository_id, p.staging_name, p.product_name,
-       r.base_commit, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
+       r.base_commit, r.created_at, r.without_approval, r.waits, w.public, (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side,
        (SELECT coalesce(sum(c.cost_microeuro), 0)::bigint FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = r.id) AS cost_microeuro
 FROM runs r
 JOIN work_items w ON w.id = r.work_item_id
@@ -97,14 +97,15 @@ SELECT (p.side_by_side_at IS NOT NULL)::boolean AS side_by_side, (SELECT count(*
 FROM repositories p WHERE p.id = $1;
 
 -- name: GetPromotion :one
-SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch
+SELECT id, run_id, tree_hash, staging_commit, status, pull_request_number, merge_commits, merged_at, coalesce(branch, 'tada/' || run_id)::text AS branch, permission_id
 FROM promotions WHERE run_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1;
 
 -- name: ListActivePromotions :many
-SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
+-- In the order of their pull requests, which is that of the prepared row.
+SELECT p.id, p.run_id, p.tree_hash, p.status, p.pull_request_number, coalesce(p.branch, 'tada/' || p.run_id)::text AS branch, p.permission_id, (r.withdrawn_at IS NOT NULL)::boolean AS withdrawn, r.withdrawn_reason
 FROM promotions p JOIN runs r ON r.id = p.run_id
 WHERE p.repository_id = $1 AND p.status IN ('opening', 'open')
-ORDER BY p.created_at, p.id;
+ORDER BY p.pull_request_number NULLS LAST, p.created_at, p.id;
 
 -- name: CreatePromotion :exec
 -- The keys of the table refuse a tree that nobody approved, and a second
@@ -113,6 +114,21 @@ INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, reposito
 SELECT r.id, a.id, a.tree_hash, @staging_commit, w.repository_id, @branch::text
 FROM approvals a JOIN runs r ON r.id = a.run_id JOIN work_items w ON w.id = r.work_item_id
 WHERE a.id = @approval_id AND r.withdrawn_at IS NULL;
+
+-- name: CreatePromotionWithoutApproval :exec
+-- Load has looked at everything. What can change at the same moment is asked here
+-- again: the permission, when the run began, and the mark of the item.
+INSERT INTO promotions (run_id, permission_id, tree_hash, staging_commit, repository_id, branch)
+SELECT r.id, p.id, r.staging_tree, r.staging_commit, w.repository_id, @branch::text
+FROM runs r JOIN work_items w ON w.id = r.work_item_id
+JOIN unattended_permissions p ON p.repository_id = w.repository_id AND p.ended_at IS NULL AND r.created_at > p.allowed_at
+WHERE r.id = @run_id AND p.id = @permission_id AND r.without_approval AND r.withdrawn_at IS NULL
+  AND (w.public OR w.repository_id NOT IN (SELECT o.repository_id FROM only_public_items o));
+
+-- name: TakePromotionBack :execrows
+-- One without an approval that never became a pull request. The change then waits
+-- for a person.
+DELETE FROM promotions WHERE id = $1 AND status = 'opening' AND permission_id IS NOT NULL;
 
 -- name: OpenPromotion :execrows
 UPDATE promotions SET status = 'open', pull_request_number = $2 WHERE id = $1 AND status = 'opening';

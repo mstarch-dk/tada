@@ -52,6 +52,8 @@ One run usually goes like this:
 3. **In the pipeline `work`, a [reviewer](#which-pipeline) looks at it.** If it leaves nothing usable twice, or a finding still blocks after the third try, the change goes on, and a person can [approve it in spite of that](decide.md#accept-what-the-reviewer-says).
 4. **The change stays on a branch of its own,** and waits for the [decision](decide.md).
 
+**Without your approval:** where the administrator [allows it for the repository](../admin/unattended.md), `tada start --without-approval` lets tada open the pull request by itself. You then decide on GitHub. If something needs a person, the change waits for you as always.
+
 ## Answer a run
 
 Usually a run never waits for you: it takes the most sensible reading of the item, or ends with its question. You can let one run wait instead. Name it at the start:

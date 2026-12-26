@@ -117,6 +117,11 @@ func TestPrintRun(t *testing.T) {
 	assert.Contains(t, show(&tadav1.GetRunResponse{Status: "running"}), "It has not ended. tada follow run-1")
 }
 
+func TestFateWithoutApproval(t *testing.T) {
+	assert.Equal(t, "It was started to need no approval, and pull request 7 is open. A person merges it on GitHub",
+		fate(&tadav1.GetRunResponse{WithoutApproval: true, Change: "open", PullRequestNumber: 7}))
+}
+
 // TestNews: following a run says each thing once.
 func TestNews(t *testing.T) {
 	seen := map[string]string{}

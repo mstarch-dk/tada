@@ -131,6 +131,9 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	if err != nil {
 		return nil, invalid(err.Error())
 	}
+	if err := mayGoWithout(req.Msg.WithoutApproval, settings); err != nil {
+		return nil, invalid(err.Error())
+	}
 	run, err := uuid.NewV7()
 	if err != nil {
 		return nil, internal(err)
@@ -139,7 +142,7 @@ func (a API) StartRun(ctx context.Context, req *connect.Request[tadav1.StartRunR
 	var models map[string]string
 	ctx, end := tracing.Run(ctx, run, "api: start the run")
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Waits: waits, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
+		hidden, models, err = start(ctx, db.New(tx), a.Definitions, beginning{Service: "api", Person: caller.ID, Item: item, Run: run, Settings: settings, Waits: waits, WithoutApproval: req.Msg.WithoutApproval, WorkType: req.Msg.WorkType, Caller: caller, Request: req.Msg.Request})
 		return err
 	})
 	end(err)
@@ -177,6 +180,9 @@ type beginning struct {
 	// Waits is runs.waits. Empty for never, as for every released item until
 	// TASK-30.4 connects the modes of ADR-0040.
 	Waits string
+	// WithoutApproval is runs.without_approval. Never for a released item, until
+	// TASK-30.4 as well.
+	WithoutApproval bool
 	// WorkType is what the person confirmed, or empty for that of the release.
 	WorkType string
 	// Only for a rework: who asks for it, and what the agent should change.
@@ -258,6 +264,15 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	if err != nil {
 		return nil, nil, precondition(err)
 	}
+	if b.WithoutApproval {
+		if err := runcontrol.MayStartWithout(ctx, q, row.RepositoryID); err != nil {
+			return nil, nil, err
+		}
+		if tools := set.ReadsElsewhere(set.Pipelines[settings.pipeline()]); len(tools) > 0 {
+			return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+				"the change of this run needs an approval: its agents have tools that read private data of elsewhere, which a pull request could show: %s", strings.Join(tools, ", ")))
+		}
+	}
 	stored, err := json.Marshal(settings)
 	if err != nil {
 		return nil, nil, err
@@ -276,7 +291,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 	}
 	if err := q.CreateRun(ctx, db.CreateRunParams{
 		ID: pgUUID(run), WorkItemID: pgUUID(item), Title: row.Title, Body: row.Body, Backlog: around,
-		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever), WorkType: pgText(workType),
+		StartedBy: pgUUID(person), Settings: stored, Waits: cmp.Or(b.Waits, waitsNever), WithoutApproval: b.WithoutApproval, WorkType: pgText(workType),
 	}); err != nil {
 		return nil, nil, err
 	}
@@ -290,7 +305,7 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		return nil, nil, err
 	}
 	hidden := hiddenIn(row.Title, row.Body+"\n"+around+"\n"+b.Request)
-	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released})
+	about, err := json.Marshal(map[string]any{"settings": settings, "hidden_characters": hidden.Characters, "released": b.Released, "without_approval": b.WithoutApproval})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -298,6 +313,19 @@ func start(ctx context.Context, q *db.Queries, set *definition.Set, b beginning)
 		Type: "run.started", Service: b.Service, PersonID: pgUUID(person), RepositoryID: row.RepositoryID,
 		WorkItemID: pgUUID(item), RunID: pgUUID(run), Data: about,
 	})
+}
+
+// mayGoWithout refuses what never becomes a pull request, so that nobody waits for
+// one.
+func mayGoWithout(chosen bool, settings Settings) error {
+	switch {
+	case !chosen:
+	case plans(settings.Pipeline):
+		return errors.New("a run that makes a plan has no change, so it needs no approval")
+	case settings.GatewayMode == "fake" || settings.GatewayMode == "replay" || strings.HasPrefix(settings.Executor, "fake:"):
+		return errors.New("a run without a real model is only a test, and never becomes a pull request")
+	}
+	return nil
 }
 
 // workTypeOf is the type of work of a run: what the person who starts it says, or
@@ -418,6 +446,7 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		WorkItemId: uuid.UUID(run.WorkItemID.Bytes).String(), WorkItemState: run.WorkItemState, Repository: run.StagingName,
 		Title: run.Title, Status: run.Status, EndReason: run.EndReason.String, Branch: runcreds.Branch(id),
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
+		WithoutApproval: run.WithoutApproval,
 	}
 	fate, err := q.GetFateOfChange(ctx, pgUUID(id))
 	if err != nil {

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-26T11:50:33Z'
+updated_date: '2026-12-26T17:31:31Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-26T11:50:33.873Z'
+  content: '2026-12-26T17:31:31.785Z'
 labels:
   - promotion
   - security
@@ -31,6 +31,8 @@ workflow_history:
   - at: '2026-12-25T10:52:25Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T17:31:31Z'
+    checked: {ac: [1, 2, 4, 5, 6]}
 ---
 
 ## Description
@@ -41,12 +43,12 @@ The approval in tada also protects against agent code in CI (T11) and against ca
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Only the owner allows auto and plan for a repository, and tada refuses while one of the three conditions of ADR-0040 is not met
-- [ ] #2 Several pull requests per repository are open at once, at most ten, and then no new item begins
+- [x] #1 Only the owner allows auto and plan for a repository, and tada refuses while one of the three conditions of ADR-0040 is not met
+- [x] #2 Several pull requests per repository are open at once, at most ten, and then no new item begins
 - [ ] #3 tada never merges, approves or switches on auto-merge, shown in a test and against the rules on a test repository
-- [ ] #4 For a public repository, agents get only items that are marked as public
-- [ ] #5 The repository of tada stays manual
-- [ ] #6 Threat model, validator and promotion diagram are updated
+- [x] #4 For a public repository, agents get only items that are marked as public
+- [x] #5 The repository of tada stays manual
+- [x] #6 Threat model, validator and promotion diagram are updated
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -134,6 +136,28 @@ The index is one active promotion for each run. Migration 00043; step B of 21.23
 | dev/sidebyside | Goes away with its test: the row is in `internal/promotion` now, and its cases are in `make promotion-test` |
 
 Not decided by a test here: whether the owner can approve after an update with "Require approval of the most recent push". GitHub asks for an approval of somebody else than the last pusher, and that is then tada's app and no longer the owner, so it should get easier than with the button. `make github-contract-test` gets this case; the owner has to run it.
+
+### Part 4 in detail, checked against the code of e768e0a on 2026-12-26
+
+| Point | How |
+| --- | --- |
+| The choice | `tada start --without-approval` and `tada run --without-approval`, stored as `runs.without_approval`. The default is no, and a released item that tada starts by itself always needs an approval until 30.4 [Modes]. The start is refused, with the reasons, while the permission or one of its conditions is missing, and for a run that only plans or uses a made-up model |
+| The permission as a row | `unattended_permissions` keeps its history: an id, and `ended_at` instead of a deletion. So a promotion can name the permission that let it go, also after the owner ended it. Migration 00049 |
+| The constraint | `promotions` has either `approval_id` or `permission_id`, never both and never none. Without an approval, further keys demand that the run was started that way, that the tree is the one it delivered, and that the permission is of this repository |
+| Who decides | `Load`, as for an approval: every gate, the review and a real model. In addition: the permission counts now, the run began after it, and in a public repository the item still has its mark. Nothing may be open that a person would have to accept: a failed gate, a finding of the reviewer that blocks, or a file whose content tada cannot show |
+| When something is missing | The change waits for an approval, as in manual. `tada review` and the page of the run say why. Nothing is withdrawn |
+| The last moment | The same is asked again right before the pull request opens. If the permission is gone, tada removes the branch, takes the promotion back, and the change waits for a person. An open pull request stays open when the permission ends: a person decides about it on GitHub |
+| The text on GitHub | It says that nobody has looked at the change in tada, and lists criteria that no test shows. The notes come with 30.3 [Drafts and notes] |
+| The closing note of the agent | Stays hidden from other agents, because no person has read it |
+| The row | Sorted by the number of the pull request. A change without an approval gets its pull request in the round in which it is seen, so it stands in front of those that wait for a person |
+| Rejecting | An approver can still reject in tada, and tada closes the pull request. An approval is refused once the pull request is open |
+| tada never merges | Three proofs. A unit test reads the code for the ways in which GitHub merges, approves or switches on auto-merge. `make promotion-test` records every call to the product in the whole suite and allows only a short list. `make github-contract-test` tries all three as the app |
+| Rule 3 of the trifecta | The validator learns which tools read only what the permission limits. A pipeline with a tool that reads other private data cannot start without an approval. The step `human_approval` stays in the pipelines: it delivers the change, and the run says whether a person is awaited |
+| tada itself | Stays refused in `Unattended.Conditions`, with a test that writes the permission into the database |
+| dev/sidebyside | Deleted, with its target and its rule. Its measurements move to a dated note in ADR-0010 |
+| The pilot | The runbook gets the way over: the rule for tags (TASK-46), the update, then the permission. Without the permission nothing changes |
+
+All of this stays within the approved plan. One point is stricter than ADR-0040: a file that tada cannot show waits for a person, because nothing else looks into it.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -178,6 +202,26 @@ Only GitHub can show, and the owner has to run it: make github-contract-test wit
 Left for part 4: open pull requests without an approval where the owner allowed it, with the conditions from part 1; the row then has such changes in the order of their pull requests; delete dev/sidebyside; the way over in the runbook for the pilot. The text on a pull request that is left out, and its repair, belong to TASK-30.3.
 
 Tests: make check on dfd5183. All required suites passed: scoreboard, backlog, migrations, dev-e2e, kind-e2e, promotion, definitions, credentials, bugfix and gates. kind-e2e failed first, because the registry container had been stopped by a restart of the machine; it passed after make kind-up. main was merged afterwards without a conflict. Not run: kill-test, which is only recommended; TestRowAfterCrash covers one crash in the new workflow.
+
+Part 4 of 4, without an approval, is built: https://github.com/mstarch-dk/tada/pull/161, 2026-12-26. All on stand-ins; nothing ran at GitHub.
+
+How each criterion was shown:
+- 1: TestUnattended in make runcontrol-test (only the owner, and only with the conditions), TestStartWithoutApproval in make backlog-test (no run starts this way while something is missing), TestNeedsPerson and TestPermissionEnds in make promotion-test (asked again until the pull request opens). The modes auto and plan themselves come with 30.4 [Modes]; until then a person chooses for each run with --without-approval.
+- 2: TestTenAtMost, TestRow and TestWithoutApproval in make promotion-test, TestOpenChanges in make runcontrol-test.
+- 3, NOT ticked: the part in tada is shown by TestNothingMerges (no code of tada has such an address) and by the recorder of make promotion-test (98 writing calls, only tada's own branches and pull requests). The part at GitHub needs the owner: make github-contract-test, which now also tries to approve and to switch on auto-merge as the app.
+- 4: TestOnlyPublicItems and TestPublicMark in make backlog-test, TestReleasedOnlyPublic, and TestNeedsPerson for an item that lost its mark.
+- 5: TestUnattended and TestNeedsPerson, with a permission written into the database.
+- 6: docs/threat-model.md (T11, T20, T26, trifecta), the catalog of the validator (ReadsElsewhere, TestReadsElsewhere), docs/architecture/promotion.md and two posters.
+
+Decided on the way:
+- What a person would have to accept makes the change wait for an approval: a gate that failed, a review that blocks or is missing, a file that tada cannot show. ADR-0040 wants to list it on the pull request instead, which is 30.3 [Drafts and notes].
+- A change that goes without an approval cannot be approved in tada, only rejected, so each promotion has one ground.
+- If the permission ends before the pull request is open, the branch goes away and the change waits for an approval. An open pull request stays.
+- The closing note of such a change stays out of sight of later agents.
+- Items that tada starts by itself keep the approval until 30.4.
+- dev/sidebyside is deleted, and its measurements are in ADR-0010.
+
+Tests: every required suite passed. runcontrol, scoreboard, migrations, both kind suites on 1ab3342; web, mcp, backlog, dev-e2e, promotion, bugfix on 17acd06. Afterwards only merges of main without code of this part. Not run: kill-test, only recommended. mcp-test failed twice on a busy machine, and on main too: with the race detector, TestSizeOfArguments needs most of the 8 seconds that the gateway has.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

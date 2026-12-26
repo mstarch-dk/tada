@@ -370,7 +370,6 @@ type ModelCall struct {
 	ModelVersion string
 }
 
-// The repositories whose agents get only items that are marked as public
 type OnlyPublicItem struct {
 	RepositoryID pgtype.UUID
 }
@@ -491,7 +490,7 @@ type ProductLook struct {
 	FailedAt       pgtype.Timestamptz
 }
 
-// The pull request on the product for an approved tree, and the commits of its merge
+// The pull request on the product for a tree that a person approved, or that the owner lets go without it, and the commits of its merge
 type Promotion struct {
 	ID                pgtype.UUID
 	RunID             pgtype.UUID
@@ -506,6 +505,10 @@ type Promotion struct {
 	MergedAt          pgtype.Timestamptz
 	RepositoryID      pgtype.UUID
 	Branch            pgtype.Text
+	// The permission of the owner that let the change go without an approval
+	PermissionID pgtype.UUID
+	// Only for the key to the run: true without an approval
+	ChosenWithout pgtype.Bool
 }
 
 // Where the redacted prompts, answers and agent events are, for replay and transcripts
@@ -644,6 +647,8 @@ type Run struct {
 	Review pgtype.Text
 	// The gates that applied to the change, those that did not and why, whether a reviewer had to look, and the numbers of the criteria that it doubts. NULL: a run of another pipeline than work, or from before this. The promotion then asks for its fixed list of gates
 	Requirements []byte
+	// The change may become a pull request without an approval in tada, while the permission of the repository counts
+	WithoutApproval bool
 }
 
 type RunClass struct {
@@ -844,6 +849,9 @@ type UnattendedPermission struct {
 	AllowedBy    pgtype.UUID
 	Reason       string
 	Private      bool
+	ID           pgtype.UUID
+	// NULL: the owner allows it now
+	EndedAt pgtype.Timestamptz
 }
 
 // The backlog: what somebody asked for, its place in the plan, its state, and whether a person released it to tada

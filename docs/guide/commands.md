@@ -63,7 +63,7 @@ Commands that read have `--json` for programs.
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada start <id>` | Starts a run on an item, and follows it. `--type` says [what kind of work](runs.md#which-pipeline) it is; `--pipeline bugfix` takes the older pipeline for bugs | operator |
+| `tada start <id>` | Starts a run on an item, and follows it. `--type` says [what kind of work](runs.md#which-pipeline) it is; `--pipeline bugfix` takes the older pipeline for bugs. With `--without-approval`, tada [opens the pull request by itself](../admin/unattended.md) | operator |
 | `tada run <owner/name> <file>` | Stores an item from a file and starts it, with the same flags | operator |
 | `tada plan <number>`, or `<owner/name> <file>` | [Turns a specification into an epic with drafts](backlog.md#let-an-agent-plan) | operator |
 | `tada rework <number> [<file>]` | Lets an agent change a plan that nobody has approved | operator |
@@ -123,7 +123,7 @@ Commands that read have `--json` for programs.
 | `tada role grant <person id> <role>` | Gives a role | admin |
 | `tada role revoke <person id> <role>` | Takes a role away, from the next request on | admin |
 | `tada unattended` | [Which repositories may work without an approval](../admin/unattended.md), and what is missing | viewer |
-| `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it. You confirm two things that you looked up on GitHub | admin |
+| `tada unattended allow --exceptions-checked --token-checked <owner/name> <reason>` | Allows it, for runs that are started from then on with `--without-approval`. You confirm two things that you looked up on GitHub | admin |
 | `tada unattended end <owner/name> <reason>` | Lets every change need an approval again | operator |
 | `tada repositories` | The repositories that tada knows, and which model providers may see the code of each | viewer |
 | `tada repositories add [--forgejo <owner/name>] <owner/name on GitHub>` | [Makes a repository known](../admin/repositories.md#5-tell-tada-about-it), at the data level `none` | admin |

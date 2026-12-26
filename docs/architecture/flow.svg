@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1160" width="1700" height="1160" role="img" aria-labelledby="title desc">
   <title id="title">The way of the work in tada: from an idea to a merged change, and where people decide</title>
-  <desc id="desc">People, their assistants and a planner write items into one backlog. A person releases items. tada starts them by itself, an agent works in a sandbox, and checks judge the change. A person approves the change and a person merges it on GitHub. The merge completes the item, so that what waited for it can begin.</desc>
+  <desc id="desc">People, their assistants and a planner write items into one backlog. A person releases items. tada starts them by itself, an agent works in a sandbox, and checks judge the change. A person approves the change, unless the owner allows the repository to work without and the run was started so, and a person merges it on GitHub. The merge completes the item, so that what waited for it can begin.</desc>
   <style>
     text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2a3a; font-size: 13px; }
     .title { font-size: 34px; font-weight: 700; } .ask { font-size: 18px; fill: #52617a; }
@@ -178,13 +178,14 @@
     <text class="name" x="36" y="25">A person approves</text>
     <text class="small" x="12" y="46">sees the change, the</text>
     <text class="small" x="12" y="62">checks, and what was</text>
-    <text class="small" x="12" y="78">not checked</text>
+    <text class="small" x="12" y="78">not checked. Or skipped,</text>
+    <text class="small" x="12" y="94">if allowed for this run</text>
   </g>
   <g class="box planned" transform="translate(1288 340)">
     <rect class="plain" width="176" height="126" rx="10"/>
     <use href="#door" x="10" y="9" width="22" height="22"/>
     <text class="name" x="36" y="25">Later</text>
-    <text class="small" x="12" y="46">Without this stop,</text>
+    <text class="small" x="12" y="46">Always skipped,</text>
     <text class="small" x="12" y="62">if the item was released</text>
     <text class="small" x="12" y="78">in the mode "auto" or</text>
     <text class="small" x="12" y="94">"plan". The merge stays</text>

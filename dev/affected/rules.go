@@ -72,7 +72,7 @@ var checks = []check{
 	},
 	{
 		name: "runcontrol-test", run: []string{"runcontrol-test"},
-		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_unattended_work.sql", "db/migrations/*_prepared_row.sql"},
+		paths: []string{"internal/runcontrol/", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_unattended_work.sql", "db/migrations/*_without_approval.sql", "db/migrations/*_prepared_row.sql"},
 	},
 	{
 		name: "failures-test", run: []string{"failures-test"},
@@ -98,7 +98,7 @@ var checks = []check{
 			// The release, and the start of what is released.
 			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 			// Which items agents get where tada works without an approval.
-			"db/queries/unattended.sql", "db/migrations/*_unattended_work.sql",
+			"db/queries/unattended.sql", "db/migrations/*_unattended_work.sql", "db/migrations/*_without_approval.sql",
 		},
 	},
 	{
@@ -191,16 +191,10 @@ var checks = []check{
 		paths: append([]string{"deploy/helm/tada-deps/charts/forgejo/", "deploy/helm/values-kind.yaml"}, protectedPaths...),
 	},
 	{
-		// The prototype of TASK-30.1. It goes when TASK-30.2 has built the real
-		// one. Not for a new image of Forgejo: nothing in use depends on it.
-		name: "side-by-side-test", run: []string{"side-by-side-test"},
-		paths: []string{"dev/sidebyside/"},
-	},
-	{
 		name: "promotion-test", run: []string{"promotion-test"}, image: "forgejo/forgejo:",
 		paths: append([]string{
 			"internal/promotion/", "internal/backlog/pull.go", "internal/backlog/note.go", "internal/gitclone/", "internal/auth/approval.go", "db/queries/promotion.sql", "db/queries/outcome.sql", "db/queries/item_pulls.sql", "db/queries/run_controls.sql", "db/queries/unattended.sql", "db/queries/row.sql", "db/migrations/*_prepared_row.sql",
-			"db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_changes_side_by_side.sql", "db/migrations/*_what_a_change_had_to_show.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
+			"db/migrations/*_without_approval.sql", "db/migrations/*_promotion.sql", "db/migrations/*_outcomes.sql", "db/migrations/*_item_pulls.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_changes_side_by_side.sql", "db/migrations/*_what_a_change_had_to_show.sql", "docs/runbooks/changes-side-by-side.md", "dev/staging/", "deploy/helm/tada-deps/charts/minio/files/buckets.sh",
 		}, protectedPaths...),
 	},
 	{

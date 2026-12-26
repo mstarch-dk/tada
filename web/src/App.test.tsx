@@ -267,6 +267,18 @@ test("each criterion has its tests, and an approval confirms those that no test 
   screen.getByText("Warnings of the gates");
 });
 
+test("a change without an approval says so, and one that needs a person says why", async () => {
+  const alone = open(`/runs/${id}`, { change: { ...change, withoutApproval: {}, promotion: { status: "open", pullRequestNumber: 7 } } });
+  await alone.findByText(/needs no approval in tada/);
+  expect(alone.queryByText("Approve this tree")).toBeNull();
+  expect(alone.getByText("Reject this tree")).toBeTruthy();
+  cleanup();
+  const waits = open(`/runs/${id}`, { change: { ...change, withoutApproval: { needsPerson: ["a rule is gone"] } } });
+  await waits.findByText("a rule is gone");
+  expect(waits.queryByText(/needs no approval in tada/)).toBeNull();
+  expect(waits.getByText("Approve this tree")).toBeTruthy();
+});
+
 test("a rejection needs a reason and names the tree", async () => {
   open(`/runs/${id}`);
   fireEvent.click(await screen.findByText("Reject this tree"));

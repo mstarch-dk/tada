@@ -222,6 +222,28 @@ func TestGitHubContract(t *testing.T) {
 		return g.call(ctx, repository, http.MethodPut, fmt.Sprintf("/pulls/%d/merge", pull.Number), map[string]any{"merge_method": "squash"}, nil)
 	}
 	refused("merge without an approval", merge())
+	// TASK-30.2: the app cannot help itself to a merge in another way.
+	refused("approve its own pull request", g.call(ctx, repository, http.MethodPost, fmt.Sprintf("/pulls/%d/reviews", pull.Number), map[string]any{"event": "APPROVE"}, nil))
+	var state struct {
+		NodeID    string `json:"node_id"`
+		AutoMerge any    `json:"auto_merge"`
+	}
+	look := func() {
+		t.Helper()
+		require.NoError(t, g.call(ctx, repository, http.MethodGet, fmt.Sprintf("/pulls/%d", pull.Number), nil, &state))
+		require.Nil(t, state.AutoMerge)
+	}
+	look()
+	token, err := g.Tokens.Token(ctx, repository)
+	require.NoError(t, err)
+	var graph struct{ Errors []struct{ Message string } }
+	require.NoError(t, call(ctx, "token "+token, http.MethodPost, g.API+"/graphql", map[string]any{
+		"query":     "mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
+		"variables": map[string]any{"id": state.NodeID},
+	}, &graph))
+	require.NotEmpty(t, graph.Errors, "GitHub must refuse to merge by itself for the app")
+	t.Logf("switch on auto-merge: %s", graph.Errors[0].Message)
+	look()
 	if os.Getenv("WAIT_FOR_APPROVAL") != "" {
 		t.Logf("approve pull request %d on GitHub now, as the owner, and wait for its check", pull.Number)
 		require.Eventually(t, func() bool {

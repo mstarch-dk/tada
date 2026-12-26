@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,7 +38,7 @@ const ClosedOnGitHub = "the pull request was closed on GitHub without a merge"
 const Rejected = "rejected: "
 
 // Keeper copies the product's main to Forgejo, where runs start, promotes what a
-// person approved, and follows the open pull requests. Each change stands alone.
+// person approved or what may go without that, and follows the open pull requests. Each change stands alone.
 // Its state is in Postgres and on the two hosts, so it can stop at any point
 // and go on with the next round.
 type Keeper struct {
@@ -245,6 +246,18 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	for _, run := range waiting {
 		problems = append(problems, about(run, r.next(ctx, run.Bytes)))
 	}
+	// The row has the order of the pull requests, also of those from just now.
+	begun, failed := q.ListActivePromotions(ctx, repository.ID)
+	if err = errors.Join(err, failed); failed != nil {
+		problems = append(problems, failed)
+	}
+	place := func(run pgtype.UUID) int {
+		if at := slices.IndexFunc(begun, func(p db.ListActivePromotionsRow) bool { return p.RunID == run }); at >= 0 {
+			return at
+		}
+		return len(begun)
+	}
+	slices.SortStableFunc(waiting, func(a, b pgtype.UUID) int { return cmp.Compare(place(a), place(b)) })
 	if err == nil {
 		problems = append(problems, r.prepare(ctx, active, waiting))
 	}
@@ -333,7 +346,7 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 	case promotion.Withdrawn:
 		return r.giveUp(ctx, promotion)
 	case promotion.Status == "opening":
-		return r.promote(ctx, promotion.RunID.Bytes, promotion.ID, promotion.TreeHash, promotion.Branch)
+		return r.promote(ctx, promotion.RunID.Bytes, promotion.ID, promotion.PermissionID, promotion.TreeHash, promotion.Branch)
 	}
 	pull, err := r.GitHub.Pull(ctx, r.repository.ProductName, promotion.PullRequestNumber.Int32)
 	if err != nil {
@@ -524,7 +537,8 @@ func (r round) pull(ctx context.Context, branch string, number pgtype.Int4) (*Pu
 	return &pull, err
 }
 
-// next begins the promotion of a change, if a person approved it.
+// next begins the promotion of a change, if a person approved it or it needs no
+// approval.
 func (r round) next(ctx context.Context, run uuid.UUID) error {
 	q := db.New(r.Pool)
 	change, err := Load(ctx, q, run)
@@ -536,10 +550,15 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 	} else if why != "" {
 		return r.withdraw(ctx, change.GetChangeRow, why)
 	}
-	if change.Approval == nil || change.Approval.Decision != "approved" {
-		return nil
+	var permission pgtype.UUID // none: an approval
+	switch {
+	case change.Approval != nil && change.Approval.Decision == "approved":
+	case change.byPermission() && len(change.Problems) == 0:
+		permission = change.Permission
+	default:
+		return nil // it waits for a person
 	}
-	if obstacles := change.obstacles(); len(obstacles) > 0 {
+	if obstacles := change.obstacles(permission); len(obstacles) > 0 {
 		// api did not allow the approval with these, so something has changed.
 		return fmt.Errorf("the approved change is not promoted: %q", obstacles)
 	}
@@ -556,26 +575,33 @@ func (r round) next(ctx context.Context, run uuid.UUID) error {
 		log.Printf("promotion: the change %s waits: %s has %d open pull requests", run, r.repository.StagingName, places.Promotions)
 		return nil
 	}
-	if err := q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: change.StagingCommit.String, Branch: Branch(run, change.ItemNumber), ApprovalID: change.Approval.ID}); err != nil {
+	branch := Branch(run, change.ItemNumber)
+	if permission.Valid {
+		err = q.CreatePromotionWithoutApproval(ctx, db.CreatePromotionWithoutApprovalParams{RunID: change.ID, PermissionID: permission, Branch: branch})
+	} else {
+		err = q.CreatePromotion(ctx, db.CreatePromotionParams{StagingCommit: change.StagingCommit.String, Branch: branch, ApprovalID: change.Approval.ID})
+	}
+	if err != nil {
 		return err
 	}
 	promotion, err := q.GetPromotion(ctx, pgUUID(run))
 	if err != nil {
-		return err // also when the change was withdrawn just now
+		return err // also when the change was withdrawn or the permission ended just now
 	}
-	return r.promote(ctx, run, promotion.ID, promotion.TreeHash, promotion.Branch)
+	return r.promote(ctx, run, promotion.ID, promotion.PermissionID, promotion.TreeHash, promotion.Branch)
 }
 
-// promote opens the pull request for the approved tree. Every step can be
-// repeated. Before the approval, nothing here runs, so that nothing of a change
-// reaches GitHub.
-func (r round) promote(ctx context.Context, run uuid.UUID, promotion pgtype.UUID, tree, branch string) error {
+// promote opens the pull request for the tree that was approved, or that may go
+// with this permission. Every step can be repeated. Before one of the two, nothing
+// here runs, so that nothing of a change reaches GitHub.
+func (r round) promote(ctx context.Context, run uuid.UUID, promotion, permission pgtype.UUID, tree, branch string) error {
 	q := db.New(r.Pool)
 	change, err := Load(ctx, q, run)
 	if err != nil {
 		return err
 	}
-	if obstacles := change.obstacles(); change.StagingTree.String != tree || len(obstacles) > 0 {
+	obstacles := change.obstacles(permission)
+	if change.StagingTree.String != tree || len(obstacles) > 0 && !permission.Valid {
 		return fmt.Errorf("the change %s is not promoted: %q", run, obstacles)
 	}
 	if err := r.reach(recorded); err != nil {
@@ -586,6 +612,9 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion pgtype.UUID
 		return err
 	}
 	if pull == nil {
+		if len(obstacles) > 0 {
+			return r.takeBack(ctx, change.GetChangeRow, promotion, branch, obstacles)
+		}
 		if held, err := r.held(ctx, r.repository, run); err != nil || held {
 			return err
 		}
@@ -605,8 +634,13 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion pgtype.UUID
 		if err := r.check(ctx, change, branch, tree); err != nil {
 			return err
 		}
-		if now, err := q.GetChange(ctx, pgUUID(run)); err != nil || now.WithdrawnReason.Valid {
+		if change, err = Load(ctx, q, run); err != nil || change.WithdrawnReason.Valid {
 			return err // an approver took it back; the next round cleans up
+		}
+		if obstacles := change.obstacles(permission); len(obstacles) > 0 && permission.Valid {
+			return r.takeBack(ctx, change.GetChangeRow, promotion, branch, obstacles)
+		} else if len(obstacles) > 0 {
+			return fmt.Errorf("the change %s is not promoted: %q", run, obstacles)
 		}
 		if held, err := r.held(ctx, r.repository, run); err != nil || held {
 			return err // the branch stays, and a round after the pause goes on
@@ -640,7 +674,23 @@ func (r round) promote(ctx context.Context, run uuid.UUID, promotion pgtype.UUID
 		if err != nil || count == 0 {
 			return err
 		}
-		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree})
+		return event(ctx, q, change.GetChangeRow, "promotion.opened", map[string]any{"pull_request": pull.Number, "tree": tree, "without_approval": permission.Valid})
+	})
+}
+
+// takeBack ends a promotion without an approval that has no pull request yet,
+// because something is missing now. The change stays, and waits for a person.
+func (r round) takeBack(ctx context.Context, change db.GetChangeRow, promotion pgtype.UUID, branch string, why []string) error {
+	if err := r.remove(ctx, branch); err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		q := db.New(tx)
+		count, err := q.TakePromotionBack(ctx, promotion)
+		if err != nil || count == 0 {
+			return err
+		}
+		return event(ctx, q, change, "promotion.needs_approval", map[string]any{"reason": shorten(strings.Join(why, " "), 1000)})
 	})
 }
 
