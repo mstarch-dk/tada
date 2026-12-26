@@ -1,12 +1,15 @@
 ---
 id: TASK-21.31
-title: Phase 2 on the pilot, in one roll-out
-status: To Do
-assignee: []
+title: The pages on the pilot
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T20:38:47Z'
-updated_date: '2026-12-26T19:10:43Z'
+updated_date: '2026-12-26T19:45:14Z'
 field_updated_at:
-  content: '2026-12-26T19:10:43.778Z'
+  status: '2026-12-26T19:44:41.199Z'
+  assignee: '2026-12-26T19:44:41.199Z'
+  content: '2026-12-26T19:45:14.015Z'
 labels:
   - phase-2
   - pilot
@@ -26,27 +29,24 @@ ordinal: 111000
 workflow_history:
   - at: '2026-12-23T20:38:48Z'
     status: To Do
+  - at: '2026-12-26T19:44:41Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-21.4 [platform-config], 21.17 [MCP gateway] and 21.20 [UI v1] are built, and only their criterion for the pilot was open. The backlog tools of TASK-29 [Shared backlog] are not on the pilot either. The owner decided on 2026-12-23 to do all of it in one roll-out, with one proof and one yes. It comes after 12.17 [Security review].
+21.20 [UI v1] is built, and the pilot does not have its pages. There, releasing items, answering requests and approving plans are possible only on them. api first needs an address of its own, because cookies ignore ports (ADR-0035).
 
-What each part needs is in the notes of its task:
-- 21.4: a signing key and a Forgejo account of the owner, the repository platform-config with its protection, the file of signers, signed version 1, an alert for refused versions
-- 21.17: agentgateway and mcp-gateway, one more open port for sandboxes, the key between the two, the networks, a new proof
-- 21.20: https or a host name of its own for api first, because cookies ignore ports (ADR-0035)
-- 29.6 to 29.12: a new signed version of the definitions, and the approval of each backlog tool by an administrator
+On 2026-12-23 the owner had decided on one roll-out for all of phase 2. On 2026-12-26 they changed that: the pages go first, and signed definitions and tools for agents follow in a task of their own, 21.33 [Definitions and tools on the pilot].
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
-- [ ] #2 The signed definitions are synced on the pilot, and an unsigned version is refused there
-- [ ] #3 A sandbox on the pilot reaches tools only through the gateway, and the backlog tools are approved and answer
-- [ ] #4 The pages run on the platform server behind the login
-- [ ] #5 make pilot-test passed before the deployment, and the proof of the pilot covers all new services after it
+- [ ] #2 The pages run on the platform server behind the login
+- [ ] #3 make pilot-test passed before the deployment, and the proof of the pilot covers all new services after it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -167,15 +167,27 @@ Asked 2026-12-26T19:10:41Z by @claude
 
 > **How should your browser reach tada on the pilot?** Recommendation: way A, an address of its own in the VPN, `http://10.78.0.254`. It costs nothing, needs no certificate and makes nothing public. The browser says "not secure", although the VPN encrypts; open tada only while the VPN is on. The alternative is way B, https with a name in a domain of yours: safer in foreign networks, but the name becomes public, and the server gets a key that can change your DNS.
 
+Answered 2026-12-26T19:44:37Z by @mstarch
+
+> Way A, the own address in the VPN. Yes, as recommended (owner, 2026-12-26).
+
 ### Q2
 
 Asked 2026-12-26T19:10:42Z by @claude
 
 > **May the pages go first, alone?** This would change your decision of 2026-12-23 for one roll-out. Recommendation: yes. Signed definitions and tools for agents follow in a task of their own, with a second proof and a second yes. That costs no money, about 15 more minutes without runs, and one more rehearsal. Together, the pages would wait for the larger part.
 
+Answered 2026-12-26T19:44:37Z by @mstarch
+
+> The pages go first, alone. This replaces the decision of 2026-12-23. Yes, as recommended (owner, 2026-12-26).
+
 ### Q3
 
 Asked 2026-12-26T19:10:43Z by @claude
 
 > **Should your phone get into the VPN in the same roll-out?** Recommendation: yes, if you want to decide there. You need the WireGuard app and make a key on the phone. It then reaches everything in the VPN, as your computer does; Forgejo, Grafana and SSH still ask for their own login. Later is possible too, but needs another set-up and proof. If you lose the phone, its access is removed with one command.
+
+Answered 2026-12-26T19:44:39Z by @mstarch
+
+> The phone gets into the VPN in the same roll-out. Yes, as recommended (owner, 2026-12-26).
 <!-- SECTION:QUESTIONS:END -->
