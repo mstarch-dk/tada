@@ -1,5 +1,5 @@
 import { ConnectError } from "@connectrpc/connect";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLoad, type Api } from "./api";
 import { types } from "./edit";
 import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backlog_pb";
@@ -7,8 +7,9 @@ import { BacklogMap } from "./map";
 import { groupOf, groups, holdsBack, isOpen, know, newRanks, openRequests, personReasons, samePriority, type Group, type Known } from "./plan";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
+import { chosen, Combo, milestoneOptions, Several, useNames, type Names, type Option } from "./suggest";
 import { plain, Text } from "./text";
-import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
+import { backlogAddress, Badge, go, isNumber, ItemLink, Link, mayChange, Problem, Section } from "./ui";
 
 /** The ids of items whose change nobody has decided about. */
 export async function undecidedItems(api: Api): Promise<string[]> {
@@ -136,19 +137,18 @@ function MapPage({ api, repository, query, address, roles }: View & { roles: str
 }
 
 function MilestoneChoice({ milestones, value, onChange }: { milestones: Milestone[]; value: string; onChange: (key: string) => void }) {
+  const [text, setText] = useState("");
   if (milestones.length === 0 && !value) return null;
+  // Here an archived one can be looked at too.
+  const options = milestoneOptions(milestones).map((option) => ({ ...option, old: false }));
   return (
-    <label>
-      Milestone{" "}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">All</option>
-        {milestones.map((m) => (
-          <option key={m.key} value={m.key}>
-            {plain(m.title)} ({m.doneCount} of {m.itemCount} done)
-          </option>
-        ))}
-      </select>
-    </label>
+    <Several
+      single name="Milestone" kind="known" field={{ ...chosen(value), text }} options={options}
+      onChange={({ values: [next = ""], text }) => {
+        setText(text);
+        if (next !== value) onChange(next);
+      }}
+    />
   );
 }
 
@@ -277,6 +277,7 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
     return items;
   }, `list ${repository} ${JSON.stringify(filters)}`);
   const items = loaded.data ?? [];
+  const { names, error: noNames, ask } = useNames(api, repository);
   const active = describe(filters, milestones.data ?? []);
   // A move is about the neighbours, so all of them must be there.
   const canOrder = canChange && active.length === 0;
@@ -302,7 +303,8 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
 
   return (
     <>
-      <FilterForm filters={filters} milestones={milestones.data ?? []} onChange={(change) => go(address(change))} />
+      <FilterForm filters={filters} milestones={milestones.data ?? []} names={names} onFocus={ask} onChange={(change) => go(address(change))} onItem={(number) => go(backlogAddress(repository, number))} />
+      {noNames && <Problem error={noNames} />}
       <ActiveFilters active={active} onRemove={(names) => go(address(Object.fromEntries(names.map((name) => [name, ""]))))} />
       {milestones.error && <Problem error={milestones.error} />}
       {error && <NotMoved error={error} />}
@@ -381,7 +383,7 @@ function nothing(active: string[]): string {
 }
 
 /** A choice counts at once, and takes along what stands in the fields. */
-function FilterForm({ filters, milestones, onChange }: { filters: Filters; milestones: Milestone[]; onChange: (change: Record<string, string>) => void }) {
+function FilterForm({ filters, milestones, names, onFocus, onChange, onItem }: { filters: Filters; milestones: Milestone[]; names: Names; onFocus: () => void; onChange: (change: Record<string, string>) => void; onItem: (number: string) => void }) {
   const form = useRef<HTMLFormElement>(null);
   const apply = (change: Record<string, string> = {}) => {
     const fields = new FormData(form.current!);
@@ -408,15 +410,14 @@ function FilterForm({ filters, milestones, onChange }: { filters: Filters; miles
     <form
       ref={form}
       className="filter-form"
+      onFocus={onFocus}
       onSubmit={(e) => {
         e.preventDefault();
         apply();
       }}
     >
       <div className="filters">
-        <label>
-          Search <TextFilter name="q" type="search" value={filters.q} placeholder="in all texts" />
-        </label>
+        <TextFilter title="Search" name="q" type="search" value={filters.q} placeholder="in all texts" options={names.items.filter(({ value }) => isNumber(value))} onPick={onItem} />
         <button type="submit">Search</button>
         {choice("state", "State", "All open", [["all", "All"], ...same(states)])}
       </div>
@@ -427,15 +428,9 @@ function FilterForm({ filters, milestones, onChange }: { filters: Filters; miles
           {choice("type", "Type", "All", same(types))}
           {choice("priority", "Priority", "All", same(priorities))}
           {choice("work", "Can begin or blocked", "All", Object.entries(begins))}
-          <label>
-            Label <TextFilter name="label" value={filters.label} />
-          </label>
-          <label>
-            Assigned to <TextFilter name="assignee" value={filters.assignee} placeholder="login" />
-          </label>
-          <label>
-            Taken by <TextFilter name="taken" value={filters.taken} placeholder="login, or tada" />
-          </label>
+          <TextFilter title="Label" name="label" value={filters.label} options={names.labels} onPick={(label) => apply({ label })} />
+          <TextFilter title="Assigned to" name="assignee" value={filters.assignee} placeholder="login" options={names.assignees} onPick={(assignee) => apply({ assignee })} />
+          <TextFilter title="Taken by" name="taken" value={filters.taken} placeholder="login, or tada" options={names.takers} onPick={(taken) => apply({ taken })} />
           <button type="submit">Apply</button>
         </div>
       </details>
@@ -443,13 +438,23 @@ function FilterForm({ filters, milestones, onChange }: { filters: Filters; miles
   );
 }
 
-/** Counts when the form is sent, and follows the address when a filter is removed. */
-function TextFilter({ name, value, type, placeholder }: { name: string; value: string; type?: string; placeholder?: string }) {
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    field.current!.value = value;
-  }, [value]);
-  return <input ref={field} name={name} type={type} defaultValue={value} placeholder={placeholder} />;
+/** A text counts when the form is sent, a suggestion at once. It follows the address when a filter is removed. */
+function TextFilter({ title, name, value, type, placeholder, options, onPick }: { title: string; name: string; value: string; type?: string; placeholder?: string; options: Option[]; onPick: (value: string) => void }) {
+  const id = useId();
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <span>
+      <label htmlFor={id}>{title}</label>{" "}
+      <Combo
+        id={id} name={name} type={type} placeholder={placeholder} text={text} onText={setText} options={options}
+        onPick={({ value }) => {
+          setText(value);
+          onPick(value);
+        }}
+      />
+    </span>
+  );
 }
 
 type FilterName = (typeof filterNames)[number];
