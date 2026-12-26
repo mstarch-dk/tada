@@ -1090,7 +1090,7 @@ func TestSameGatesInEachMode(t *testing.T) {
 	results := map[string]passed{}
 	for name, run := range runs {
 		state := w.delivered(t, run)
-		p := passed{Tree: state.StagingTree, Requirements: w.text(t, "SELECT requirements::text FROM runs WHERE id = $1", run)}
+		p := passed{Tree: state.StagingTree, Requirements: w.text(t, "SELECT coalesce(requirements::text, '') FROM runs WHERE id = $1", run)}
 		for _, step := range state.Steps {
 			for _, g := range step.Gates {
 				assert.Equal(t, "passed", g.Outcome, "%s: %s: %s", name, g.Gate, g.Summary)
