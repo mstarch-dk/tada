@@ -262,6 +262,7 @@ func TestStartWithoutApproval(t *testing.T) {
 	item := w.item("marked", backlog.Change{})
 	w.release(w.operator, item)
 	w.exec("UPDATE work_items SET public = true WHERE id = $1", item)
+	w.exec("UPDATE repositories SET data_level = 'standard', data_level_set_by = 'x', data_level_set_at = now(), data_level_reason = 'test' WHERE id = (SELECT repository_id FROM work_items WHERE id = $1)", item)
 	set := withReviewer(t, definition.Model{Primary: claude})
 	begin := func(change func(*tadav1.StartRunRequest)) (string, error) {
 		m := &tadav1.StartRunRequest{WorkItemId: item.String(), WithoutApproval: true, WorkType: "bug_fix", Settings: &tadav1.RunSettings{Executor: "openhands", GatewayMode: "live", Model: "mistral-5-flash"}}
