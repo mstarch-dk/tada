@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-26T17:52:37Z'
-updated_date: '2026-12-26T22:19:21Z'
+updated_date: '2026-12-26T22:20:15Z'
 field_updated_at:
   status: '2026-12-26T19:18:29.904Z'
   assignee: '2026-12-26T19:18:29.904Z'
-  content: '2026-12-26T22:19:21.930Z'
+  content: '2026-12-26T22:20:15.771Z'
 labels:
   - go
 dependencies:
@@ -48,7 +48,7 @@ Measured on 2dfb3d7, without generated code: 45 % with the unit tests alone, 67 
 Review of the uncovered code found three bugs, each with a test that fails without the fix. 1: the limit on what a sandbox prints did not count, because io.Copy used ReadFrom of the embedded buffer. 2: a change that was read was lost if the context ended at that moment. 3: Sweep never tried again to take away the access of a user who was blocked already.
 
 Coverage on 1213f9a, without generated code, over the unit tests and all 21 suites that run the code in the test program: 82 % (internal 86 %, cmd 59 %). Unit tests alone: 46 %.
-promotion 84, runcreds 86, runcontrol 89, auth 90, sandbox/docker 88, sandbox/kubernetes 86, sandbox/sandboxtest 93, gates 91, gates/integrity 91, bugfix 81, backlog 88, environment 80, protection 88, platformconfig 83, evals 62.
+promotion 84, runcreds 86, runcontrol 89, auth 90, sandbox/docker 88, sandbox/kubernetes 86, sandbox/sandboxtest 93, gates 91, gates/integrity 91, bugfix 81, backlog 88, environment 87, protection 88, platformconfig 83, evals 62.
 Not measured: dev-e2e, kind-e2e and pilot-test, whose services run in containers. So cmd is too low, and evals too, which costs money to run.
 
 Second review (promotion, sandboxes, messages to an agent) found three bugs, each with a test that failed before: a Caused-by that somebody adds to a revert later never counted; one pull request whose branch was replaced by another history stopped the whole row of its repository; an interrupt just after the end of an agent was confirmed and logged as if it had worked. No bug in the sandboxes. New tests for them: a daemon without limits or without gVisor is refused, and what Exec says when the connection breaks or the pod is gone. What is still uncovered are mostly errors that are passed on.
