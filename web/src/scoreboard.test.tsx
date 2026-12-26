@@ -58,3 +58,21 @@ test("without work of a model, the page says so", async () => {
   await screen.findByText(/No model has worked on an item/);
   expect(asked).toEqual([180]);
 });
+
+test("each version of a model has its own row, and a provider stands above its models", async () => {
+  const use = { calls: 40n, outages: 2n, otherFailures: 1n, retries: 5n, medianSeconds: 12.4, cached: 0.75, costMicroeuro: 1_500_000n };
+  const row = { role: "implementer", model: "deepseek", provider: "openscale", type: "bug_fix" };
+  open("/models", {
+    scores: [{ ...row, version: "V-1", unchanged: 1 }, { ...row, version: "V-2", unchanged: 2 }, { ...row, versionUnknown: true, unchanged: 3 }],
+    providers: [{ provider: "openscale", total: { ...use, calls: 41n }, models: [{ model: "deepseek", version: "V-2", use }, { model: "qwen", use: { calls: 1n } }] }],
+  });
+  await screen.findByText("Providers");
+  const rows = [...document.querySelectorAll("tbody tr")].map((r) => r.textContent);
+  expect(rows).toHaveLength(6);
+  expect(rows[0]).toContain("deepseekversion V-1from openscale1 with a result");
+  expect(rows[1]).toContain("version V-2from openscale2 with a result");
+  expect(rows[2]).toContain("version not known");
+  expect(rows[3]).toBe("openscale4121512 s75 %€1.50");
+  expect(rows[4]).toBe("deepseekversion V-24021512 s75 %€1.50");
+  expect(rows[5]).toContain("qwen1");
+});

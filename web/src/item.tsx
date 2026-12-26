@@ -9,6 +9,7 @@ import { fieldName, History } from "./history";
 import { Created, newItemAddress, origins, type Origin } from "./newitem";
 import { isOpen, know, personReasons } from "./plan";
 import { planAddress } from "./planpage";
+import { QuickAdd } from "./quickadd";
 import { releaseAddress } from "./release";
 import { RequestEntry, type SendAnswer } from "./requests";
 import { Block, Note, plain, Text } from "./text";
@@ -41,6 +42,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
 
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>();
+  const [adding, setAdding] = useState(false);
   if (!data?.details.item) return loaded.error ? <Problem error={loaded.error} /> : <p className="note">Loading</p>;
   const { details, history, milestones } = data;
   const item = details.item!;
@@ -78,6 +80,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
         </Link>
       </p>
       <Title {...part}>
+        {save && !adding && <button onClick={() => setAdding(true)}>Add several sub-tasks</button>}
         {save &&
           (Object.keys(origins) as Origin["as"][])
             .filter((as) => as !== "blocks" || isOpen(item))
@@ -104,6 +107,7 @@ export function ItemPage({ api, repository, number, person }: { api: Api; reposi
       {loaded.error && <Problem error={loaded.error} />}
       {refusal && <Refused refusal={refusal} busy={busy} onShow={() => (setRefusal(undefined), loaded.reload())} onClose={() => setRefusal(undefined)} />}
       <Created api={api} repository={repository} details={details} canChange={save !== undefined} busy={busy} onLinked={loaded.reload} />
+      {save && adding && <QuickAdd api={api} repository={repository} parent={item} milestones={milestones} onCreated={loaded.reload} onClose={() => setAdding(false)} />}
       <Facts {...part} details={details} milestones={milestones} />
       {reasons.length > 0 && (
         <p className="warning">

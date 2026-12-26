@@ -45,4 +45,5 @@ func TestModels(t *testing.T) {
 	_, err = c.as("admin", "models", "unset", "implementer", c.repository)
 	require.ErrorContains(t, err, "no model is set there")
 	require.NotContains(t, c.do("models"), c.repository)
+	require.Regexp(t, `deepseek/deepseek-v4.1-flash +from openscale, family deepseek, not approved yet`, c.do("models"))
 }

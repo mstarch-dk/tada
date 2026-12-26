@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/model.proto.
  */
 export const file_tada_v1_model: GenFile = /*@__PURE__*/
-  fileDesc("ChN0YWRhL3YxL21vZGVsLnByb3RvEgd0YWRhLnYxIhMKEUxpc3RNb2RlbHNSZXF1ZXN0IkcKEkxpc3RNb2RlbHNSZXNwb25zZRIiCgZtb2RlbHMYASADKAsyEi50YWRhLnYxLlJvbGVNb2RlbBINCgVrbm93bhgCIAMoCSKjAQoJUm9sZU1vZGVsEgwKBHJvbGUYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRINCgVtb2RlbBgDIAEoCRIXCg9mcm9tX2RlZmluaXRpb24YBCABKAgSDgoGc2V0X2J5GAUgASgJEioKBnNldF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIb3B0aW9uYWwYByABKAgiQgoPU2V0TW9kZWxSZXF1ZXN0EgwKBHJvbGUYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRINCgVtb2RlbBgDIAEoCSISChBTZXRNb2RlbFJlc3BvbnNlMpoBCgxNb2RlbFNlcnZpY2USRwoKTGlzdE1vZGVscxIaLnRhZGEudjEuTGlzdE1vZGVsc1JlcXVlc3QaGy50YWRhLnYxLkxpc3RNb2RlbHNSZXNwb25zZSIAEkEKCFNldE1vZGVsEhgudGFkYS52MS5TZXRNb2RlbFJlcXVlc3QaGS50YWRhLnYxLlNldE1vZGVsUmVzcG9uc2UiAEJ+Cgtjb20udGFkYS52MUIKTW9kZWxQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChN0YWRhL3YxL21vZGVsLnByb3RvEgd0YWRhLnYxIhMKEUxpc3RNb2RlbHNSZXF1ZXN0InIKEkxpc3RNb2RlbHNSZXNwb25zZRIiCgZtb2RlbHMYASADKAsyEi50YWRhLnYxLlJvbGVNb2RlbBINCgVrbm93bhgCIAMoCRIpCgxrbm93bl9tb2RlbHMYAyADKAsyEy50YWRhLnYxLktub3duTW9kZWwiUQoKS25vd25Nb2RlbBIMCgRuYW1lGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEg4KBmZhbWlseRgDIAEoCRITCgtkYXRhX2xldmVscxgEIAMoCSKjAQoJUm9sZU1vZGVsEgwKBHJvbGUYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRINCgVtb2RlbBgDIAEoCRIXCg9mcm9tX2RlZmluaXRpb24YBCABKAgSDgoGc2V0X2J5GAUgASgJEioKBnNldF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIb3B0aW9uYWwYByABKAgiQgoPU2V0TW9kZWxSZXF1ZXN0EgwKBHJvbGUYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRINCgVtb2RlbBgDIAEoCSISChBTZXRNb2RlbFJlc3BvbnNlMpoBCgxNb2RlbFNlcnZpY2USRwoKTGlzdE1vZGVscxIaLnRhZGEudjEuTGlzdE1vZGVsc1JlcXVlc3QaGy50YWRhLnYxLkxpc3RNb2RlbHNSZXNwb25zZSIAEkEKCFNldE1vZGVsEhgudGFkYS52MS5TZXRNb2RlbFJlcXVlc3QaGS50YWRhLnYxLlNldE1vZGVsUmVzcG9uc2UiAEJ+Cgtjb20udGFkYS52MUIKTW9kZWxQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message tada.v1.ListModelsRequest
@@ -42,6 +42,13 @@ export type ListModelsResponse = Message<"tada.v1.ListModelsResponse"> & {
    * @generated from field: repeated string known = 2;
    */
   known: string[];
+
+  /**
+   * The same models, with what a choice depends on.
+   *
+   * @generated from field: repeated tada.v1.KnownModel known_models = 3;
+   */
+  knownModels: KnownModel[];
 };
 
 /**
@@ -50,6 +57,44 @@ export type ListModelsResponse = Message<"tada.v1.ListModelsResponse"> & {
  */
 export const ListModelsResponseSchema: GenMessage<ListModelsResponse> = /*@__PURE__*/
   messageDesc(file_tada_v1_model, 1);
+
+/**
+ * @generated from message tada.v1.KnownModel
+ */
+export type KnownModel = Message<"tada.v1.KnownModel"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * One provider can serve several models.
+   *
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * By its maker. A reviewer needs another one than the implementer.
+   *
+   * @generated from field: string family = 3;
+   */
+  family: string;
+
+  /**
+   * The levels of repositories that may use it. Empty: it is not approved yet.
+   *
+   * @generated from field: repeated string data_levels = 4;
+   */
+  dataLevels: string[];
+};
+
+/**
+ * Describes the message tada.v1.KnownModel.
+ * Use `create(KnownModelSchema)` to create a new message.
+ */
+export const KnownModelSchema: GenMessage<KnownModel> = /*@__PURE__*/
+  messageDesc(file_tada_v1_model, 2);
 
 /**
  * @generated from message tada.v1.RoleModel
@@ -106,7 +151,7 @@ export type RoleModel = Message<"tada.v1.RoleModel"> & {
  * Use `create(RoleModelSchema)` to create a new message.
  */
 export const RoleModelSchema: GenMessage<RoleModel> = /*@__PURE__*/
-  messageDesc(file_tada_v1_model, 2);
+  messageDesc(file_tada_v1_model, 3);
 
 /**
  * @generated from message tada.v1.SetModelRequest
@@ -137,7 +182,7 @@ export type SetModelRequest = Message<"tada.v1.SetModelRequest"> & {
  * Use `create(SetModelRequestSchema)` to create a new message.
  */
 export const SetModelRequestSchema: GenMessage<SetModelRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_model, 3);
+  messageDesc(file_tada_v1_model, 4);
 
 /**
  * @generated from message tada.v1.SetModelResponse
@@ -150,7 +195,7 @@ export type SetModelResponse = Message<"tada.v1.SetModelResponse"> & {
  * Use `create(SetModelResponseSchema)` to create a new message.
  */
 export const SetModelResponseSchema: GenMessage<SetModelResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_model, 4);
+  messageDesc(file_tada_v1_model, 5);
 
 /**
  * ModelService says which model the agents of each role use, so that nobody has to

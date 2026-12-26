@@ -149,6 +149,30 @@ func (t target) route(level string) (Route, bool) {
 	return Route{}, false
 }
 
+// About returns the provider of a model, and the data levels that allow it: none
+// for a model that is not approved yet.
+func About(model string) (provider string, levels []string) {
+	t, ok := targets[model]
+	if !ok {
+		return "", nil
+	}
+	for _, r := range t.model.Routes {
+		levels = append(levels, r.Levels...)
+	}
+	slices.Sort(levels)
+	return t.provider.Name, slices.Compact(levels)
+}
+
+// NamesVersions says whether a provider tells which version of a model answers.
+func NamesVersions(provider string) bool {
+	for _, t := range targets {
+		if t.provider.Name == provider {
+			return t.provider.Catalog != nil
+		}
+	}
+	return false
+}
+
 // Allows says whether the code of a repository with this data level may go to a
 // model. The gateway asks the same for each call; whoever starts something can ask
 // before it costs money.
