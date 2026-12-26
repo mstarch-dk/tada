@@ -4,6 +4,9 @@ title: Go code quality (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
+updated_date: '2026-12-26T17:58:37Z'
+field_updated_at:
+  content: '2026-12-26T17:58:37.800Z'
 labels:
   - go
   - epic
@@ -25,4 +28,11 @@ An assessment of the Go code on 2026-12-26 found good code without a need for a 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Every sub-task is done, or the owner has decided to drop it
+- [ ] #2 One consolidated test on main after the last sub-task that changes code has passed: make check with every suite that the pull requests skipped
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decided by the owner on 2026-12-26: no slow checks for each pull request of this refactoring, and one consolidated test after it. Skipped so far: 50.1 (pull request 164): dev-e2e, kind-e2e, bugfix-test.
+<!-- SECTION:NOTES:END -->
