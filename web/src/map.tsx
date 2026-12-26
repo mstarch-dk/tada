@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import type { BacklogItem } from "./gen/tada/v1/backlog_pb";
 import { bandsOf, draw, groupOf, groups, isOpen, personReasons, type Band, type Known } from "./plan";
-import { Text } from "./text";
-import { Badge, ItemLink, backlogAddress, Link } from "./ui";
+import { newItemAddress } from "./newitem";
+import { plain, Text } from "./text";
+import { Badge, ItemLink, backlogAddress, isNumber, Link } from "./ui";
 
 // In the units of the drawing, which are pixels. The style sheet has the rest.
 const width = 184;
@@ -11,7 +12,7 @@ const gap = { x: 32, y: 14 };
 const perRow = 5;
 
 /** A drawing for each epic: its open items, and arrows from what has to be done first. */
-export function BacklogMap({ repository, items, known, finished }: { repository: string; items: BacklogItem[]; known: Known; finished: boolean }) {
+export function BacklogMap({ repository, items, known, finished, canChange }: { repository: string; items: BacklogItem[]; known: Known; finished: boolean; canChange: boolean }) {
   const [near, setNear] = useState<string>();
   const bands = useMemo(() => bandsOf(items, known), [items, known]);
   // What the pointed item waits for, and what waits for it.
@@ -26,7 +27,7 @@ export function BacklogMap({ repository, items, known, finished }: { repository:
   return (
     <>
       {shown.map((band) => (
-        <BandOfItems key={band.epic?.number ?? ""} repository={repository} band={band} known={known} finished={finished} related={related} onNear={setNear} />
+        <BandOfItems key={band.epic?.number ?? ""} repository={repository} band={band} known={known} finished={finished} canChange={canChange} related={related} onNear={setNear} />
       ))}
       {hidden > 0 && <p className="note">{hidden === 1 ? "One finished epic is" : `${hidden} finished epics are`} not shown.</p>}
     </>
@@ -38,11 +39,12 @@ interface BandProps {
   band: Band;
   known: Known;
   finished: boolean;
+  canChange: boolean;
   related?: Set<string>;
   onNear: (number?: string) => void;
 }
 
-function BandOfItems({ repository, band, known, finished, related, onNear }: BandProps) {
+function BandOfItems({ repository, band, known, finished, canChange, related, onNear }: BandProps) {
   const { epic } = band;
   const drawing = useMemo(() => draw(band.items.filter((item) => finished || isOpen(item)), perRow), [band, finished]);
   const place = ({ column, row }: { column: number; row: number }) => ({ x: column * (width + gap.x), y: row * (height + gap.y) });
@@ -60,6 +62,11 @@ function BandOfItems({ repository, band, known, finished, related, onNear }: Ban
         <span className="progress">
           <progress max={Math.max(band.total, 1)} value={band.done} /> {band.done} of {band.total} done
         </span>
+        {epic && canChange && isNumber(epic.number) && (
+          <Link to={newItemAddress(repository, "parent", epic.number)} button label={`Add sub-task to ${plain(epic.number)}`}>
+            Add sub-task
+          </Link>
+        )}
       </div>
       {epic && <Waiting repository={repository} item={epic} known={known} />}
       {reasons.length > 0 && (
