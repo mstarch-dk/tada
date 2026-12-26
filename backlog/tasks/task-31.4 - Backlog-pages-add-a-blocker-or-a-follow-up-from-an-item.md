@@ -1,13 +1,13 @@
 ---
 id: TASK-31.4
 title: 'Backlog pages: add a blocker or a follow-up from an item'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-26T10:42:56Z'
+updated_date: '2026-12-26T10:51:32Z'
 field_updated_at:
-  status: '2026-12-26T09:51:48.471Z'
+  status: '2026-12-26T10:51:32.073Z'
   assignee: '2026-12-26T09:51:48.471Z'
   content: '2026-12-26T10:42:56.032Z'
 labels:
@@ -40,6 +40,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T10:42:56Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T10:51:32Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description

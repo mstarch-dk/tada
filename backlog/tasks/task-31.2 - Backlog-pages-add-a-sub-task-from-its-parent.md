@@ -1,13 +1,13 @@
 ---
 id: TASK-31.2
 title: 'Backlog pages: add a sub-task from its parent'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:34Z'
-updated_date: '2026-12-26T10:42:55Z'
+updated_date: '2026-12-26T10:51:31Z'
 field_updated_at:
-  status: '2026-12-26T09:51:47.911Z'
+  status: '2026-12-26T10:51:31.030Z'
   assignee: '2026-12-26T09:51:47.911Z'
   content: '2026-12-26T10:42:55.513Z'
 labels:
@@ -40,6 +40,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T10:42:55Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T10:51:31Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
