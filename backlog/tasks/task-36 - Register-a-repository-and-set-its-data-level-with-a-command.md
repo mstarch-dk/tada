@@ -1,13 +1,13 @@
 ---
 id: TASK-36
 title: Register a repository and set its data level with a command
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T07:32:05Z'
-updated_date: '2026-12-26T08:58:00Z'
+updated_date: '2026-12-26T10:49:41Z'
 field_updated_at:
-  status: '2026-12-25T21:31:45.615Z'
+  status: '2026-12-26T10:49:41.533Z'
   assignee: '2026-12-25T21:31:45.615Z'
   content: '2026-12-26T08:58:00.456Z'
 labels:
@@ -51,6 +51,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T08:58:00Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7]}
+  - at: '2026-12-26T10:49:41Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
