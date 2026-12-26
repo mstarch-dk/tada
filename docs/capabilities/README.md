@@ -142,7 +142,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *Is there choice, and a fallback?* **Score 4.**
 
-**Today:** Anthropic, Hetzner and Mistral work behind [one gateway](../../internal/modelgateway/README.md) that meters every call, limits its cost, and can record and replay. There is one executor, OpenHands. If a provider is down, a call is tried again, but no other provider takes over.
+**Today:** Anthropic, Hetzner and Mistral work behind [one gateway](../../internal/modelgateway/README.md) that meters every call, limits its cost, and can record and replay. OpenScale is built in and closed until [ADR-0048](../adr/0048-approve-openscale-for-the-level-standard-after-its-answers.md) is accepted. There is one executor, OpenHands. If a provider is down, a call is tried again, but no other provider takes over.
 
 | Level | Means |
 | --- | --- |

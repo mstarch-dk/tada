@@ -14,6 +14,9 @@ var cutOff = map[string]string{
 	"mistral": `{"id":"i","model":"m","choices":[{"finish_reason":"length","message":{"content":"Two.","tool_calls":[
 		{"id":"a","function":{"name":"terminal","arguments":"{\"command\":\"ls\"}"}},
 		{"id":"b","function":{"name":"file_editor","arguments":"{\"command\":\"create\",\"file_te"}}]}}],"usage":{"prompt_tokens":1,"completion_tokens":7}}`,
+	"openscale": `{"id":"i","model":"m","choices":[{"finish_reason":"length","message":{"content":"Two.","tool_calls":[
+		{"id":"a","type":"function","function":{"name":"terminal","arguments":"{\"command\":\"ls\"}"}},
+		{"id":"b","type":"function","function":{"name":"file_editor","arguments":"{\"command\":\"create\",\"file_te"}}]}}],"usage":{"prompt_tokens":1,"completion_tokens":7}}`,
 }
 
 const cutMessage = `{"id":"i","model":"m","stop_reason":"max_tokens","usage":{"input_tokens":1,"output_tokens":7},"content":[
@@ -22,7 +25,7 @@ const cutMessage = `{"id":"i","model":"m","stop_reason":"max_tokens","usage":{"i
 
 func TestCutOffCall(t *testing.T) {
 	for name, target := range targets {
-		if name == "stub-model" {
+		if target.provider.Name == "stub" {
 			continue // only in these tests
 		}
 		t.Run(name, func(t *testing.T) {

@@ -45,6 +45,7 @@ provider_keys:
   mistral: ""
   anthropic: ""
   hetzner: ""
+  openscale: ""
 alerts:
   smtp_password: set-me
   heartbeat_url: set-me
