@@ -1,15 +1,15 @@
 ---
 id: TASK-31.3
 title: 'Backlog pages: add several items quickly'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:34Z'
-updated_date: '2026-12-26T15:29:44Z'
+updated_date: '2026-12-26T15:33:49Z'
 field_updated_at:
-  status: '2026-12-26T15:27:18.169Z'
+  status: '2026-12-26T15:33:49.561Z'
   assignee: '2026-12-26T15:27:18.169Z'
-  content: '2026-12-26T15:29:44.554Z'
+  content: '2026-12-26T15:33:49.561Z'
 labels:
   - backlog
   - ui
@@ -37,6 +37,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T15:29:44Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T15:33:49Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -71,3 +74,9 @@ To split an epic, each item needs the full form today. A person should be able t
 #2 The session was ended between two titles: the title stayed in a field of its own with "you are not logged in", and what was typed after it stayed too. Sending it again and removing it: in the test, also with hostile text.
 #3 Ready and draft, chosen once, wide and at 390 px.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Add several sub-tasks stands at the top of an item: a title and Enter create a sub-task, and the next title can be typed at once. A refused title stays in a field of its own with the reason. Ready or draft is chosen once. Only the pages changed. make check passed on 5f0aa62.
+<!-- SECTION:FINAL_SUMMARY:END -->
