@@ -96,6 +96,36 @@ func TestTwoModelsOnOneItem(t *testing.T) {
 	assert.InDelta(t, 7, find(t, scores, reviewer, "c", "bug_fix").CostPerAccepted.Value, 0)
 }
 
+// TestTwoVersionsOfOneModel: a version that failed keeps its result when the next
+// one finishes the item, and each is ranked for itself.
+func TestTwoVersionsOfOneModel(t *testing.T) {
+	const name = "deepseek/deepseek-v4.1-flash"
+	version := func(rows []row, v string) []row {
+		for i := range rows {
+			rows[i].Provider, rows[i].Version = "openscale", v
+		}
+		return rows
+	}
+	// The same twelve items, the newest runs first.
+	rows := append(version(items(0, 12, 11, name, 100), "V-2"), version(items(0, 12, 2, name, 100), "V-1")...)
+	rows = append(rows, version(items(50, 1, 0, name, 100), "")...)
+	// It never got to a call, so only tada knows the provider.
+	none := items(60, 1, 0, "claude-sonnet-5-5", 0)
+	scores, rankings := score(append(rows, none...))
+	require.Len(t, scores, 4)
+	got := map[string]*tadav1.ModelScore{}
+	for _, s := range scores {
+		got[label(s)] = s
+	}
+	require.Contains(t, got, name+" (V-1)")
+	assert.Equal(t, []int32{2, 10}, []int32{got[name+" (V-1)"].Unchanged, got[name+" (V-1)"].NotFinished})
+	assert.Equal(t, []int32{11, 1}, []int32{got[name+" (V-2)"].Unchanged, got[name+" (V-2)"].NotFinished})
+	assert.True(t, got[name+" (version not known)"].VersionUnknown)
+	assert.Equal(t, "anthropic", got["claude-sonnet-5-5"].Provider)
+	assert.False(t, got["claude-sonnet-5-5"].VersionUnknown, "its provider names none")
+	assert.Equal(t, []string{name + " (V-2)", name + " (V-1)"}, rankings[0].ByAccepted)
+}
+
 // TestFurtherTries: criterion 2. The failures of a model on an item that it
 // finished later, and on others, are in the cost of what was accepted.
 func TestFurtherTries(t *testing.T) {
