@@ -2956,7 +2956,7 @@ limits:
     compare: 65536 characters
     by: backlog-tools
     set: constant
-    at: ['internal/backlog/rework.go: if body == i.Body || text("", body, bodyText, false) != nil']
+    at: ['internal/backlog/rework_plan.go: if body == i.Body || text("", body, bodyText, false) != nil']
     per: item
     protects: stability
     effect: cuts
@@ -3297,8 +3297,8 @@ left_out:
   - {in: internal/modelgateway/gateway.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/mcpgateway/gateway.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/backlog/rework.go, text: '> 200', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/backlog/rework.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
-  - {in: internal/backlog/rework.go, text: '> 100 ', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/rework_plan.go, text: '> 1000', reason: 'Shortens a text of tada itself for a list or a sentence'}
+  - {in: internal/backlog/rework_plan.go, text: '> 100 ', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/bugfix/prompt.go, text: '< 20', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: cmd/tada/import.go, text: '> 80', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: cmd/tada/item_output.go, reason: 'Shortens a text of tada itself for a list or a sentence'}

@@ -218,6 +218,17 @@ type confirmed struct {
 	inSpiteOf        []string
 }
 
+// decision is what a person says about a change: a yes to it, or a no, which also
+// takes back a yes.
+type decision struct {
+	caller   auth.Caller
+	run      uuid.UUID
+	tree     string
+	reason   string
+	approved bool
+	taken    confirmed
+}
+
 func (a API) decide(ctx context.Context, id, tree, reason string, approved bool, taken confirmed) (exception bool, err error) {
 	caller, ok := auth.CallerFrom(ctx)
 	if !ok {
@@ -234,6 +245,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 	case utf8.RuneCountInString(reason) > 1900 || strings.ContainsRune(reason, 0):
 		return false, refuse(connect.CodeInvalidArgument, "the reason is too long: at most 1900 characters")
 	}
+	d := decision{caller, run, tree, reason, approved, taken}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		if _, err := q.LockChange(ctx, pg.UUID(run)); isNoRows(err) {
@@ -245,83 +257,105 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 		if err != nil {
 			return err
 		}
-		if !c.StagingTree.Valid || c.WithdrawnReason.Valid || c.Status != "succeeded" {
-			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
-		}
-		if err := sameTree(c, tree); err != nil {
+		if err := d.possible(c); err != nil {
 			return err
 		}
-		decided := c.Approval != nil
-		if decided && (approved || c.Approval.Decision != "approved") {
-			return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
-		}
-		if approved && c.byPermission() {
-			return refuse(connect.CodeFailedPrecondition, "this change goes to GitHub without an approval; decide about it there, or reject it here")
-		}
-		if approved && len(c.Problems) > 0 {
-			return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
-		}
-		if approved {
-			if err := accepts(c.Open, taken.inSpiteOf, reason); err != nil {
-				return err
-			}
-		}
-		var evidence Evidence
-		if approved {
-			// What the approver saw, and not what is in the database now.
-			if evidence, err = a.Objects.Evidence(ctx, c); err != nil {
-				return err
-			}
-			if count := evidence.Unseen(); count != taken.unseen {
-				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("the difference does not show %d files of this change, and you confirmed %d; look at it again", count, taken.unseen))
-			}
-			if count := toConfirm(c.mode(), evidence.Criteria); count != taken.notShown {
-				return refuse(connect.CodeFailedPrecondition, fmt.Sprintf("no test shows %d acceptance criteria of this change, and you confirmed %d; look at it again", count, taken.notShown))
-			}
-		}
-		event := "change.approved"
-		if decided {
+		event := "change.rejected"
+		switch {
+		case approved:
+			event = "change.approved"
+			exception, err = a.approve(ctx, tx, d, c)
+		case c.Approval != nil:
 			// The approval stays in the history. integrations closes the pull
 			// request, if there is one.
 			event = "change.approval_taken_back"
-			if err := caller.May(auth.Approve); err != nil {
-				return err
+			if err = caller.May(auth.Approve); err == nil {
+				err = d.withdraw(ctx, q)
 			}
-		} else if _, exception, err = auth.Decide(ctx, tx, caller, auth.Decision{RunID: run, TreeHash: tree, Approved: approved, Reason: reason, InSpiteOf: taken.inSpiteOf}); err != nil {
-			return err
-		}
-		if approved {
-			if evidence.Note != nil {
-				if err := backlog.ApproveNote(ctx, q, backlog.Person(caller), run, *evidence.Note); err != nil {
-					return err
-				}
-			}
-		} else {
-			if !decided {
-				event = "change.rejected"
-			}
-			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pg.UUID(run), Reason: Rejected + reason})
-			if err != nil {
-				return err
-			}
-			if count == 0 {
-				return refuse(connect.CodeFailedPrecondition, "the change is on the product already")
-			}
-			if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(caller.ID)}), q.GiveToPerson(ctx, pg.UUID(run))); err != nil {
-				return err
+		default:
+			if exception, err = d.store(ctx, tx); err == nil {
+				err = d.withdraw(ctx, q)
 			}
 		}
-		about, err := json.Marshal(map[string]any{"tree": tree, "reason": shorten(reason, 1000), "exception": exception,
-			"unseen": taken.unseen, "not_shown": taken.notShown, "in_spite_of": append([]string{}, taken.inSpiteOf...)})
 		if err != nil {
 			return err
 		}
-		return q.WriteEvent(ctx, db.WriteEventParams{
-			Type: event, Service: "api", PersonID: pg.UUID(caller.ID), RepositoryID: c.RepositoryID,
-			WorkItemID: c.WorkItemID, RunID: pg.UUID(run), Data: about,
-		})
+		return d.write(ctx, q, c, event, exception)
 	})
 	return exception, err
+}
+
+// possible refuses a decision that the state of the change does not allow.
+func (d decision) possible(c Change) error {
+	if !c.StagingTree.Valid || c.WithdrawnReason.Valid || c.Status != "succeeded" {
+		return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+	}
+	if err := sameTree(c, d.tree); err != nil {
+		return err
+	}
+	if c.Approval != nil && (d.approved || c.Approval.Decision != "approved") {
+		return refuse(connect.CodeFailedPrecondition, "somebody has decided about this change already")
+	}
+	if !d.approved {
+		return nil
+	}
+	if c.byPermission() {
+		return refuse(connect.CodeFailedPrecondition, "this change goes to GitHub without an approval; decide about it there, or reject it here")
+	}
+	if len(c.Problems) > 0 {
+		return refuse(connect.CodeFailedPrecondition, strings.Join(c.Problems, " "))
+	}
+	return accepts(c.Open, d.taken.inSpiteOf, d.reason)
+}
+
+// approve stores a yes, to exactly what the approver saw.
+func (a API) approve(ctx context.Context, tx pgx.Tx, d decision, c Change) (exception bool, err error) {
+	// What the approver saw, and not what is in the database now.
+	evidence, err := a.Objects.Evidence(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	if count := evidence.Unseen(); count != d.taken.unseen {
+		return false, refuse(connect.CodeFailedPrecondition, fmt.Sprintf("the difference does not show %d files of this change, and you confirmed %d; look at it again", count, d.taken.unseen))
+	}
+	if count := toConfirm(c.mode(), evidence.Criteria); count != d.taken.notShown {
+		return false, refuse(connect.CodeFailedPrecondition, fmt.Sprintf("no test shows %d acceptance criteria of this change, and you confirmed %d; look at it again", count, d.taken.notShown))
+	}
+	if exception, err = d.store(ctx, tx); err != nil || evidence.Note == nil {
+		return exception, err
+	}
+	return exception, backlog.ApproveNote(ctx, db.New(tx), backlog.Person(d.caller), d.run, *evidence.Note)
+}
+
+// store writes the decision, if the rules on approvals allow it to this person.
+func (d decision) store(ctx context.Context, tx pgx.Tx) (exception bool, err error) {
+	_, exception, err = auth.Decide(ctx, tx, d.caller, auth.Decision{RunID: d.run, TreeHash: d.tree, Approved: d.approved, Reason: d.reason, InSpiteOf: d.taken.inSpiteOf})
+	return exception, err
+}
+
+// withdraw takes the change away, and gives its item back to a person.
+func (d decision) withdraw(ctx context.Context, q *db.Queries) error {
+	count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pg.UUID(d.run), Reason: Rejected + d.reason})
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return refuse(connect.CodeFailedPrecondition, "the change is on the product already")
+	}
+	return errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(d.caller.ID)}), q.GiveToPerson(ctx, pg.UUID(d.run)))
+}
+
+// write puts the decision into the audit log.
+func (d decision) write(ctx context.Context, q *db.Queries, c Change, event string, exception bool) error {
+	about, err := json.Marshal(map[string]any{"tree": d.tree, "reason": shorten(d.reason, 1000), "exception": exception,
+		"unseen": d.taken.unseen, "not_shown": d.taken.notShown, "in_spite_of": append([]string{}, d.taken.inSpiteOf...)})
+	if err != nil {
+		return err
+	}
+	return q.WriteEvent(ctx, db.WriteEventParams{
+		Type: event, Service: "api", PersonID: pg.UUID(d.caller.ID), RepositoryID: c.RepositoryID,
+		WorkItemID: c.WorkItemID, RunID: pg.UUID(d.run), Data: about,
+	})
 }
 
 // accepts refuses an approval that does not name exactly what is open: the gates

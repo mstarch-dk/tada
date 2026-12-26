@@ -77,6 +77,9 @@ type defined struct {
 // NewPlan makes a plan from the stages of a gate step and the definitions of the
 // gates.
 func NewPlan(stages [][]string, gates map[string]definition.Gate) (*Plan, error) {
+	if len(stages) == 0 {
+		return nil, errors.New("a plan needs a gate")
+	}
 	plan := &Plan{gates: map[string]defined{}}
 	var before []string // checks in earlier stages
 	for i, stage := range stages {
@@ -90,61 +93,86 @@ func NewPlan(stages [][]string, gates map[string]definition.Gate) (*Plan, error)
 			if _, twice := plan.gates[gate.Check]; twice {
 				return nil, fmt.Errorf("the gate %s: the check %s is in the plan twice", name, gate.Check)
 			}
-			result, ok := rule.Results[gate.Check]
-			if !ok {
-				return nil, fmt.Errorf("the gate %s: there is no check %s", name, gate.Check)
-			}
-			pass, err := rule.Compile(gate.Pass, result)
+			made, err := define(name, gate)
 			if err != nil {
-				return nil, fmt.Errorf("the rule of the gate %s: %w", name, err)
-			}
-			made := defined{name: Gate(name), rule: pass, warns: gate.OnFailure == definition.Warn, person: gate.OnFailure == definition.Person}
-			needed := slices.ContainsFunc(checks, func(c check) bool {
-				return slices.Contains(c.needs, gate.Check) || len(c.names) > 1 && slices.Contains(c.names, gate.Check)
-			})
-			if (made.warns || made.person) && slices.Contains(blocking, gate.Check) {
-				return nil, fmt.Errorf("the gate %s: the check %s always blocks, so on_failure cannot be %s", name, gate.Check, gate.OnFailure)
-			}
-			if gate.When != "" {
-				if needed {
-					return nil, fmt.Errorf("the gate %s: others need its check, so it always applies and can have no when", name)
-				}
-				if made.when, err = rule.CompileWhen(gate.When); err != nil {
-					return nil, fmt.Errorf("the rule when of the gate %s: %w", name, err)
-				}
+				return nil, err
 			}
 			plan.gates[gate.Check] = made
-			used = append(used, gate.Check)
-			names = append(names, Gate(name))
+			used, names = append(used, gate.Check), append(names, made.name)
 		}
-		var found []check
-		for _, c := range checks {
-			here := slices.ContainsFunc(c.names, func(name string) bool { return slices.Contains(used, name) })
-			if !here {
-				continue
-			}
-			for _, name := range c.names {
-				if !slices.Contains(used, name) {
-					return nil, fmt.Errorf("stage %d: %s share a sandbox, so all of them must be in it", i+1, strings.Join(c.names, ", "))
-				}
-			}
-			for _, name := range c.needs {
-				if !slices.Contains(before, name) {
-					return nil, fmt.Errorf("stage %d: %s needs %s in an earlier stage", i+1, strings.Join(c.names, ", "), name)
-				}
-			}
-			found = append(found, c)
-		}
-		if len(found) == 0 {
-			return nil, fmt.Errorf("stage %d has no gate", i+1)
+		found, err := checksOf(used, before)
+		if err != nil {
+			return nil, fmt.Errorf("stage %d%w", i+1, err)
 		}
 		plan.stages, plan.order = append(plan.stages, found), append(plan.order, names)
 		before = append(before, used...)
 	}
-	if len(plan.stages) == 0 {
-		return nil, errors.New("a plan needs a gate")
-	}
 	return plan, nil
+}
+
+// define reads the rules of a gate, and refuses what its check does not allow.
+func define(name string, gate definition.Gate) (defined, error) {
+	made := defined{name: Gate(name), warns: gate.OnFailure == definition.Warn, person: gate.OnFailure == definition.Person}
+	result, ok := rule.Results[gate.Check]
+	if !ok {
+		return made, fmt.Errorf("the gate %s: there is no check %s", name, gate.Check)
+	}
+	var err error
+	if made.rule, err = rule.Compile(gate.Pass, result); err != nil {
+		return made, fmt.Errorf("the rule of the gate %s: %w", name, err)
+	}
+	if (made.warns || made.person) && slices.Contains(blocking, gate.Check) {
+		return made, fmt.Errorf("the gate %s: the check %s always blocks, so on_failure cannot be %s", name, gate.Check, gate.OnFailure)
+	}
+	if gate.When == "" {
+		return made, nil
+	}
+	if needed(gate.Check) {
+		return made, fmt.Errorf("the gate %s: others need its check, so it always applies and can have no when", name)
+	}
+	if made.when, err = rule.CompileWhen(gate.When); err != nil {
+		return made, fmt.Errorf("the rule when of the gate %s: %w", name, err)
+	}
+	return made, nil
+}
+
+// needed says whether another check needs this one, or shares a sandbox with it.
+func needed(name string) bool {
+	return slices.ContainsFunc(checks, func(c check) bool {
+		return slices.Contains(c.needs, name) || len(c.names) > 1 && slices.Contains(c.names, name)
+	})
+}
+
+// checksOf returns what runs in a stage for the checks that its gates use. Those of
+// the stages before have passed by then. The text of an error follows the number
+// of the stage.
+func checksOf(used, before []string) (found []check, err error) {
+	for _, c := range checks {
+		if !slices.ContainsFunc(c.names, func(name string) bool { return slices.Contains(used, name) }) {
+			continue
+		}
+		if len(without(c.names, used)) > 0 {
+			return nil, fmt.Errorf(": %s share a sandbox, so all of them must be in it", strings.Join(c.names, ", "))
+		}
+		if missing := without(c.needs, before); len(missing) > 0 {
+			return nil, fmt.Errorf(": %s needs %s in an earlier stage", strings.Join(c.names, ", "), missing[0])
+		}
+		found = append(found, c)
+	}
+	if len(found) == 0 {
+		return nil, errors.New(" has no gate")
+	}
+	return found, nil
+}
+
+// without returns the names that are not in the others.
+func without(names, others []string) (rest []string) {
+	for _, name := range names {
+		if !slices.Contains(others, name) {
+			rest = append(rest, name)
+		}
+	}
+	return rest
 }
 
 // Phase1 is the plan for a change that has none: the seven gates of ADR-0023,

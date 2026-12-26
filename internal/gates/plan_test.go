@@ -40,18 +40,25 @@ func TestPlan(t *testing.T) {
 	gates["slow"] = definition.Gate{Name: "slow", Check: "tests", Pass: "true"}
 	gates["wrong"] = definition.Gate{Name: "wrong", Check: "secrets", Pass: "result.commands == 1"}
 	gates["magic"] = definition.Gate{Name: "magic", Check: "magic", Pass: "true"}
+	gates["loose"] = definition.Gate{Name: "loose", Check: "secrets", Pass: "true", OnFailure: definition.Warn}
+	gates["sometimes"] = definition.Gate{Name: "sometimes", Check: "tests", Pass: "true", When: "true"}
+	gates["never"] = definition.Gate{Name: "never", Check: "only_tests", Pass: "true", When: "magic"}
 	files := []string{"changed_files"}
 	whole := []string{"build", "lint", "tests"}
 	for want, stages := range map[string][][]string{
-		"a plan needs a gate":                    nil,
-		"stage 1 has no gate":                    {{}},
-		"there is no gate coverage":              {{"coverage"}},
-		"there is no check magic":                {{"magic"}},
-		"undefined field 'commands'":             {{"wrong"}},
-		"the check tests is in the plan twice":   {files, whole, {"slow"}},
-		"share a sandbox":                        {files, {"build"}, {"lint", "tests"}},
-		"needs changed_files in an earlier":      {{"changed_files", "secrets"}},
-		"reproduction needs tests in an earlier": {files, {"reproduction"}},
+		"a plan needs a gate":                                           nil,
+		"stage 1 has no gate":                                           {{}},
+		"there is no gate coverage":                                     {{"coverage"}},
+		"there is no check magic":                                       {{"magic"}},
+		"undefined field 'commands'":                                    {{"wrong"}},
+		"the check tests is in the plan twice":                          {files, whole, {"slow"}},
+		"the check secrets always blocks, so on_failure cannot be warn": {files, {"loose"}},
+		"can have no when":                                              {files, {"build", "lint", "sometimes"}},
+		"the rule when of the gate never":                               {files, {"never"}},
+		"stage 2: build, lint, tests share":                             {files, {"build"}},
+		"share a sandbox":                                               {files, {"build"}, {"lint", "tests"}},
+		"needs changed_files in an earlier":                             {{"changed_files", "secrets"}},
+		"reproduction needs tests in an earlier":                        {files, {"reproduction"}},
 	} {
 		_, err := NewPlan(stages, gates)
 		require.ErrorContains(t, err, want)
