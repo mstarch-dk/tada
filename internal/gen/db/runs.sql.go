@@ -217,6 +217,37 @@ func (q *Queries) FindWorkingAgent(ctx context.Context, runID pgtype.UUID) (Find
 	return i, err
 }
 
+const getFateOfChange = `-- name: GetFateOfChange :one
+SELECT (CASE
+           WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
+           WHEN promotion.status = 'merged' THEN 'merged'
+           WHEN a.decision = 'rejected' THEN 'rejected'
+           WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           WHEN promotion.status IS NOT NULL THEN promotion.status
+           WHEN a.decision = 'approved' THEN 'approved'
+           ELSE 'undecided' END)::text AS change,
+       coalesce(promotion.pull_request_number, 0)::integer AS pull_request_number,
+       coalesce(r.withdrawn_reason, '')::text AS withdrawn_reason
+FROM runs r
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status, m.pull_request_number FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE r.id = $1
+`
+
+type GetFateOfChangeRow struct {
+	Change            string
+	PullRequestNumber int32
+	WithdrawnReason   string
+}
+
+// What became of the change is as in ListRuns (overview.sql).
+func (q *Queries) GetFateOfChange(ctx context.Context, id pgtype.UUID) (GetFateOfChangeRow, error) {
+	row := q.db.QueryRow(ctx, getFateOfChange, id)
+	var i GetFateOfChangeRow
+	err := row.Scan(&i.Change, &i.PullRequestNumber, &i.WithdrawnReason)
+	return i, err
+}
+
 const getRepositoryByName = `-- name: GetRepositoryByName :one
 SELECT id, data_level FROM repositories WHERE staging_name = $1
 `

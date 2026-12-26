@@ -27,14 +27,17 @@ type recorder struct {
 }
 
 // writes are the calls that change something at GitHub. No merge, no review and no
-// auto-merge is among them, and also not another branch than those of tada.
-var writes = regexp.MustCompile(`^(POST /pulls|PATCH /pulls/[0-9]+|POST /git/commits|PATCH /git/refs/heads/tada/\S+)$`)
+// auto-merge is among them, and also not another branch than those of tada. A
+// token of the app is what every call needs.
+var writes = regexp.MustCompile(`^(POST /pulls|PATCH /pulls/[0-9]+|POST /git/commits|PATCH /git/refs/heads/tada/\S+|POST /app/installations/[0-9]+/access_tokens)$`)
 
 func (r *recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Method != http.MethodGet {
-		_, path, _ := strings.Cut(req.URL.Path, "/repos/")
-		parts := strings.SplitN(path, "/", 3)
-		call := req.Method + " /" + parts[len(parts)-1]
+		call := req.Method + " " + req.URL.Path
+		if _, path, found := strings.Cut(req.URL.Path, "/repos/"); found {
+			parts := strings.SplitN(path, "/", 3) // the owner, the repository, and the rest
+			call = req.Method + " /" + parts[len(parts)-1]
+		}
 		r.Lock()
 		if r.writes++; !writes.MatchString(call) {
 			r.wrong = append(r.wrong, call)

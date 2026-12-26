@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -32,7 +33,7 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 	line("run %s in %s: %s", id, oneLine(run.Repository), oneLine(run.Status))
 	switch {
 	case run.Status == "succeeded" && run.StagingCommit != "":
-		line("Why it ended: the change is in staging. No person has approved it yet")
+		line("Why it ended: its change went to staging. %s", fate(run))
 	case ended:
 		line("Why it ended: %s", oneLine(run.EndReason))
 	case run.Wait != nil:
@@ -128,10 +129,51 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 			break
 		}
 		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))
-		line("An approver decides now: tada review %s", id)
+		if run.Change == "undecided" && run.WithoutApproval {
+			line("tada opens the pull request without an approval, unless something is missing: tada review %s", id)
+		} else if run.Change == "undecided" {
+			line("An approver decides now: tada review %s", id)
+		}
 	case "failed", "stopped":
 		line("\nThe work item %s has the state %s: a person decides what becomes of it", run.WorkItemId, oneLine(run.WorkItemState))
 	}
+}
+
+// fate says what became of the change of a run that succeeded.
+func fate(run *tadav1.GetRunResponse) string {
+	pull := "the pull request"
+	if run.PullRequestNumber != 0 {
+		pull = fmt.Sprintf("pull request %d", run.PullRequestNumber)
+	}
+	because := ""
+	if reason := strings.TrimPrefix(run.WithdrawnReason, "rejected: "); reason != "" {
+		because = ": " + oneLine(reason)
+	}
+	who := "A person approved it"
+	if run.WithoutApproval {
+		// It can still have needed one, which tada review shows.
+		who = "It was started to need no approval"
+	}
+	switch run.Change {
+	case "undecided":
+		return "No person has decided about it yet"
+	case "approved":
+		return "A person approved it. It has no pull request yet"
+	case "opening":
+		return who + ", and tada opens the pull request"
+	case "open":
+		return who + ", and " + pull + " is open. A person merges it on GitHub"
+	case "merged":
+		return "It was merged with " + pull
+	case "closed":
+		return who + ", but " + pull + " was closed without a merge"
+	case "rejected":
+		return "A person rejected it" + because
+	case "withdrawn":
+		return "It was withdrawn" + because
+	}
+	// Such as a server that is older than this command.
+	return "This server does not say what became of it"
 }
 
 func messages(all, undelivered int32) string {

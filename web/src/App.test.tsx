@@ -386,5 +386,16 @@ test("the lists show text only as text", async () => {
   await waitFor(() => expect(items.container.querySelector("table")).not.toBeNull());
   expect(items.container.querySelectorAll("img, script, iframe, svg, style")).toHaveLength(0);
   // Only to the backlog of the repository, whatever its name is.
-  expect([...items.container.querySelectorAll("td a")].map((a) => new URL(a.getAttribute("href")!, "http://tada.example/").origin)).toEqual(["http://tada.example"]);
+  expect([...items.container.querySelectorAll("td a")].map((a) => new URL(a.getAttribute("href")!, "http://tada.example/").origin)).toEqual(["http://tada.example", "http://tada.example"]);
+});
+
+test("the overview has a new item for each repository, for people who may add one", async () => {
+  const items = { repositories: [{ name: "acme/one", product: "acme/one" }, { name: "acme/two", product: "acme/two" }] };
+  open("/backlog", { items });
+  expect((await screen.findByLabelText("New item in acme/two")).getAttribute("href")).toBe("/backlog/acme/two/new");
+  screen.getByLabelText("New item in acme/one");
+  cleanup();
+  open("/backlog", { items, roles: ["viewer"] });
+  await screen.findByText("acme/two");
+  expect(screen.queryByText("New item")).toBeNull();
 });

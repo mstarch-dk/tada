@@ -20,6 +20,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 - **The decision is about the tree on the page.** Do not load a newer one without the person asking for it.
 - **An address in a text of the backlog is no link.** Only item numbers and runs are links, and tada makes their addresses itself. In a choice or a label, where only a string can be, use `plain`.
 - **Every write to the backlog names the version on the page.** When somebody was faster, the page says who changed what and keeps what the person wrote. It loads the newer version only when they ask for it. The release page loads it at once, and takes the mark from an item whose text changed.
+- **Suggestions come from the items of the repository** (`ListItems`), not from `ListPeople`, which is only for admins. A field with suggestions also takes what is typed, and works when they could not be loaded.
 - **What a person may do is decided by `api`.** The pages only hide what would be refused.
 - **A new npm package needs a reason.** See [supply-chain.md](../docs/supply-chain.md#npm-packages).
 
@@ -27,11 +28,12 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 
 | File | Shows |
 | --- | --- |
-| [lists.tsx](src/lists.tsx) | Runs; the repositories with a backlog and the newest items of all |
+| [lists.tsx](src/lists.tsx) | Runs; the repositories with a backlog, with the way to a new item, and the newest items of all |
 | [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are filtered and ordered, also as "My work" |
 | [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
 | [newitem.tsx](src/newitem.tsx) | A new item, also as a sub-task, a blocker or a follow-up of another one; what became of the link between them, and trying it again |
 | [quickadd.tsx](src/quickadd.tsx) | On the page of an item: several sub-tasks, title by title |
+| [suggest.tsx](src/suggest.tsx) | No page: the text field with suggestions (`Combo`), the field with chosen values (`Several`), and the names that a repository uses |
 | [release.tsx](src/release.tsx), [releasecheck.tsx](src/releasecheck.tsx), [requests.tsx](src/requests.tsx) | Releasing items to tada, with the texts that the agents get, what fixed rules found in them, and the probable cost; a request and its answer |
 | [planpage.tsx](src/planpage.tsx) | The plan of a specification: its faults, what each round of an agent changed, and the approval |
 | [plan.ts](src/plan.ts) | No page, only functions: in which group an item is and why, where the map draws it, and the numbers for an order by hand |

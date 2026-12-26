@@ -17,7 +17,17 @@ An agent gets the title, the description and the acceptance criteria of its item
 
 ## Create and change items
 
-On the pages: *Backlog*, your repository, *New item*. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
+On the pages: *Backlog*, then *New item* in the line of your repository, or the same button on its page. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
+
+**You do not have to know numbers and names by heart.** Type a part of it, and the field suggests what fits:
+
+| Field | Suggests | Something else |
+| --- | --- | --- |
+| *Part of*, *Waits for*, and the links on the page of an item | Items by number or title, with their state | The number of any other item |
+| *Labels*, *Assigned to* | What this repository already uses, the most used first | Any new value: type it and press Enter |
+| *Milestone* | The milestones that are not archived | Nothing: a milestone must exist |
+
+Choose with the mouse, or with the arrow keys and Enter; Escape closes the list. What you chose stands above the field, and × removes it.
 
 **From the page of an item** you add what turns up while you work on it. You type no number, and the page of the new item has the way back.
 
@@ -93,7 +103,8 @@ On the command line, `tada item list --ready`, `tada item list --blocked` and `t
 | **Assigned to** | Who should do it, by login |
 | **Taken by** | Who works on it now, by login, also through an assistant. `tada` finds what tada works on |
 
-- An item must fit all the filters. A choice counts at once; after typing, press Enter.
+- An item must fit all the filters. A choice and a suggestion count at once; after typing anything else, press Enter.
+- **The search suggests items too,** by number or title. Choose one with the arrow keys or the mouse, and its page opens. Enter alone searches in all texts.
 - **The active filters stand above the list.** Click one to remove it, or *Remove all*.
 - **The address of the page has the filters,** so you can keep it or send it to somebody. *My work* shows each person their own.
 - You can change the order by hand only without filters, because a move is about the neighbours of an item.

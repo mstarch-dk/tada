@@ -720,7 +720,7 @@ var mcpTools = []mcpTool{
 	{
 		pages: runPage,
 		name:  "read_run", title: "Read a run", reads: true,
-		about:     "One run: its status, why it ended, and for each step the agent, the results of the gates and the cost. If it waits for a person, wait has the plan of the agent and its questions. For the details of a gate that failed, use read_gate.",
+		about:     "One run: its status, why it ended, and for each step the agent, the results of the gates and the cost. change says what became of its change. If it waits for a person, wait has the plan of the agent and its questions. For the details of a gate that failed, use read_gate.",
 		arguments: fields((*tadav1.GetRunRequest)(nil), false, "run_id", "The id of the run"), required: []string{"run_id"},
 		call: func(c mcpCall) (proto.Message, error) {
 			r := &tadav1.GetRunRequest{}

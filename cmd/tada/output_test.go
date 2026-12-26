@@ -79,10 +79,32 @@ func TestPrintRun(t *testing.T) {
 
 	run.Status, run.EndReason, run.StagingCommit, run.StagingTree = "succeeded", "", "c1", "t1"
 	text = show(run)
-	for _, want := range []string{"the change is in staging", "commit c1 with the tree t1, on the branch tada/run-1", "in staging: commit c1, tree t1", "tada review run-1"} {
+	for _, want := range []string{"its change went to staging", "commit c1 with the tree t1, on the branch tada/run-1", "in staging: commit c1, tree t1", "tada review run-1"} {
 		assert.Contains(t, text, want)
 	}
 	assert.NotContains(t, text, "orchestrator-worker patch")
+
+	// Only a change that nobody has decided about waits for an approver.
+	run.PullRequestNumber = 7
+	for change, want := range map[string]string{
+		"undecided": "No person has decided about it yet",
+		"approved":  "A person approved it. It has no pull request yet",
+		"opening":   "A person approved it, and tada opens the pull request",
+		"open":      "A person approved it, and pull request 7 is open",
+		"merged":    "It was merged with pull request 7",
+		"closed":    "pull request 7 was closed without a merge",
+		"rejected":  "A person rejected it: too<U+000A>large<U+001B>",
+		"withdrawn": "It was withdrawn: too<U+000A>large<U+001B>",
+		"":          "This server does not say what became of it", // an older one
+	} {
+		run.Change, run.WithdrawnReason = change, ""
+		if change == "rejected" || change == "withdrawn" {
+			run.WithdrawnReason = "too\nlarge\x1b"
+		}
+		text := show(run)
+		assert.Contains(t, text, want, change)
+		assert.Equal(t, change == "undecided", strings.Contains(text, "An approver decides now: tada review run-1"), change)
+	}
 
 	// A plan has no change.
 	planned := show(&tadav1.GetRunResponse{Status: "succeeded", EndReason: "the plan is MR-20, with 3 drafts"})
@@ -93,6 +115,11 @@ func TestPrintRun(t *testing.T) {
 	run.TranscriptDeleted = true
 	assert.Contains(t, show(run), "Transcript: deleted")
 	assert.Contains(t, show(&tadav1.GetRunResponse{Status: "running"}), "It has not ended. tada follow run-1")
+}
+
+func TestFateWithoutApproval(t *testing.T) {
+	require.Equal(t, "It was started to need no approval, and pull request 7 is open. A person merges it on GitHub",
+		fate(&tadav1.GetRunResponse{WithoutApproval: true, Change: "open", PullRequestNumber: 7}))
 }
 
 // TestNews: following a run says each thing once.

@@ -448,6 +448,11 @@ func (a API) GetRun(ctx context.Context, req *connect.Request[tadav1.GetRunReque
 		StagingCommit: run.StagingCommit.String, StagingTree: run.StagingTree.String, CostMicroeuro: run.CostMicroeuro,
 		WithoutApproval: run.WithoutApproval,
 	}
+	fate, err := q.GetFateOfChange(ctx, pgUUID(id))
+	if err != nil {
+		return nil, internal(err)
+	}
+	answer.Change, answer.PullRequestNumber, answer.WithdrawnReason = fate.Change, fate.PullRequestNumber, fate.WithdrawnReason
 	if run.Status == "waiting" {
 		if answer.Wait, err = waitOf(ctx, q, id); err != nil {
 			return nil, internal(err)
