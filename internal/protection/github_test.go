@@ -85,18 +85,18 @@ func TestGitHub(t *testing.T) {
 		return state
 	}
 
-	require.Len(t, check(anybody).Differences, 4, "three rulesets and CODEOWNERS are missing")
+	require.Len(t, check(anybody).Differences, 5, "four rulesets and CODEOWNERS are missing")
 	require.Error(t, anybody.Apply(t.Context(), p))
 	require.NoError(t, owner.Apply(t.Context(), p))
-	require.Equal(t, 3, s.writes)
+	require.Equal(t, 4, s.writes)
 	require.NoError(t, owner.Apply(t.Context(), p))
-	require.Equal(t, 3, s.writes, "nothing to change")
+	require.Equal(t, 4, s.writes, "nothing to change")
 	s.codeowners = protectedpaths.Codeowners(p.Name, p.Owner)
 	require.Empty(t, check(owner).Differences)
 	require.False(t, check(owner).Hidden)
 	require.Empty(t, check(anybody).Differences)
 	require.True(t, check(anybody).Hidden)
-	require.Len(t, check(anybody).Changed, 3)
+	require.Len(t, check(anybody).Changed, 4)
 
 	rule := func(set int, kind string) object {
 		for _, r := range s.sets[set]["rules"].([]any) {
@@ -123,6 +123,10 @@ func TestGitHub(t *testing.T) {
 			p["required_status_checks"] = p["required_status_checks"].([]any)[:4]
 		}, false},
 		{"the ruleset \"tada: pull requests\" is missing", func() { s.sets[2]["name"] = "other" }, false},
+		{"the ruleset \"tada: only people push tags\" is missing", func() { s.sets[3]["name"] = "other" }, false},
+		{"it is active for a branch, want active for a tag", func() { s.sets[3]["target"] = "branch" }, false},
+		{"it is not for all tags", func() { s.sets[3]["conditions"].(object)["ref_name"].(object)["include"] = []any{"refs/tags/v*"} }, false},
+		{"the rule creation is missing", func() { s.sets[3]["rules"] = s.sets[3]["rules"].([]any)[1:] }, false},
 		{"Integration 7 has an exception (always)", func() {
 			s.sets[1]["bypass_actors"] = append(s.sets[1]["bypass_actors"].([]any), object{"actor_id": 7, "actor_type": "Integration", "bypass_mode": "always"})
 		}, true},
@@ -147,9 +151,23 @@ func TestGitHub(t *testing.T) {
 }
 
 // TestRulesets keeps what ADR-0025 demands: nobody else than the owner has an
-// exception, and that only for pull requests.
+// exception, and on a branch only for pull requests.
 func TestRulesets(t *testing.T) {
 	for _, r := range (Product{Checks: []string{"x"}}).rulesets() {
-		require.Equal(t, []exception{{5, "RepositoryRole", "pull_request"}}, *r.Exceptions)
+		mode := map[string]string{"branch": "pull_request", "tag": "always"}[r.Target]
+		require.Equal(t, []exception{{5, "RepositoryRole", mode}}, *r.Exceptions)
 	}
+}
+
+// TestProtectTags leaves the other rules alone.
+func TestProtectTags(t *testing.T) {
+	s := &standin{t: t, sets: []object{{"id": 1, "name": "by hand"}}}
+	server := httptest.NewServer(s)
+	defer server.Close()
+	for range 2 {
+		require.NoError(t, GitHub{server.URL, "owner"}.ProtectTags(t.Context(), "mstarch-dk/market-radar"))
+	}
+	require.Equal(t, 1, s.writes)
+	require.Equal(t, "by hand", s.sets[0]["name"])
+	require.Equal(t, "tag", s.sets[1]["target"])
 }

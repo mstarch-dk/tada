@@ -264,3 +264,86 @@ func TestGitHubContract(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, main, after, "main did not move")
 }
+
+// TestGitHubContractTags: criterion 2 of TASK-46. The app may push a branch, and
+// only the rule for tags keeps it from pushing a tag, which can start a workflow
+// that publishes. GITHUB_OWNER_TOKEN is that of the owner: it sets the rule as
+// cmd/protection does on a product, and shows that the owner can still push tags.
+func TestGitHubContractTags(t *testing.T) {
+	ctx, app := t.Context(), asApp(t)
+	repository := setting(t, "GITHUB_TEST_REPOSITORY")
+	require.True(t, strings.HasSuffix(repository, "/tada-promotion-test"), "only the test repository, never a product")
+	token := setting(t, "GITHUB_OWNER_TOKEN")
+	owner := GitHub{API: app.API, Git: app.Git, Tokens: Fixed(token)}
+	require.NoError(t, protection.GitHub{API: app.API, Token: token}.ProtectTags(ctx, repository))
+
+	remote, err := app.Remote(ctx, repository, "main")
+	require.NoError(t, err)
+	clone, err := gitclone.Open(ctx, filepath.Join(t.TempDir(), "clone"), remote)
+	require.NoError(t, err)
+	main, err := clone.Fetch(ctx, remote, "refs/test/main")
+	require.NoError(t, err)
+	before, err := clone.Resolve(ctx, main+"~1")
+	require.NoError(t, err, "main of the test repository needs two commits, so push one more")
+
+	name := "contract-" + uuid.New().String()
+	create := func(g GitHub, name string) error {
+		return g.call(ctx, repository, http.MethodPost, "/git/refs", map[string]any{"ref": "refs/tags/" + name, "sha": before}, nil)
+	}
+	move := func(g GitHub) error {
+		return g.call(ctx, repository, http.MethodPatch, "/git/refs/tags/"+name, map[string]any{"sha": main, "force": true}, nil)
+	}
+	remove := func(ctx context.Context, g GitHub, name string) error {
+		return g.call(ctx, repository, http.MethodDelete, "/git/refs/tags/"+name, nil, nil)
+	}
+	at := func() string {
+		var ref struct{ Object struct{ SHA string } }
+		require.NoError(t, owner.call(ctx, repository, http.MethodGet, "/git/ref/tags/"+name, nil, &ref))
+		return ref.Object.SHA
+	}
+	// The rule must stop it. The app has the right to write, so a missing right
+	// would mean that this shows nothing about the rule.
+	refused := func(what string, err error) {
+		t.Helper()
+		requireRefused(t, what, err)
+		require.NotContains(t, err.Error(), "not accessible by integration", what)
+	}
+	push := func(what, from, name string) {
+		t.Helper()
+		_, err := clone.Run(ctx, "push", "--quiet", "--force", "--", remote.URL, from+":refs/tags/"+name)
+		var failed *gitclone.Error
+		require.ErrorAs(t, err, &failed, what)
+		require.Contains(t, failed.Stderr, "rule violations", what)
+		t.Logf("%s: %v", what, err)
+	}
+	// Whatever a failure leaves behind, only the owner can delete.
+	t.Cleanup(func() {
+		ctx := context.Background() // that of the test has ended
+		var left []struct{ Ref string }
+		if err := owner.call(ctx, repository, http.MethodGet, "/git/matching-refs/tags/"+name, nil, &left); err != nil {
+			t.Errorf("look for tags %s* by hand: %v", name, err)
+		}
+		for _, l := range left {
+			if err := remove(ctx, owner, strings.TrimPrefix(l.Ref, "refs/tags/")); err != nil {
+				t.Errorf("delete %s by hand: %v", l.Ref, err)
+			}
+		}
+	})
+
+	refused("the app makes a tag", create(app, name+"-app"))
+	push("the app pushes a tag", main, name+"-app")
+	// A release makes its tag, if there is none.
+	refused("the app makes a release with a new tag", app.call(ctx, repository, http.MethodPost, "/releases",
+		map[string]any{"tag_name": name + "-release", "target_commitish": main, "name": "Contract test of tada"}, nil))
+
+	require.NoError(t, create(owner, name), "the owner makes a tag")
+	refused("the app moves a tag", move(app))
+	push("the app pushes over a tag", main, name)
+	refused("the app deletes a tag", remove(ctx, app, name))
+	push("the app deletes a tag with git", "", name)
+	require.Equal(t, before, at(), "the tag did not move")
+
+	require.NoError(t, move(owner), "the owner moves a tag")
+	require.Equal(t, main, at())
+	require.NoError(t, remove(ctx, owner, name), "the owner deletes a tag")
+}
