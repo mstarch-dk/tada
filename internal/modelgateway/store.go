@@ -27,6 +27,7 @@ type Run struct {
 // Call is a model call before it is sent.
 type Call struct {
 	Provider, Endpoint, Model string
+	Version                   string // of the model, or empty if the provider does not say
 	Settings                  []byte // as sent, in JSON
 	Highest                   int64  // counts as spent until the call has ended
 }
@@ -112,7 +113,7 @@ func (p Postgres) Begin(ctx context.Context, runID, stepID uuid.UUID, decide fun
 			Calls: spent.CallsOfStep, StepLimit: int64(row.StepLimit),
 		})
 		params := db.CreateModelCallParams{
-			StepID: pgUUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model,
+			StepID: pgUUID(stepID), Provider: call.Provider, Endpoint: call.Endpoint, Model: call.Model, ModelVersion: call.Version,
 			Status: "pending", CostMicroeuro: call.Highest, Settings: call.Settings,
 		}
 		if refused != nil {

@@ -27,6 +27,9 @@ type Provider struct {
 	Decode func(body []byte) (Answer, error)
 	// TooLong is in the provider's error when a conversation no longer fits.
 	TooLong string
+	// Catalog tells the versions of the models. Nil: a name is always the same
+	// model, or the provider does not say.
+	Catalog *Catalog
 }
 
 // Model is a model under the name that agents ask for, which is its name at
