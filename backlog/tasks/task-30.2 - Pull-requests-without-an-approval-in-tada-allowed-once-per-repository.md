@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-26T11:50:33Z'
+updated_date: '2026-12-26T15:33:59Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-26T11:50:33.873Z'
+  content: '2026-12-26T15:33:59.787Z'
 labels:
   - promotion
   - security
@@ -134,6 +134,28 @@ The index is one active promotion for each run. Migration 00043; step B of 21.23
 | dev/sidebyside | Goes away with its test: the row is in `internal/promotion` now, and its cases are in `make promotion-test` |
 
 Not decided by a test here: whether the owner can approve after an update with "Require approval of the most recent push". GitHub asks for an approval of somebody else than the last pusher, and that is then tada's app and no longer the owner, so it should get easier than with the button. `make github-contract-test` gets this case; the owner has to run it.
+
+### Part 4 in detail, checked against the code of e768e0a on 2026-12-26
+
+| Point | How |
+| --- | --- |
+| The choice | `tada start --without-approval` and `tada run --without-approval`, stored as `runs.without_approval`. The default is no, and a released item that tada starts by itself always needs an approval until 30.4 [Modes]. The start is refused, with the reasons, while the permission or one of its conditions is missing, and for a run that only plans or uses a made-up model |
+| The permission as a row | `unattended_permissions` keeps its history: an id, and `ended_at` instead of a deletion. So a promotion can name the permission that let it go, also after the owner ended it. Migration 00049 |
+| The constraint | `promotions` has either `approval_id` or `permission_id`, never both and never none. Without an approval, further keys demand that the run was started that way, that the tree is the one it delivered, and that the permission is of this repository |
+| Who decides | `Load`, as for an approval: every gate, the review and a real model. In addition: the permission counts now, the run began after it, and in a public repository the item still has its mark. Nothing may be open that a person would have to accept: a failed gate, a finding of the reviewer that blocks, or a file whose content tada cannot show |
+| When something is missing | The change waits for an approval, as in manual. `tada review` and the page of the run say why. Nothing is withdrawn |
+| The last moment | The same is asked again right before the pull request opens. If the permission is gone, tada removes the branch, takes the promotion back, and the change waits for a person. An open pull request stays open when the permission ends: a person decides about it on GitHub |
+| The text on GitHub | It says that nobody has looked at the change in tada, and lists criteria that no test shows. The notes come with 30.3 [Drafts and notes] |
+| The closing note of the agent | Stays hidden from other agents, because no person has read it |
+| The row | Sorted by the number of the pull request. A change without an approval gets its pull request in the round in which it is seen, so it stands in front of those that wait for a person |
+| Rejecting | An approver can still reject in tada, and tada closes the pull request. An approval is refused once the pull request is open |
+| tada never merges | Three proofs. A unit test reads the code for the ways in which GitHub merges, approves or switches on auto-merge. `make promotion-test` records every call to the product in the whole suite and allows only a short list. `make github-contract-test` tries all three as the app |
+| Rule 3 of the trifecta | The validator learns which tools read only what the permission limits. A pipeline with a tool that reads other private data cannot start without an approval. The step `human_approval` stays in the pipelines: it delivers the change, and the run says whether a person is awaited |
+| tada itself | Stays refused in `Unattended.Conditions`, with a test that writes the permission into the database |
+| dev/sidebyside | Deleted, with its target and its rule. Its measurements move to a dated note in ADR-0010 |
+| The pilot | The runbook gets the way over: the rule for tags (TASK-46), the update, then the permission. Without the permission nothing changes |
+
+All of this stays within the approved plan. One point is stricter than ADR-0040: a file that tada cannot show waits for a person, because nothing else looks into it.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
