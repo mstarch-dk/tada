@@ -1,6 +1,7 @@
 import { ConnectError } from "@connectrpc/connect";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLoad, type Api } from "./api";
+import { types } from "./edit";
 import type { BacklogItem, BacklogRequest, Milestone } from "./gen/tada/v1/backlog_pb";
 import { BacklogMap } from "./map";
 import { groupOf, groups, holdsBack, isOpen, know, newRanks, openRequests, personReasons, samePriority, type Group, type Known } from "./plan";
@@ -23,6 +24,7 @@ export async function undecidedItems(api: Api): Promise<string[]> {
 
 export function BacklogPage({ api, repository, query, roles }: { api: Api; repository: string; query: URLSearchParams; roles: string[] }) {
   const list = query.get("view") === "list";
+  const mine = list && query.has("mine");
   const address = (change: Record<string, string>) => {
     const next = new URLSearchParams(query);
     for (const [name, value] of Object.entries(change)) value ? next.set(name, value) : next.delete(name);
@@ -38,8 +40,11 @@ export function BacklogPage({ api, repository, query, roles }: { api: Api; repos
           <Link to={backlogAddress(repository)} current={!list}>
             Map
           </Link>
-          <Link to={`${backlogAddress(repository)}?view=list`} current={list}>
+          <Link to={`${backlogAddress(repository)}?view=list`} current={list && !mine}>
             List and order
+          </Link>
+          <Link to={`${backlogAddress(repository)}?view=list&mine=1`} current={mine}>
+            My work
           </Link>
           {mayChange(roles) && (
             <Link to={releaseAddress(repository)} button>
@@ -233,23 +238,48 @@ function HoldsBack({ repository, items, known }: { repository: string; items: Ba
 const states = ["draft", "needs_info", "ready", "in_progress", "needs_person", "done", "declined"];
 const openStates = states.slice(0, 5);
 
+const priorities = ["high", "medium", "low"];
+/** Not states: they follow from what an item waits for. */
+const begins: Record<string, string> = { ready: "Can begin", blocked: "Blocked" };
+
+/** The filters in the address, by the names that they have there. */
+const filterNames = ["mine", "q", "state", "milestone", "label", "assignee", "taken", "type", "priority", "work"] as const;
+type Filters = Record<(typeof filterNames)[number], string>;
+
+function readFilters(query: URLSearchParams): Filters {
+  const filters = Object.fromEntries(filterNames.map((name) => [name, query.get(name) ?? ""])) as Filters;
+  if (filters.state === "open") filters.state = "";
+  if (!Object.hasOwn(begins, filters.work)) filters.work = "";
+  return filters;
+}
+
+/** The active filters, as a person reads them. */
+function describe(filters: Filters, milestones: Milestone[]) {
+  const texts: Filters = {
+    mine: "My work", q: `Search: ${filters.q}`, state: `State: ${filters.state.replaceAll("_", " ")}`, milestone: `Milestone: ${milestones.find((m) => m.key === filters.milestone)?.title ?? filters.milestone}`,
+    label: `Label: ${filters.label}`, assignee: `Assigned to: ${filters.assignee}`, taken: `Taken by: ${filters.taken}`, type: `Type: ${filters.type}`, priority: `Priority: ${filters.priority}`, work: begins[filters.work] ?? "",
+  };
+  return filterNames.filter((name) => filters[name]).map((name) => ({ name, text: plain(texts[name]) }));
+}
+
 function ItemList({ api, repository, query, address, canChange }: View & { canChange: boolean }) {
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
-  const search = query.get("q") ?? "";
-  const state = query.get("state") ?? "open";
-  const milestone = query.get("milestone") ?? "";
-  const label = query.get("label") ?? "";
+  const filters = readFilters(query);
+  // Apart from the items, so that the choice stays while they load.
+  const milestones = useLoad(async () => (await api.backlog.listMilestones({ repository })).milestones, `milestones ${repository}`);
   const loaded = useLoad(async () => {
-    const wanted = state === "open" ? openStates : state === "all" ? [] : [state];
-    const [items, milestones] = await Promise.all([
-      api.backlog.listItems({ repository, search, states: wanted, milestone, labels: label ? [label] : [] }), api.backlog.listMilestones({ repository }),
-    ]);
-    return { items: items.items, milestones: milestones.milestones };
-  }, `list ${repository} ${state} ${JSON.stringify([search, milestone, label])}`);
-  const items = loaded.data?.items ?? [];
+    const { q, state, milestone, label, assignee, taken, type, priority, work, mine } = filters;
+    const { items } = await api.backlog.listItems({
+      repository, search: q, states: state === "" ? openStates : state === "all" ? [] : [state], milestone, labels: label ? [label] : [], assignee, takenBy: taken,
+      types: type ? [type] : [], priorities: priority ? [priority] : [], onlyReady: work === "ready", onlyBlocked: work === "blocked", onlyMine: mine !== "",
+    });
+    return items;
+  }, `list ${repository} ${JSON.stringify(filters)}`);
+  const items = loaded.data ?? [];
+  const active = describe(filters, milestones.data ?? []);
   // A move is about the neighbours, so all of them must be there.
-  const canOrder = canChange && state === "open" && !search && !milestone && !label;
+  const canOrder = canChange && active.length === 0;
 
   const move = async (item: BacklogItem, to: (at: number, last: number) => number) => {
     const group = items.filter((other) => samePriority(item, other));
@@ -269,44 +299,22 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
       loaded.reload();
     }
   };
-  const find = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    go(address({ q: String(form.get("q") ?? "").trim(), label: String(form.get("label") ?? "").trim() }));
-  };
 
   return (
     <>
-      <form className="filters" onSubmit={find}>
-        <label>
-          Search <input name="q" type="search" defaultValue={search} placeholder="in all texts" />
-        </label>
-        <label>
-          Label <input name="label" defaultValue={label} />
-        </label>
-        <button type="submit">Search</button>
-        <label>
-          State{" "}
-          <select value={state} onChange={(e) => go(address({ state: e.target.value === "open" ? "" : e.target.value }))}>
-            <option value="open">All open</option>
-            <option value="all">All</option>
-            {states.map((s) => (
-              <option key={s} value={s}>
-                {s.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <MilestoneChoice milestones={loaded.data?.milestones ?? []} value={milestone} onChange={(key) => go(address({ milestone: key }))} />
-      </form>
+      <FilterForm filters={filters} milestones={milestones.data ?? []} onChange={(change) => go(address(change))} />
+      <ActiveFilters active={active} onRemove={(names) => go(address(Object.fromEntries(names.map((name) => [name, ""]))))} />
+      {milestones.error && <Problem error={milestones.error} />}
       {error && <NotMoved error={error} />}
       {loaded.error && <Problem error={loaded.error} />}
-      {loaded.data && (
-        <p className="note">
-          {items.length === 1 ? "1 item" : `${items.length} items`}, what should be done first at the top: by priority, then by hand.
-          {canChange && !canOrder && " Remove the filters to change the order."}
-        </p>
-      )}
+      <p className="note" role="status">
+        {!loaded.data ? !loaded.error && "Loading" : items.length === 0 ? nothing(active.map(({ name }) => name)) : (
+          <>
+            {items.length === 1 ? "1 item" : `${items.length} items`}, what should be done first at the top: by priority, then by hand.
+            {canChange && !canOrder && " Remove the filters to change the order."}
+          </>
+        )}
+      </p>
       {items.length > 0 && (
         <table>
           <thead>
@@ -339,10 +347,10 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
                       </button>
                     </td>
                   )}
-                  <td>
+                  <td className="item-title">
                     <ItemLink repository={repository} number={item.number} title={item.title} />
                     <div className="under">
-                      <Text>{[item.type, item.forPerson ? "for a person" : "", item.takenBy && `taken by ${item.takenBy}`, ...item.labels].filter(Boolean).join(" · ")}</Text>
+                      <Text>{[item.type, item.forPerson ? "for a person" : "", item.takenBy && `taken by ${item.takenBy}`, item.assignees.length > 0 && `assigned to ${item.assignees.join(", ")}`, ...item.labels].filter(Boolean).join(" · ")}</Text>
                     </div>
                   </td>
                   <td>
@@ -363,6 +371,118 @@ function ItemList({ api, repository, query, address, canChange }: View & { canCh
         </table>
       )}
     </>
+  );
+}
+
+function nothing(active: string[]): string {
+  if (active.length === 0) return "There are no open items.";
+  if (active.length === 1 && active[0] === "mine") return "You have taken no open item, and none is assigned to you.";
+  return "No item fits all the filters.";
+}
+
+/** A choice counts at once, and takes along what stands in the fields. */
+function FilterForm({ filters, milestones, onChange }: { filters: Filters; milestones: Milestone[]; onChange: (change: Record<string, string>) => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  const apply = (change: Record<string, string> = {}) => {
+    const fields = new FormData(form.current!);
+    const read = (name: string) => [name, String(fields.get(name) ?? "").trim()];
+    onChange({ ...Object.fromEntries(["q", "label", "assignee", "taken"].map(read)), ...change });
+  };
+  const choice = (name: "state" | "type" | "priority" | "work", title: string, all: string, options: [string, string][]) => (
+    <label>
+      {title}{" "}
+      <select value={filters[name]} onChange={(e) => apply({ [name]: e.target.value })}>
+        <option value="">{all}</option>
+        {/* The address can have any text. */}
+        {filters[name] && !options.some(([value]) => value === filters[name]) && <option value={filters[name]}>{plain(filters[name])}</option>}
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const same = (values: string[]) => values.map((value): [string, string] => [value, value.replaceAll("_", " ")]);
+  return (
+    <form
+      ref={form}
+      className="filter-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        apply();
+      }}
+    >
+      <div className="filters">
+        <label>
+          Search <TextFilter name="q" type="search" value={filters.q} placeholder="in all texts" />
+        </label>
+        <button type="submit">Search</button>
+        {choice("state", "State", "All open", [["all", "All"], ...same(states)])}
+      </div>
+      <details>
+        <summary>More filters</summary>
+        <div className="filters">
+          <MilestoneChoice milestones={milestones} value={filters.milestone} onChange={(milestone) => apply({ milestone })} />
+          {choice("type", "Type", "All", same(types))}
+          {choice("priority", "Priority", "All", same(priorities))}
+          {choice("work", "Can begin or blocked", "All", Object.entries(begins))}
+          <label>
+            Label <TextFilter name="label" value={filters.label} />
+          </label>
+          <label>
+            Assigned to <TextFilter name="assignee" value={filters.assignee} placeholder="login" />
+          </label>
+          <label>
+            Taken by <TextFilter name="taken" value={filters.taken} placeholder="login, or tada" />
+          </label>
+          <button type="submit">Apply</button>
+        </div>
+      </details>
+    </form>
+  );
+}
+
+/** Counts when the form is sent, and follows the address when a filter is removed. */
+function TextFilter({ name, value, type, placeholder }: { name: string; value: string; type?: string; placeholder?: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current!.value = value;
+  }, [value]);
+  return <input ref={field} name={name} type={type} defaultValue={value} placeholder={placeholder} />;
+}
+
+type FilterName = (typeof filterNames)[number];
+
+function ActiveFilters({ active, onRemove }: { active: { name: FilterName; text: string }[]; onRemove: (names: FilterName[]) => void }) {
+  const line = useRef<HTMLDivElement>(null);
+  const removed = useRef(-1);
+  const shown = active.map(({ name }) => name).join();
+  // The button that was used is gone: whoever uses the keyboard goes on from the next one.
+  useEffect(() => {
+    if (removed.current < 0) return;
+    const buttons = line.current!.querySelectorAll("button");
+    (buttons[Math.min(removed.current, active.length - 1)] ?? line.current!).focus();
+    removed.current = -1;
+  }, [shown]);
+  const remove = (names: FilterName[], at: number) => {
+    removed.current = at;
+    onRemove(names);
+  };
+  return (
+    <div className="active-filters" role="group" aria-label="Active filters" tabIndex={-1} ref={line}>
+      {active.length > 0 && <span className="note">Filters:</span>}
+      {active.map(({ name, text }, i) => (
+        <button key={name} type="button" aria-label={`Remove the filter ${text}`} onClick={() => remove([name], i)}>
+          {text} ×
+        </button>
+      ))}
+      {active.length > 0 && (
+        <button type="button" className="remove-all" onClick={() => remove(active.map(({ name }) => name), 0)}>
+          Remove all
+        </button>
+      )}
+    </div>
   );
 }
 
