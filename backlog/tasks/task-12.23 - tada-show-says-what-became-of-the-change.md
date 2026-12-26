@@ -1,13 +1,14 @@
 ---
 id: TASK-12.23
 title: tada show says what became of the change
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T15:22:16Z'
-updated_date: '2026-12-26T15:24:21Z'
+updated_date: '2026-12-26T16:15:27Z'
 field_updated_at:
-  content: '2026-12-26T15:24:21.434Z'
+  content: '2026-12-26T16:15:27.602Z'
+  status: '2026-12-26T16:15:27.602Z'
 labels:
   - pilot
 dependencies: []
@@ -34,6 +35,10 @@ ordinal: 135000
 workflow_history:
   - at: '2026-12-26T15:22:16Z'
     status: In Progress
+  - at: '2026-12-26T16:15:27Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3, 4]}
 ---
 
 ## Description
@@ -44,10 +49,10 @@ Seen on 2026-12-26 in TASK-12.22 [Rehearsal on the pilot]: after the change of r
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `tada show` says whether the change waits for a decision, was approved, has an open pull request, was merged, rejected or withdrawn, or has a pull request that was closed
-- [ ] #2 It asks for a decision only while nobody has decided
-- [ ] #3 `tada follow` says the same at the end of a run
-- [ ] #4 A test on the stored states and a test of the text fail without the fix
+- [x] #1 `tada show` says whether the change waits for a decision, was approved, has an open pull request, was merged, rejected or withdrawn, or has a pull request that was closed
+- [x] #2 It asks for a decision only while nobody has decided
+- [x] #3 `tada follow` says the same at the end of a run
+- [x] #4 A test on the stored states and a test of the text fail without the fix
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -62,4 +67,12 @@ Seen on 2026-12-26 in TASK-12.22 [Rehearsal on the pilot]: after the change of r
 
 <!-- SECTION:NOTES:BEGIN -->
 GetRun has the fields change, pull_request_number and withdrawn_reason now, with the rules of ListRuns. tada show and tada follow share printRun, so both are corrected. A server older than the command does not send the state, and the command says so. TestShowSaysWhatBecameOfTheChange and TestPrintRun pass, and fail with the old show.go. backlog-test is required now when cmd/tada/show*.go changes.
+
+All checks of make check passed on 86d7bfd: the quick ones, web-test, backlog-test, dev-e2e and bugfix-test. kill-test was only recommended because of db/queries/runs.sql and was left out: the new query only reads, for GetRun.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+tada show and tada follow say what became of the change of a run: it waits for a decision, was approved, has a pull request that is open, merged or closed, or was rejected or withdrawn. They ask for a decision only while nobody has decided. GetRun sends that state now, by the rules of ListRuns. Tests of the text and on Postgres fail without the fix. The pilot shows it after its next update.
+<!-- SECTION:FINAL_SUMMARY:END -->
