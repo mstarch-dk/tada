@@ -6,20 +6,20 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 
 ## In short, for the owner
 
-**My recommendation: not yet on market-radar. First one rehearsal on a test repository, and one look at your account at Mistral.** Nothing was found that somebody could use against the running pilot today. But no agent has worked on the pilot yet, so much of what protects you was seen only on the developer's machine.
+**My recommendation: not yet on market-radar. First one rehearsal on a test repository.** You agreed to it on 2026-12-26. Nothing was found that somebody could use against the running pilot today. But no agent has worked on the pilot yet, so much of what protects you was seen only on the developer's machine.
 
 **What you can rely on:**
 
 - An agent works on its own server, which has no password of tada and no way to the internet. This was tried on the real servers, also with the firewall switched off.
 - GitHub itself refuses tada when it tries to change `main` of market-radar. This was tried there.
 - The automatic checks of market-radar on GitHub have no passwords that an agent's code could steal.
+- A failure cannot run up a large bill: tada stops at €2 for a run and €10 in 24 hours, and Mistral stops at €30 for the key of the pilot. You named this limit on 2026-12-26. For which period it counts is not known yet.
 - Nothing reaches GitHub before a person has approved exactly this change. An agent that does everything a hostile text says got nowhere in the tests. Both were tried on the developer's machine, and not on the pilot.
 
 **What is open:**
 
 | What | What could happen | What closes it |
 | --- | --- | --- |
-| Nobody wrote down a spending limit at Mistral for the key of the pilot | tada stops at €2 for a run and €10 in 24 hours. If that fails, nothing else limits the bill | You look it up at Mistral, and tell the amount |
 | It was not tried on the pilot that passwords are removed from what tada records | A password that an agent sees could stay in the database, the logs or the backup | [The rehearsal](#the-rehearsal-on-the-pilot), two runs, together at most €4 |
 | No change has gone the whole way on the pilot, and the stop command was not tried there | Something does not work when it matters. That costs time more than safety | The same rehearsal |
 
@@ -35,7 +35,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 
 ## The minimum controls
 
-- **Shown:** seen on the pilot servers or at GitHub. **Shown only locally:** a test shows it on the developer's machine, with the same code as on the pilot. **Partly:** a part has neither a test nor a record. **Missing:** none is.
+- **Shown:** seen on the pilot servers or at GitHub. **Shown only locally:** a test shows it on the developer's machine, with the same code as on the pilot. **Partly:** a part has neither a test nor a record. No control is partly shown or missing.
 - **The pilot runs the code of commit `66db1da`** since 2026-12-24. What was merged later is not there. Every suite in the table passed with the same content of its part of the code as in that commit, and with that of `ac27739` on `main`, except where the table says so.
 - **Where the dates come from:** each passed run leaves a line with its commit and time in `tada-checks/` of the git directory on the developer's machine. For the servers and GitHub, they are in the notes of the task that the table names. Times are UTC.
 - **After an update of the pilot,** the proof has to pass again, and this table has to be compared with what changed.
@@ -50,9 +50,9 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 | 6 | CI of the pilot repository reaches no secret (T11) | **Shown** | Settings at GitHub, and [the readiness report](../readiness/market-radar.md) | Read with the API of GitHub. [TestWorkflowReach](../../internal/environment/unattended_test.go) reads workflows | 2026-12-24 (12.17) | One moment. Nothing watches it, so look again before the first run |
 | 7 | Context files come from `main`, and settings in the repository do nothing (T02) | **Shown only locally** | [workspace.go](../../internal/agentrunner/workspace.go) | `make agentrun-test` ([with OpenHands and hostile files](../../dev/agentrun/executors_test.go)), [TestPrepareAndPatch, TestContextLink](../../internal/agentrunner/workspace_test.go) | 2026-12-26, `309153b` | – |
 | 8 | Gates in a new sandbox, a person approves, the tree is compared (T18, T20) | **Shown only locally** | [gates](../../internal/gates/README.md), [promotion](../../internal/promotion/README.md) | `make gates-test`, `make promotion-test` ([TestPromotion, TestIncompleteEvidence](../../internal/promotion/forgejo_test.go)), [TestApprovals](../../internal/auth/database_test.go). With the real GitHub: `make github-contract-test` | 2026-12-25, `1f63ce4`; 2026-12-26, `fe7f576`. GitHub: 2026-12-21 | No change was approved on the pilot yet: criterion 3 of 12.20 |
-| 9 | Only maintainers start runs or release items (T22) | **Shown only locally** | [check.go](../../internal/auth/check.go): what has no rule is refused | [TestRulesAreComplete](../../internal/auth/auth_test.go) in `make test`, `make auth-test` ([TestAssistantCannotApprove](../../internal/auth/assistants_database_test.go)), `make backlog-test` ([TestTableOfRights](../../internal/backlog/api_test.go), [TestReleased](../../cmd/orchestrator-worker/backlog_test.go)) | 2026-12-26: `fe7f576` and `dfd5183`. Both do not have 36 [Register a repository], whose new rules passed alone on its own branch. The test of the complete list passed with it in CI | – |
+| 9 | Only maintainers start runs or release items (T22) | **Shown only locally** | [check.go](../../internal/auth/check.go): what has no rule is refused | [TestRulesAreComplete](../../internal/auth/auth_test.go) in `make test`, `make auth-test` ([TestAssistantCannotApprove](../../internal/auth/assistants_database_test.go)), `make backlog-test` ([TestTableOfRights](../../internal/backlog/api_test.go), [TestReleased](../../cmd/orchestrator-worker/backlog_test.go)) | 2026-12-26: `fe7f576` and `dfd5183`, all tests. After the merge of 36 [Register a repository], the tests of roles, assistants, approvals and releases again: `0a3d39d` | – |
 | 10 | GitHub protects the protected paths (T17) | **Shown** | [internal/protection](../../internal/protection/README.md) | `make github-product-test` on market-radar, and a check every 15 minutes on the pilot | 2026-12-21, and 2026-12-24 without a difference (12.16) | That the mail about a changed rule arrives |
-| 11 | A budget, a limit at the provider, a tested stop (T29) | **Partly** | [runcontrol](../../internal/runcontrol), [model-gateway](../../internal/modelgateway) | Budget: [TestPostgresBudgetAtTheSameTime](../../internal/modelgateway/store_test.go) in `make gateway-test`. Stop: `make bugfix-test RUN=TestStop` ([TestStop](../../cmd/orchestrator-worker/flow_test.go)), `make runcontrol-test` | 2026-12-25: `888c26a`, `6777657`, `20493aa` | **No record of a spending limit at Mistral.** The [stop command for the pilot](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) was not tried there |
+| 11 | A budget, a limit at the provider, a tested stop (T29) | **Shown only locally.** The limit at Mistral is the word of the owner | [runcontrol](../../internal/runcontrol), [model-gateway](../../internal/modelgateway) | Budget: [TestPostgresBudgetAtTheSameTime](../../internal/modelgateway/store_test.go) in `make gateway-test`. Stop: `make bugfix-test RUN=TestStop` ([TestStop](../../cmd/orchestrator-worker/flow_test.go)), `make runcontrol-test` | 2026-12-25: `888c26a`, `6777657`, `20493aa` | The limit at Mistral is **€30**, named by the owner on 2026-12-26. Its period is not known, and nobody has reached it to see that it works. The [stop command for the pilot](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) was not tried there |
 
 **Would the tests fail without the control?** I read each named test and the code that it covers. They try the forbidden thing and expect the refusal, so they fail when it is gone. The exception is 4: its searches find only secrets of a form that the test itself uses.
 

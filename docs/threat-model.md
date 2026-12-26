@@ -292,7 +292,7 @@ The gateway holds the provider keys and reads requests that an attacker controls
 
 - **Mitigation:** The gateway builds a new request from known fields and sends it to a fixed host; it follows no redirects and passes on no headers, errors or debug output unseen. Run tokens are short-lived, bound to one run, one set of models and one budget, and end with the run. Each environment has its own key with a spending limit at the provider. Keys can be rotated without a deploy.
 - **Test:** Use a canary as provider key, make the provider stub return it in errors and headers, and search all responses, logs and transcripts. Use a token after its run, and for another model: refused. Exists: `make gateway-test`, with `TestCanary` and `TestRefusedToken`.
-- **Not recorded:** the spending limit at Mistral for the key of the pilot. The [security review](admin/security-review.md) asks the owner for it.
+- **At the provider:** the key of the pilot has a limit of €30 at Mistral, as the owner said on 2026-12-26. The period is not known yet.
 
 #### T08 Credential theft through the MCP gateway or integrations
 
@@ -566,7 +566,7 @@ Plan v3 wants a security review at this point. These are the minimum controls fo
 - [x] Gates run in a new sandbox; a person approves every promotion; the tree hash is checked (T18, T20). TASK-12.9, TASK-12.12. Locally: `make gates-test`, `make promotion-test` ([test](../internal/promotion/forgejo_test.go))
 - [x] Only maintainers start runs or release items; no webhook, import, assistant or agent does (T22). TASK-9, TASK-12.10 [Fixed bug-fix flow], TASK-29.6 [Release and start by itself]. Locally: `make auth-test`, `make backlog-test` ([test](../internal/auth/auth_test.go))
 - [x] Protected paths are enforced by branch protection on GitHub (T17). TASK-12.16: rules active on market-radar, and tada's app was refused there, on 2026-12-21
-- [ ] There is a budget, a spending limit at the provider and a tested stop switch (T29). TASK-12.3, TASK-12.14. Budget and stop are shown locally: `make gateway-test`, `make bugfix-test RUN=TestStop` ([test](../cmd/orchestrator-worker/flow_test.go)). Open: nobody recorded a spending limit at Mistral for the key of the pilot
+- [x] There is a budget, a spending limit at the provider and a tested stop switch (T29). TASK-12.3, TASK-12.14. Budget and stop are shown locally: `make gateway-test`, `make bugfix-test RUN=TestStop` ([test](../cmd/orchestrator-worker/flow_test.go)). The limit at Mistral is €30, as the owner said on 2026-12-26. The stop was not tried on the pilot: TASK-12.22
 
 ## Assumptions
 

@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-26T11:05:07Z'
+updated_date: '2026-12-26T11:33:18Z'
 field_updated_at:
   status: '2026-12-26T10:52:43.542Z'
   assignee: '2026-12-26T10:52:43.542Z'
-  content: '2026-12-26T11:05:07.590Z'
+  content: '2026-12-26T11:33:18.642Z'
 labels:
   - phase-1
   - security
@@ -88,6 +88,8 @@ No slow suite is run to be safe. A control without a recent record gets only its
 2026-12-26, criterion 5: docs/threat-model.md matches what is built. Open items O13 to O24 name their tasks. New: TASK-12.22, TASK-33.5, TASK-40 to TASK-47.
 
 2026-12-26, criterion 6, prepared: a summary for the owner with a recommendation is at the top of the document. The sign-off of the threat model is unchanged. Part 4 of TASK-30.2 makes the verdict on the approval of every promotion invalid for repositories with the permission.
+
+2026-12-26: the owner answered both questions, passed on by the session that coordinates the work. The key of the pilot has a limit of 30 euros at Mistral, in their words "30€"; the period is not known yet. Control 11 is now shown only locally, like the others that wait for the rehearsal. Criterion 1 stays open for one control: the leak test has to be done on the pilot (TASK-12.22 [Rehearsal on the pilot]).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
@@ -99,9 +101,17 @@ Asked 2026-12-26T11:05:06Z by @claude
 
 > Which spending limit does the key of the pilot have at Mistral? Without one, set it first, for example 20 euros a month as for the baseline at Hetzner. It closes the last open part of criterion 1.
 
+Answered 2026-12-26T11:33:18Z by @mstarch
+
+> 30€, the owner said on 2026-12-26 through the coordinating session. The period is not known yet.
+
 ### Q2
 
 Asked 2026-12-26T11:05:07Z by @claude
 
 > Do you agree to a rehearsal on a small public test repository (TASK-12.22) before the first run on market-radar? Recommended: yes, with the next update of the pilot. It costs at most 4 euros for two runs.
+
+Answered 2026-12-26T11:33:18Z by @mstarch
+
+> Go ahead, the owner said on 2026-12-26 through the coordinating session, for at most 4 euros. Each step on the servers still needs its own yes.
 <!-- SECTION:QUESTIONS:END -->
