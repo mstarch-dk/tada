@@ -45,7 +45,7 @@ make pilot-test STEP=protected  # one step again, on the servers that the last r
 make pilot-test STEP=remove     # remove these servers
 ```
 
-The images that a run downloads stay in the volumes `tada-pilot-test-*` for the next one, about 3 GB. The step `deploy` removes tada's own images of earlier versions from them. When no rehearsal runs or has left its servers, you may delete the volumes: the next run makes them again, and takes longer.
+The images that a run downloads, about 3 GB, stay in the volumes `tada-pilot-test-*` for the next one. Each run removes what earlier ones left of tada's own images, so that the volumes stay at about 7 GB. When no rehearsal runs or has left its servers, you may delete the volumes: the next run makes them again, and takes longer.
 
 ### Run a step again
 
