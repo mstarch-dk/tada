@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"tada/internal/definition"
 	"tada/internal/mcpgateway"
 	"tada/internal/runtoken"
+	"tada/internal/service"
 	"tada/internal/tracing"
 )
 
@@ -32,11 +32,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	env := map[string]string{}
-	for _, name := range []string{"DATABASE_URL", "RUN_TOKEN_KEYS", "HOOK_KEY", "MCP_TARGETS"} {
-		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "RUN_TOKEN_KEYS", "HOOK_KEY", "MCP_TARGETS")
+	if err != nil {
+		return err
 	}
 	servers, err := mcpgateway.ParseServers(env["MCP_TARGETS"])
 	if err != nil {
@@ -84,24 +82,15 @@ func run() error {
 	server := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second, Protocols: new(http.Protocols)}
 	server.Protocols.SetHTTP1(true)
 	server.Protocols.SetUnencryptedHTTP2(true) // gRPC
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		_ = server.Shutdown(shutdown)
-	}()
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
 		gateway.Watch(ctx, interval)
 	}()
 	log.Printf("mcp-gateway listens on %s, for %d MCP servers", server.Addr, len(servers))
-	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	if err := service.Serve(ctx, server, 20*time.Second); err != nil {
 		return err
 	}
-	<-stopped // ListenAndServe returns before Shutdown has waited
 	<-watched
 	return nil
 }

@@ -13,11 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
-
 	"tada/internal/auditlog"
+	"tada/internal/service"
 )
 
 // interval is how long an event exists only in the database, at most, when all
@@ -36,23 +33,16 @@ func run(ctx context.Context, args []string) error {
 	if len(args) > 1 || len(args) == 1 && args[0] != "verify" {
 		return errors.New("usage: audit-copier [verify]")
 	}
-	env := map[string]string{}
-	for _, name := range []string{"DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY")
+	if err != nil {
+		return err
 	}
 	pool, err := auditlog.Connect(ctx, env["DATABASE_URL"])
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	copier := auditlog.Copier{Pool: pool, Objects: s3.New(s3.Options{
-		BaseEndpoint: aws.String(env["S3_ENDPOINT"]),
-		Region:       "us-east-1", // MinIO's default; part of the signature
-		Credentials:  credentials.NewStaticCredentialsProvider(env["S3_ACCESS_KEY"], env["S3_SECRET_KEY"], ""),
-		UsePathStyle: true, // the bucket is not part of the host name
-	})}
+	copier := auditlog.Copier{Pool: pool, Objects: service.Objects(env["S3_ENDPOINT"], env["S3_ACCESS_KEY"], env["S3_SECRET_KEY"])}
 	if len(args) == 1 {
 		return verify(ctx, &copier)
 	}

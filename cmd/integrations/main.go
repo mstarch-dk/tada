@@ -24,6 +24,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/promotion"
+	"tada/internal/service"
 )
 
 func main() {
@@ -86,11 +87,9 @@ func usable(ctx context.Context, github promotion.GitHub, repositories []string)
 }
 
 func run() error {
-	env := map[string]string{}
-	for _, name := range []string{"DATABASE_URL", "FORGEJO_URL", "FORGEJO_TOKEN", "GITHUB_API_URL", "GITHUB_GIT_URL", "CLONES"} {
-		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "FORGEJO_URL", "FORGEJO_TOKEN", "GITHUB_API_URL", "GITHUB_GIT_URL", "CLONES")
+	if err != nil {
+		return err
 	}
 	tokens, err := credential(os.Getenv)
 	if err != nil {

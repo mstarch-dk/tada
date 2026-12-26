@@ -32,6 +32,8 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `temporalclient` connects a service to Temporal with the certificate of that service.
 
+`service` has what the programs in `cmd/` do alike: read the settings that they need, serve until they are told to stop, and reach the object storage. A service that serves HTTP uses `service.Serve`, which lets requests that are under way end.
+
 `sandbox` gives each run an isolated place with limits; see [its README](sandbox/README.md). `forwarder` is the only way out of one, and `dockerproxy` keeps the Docker socket away from the worker; see [its README](dockerproxy/README.md).
 
 `agentrun` does one step of a run with an agent; see [its README](agentrun/README.md). `executor` is the interface to the agents, with `openhands` and `fake` behind it, and `agentrunner` is what runs inside the sandbox. The bug-fix flow uses them.
