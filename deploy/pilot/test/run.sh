@@ -497,6 +497,20 @@ on platform sh -c 'echo "# another line" >>/opt/tada/deploy/pilot/platform/confi
 [[ $(dex_started) != "$started" ]] || fail "Dex does not restart with a changed file"
 on platform sh -c 'sed -i "\$d" /opt/tada/deploy/pilot/platform/config/dex.yaml && tada-start' >/dev/null
 eventually 30 "Dex restarts only with a changed file" visit 5556/dex/.well-known/openid-configuration
+
+# The evidence on the page of a run. The storage keeps running when a new version
+# arrives, so it still has the rights of the old one.
+report=artifacts/rehearsal/gates/report.json
+echo '{}' | on platform docker exec -i tada-minio-1 mc pipe --quiet "local/$report" >/dev/null
+as_api() { # with the key that api has
+  on platform sh -c "docker exec --env \"MC_HOST_api=http://api:\$(sed -n 's/^S3_SECRET_KEY=//p' /run/tada/env/api.env)@127.0.0.1:9000\" tada-minio-1 mc cat api/$report"
+}
+as_api >/dev/null || fail "api cannot read the report of a gate"
+echo '{"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::artifacts/changes/*"]}]}' |
+  on platform docker exec -i tada-minio-1 mc admin policy create local api /dev/stdin >/dev/null
+if as_api >/dev/null 2>&1; then fail "the test cannot take the right away"; fi
+on platform tada-start >/dev/null
+eventually 20 "a new version brings its rights in object storage" as_api
 }
 
 step_between() {

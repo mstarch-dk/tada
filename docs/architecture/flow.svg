@@ -287,6 +287,6 @@
   <text x="859" y="1090">outside tada</text>
   <rect class="service planned" x="975" y="1076" width="24" height="18" rx="4"/>
   <text x="1006" y="1090">not built yet</text>
-  <text class="sub" x="30" y="1120">Built and tested, but not yet used for a real change: no paid model has worked with the planner or the backlog, and the pilot does not have the pages and the tools for agents.</text>
+  <text class="sub" x="30" y="1120">Built and tested, but not yet used for a real change: no paid model has worked with the planner or the backlog, and the pilot does not have the tools for agents.</text>
   <text class="sub" x="30" y="1140">tada starts items by itself only in a repository where an administrator has switched this on. Without it, a person starts each run.</text>
 </svg>

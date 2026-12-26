@@ -215,6 +215,8 @@ deploy/pilot/pilot deploy
 
 **The way back.** Check out the commit that ran before, and run `pilot deploy` and `pilot proof`. Look first whether the new version had a migration of the database; then only the [backup](restore-pilot.md) leads back. The second address may stay, because nothing answers there then. **To close only the pages at once,** `pilot ssh platform docker stop tada-api-1`: the command line stops too, and runs go on.
 
+**Done on the real servers on 2026-12-26:** `setup` took 39 s and `deploy` 65 s. The login with GitHub worked on a computer and a phone. The page showed no evidence of gates: the storage still had the rights of an older version, because it sets them only when it starts. `tada-start` sets them each time now.
+
 ## When something is wrong
 
 - **tada does not start:** go back to the images from before. This works only if the new version had no migration of the database; otherwise [restore](restore-pilot.md) the backup of today.
