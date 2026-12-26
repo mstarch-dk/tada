@@ -92,7 +92,7 @@ Unknown or hostile numbers in an address do nothing: the page shows them as text
 
 **A run that waits for your answer** cannot be answered on the pages yet. The assistant shows you its plan or its questions, and you [answer it](guide/runs.md#answer-a-run) with `tada answer` in your own session.
 
-**A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
+**A server without pages has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
 
 ## Keep your session away from it
 

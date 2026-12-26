@@ -22,6 +22,10 @@ docker compose config --format json | jq --raw-output '.services | to_entries[] 
 
 docker compose up --detach --wait --wait-timeout 600 --quiet-pull --remove-orphans "$@"
 
+# The rights in object storage. Its container sets them only when it starts, and a
+# new version does not restart it.
+docker compose exec --no-TTY minio sh /init.sh >/dev/null
+
 # These read their files only when they start.
 # Not `docker kill`: Docker then takes them for stopped by hand, and does not start
 # them again after a reboot.

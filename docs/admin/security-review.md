@@ -33,7 +33,7 @@ It covers the fixed way for bug fixes, with your approval of each change. It doe
 ## The minimum controls
 
 - **Shown:** seen on the pilot servers or at GitHub. **Shown only locally:** a test shows it on the developer's machine, with the same code as on the pilot. **Partly:** a part has neither a test nor a record. No control is partly shown or missing.
-- **The pilot runs commit `e9e6558`** since 2026-12-26, and the proof passed after the update. Every suite in the table passed with the content of its part of the code in `ac27739`. What was merged between the two had its own `make check`.
+- **The pilot runs commit `ac65454`** since 2026-12-26, with the pages, and the proof passed after the update (38 checks). The rehearsal ran with `e9e6558`. Every suite in the table passed with the content of its part of the code in `ac27739`. What was merged between the two had its own `make check`.
 - **Where the dates come from:** each passed run leaves a line with its commit and time in `tada-checks/` of the git directory on the developer's machine. For the servers and GitHub, they are in the notes of the task that the table names. Times are UTC.
 - **After an update of the pilot,** the proof has to pass again, and this table has to be compared with what changed.
 
@@ -57,7 +57,7 @@ It covers the fixed way for bug fixes, with your approval of each change. It doe
 
 - **Part 4 of 30.2 [Pull requests without an approval]** is built on 2026-12-26, and counts from the day on which the owner [allows it](unattended.md) for a repository. It then ends the sentence "a person approves every promotion" of control 8 there. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
 - **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot has it since the same day. There, the rehearsal shows control 8.
-- **21.31 [Pages on the pilot]** opens one address in the VPN and brings no tools for agents. Controls 1 and 2 need a new proof after the roll-out. **Control 9 was looked at with the pages on 2026-12-26, and still holds:** the pages use the same requests as the command line, and `api` checks the role for each one. New is the cookie. A page of another service on the servers neither gets it nor can use it: `make pilot-test STEP=pages`. The way for a person to release an item, which only the pages have, needs the role `operator`.
+- **21.31 [Pages on the pilot]** opens one address in the VPN and brings no tools for agents. Controls 1 and 2 have their new proof since the roll-out on 2026-12-26. **Control 9 was looked at with the pages on 2026-12-26, and still holds:** the pages use the same requests as the command line, and `api` checks the role for each one. New is the cookie. A page of another service on the servers neither gets it nor can use it: `make pilot-test STEP=pages`. The way for a person to release an item, which only the pages have, needs the role `operator`.
 - **21.33 [Definitions and tools on the pilot]** brings tools for agents and signed definitions. Controls 1 and 2 need a new look and a new proof.
 - **21.24 [Review of the general pipeline]** has to repeat 4 and 8 for the pipeline `work`.
 
