@@ -88,7 +88,7 @@ var checks = []check{
 		// every line of the instructions.
 		name: "backlog-test", run: []string{"backlog-test"},
 		paths: []string{
-			"internal/backlog/", "internal/backlogimport/", "cmd/tada/import*.go", "cmd/tada/item*.go", "cmd/tada/rework*.go", "cmd/tada/agent-instructions.md",
+			"internal/backlog/", "internal/backlogimport/", "cmd/tada/import*.go", "cmd/tada/item*.go", "cmd/tada/rework*.go", "cmd/tada/show*.go", "cmd/tada/agent-instructions.md",
 			// The tools of assistants, and that they are refused the rest.
 			"cmd/tada/mcp*.go", "cmd/tada/assistant.go", "cmd/tada/session.go", "internal/auth/assistants.go",
 			"db/queries/backlog.sql", "db/queries/backlog_import.sql", "db/queries/item_pulls.sql", "db/queries/item_work.sql", "db/migrations/*_backlog.sql", "db/migrations/*_item_pulls.sql",

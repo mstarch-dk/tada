@@ -33,6 +33,23 @@ JOIN work_items w ON w.id = r.work_item_id
 JOIN repositories p ON p.id = w.repository_id
 WHERE r.id = $1;
 
+-- name: GetFateOfChange :one
+-- What became of the change is as in ListRuns (overview.sql).
+SELECT (CASE
+           WHEN r.staging_tree IS NULL OR r.status <> 'succeeded' THEN ''
+           WHEN promotion.status = 'merged' THEN 'merged'
+           WHEN a.decision = 'rejected' THEN 'rejected'
+           WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'
+           WHEN promotion.status IS NOT NULL THEN promotion.status
+           WHEN a.decision = 'approved' THEN 'approved'
+           ELSE 'undecided' END)::text AS change,
+       coalesce(promotion.pull_request_number, 0)::integer AS pull_request_number,
+       coalesce(r.withdrawn_reason, '')::text AS withdrawn_reason
+FROM runs r
+LEFT JOIN approvals a ON a.run_id = r.id AND a.tree_hash = r.staging_tree
+LEFT JOIN LATERAL (SELECT m.status, m.pull_request_number FROM promotions m WHERE m.run_id = r.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) promotion ON true
+WHERE r.id = $1;
+
 -- name: ListSteps :many
 SELECT id, name, attempt, status, end_reason, started_at, ended_at FROM steps WHERE run_id = $1 ORDER BY started_at, id;
 

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tada/v1/scoreboard.proto.
  */
 export const file_tada_v1_scoreboard: GenFile = /*@__PURE__*/
-  fileDesc("Chh0YWRhL3YxL3Njb3JlYm9hcmQucHJvdG8SB3RhZGEudjEiOAoUR2V0U2NvcmVib2FyZFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIMCgRkYXlzGAIgASgFIoMBChVHZXRTY29yZWJvYXJkUmVzcG9uc2USIwoGc2NvcmVzGAEgAygLMhMudGFkYS52MS5Nb2RlbFNjb3JlEiIKCHJhbmtpbmdzGAIgAygLMhAudGFkYS52MS5SYW5raW5nEgwKBGRheXMYAyABKAUSEwoLbGVhc3RfaXRlbXMYBCABKAUinQMKCk1vZGVsU2NvcmUSDAoEcm9sZRgBIAEoCRINCgVtb2RlbBgCIAEoCRIMCgR0eXBlGAMgASgJEhEKCXVuY2hhbmdlZBgEIAEoBRIOCgZlZGl0ZWQYBSABKAUSFAoMZWRpdF91bmtub3duGAYgASgFEhAKCHJldmVydGVkGAcgASgFEg4KBmNsb3NlZBgIIAEoBRIUCgxub3RfZmluaXNoZWQYCSABKAUSDAoEb3BlbhgKIAEoBRIRCglvdGhlcl9lbmQYCyABKAUSDwoHdW5jbGVhchgMIAEoBRINCgVhcGFydBgNIAEoBRIWCg5jb3N0X21pY3JvZXVybxgOIAEoAxIcChRjb3N0X2FwYXJ0X21pY3JvZXVybxgPIAEoAxIhCghhY2NlcHRlZBgQIAEoCzIPLnRhZGEudjEuRmlndXJlEioKEWNvc3RfcGVyX2FjY2VwdGVkGBEgASgLMg8udGFkYS52MS5GaWd1cmUSLQoUc2Vjb25kc19wZXJfYWNjZXB0ZWQYEiABKAsyDy50YWRhLnYxLkZpZ3VyZSJZCgZGaWd1cmUSDQoFdmFsdWUYASABKAESFAoMaGFzX2ludGVydmFsGAIgASgIEgsKA2xvdxgDIAEoARIMCgRoaWdoGAQgASgBEg8KB25vX2hpZ2gYBSABKAgiaQoHUmFua2luZxIMCgR0eXBlGAEgASgJEhMKC2J5X2FjY2VwdGVkGAIgAygJEg8KB2J5X2Nvc3QYAyADKAkSFgoOYWNjZXB0ZWRfY2xvc2UYBCABKAgSEgoKY29zdF9jbG9zZRgFIAEoCDJlChFTY29yZWJvYXJkU2VydmljZRJQCg1HZXRTY29yZWJvYXJkEh0udGFkYS52MS5HZXRTY29yZWJvYXJkUmVxdWVzdBoeLnRhZGEudjEuR2V0U2NvcmVib2FyZFJlc3BvbnNlIgBCgwEKC2NvbS50YWRhLnYxQg9TY29yZWJvYXJkUHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z");
+  fileDesc("Chh0YWRhL3YxL3Njb3JlYm9hcmQucHJvdG8SB3RhZGEudjEiOAoUR2V0U2NvcmVib2FyZFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIMCgRkYXlzGAIgASgFIqwBChVHZXRTY29yZWJvYXJkUmVzcG9uc2USIwoGc2NvcmVzGAEgAygLMhMudGFkYS52MS5Nb2RlbFNjb3JlEiIKCHJhbmtpbmdzGAIgAygLMhAudGFkYS52MS5SYW5raW5nEgwKBGRheXMYAyABKAUSEwoLbGVhc3RfaXRlbXMYBCABKAUSJwoJcHJvdmlkZXJzGAUgAygLMhQudGFkYS52MS5Qcm92aWRlclVzZSLZAwoKTW9kZWxTY29yZRIMCgRyb2xlGAEgASgJEg0KBW1vZGVsGAIgASgJEgwKBHR5cGUYAyABKAkSEQoJdW5jaGFuZ2VkGAQgASgFEg4KBmVkaXRlZBgFIAEoBRIUCgxlZGl0X3Vua25vd24YBiABKAUSEAoIcmV2ZXJ0ZWQYByABKAUSDgoGY2xvc2VkGAggASgFEhQKDG5vdF9maW5pc2hlZBgJIAEoBRIMCgRvcGVuGAogASgFEhEKCW90aGVyX2VuZBgLIAEoBRIPCgd1bmNsZWFyGAwgASgFEg0KBWFwYXJ0GA0gASgFEhYKDmNvc3RfbWljcm9ldXJvGA4gASgDEhwKFGNvc3RfYXBhcnRfbWljcm9ldXJvGA8gASgDEiEKCGFjY2VwdGVkGBAgASgLMg8udGFkYS52MS5GaWd1cmUSKgoRY29zdF9wZXJfYWNjZXB0ZWQYESABKAsyDy50YWRhLnYxLkZpZ3VyZRItChRzZWNvbmRzX3Blcl9hY2NlcHRlZBgSIAEoCzIPLnRhZGEudjEuRmlndXJlEhAKCHByb3ZpZGVyGBMgASgJEg8KB3ZlcnNpb24YFCABKAkSFwoPdmVyc2lvbl91bmtub3duGBUgASgIIlkKBkZpZ3VyZRINCgV2YWx1ZRgBIAEoARIUCgxoYXNfaW50ZXJ2YWwYAiABKAgSCwoDbG93GAMgASgBEgwKBGhpZ2gYBCABKAESDwoHbm9faGlnaBgFIAEoCCJpCgdSYW5raW5nEgwKBHR5cGUYASABKAkSEwoLYnlfYWNjZXB0ZWQYAiADKAkSDwoHYnlfY29zdBgDIAMoCRIWCg5hY2NlcHRlZF9jbG9zZRgEIAEoCBISCgpjb3N0X2Nsb3NlGAUgASgIIl8KC1Byb3ZpZGVyVXNlEhAKCHByb3ZpZGVyGAEgASgJEhsKBXRvdGFsGAIgASgLMgwudGFkYS52MS5Vc2USIQoGbW9kZWxzGAMgAygLMhEudGFkYS52MS5Nb2RlbFVzZSJeCghNb2RlbFVzZRINCgVtb2RlbBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJEhcKD3ZlcnNpb25fdW5rbm93bhgDIAEoCBIZCgN1c2UYBCABKAsyDC50YWRhLnYxLlVzZSK7AQoDVXNlEg0KBWNhbGxzGAEgASgDEg8KB291dGFnZXMYAiABKAMSFgoOb3RoZXJfZmFpbHVyZXMYAyABKAMSDwoHcmV0cmllcxgEIAEoAxIWCg5tZWRpYW5fc2Vjb25kcxgFIAEoARIOCgZjYWNoZWQYBiABKAESFgoOY29zdF9taWNyb2V1cm8YByABKAMSFAoMaW5wdXRfdG9rZW5zGAggASgDEhUKDW91dHB1dF90b2tlbnMYCSABKAMyZQoRU2NvcmVib2FyZFNlcnZpY2USUAoNR2V0U2NvcmVib2FyZBIdLnRhZGEudjEuR2V0U2NvcmVib2FyZFJlcXVlc3QaHi50YWRhLnYxLkdldFNjb3JlYm9hcmRSZXNwb25zZSIAQoMBCgtjb20udGFkYS52MUIPU2NvcmVib2FyZFByb3RvUAFaJnRhZGEvaW50ZXJuYWwvZ2VuL3Byb3RvL3RhZGEvdjE7dGFkYXYxogIDVFhYqgIHVGFkYS5WMcoCB1RhZGFcVjHiAhNUYWRhXFYxXEdQQk1ldGFkYXRh6gIIVGFkYTo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message tada.v1.GetScoreboardRequest
@@ -66,6 +66,13 @@ export type GetScoreboardResponse = Message<"tada.v1.GetScoreboardResponse"> & {
    * @generated from field: int32 least_items = 4;
    */
   leastItems: number;
+
+  /**
+   * By name. Not about work, but about calls.
+   *
+   * @generated from field: repeated tada.v1.ProviderUse providers = 5;
+   */
+  providers: ProviderUse[];
 };
 
 /**
@@ -76,8 +83,8 @@ export const GetScoreboardResponseSchema: GenMessage<GetScoreboardResponse> = /*
   messageDesc(file_tada_v1_scoreboard, 1);
 
 /**
- * ModelScore counts items for one model in one role and type of work. Each item
- * is judged only by the runs of this model on it.
+ * ModelScore counts items for one version of a model in one role and type of work.
+ * Each item is judged only by the runs of this version on it.
  *
  * @generated from message tada.v1.ModelScore
  */
@@ -195,6 +202,27 @@ export type ModelScore = Message<"tada.v1.ModelScore"> & {
    * @generated from field: tada.v1.Figure seconds_per_accepted = 18;
    */
   secondsPerAccepted?: Figure | undefined;
+
+  /**
+   * Who served the model. Empty: no call was made, and tada no longer has it.
+   *
+   * @generated from field: string provider = 19;
+   */
+  provider: string;
+
+  /**
+   * As the provider names it. Empty: the name of the model is all that it says.
+   *
+   * @generated from field: string version = 20;
+   */
+  version: string;
+
+  /**
+   * The provider names versions, but tada did not know the one of these runs.
+   *
+   * @generated from field: bool version_unknown = 21;
+   */
+  versionUnknown: boolean;
 };
 
 /**
@@ -257,7 +285,8 @@ export type Ranking = Message<"tada.v1.Ranking"> & {
   type: string;
 
   /**
-   * The best first. Empty with fewer than two models that have enough items.
+   * The best first, with the version in brackets if there is one. Empty with
+   * fewer than two models that have enough items.
    *
    * @generated from field: repeated string by_accepted = 2;
    */
@@ -287,6 +316,134 @@ export type Ranking = Message<"tada.v1.Ranking"> & {
  */
 export const RankingSchema: GenMessage<Ranking> = /*@__PURE__*/
   messageDesc(file_tada_v1_scoreboard, 4);
+
+/**
+ * ProviderUse is how the calls to one provider went.
+ *
+ * @generated from message tada.v1.ProviderUse
+ */
+export type ProviderUse = Message<"tada.v1.ProviderUse"> & {
+  /**
+   * @generated from field: string provider = 1;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: tada.v1.Use total = 2;
+   */
+  total?: Use | undefined;
+
+  /**
+   * @generated from field: repeated tada.v1.ModelUse models = 3;
+   */
+  models: ModelUse[];
+};
+
+/**
+ * Describes the message tada.v1.ProviderUse.
+ * Use `create(ProviderUseSchema)` to create a new message.
+ */
+export const ProviderUseSchema: GenMessage<ProviderUse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_scoreboard, 5);
+
+/**
+ * @generated from message tada.v1.ModelUse
+ */
+export type ModelUse = Message<"tada.v1.ModelUse"> & {
+  /**
+   * @generated from field: string model = 1;
+   */
+  model: string;
+
+  /**
+   * As in ModelScore.
+   *
+   * @generated from field: string version = 2;
+   */
+  version: string;
+
+  /**
+   * @generated from field: bool version_unknown = 3;
+   */
+  versionUnknown: boolean;
+
+  /**
+   * @generated from field: tada.v1.Use use = 4;
+   */
+  use?: Use | undefined;
+};
+
+/**
+ * Describes the message tada.v1.ModelUse.
+ * Use `create(ModelUseSchema)` to create a new message.
+ */
+export const ModelUseSchema: GenMessage<ModelUse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_scoreboard, 6);
+
+/**
+ * @generated from message tada.v1.Use
+ */
+export type Use = Message<"tada.v1.Use"> & {
+  /**
+   * @generated from field: int64 calls = 1;
+   */
+  calls: bigint;
+
+  /**
+   * No answer, no capacity or an error of the provider, after all retries.
+   *
+   * @generated from field: int64 outages = 2;
+   */
+  outages: bigint;
+
+  /**
+   * Such as a request that it refused, or an answer that cannot be used.
+   *
+   * @generated from field: int64 other_failures = 3;
+   */
+  otherFailures: bigint;
+
+  /**
+   * @generated from field: int64 retries = 4;
+   */
+  retries: bigint;
+
+  /**
+   * Of calls that succeeded, with their retries.
+   *
+   * @generated from field: double median_seconds = 5;
+   */
+  medianSeconds: number;
+
+  /**
+   * Of the input tokens, those from the cache: 0 to 1.
+   *
+   * @generated from field: double cached = 6;
+   */
+  cached: number;
+
+  /**
+   * @generated from field: int64 cost_microeuro = 7;
+   */
+  costMicroeuro: bigint;
+
+  /**
+   * @generated from field: int64 input_tokens = 8;
+   */
+  inputTokens: bigint;
+
+  /**
+   * @generated from field: int64 output_tokens = 9;
+   */
+  outputTokens: bigint;
+};
+
+/**
+ * Describes the message tada.v1.Use.
+ * Use `create(UseSchema)` to create a new message.
+ */
+export const UseSchema: GenMessage<Use> = /*@__PURE__*/
+  messageDesc(file_tada_v1_scoreboard, 7);
 
 /**
  * ScoreboardService shows which models did which work, how much of it was

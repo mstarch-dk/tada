@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useLoad, type Api } from "./api";
 import { Buttons, Choice, isTooLate, lines, priorities, types } from "./edit";
 import type { BacklogItem, BacklogItemDetails, Milestone } from "./gen/tada/v1/backlog_pb";
+import { chosen as picked, milestoneOptions, NoNames, Several, useNames, valueIn, valuesOf, type Chosen } from "./suggest";
 import { Text } from "./text";
 import { backlogAddress, go, ItemLink, Link, mayChange, Problem } from "./ui";
 
@@ -35,6 +36,12 @@ export function originOf(query: URLSearchParams): Origin | undefined {
 /** tada marks the epic of a plan with it, and the item then has a page of a plan. */
 const planLabel = "plan";
 
+/** What a sub-task takes over from its parent, unless the person changes it. */
+export const fromParent = (parent: BacklogItem | undefined, milestones: Milestone[]) => ({
+  milestone: milestones.find((m) => m.key === parent?.milestone && !m.archived)?.key ?? "",
+  labels: parent?.labels.filter((label) => label !== planLabel) ?? [],
+});
+
 export function NewItem({ api, repository, origin, roles }: { api: Api; repository: string; origin?: Origin; roles: string[] }) {
   const { data, error } = useLoad(async () => {
     const [milestones, from] = await Promise.all([api.backlog.listMilestones({ repository }), origin && api.backlog.getItem({ repository, number: origin.number })]);
@@ -48,7 +55,12 @@ export function NewItem({ api, repository, origin, roles }: { api: Api; reposito
 
 function Form({ api, repository, milestones, as, from }: { api: Api; repository: string; milestones: Milestone[]; as?: Origin["as"]; from?: BacklogItem }) {
   const parent = as === "parent" ? from : undefined;
-  const [chosen, setChosen] = useState({ type: "", priority: "", milestone: milestones.find((m) => m.key === parent?.milestone)?.key ?? "" });
+  const given = fromParent(parent, milestones);
+  const [chosen, setChosen] = useState({ type: "", priority: "" });
+  const [fields, setFields] = useState({ milestone: picked(given.milestone), parent: picked(parent?.number ?? ""), blockedBy: picked(), labels: picked(...given.labels), assignees: picked() });
+  const set = (name: keyof typeof fields) => (field: Chosen) => setFields((all) => ({ ...all, [name]: field }));
+  const { names, error: noNames } = useNames(api, repository, true);
+  const phases = milestoneOptions(milestones);
   const [error, setError] = useState<ConnectError>();
   const [busy, setBusy] = useState(false);
 
@@ -56,8 +68,8 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
-    const blockedBy = lines(text("blocked_by"));
-    if (from && as === "blocks" && blockedBy.some((number) => number.toUpperCase() === from.number)) {
+    const blockedBy = valuesOf(fields.blockedBy, "item", names.items);
+    if (from && as === "blocks" && blockedBy.includes(from.number)) {
       setError(new ConnectError(`${from.number} will wait for this item, so this item cannot wait for ${from.number}: neither could begin. Remove it from "Waits for"`, Code.InvalidArgument));
       return;
     }
@@ -68,9 +80,9 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
       const { item } = await api.backlog.createItem({
         repository,
         change: {
-          title: text("title"), description: text("description"), type: chosen.type, priority: chosen.priority, milestone: chosen.milestone, parent: text("parent"),
-          dueDate: text("due"), forPerson: form.has("for_person"), state: form.has("draft") ? "draft" : "ready", labels: { add: lines(text("labels")) },
-          blockedBy: { add: blockedBy }, assignees: { add: lines(text("assignees")) }, acceptanceCriteria: { add: lines(text("criteria")) },
+          title: text("title"), description: text("description"), type: chosen.type, priority: chosen.priority, milestone: valueIn(fields.milestone, "known", phases), parent: valueIn(fields.parent, "item", names.items),
+          dueDate: text("due"), forPerson: form.has("for_person"), state: form.has("draft") ? "draft" : "ready", labels: { add: valuesOf(fields.labels, "text", names.labels) },
+          blockedBy: { add: blockedBy }, assignees: { add: valuesOf(fields.assignees, "text", names.people) }, acceptanceCriteria: { add: lines(text("criteria")) },
           ...(from && as === "from" ? { discoveredFrom: { add: [from.number] } } : {}),
         },
       });
@@ -109,26 +121,11 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
           </label>
           <Choice name="Type" value={chosen.type} options={types} empty="Not set" onChange={(type) => setChosen({ ...chosen, type })} />
           <Choice name="Priority" value={chosen.priority} options={priorities} empty="Not set (as medium)" onChange={(priority) => setChosen({ ...chosen, priority })} />
-          <Choice
-            name="Milestone" value={chosen.milestone} empty="None" onChange={(milestone) => setChosen({ ...chosen, milestone })}
-            options={milestones.map((m): [string, string] => [m.key, m.title])}
-          />
-          <label>
-            Part of <span className="note">The number of the epic</span>
-            <input name="parent" defaultValue={parent?.number} />
-          </label>
-          <label>
-            Waits for <span className="note">Numbers, one in each line</span>
-            <textarea name="blocked_by" rows={2} />
-          </label>
-          <label>
-            Labels <span className="note">One in each line</span>
-            <textarea name="labels" rows={2} defaultValue={parent?.labels.filter((label) => label !== planLabel).join("\n")} />
-          </label>
-          <label>
-            Assigned to <span className="note">One in each line</span>
-            <textarea name="assignees" rows={2} />
-          </label>
+          <Several single name="Milestone" kind="known" field={fields.milestone} options={phases} onChange={set("milestone")} />
+          <Several single name="Part of" hint="The epic, by number or title" kind="item" field={fields.parent} options={names.items} onChange={set("parent")} />
+          <Several name="Waits for" hint="Items, by number or title" kind="item" field={fields.blockedBy} options={names.items.filter((item) => as !== "blocks" || item.value !== from?.number)} onChange={set("blockedBy")} />
+          <Several name="Labels" hint="Enter adds a new one" kind="text" field={fields.labels} options={names.labels} onChange={set("labels")} />
+          <Several name="Assigned to" hint="Enter adds a new one" kind="text" field={fields.assignees} options={names.people} onChange={set("assignees")} />
           <label>
             Due
             <input name="due" type="date" />
@@ -140,6 +137,7 @@ function Form({ api, repository, milestones, as, from }: { api: Api; repository:
             <input name="draft" type="checkbox" /> Only a draft: nobody has decided yet that it is wanted
           </label>
           <div className="whole">
+            {noNames && <NoNames error={noNames} />}
             {error && <Problem error={error} />}
             <Buttons busy={busy} save="Create" onClose={() => go(backlogAddress(repository, from?.number))} />
           </div>

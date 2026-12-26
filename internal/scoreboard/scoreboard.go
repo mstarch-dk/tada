@@ -13,6 +13,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/modelgateway"
 	"tada/internal/promotion"
 )
 
@@ -87,7 +88,7 @@ func endOf(r db.ListWorkOfModelsRow) end {
 	return notFinished
 }
 
-// item is the work of one model in one role on one item.
+// item is the work of one version of a model in one role on one item.
 type item struct {
 	end                  end
 	kind                 string // the type of work
@@ -113,13 +114,40 @@ func itemOf(runs []db.ListWorkOfModelsRow) item {
 	return i
 }
 
-type key struct{ role, model, kind string }
+// served is one version of a model at its provider. Another version is another
+// model for whoever chooses, also under the same name.
+type served struct{ provider, model, version string }
+
+func servedBy(r db.ListWorkOfModelsRow) served {
+	provider := r.Provider
+	if provider == "" { // the run ended before the first call
+		provider, _ = modelgateway.About(r.Model)
+	}
+	return served{provider, r.Model, r.Version}
+}
+
+// label names it in a ranking.
+func label(s *tadav1.ModelScore) string {
+	switch {
+	case s.Version != "":
+		return s.Model + " (" + s.Version + ")"
+	case s.VersionUnknown:
+		return s.Model + " (version not known)"
+	}
+	return s.Model
+}
+
+type key struct {
+	role, kind string
+	served
+}
 
 // score counts the rows of ListWorkOfModels.
 func score(rows []db.ListWorkOfModelsRow) (scores []*tadav1.ModelScore, rankings []*tadav1.Ranking) {
 	type who struct {
-		item        [16]byte
-		role, model string
+		item [16]byte
+		role string
+		served
 	}
 	works := map[who][]db.ListWorkOfModelsRow{}
 	planned := map[[16]byte]bool{}
@@ -132,17 +160,17 @@ func score(rows []db.ListWorkOfModelsRow) (scores []*tadav1.ModelScore, rankings
 			}
 			planned[r.WorkItemID.Bytes] = true
 		}
-		w := who{r.WorkItemID.Bytes, r.Role, r.Model}
+		w := who{r.WorkItemID.Bytes, r.Role, servedBy(r)}
 		works[w] = append(works[w], r)
 	}
 	groups := map[key][]item{}
 	for w, runs := range works {
 		i := itemOf(runs)
-		k := key{w.role, w.model, i.kind}
+		k := key{w.role, i.kind, w.served}
 		groups[k] = append(groups[k], i)
 	}
 	order := func(a, b key) int {
-		return cmp.Or(cmp.Compare(a.role, b.role), cmp.Compare(a.kind, b.kind), cmp.Compare(a.model, b.model))
+		return cmp.Or(cmp.Compare(a.role, b.role), cmp.Compare(a.kind, b.kind), cmp.Compare(a.model, b.model), cmp.Compare(a.provider, b.provider), cmp.Compare(a.version, b.version))
 	}
 	ranked := map[string][]*tadav1.ModelScore{}
 	for _, k := range slices.SortedFunc(maps.Keys(groups), order) {
@@ -164,7 +192,10 @@ func results(s *tadav1.ModelScore) (accepted, all int32) {
 }
 
 func scoreOf(k key, items []item) *tadav1.ModelScore {
-	s := &tadav1.ModelScore{Role: k.role, Model: k.model, Type: k.kind}
+	s := &tadav1.ModelScore{
+		Role: k.role, Provider: k.provider, Model: k.model, Version: k.version, Type: k.kind,
+		VersionUnknown: k.version == "" && modelgateway.NamesVersions(k.provider),
+	}
 	places := map[end]*int32{
 		apart: &s.Apart, unchanged: &s.Unchanged, edited: &s.Edited, editUnknown: &s.EditUnknown, reverted: &s.Reverted,
 		closed: &s.Closed, notFinished: &s.NotFinished, open: &s.Open, other: &s.OtherEnd, unclear: &s.Unclear,
@@ -288,7 +319,7 @@ func rank(kind string, scores []*tadav1.ModelScore) *tadav1.Ranking {
 
 func models(scores []*tadav1.ModelScore) (names []string) {
 	for _, s := range scores {
-		names = append(names, s.Model)
+		names = append(names, label(s))
 	}
 	return names
 }

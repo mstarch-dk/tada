@@ -75,7 +75,7 @@ export function App({ api }: { api: Api }) {
         ) : url.pathname === "/" ? (
           <Runs key={url.search} api={api} undecided={url.searchParams.has("undecided")} item={url.searchParams.get("item") ?? ""} />
         ) : url.pathname === "/backlog" ? (
-          <Backlogs api={api} />
+          <Backlogs api={api} roles={person.roles} />
         ) : backlog?.[2] === "new" ? (
           <NewItem key={address} api={api} repository={backlog[1]!} origin={originOf(url.searchParams)} roles={person.roles} />
         ) : backlog?.[2] === "release" ? (

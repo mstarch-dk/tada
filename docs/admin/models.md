@@ -8,7 +8,7 @@ tada models set implementer claude-sonnet-5-5
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada models` | The model of each role, who set it and when, and the models that tada knows | viewer |
+| `tada models` | The model of each role, who set it and when; and the models that tada knows, with their provider, their family and the data levels that allow them | viewer |
 | `tada models set <role> <model> [<owner/name>]` | Sets it for all repositories, or for one, which comes first | admin |
 | `tada models unset <role> [<owner/name>]` | Removes a setting | admin |
 
@@ -46,7 +46,13 @@ For each role, type of work and model:
 - **An accepted change counts for the implementer.** A model that failed on the item before keeps its failure and its cost.
 - **A failure without a cause makes the interval wider.** [Say why runs failed](../guide/runs.md#why-runs-fail) with `tada failures check` before you compare.
 - **It looks back 180 days,** as long as tada keeps a run. `--days` sets another time, and `<owner/name>` one repository.
+- **Each version of a model has its own row.** Some providers, such as OpenScale, change the model behind a name. The new version starts without results, because the old ones say nothing about it.
 - **It never changes a model.** You do, with `tada models set`.
+
+Below, **Providers** shows how the calls went: failures, retries, time, use of the cache and cost, for each provider and for each of its models. A provider can fail often although its models are good, and the other way round. Two limits of the cost:
+
+- It is what the price list says, without VAT and fees. OpenScale adds about 11 % if you pay by card.
+- A failed attempt counts as free, also if the provider charges for it.
 
 Runs with a script or a recording in place of a model do not count. How everything is counted is in [internal/scoreboard](../../internal/scoreboard/README.md).
 
