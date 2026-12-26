@@ -120,6 +120,8 @@ func TestPostgresFlow(t *testing.T) {
 	}
 	exec(`UPDATE repositories SET data_level = 'eu' WHERE id = $1`)
 	refused("stricter level", ask(run, step, body))
+	exec(`UPDATE repositories SET data_level = 'none' WHERE id = $1`)
+	refused("no level", ask(run, step, body))
 	exec(`UPDATE repositories SET data_level = 'standard' WHERE id = $1`)
 	exec(`UPDATE runs SET cost_limit_microeuro = 3924 WHERE id = $1`)
 	refused("budget", ask(run, step, body))
@@ -143,13 +145,46 @@ func TestPostgresFlow(t *testing.T) {
 		FROM model_calls c JOIN steps s ON s.id = c.step_id WHERE s.run_id = $1`, run).Scan(&calls, &free, &budget, &ofStep, &steps); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 10 || free != 9 || budget != 2 || ofStep != 1 || steps != 2 { // an unknown step cannot have a call
+	if calls != 11 || free != 10 || budget != 2 || ofStep != 1 || steps != 2 { // an unknown step cannot have a call
 		t.Errorf("%d calls, %d of them refused, %d for the budget, %d for that of the step, %d for the steps", calls, free, budget, ofStep, steps)
 	}
 
 	pool.Close()
 	if code := ask(run, step, body); code != http.StatusServiceUnavailable || len(b.sent) != sent {
 		t.Errorf("without a database: status %d, sent %d", code, len(b.sent)-sent)
+	}
+}
+
+// A question about a failed run is a run of its own, in a repository of its own.
+// The level that counts is that of the repository whose code it shows, as it is
+// now and not as it was when the question was made.
+func TestPostgresLevelOfAQuestion(t *testing.T) {
+	pool := connect(t)
+	failed, _, _ := newRun(t, pool, levelStandard, 20_000)
+	question, _, step := newRun(t, pool, levelStandard, 20_000)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	level := func() (level string) {
+		t.Helper()
+		if _, err := (Postgres{pool}).Begin(t.Context(), question, step, func(r Run) (Call, error) {
+			level = r.Level
+			return Call{}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return level
+	}
+	exec(`INSERT INTO failure_checks (run_id, rules_sha256, question_run_id) VALUES ($1, repeat('a', 64), $2)`, failed, question)
+	if got := level(); got != levelStandard {
+		t.Errorf("before: %s", got)
+	}
+	exec(`UPDATE repositories SET data_level = 'none' WHERE id = $1`, failed)
+	if got := level(); got != "none" {
+		t.Errorf("after the change: %s, want none", got)
 	}
 }
 

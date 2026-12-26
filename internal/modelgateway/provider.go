@@ -146,3 +146,15 @@ func Allows(model, level string) bool {
 	_, ok := targets[model].route(level)
 	return ok
 }
+
+// Providers returns the names of those that may see the code of a repository with
+// this data level.
+func Providers(level string) (names []string) {
+	for _, t := range targets {
+		if _, ok := t.route(level); ok {
+			names = append(names, t.provider.Name)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}

@@ -16,20 +16,22 @@ export function useAddress(): string {
   return address;
 }
 
-export function go(to: string) {
-  window.history.pushState(null, "", to);
+/** state is for the page that opens, and stays with its entry in the history of the browser. */
+export function go(to: string, state: unknown = null) {
+  window.history.pushState(state, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo?.(0, 0);
 }
 
-export function Link({ to, children, current, button }: { to: string; children: ReactNode; current?: boolean; button?: boolean }) {
+/** label is for those who cannot see what stands around the link, and has its text in it. */
+export function Link({ to, children, current, button, label }: { to: string; children: ReactNode; current?: boolean; button?: boolean; label?: string }) {
   const follow = (e: MouseEvent) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     go(to);
   };
   return (
-    <a href={to} onClick={follow} aria-current={current ? "page" : undefined} className={button ? "button" : undefined}>
+    <a href={to} onClick={follow} aria-current={current ? "page" : undefined} aria-label={label} className={button ? "button" : undefined}>
       {children}
     </a>
   );
@@ -37,6 +39,9 @@ export function Link({ to, children, current, button }: { to: string; children: 
 
 /** The address of the backlog of a repository, or of something in it. The name can be any text. */
 export const backlogAddress = (repository: string, rest = "") => `/backlog/${repository.split("/").map(encodeURIComponent).join("/")}${rest && `/${rest}`}`;
+
+/** Whether it is the number of an item, and not any other text. */
+export const isNumber = (number: string) => /^[A-Z][A-Z0-9]*-[0-9.]+$/.test(number);
 
 /** An item with its number, and a link to its page if the number is one. */
 export function ItemLink({ repository, number, title }: { repository: string; number: string; title?: string }) {
@@ -51,7 +56,7 @@ export function ItemLink({ repository, number, title }: { repository: string; nu
       )}
     </>
   );
-  return /^[A-Z][A-Z0-9]*-[0-9.]+$/.test(number) ? <Link to={backlogAddress(repository, number)}>{name}</Link> : name;
+  return isNumber(number) ? <Link to={backlogAddress(repository, number)}>{name}</Link> : name;
 }
 
 /** Whether to show what changes the backlog. api decides it again for each write. */

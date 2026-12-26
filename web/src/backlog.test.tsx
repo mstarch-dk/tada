@@ -23,9 +23,8 @@ let created: CreateItemRequest[];
 let taken: TakeItemRequest[];
 let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError };
 
-function open(address: string, change: Partial<typeof server> = {}) {
-  Object.assign(server, change);
-  window.history.replaceState(null, "", address);
+/** What `server` says, for the page at the address where the browser is. */
+function show() {
   const transport = createRouterTransport(({ service }) => {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [server.role] } }) });
     service(OverviewService, { listRuns: () => ({ runs: server.undecided.map((workItemId) => ({ id: run, workItemId })) }) });
@@ -51,6 +50,12 @@ function open(address: string, change: Partial<typeof server> = {}) {
     });
   });
   return render(<App api={connect(transport)} />);
+}
+
+function open(address: string, change: Partial<typeof server> = {}) {
+  Object.assign(server, change);
+  window.history.replaceState(null, "", address);
+  return show();
 }
 
 const backlog = "/backlog/acme/market-radar";
@@ -223,9 +228,98 @@ test("a new item has what the person wrote", async () => {
   expect(created[0]!.change).toMatchObject({ title: "Totals", parent: "MR-1", state: "ready", forPerson: true, acceptanceCriteria: { add: ["one, with a comma", "two"] }, blockedBy: { add: ["MR-2"] } });
 });
 
+test("a sub-task is one click from its parent, on the page and on the map, and begins with its milestone and labels", async () => {
+  open(backlog, { items: [item("MR-1", { children: 1 }), item("MR-2", { parent: "MR-1" }), item("MR-3")], milestones: [{ key: "m-1", title: "Phase 1" }, { key: "m-2", title: "Phase 2" }] });
+  expect((await screen.findByLabelText("Add sub-task to MR-1")).getAttribute("href")).toBe(`${backlog}/new?parent=MR-1`);
+  expect(screen.getAllByText("Add sub-task")).toHaveLength(1); // of the epic, not of its items or of those without one
+  cleanup();
+  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { milestone: "m-1", labels: ["ui", "plan", "with, comma"] }) } });
+  fireEvent.click(await screen.findByText("Add sub-task"));
+  expect((await screen.findByLabelText<HTMLTextAreaElement>(/^Labels/)).value).toBe("ui\nwith, comma"); // plan marks the epic of a plan
+  expect(screen.getByLabelText<HTMLSelectElement>("Milestone").value).toBe("m-1");
+  expect(document.activeElement).toBe(screen.getByLabelText("Title"));
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Totals" } });
+  fireEvent.change(screen.getByLabelText("Milestone"), { target: { value: "m-2" } });
+  fireEvent.change(screen.getByLabelText(/^Labels/), { target: { value: "ui" } });
+  server.details = { item: item("MR-9"), links: [{ kind: "parent", number: "MR-1", title: "The epic", state: "ready" }] };
+  fireEvent.click(screen.getByText("Create"));
+  expect((await screen.findByRole("status")).textContent).toContain("MR-9 was created as a sub-task of MR-1 The epic.");
+  expect(created[0]!.change).toMatchObject({ parent: "MR-1", milestone: "m-2", labels: { add: ["ui"] } });
+  expect(edits).toHaveLength(0);
+  fireEvent.click(screen.getByText(/^Back to/));
+  expect(window.location.pathname).toBe(`${backlog}/MR-1`);
+});
+
+test("an archived milestone is not suggested, and Cancel goes back to the parent", async () => {
+  open(`${backlog}/new?parent=MR-1`, { details: { item: item("MR-1", { milestone: "m-1" }) }, milestones: [{ key: "m-1", title: "Phase 1", archived: true }] });
+  expect((await screen.findByLabelText<HTMLSelectElement>("Milestone")).value).toBe("");
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(window.location.pathname).toBe(`${backlog}/MR-1`);
+});
+
+test("a follow-up is created with its link, in one write", async () => {
+  open(`${backlog}/MR-1`, { details: { item: item("MR-1", { milestone: "m-1", labels: ["ui"], state: "done" }) }, milestones: [{ key: "m-1", title: "Phase 1" }] });
+  await screen.findByText("Add follow-up");
+  expect(screen.queryByText("Add blocker")).toBeNull(); // nothing holds back what is done
+  fireEvent.click(screen.getByText("Add follow-up"));
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Also this" } });
+  server.details = { item: item("MR-9"), links: [{ kind: "discovered_from", number: "MR-1", title: "First", state: "done" }] };
+  fireEvent.click(screen.getByText("Create"));
+  expect((await screen.findByRole("status")).textContent).toContain("MR-9 was created as a follow-up of MR-1 First.");
+  expect(created[0]!.change).toMatchObject({ discoveredFrom: { add: ["MR-1"] }, parent: "", milestone: "", labels: { add: [] } });
+  expect(edits).toHaveLength(0);
+});
+
+test("a blocker is created and linked in one step", async () => {
+  open(`${backlog}/MR-1`);
+  fireEvent.click(await screen.findByText("Add blocker"));
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Before that" } });
+  // The one circle that the form can see by itself: nothing is created.
+  fireEvent.change(screen.getByLabelText(/^Waits for/), { target: { value: "mr-1" } });
+  fireEvent.click(screen.getByText("Create"));
+  expect((await screen.findByRole("alert")).textContent).toContain("this item cannot wait for MR-1: neither could begin");
+  expect(created).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText(/^Waits for/), { target: { value: "" } });
+  server.details = { item: item("MR-9"), links: [{ kind: "blocks", number: "MR-1", title: "First", state: "ready" }] };
+  fireEvent.click(screen.getByText("Create"));
+  expect((await screen.findByRole("status")).textContent).toContain("MR-9 was created, and MR-1 First waits for it.");
+  expect(created).toHaveLength(1);
+  expect(edits).toHaveLength(1);
+  expect(edits[0]).toMatchObject({ items: [{ number: "MR-1", version: 3 }], change: { blockedBy: { add: ["MR-9"] } } });
+});
+
+test("a blocker whose link is refused stays, says why, and the link can be tried again without a second item", async () => {
+  open(`${backlog}/new?blocks=MR-1`);
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Before that" } });
+  fireEvent.change(screen.getByLabelText(/^Waits for/), { target: { value: "MR-2" } });
+  server.refuse = new ConnectError(`this would make a circle ${attack}`, Code.InvalidArgument);
+  server.details = { item: item("MR-9", { version: 1 }), links: [{ kind: "blocked_by", number: "MR-2", title: "Between", state: "ready" }] };
+  fireEvent.click(screen.getByText("Create"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("MR-9 was created, but MR-1 does not wait for it yet.");
+  expect(alert.textContent).toContain("this would make a circle");
+  expect(alert.textContent).toContain("MR-9 itself waits for MR-2. Two items cannot wait for each other");
+  onlyText(alert);
+  // Still refused, for another reason.
+  server.refuse = new ConnectError("MR-1 was changed since you read it", Code.Aborted);
+  fireEvent.click(screen.getByText("Try the link again"));
+  await screen.findByText(/MR-1 was changed since you read it/);
+  // Also after the page was loaded again.
+  cleanup();
+  show();
+  await screen.findByText(/MR-1 was changed since you read it/);
+  server.refuse = undefined;
+  server.details = { item: item("MR-1", { version: 8 }), links: [] };
+  fireEvent.click(screen.getByText("Try the link again"));
+  await waitFor(() => expect(edits).toHaveLength(1));
+  expect(edits[0]).toMatchObject({ items: [{ number: "MR-1", version: 8 }], change: { blockedBy: { add: ["MR-9"] } } });
+  expect(created).toHaveLength(1);
+});
+
 test("a viewer sees everything and changes nothing", async () => {
   const { container } = open(`${backlog}/MR-1`, { role: "viewer", details: { item: item("MR-1"), description: "Why", acceptanceCriteria: [{ number: 1, text: "c" }], questions: [{ number: 1, text: "q" }] } });
   await screen.findByText("Why");
+  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
   expect([...container.querySelectorAll("main button")].map((b) => b.textContent)).toEqual(["Refresh"]);
   expect(container.querySelectorAll("main input:not(:disabled), main textarea, main select")).toHaveLength(0);
   cleanup();
@@ -236,6 +330,10 @@ test("a viewer sees everything and changes nothing", async () => {
   cleanup();
   open(`${backlog}/new`);
   await screen.findByText("To create an item you need the role operator.");
+  cleanup();
+  open(backlog, { items: [item("MR-1", { children: 1 }), item("MR-2", { parent: "MR-1" })] });
+  await screen.findByText("0 of 1 done");
+  for (const add of ["Add sub-task", "Add blocker", "Add follow-up"]) expect(screen.queryByText(add)).toBeNull();
 });
 
 // Threat T12: every text that an agent or a person can write has this in it.
@@ -248,7 +346,7 @@ const attack = [
 function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new$|release$|view=list$)))|runs\/[0-9a-f-]+$)/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new(\?(parent|blocks|from)=[A-Z]+-\d+)?$|release$|view=list$)))|runs\/[0-9a-f-]+$)/);
   const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {

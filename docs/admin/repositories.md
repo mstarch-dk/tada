@@ -51,21 +51,15 @@ On GitHub: *Settings → Applications → Installed GitHub Apps → Configure �
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
+Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
 
 ## 5. Tell tada about it
 
-**There is no command for this yet.** The local stack gets its repositories from [a script](../../dev/seed/repositories.sql). Elsewhere, a server administrator adds a row to the database. In the local stack, [this opens it](../runbooks/recorded-data.md#change-a-period-or-the-role). On the pilot, the same role in the container `tada-postgres-1`, which nobody has tried for this:
-
 ```bash
-deploy/pilot/pilot ssh platform -t docker exec -it tada-postgres-1 psql -U tada_migrator -d tada
+tada repositories add <owner/name on GitHub>
 ```
 
-*This statement was tried in the local stack only:*
-
-```sql
-INSERT INTO repositories (staging_name, product_name) VALUES ('<owner>/<name on Forgejo>', '<owner>/<name on GitHub>');
-```
+It needs the role `admin`, and refuses a name that tada knows already. **Check the spelling:** there is no command to correct a name. It makes nothing on Forgejo or GitHub. If the repository of step 4 has another name than on GitHub, add `--forgejo <owner/name>`; the other commands then use that name.
 
 ## 6. Decide who may see its code
 
@@ -76,11 +70,13 @@ The data level is `none` at first, and then no model gets the code, so no run wo
 | `none` | Nobody |
 | `eu`, `standard` | The providers in [ADR-0004](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md#decision). **At both, Mistral may train on it** ([terms](../research/provider-terms.md#mistral)) |
 
-This too is a row in the database, with your name and the reason. *Tried in the local stack only:*
-
-```sql
-UPDATE repositories SET data_level = 'eu', data_level_set_by = '<you>', data_level_set_at = now(), data_level_reason = '<why>' WHERE product_name = '<owner>/<name>';
+```bash
+tada repositories level <owner/name> eu "<why>"
 ```
+
+- **It needs the role `admin` and a reason,** and shows the level before and the providers that may see the code now. `tada repositories` shows this for each repository, with who set it and when.
+- **It counts from the next call of a model,** also in a run that is active. What a provider has already stays there until its storage period ends.
+- **The audit log records both commands,** as `repository.added` and `repository.data_level_changed`. Without its entry, nothing changes.
 
 The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-needs) too, with a spending limit at the provider.
 
@@ -104,4 +100,8 @@ Start one small bug, follow it, and look at the change with the approver. Then l
 
 ## Take a repository out
 
-There is no command for this either. `tada stop repository <owner/name> "why"` ends its runs and lets nothing begin. Then set its data level to `none`, and take the product out of the GitHub App.
+1. End its runs and let nothing begin: `tada stop repository <owner/name> "why"`
+2. Close its code: `tada repositories level <owner/name> none "why"`
+3. Take the product out of the GitHub App.
+
+tada still lists it, because its items, runs and audit log refer to it.

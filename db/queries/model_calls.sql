@@ -1,7 +1,14 @@
 -- name: LockRunForModelCall :one
 -- What decides whether a step may call a model. The lock makes the calls of one
 -- run wait for each other, so that two cannot spend the same rest of a budget.
-SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro, p.data_level,
+SELECT (r.status = 'running' AND s.status = 'running')::boolean AS active, r.cost_limit_microeuro,
+       -- The level of now. A question about a failed run is in a repository of its
+       -- own (failures.sql), so the one that it is about decides.
+       coalesce((SELECT about.data_level FROM failure_checks f
+                 JOIN runs failed ON failed.id = f.run_id
+                 JOIN work_items i ON i.id = failed.work_item_id
+                 JOIN repositories about ON about.id = i.repository_id
+                 WHERE f.question_run_id = r.id), p.data_level)::text AS data_level,
        -- The lower one counts, so the budget of a step cannot raise a limit.
        least(r.step_limit, s.call_limit)::integer AS step_limit, least(r.cost_limit_microeuro, s.cost_limit_microeuro)::bigint AS step_cost_limit_microeuro
 FROM steps s

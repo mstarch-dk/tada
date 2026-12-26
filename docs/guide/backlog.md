@@ -19,6 +19,19 @@ An agent gets the title, the description and the acceptance criteria of its item
 
 On the pages: *Backlog*, your repository, *New item*. The page of an item has everything about it, and each part can be changed there. If somebody else was faster, the page says who changed what and keeps your text.
 
+**From the page of an item** you add what turns up while you work on it. You type no number, and the page of the new item has the way back.
+
+| Button | The new item | When |
+| --- | --- | --- |
+| *Add sub-task* | Is part of this one. The form suggests its milestone and labels, and you can change them | The item is too large, or a part is missing. Also on the map, at each epic |
+| *Add blocker* | Must be done first: this one waits for it | You cannot go on without it |
+| *Add follow-up* | Was found while working on this one, and holds nothing back | It can be done later |
+
+**If the link of a blocker is refused,** the new item is there all the same. Its page says why, and *Try the link again* adds only the link, not a second item. The usual reasons:
+
+- **Somebody changed the first item** while you wrote. Try again.
+- **It would make a circle:** the new item itself waits for something that waits for the first one, so none of them could begin. Remove a link under *Links to other items* on the same page, then try again.
+
 On the command line:
 
 ```bash
@@ -51,7 +64,7 @@ tada item view GS-2
 
 ## Order and goals
 
-- **An epic** is an item that holds others. Create the items with `--parent`, or on the page of the epic with *New item inside this one*.
+- **An epic** is an item that holds others. Create the items with `--parent`, or with *Add sub-task* on the page of the epic or on the map.
 - **`--blocked-by`** names what must be done first. tada keeps to it.
 - **Priority** decides among those that can begin, and the rank among those with the same priority.
 - **A milestone** groups items for a date or a release.
