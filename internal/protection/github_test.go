@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -70,8 +71,9 @@ func (s *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func TestGitHub(t *testing.T) {
 	products, err := Products()
 	require.NoError(t, err)
-	require.Len(t, products, 1)
-	p := products[0]
+	i := slices.IndexFunc(products, func(p Product) bool { return p.Name == "market-radar" })
+	require.GreaterOrEqual(t, i, 0)
+	p := products[i]
 	s := &standin{t: t}
 	server := httptest.NewServer(s)
 	defer server.Close()
