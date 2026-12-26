@@ -246,7 +246,7 @@ How the backlog is built, and who may do what in it, is decided in [ADR-0038](ad
 
 - [x] tada opens the pull request with exactly the change that it checked
 - [x] Only a person merges, always by hand and in every mode. The rules on GitHub refuse tada
-- [ ] After a merge, it brings the other pull requests up to date and checks them again
+- [x] After a merge, it brings the next pull request up to date, which its gates have checked before
 - [x] tada notices the merge, and later a revert
 - [ ] It does so on the real GitHub for a real repository
 - [ ] tada reacts to failed CI and to review comments

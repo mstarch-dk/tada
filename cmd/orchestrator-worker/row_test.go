@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,7 +55,7 @@ func (w *world) foresees(t *testing.T, runs ...uuid.UUID) state {
 		ON CONFLICT (run_id) DO UPDATE SET base_commit = excluded.base_commit, base_tree = excluded.base_tree, commit_hash = excluded.commit_hash, tree_hash = excluded.tree_hash`,
 		runs[len(runs)-1], s.base.Hash, s.base.Tree, s.commit.Hash, s.commit.Tree)
 	require.NoError(t, err)
-	t.Cleanup(func() { _, _ = w.pool.Exec(t.Context(), "DELETE FROM row_places") })
+	t.Cleanup(func() { _, _ = w.pool.Exec(context.Background(), "DELETE FROM row_places") })
 	return s
 }
 
@@ -163,6 +164,9 @@ func TestRowRefuses(t *testing.T) {
 func TestRowRealGates(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
+	// TestRow makes the same tree, and a tree that passed is not tested again.
+	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	require.NoError(t, err)
 	w.worker(t)
 	run := w.start(t, "fix", issue)
 	w.delivered(t, run)
@@ -183,6 +187,8 @@ func TestRowHistory(t *testing.T) {
 	}
 	w := newWorld(t)
 	w.reset(t)
+	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	require.NoError(t, err)
 	w.worker(t, "TEST_GATES=quick")
 	run := w.start(t, "adds-a-file", issue)
 	w.delivered(t, run)
@@ -191,4 +197,22 @@ func TestRowHistory(t *testing.T) {
 	w.foresees(t, other, run)
 	w.checked(t, run, 1)
 	w.history(t, "row-"+w.text(t, "SELECT id::text FROM row_checks WHERE run_id = $1", run), filepath.Join(dir, "row-passes.json"))
+}
+
+// TestRowAfterCrash: the worker dies when the gates have answered and nobody knows
+// it yet. The next one goes on with the same check.
+func TestRowAfterCrash(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	_, err := w.pool.Exec(t.Context(), "DELETE FROM row_checks")
+	require.NoError(t, err)
+	restarts := w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY=RowJudge", "KILL_WHEN=after", "KILL_MARK="+filepath.Join(t.TempDir(), "killed"))
+	run := w.start(t, "adds-a-file", issue)
+	w.delivered(t, run)
+	other := w.start(t, "fix", issue)
+	w.delivered(t, other)
+	w.foresees(t, other, run)
+	assert.Equal(t, []string{"passed "}, w.checked(t, run, 1))
+	assert.Equal(t, 1, restarts())
+	assert.Zero(t, w.count(t, "SELECT count(*) FROM steps WHERE run_id = $1 AND status = 'running'", run))
 }

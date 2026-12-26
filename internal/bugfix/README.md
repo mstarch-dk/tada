@@ -120,7 +120,7 @@ The time and the money of a run are limits on its work. The time starts anew aft
 
 ## The gates for the prepared row
 
-After a run has ended, its change is tested once more together with the changes that will be merged before it ([picture](../../docs/architecture/promotion.md#the-prepared-row)). `TestRow` in [row.go](row.go) is a loop in the worker: it takes the first state of a row that nobody has tested, writes a row in `row_checks`, and starts the workflow `RowGates`.
+After a run has ended, its change is tested once more together with the changes that will be merged before it ([picture](../../docs/architecture/promotion.md#the-prepared-row)). `WatchRows` in [row.go](row.go) is a loop in the worker: it takes the first state of a row that nobody has tested, writes a row in `row_checks`, and starts the workflow `RowGates`.
 
 - **The gates are those of the change's pipeline in its version of today,** and which of them apply follows from the type, the criteria and the plan, as in the run. What the approver accepted counts here too. No reviewer works.
 - **The run stays as it ended.** It gets the steps `row-baseline` and `row-gates`, which the page of the run shows. No agent works, so this costs time and sandboxes and no model.

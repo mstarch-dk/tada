@@ -46,7 +46,7 @@ const (
 	rowAgain = time.Hour
 	// rowTime is how long one state may take. Then the next one gets its turn.
 	rowTime = 12 * time.Hour
-	// snapshotAge is how long TestRow believes that a snapshot is the newest one.
+	// snapshotAge is how long WatchRows believes that a snapshot is the newest one.
 	snapshotAge = 5 * time.Minute
 )
 
@@ -94,10 +94,11 @@ func RowGates(ctx workflow.Context, check uuid.UUID) error {
 
 func rowWorkflowID(check uuid.UUID) string { return "row-" + check.String() }
 
-// TestRow starts the gates for the states of the prepared rows, one after another
+// WatchRows starts the gates for the states of the prepared rows, one after another
 // for the whole installation, until the context ends. A worker without sandboxes
-// does nothing.
-func (a *Activities) TestRow(ctx context.Context, temporal client.Client) {
+// does nothing. It is no method, because Temporal takes each exported one for an
+// activity.
+func WatchRows(ctx context.Context, temporal client.Client, a *Activities) {
 	if a.Runner == nil {
 		return
 	}

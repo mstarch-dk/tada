@@ -108,7 +108,7 @@ Two limits keep `candidate` from becoming the old `staging/main`: **no independe
 
 - **One more round of gates for each change after the first,** at night. With tests that take seconds, this is nearly free. With slow ones it is the main cost. The gates also need a record of each foreseen `main`, one more run of the tests, unless those of the step before can serve.
 - **The order counts.** If a person closes a change or takes another one first, or commits to `main`, the results after it are lost. The next merge then waits for its gates once, and the others are tested meanwhile.
-- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Calculated, not built.*
+- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Built on 2026-12-26.*
 - **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
 - **Not shown:** the real GitHub, whose answers take longer than those of a local Forgejo, and which needs a few more calls for a signed commit.
 

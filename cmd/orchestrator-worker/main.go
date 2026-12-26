@@ -117,7 +117,7 @@ func run() error {
 	w.RegisterWorkflow(bugfix.BugFix) // for runs that began before Pipeline
 	w.RegisterActivity(flow)
 	go bugfix.StartQueued(ctx, pool, temporal, set)
-	go flow.TestRow(ctx, temporal)
+	go bugfix.WatchRows(ctx, temporal, flow)
 	go (&recordeddata.Keeper{Pool: pool, Objects: objects, Branches: keeper, Interval: interval}).Run(ctx)
 	if config.sync != nil {
 		go config.sync.Run(ctx)

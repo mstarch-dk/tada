@@ -51,6 +51,12 @@ func TestRowGates(t *testing.T) {
 	}
 }
 
+// TestActivities: the worker registers every exported method, and does not start if
+// one of them cannot be an activity.
+func TestActivities(t *testing.T) {
+	assert.NotPanics(t, func() { newEnvironment(t).RegisterActivity(&Activities{}) })
+}
+
 func TestToTest(t *testing.T) {
 	now := time.Now()
 	mine, other := pgUUID(uuid.New()), pgUUID(uuid.New())
