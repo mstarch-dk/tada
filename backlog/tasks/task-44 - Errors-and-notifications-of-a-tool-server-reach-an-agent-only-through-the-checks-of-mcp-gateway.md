@@ -3,13 +3,13 @@ id: TASK-44
 title: >-
   Errors and notifications of a tool server reach an agent only through the
   checks of mcp-gateway
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T11:02:29Z'
-updated_date: '2026-12-26T19:41:55Z'
+updated_date: '2026-12-26T19:46:14Z'
 field_updated_at:
-  status: '2026-12-26T19:14:26.467Z'
+  status: '2026-12-26T19:46:14.068Z'
   assignee: '2026-12-26T19:14:26.467Z'
   content: '2026-12-26T19:41:55.442Z'
 labels:
@@ -35,6 +35,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T19:41:55Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T19:46:14Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
