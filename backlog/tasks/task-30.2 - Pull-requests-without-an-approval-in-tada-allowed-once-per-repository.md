@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-26T08:35:02Z'
+updated_date: '2026-12-26T11:50:33Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-26T08:35:02.315Z'
+  content: '2026-12-26T11:50:33.873Z'
 labels:
   - promotion
   - security
@@ -157,6 +157,27 @@ Part 2 of 4, changes side by side, 2026-12-25 ([PR 138](https://github.com/mstar
 2026-12-25, part 2: the migration is 00044, because step B of 21.23 [General pipeline] has 00043 (the owner decided that 137 is merged first). Two branches with the same number do harm on the local stack: the database had 00043 of the other branch, goose skipped this one without a word, and no run began. The first make check (on 8eb2c70) failed for that in dev-e2e, where the database log shows it; kind-e2e failed in the same way.
 
 2026-12-25, part 2, checks: make check passed on c37d82a, after 137 was merged in; both end-to-end suites pass with migration 00044. kill-test found a fault of the tests themselves, on main since 21.8 [Gate that keeps the tests]: the made-up gates wrote another result when their step had ended already. The real gates return what is stored. Fixed here; the two Judge cases passed again, and the other cases had passed on 33a6e35.
+
+Part 3 of 4, the prepared row, is built: pull request 145, 2026-12-26. Every change still needs the approval in tada.
+
+What was seen working, and how (commit dfd5183, all on stand-ins):
+- Criterion 2, again with the row: TestRow in make promotion-test. Five approved changes of one repository were open at once and merged one after another as squashes. Nobody pressed "Update branch", no gate worked again after the first merge, and only the next pull request got a merge commit each time. The answers of the gates were made up there. TestTenAtMost and TestSideBySide still pass.
+- A change that conflicts, or that is refused only together with others, stays open as it was, with the reason in tada status, and the others go on: TestRowLeavesOut. Nothing of an unapproved change was on the product.
+- A person's push at the last moment stays and is tested before the update: TestRowMeetsAPerson. Pause, crash before the update and a rejection at that moment: TestRowStops. A main that is broken itself: TestRowBroken.
+- The signed way without force: TestRowSigned, with a front that plays the two calls of GitHub.
+- The worker tests a state after the run has ended, with the real gates in sandboxes: TestRowRealGates in make bugfix-test. Passed trees are not tested again, a refusal counts after two tries, a pause holds it, a worker that dies goes on: TestRow, TestRowRefuses, TestRowAfterCrash.
+- Old histories replay, and row-passes.json is new. The branch candidate goes with the branches of deleted runs: TestDeleteBranches.
+
+Decided on the way:
+- dev/sidebyside stays until part 4 is done. The plan above wanted to delete it now, but it has measurements and comparisons that are nowhere else.
+- An update of the row does not touch the approval in tada, because it adds only what main has.
+- The row uses the pipeline of the change as it is today, and not the one from the time of the run.
+
+Only GitHub can show, and the owner has to run it: make github-contract-test with WAIT_FOR_APPROVAL=1 (docs/runbooks/github-app.md, step 4), before the pilot is updated. It shows that the app may update an open pull request, and that one approval is enough after the app has pushed last. main of the test repository needs two commits.
+
+Left for part 4: open pull requests without an approval where the owner allowed it, with the conditions from part 1; the row then has such changes in the order of their pull requests; delete dev/sidebyside; the way over in the runbook for the pilot. The text on a pull request that is left out, and its repair, belong to TASK-30.3.
+
+Tests: make check on dfd5183. All required suites passed: scoreboard, backlog, migrations, dev-e2e, kind-e2e, promotion, definitions, credentials, bugfix and gates. kind-e2e failed first, because the registry container had been stopped by a restart of the machine; it passed after make kind-up. main was merged afterwards without a conflict. Not run: kill-test, which is only recommended; TestRowAfterCrash covers one crash in the new workflow.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
