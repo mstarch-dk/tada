@@ -38,6 +38,7 @@ import (
 	"tada/internal/repositories"
 	"tada/internal/review"
 	"tada/internal/runcontrol"
+	"tada/internal/scoreboard"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 	"tada/internal/webui"
@@ -139,6 +140,7 @@ func newHandler(login auth.Method, pool *pgxpool.Pool, temporal client.Client, o
 	}, options...))
 	mux.Handle(tadav1connect.NewFailureServiceHandler(failures.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOutcomeServiceHandler(promotion.OutcomeAPI{Pool: pool}, options...))
+	mux.Handle(tadav1connect.NewScoreboardServiceHandler(scoreboard.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewTranscriptServiceHandler(recordeddata.API{Pool: pool}, options...))
 	mux.Handle(tadav1connect.NewOverviewServiceHandler(overview.API{Pool: pool, Objects: objects, Bucket: agentrun.Bucket}, options...))
 	mux.Handle(tadav1connect.NewToolServiceHandler(mcpgateway.API{Pool: pool}, options...))

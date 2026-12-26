@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package tada.v1;
+
+// ScoreboardService shows which models did which work, how much of it was
+// accepted, and what that cost (internal/scoreboard/README.md). It only informs:
+// nothing here changes a model.
+service ScoreboardService {
+  rpc GetScoreboard(GetScoreboardRequest) returns (GetScoreboardResponse) {}
+}
+
+message GetScoreboardRequest {
+  // owner/name in staging or on the product. Empty: every repository.
+  string repository = 1;
+  // Items on which tada worked in this time. 0: 180 days, as long as tada keeps
+  // a run.
+  int32 days = 2;
+}
+
+message GetScoreboardResponse {
+  repeated ModelScore scores = 1;
+  // One for each type of work of an implementer.
+  repeated Ranking rankings = 2;
+  int32 days = 3;
+  // A model with fewer items with a result is not ranked.
+  int32 least_items = 4;
+}
+
+// ModelScore counts items for one model in one role and type of work. Each item
+// is judged only by the runs of this model on it.
+message ModelScore {
+  // implementer, reviewer or planner.
+  string role = 1;
+  string model = 2;
+  // bug_fix, small_feature, test_addition, refactoring or plan. Empty: nobody
+  // said it.
+  string type = 3;
+
+  // These six have a result, and are what the share is about.
+  int32 unchanged = 4;
+  int32 edited = 5;
+  // Merged, and nobody knows whether a person changed the code. For a planner:
+  // a person approved the plan.
+  int32 edit_unknown = 6;
+  int32 reverted = 7;
+  int32 closed = 8;
+  int32 not_finished = 9;
+
+  // Not in the share. The last failed, and nobody has said yet why: the
+  // interval of the share covers both answers.
+  int32 open = 10;
+  int32 other_end = 11;
+  int32 unclear = 12;
+  // Failed because of tada, a provider, the environment or the item, or stopped
+  // by a person.
+  int32 apart = 13;
+
+  // Of all runs that count for the model, but not of items that are open.
+  int64 cost_microeuro = 14;
+  // Of runs that stand apart.
+  int64 cost_apart_microeuro = 15;
+
+  // Merged and not reverted, of the items with a result: 0 to 1.
+  Figure accepted = 16;
+  // In microeuro and in seconds, for each accepted item, with what failed.
+  Figure cost_per_accepted = 17;
+  Figure seconds_per_accepted = 18;
+}
+
+// Figure is a number with its 95 % interval.
+message Figure {
+  double value = 1;
+  // There are enough items for an interval.
+  bool has_interval = 2;
+  double low = 3;
+  double high = 4;
+  // The interval has no upper end: nothing may have been accepted.
+  bool no_high = 5;
+}
+
+message Ranking {
+  string type = 1;
+  // The best first. Empty with fewer than two models that have enough items.
+  repeated string by_accepted = 2;
+  repeated string by_cost = 3;
+  // The intervals of the first two overlap, so their order can be chance.
+  bool accepted_close = 4;
+  bool cost_close = 5;
+}

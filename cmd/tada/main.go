@@ -53,6 +53,7 @@ var commands = append([]command{
 	{"reject", "<run id> <tree> <reason>", "take the change out of staging, and give the work item to a person; needs the role approver", 3, rejectChange},
 	{"status", "", "show which runs work or wait, and what is paused", 0, status},
 	{"outcomes", "[owner/name]", "show the revert rate within 30 days of merged changes, and the reverts and blames behind it", 0, outcomes},
+	{"scoreboard", "[--days <number>] [owner/name]", "show which models did which work in the last 180 days, how much of it was accepted, and what that cost. It only informs, and changes no model", 0, scoreboard},
 	{"failures check", "[--made-up] [owner/name]", "show the failed runs without a class, and a sample of the others, so that a person confirms or corrects them", 0, failuresToCheck},
 	{"failures classify", "<run id> <class> [reason]", "say why a run failed; your last word counts. The same class confirms what tada said. Not for assistants", 2, classifyRun},
 	{"failures classes", "", "show the classes, and whose cause each one is", 0, failureClasses},

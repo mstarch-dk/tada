@@ -352,7 +352,7 @@ test("text of an agent is only text", async () => {
   await screen.findByText("commands");
   // The page has no element that the text describes, and no address from it.
   expect(container.querySelectorAll("img, script, iframe, svg, style, object, embed, form, link, base")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants)?$/);
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/(backlog|assistants|models)?$/);
   for (const element of container.querySelectorAll("*")) {
     for (const name of element.getAttributeNames()) expect(["class", "href", "open", "aria-current", "scope", "title", "datetime"]).toContain(name);
   }

@@ -157,6 +157,50 @@ func (q *Queries) ListMergedPromotions(ctx context.Context, repositoryID pgtype.
 	return items, nil
 }
 
+const listMergesToCompare = `-- name: ListMergesToCompare :many
+SELECT p.id, p.run_id, p.staging_commit, p.tree_hash, p.merge_commits, coalesce(r.base_commit, '')::text AS base_commit
+FROM promotions p JOIN outcome_metrics m ON m.promotion_id = p.id JOIN runs r ON r.id = p.run_id
+WHERE p.repository_id = $1 AND p.status = 'merged' AND m.code_edited IS NULL
+ORDER BY p.merged_at
+`
+
+type ListMergesToCompareRow struct {
+	ID            pgtype.UUID
+	RunID         pgtype.UUID
+	StagingCommit string
+	TreeHash      string
+	MergeCommits  []string
+	BaseCommit    string
+}
+
+// Merged changes of which nobody knows yet whether a person changed their code.
+func (q *Queries) ListMergesToCompare(ctx context.Context, repositoryID pgtype.UUID) ([]ListMergesToCompareRow, error) {
+	rows, err := q.db.Query(ctx, listMergesToCompare, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMergesToCompareRow
+	for rows.Next() {
+		var i ListMergesToCompareRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.StagingCommit,
+			&i.TreeHash,
+			&i.MergeCommits,
+			&i.BaseCommit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenGates = `-- name: ListOpenGates :many
 SELECT g.gate, count(*) AS open,
        count(*) FILTER (WHERE a.decision = 'approved') AS approved,
@@ -389,6 +433,23 @@ type SetBlamedParams struct {
 func (q *Queries) SetBlamed(ctx context.Context, arg SetBlamedParams) error {
 	_, err := q.db.Exec(ctx, setBlamed, arg.BlamedAt, arg.BlameEventID, arg.PromotionID)
 	return err
+}
+
+const setCodeEdited = `-- name: SetCodeEdited :execrows
+UPDATE outcome_metrics SET code_edited = $1::boolean, updated_at = now() WHERE promotion_id = $2 AND code_edited IS NULL
+`
+
+type SetCodeEditedParams struct {
+	CodeEdited  bool
+	PromotionID pgtype.UUID
+}
+
+func (q *Queries) SetCodeEdited(ctx context.Context, arg SetCodeEditedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCodeEdited, arg.CodeEdited, arg.PromotionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setOutcomeLink = `-- name: SetOutcomeLink :exec

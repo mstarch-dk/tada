@@ -386,7 +386,7 @@ flowchart LR
   model["Model proposes,<br/>if one is set"]
   person["Person confirms<br/>or corrects"]
   named["Class of the run<br/>and its cause"]
-  counts["tada failures"]
+  counts["tada failures,<br/>tada scoreboard"]
 
   ended --> failed
   failed -->|"no"| other
@@ -411,7 +411,7 @@ flowchart LR
   class model sandbox
 ```
 
-This happens after the run and changes nothing in it. `orchestrator-worker` looks at every failed run, also older ones. Each class has one cause: the model, the item, tada, the provider or the environment, and only the first counts against a model. The rules read only what tada and `model-gateway` noted, and no text of an agent or a repository. The model answers from a sandbox, once for each run at most. A proposal that takes the blame off a model counts only after a person has confirmed it ([internal/failures](../../internal/failures/README.md)).
+This happens after the run and changes nothing in it. `orchestrator-worker` looks at every failed run, also older ones. Each class has one cause: the model, the item, tada, the provider or the environment, and only the first counts against a model. The rules read only what tada and `model-gateway` noted, and no text of an agent or a repository. The model answers from a sandbox, once for each run at most. A proposal that takes the blame off a model counts only after a person has confirmed it ([internal/failures](../../internal/failures/README.md)). `tada scoreboard` puts the causes together with what became of the changes, for each model and role ([internal/scoreboard](../../internal/scoreboard/README.md)). It only informs, and changes no model.
 
 Of the ends that are no failure, a proposal to split, nothing to do and a draft have a place in the database, and no run ends like this yet.
 

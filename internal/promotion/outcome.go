@@ -257,6 +257,9 @@ func (k *Keeper) watch(ctx context.Context, repository db.ListRepositoriesRow, c
 	if err := k.link(ctx, repository, clone); err != nil {
 		return err
 	}
+	if err := k.edits(ctx, repository, clone); err != nil {
+		return err
+	}
 	return q.SetOutcomeWatch(ctx, db.SetOutcomeWatchParams{
 		RepositoryID: repository.ID, MainCommit: main, PullsUntil: pgtype.Timestamptz{Time: started, Valid: true},
 	})

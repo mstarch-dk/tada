@@ -172,3 +172,10 @@ progress { width: 7rem; height: 0.55rem; accent-color: var(--good); }
 .card-why { margin-top: auto; color: var(--soft); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card.person .card-why { color: var(--notice); }
 .card.blocked .card-why { color: var(--bad); }
+
+/* The scoreboard of models */
+.scores { overflow-x: auto; }
+.scores thead th { white-space: normal; vertical-align: bottom; }
+.scores th[scope="row"] { white-space: normal; min-width: 11rem; }
+.scores .under { font-weight: 400; }
+.scores th, .scores td { padding-left: 0.5rem; padding-right: 0.5rem; }

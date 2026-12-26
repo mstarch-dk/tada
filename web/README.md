@@ -37,5 +37,6 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | [run.tsx](src/run.tsx) | One run: change, gates, findings, what was not checked, steps |
 | [evidence.tsx](src/evidence.tsx), [diff.tsx](src/diff.tsx) | What a gate stored; the difference |
 | [decision.tsx](src/decision.tsx) | Approval and rejection |
+| [scoreboard.tsx](src/scoreboard.tsx) | Which models did which work, how much of it was accepted, and what that cost |
 | [assistants.tsx](src/assistants.tsx) | The tokens of the assistants of the person |
 | [api.ts](src/api.ts) | The client, and loading |
