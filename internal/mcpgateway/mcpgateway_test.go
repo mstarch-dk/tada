@@ -195,7 +195,7 @@ func TestReadTools(t *testing.T) {
 	defer fixture.Close()
 	tools, err := readTools(t.Context(), Server{Name: "a", URL: fixture.URL + "/mcp", KeyFile: key})
 	require.NoError(t, err)
-	require.Len(t, tools, 9)
+	require.Len(t, tools, 10)
 	_, err = readTools(t.Context(), Server{Name: "a", URL: fixture.URL + "/mcp"})
 	require.ErrorContains(t, err, "401")
 
