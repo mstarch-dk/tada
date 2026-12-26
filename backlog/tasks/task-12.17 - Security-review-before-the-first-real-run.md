@@ -1,15 +1,15 @@
 ---
 id: TASK-12.17
 title: Security review before the first real run
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-26T15:18:01Z'
+updated_date: '2026-12-26T15:24:16Z'
 field_updated_at:
-  status: '2026-12-26T10:52:43.542Z'
+  status: '2026-12-26T15:24:16.930Z'
   assignee: '2026-12-26T10:52:43.542Z'
-  content: '2026-12-26T15:18:01.083Z'
+  content: '2026-12-26T15:24:16.930Z'
 labels:
   - phase-1
   - security
@@ -45,6 +45,10 @@ workflow_history:
     checked: {ac: [5]}
   - at: '2026-12-26T15:18:01Z'
     checked: {ac: [1, 2]}
+  - at: '2026-12-26T15:24:16Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [6]}
 ---
 
 ## Description
@@ -60,7 +64,7 @@ The threat model names eleven minimum controls; if one is missing, only fixture 
 - [x] #3 The prompt injection fixtures pass with a fake agent that obeys
 - [x] #4 The list of secrets that CI of market-radar can reach was checked again and is empty
 - [x] #5 The threat model is updated to what was built, and open items have a task
-- [ ] #6 The owner has approved the first real run
+- [x] #6 The owner has approved the first real run
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -99,7 +103,15 @@ No slow suite is run to be safe. A control without a recent record gets only its
 - Criterion 1: the last open control, the leak test, was done on the pilot. Each minimum control in docs/threat-model.md is checked off with a link to its test; no exception of the owner was needed.
 - Criterion 2: a real agent on the pilot saw two made-up secrets, one in an environment variable and one in the output of a tool. The owner saw both replaced in the transcript. The searches found none in tables, Temporal, objects and logs, and found the id of the run in each. The pilot keeps no traces, so nothing was searched there. Cost of the rehearsal: 0.02 euro.
 - Criterion 6 waits for the owner.
+
+2026-12-26, criterion 6: asked "Do you approve the first real run on market-radar?", the owner answered "Yes, I approve". The question named what they accept: Mistral sees the code and may train on it, a secret with an unusual form can stay in the records, the owner is the last barrier and merges past the rules of GitHub. The yes covers the pipeline bugfix with an approval of each change; not the general pipeline, tools for agents, or pull requests without an approval. The secrets of CI of market-radar were read again: 0 secrets, 0 variables, 0 environments, workflows only read.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Each minimum control was checked against its test, and docs/admin/security-review.md says what was shown on the pilot and what only locally. The leak test, an approved change and the stop command were shown on the pilot in TASK-12.22 [Rehearsal on the pilot]. The owner approved the first real run on market-radar on 2026-12-26, for the pipeline bugfix. Not checked: that the mail about a changed rule arrives (TASK-12.16 [Protected paths], criterion 4).
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 
