@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // TestMergedPulls is about what a line of a merged pull request does to an item
@@ -83,7 +84,7 @@ func TestMergedPulls(t *testing.T) {
 		require.NoError(t, w.RecordPull(t.Context(), Tada(), w.repository, p))
 		require.Equal(t, "no_write_access", result(p))
 		require.Equal(t, Ready, w.get(id).State)
-		known, err := db.New(w.Pool).ListItemPulls(t.Context(), db.ListItemPullsParams{RepositoryID: pgUUID(w.other), PullRequestNumber: 100})
+		known, err := db.New(w.Pool).ListItemPulls(t.Context(), db.ListItemPullsParams{RepositoryID: pg.UUID(w.other), PullRequestNumber: 100})
 		require.NoError(t, err)
 		require.Len(t, known, 1)
 	})

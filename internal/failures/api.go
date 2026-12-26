@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +20,8 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 )
 
 const (
@@ -33,13 +34,7 @@ const (
 // caller before it is called.
 type API struct{ Pool *pgxpool.Pool }
 
-func internal(err error) error {
-	if connect.CodeOf(err) != connect.CodeUnknown {
-		return err
-	}
-	log.Printf("failures: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
-}
+func internal(err error) error { return rpc.Internal("failures", err) }
 
 func refuse(code connect.Code, format string, args ...any) error {
 	return connect.NewError(code, fmt.Errorf(format, args...))
@@ -138,7 +133,7 @@ func (a API) ClassifyRun(ctx context.Context, req *connect.Request[tadav1.Classi
 			}
 			return refuse(connect.CodeInvalidArgument, "there is no class %q; there are %s", req.Msg.Class, strings.Join(names, ", "))
 		}
-		run, facts, err := load(ctx, q, pgUUID(id))
+		run, facts, err := load(ctx, q, pg.UUID(id))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return refuse(connect.CodeNotFound, "there is no run %s that has ended", id)
 		}
@@ -149,7 +144,7 @@ func (a API) ClassifyRun(ctx context.Context, req *connect.Request[tadav1.Classi
 			return refuse(connect.CodeFailedPrecondition, "this run did not fail: its result is %s", run.Result)
 		}
 		if err := q.AddClassOfPerson(ctx, db.AddClassOfPersonParams{
-			RunID: pgUUID(id), Class: req.Msg.Class, StepID: maybe(facts.CountsFor(Class(req.Msg.Class))), PersonID: pgUUID(caller.ID), Reason: reason,
+			RunID: pg.UUID(id), Class: req.Msg.Class, StepID: pg.MaybeUUID(facts.CountsFor(Class(req.Msg.Class))), PersonID: pg.UUID(caller.ID), Reason: reason,
 		}); err != nil {
 			return err
 		}
@@ -158,7 +153,7 @@ func (a API) ClassifyRun(ctx context.Context, req *connect.Request[tadav1.Classi
 			return err
 		}
 		return q.WriteEvent(ctx, db.WriteEventParams{
-			Type: "run.classified", Service: "api", PersonID: pgUUID(caller.ID), RepositoryID: run.RepositoryID, RunID: pgUUID(id), Data: data,
+			Type: "run.classified", Service: "api", PersonID: pg.UUID(caller.ID), RepositoryID: run.RepositoryID, RunID: pg.UUID(id), Data: data,
 		})
 	})
 	if err != nil {

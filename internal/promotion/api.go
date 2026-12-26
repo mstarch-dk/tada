@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -20,7 +19,10 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
+	"tada/internal/rpc"
+	"tada/internal/untrusted"
 )
 
 // API implements tada.v1.ChangeService. internal/auth refuses people without the
@@ -31,13 +33,7 @@ type API struct {
 }
 
 // internal hides what went wrong from the client.
-func internal(err error) error {
-	if connect.CodeOf(err) != connect.CodeUnknown {
-		return err
-	}
-	log.Printf("changes: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
-}
+func internal(err error) error { return rpc.Internal("changes", err) }
 
 func refuse(code connect.Code, message string) error {
 	return connect.NewError(code, errors.New(message))
@@ -129,7 +125,7 @@ func (a API) GetChange(ctx context.Context, req *connect.Request[tadav1.GetChang
 	if c.WithoutApproval {
 		answer.WithoutApproval = &tadav1.WithoutApproval{NeedsPerson: c.NeedsPerson}
 	}
-	promotion, err := q.GetPromotion(ctx, pgUUID(run))
+	promotion, err := q.GetPromotion(ctx, pg.UUID(run))
 	if err == nil {
 		answer.Promotion = &tadav1.Promotion{Status: promotion.Status, PullRequestNumber: promotion.PullRequestNumber.Int32}
 	} else if !isNoRows(err) {
@@ -240,7 +236,7 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 	}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if _, err := q.LockChange(ctx, pgUUID(run)); isNoRows(err) {
+		if _, err := q.LockChange(ctx, pg.UUID(run)); isNoRows(err) {
 			return refuse(connect.CodeNotFound, "there is no such run")
 		} else if err != nil {
 			return err
@@ -304,14 +300,14 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			if !decided {
 				event = "change.rejected"
 			}
-			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pgUUID(run), Reason: Rejected + reason})
+			count, err := q.WithdrawChange(ctx, db.WithdrawChangeParams{ID: pg.UUID(run), Reason: Rejected + reason})
 			if err != nil {
 				return err
 			}
 			if count == 0 {
 				return refuse(connect.CodeFailedPrecondition, "the change is on the product already")
 			}
-			if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(caller.ID)}), q.GiveToPerson(ctx, pgUUID(run))); err != nil {
+			if err := errors.Join(q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(caller.ID)}), q.GiveToPerson(ctx, pg.UUID(run))); err != nil {
 				return err
 			}
 		}
@@ -321,8 +317,8 @@ func (a API) decide(ctx context.Context, id, tree, reason string, approved bool,
 			return err
 		}
 		return q.WriteEvent(ctx, db.WriteEventParams{
-			Type: event, Service: "api", PersonID: pgUUID(caller.ID), RepositoryID: c.RepositoryID,
-			WorkItemID: c.WorkItemID, RunID: pgUUID(run), Data: about,
+			Type: event, Service: "api", PersonID: pg.UUID(caller.ID), RepositoryID: c.RepositoryID,
+			WorkItemID: c.WorkItemID, RunID: pg.UUID(run), Data: about,
 		})
 	})
 	return exception, err
@@ -338,16 +334,10 @@ func accepts(open, named []string, reason string) error {
 		return refuse(connect.CodeFailedPrecondition, openText(open)+". An approval has to name exactly them; look at the change again")
 	case len(open) > 0 && reason == "":
 		return refuse(connect.CodeInvalidArgument, "an approval in spite of a gate or the reviewer needs a reason")
-	case len(open) > 0 && modelgateway.Redact(reason, nil) != reason:
+	case len(open) > 0 && redact.Text(reason, nil) != reason:
 		return refuse(connect.CodeInvalidArgument, "the reason looks as if it has a secret in it, and it would be on the pull request")
 	}
 	return nil
 }
 
-func shorten(s string, most int) string {
-	s = strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
-	if runes := []rune(s); len(runes) > most {
-		return string(runes[:most-1]) + "…"
-	}
-	return s
-}
+func shorten(s string, most int) string { return untrusted.Shorten(pg.Clean(s), most) }

@@ -186,5 +186,3 @@ func writeEvent(ctx context.Context, q *db.Queries, event string, person pgtype.
 func roleChange(person uuid.UUID, role Role) map[string]string {
 	return map[string]string{"person": person.String(), "role": string(role)}
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

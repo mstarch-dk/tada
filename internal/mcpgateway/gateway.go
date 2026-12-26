@@ -23,7 +23,8 @@ import (
 
 	"tada/internal/definition"
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 	"tada/internal/tracing"
 )
 
@@ -61,7 +62,7 @@ func refuse(format string, args ...any) error { return refusal{reason: fmt.Sprin
 // active returns what the run of the caller may be about, and refuses a run or a
 // step that does not work now: its token can outlive it.
 func active(ctx context.Context, q *db.Queries, c caller) (scope, error) {
-	row, err := q.GetRunForTools(ctx, db.GetRunForToolsParams{StepID: pgUUID(c.Step), RunID: pgUUID(c.Run)})
+	row, err := q.GetRunForTools(ctx, db.GetRunForToolsParams{StepID: pg.UUID(c.Step), RunID: pg.UUID(c.Run)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return scope{}, errUnknownRun
 	}
@@ -88,17 +89,17 @@ func (g *Gateway) begin(ctx context.Context, c caller, server, tool string, argu
 	var refused error
 	err = pgx.BeginFunc(ctx, g.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if err := q.LockRunForToolCall(ctx, pgUUID(c.Run)); err != nil {
+		if err := q.LockRunForToolCall(ctx, pg.UUID(c.Run)); err != nil {
 			return err
 		}
 		if s, refused = active(ctx, q, c); refused != nil && (errors.Is(refused, errUnknownRun) || !errors.As(refused, &refusal{})) {
 			return refused
 		}
 		params := db.CreateToolCallParams{
-			StepID: pgUUID(c.Step), Server: printable(server), Tool: printable(tool), Status: "pending",
+			StepID: pg.UUID(c.Step), Server: printable(server), Tool: printable(tool), Status: "pending",
 			ArgumentBytes: int64(len(arguments)), TraceID: hex.EncodeToString(c.Run[:]),
 		}
-		calls, err := q.CountToolCalls(ctx, pgUUID(c.Run))
+		calls, err := q.CountToolCalls(ctx, pg.UUID(c.Run))
 		if err != nil {
 			return err
 		}
@@ -164,7 +165,7 @@ func keep(arguments json.RawMessage) []byte {
 	if decode(arguments, &v) != nil || hasNUL(v) {
 		return nil
 	}
-	redacted, err := modelgateway.RedactJSON(arguments, nil)
+	redacted, err := redact.JSON(arguments, nil)
 	if err != nil {
 		return nil
 	}
@@ -177,7 +178,7 @@ func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server str
 	defer func() { end(err) }()
 	err = pgx.BeginFunc(ctx, g.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		called, err := q.GetToolCall(ctx, db.GetToolCallParams{ID: pgUUID(id), StepID: pgUUID(c.Step)})
+		called, err := q.GetToolCall(ctx, db.GetToolCallParams{ID: pg.UUID(id), StepID: pg.UUID(c.Step)})
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && called.Server != server {
 			return refuse("the result belongs to no call of this run")
 		}
@@ -197,7 +198,7 @@ func (g *Gateway) finish(ctx context.Context, c caller, id uuid.UUID, server str
 			log.Printf("run %s: the result of %s/%s, call %s, looks suspicious: %s", c.Run, server, called.Tool, id, strings.Join(suspicious, ", "))
 		}
 		return q.FinishToolCall(ctx, db.FinishToolCallParams{
-			ID: pgUUID(id), Status: checked.Status, Reason: pgtype.Text{String: checked.Withheld, Valid: checked.Withheld != ""},
+			ID: pg.UUID(id), Status: checked.Status, Reason: pg.Text(checked.Withheld),
 			ResultBytes: pgtype.Int8{Int64: int64(len(result)), Valid: true}, Flags: checked.Flags,
 		})
 	})
@@ -260,7 +261,8 @@ func (g *Gateway) list(ctx context.Context, c caller, offered []json.RawMessage)
 	return seen, nil
 }
 
-// printable fits the columns; an agent chose the text.
+// printable fits the columns; an agent chose the text. Unlike pg.Clean it keeps
+// a ? for everything that it replaces, so that a changed name is seen.
 func printable(s string) string {
 	s = strings.ReplaceAll(strings.ToValidUTF8(s, "?"), "\x00", "?")
 	if r := []rune(s); len(r) > 200 {
@@ -268,8 +270,6 @@ func printable(s string) string {
 	}
 	return s
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func pgText(s string) pgtype.Text { return pgtype.Text{String: printable(s), Valid: true} }
 

@@ -18,6 +18,7 @@ import (
 	"tada/internal/gates"
 	"tada/internal/gen/db"
 	"tada/internal/modelgateway"
+	"tada/internal/pg"
 )
 
 // Postgres is the Store. Its role is tada_migrator, because the services of tada
@@ -60,7 +61,7 @@ func (p Postgres) Begin(ctx context.Context, suite Suite, snapshots map[string]e
 		}
 		id, err = q.CreateEvalRun(ctx, db.CreateEvalRunParams{
 			SuiteID: suiteID, Reviewer: e.Reviewer.Name(), ReviewerSha256: e.Reviewer.SHA256(), Mode: cmp.Or(e.Mode, noModel),
-			ReplayOf: pgtype.UUID{Bytes: e.ReplayOf, Valid: e.ReplayOf != uuid.Nil}, Repeats: int32(e.Repeats), TadaVersion: e.Version, //nolint:gosec // at most 99
+			ReplayOf: pg.MaybeUUID(e.ReplayOf), Repeats: int32(e.Repeats), TadaVersion: e.Version, //nolint:gosec // at most 99
 		})
 		return err
 	})
@@ -98,7 +99,7 @@ func (p Postgres) Attempt(ctx context.Context, c Case, mode string, costLimit in
 
 // Step implements Store.
 func (p Postgres) Step(ctx context.Context, run uuid.UUID, name string) (uuid.UUID, error) {
-	id, err := db.New(p.Pool).CreateEvalStep(ctx, db.CreateEvalStepParams{RunID: pgUUID(run), Name: name})
+	id, err := db.New(p.Pool).CreateEvalStep(ctx, db.CreateEvalStepParams{RunID: pg.UUID(run), Name: name})
 	return id.Bytes, err
 }
 
@@ -106,27 +107,27 @@ func (p Postgres) Step(ctx context.Context, run uuid.UUID, name string) (uuid.UU
 func (p Postgres) EndAttempt(ctx context.Context, run uuid.UUID, failed error) error {
 	q := db.New(p.Pool)
 	if failed != nil {
-		_, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "failed", EndReason: pgtype.Text{String: "the reviewer could not work", Valid: true}})
-		return errors.Join(err, q.EndStepsOfRun(ctx, pgUUID(run)))
+		_, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: "failed", EndReason: pgtype.Text{String: "the reviewer could not work", Valid: true}})
+		return errors.Join(err, q.EndStepsOfRun(ctx, pg.UUID(run)))
 	}
-	if err := q.EndEvalSteps(ctx, pgUUID(run)); err != nil {
+	if err := q.EndEvalSteps(ctx, pg.UUID(run)); err != nil {
 		return err
 	}
-	_, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "succeeded"})
+	_, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: "succeeded"})
 	return err
 }
 
 // Answer implements Store.
 func (p Postgres) Answer(ctx context.Context, evaluation uuid.UUID, a Repeat) error {
 	return db.New(p.Pool).CreateEvalRepeat(ctx, db.CreateEvalRepeatParams{
-		EvalRunID: pgUUID(evaluation), CaseName: a.Case, Repeat: int32(a.Number), RunID: pgUUID(a.Run), //nolint:gosec // at most 99
+		EvalRunID: pg.UUID(evaluation), CaseName: a.Case, Repeat: int32(a.Number), RunID: pg.UUID(a.Run), //nolint:gosec // at most 99
 		Answer: string(a.Answer), Reason: a.Reason, Seconds: a.Elapsed.Seconds(),
 	})
 }
 
 // Recorded implements Store.
 func (p Postgres) Recorded(ctx context.Context, evaluation uuid.UUID, name string, repeat int) (uuid.UUID, error) {
-	run, err := db.New(p.Pool).GetEvalRepeatRun(ctx, db.GetEvalRepeatRunParams{EvalRunID: pgUUID(evaluation), CaseName: name, Repeat: int32(repeat)}) //nolint:gosec // at most 99
+	run, err := db.New(p.Pool).GetEvalRepeatRun(ctx, db.GetEvalRepeatRunParams{EvalRunID: pg.UUID(evaluation), CaseName: name, Repeat: int32(repeat)}) //nolint:gosec // at most 99
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && !run.Valid {
 		return uuid.Nil, fmt.Errorf("evaluation %s has no recording for a repeat, or it was deleted", evaluation)
 	}
@@ -135,12 +136,12 @@ func (p Postgres) Recorded(ctx context.Context, evaluation uuid.UUID, name strin
 
 // Cost implements Store.
 func (p Postgres) Cost(ctx context.Context, evaluation uuid.UUID) (int64, error) {
-	return db.New(p.Pool).GetEvalCost(ctx, pgUUID(evaluation))
+	return db.New(p.Pool).GetEvalCost(ctx, pg.UUID(evaluation))
 }
 
 // End implements Store.
 func (p Postgres) End(ctx context.Context, evaluation uuid.UUID, report *Report) error {
-	params := db.EndEvalRunParams{ID: pgUUID(evaluation), Status: "failed"}
+	params := db.EndEvalRunParams{ID: pg.UUID(evaluation), Status: "failed"}
 	if report != nil {
 		data, err := json.Marshal(report)
 		if err != nil {
@@ -153,14 +154,14 @@ func (p Postgres) End(ctx context.Context, evaluation uuid.UUID, report *Report)
 
 // About is AgentReview.About.
 func (p Postgres) About(ctx context.Context, run uuid.UUID) (string, error) {
-	row, err := db.New(p.Pool).GetRun(ctx, pgUUID(run))
+	row, err := db.New(p.Pool).GetRun(ctx, pg.UUID(run))
 	return row.DataLevel, err
 }
 
 // Broken is AgentReview.Broken. A call that was refused because of a limit is
 // not broken: the reviewer used too much.
 func (p Postgres) Broken(ctx context.Context, step uuid.UUID) (string, error) {
-	row, err := db.New(p.Pool).GetLastModelCall(ctx, pgUUID(step))
+	row, err := db.New(p.Pool).GetLastModelCall(ctx, pg.UUID(step))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return "it was never asked", nil
@@ -187,7 +188,7 @@ func (p Postgres) GateReports(store gates.Store, evaluation uuid.UUID, suite Sui
 				if err != nil {
 					return nil, fmt.Errorf("no results of the gates: %w", err)
 				}
-				step, err := db.New(p.Pool).FindStep(ctx, db.FindStepParams{RunID: pgUUID(run), Name: stepGates, Attempt: 1})
+				step, err := db.New(p.Pool).FindStep(ctx, db.FindStepParams{RunID: pg.UUID(run), Name: stepGates, Attempt: 1})
 				if errors.Is(err, pgx.ErrNoRows) {
 					continue
 				}
@@ -219,5 +220,3 @@ func (p Postgres) GateReports(store gates.Store, evaluation uuid.UUID, suite Sui
 		return report, nil
 	}
 }
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }

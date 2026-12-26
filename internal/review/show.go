@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -17,13 +16,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/artifact"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 )
 
 // typeShown is the artifact with the findings for the approver. Its object is
@@ -45,7 +45,7 @@ func Store(ctx context.Context, q *db.Queries, objects *s3.Client, bucket string
 		return fmt.Errorf("store the findings for the approver: %w", err)
 	}
 	_, err = q.CreateArtifactIfNew(ctx, db.CreateArtifactIfNewParams{
-		StepID: pgtype.UUID{Bytes: step, Valid: true}, Type: typeShown, ObjectKey: key, Sha256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(data)),
+		StepID: pg.UUID(step), Type: typeShown, ObjectKey: key, Sha256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(data)),
 	})
 	return err
 }
@@ -67,8 +67,7 @@ func (a ChangeAPI) GetChange(ctx context.Context, req *connect.Request[tadav1.Ge
 	}
 	found, err := a.read(ctx, req.Msg.RunId, answer.Msg.Tree)
 	if err != nil {
-		log.Printf("changes: the findings of run %s: %v", req.Msg.RunId, err)
-		return nil, connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+		return nil, rpc.Internal("changes: the findings of run "+req.Msg.RunId, err)
 	}
 	if found != nil {
 		Show(answer.Msg.Review, *found)
@@ -82,7 +81,7 @@ func (a ChangeAPI) read(ctx context.Context, id, tree string) (*artifact.ReviewF
 	if err != nil {
 		return nil, err
 	}
-	stored, err := db.New(a.Pool).GetEvidence(ctx, db.GetEvidenceParams{RunID: pgtype.UUID{Bytes: run, Valid: true}, Types: []string{typeShown}})
+	stored, err := db.New(a.Pool).GetEvidence(ctx, db.GetEvidenceParams{RunID: pg.UUID(run), Types: []string{typeShown}})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

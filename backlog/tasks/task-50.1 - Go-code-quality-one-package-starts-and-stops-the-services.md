@@ -1,15 +1,15 @@
 ---
 id: TASK-50.1
 title: 'Go code quality: one package starts and stops the services'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T17:52:36Z'
-updated_date: '2026-12-26T17:55:16Z'
+updated_date: '2026-12-26T18:08:41Z'
 field_updated_at:
-  status: '2026-12-26T17:52:42.280Z'
+  status: '2026-12-26T18:08:41.617Z'
   assignee: '2026-12-26T17:52:42.280Z'
-  content: '2026-12-26T17:55:16.795Z'
+  content: '2026-12-26T18:08:41.618Z'
 labels:
   - go
 dependencies: []
@@ -35,6 +35,10 @@ workflow_history:
   - at: '2026-12-26T17:52:42Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T18:08:41Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1, 2, 3]}
 ---
 
 ## Description
@@ -45,9 +49,9 @@ cmd/api ends as soon as its shutdown begins, so a restart can cut off requests t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A request that is under way when a service is told to stop gets its answer, and a test shows it
-- [ ] #2 api, model-gateway, mcp-gateway and backlog-tools serve through the same function, each with its own time to stop
-- [ ] #3 Services and tools make the S3 client in one place
+- [x] #1 A request that is under way when a service is told to stop gets its answer, and a test shows it
+- [x] #2 api, model-gateway, mcp-gateway and backlog-tools serve through the same function, each with its own time to stop
+- [x] #3 Services and tools make the S3 client in one place
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,3 +68,9 @@ cmd/api ends as soon as its shutdown begins, so a restart can cut off requests t
 <!-- SECTION:NOTES:BEGIN -->
 The new test failed with the old code of cmd/api and passes now. On the pilot, Docker kills api, mcp-gateway and backlog-tools 10 seconds after it told them to stop, because compose.yaml sets a stop_grace_period only for model-gateway. The 20 seconds of the last two do not apply there. Not changed here.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as pull request 164. internal/service has Env, Serve and Objects. The slow suites are owed to the consolidated test of TASK-50.
+<!-- SECTION:FINAL_SUMMARY:END -->

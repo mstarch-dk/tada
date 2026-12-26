@@ -15,6 +15,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Choice is an item that a person releases, as they have read it.
@@ -73,7 +74,7 @@ func (b Backlog) ReleaseAll(ctx context.Context, a Actor, repository uuid.UUID, 
 	}
 	err = b.write(ctx, a, repository, func(q *db.Queries, _ db.Backlog) error {
 		for _, one := range items {
-			id, err := byNumber(ctx, q, pgUUID(repository), one.Number)
+			id, err := byNumber(ctx, q, pg.UUID(repository), one.Number)
 			if err != nil {
 				return err
 			}
@@ -173,8 +174,8 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 	version := item.Version
 	item.State = Ready
 	item.ReleasedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
-	item.ReleasedBy = pgUUID(a.caller.ID)
-	item.ReleaseType, item.ReleaseMode = pgText(workType), pgText(mode)
+	item.ReleasedBy = pg.UUID(a.caller.ID)
+	item.ReleaseType, item.ReleaseMode = pg.Text(workType), pg.Text(mode)
 	if err := updateRelease(ctx, q, item); err != nil {
 		return err
 	}
@@ -195,7 +196,7 @@ func (b Backlog) release(ctx context.Context, q *db.Queries, a Actor, item db.Wo
 			return err
 		}
 	}
-	return q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: maybeUUID(a.caller.ID), Name: pgText(a.name)})
+	return q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID), Name: pg.Text(a.name)})
 }
 
 // EndRelease takes a release back. A run that has begun goes on.
@@ -368,7 +369,7 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 	if len(p.Items) > mostAtOnce {
 		return p, refuse(ErrInvalid, "these are %d items, and at most %d can be released at once", len(p.Items), mostAtOnce)
 	}
-	settings, err := db.New(b.Pool).GetStartSettings(ctx, pgUUID(repository))
+	settings, err := db.New(b.Pool).GetStartSettings(ctx, pg.UUID(repository))
 	if err != nil {
 		return p, missing(err, "repository")
 	}
@@ -432,7 +433,7 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 	}
 	p.Obstacles = obstacles(settings)
 	if len(p.Obstacles) == 0 && b.Obstacle != nil {
-		if why := b.Obstacle(ctx, db.New(b.Pool), pgUUID(repository), settings.StartSettings, settings.DataLevel); why != "" {
+		if why := b.Obstacle(ctx, db.New(b.Pool), pg.UUID(repository), settings.StartSettings, settings.DataLevel); why != "" {
 			p.Obstacles = append(p.Obstacles, why)
 		}
 	}

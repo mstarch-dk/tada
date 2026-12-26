@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // What a release will probably cost, from what earlier runs did. It is no promise:
@@ -55,11 +56,11 @@ func (b Backlog) cost(ctx context.Context, q *db.Queries, repository uuid.UUID, 
 		DayLeft: max(0, limits.DayCostMicroeuro-use.SpentMicroeuro-use.ReservedMicroeuro), Free: settings.Mode == "fake" || settings.Mode == "replay",
 	}
 	if b.Model != nil {
-		c.Model = b.Model(ctx, q, pgUUID(repository))
+		c.Model = b.Model(ctx, q, pg.UUID(repository))
 	}
 	var rows []db.ListCostsOfWorkRow
 	if c.Model != "" {
-		if rows, err = q.ListCostsOfWork(ctx, db.ListCostsOfWorkParams{RepositoryID: pgUUID(repository), Model: c.Model, Pipeline: pipelineOf(startSettings), Most: mostRuns}); err != nil {
+		if rows, err = q.ListCostsOfWork(ctx, db.ListCostsOfWorkParams{RepositoryID: pg.UUID(repository), Model: c.Model, Pipeline: pipelineOf(startSettings), Most: mostRuns}); err != nil {
 			return c, err
 		}
 	}

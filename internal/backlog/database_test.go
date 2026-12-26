@@ -24,6 +24,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 type world struct {
@@ -101,7 +102,7 @@ func (w world) run(item uuid.UUID) uuid.UUID {
 	w.Helper()
 	id := uuid.New()
 	w.exec(`INSERT INTO runs (id, work_item_id, title, body, base_commit, cost_limit_microeuro, started_by) VALUES ($1, $2, 't', 'b', repeat('a', 40), 1, $3)`, id, item, w.operator.caller.ID)
-	require.NoError(w, db.New(w.Pool).StartWorkItem(w.Context(), pgUUID(item)))
+	require.NoError(w, db.New(w.Pool).StartWorkItem(w.Context(), pg.UUID(item)))
 	return id
 }
 
@@ -338,14 +339,14 @@ func TestTakeAgainstRun(t *testing.T) {
 			}
 			return pgx.BeginFunc(t.Context(), w.Pool, func(tx pgx.Tx) error {
 				q := db.New(tx)
-				row, err := q.LockWorkItem(t.Context(), pgUUID(id))
+				row, err := q.LockWorkItem(t.Context(), pg.UUID(id))
 				if err != nil {
 					return err
 				}
 				if row.State == InProgress {
 					return ErrRefused
 				}
-				return q.StartWorkItem(t.Context(), pgUUID(id))
+				return q.StartWorkItem(t.Context(), pg.UUID(id))
 			})
 		})
 		require.True(t, (errs[0] == nil) != (errs[1] == nil), "%v", errs)
@@ -370,11 +371,11 @@ func TestTake(t *testing.T) {
 
 	// A late message of an old run does not take the item away from a person.
 	w.exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", run)
-	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pgUUID(run)))
+	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pg.UUID(run)))
 	require.Equal(t, NeedsPerson, w.get(id).State)
 	require.NoError(t, take(w.operator, false))
-	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pgUUID(run)))
-	require.NoError(t, db.New(w.Pool).GiveToPerson(t.Context(), pgUUID(run)))
+	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pg.UUID(run)))
+	require.NoError(t, db.New(w.Pool).GiveToPerson(t.Context(), pg.UUID(run)))
 	require.Equal(t, InProgress, w.get(id).State)
 
 	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Done)}))
@@ -630,7 +631,7 @@ func TestRelease(t *testing.T) {
 	require.True(t, w.get(id).Released)
 	require.False(t, w.get(id).Startable)
 	w.exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", run)
-	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pgUUID(run)))
+	require.NoError(t, db.New(w.Pool).ReleaseWorkItem(t.Context(), pg.UUID(run)))
 	require.False(t, w.get(id).Released)
 	require.NoError(t, w.release(id), "a person tries it again")
 	require.Equal(t, Ready, w.get(id).State)

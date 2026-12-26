@@ -54,7 +54,7 @@ var checks = []check{
 	},
 	{
 		name: "gateway-test", run: []string{"gateway-test"},
-		paths: []string{"internal/modelgateway/", "db/queries/model_calls.sql"},
+		paths: []string{"internal/modelgateway/", "internal/redact/", "db/queries/model_calls.sql"},
 	},
 	{
 		name: "mcp-test", run: []string{"mcp-test"}, image: "agentgateway/agentgateway:",
@@ -63,7 +63,7 @@ var checks = []check{
 			// TestBacklog: the tools with which agents read and write.
 			"internal/backlogtools/", "internal/backlog/agent.go", "internal/backlog/note.go", "internal/backlog/propose.go", "internal/backlog/plan.go", "internal/backlog/rework.go",
 			"db/queries/backlog_agents.sql", "db/queries/plans.sql", "db/migrations/*_backlog_for_agents.sql", "db/migrations/*_closing_notes.sql", "db/migrations/*_rework_plans.sql",
-			"internal/runtoken/", "internal/modelgateway/redact.go", "internal/untrusted/",
+			"internal/runtoken/", "internal/redact/", "internal/untrusted/",
 		},
 	},
 	{
@@ -250,7 +250,7 @@ var checks = []check{
 		also: "with SANDBOX_RUNTIME=runsc",
 		paths: []string{
 			"dev/agentrun/", "images/agent/", "cmd/agent-runner/", "internal/agentrun/", "internal/agentrunner/", "internal/executor/",
-			"internal/sandbox/docker/docker.go", "internal/modelgateway/", "db/queries/agent_runs.sql",
+			"internal/sandbox/docker/docker.go", "internal/modelgateway/", "internal/redact/", "db/queries/agent_runs.sql",
 		},
 	},
 	{

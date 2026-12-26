@@ -12,6 +12,7 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 func (w world) releases(a Actor) ReleaseAPI { return ReleaseAPI{API: w.api(a)} }
@@ -218,7 +219,7 @@ func TestForeseen(t *testing.T) {
 	// The agent gets the answers about its own item, and no others.
 	two, err := w.Find(t.Context(), w.viewer, w.repository, "MR-2")
 	require.NoError(t, err)
-	around, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(two))
+	around, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(two))
 	require.NoError(t, err)
 	require.Contains(t, around, "The answer is yes: It has a copy")
 	require.NotContains(t, around, "Of another item?")

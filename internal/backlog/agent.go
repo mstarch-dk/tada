@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // What the agents of runs read. The view agent_items decides which items and
@@ -56,7 +57,7 @@ func (b Backlog) SearchAsAgent(ctx context.Context, a Actor, repository uuid.UUI
 	if _, err := itemOfRun(ctx, db.New(b.Pool), a, repository); err != nil {
 		return nil, 0, err
 	}
-	rows, err := db.New(b.Pool).SearchForAgent(ctx, db.SearchForAgentParams{RepositoryID: pgUUID(repository), Words: list(words), Most: mostFound})
+	rows, err := db.New(b.Pool).SearchForAgent(ctx, db.SearchForAgentParams{RepositoryID: pg.UUID(repository), Words: list(words), Most: mostFound})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -79,7 +80,7 @@ func (b Backlog) ReadAsAgent(ctx context.Context, a Actor, repository uuid.UUID,
 	// One snapshot, so that nothing is shown that was hidden meanwhile.
 	err = pgx.BeginTxFunc(ctx, b.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		row, err := q.GetForAgent(ctx, db.GetForAgentParams{RepositoryID: pgUUID(repository), Number: number})
+		row, err := q.GetForAgent(ctx, db.GetForAgentParams{RepositoryID: pg.UUID(repository), Number: number})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return refuse(ErrNotFound, "there is no item %s among the released and finished items of this repository", number)
 		}
@@ -186,9 +187,9 @@ func cut(s string, most int) string { return string([]rune(s)[:most]) }
 // depend on: the type that a person released it with, or nothing, and its
 // acceptance criteria.
 func WorkOf(ctx context.Context, q *db.Queries, item uuid.UUID) (work string, criteria []Criterion, err error) {
-	if work, err = q.GetReleaseType(ctx, pgUUID(item)); err != nil {
+	if work, err = q.GetReleaseType(ctx, pg.UUID(item)); err != nil {
 		return "", nil, err
 	}
-	rows, err := q.ListCriteria(ctx, pgUUID(item))
+	rows, err := q.ListCriteria(ctx, pg.UUID(item))
 	return work, checklist(rows, "acceptance"), err
 }

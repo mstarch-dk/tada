@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"slices"
 	"time"
 
@@ -17,6 +16,7 @@ import (
 
 	"tada/internal/auth"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/rpc"
 )
 
 // API implements tada.v1.BacklogService. It only translates: internal/auth
@@ -64,14 +64,10 @@ func answer[T any](message *T, err error) (*connect.Response[T], error) {
 	if r := (refusal{}); errors.As(err, &r) {
 		return nil, connect.NewError(codes[r.reason], errors.New(r.message))
 	}
-	if pg := (*pgconn.PgError)(nil); errors.As(err, &pg) && pg.Code == "22021" { // such as a zero byte
+	if refused := (*pgconn.PgError)(nil); errors.As(err, &refused) && refused.Code == "22021" { // such as a zero byte
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a text has a character that cannot be stored"))
 	}
-	if connect.CodeOf(err) != connect.CodeUnknown {
-		return nil, err
-	}
-	log.Printf("backlog: %v", err)
-	return nil, connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+	return nil, rpc.Internal("backlog", err)
 }
 
 // ListItems implements tadav1connect.BacklogServiceHandler.

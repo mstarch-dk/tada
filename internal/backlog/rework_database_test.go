@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 const fourParts = "one\n\ntwo\n\nthree\n\nfour"
@@ -40,10 +41,10 @@ func (w world) round(a Actor, item uuid.UUID, request string) (run uuid.UUID, er
 	run = uuid.New()
 	err = pgx.BeginFunc(w.Context(), w.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if _, err := q.LockBacklog(w.Context(), pgUUID(w.repository)); err != nil {
+		if _, err := q.LockBacklog(w.Context(), pg.UUID(w.repository)); err != nil {
 			return err
 		}
-		specification, err := MayRework(w.Context(), q, pgUUID(item))
+		specification, err := MayRework(w.Context(), q, pg.UUID(item))
 		if err != nil {
 			return err
 		}

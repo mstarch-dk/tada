@@ -18,7 +18,9 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
+	"tada/internal/untrusted"
 )
 
 // Rework is the pipeline whose agent changes a plan after a request of a person,
@@ -42,7 +44,7 @@ func inOrder(parts []int) []int {
 }
 
 func (i PlannedItem) placed(place float64, noted, wrote []string) placed {
-	kind := modelgateway.Redact(i.Work, nil)
+	kind := redact.Text(i.Work, nil)
 	if r := []rune(kind); len(r) > 100 {
 		kind = string(r[:100])
 	}
@@ -478,14 +480,14 @@ func (b Backlog) planOf(ctx context.Context, q *db.Queries, a Actor, repository 
 	if _, err := itemOfRun(ctx, q, a, repository); err != nil {
 		return nil, err
 	}
-	row, err := q.GetPlannerRun(ctx, pgUUID(a.run))
+	row, err := q.GetPlannerRun(ctx, pg.UUID(a.run))
 	if err != nil {
 		return nil, missing(err, "run")
 	}
 	var epic pgtype.UUID
 	switch row.Pipeline {
 	case Planner:
-		mine, err := q.GetPlanOfRun(ctx, pgUUID(a.run))
+		mine, err := q.GetPlanOfRun(ctx, pg.UUID(a.run))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, refuse(ErrRefused, "there is no plan yet: store it first with the tool plan")
 		}
@@ -494,7 +496,7 @@ func (b Backlog) planOf(ctx context.Context, q *db.Queries, a Actor, repository 
 		}
 		epic = mine.ID
 	case Rework:
-		round, err := q.GetPlanRound(ctx, pgUUID(a.run))
+		round, err := q.GetPlanRound(ctx, pg.UUID(a.run))
 		if err != nil {
 			return nil, missing(err, "round")
 		}
@@ -683,7 +685,7 @@ func (b Backlog) AddToPlan(ctx context.Context, a Actor, repository uuid.UUID, s
 		if err := s.check(p); err != nil {
 			return c, err
 		}
-		title := strings.TrimSpace(modelgateway.Redact(*s.Title, nil))
+		title := strings.TrimSpace(redact.Text(*s.Title, nil))
 		for _, i := range p.items {
 			if i.open() && strings.EqualFold(i.Title, title) {
 				return c, refuse(ErrRefused, "%s has this title already. Nothing was added", i.Number)
@@ -766,7 +768,7 @@ func (b Backlog) ChangeInPlan(ctx context.Context, a Actor, repository uuid.UUID
 			change.Criteria = redacted(Change{Criteria: Checklist{Replace: true, Set: *s.Criteria}}).Criteria
 		}
 		if s.Description != nil {
-			i.description = modelgateway.Redact(bare(*s.Description), nil)
+			i.description = redact.Text(bare(*s.Description), nil)
 		}
 		if s.Work != nil {
 			before, now := kindOfWork(i.Work), kindOfWork(*s.Work)
@@ -860,7 +862,7 @@ func (b Backlog) RemoveFromPlan(ctx context.Context, a Actor, repository uuid.UU
 		}
 		state := Declined
 		c.Number = i.Number
-		return c, b.edit(ctx, q, a, row, Change{State: &state, DeclineReason: modelgateway.Redact(reason, nil)})
+		return c, b.edit(ctx, q, a, row, Change{State: &state, DeclineReason: redact.Text(reason, nil)})
 	})
 }
 
@@ -891,7 +893,7 @@ func (b Backlog) ChangePlan(ctx context.Context, a Actor, repository uuid.UUID, 
 				if seen[one.Part] {
 					return c, refuse(ErrInvalid, "part %d is there twice", one.Part)
 				}
-				seen[one.Part], one.Reason = true, modelgateway.Redact(one.Reason, nil)
+				seen[one.Part], one.Reason = true, redact.Text(one.Reason, nil)
 			}
 		}
 		if s.Title != nil {
@@ -906,7 +908,7 @@ func (b Backlog) ChangePlan(ctx context.Context, a Actor, repository uuid.UUID, 
 		_, err = b.settle(ctx, q, a, p.epic.ID, func(p *plan) error {
 			p.noted = nil
 			if s.Summary != nil {
-				p.about = strings.TrimSpace(modelgateway.Redact(*s.Summary, nil))
+				p.about = strings.TrimSpace(redact.Text(*s.Summary, nil))
 			}
 			if s.NotCovered != nil {
 				p.notCovered = *s.NotCovered
@@ -1079,8 +1081,8 @@ func (b Backlog) StartRound(ctx context.Context, q *db.Queries, a Actor, specifi
 		return refuse(ErrInvalid, "what should the agent change? Give a request, or change the specification first")
 	}
 	_, err = q.CreatePlanRound(ctx, db.CreatePlanRoundParams{
-		RunID: pgUUID(run), EpicID: p.epic.ID, Request: strings.TrimSpace(request), ChangedParts: news,
-		StartedBy: pgUUID(a.caller.ID), FaultsBefore: int32(len(p.faults)), //nolint:gosec // a short list
+		RunID: pg.UUID(run), EpicID: p.epic.ID, Request: strings.TrimSpace(request), ChangedParts: news,
+		StartedBy: pg.UUID(a.caller.ID), FaultsBefore: int32(len(p.faults)), //nolint:gosec // a short list
 	})
 	return explain(err)
 }
@@ -1166,7 +1168,7 @@ func (p *plan) follow(body string) (news string) {
 // PlanFor is what the agent of a round reads at its start: the request, and the
 // plan as it is now, with the rounds before.
 func PlanFor(ctx context.Context, q *db.Queries, run uuid.UUID) (request, drafts string, err error) {
-	round, err := q.GetPlanRound(ctx, pgUUID(run))
+	round, err := q.GetPlanRound(ctx, pg.UUID(run))
 	if err != nil {
 		return "", "", missing(err, "round")
 	}
@@ -1192,7 +1194,7 @@ func PlanFor(ctx context.Context, q *db.Queries, run uuid.UUID) (request, drafts
 		if r.Run == run {
 			continue
 		}
-		fmt.Fprintf(&b, "Round %d. The request was: %s\n", r.Number, atMost(oneLine(r.Request+" "+r.ChangedParts), 2000))
+		fmt.Fprintf(&b, "Round %d. The request was: %s\n", r.Number, untrusted.Shorten(oneLine(r.Request+" "+r.ChangedParts), 2000))
 		if r.Outcome != "" && r.Outcome != "succeeded" {
 			b.WriteString("- It did not end normally. What was changed until then stayed.\n")
 		}
@@ -1218,11 +1220,4 @@ func PlanFor(ctx context.Context, q *db.Queries, run uuid.UUID) (request, drafts
 		fmt.Fprintf(&b, "\nThe texts of %d items are not here, because the plan is long: read them with plan_show.\n", left)
 	}
 	return request, b.String(), nil
-}
-
-func atMost(s string, most int) string {
-	if r := []rune(s); len(r) > most {
-		return string(r[:most-1]) + "…"
-	}
-	return s
 }

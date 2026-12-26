@@ -22,6 +22,8 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
+	"tada/internal/untrusted"
 )
 
 // Problems with what somebody asked for.
@@ -122,7 +124,7 @@ func admit(ctx context.Context, q *db.Queries, c db.RunControl, run pgtype.UUID)
 func Next(ctx context.Context, pool *pgxpool.Pool, skip []uuid.UUID, begin func(ctx context.Context, q *db.Queries, item db.ListStartableItemsRow) (run uuid.UUID, err error)) (item, run uuid.UUID, err error) {
 	left := make([]pgtype.UUID, len(skip))
 	for i, id := range skip {
-		left[i] = pgUUID(id)
+		left[i] = pg.UUID(id)
 	}
 	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
 		rows, err := q.ListStartableItems(ctx, left)
@@ -141,7 +143,7 @@ func Next(ctx context.Context, pool *pgxpool.Pool, skip []uuid.UUID, begin func(
 			if run, err = begin(ctx, q, row); err != nil || run == uuid.Nil {
 				return err
 			}
-			count, err := admit(ctx, q, c, pgUUID(run))
+			count, err := admit(ctx, q, c, pg.UUID(run))
 			if err == nil && count != 1 {
 				err = errors.New("the new run cannot begin")
 			}
@@ -161,7 +163,7 @@ func Next(ctx context.Context, pool *pgxpool.Pool, skip []uuid.UUID, begin func(
 // repository, and a release of the item stays.
 func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask func(q *db.Queries) (reason string, err error)) error {
 	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		active, err := q.IsRunActive(ctx, pgUUID(run))
+		active, err := q.IsRunActive(ctx, pg.UUID(run))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNoRun
 		}
@@ -175,16 +177,16 @@ func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask
 		if err != nil || reason == "" {
 			return err
 		}
-		if _, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: "stopped", EndReason: pgtype.Text{String: reason, Valid: true}, EndKind: pgtype.Text{String: string(Question), Valid: true}}); err != nil {
+		if _, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: "stopped", EndReason: pgtype.Text{String: reason, Valid: true}, EndKind: pgtype.Text{String: string(Question), Valid: true}}); err != nil {
 			return err
 		}
-		if err := q.EndStepsOfRun(ctx, pgUUID(run)); err != nil {
+		if err := q.EndStepsOfRun(ctx, pg.UUID(run)); err != nil {
 			return err
 		}
-		if _, err := q.GiveItemBack(ctx, pgUUID(run)); err != nil {
+		if _, err := q.GiveItemBack(ctx, pg.UUID(run)); err != nil {
 			return err
 		}
-		return write(ctx, q, "run.stopped", by, pgtype.UUID{}, pgUUID(run), map[string]string{"reason": reason, "command": by.Command})
+		return write(ctx, q, "run.stopped", by, pgtype.UUID{}, pg.UUID(run), map[string]string{"reason": reason, "command": by.Command})
 	})
 }
 
@@ -194,7 +196,7 @@ func GiveBack(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, ask
 // is an error of the caller. End the credentials of the run afterwards.
 func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind string, move func(q *db.Queries) (questions []int32, err error)) error {
 	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		count, err := q.LetRunWait(ctx, pgUUID(run))
+		count, err := q.LetRunWait(ctx, pg.UUID(run))
 		if err != nil {
 			return err
 		}
@@ -208,10 +210,10 @@ func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind str
 		if questions == nil {
 			questions = []int32{} // NULL is not an empty list
 		}
-		if err := q.CreateWait(ctx, db.CreateWaitParams{RunID: pgUUID(run), StepID: pgUUID(step), Kind: kind, Questions: questions}); err != nil {
+		if err := q.CreateWait(ctx, db.CreateWaitParams{RunID: pg.UUID(run), StepID: pg.UUID(step), Kind: kind, Questions: questions}); err != nil {
 			return err
 		}
-		return write(ctx, q, "run.waits", By{Service: "orchestrator-worker"}, pgtype.UUID{}, pgUUID(run), map[string]any{"for": kind, "questions": questions})
+		return write(ctx, q, "run.waits", By{Service: "orchestrator-worker"}, pgtype.UUID{}, pg.UUID(run), map[string]any{"for": kind, "questions": questions})
 	})
 }
 
@@ -221,9 +223,9 @@ func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind str
 // returns the text for the agent.
 func GoOn(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, answer func(q *db.Queries, wait db.GetOpenWaitRow) (text string, err error)) error {
 	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		wait, err := q.GetOpenWait(ctx, pgUUID(run))
+		wait, err := q.GetOpenWait(ctx, pg.UUID(run))
 		if errors.Is(err, pgx.ErrNoRows) {
-			if _, err := q.IsRunActive(ctx, pgUUID(run)); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.IsRunActive(ctx, pg.UUID(run)); errors.Is(err, pgx.ErrNoRows) {
 				return ErrNoRun
 			}
 			return ErrNotWaiting
@@ -235,10 +237,10 @@ func GoOn(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, answer 
 		if err != nil {
 			return err
 		}
-		if _, err := q.AnswerWait(ctx, db.AnswerWaitParams{RunID: pgUUID(run), Number: wait.Number, Answer: text, PersonID: pgUUID(by.Person)}); err != nil {
+		if _, err := q.AnswerWait(ctx, db.AnswerWaitParams{RunID: pg.UUID(run), Number: wait.Number, Answer: text, PersonID: pg.UUID(by.Person)}); err != nil {
 			return err
 		}
-		if _, err := q.QueueRunAgain(ctx, pgUUID(run)); err != nil {
+		if _, err := q.QueueRunAgain(ctx, pg.UUID(run)); err != nil {
 			return err
 		}
 		// Without the text: the audit log outlives transcripts (ADR-0027).
@@ -246,7 +248,7 @@ func GoOn(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, answer 
 		if text != "" {
 			kind = auth.RunSteered
 		}
-		return write(ctx, q, kind, by, wait.RepositoryID, pgUUID(run), map[string]any{"how": "answer", "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
+		return write(ctx, q, kind, by, wait.RepositoryID, pg.UUID(run), map[string]any{"how": "answer", "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
 	})
 }
 
@@ -310,10 +312,10 @@ func Euro(micro int64) string { return fmt.Sprintf("€%.2f", float64(micro)/1e6
 // everything, is paused as well, so that no other run takes the place.
 func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason string) (stopped []uuid.UUID, err error) {
 	err = locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		params := db.StopRunsParams{Reason: reason, Service: by.Service, PersonID: maybe(by.Person), Command: by.Command}
+		params := db.StopRunsParams{Reason: reason, Service: by.Service, PersonID: pg.MaybeUUID(by.Person), Command: by.Command}
 		switch {
 		case target.Run != uuid.Nil:
-			params.RunID = pgUUID(target.Run)
+			params.RunID = pg.UUID(target.Run)
 		default:
 			repository, err := pause(ctx, q, target, by, reason)
 			if err != nil {
@@ -322,7 +324,7 @@ func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason 
 			params.RepositoryID = repository
 		}
 		if by.Person != uuid.Nil { // for the history of the work items
-			if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pgUUID(by.Person)}); err != nil {
+			if err := q.ActAs(ctx, db.ActAsParams{Kind: "person", PersonID: pg.UUID(by.Person)}); err != nil {
 				return err
 			}
 		}
@@ -334,7 +336,7 @@ func Stop(ctx context.Context, pool *pgxpool.Pool, target Target, by By, reason 
 			stopped = append(stopped, id.Bytes)
 		}
 		if target.Run != uuid.Nil && len(ids) == 0 {
-			if _, err := q.GetRun(ctx, pgUUID(target.Run)); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.GetRun(ctx, pg.UUID(target.Run)); errors.Is(err, pgx.ErrNoRows) {
 				return ErrNoRun
 			} else if err != nil {
 				return err
@@ -442,27 +444,27 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 	by := By{Service: "orchestrator-worker"}
 	err = locked(ctx, pool, func(q *db.Queries, c db.RunControl) error {
 		reason := ""
-		if active, err := q.IsRunActive(ctx, pgUUID(run)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if active, err := q.IsRunActive(ctx, pg.UUID(run)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		} else if active {
 			if reason, err = settle(q); err != nil {
 				return err
 			}
 		}
-		count, err := q.EndRun(ctx, db.EndRunParams{ID: pgUUID(run), Status: status, EndReason: pgtype.Text{String: reason, Valid: reason != ""}, EndKind: pgtype.Text{String: string(end), Valid: end != ""}})
+		count, err := q.EndRun(ctx, db.EndRunParams{ID: pg.UUID(run), Status: status, EndReason: pg.Text(reason), EndKind: pgtype.Text{String: string(end), Valid: end != ""}})
 		if err != nil {
 			return err
 		}
-		if err := errors.Join(q.EndStepsOfRun(ctx, pgUUID(run)), q.ReleaseWorkItem(ctx, pgUUID(run))); err != nil {
+		if err := errors.Join(q.EndStepsOfRun(ctx, pg.UUID(run)), q.ReleaseWorkItem(ctx, pg.UUID(run))); err != nil {
 			return err
 		}
 		if count == 0 { // it has ended before, perhaps because somebody stopped it
 			return nil
 		}
-		if err := write(ctx, q, "run."+status, by, pgtype.UUID{}, pgUUID(run), about(reason, end)); err != nil {
+		if err := write(ctx, q, "run."+status, by, pgtype.UUID{}, pg.UUID(run), about(reason, end)); err != nil {
 			return err
 		}
-		cost, err := q.GetRunCost(ctx, pgUUID(run))
+		cost, err := q.GetRunCost(ctx, pg.UUID(run))
 		if err != nil {
 			return err
 		}
@@ -475,7 +477,7 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 			return err
 		}
 		paused = cost.StagingName + ": " + problem
-		return write(ctx, q, "repository.paused", by, cost.RepositoryID, pgUUID(run), map[string]string{"reason": problem})
+		return write(ctx, q, "repository.paused", by, cost.RepositoryID, pg.UUID(run), map[string]string{"reason": problem})
 	})
 	if err != nil {
 		return "", err
@@ -484,7 +486,7 @@ func finish(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, status strin
 }
 
 func about(reason string, end End) map[string]string {
-	data := map[string]string{"reason": cut(reason, 1000)}
+	data := map[string]string{"reason": untrusted.Shorten(reason, 1000)}
 	if end != "" {
 		data["end_kind"] = string(end)
 	}
@@ -505,7 +507,7 @@ func unusual(ctx context.Context, q *db.Queries, c db.RunControl, run uuid.UUID,
 			return "", nil
 		}
 	}
-	return fmt.Sprintf("%d runs in a row failed, the last one %s: %s", len(last), run, cut(reason, 1000)), nil
+	return fmt.Sprintf("%d runs in a row failed, the last one %s: %s", len(last), run, untrusted.Shorten(reason, 1000)), nil
 }
 
 // Watch ends the runs that should have ended themselves, or that show no sign
@@ -574,17 +576,6 @@ func write(ctx context.Context, q *db.Queries, kind string, by By, repository, r
 		return err
 	}
 	return q.WriteEvent(ctx, db.WriteEventParams{
-		Type: kind, Service: by.Service, PersonID: maybe(by.Person), RepositoryID: repository, RunID: run, Data: data,
+		Type: kind, Service: by.Service, PersonID: pg.MaybeUUID(by.Person), RepositoryID: repository, RunID: run, Data: data,
 	})
 }
-
-func cut(s string, most int) string {
-	if runes := []rune(s); len(runes) > most {
-		return string(runes[:most-1]) + "…"
-	}
-	return s
-}
-
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
-func maybe(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: id != uuid.Nil} }

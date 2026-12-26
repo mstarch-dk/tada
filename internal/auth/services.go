@@ -11,6 +11,7 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
 )
 
 // SessionAPI implements tada.v1.SessionService.
@@ -55,7 +56,7 @@ func (a PeopleAPI) ListPeople(ctx context.Context, _ *connect.Request[tadav1.Lis
 // GrantRole gives a person a role.
 func (a PeopleAPI) GrantRole(ctx context.Context, req *connect.Request[tadav1.GrantRoleRequest]) (*connect.Response[tadav1.GrantRoleResponse], error) {
 	err := a.change(ctx, "role.granted", req.Msg.PersonId, req.Msg.Role, func(q *db.Queries, admin, person uuid.UUID, role Role) (int64, error) {
-		return q.GrantRole(ctx, db.GrantRoleParams{PersonID: pgUUID(person), Issuer: a.Sessions.Issuer, Role: string(role), GrantedBy: pgUUID(admin)})
+		return q.GrantRole(ctx, db.GrantRoleParams{PersonID: pg.UUID(person), Issuer: a.Sessions.Issuer, Role: string(role), GrantedBy: pg.UUID(admin)})
 	})
 	if err != nil {
 		return nil, err
@@ -66,7 +67,7 @@ func (a PeopleAPI) GrantRole(ctx context.Context, req *connect.Request[tadav1.Gr
 // RevokeRole takes a role away.
 func (a PeopleAPI) RevokeRole(ctx context.Context, req *connect.Request[tadav1.RevokeRoleRequest]) (*connect.Response[tadav1.RevokeRoleResponse], error) {
 	err := a.change(ctx, "role.revoked", req.Msg.PersonId, req.Msg.Role, func(q *db.Queries, _, person uuid.UUID, role Role) (int64, error) {
-		return q.RevokeRole(ctx, db.RevokeRoleParams{PersonID: pgUUID(person), Issuer: a.Sessions.Issuer, Role: string(role)})
+		return q.RevokeRole(ctx, db.RevokeRoleParams{PersonID: pg.UUID(person), Issuer: a.Sessions.Issuer, Role: string(role)})
 	})
 	if err != nil {
 		return nil, err
@@ -91,7 +92,7 @@ func (a PeopleAPI) change(ctx context.Context, event, personID, name string, do 
 		if changed, err = do(q, caller.ID, person, role); err != nil || changed == 0 {
 			return err
 		}
-		return writeEvent(ctx, q, event, pgUUID(caller.ID), roleChange(person, role))
+		return writeEvent(ctx, q, event, pg.UUID(caller.ID), roleChange(person, role))
 	})
 	if err != nil {
 		return internal("change the role", err)

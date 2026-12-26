@@ -46,7 +46,9 @@ Planned packages (plan v1 section 11 and v2 section 12): `domain`, `store` (sqlc
 
 `changelimits` has the limits on the size of a change, for the commit and the gate.
 
-`review` lets an agent of another model family look for faults in a change; see [its README](review/README.md). `untrusted` marks text of others in a prompt, and shows it safely in a terminal.
+`review` lets an agent of another model family look for faults in a change; see [its README](review/README.md). `untrusted` marks text of others in a prompt, shows it safely in a terminal, and shortens it.
+
+`redact` removes secrets from texts before they are stored or shown; what it misses is in [the README of `modelgateway`](modelgateway/README.md). `pg` makes the values that the generated queries take, and cleans a text for Postgres. `rpc` hides an internal error from the client and writes it to the log.
 
 `environment` gives each repository a place where it builds and its tests run: specification, snapshot and readiness report; see [its README](environment/README.md).
 

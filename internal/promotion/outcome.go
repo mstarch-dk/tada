@@ -19,6 +19,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 )
 
 // What becomes of a merged change (ADR-0018). integrations asks GitHub, and
@@ -689,7 +690,7 @@ func (k *Keeper) link(ctx context.Context, repository db.ListRepositoriesRow, cl
 		q := db.New(tx)
 		for _, row := range stored {
 			link := result.Signals[row.ID]
-			promotion := pgtype.UUID{Bytes: link.Promotion, Valid: link.Promotion != uuid.Nil}
+			promotion := pg.MaybeUUID(link.Promotion)
 			if link.Link == row.Link && link.Reason == row.LinkReason && promotion == row.PromotionID {
 				continue
 			}

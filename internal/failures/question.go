@@ -7,7 +7,8 @@ import (
 	"strings"
 
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 	"tada/internal/untrusted"
 )
 
@@ -110,17 +111,5 @@ func proposal(answer string, classes []db.FailureClass) (class Class, reason, pr
 
 // clean makes a text of somebody else fit for a model, a column and a terminal.
 func clean(text string, most int) string {
-	text = strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\x00", "")
-	return shorten(untrusted.Reveal(modelgateway.Redact(text, nil)), most)
-}
-
-func shorten(text string, most int) string {
-	text = strings.TrimSpace(text)
-	if runes := []rune(text); len(runes) > most {
-		if most < 1 {
-			return ""
-		}
-		return string(runes[:most-1]) + "…"
-	}
-	return text
+	return untrusted.Shorten(strings.TrimSpace(untrusted.Reveal(redact.Text(pg.Clean(text), nil))), most)
 }

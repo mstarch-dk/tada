@@ -3,7 +3,6 @@ package mcpgateway
 import (
 	"context"
 	"errors"
-	"log"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -14,6 +13,8 @@ import (
 	"tada/internal/auth"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 )
 
 // API implements tada.v1.ToolService in api. internal/auth checks the role before
@@ -83,19 +84,16 @@ func (a API) change(ctx context.Context, event string, about map[string]any, do 
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("who are you?"))
 	}
 	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		q, person := db.New(tx), pgUUID(caller.ID)
+		q, person := db.New(tx), pg.UUID(caller.ID)
 		if err := do(q, person); err != nil {
 			return err
 		}
 		return writeEvent(ctx, q, event, "api", person, about)
 	})
-	if err != nil && connect.CodeOf(err) == connect.CodeUnknown {
+	if err != nil {
 		return internal(err)
 	}
-	return err
+	return nil
 }
 
-func internal(err error) error {
-	log.Printf("tools: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
-}
+func internal(err error) error { return rpc.Internal("tools", err) }

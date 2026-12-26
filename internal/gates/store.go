@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -22,7 +21,9 @@ import (
 	"tada/internal/artifact"
 	"tada/internal/gates/rule"
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
+	"tada/internal/untrusted"
 )
 
 // Store remembers reports and baselines. The workers share it.
@@ -82,14 +83,14 @@ var _ Store = Postgres{}
 // Begin implements Store.
 func (p Postgres) Begin(ctx context.Context, step uuid.UUID) (*Report, error) {
 	q := db.New(p.Pool)
-	row, err := q.GetStep(ctx, pgUUID(step))
+	row, err := q.GetStep(ctx, pg.UUID(step))
 	if err != nil {
 		return nil, fmt.Errorf("step %s: %w", step, err)
 	}
 	if row.Status == "running" {
 		return nil, nil
 	}
-	stored, err := q.GetArtifactOfStep(ctx, db.GetArtifactOfStepParams{StepID: pgUUID(step), Type: typeReport})
+	stored, err := q.GetArtifactOfStep(ctx, db.GetArtifactOfStepParams{StepID: pg.UUID(step), Type: typeReport})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("step %s has the status %s and no report", step, row.Status)
 	}
@@ -117,11 +118,11 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 	}
 	if err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		if status, err := q.LockStep(ctx, pgUUID(step)); err != nil || status != "running" {
+		if status, err := q.LockStep(ctx, pg.UUID(step)); err != nil || status != "running" {
 			return err
 		}
 		evidence, err := q.CreateArtifact(ctx, db.CreateArtifactParams{
-			StepID: pgUUID(step), Type: typeReport, ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
+			StepID: pg.UUID(step), Type: typeReport, ObjectKey: key, Sha256: sum, SizeBytes: int64(len(data)),
 		})
 		if err != nil {
 			return err
@@ -133,7 +134,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 				notChecked[i] = fit(text)
 			}
 			if err := q.CreateGateResult(ctx, db.CreateGateResultParams{
-				StepID: pgUUID(step), Gate: string(result.Gate), TreeHash: report.Tree, Outcome: string(result.Outcome),
+				StepID: pg.UUID(step), Gate: string(result.Gate), TreeHash: report.Tree, Outcome: string(result.Outcome),
 				Summary: fit(result.Summary), NotChecked: notChecked, EvidenceArtifactID: evidence, ForPerson: result.ForPerson,
 			}); err != nil {
 				return err
@@ -163,7 +164,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 // Findings implements Store.
 func (p Postgres) Findings(ctx context.Context, run uuid.UUID, tree string) (Findings, error) {
 	var found Findings
-	stored, err := db.New(p.Pool).GetGateReportForTree(ctx, db.GetGateReportForTreeParams{RunID: pgUUID(run), TreeHash: tree})
+	stored, err := db.New(p.Pool).GetGateReportForTree(ctx, db.GetGateReportForTreeParams{RunID: pg.UUID(run), TreeHash: tree})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return found, nil
 	}
@@ -227,7 +228,7 @@ func (p Postgres) Baseline(ctx context.Context, environment, tree string) (*Base
 func (p Postgres) EndBaseline(ctx context.Context, step uuid.UUID, baseline *Baseline, broken string) error {
 	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		status, err := q.LockStep(ctx, pgUUID(step))
+		status, err := q.LockStep(ctx, pg.UUID(step))
 		if err != nil || status != "running" {
 			return err
 		}
@@ -241,7 +242,7 @@ func (p Postgres) EndBaseline(ctx context.Context, step uuid.UUID, baseline *Bas
 			}
 			key := baselineKey(baseline.Environment, baseline.Tree)
 			added, err := q.CreateArtifactIfNew(ctx, db.CreateArtifactIfNewParams{
-				StepID: pgUUID(step), Type: typeBaseline, ObjectKey: key, Sha256: hash(data), SizeBytes: int64(len(data)),
+				StepID: pg.UUID(step), Type: typeBaseline, ObjectKey: key, Sha256: hash(data), SizeBytes: int64(len(data)),
 			})
 			if err != nil {
 				return err
@@ -257,7 +258,7 @@ func (p Postgres) EndBaseline(ctx context.Context, step uuid.UUID, baseline *Bas
 }
 
 func endStep(step uuid.UUID, status, reason string) db.EndStepParams {
-	return db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: pgtype.Text{String: fit(reason), Valid: reason != ""}}
+	return db.EndStepParams{ID: pg.UUID(step), Status: status, EndReason: pgtype.Text{String: fit(reason), Valid: reason != ""}}
 }
 
 func (p Postgres) put(ctx context.Context, key string, data []byte) error {
@@ -289,13 +290,7 @@ func hash(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
 // fit makes a text fit into a column. It can have names that an agent chose.
 func fit(s string) string {
-	s = strings.ReplaceAll(strings.ToValidUTF8(modelgateway.Redact(s, nil), "\uFFFD"), "\x00", "")
-	if runes := []rune(s); len(runes) > 2000 {
-		s = string(runes[:1999]) + "…"
-	}
-	return s
+	return untrusted.Shorten(pg.Clean(redact.Text(s, nil)), 2000)
 }

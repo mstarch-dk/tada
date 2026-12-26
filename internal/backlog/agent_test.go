@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // writeAsRun changes an item the way that an agent could once it may write.
@@ -148,7 +149,7 @@ func TestAgentReadsNoUnapprovedText(t *testing.T) {
 	require.Empty(t, w.found(run, "evilsummary"))
 
 	next := w.item("Next", Change{BlockedBy: List{Add: []string{w.get(noted).Number}}})
-	start, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(next))
+	start, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(next))
 	require.NoError(t, err)
 	require.NotContains(t, start, "evil")
 	require.Contains(t, start, "Nobody wrote down a result.")
@@ -165,7 +166,7 @@ func TestAgentReadsNoUnapprovedText(t *testing.T) {
 	require.NoError(t, w.edit(w.robot, proposed, Change{State: ptr(Done)}))
 	w.hidden(run, proposed, "no person decided about it")
 	child := w.item("Child", Change{Parent: ptr(w.get(proposed).Number), BlockedBy: List{Add: []string{w.get(proposed).Number}}})
-	start, err = ForStart(t.Context(), db.New(w.Pool), pgUUID(child))
+	start, err = ForStart(t.Context(), db.New(w.Pool), pg.UUID(child))
 	require.NoError(t, err)
 	require.Empty(t, start)
 
@@ -179,7 +180,7 @@ func TestForStart(t *testing.T) {
 	w := newWorld(t)
 	start := func(id uuid.UUID) string {
 		t.Helper()
-		text, err := ForStart(t.Context(), db.New(w.Pool), pgUUID(id))
+		text, err := ForStart(t.Context(), db.New(w.Pool), pg.UUID(id))
 		require.NoError(t, err)
 		return text
 	}

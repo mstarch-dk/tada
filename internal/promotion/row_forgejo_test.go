@@ -18,6 +18,7 @@ import (
 
 	"tada/internal/gen/db"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 )
 
 // say is the worker: it gives an answer for every state of the row that has none,
@@ -30,7 +31,7 @@ func (w *world) say(t *testing.T, answer func(item string) (status, reason strin
 	tip, err := w.clone.Fetch(t.Context(), w.keeper.staging(w.row(), candidate), "refs/test/candidate")
 	require.NoError(t, err)
 	for _, p := range places {
-		if p.RepositoryID != pgUUID(w.id) || w.text(t, `SELECT state FROM row_places WHERE run_id = $1`, p.RunID) != "testing" {
+		if p.RepositoryID != pg.UUID(w.id) || w.text(t, `SELECT state FROM row_places WHERE run_id = $1`, p.RunID) != "testing" {
 			continue
 		}
 		looked++

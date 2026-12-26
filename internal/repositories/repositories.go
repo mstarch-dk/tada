@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,6 +23,8 @@ import (
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 	"tada/internal/runcontrol"
 )
 
@@ -91,7 +92,7 @@ func (a API) AddRepository(ctx context.Context, req *connect.Request[tadav1.AddR
 			return err
 		}
 		return q.WriteEvent(ctx, db.WriteEventParams{
-			Type: "repository.added", Service: "api", PersonID: pgtype.UUID{Bytes: caller.ID, Valid: true}, RepositoryID: id, Data: about,
+			Type: "repository.added", Service: "api", PersonID: pg.UUID(caller.ID), RepositoryID: id, Data: about,
 		})
 	})
 	if err != nil {
@@ -153,11 +154,8 @@ func callerOf(ctx context.Context) (auth.Caller, error) {
 // failure keeps an error that is for the caller already.
 func failure(err error) error {
 	switch {
-	case errors.As(err, new(*connect.Error)):
-		return err
 	case errors.Is(err, runcontrol.ErrNoRepository):
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%w; tada repositories shows the names", err))
 	}
-	log.Printf("repositories: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+	return rpc.Internal("repositories", err)
 }

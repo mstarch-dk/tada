@@ -54,7 +54,7 @@ The run token names the mode of the run. Without one it is `live`.
 
 The request is stored before the call is sent, and the answer before the agent gets it. If that fails, the call fails. The objects are in the bucket `recorded-activities`, under `<run>/<step>/<call>/`, and `recorded_activities` points to them. A call that failed has no answer there.
 
-**Secrets are removed first** ([redact.go](redact.go)), from the decoded text, so that an escape cannot hide one:
+**Secrets are removed first** ([internal/redact](../redact/redact.go)), from the decoded text, so that an escape cannot hide one:
 
 - by value: the run token, and the keys of all providers
 - by pattern: private keys, signed tokens (JWT), tokens of GitHub, GitLab, Slack, Google, AWS and Stripe, keys that start with `sk-`, passwords in addresses, `Authorization` headers, and lines such as `DB_PASSWORD=...`
@@ -74,7 +74,7 @@ The request is stored before the call is sent, and the answer before the agent g
 
 The gateway compares a hash of this form, and looks only in the named run, which must be of the same repository. A request that is not found fails with status 400 and is never sent to a provider. The error has the hash.
 
-- **The list is short on purpose** (`volatile` in redact.go). If something is missing, a replay fails and shows it. If it had too much, the replay could answer another question. Add to it, and to `TestMatch`, when a replay fails for a reason that does not matter.
+- **The list is short on purpose** (`volatile` in match.go). If something is missing, a replay fails and shows it. If it had too much, the replay could answer another question. Add to it, and to `TestMatch`, when a replay fails for a reason that does not matter.
 - **The ids of tool calls need no rule:** they come from the recorded answers.
 - **The same request twice** gets the last answer, because the recorded run went on with that one.
 - **A replay gives the stored answer, without its secrets.** If the model itself wrote a secret in a command, the command differs in the replay.

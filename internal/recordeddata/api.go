@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,6 +18,8 @@ import (
 	"tada/internal/executor"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 )
 
 // maxEvents in one answer. An event has about 3000 characters at most.
@@ -41,14 +42,10 @@ func (a API) GetTranscript(ctx context.Context, req *connect.Request[tadav1.GetT
 	}
 	answer := &tadav1.GetTranscriptResponse{}
 	err = pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
-		return read(ctx, db.New(tx), caller, pgtype.UUID{Bytes: run, Valid: true}, answer)
+		return read(ctx, db.New(tx), caller, pg.UUID(run), answer)
 	})
 	if err != nil {
-		if connect.CodeOf(err) != connect.CodeUnknown {
-			return nil, err
-		}
-		log.Printf("transcripts: %v", err)
-		return nil, connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
+		return nil, rpc.Internal("transcripts", err)
 	}
 	return connect.NewResponse(answer), nil
 }
@@ -89,7 +86,7 @@ func read(ctx context.Context, q *db.Queries, caller auth.Caller, run pgtype.UUI
 		return err
 	}
 	return q.WriteEvent(ctx, db.WriteEventParams{
-		Type: "transcript.read", Service: "api", PersonID: pgtype.UUID{Bytes: caller.ID, Valid: true},
+		Type: "transcript.read", Service: "api", PersonID: pg.UUID(caller.ID),
 		RepositoryID: rule.RepositoryID, WorkItemID: rule.WorkItemID, RunID: run, Data: about,
 	})
 }

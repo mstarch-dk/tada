@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -19,6 +18,9 @@ import (
 	"tada/internal/executor"
 	"tada/internal/gen/db"
 	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
+	"tada/internal/untrusted"
 )
 
 // Bucket has the patches.
@@ -113,7 +115,7 @@ var _ Store = Postgres{}
 
 // Begin implements Store.
 func (p Postgres) Begin(ctx context.Context, step uuid.UUID, name string) (Record, error) {
-	if err := db.New(p.Pool).CreateAgentRun(ctx, db.CreateAgentRunParams{StepID: pgUUID(step), Executor: name}); err != nil {
+	if err := db.New(p.Pool).CreateAgentRun(ctx, db.CreateAgentRunParams{StepID: pg.UUID(step), Executor: name}); err != nil {
 		return Record{}, fmt.Errorf("step %s: %w", step, err)
 	}
 	row, record, err := p.get(ctx, step)
@@ -130,7 +132,7 @@ func (p Postgres) Get(ctx context.Context, step uuid.UUID) (Record, error) {
 }
 
 func (p Postgres) get(ctx context.Context, step uuid.UUID) (db.GetAgentRunRow, Record, error) {
-	row, err := db.New(p.Pool).GetAgentRun(ctx, pgUUID(step))
+	row, err := db.New(p.Pool).GetAgentRun(ctx, pg.UUID(step))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, Record{}, ErrNotRunning
 	}
@@ -143,7 +145,7 @@ func (p Postgres) get(ctx context.Context, step uuid.UUID) (db.GetAgentRunRow, R
 
 // Created implements Store.
 func (p Postgres) Created(ctx context.Context, step uuid.UUID) (time.Time, error) {
-	if err := db.New(p.Pool).SetSandboxCreated(ctx, pgUUID(step)); err != nil {
+	if err := db.New(p.Pool).SetSandboxCreated(ctx, pg.UUID(step)); err != nil {
 		return time.Time{}, err
 	}
 	record, err := p.Get(ctx, step)
@@ -161,10 +163,10 @@ func (p Postgres) Manifest(ctx context.Context, step uuid.UUID, m Manifest) erro
 		return err
 	}
 	return db.New(p.Pool).CreateRunManifest(ctx, db.CreateRunManifestParams{
-		StepID: pgUUID(step), TadaVersion: m.Tada, Executor: m.Executor, ExecutorVersion: m.ExecutorVersion,
+		StepID: pg.UUID(step), TadaVersion: m.Tada, Executor: m.Executor, ExecutorVersion: m.ExecutorVersion,
 		Model: m.Model, GatewayMode: m.GatewayMode, DataLevel: m.DataLevel,
 		ImageDigest: m.Image, EnvironmentSha256: m.Environment, PromptSha256: m.Prompt,
-		AgentsMdSha256: pgtype.Text{String: m.Agents, Valid: m.Agents != ""}, ToolVersions: tools, Definitions: definitions,
+		AgentsMdSha256: pg.Text(m.Agents), ToolVersions: tools, Definitions: definitions,
 	})
 }
 
@@ -184,7 +186,7 @@ func (p Postgres) Append(ctx context.Context, step uuid.UUID, after string, batc
 	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		count, err := q.AdvanceAgentRun(ctx, db.AdvanceAgentRunParams{
-			Next: batch.Next, Added: int64(len(batch.Events)), StepID: pgUUID(step), After: after,
+			Next: batch.Next, Added: int64(len(batch.Events)), StepID: pg.UUID(step), After: after,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMoved
@@ -199,7 +201,7 @@ func (p Postgres) Append(ctx context.Context, step uuid.UUID, after string, batc
 				return err
 			}
 			rows[i] = db.CreateAgentEventsParams{
-				StepID: pgUUID(step), Number: count - int64(len(batch.Events)) + int64(i) + 1, Type: string(event.Type),
+				StepID: pg.UUID(step), Number: count - int64(len(batch.Events)) + int64(i) + 1, Type: string(event.Type),
 				OccurredAt: pgtype.Timestamptz{Time: event.Time, Valid: true}, Data: data,
 			}
 		}
@@ -207,14 +209,14 @@ func (p Postgres) Append(ctx context.Context, step uuid.UUID, after string, batc
 			return err
 		}
 		return q.CreateRecordedActivity(ctx, db.CreateRecordedActivityParams{
-			StepID: pgUUID(step), Kind: "agent_events", ObjectKey: key, Sha256: sum, SizeBytes: int64(lines.Len()),
+			StepID: pg.UUID(step), Kind: "agent_events", ObjectKey: key, Sha256: sum, SizeBytes: int64(lines.Len()),
 		})
 	})
 }
 
 // LastCall implements Store.
 func (p Postgres) LastCall(ctx context.Context, step uuid.UUID) (Call, error) {
-	row, err := db.New(p.Pool).GetLastModelCall(ctx, pgUUID(step))
+	row, err := db.New(p.Pool).GetLastModelCall(ctx, pg.UUID(step))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Call{}, nil
 	}
@@ -223,7 +225,7 @@ func (p Postgres) LastCall(ctx context.Context, step uuid.UUID) (Call, error) {
 
 // Interrupt implements Store.
 func (p Postgres) Interrupt(ctx context.Context, step uuid.UUID) error {
-	count, err := db.New(p.Pool).RequestInterrupt(ctx, pgUUID(step))
+	count, err := db.New(p.Pool).RequestInterrupt(ctx, pg.UUID(step))
 	if err == nil && count == 0 {
 		err = ErrNotRunning
 	}
@@ -232,7 +234,7 @@ func (p Postgres) Interrupt(ctx context.Context, step uuid.UUID) error {
 
 // Messages implements Store.
 func (p Postgres) Messages(ctx context.Context, step uuid.UUID) ([]Message, error) {
-	rows, err := db.New(p.Pool).ListUndeliveredMessages(ctx, pgUUID(step))
+	rows, err := db.New(p.Pool).ListUndeliveredMessages(ctx, pg.UUID(step))
 	messages := make([]Message, len(rows))
 	for i, row := range rows {
 		messages[i] = Message{ID: row.ID.Bytes, Text: row.Text}
@@ -242,7 +244,7 @@ func (p Postgres) Messages(ctx context.Context, step uuid.UUID) ([]Message, erro
 
 // Delivered implements Store.
 func (p Postgres) Delivered(ctx context.Context, message uuid.UUID) error {
-	return db.New(p.Pool).SetMessageDelivered(ctx, pgUUID(message))
+	return db.New(p.Pool).SetMessageDelivered(ctx, pg.UUID(message))
 }
 
 // End implements Store.
@@ -258,22 +260,22 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, result Result) (Outco
 	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
 		// Holds the row, so that only one worker makes an artifact.
-		if reason, err := q.LockAgentRun(ctx, pgUUID(step)); err != nil || reason.Valid {
+		if reason, err := q.LockAgentRun(ctx, pg.UUID(step)); err != nil || reason.Valid {
 			return err
 		}
 		var patch pgtype.UUID
 		if len(result.Patch) > 0 {
 			var err error
 			if patch, err = q.CreateArtifact(ctx, db.CreateArtifactParams{
-				StepID: pgUUID(step), Type: "patch", ObjectKey: key, Sha256: sum, SizeBytes: int64(len(result.Patch)),
+				StepID: pg.UUID(step), Type: "patch", ObjectKey: key, Sha256: sum, SizeBytes: int64(len(result.Patch)),
 			}); err != nil {
 				return err
 			}
 		}
 		if err := q.EndAgentRun(ctx, db.EndAgentRunParams{
-			StepID: pgUUID(step), Reason: pgtype.Text{String: string(result.Outcome.Reason), Valid: true}, Detail: detail, PatchArtifactID: patch,
-			OutputFile: pgtype.Text{String: result.File, Valid: result.File != ""}, OutputTool: pgtype.Text{String: result.Tool, Valid: result.Tool != ""},
-			EndedWith: pgtype.Text{String: result.Outcome.Ended, Valid: result.Outcome.Ended != ""},
+			StepID: pg.UUID(step), Reason: pgtype.Text{String: string(result.Outcome.Reason), Valid: true}, Detail: detail, PatchArtifactID: patch,
+			OutputFile: pg.Text(result.File), OutputTool: pg.Text(result.Tool),
+			EndedWith: pg.Text(result.Outcome.Ended),
 		}); err != nil {
 			return err
 		}
@@ -288,7 +290,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, result Result) (Outco
 		if reason.Valid {
 			reason = shorten(string(result.Outcome.Reason) + ": " + detail.String)
 		}
-		return q.EndStep(ctx, db.EndStepParams{ID: pgUUID(step), Status: status, EndReason: reason})
+		return q.EndStep(ctx, db.EndStepParams{ID: pg.UUID(step), Status: status, EndReason: reason})
 	})
 	if err != nil {
 		return Outcome{}, err
@@ -299,7 +301,7 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, result Result) (Outco
 
 // Active implements Store.
 func (p Postgres) Active(ctx context.Context, step uuid.UUID) (bool, error) {
-	return db.New(p.Pool).IsStepRunning(ctx, pgUUID(step))
+	return db.New(p.Pool).IsStepRunning(ctx, pg.UUID(step))
 }
 
 func (p Postgres) put(ctx context.Context, bucket, key, kind string, data []byte) error {
@@ -309,13 +311,7 @@ func (p Postgres) put(ctx context.Context, bucket, key, kind string, data []byte
 	return err
 }
 
-func pgUUID(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
 // shorten fits a text that can come from an agent into a column.
 func shorten(s string) pgtype.Text {
-	s = strings.ReplaceAll(strings.ToValidUTF8(modelgateway.Redact(s, nil), "\uFFFD"), "\x00", "")
-	if runes := []rune(s); len(runes) > 2000 {
-		s = string(runes[:1999]) + "…"
-	}
-	return pgtype.Text{String: s, Valid: s != ""}
+	return pg.Text(untrusted.Shorten(pg.Clean(redact.Text(s, nil)), 2000))
 }

@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"tada/internal/backlog"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // Import stores a plan in the backlog of a repository, or nothing. Only a
@@ -31,7 +31,7 @@ func Import(ctx context.Context, b backlog.Backlog, who backlog.Actor, repositor
 		if len(p.Items) == 0 {
 			return 0, backlog.Refuse(backlog.ErrInvalid, "the project has no tasks")
 		}
-		used, err := q.ListUsedNumbers(ctx, pgtype.UUID{Bytes: repository, Valid: true})
+		used, err := q.ListUsedNumbers(ctx, pg.UUID(repository))
 		if err != nil {
 			return 0, err
 		}

@@ -43,6 +43,7 @@ import (
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/gen/proto/tada/v1/tadav1connect"
 	"tada/internal/gitclone"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 	"tada/internal/runcreds"
 )
@@ -340,7 +341,7 @@ func (w *world) tryRound(t *testing.T) error {
 }
 
 func (w *world) row() db.ListRepositoriesRow {
-	return db.ListRepositoriesRow{ID: pgUUID(w.id), StagingName: org + "/" + w.name, ProductName: org + "/" + w.name}
+	return db.ListRepositoriesRow{ID: pg.UUID(w.id), StagingName: org + "/" + w.name, ProductName: org + "/" + w.name}
 }
 
 // commit puts a change of a person on the product, through a pull request.
@@ -425,7 +426,7 @@ func (w *world) events(t *testing.T, c change) string {
 // waiting are the changes that can still get a pull request.
 func (w *world) waiting(t *testing.T) []string {
 	t.Helper()
-	runs, err := db.New(w.fixtures).ListWaitingChanges(t.Context(), pgUUID(w.id))
+	runs, err := db.New(w.fixtures).ListWaitingChanges(t.Context(), pg.UUID(w.id))
 	require.NoError(t, err)
 	ids := []string{}
 	for _, run := range runs {
@@ -1362,7 +1363,7 @@ func TestGoingOver(t *testing.T) {
 	require.Equal(t, "false", ready())
 	_, err := w.approver.ApproveChange(t.Context(), connect.NewRequest(&tadav1.ApproveChangeRequest{RunId: waits.run.String(), Tree: waits.Tree}))
 	require.ErrorContains(t, err, "stands in staging/main")
-	places, err := db.New(w.fixtures).GetPlaces(t.Context(), pgUUID(w.id))
+	places, err := db.New(w.fixtures).GetPlaces(t.Context(), pg.UUID(w.id))
 	require.NoError(t, err)
 	require.Equal(t, []string{w.itemNumber(t, open), w.itemNumber(t, waits)}, places.Waiting)
 
@@ -1435,7 +1436,7 @@ func TestLook(t *testing.T) {
 	seen := w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id)
 	broken := *w.keeper
 	broken.GitHub.API = "http://127.0.0.1:1"
-	broken.look(t.Context(), db.ListRepositoriesRow{ID: pgUUID(w.id), ProductName: org + "/" + w.name}, w.clone)
+	broken.look(t.Context(), db.ListRepositoriesRow{ID: pg.UUID(w.id), ProductName: org + "/" + w.name}, w.clone)
 	require.Equal(t, seen, w.text(t, "SELECT looked_at::text FROM product_looks WHERE repository_id = $1", w.id))
 	require.Contains(t, w.text(t, "SELECT failure FROM product_looks WHERE repository_id = $1", w.id), "log of integrations")
 	w.round(t)

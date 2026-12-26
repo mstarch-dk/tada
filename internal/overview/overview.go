@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 
 	"connectrpc.com/connect"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -24,6 +23,8 @@ import (
 
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/pg"
+	"tada/internal/rpc"
 )
 
 const (
@@ -42,10 +43,7 @@ type API struct {
 }
 
 // internal hides what went wrong from the client.
-func internal(err error) error {
-	log.Printf("overview: %v", err)
-	return connect.NewError(connect.CodeInternal, errors.New("the server has a problem; its log says more"))
-}
+func internal(err error) error { return rpc.Internal("overview", err) }
 
 // optional reads an id that can be empty.
 func optional(id string) (pgtype.UUID, error) {
@@ -60,7 +58,7 @@ func required(id string) (pgtype.UUID, error) {
 	if err != nil {
 		return pgtype.UUID{}, connect.NewError(connect.CodeInvalidArgument, errors.New("the id is not valid"))
 	}
-	return pgtype.UUID{Bytes: parsed, Valid: true}, nil
+	return pg.UUID(parsed), nil
 }
 
 func text(id pgtype.UUID) string {

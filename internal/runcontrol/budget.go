@@ -9,6 +9,7 @@ import (
 
 	"tada/internal/definition"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The budgets of the definitions can only lower the limits that a run was
@@ -17,7 +18,7 @@ import (
 // LimitRun applies the budget of the pipeline. It can be repeated.
 func LimitRun(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, budget definition.PipelineBudget) error {
 	return db.New(pool).LowerLimitsOfRun(ctx, db.LowerLimitsOfRunParams{
-		ID: pgUUID(run), CostMicroeuro: micro(budget.CostEUR), Seconds: int32(budget.Minutes) * 60, //nolint:gosec // at most a day
+		ID: pg.UUID(run), CostMicroeuro: micro(budget.CostEUR), Seconds: int32(budget.Minutes) * 60, //nolint:gosec // at most a day
 	})
 }
 
@@ -26,7 +27,7 @@ func LimitRun(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, budget def
 // model-gateway knows nothing.
 func LimitStep(ctx context.Context, pool *pgxpool.Pool, step uuid.UUID, budget definition.Budget) error {
 	return db.New(pool).LowerLimitsOfStep(ctx, db.LowerLimitsOfStepParams{
-		ID: pgUUID(step), CostMicroeuro: micro(budget.CostEUR), Calls: int32(budget.ModelCalls), //nolint:gosec // at most 1000
+		ID: pg.UUID(step), CostMicroeuro: micro(budget.CostEUR), Calls: int32(budget.ModelCalls), //nolint:gosec // at most 1000
 	})
 }
 

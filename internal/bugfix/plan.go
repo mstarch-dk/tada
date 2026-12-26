@@ -17,7 +17,8 @@ import (
 	"tada/internal/backlog"
 	"tada/internal/executor"
 	"tada/internal/gen/db"
-	"tada/internal/modelgateway"
+	"tada/internal/pg"
+	"tada/internal/redact"
 	"tada/internal/runcontrol"
 )
 
@@ -102,7 +103,7 @@ func readPlan(content []byte, problem string) (artifact.Plan, error) {
 		}
 		problem = err.Error()
 	}
-	return artifact.UnusablePlan(shorten(modelgateway.Redact(problem, nil), 1500)), nil
+	return artifact.UnusablePlan(shorten(redact.Text(problem, nil), 1500)), nil
 }
 
 // seePlan stores a version of the plan with the time of now.
@@ -113,13 +114,13 @@ func (a *Activities) seePlan(ctx context.Context, step uuid.UUID, content []byte
 	}
 	q := db.New(a.Pool)
 	if !last {
-		count, err := q.CountPlanVersions(ctx, pgUUID(step))
+		count, err := q.CountPlanVersions(ctx, pg.UUID(step))
 		if err != nil || count >= mostVersions {
 			return err
 		}
 	}
 	sum := sha256.Sum256(append([]byte(problem), content...))
-	version := db.AddPlanVersionParams{StepID: pgUUID(step), Sha256: hex.EncodeToString(sum[:]), Problem: pgText(plan.Problem)}
+	version := db.AddPlanVersionParams{StepID: pg.UUID(step), Sha256: hex.EncodeToString(sum[:]), Problem: pg.Text(plan.Problem)}
 	if plan.Problem == "" {
 		if version.Content, err = artifact.Marshal(plan); err != nil {
 			return err
@@ -196,7 +197,7 @@ var endOfRun = map[string]runcontrol.End{
 
 // endWith ends a run whose agent ended it without a change, and moves its item.
 func (a *Activities) endWith(ctx context.Context, e Ending) (paused string, err error) {
-	content, err := db.New(a.Pool).GetEndingPlan(ctx, db.GetEndingPlanParams{RunID: pgUUID(e.Run), EndedWith: e.With})
+	content, err := db.New(a.Pool).GetEndingPlan(ctx, db.GetEndingPlanParams{RunID: pg.UUID(e.Run), EndedWith: e.With})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}

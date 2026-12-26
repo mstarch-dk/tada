@@ -23,6 +23,7 @@ import (
 	"tada/internal/environment"
 	"tada/internal/gates"
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 )
 
 // The gates for the prepared row (TASK-30.2, ADR-0010). internal/promotion/row.go
@@ -237,10 +238,10 @@ func beginRow(ctx context.Context, temporal client.Client, check uuid.UUID) erro
 // the answer.
 func (a *Activities) rowStep(ctx context.Context, id uuid.UUID, name string, work func(ctx context.Context, check db.RowCheck, run db.GetRunRow, change Change) error) error {
 	q := db.New(a.Pool)
-	wanted := func(ctx context.Context) (bool, error) { return q.IsRowCheckWanted(ctx, pgUUID(id)) }
+	wanted := func(ctx context.Context) (bool, error) { return q.IsRowCheckWanted(ctx, pg.UUID(id)) }
 	stopped := temporal.NewNonRetryableApplicationError("the row changed, or something was paused", rowChanged, nil)
 	return a.while(ctx, wanted, stopped, func(ctx context.Context) error {
-		check, err := q.GetRowCheck(ctx, pgUUID(id))
+		check, err := q.GetRowCheck(ctx, pg.UUID(id))
 		if err != nil {
 			return err
 		}
@@ -386,10 +387,10 @@ func (a *Activities) EndRow(ctx context.Context, check uuid.UUID, result RowResu
 
 func (a *Activities) endRow(ctx context.Context, check uuid.UUID, result RowResult) error {
 	q := db.New(a.Pool)
-	if err := q.EndRowSteps(ctx, db.EndRowStepsParams{ID: pgUUID(check), Reason: shorten(result.Status+": "+result.Reason, 2000)}); err != nil {
+	if err := q.EndRowSteps(ctx, db.EndRowStepsParams{ID: pg.UUID(check), Reason: shorten(result.Status+": "+result.Reason, 2000)}); err != nil {
 		return err
 	}
-	if _, err := q.EndRowCheck(ctx, db.EndRowCheckParams{ID: pgUUID(check), Status: result.Status, Reason: shorten(result.Reason, 2000)}); err != nil {
+	if _, err := q.EndRowCheck(ctx, db.EndRowCheckParams{ID: pg.UUID(check), Status: result.Status, Reason: shorten(result.Reason, 2000)}); err != nil {
 		return err
 	}
 	a.sweep(ctx)

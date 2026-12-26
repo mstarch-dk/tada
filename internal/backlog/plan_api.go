@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	tadav1 "tada/internal/gen/proto/tada/v1"
+	"tada/internal/untrusted"
 )
 
 // PlanAPI implements tada.v1.PlanService. Like API, it only translates.
@@ -68,7 +69,7 @@ func roundMessage(r Round) *tadav1.PlanRound {
 	short := func(s string) string {
 		const most = 10000
 		if len([]rune(s)) > most {
-			return atMost(s, most) + "\n[tada: the rest is in the history of the item]"
+			return untrusted.Shorten(s, most) + "\n[tada: the rest is in the history of the item]"
 		}
 		return s
 	}

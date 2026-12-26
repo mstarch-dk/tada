@@ -24,6 +24,7 @@ import (
 
 	"tada/internal/executor"
 	"tada/internal/modelgateway"
+	"tada/internal/redact"
 	"tada/internal/sandbox"
 )
 
@@ -515,10 +516,10 @@ func withoutSecrets(content []byte, secrets []string) []byte {
 	if content == nil {
 		return nil
 	}
-	if clean, err := modelgateway.RedactJSON(content, secrets); err == nil {
+	if clean, err := redact.JSON(content, secrets); err == nil {
 		return clean
 	}
-	return []byte(modelgateway.Redact(string(content), secrets))
+	return []byte(redact.Text(string(content), secrets))
 }
 
 func secrets(c Credentials) []string { return []string{c.ModelToken, c.ToolToken, c.GitToken} }
@@ -560,7 +561,7 @@ func (r *Runner) follow(ctx context.Context, agent executor.Executor, a Attempt,
 			return ending{}, err
 		}
 		if batch.Next != position {
-			if err := r.Store.Append(ctx, a.Step, position, redact(batch, secrets)); err != nil {
+			if err := r.Store.Append(ctx, a.Step, position, redacted(batch, secrets)); err != nil {
 				return ending{}, err
 			}
 			position, progress, changed = batch.Next, time.Now(), true
@@ -838,12 +839,12 @@ func hash(data []byte) string {
 // maxText of an event in the database. The whole event is in object storage.
 const maxText = 3000
 
-// redact removes secrets, and prepares the events for the database and for
+// redacted removes secrets, and prepares the events for the database and for
 // people. The texts are chosen by the agent.
-func redact(batch executor.Batch, secrets []string) executor.Batch {
+func redacted(batch executor.Batch, secrets []string) executor.Batch {
 	out := executor.Batch{Next: batch.Next, Ended: batch.Ended}
 	for _, raw := range batch.Raw {
-		clean, err := modelgateway.RedactJSON(raw, secrets)
+		clean, err := redact.JSON(raw, secrets)
 		if err != nil { // it was decoded before, so this does not happen
 			clean = json.RawMessage(`{"unreadable":true}`)
 		}
@@ -855,7 +856,7 @@ func redact(batch executor.Batch, secrets []string) executor.Batch {
 				return -1
 			}
 			return c
-		}, strings.ToValidUTF8(modelgateway.Redact(s, secrets), "\uFFFD"))
+		}, strings.ToValidUTF8(redact.Text(s, secrets), "\uFFFD"))
 		if runes := []rune(s); len(runes) > most {
 			half := most / 2
 			s = fmt.Sprintf("%s\n[%d characters left out]\n%s", string(runes[:half]), len(runes)-2*half, string(runes[len(runes)-half:]))

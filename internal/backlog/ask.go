@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"tada/internal/gen/db"
+	"tada/internal/pg"
 	"tada/internal/runcontrol"
 )
 
@@ -32,20 +33,20 @@ func (b Backlog) AskAsAgent(ctx context.Context, a Actor, repository uuid.UUID, 
 		return d, err
 	}
 	err = runcontrol.GiveBack(ctx, b.Pool, a.run, runcontrol.By{Service: b.Service, Command: "ask"}, func(q *db.Queries) (string, error) {
-		if _, err := q.LockBacklog(ctx, pgUUID(repository)); err != nil {
+		if _, err := q.LockBacklog(ctx, pg.UUID(repository)); err != nil {
 			return "", err
 		}
-		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, RunID: pgUUID(a.run)}); err != nil {
+		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, RunID: pg.UUID(a.run)}); err != nil {
 			return "", err
 		}
-		known, err := q.FindSameRequest(ctx, db.FindSameRequestParams{RepositoryID: pgUUID(repository), Question: r.Question, ItemID: own.ID})
+		known, err := q.FindSameRequest(ctx, db.FindSameRequestParams{RepositoryID: pg.UUID(repository), Question: r.Question, ItemID: own.ID})
 		if answer := known.Answer.String; err == nil && (answer == Yes || answer == No) {
 			d = Decision{Request: known.Number, Answer: answer, Reason: known.AnswerReason.String}
 			return "", nil
 		}
 		// What an agent asks for can always widen what it may do, so an
 		// administrator answers.
-		request, err := raise(ctx, q, pgUUID(repository), r, true)
+		request, err := raise(ctx, q, pg.UUID(repository), r, true)
 		d.Request = request.Number
 		return fmt.Sprintf("it needs an answer to request %d", request.Number), err
 	})
