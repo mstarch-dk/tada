@@ -27,12 +27,14 @@ States: `draft`, `needs_info`, `ready`, `in_progress`, `needs_person`, `done`, `
 ```bash
 tada item list --ready
 tada item list --blocked
+tada item list --mine
 tada item flow
 tada item search "login"
 tada item view MR-12
 ```
 
 - The list is in the order in which items should be done. The first one that is ready is usually the next one. Leave out items that are taken or released: somebody works on them, or tada will.
+- `--mine`, and `only_mine` of `search_items`, is what your person has taken, also through an assistant such as you, or is assigned to.
 - `tada item flow` shows what can go on side by side, and what waits for a person.
 - `tada item view` shows the criteria, the plan, questions, and the items that block this one. Read the notes and the final summary of those too: they say what was decided.
 - An item marked "for a person" needs somebody to do it by hand. Help with it only if you are asked.

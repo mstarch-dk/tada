@@ -76,6 +76,26 @@ The map on the page of the backlog shows all of this, and above it:
 
 On the command line, `tada item list --ready`, `tada item list --blocked` and `tada item flow` show the same.
 
+## Find items, and see your own work
+
+**My work,** next to *Map* and *List and order*, shows the open items that you have taken or are assigned to. What one of your assistants took for you is there too. On the command line: `tada item list --mine`.
+
+**The list** (*List and order*) has a search and the state at the top, and the rest under *More filters*:
+
+| Filter | Finds |
+| --- | --- |
+| **State** | All open items, unless you choose another state or *All* |
+| **Milestone, type, label** | Items that have it |
+| **Priority** | Items without a priority count as medium, as in the order |
+| **Can begin or blocked** | *Can begin*: ready, and nothing holds it back. *Blocked*: waits for another item or a request |
+| **Assigned to** | Who should do it, by login |
+| **Taken by** | Who works on it now, by login, also through an assistant. `tada` finds what tada works on |
+
+- An item must fit all the filters. A choice counts at once; after typing, press Enter.
+- **The active filters stand above the list.** Click one to remove it, or *Remove all*.
+- **The address of the page has the filters,** so you can keep it or send it to somebody. *My work* shows each person their own.
+- You can change the order by hand only without filters, because a move is about the neighbours of an item.
+
 ## Work on an item yourself
 
 Take it, so that neither tada nor somebody else begins it:

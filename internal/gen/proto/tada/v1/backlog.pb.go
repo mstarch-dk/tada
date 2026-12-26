@@ -1250,14 +1250,16 @@ type ListItemsRequest struct {
 	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
 	// Everything that is empty does not matter. In a list, one of the values is
 	// enough, but an item needs all the labels.
-	States     []string `protobuf:"bytes,2,rep,name=states,proto3" json:"states,omitempty"`
-	Types      []string `protobuf:"bytes,3,rep,name=types,proto3" json:"types,omitempty"`
+	States []string `protobuf:"bytes,2,rep,name=states,proto3" json:"states,omitempty"`
+	Types  []string `protobuf:"bytes,3,rep,name=types,proto3" json:"types,omitempty"`
+	// An item without a priority counts as medium.
 	Priorities []string `protobuf:"bytes,4,rep,name=priorities,proto3" json:"priorities,omitempty"`
 	Labels     []string `protobuf:"bytes,5,rep,name=labels,proto3" json:"labels,omitempty"`
 	// Its key or title.
 	Milestone string `protobuf:"bytes,6,opt,name=milestone,proto3" json:"milestone,omitempty"`
 	Parent    string `protobuf:"bytes,7,opt,name=parent,proto3" json:"parent,omitempty"`
-	Assignee  string `protobuf:"bytes,8,opt,name=assignee,proto3" json:"assignee,omitempty"`
+	// A login, in upper or lower case, or a name that tada does not know.
+	Assignee string `protobuf:"bytes,8,opt,name=assignee,proto3" json:"assignee,omitempty"`
 	// Found in any text of the item, in upper or lower case.
 	Search      string `protobuf:"bytes,9,opt,name=search,proto3" json:"search,omitempty"`
 	OnlyReady   bool   `protobuf:"varint,10,opt,name=only_ready,json=onlyReady,proto3" json:"only_ready,omitempty"`
@@ -1266,7 +1268,13 @@ type ListItemsRequest struct {
 	OnlyWithQuestions bool  `protobuf:"varint,12,opt,name=only_with_questions,json=onlyWithQuestions,proto3" json:"only_with_questions,omitempty"`
 	ForPerson         *bool `protobuf:"varint,13,opt,name=for_person,json=forPerson,proto3,oneof" json:"for_person,omitempty"`
 	// At most so many; 0: all.
-	Limit         int32 `protobuf:"varint,14,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,14,opt,name=limit,proto3" json:"limit,omitempty"`
+	// The login of the person who works on it, also through an assistant. tada:
+	// what tada works on.
+	TakenBy string `protobuf:"bytes,15,opt,name=taken_by,json=takenBy,proto3" json:"taken_by,omitempty"`
+	// What the person who asks has taken, also through an assistant, or is
+	// assigned to. An assistant asks for its person.
+	OnlyMine      bool `protobuf:"varint,16,opt,name=only_mine,json=onlyMine,proto3" json:"only_mine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1397,6 +1405,20 @@ func (x *ListItemsRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListItemsRequest) GetTakenBy() string {
+	if x != nil {
+		return x.TakenBy
+	}
+	return ""
+}
+
+func (x *ListItemsRequest) GetOnlyMine() bool {
+	if x != nil {
+		return x.OnlyMine
+	}
+	return false
 }
 
 type ListItemsResponse struct {
@@ -4289,7 +4311,7 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x16\n" +
 	"\x06author\x18\x03 \x01(\tR\x06author\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xbd\x03\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xf5\x03\n" +
 	"\x10ListItemsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -4311,7 +4333,9 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x13only_with_questions\x18\f \x01(\bR\x11onlyWithQuestions\x12\"\n" +
 	"\n" +
 	"for_person\x18\r \x01(\bH\x00R\tforPerson\x88\x01\x01\x12\x14\n" +
-	"\x05limit\x18\x0e \x01(\x05R\x05limitB\r\n" +
+	"\x05limit\x18\x0e \x01(\x05R\x05limit\x12\x19\n" +
+	"\btaken_by\x18\x0f \x01(\tR\atakenBy\x12\x1b\n" +
+	"\tonly_mine\x18\x10 \x01(\bR\bonlyMineB\r\n" +
 	"\v_for_person\"U\n" +
 	"\x11ListItemsResponse\x12*\n" +
 	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\x12\x14\n" +

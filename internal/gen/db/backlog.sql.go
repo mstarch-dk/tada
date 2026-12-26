@@ -802,23 +802,28 @@ WHERE w.repository_id = $1
   AND ($2::uuid IS NULL OR w.id = $2::uuid)
   AND (cardinality($3::text[]) = 0 OR w.state = ANY ($3::text[]))
   AND (cardinality($4::text[]) = 0 OR w.type = ANY ($4::text[]))
-  AND (cardinality($5::text[]) = 0 OR w.priority = ANY ($5::text[]))
+  AND (cardinality($5::text[]) = 0 OR coalesce(w.priority, 'medium') = ANY ($5::text[]))
   AND w.labels @> $6::text[]
   AND ($7::text = '' OR m.key = $7::text OR m.title = $7::text)
   AND ($8::text = '' OR up.number = $8::text)
   AND ($9::text = '' OR EXISTS (SELECT FROM item_assignees a LEFT JOIN people ap ON ap.id = a.person_id
-       WHERE a.item_id = w.id AND coalesce(ap.login, a.name) = $9::text))
-  AND (NOT $10::boolean OR r.ready)
-  AND (NOT $11::boolean OR r.blocked)
-  AND (NOT $12::boolean OR r.startable)
-  AND (NOT $13::boolean OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL))
-  AND ($14::boolean IS NULL OR w.for_person = $14::boolean)
-  AND ($15::text = '' OR position(lower($15::text) IN lower(concat_ws(E'\n', w.number, w.title, w.body, w.plan, w.notes, w.final_summary,
+       WHERE a.item_id = w.id AND lower(coalesce(ap.login, a.name)) = lower($9::text)))
+  -- An assistant has the login of its person.
+  AND ($10::text = '' OR lower(coalesce(tp.login, t.name, t.kind)) = lower($10::text))
+  -- Whoever was assigned before their first login is there by name.
+  AND ($11::uuid IS NULL OR t.person_id = $11::uuid OR EXISTS (SELECT FROM item_assignees a
+       WHERE a.item_id = w.id AND (a.person_id = $11::uuid OR lower(a.name) = lower($12::text))))
+  AND (NOT $13::boolean OR r.ready)
+  AND (NOT $14::boolean OR r.blocked)
+  AND (NOT $15::boolean OR r.startable)
+  AND (NOT $16::boolean OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND q.answer IS NULL))
+  AND ($17::boolean IS NULL OR w.for_person = $17::boolean)
+  AND ($18::text = '' OR position(lower($18::text) IN lower(concat_ws(E'\n', w.number, w.title, w.body, w.plan, w.notes, w.final_summary,
          array_to_string(w.labels, E'\n'), array_to_string(w."references", E'\n'), array_to_string(w.documentation, E'\n'),
          array_to_string(w.decisions, E'\n'), array_to_string(w.changed_files, E'\n')))) > 0
-       OR EXISTS (SELECT FROM item_criteria c WHERE c.item_id = w.id AND position(lower($15::text) IN lower(c.text)) > 0)
-       OR EXISTS (SELECT FROM item_comments c WHERE c.item_id = w.id AND position(lower($15::text) IN lower(c.text)) > 0)
-       OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND position(lower($15::text) IN lower(concat_ws(E'\n', q.text, q.answer))) > 0))
+       OR EXISTS (SELECT FROM item_criteria c WHERE c.item_id = w.id AND position(lower($18::text) IN lower(c.text)) > 0)
+       OR EXISTS (SELECT FROM item_comments c WHERE c.item_id = w.id AND position(lower($18::text) IN lower(c.text)) > 0)
+       OR EXISTS (SELECT FROM item_questions q WHERE q.item_id = w.id AND position(lower($18::text) IN lower(concat_ws(E'\n', q.text, q.answer))) > 0))
 ORDER BY CASE w.priority WHEN 'high' THEN 1 WHEN 'low' THEN 3 ELSE 2 END, w.rank NULLS LAST,
     -- The items of a plan stand together, in its order.
     CASE WHEN w.planned IS NULL THEN w.created_at ELSE coalesce(up.created_at, w.created_at) END, (w.planned->>'place')::float8 NULLS FIRST, w.created_at, w.id
@@ -834,6 +839,9 @@ type ListItemsParams struct {
 	Milestone     string
 	Parent        string
 	Assignee      string
+	TakenBy       string
+	MineOf        pgtype.UUID
+	MineLogin     string
 	OnlyReady     bool
 	OnlyBlocked   bool
 	OnlyStartable bool
@@ -894,6 +902,9 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 		arg.Milestone,
 		arg.Parent,
 		arg.Assignee,
+		arg.TakenBy,
+		arg.MineOf,
+		arg.MineLogin,
 		arg.OnlyReady,
 		arg.OnlyBlocked,
 		arg.OnlyStartable,

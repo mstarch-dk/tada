@@ -25,7 +25,7 @@ All commands of the client of tada (Think, Architect, Develop, Assure), by what 
 
 | Command | What it does | Role |
 | --- | --- | --- |
-| `tada item list` | Open items in their order. `--ready` is what can begin, `--blocked` what waits and for what | viewer |
+| `tada item list` | Open items in their order. `--ready` is what can begin, `--blocked` what waits and for what, `--mine` what you or your assistants took or you are assigned to, `--taken-by <login>` what somebody works on | viewer |
 | `tada item search <text>` | Finds items by any of their texts, also finished and declined ones | viewer |
 | `tada item flow` | Open items in the steps that their dependencies allow | viewer |
 | `tada item view <number>` | Everything about an item | viewer |

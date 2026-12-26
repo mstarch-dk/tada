@@ -241,11 +241,13 @@ message ListItemsRequest {
   // enough, but an item needs all the labels.
   repeated string states = 2;
   repeated string types = 3;
+  // An item without a priority counts as medium.
   repeated string priorities = 4;
   repeated string labels = 5;
   // Its key or title.
   string milestone = 6;
   string parent = 7;
+  // A login, in upper or lower case, or a name that tada does not know.
   string assignee = 8;
   // Found in any text of the item, in upper or lower case.
   string search = 9;
@@ -256,6 +258,12 @@ message ListItemsRequest {
   optional bool for_person = 13;
   // At most so many; 0: all.
   int32 limit = 14;
+  // The login of the person who works on it, also through an assistant. tada:
+  // what tada works on.
+  string taken_by = 15;
+  // What the person who asks has taken, also through an assistant, or is
+  // assigned to. An assistant asks for its person.
+  bool only_mine = 16;
 }
 
 message ListItemsResponse {

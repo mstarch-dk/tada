@@ -348,6 +348,8 @@ func (f *backlogFlags) filters(r *tadav1.ListItemsRequest) (all *bool) {
 	f.StringVar(&r.Parent, "p", "", "the same as --parent")
 	f.StringVar(&r.Assignee, "assignee", "", "only those of a `person`")
 	f.StringVar(&r.Assignee, "a", "", "the same as --assignee")
+	f.StringVar(&r.TakenBy, "taken-by", "", "only what this `person` works on, also through an assistant; tada for what tada works on")
+	f.BoolVar(&r.OnlyMine, "mine", false, "only what you have taken, also through an assistant, or are assigned to")
 	f.BoolVar(&r.OnlyReady, "ready", false, "only what can begin")
 	f.BoolVar(&r.OnlyBlocked, "blocked", false, "only what waits for another item or a request")
 	f.BoolVar(&r.OnlyWithQuestions, "questions", false, "only with an open question")

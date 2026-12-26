@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,6 +23,7 @@ import (
 
 	"tada/internal/auth"
 	"tada/internal/gen/db"
+	tadav1 "tada/internal/gen/proto/tada/v1"
 )
 
 type world struct {
@@ -536,6 +538,56 @@ func TestFilters(t *testing.T) {
 	found, err := w.List(t.Context(), w.viewer, w.repository, Filter{States: []string{Done}})
 	require.NoError(t, err)
 	require.Empty(t, found)
+}
+
+// TestMine: whose an item is comes from who asks, and a person has also what
+// their assistants took.
+func TestMine(t *testing.T) {
+	w := newWorld(t)
+	me, other := w.operator.caller, w.admin
+	take := func(a Actor, id uuid.UUID) { require.NoError(t, w.Take(t.Context(), a, id, w.get(id).Version, false)) }
+	take(w.operator, w.item("1 taken by me", Change{}))
+	take(w.robot, w.item("2 taken by my assistant", Change{}))
+	w.item("3 assigned to me", Change{Assignees: List{Add: []string{me.Login, "@claude"}}, Priority: ptr("low")})
+	take(other, w.item("4 taken by another, assigned to me", Change{Assignees: List{Add: []string{me.Login}}}))
+	take(AssistantOf(other.caller, me.Login), w.item("5 taken by an assistant that has my login as its name", Change{}))
+	w.run(w.item("6 taken by tada", Change{}))
+	w.exec("INSERT INTO item_assignees (item_id, name) VALUES ($1, $2)", w.item("7 assigned to me before I logged in", Change{}), strings.ToUpper(me.Login))
+	w.item("8 of nobody", Change{Assignees: List{Add: []string{"@claude"}}})
+
+	for name, c := range map[string]struct {
+		by   Actor
+		f    Filter
+		want string
+	}{
+		"mine":                    {w.operator, Filter{Mine: true}, "1 2 4 7 3"},
+		"mine, for my assistant":  {w.robot, Filter{Mine: true}, "1 2 4 7 3"},
+		"of the other":            {other, Filter{Mine: true}, "4 5"},
+		"of a person without any": {w.viewer, Filter{Mine: true}, ""},
+		"mine, and another one":   {w.operator, Filter{Mine: true, States: []string{Ready}, Priorities: []string{"low"}}, "3"},
+		"taken by me":             {w.viewer, Filter{TakenBy: strings.ToUpper(me.Login)}, "1 2"},
+		"taken by the other":      {w.viewer, Filter{TakenBy: other.caller.Login}, "4 5"},
+		"taken by tada":           {w.viewer, Filter{TakenBy: "tada"}, "6"},
+		"taken by nobody known":   {w.viewer, Filter{TakenBy: "nobody"}, ""},
+		"assigned to me":          {w.viewer, Filter{Assignee: me.Login}, "4 7 3"},
+		"no priority is medium":   {w.viewer, Filter{Priorities: []string{"medium"}}, "1 2 4 5 6 7 8"},
+	} {
+		found, err := w.List(t.Context(), c.by, w.repository, c.f)
+		require.NoError(t, err, name)
+		numbers := []string{}
+		for _, i := range found {
+			numbers = append(numbers, i.Title[:1])
+		}
+		require.Equal(t, c.want, strings.Join(numbers, " "), name)
+	}
+	_, err := w.List(t.Context(), Tada(), w.repository, Filter{Mine: true})
+	require.ErrorIs(t, err, ErrInvalid, "all items would look like an answer")
+
+	// The total is that of the filter, and not of the limit.
+	answer, err := w.api(w.operator).ListItems(t.Context(), connect.NewRequest(&tadav1.ListItemsRequest{Repository: w.name(), OnlyMine: true, Limit: 2}))
+	require.NoError(t, err)
+	require.Len(t, answer.Msg.Items, 2)
+	require.EqualValues(t, 5, answer.Msg.Total)
 }
 
 func TestRelease(t *testing.T) {
