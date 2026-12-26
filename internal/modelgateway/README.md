@@ -80,6 +80,15 @@ The gateway compares a hash of this form, and looks only in the named run, which
 - **A replay gives the stored answer, without its secrets.** If the model itself wrote a secret in a command, the command differs in the replay.
 - A change of the agent's version, its prompt or its tools needs a new recording.
 
+## The version of a model
+
+At some providers the model behind a name changes, and their answers still have the old name. OpenScale moves `deepseek/deepseek-v4.1-flash` to each new version by itself. So `model_calls.model_version` says which one it was:
+
+- **From the public list of the provider,** which the gateway reads every 10 minutes ([versions.go](versions.go)). It sends no key and nothing about a run, and asks only providers for which it has a key.
+- **Never during a call.** A call in the minutes after a change can get the version before.
+- **If the list cannot be read,** the last known version stays, and calls go on. After a restart, and until the list was read, it is empty.
+- **Empty** also means that the provider has no such list. For Anthropic, Hetzner and Mistral the name is all that tada knows.
+
 ## Budget
 
 - **An answer is paid for, a failed attempt is not,** also if the provider charges for it. The exception is a call that reaches the limit of 10 minutes: it counts with its highest cost. The spending limit at the provider is the backstop.
@@ -97,6 +106,7 @@ Write one file like [hetzner.go](hetzner.go), and change nothing else. It regist
 - the routes of each model: address, data levels and prices, with the date of the last check
 - how the key is sent, and how requests and answers are translated; [messages.go](messages.go) is for providers with Anthropic's format, and [chat.go](chat.go) has what chat completions have in common
 - the words in its error when a conversation is too long
+- the list that names the versions of its models, if it has one
 
 **Another model of a provider that is there** is one more entry in its list, and its family in [internal/definition/catalog.go](../definition/catalog.go). The family is that of the maker: GLM from two providers is one family.
 

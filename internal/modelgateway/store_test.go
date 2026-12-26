@@ -155,6 +155,28 @@ func TestPostgresFlow(t *testing.T) {
 	}
 }
 
+// Calls that failed or were refused have the version too.
+func TestPostgresVersion(t *testing.T) {
+	pool := connect(t)
+	run, _, step := newRun(t, pool, levelStandard, 20_000)
+	store := Postgres{pool}
+	call := Call{Provider: "openscale", Endpoint: "e", Model: deepseek, Version: "deepseek-ai/V-1"}
+	id, err := store.Begin(t.Context(), run, step, func(Run) (Call, error) { return call, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Finish(t.Context(), id, Result{Err: "status 502: busy"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Begin(t.Context(), run, step, func(Run) (Call, error) { return call, refuse(403, "no") }); err == nil {
+		t.Fatal("not refused")
+	}
+	var calls int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM model_calls WHERE step_id = $1 AND model_version = 'deepseek-ai/V-1' AND status IN ('failed', 'refused')`, step).Scan(&calls); err != nil || calls != 2 {
+		t.Errorf("%d calls with the version: %v", calls, err)
+	}
+}
+
 // A question about a failed run is a run of its own, in a repository of its own.
 // The level that counts is that of the repository whose code it shows, as it is
 // now and not as it was when the question was made.

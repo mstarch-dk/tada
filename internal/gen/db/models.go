@@ -366,6 +366,8 @@ type ModelCall struct {
 	StartedAt        pgtype.Timestamptz
 	EndedAt          pgtype.Timestamptz
 	StopReason       pgtype.Text
+	// As the provider names it in its catalog when the call begins. Empty: it does not say, or tada could not ask
+	ModelVersion string
 }
 
 // The repositories whose agents get only items that are marked as public
