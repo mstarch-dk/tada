@@ -1,15 +1,15 @@
 ---
 id: TASK-30.2
 title: Pull requests without an approval in tada, allowed once per repository
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-26T17:56:19Z'
+updated_date: '2026-12-26T18:00:58Z'
 field_updated_at:
-  status: '2026-12-25T10:52:25.370Z'
+  status: '2026-12-26T18:00:58.469Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-26T17:56:19.143Z'
+  content: '2026-12-26T18:00:58.469Z'
 labels:
   - promotion
   - security
@@ -33,6 +33,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T17:31:31Z'
     checked: {ac: [1, 2, 4, 5, 6]}
+  - at: '2026-12-26T18:00:58Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -45,7 +49,7 @@ The approval in tada also protects against agent code in CI (T11) and against ca
 <!-- AC:BEGIN -->
 - [x] #1 Only the owner allows auto and plan for a repository, and tada refuses while one of the three conditions of ADR-0040 is not met
 - [x] #2 Several pull requests per repository are open at once, at most ten, and then no new item begins
-- [ ] #3 tada never merges, approves or switches on auto-merge, shown in a test and against the rules on a test repository
+- [x] #3 tada never merges, approves or switches on auto-merge, shown in a test and against the rules on a test repository
 - [x] #4 For a public repository, agents get only items that are marked as public
 - [x] #5 The repository of tada stays manual
 - [x] #6 Threat model, validator and promotion diagram are updated
@@ -227,6 +231,8 @@ Criterion 3 at GitHub, 2026-12-26: make github-contract-test ran with the yes of
 
 Criterion 3 at GitHub, 2026-12-26, second try: TestGitHubContract PASSED on tada-promotion-test with the approval of the owner. GitHub refused the app: to merge before and after the approval (the second time only because updates of main are restricted), to approve its own pull request, to push to main, to add a workflow and to make a rule. Two runs before it failed: no approval came in time, and the owner merged the test pull request by hand.
 The criterion stays open for auto-merge alone. GitHub refused that only because it is off in the whole test repository, and in market-radar it is on (tada-rehearsal: off). So it is not shown that GitHub refuses the app there. tada has no code that asks for it (TestNothingMerges). Recommendation: the owner switches auto-merge off on market-radar, which makes it like the repository that was tested.
+
+Criterion 3 met on 2026-12-26: with the yes of the owner, auto-merge was switched off on market-radar, and GitHub confirms it. Every product now has the setting that the test repository had when TestGitHubContract passed. Not shown, and not needed for these: what GitHub does in a repository that allows auto-merge. Nothing in tada checks this setting, so it has to be off by hand on each new product.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
