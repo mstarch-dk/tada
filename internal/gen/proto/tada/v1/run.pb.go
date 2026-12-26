@@ -529,9 +529,17 @@ type GetRunResponse struct {
 	// The agents and the gates of the run are in its steps.
 	TranscriptDeleted bool `protobuf:"varint,12,opt,name=transcript_deleted,json=transcriptDeleted,proto3" json:"transcript_deleted,omitempty"`
 	// Only while the run waits for a person.
-	Wait          *RunWait `protobuf:"bytes,13,opt,name=wait,proto3" json:"wait,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Wait *RunWait `protobuf:"bytes,13,opt,name=wait,proto3" json:"wait,omitempty"`
+	// What became of the change, as in ListRuns: undecided, approved, rejected,
+	// withdrawn, or the status of its pull request (opening, open, merged or
+	// closed). Empty: the run brought no change to staging.
+	Change string `protobuf:"bytes,14,opt,name=change,proto3" json:"change,omitempty"`
+	// On the product. 0: there is none yet.
+	PullRequestNumber int32 `protobuf:"varint,15,opt,name=pull_request_number,json=pullRequestNumber,proto3" json:"pull_request_number,omitempty"`
+	// Why the change was rejected or withdrawn, or empty.
+	WithdrawnReason string `protobuf:"bytes,16,opt,name=withdrawn_reason,json=withdrawnReason,proto3" json:"withdrawn_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetRunResponse) Reset() {
@@ -653,6 +661,27 @@ func (x *GetRunResponse) GetWait() *RunWait {
 		return x.Wait
 	}
 	return nil
+}
+
+func (x *GetRunResponse) GetChange() string {
+	if x != nil {
+		return x.Change
+	}
+	return ""
+}
+
+func (x *GetRunResponse) GetPullRequestNumber() int32 {
+	if x != nil {
+		return x.PullRequestNumber
+	}
+	return 0
+}
+
+func (x *GetRunResponse) GetWithdrawnReason() string {
+	if x != nil {
+		return x.WithdrawnReason
+	}
+	return ""
 }
 
 // RunWait is what a run waits for.
@@ -1749,7 +1778,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xca\x03\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xbd\x04\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -1768,7 +1797,10 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	" \x01(\tR\vstagingTree\x12%\n" +
 	"\x0ecost_microeuro\x18\v \x01(\x03R\rcostMicroeuro\x12-\n" +
 	"\x12transcript_deleted\x18\f \x01(\bR\x11transcriptDeleted\x12$\n" +
-	"\x04wait\x18\r \x01(\v2\x10.tada.v1.RunWaitR\x04wait\"\xe2\x01\n" +
+	"\x04wait\x18\r \x01(\v2\x10.tada.v1.RunWaitR\x04wait\x12\x16\n" +
+	"\x06change\x18\x0e \x01(\tR\x06change\x12.\n" +
+	"\x13pull_request_number\x18\x0f \x01(\x05R\x11pullRequestNumber\x12)\n" +
+	"\x10withdrawn_reason\x18\x10 \x01(\tR\x0fwithdrawnReason\"\xe2\x01\n" +
 	"\aRunWait\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x12\n" +
