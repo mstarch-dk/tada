@@ -3,13 +3,14 @@ id: TASK-51
 title: >-
   Structured content of a stranger's tool reaches an agent only as labelled and
   shortened text
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-26T19:47:09Z'
-updated_date: '2026-12-26T21:37:28Z'
+updated_date: '2026-12-26T21:59:24Z'
 field_updated_at:
   content: '2026-12-26T21:37:28.956Z'
+  status: '2026-12-26T21:59:24.675Z'
 labels:
   - security
   - mcp
@@ -36,6 +37,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T21:37:28Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-26T21:59:24Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
