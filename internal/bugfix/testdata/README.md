@@ -17,6 +17,7 @@ Histories of real runs, with which `TestReplay` checks that a changed workflow s
 | `v5-review-blocks-once.json` | A finding blocked the first try, and the second one passed |
 | `v5-review-stands.json` | The agent did not accept the finding, which stood after the last try |
 | `v5-review-missing.json` | No usable review; `v5-review-missing-review.json` is its workflow `ReviewStep` |
+| `row-passes.json` | The workflow `RowGates`: a state of the prepared row passed. Record it with `RUN=TestRowHistory` |
 
 Those of version 1 are from the workflow `BugFix`, which new runs no longer use.
 

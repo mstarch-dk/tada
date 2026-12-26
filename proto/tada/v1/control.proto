@@ -41,6 +41,24 @@ message GetStatusResponse {
   repeated Unattended unattended = 9;
   // Repositories in which no run that changes code begins, without a pause.
   repeated HeldRepository held = 10;
+  // The open changes of each repository, in the order in which tada expects them
+  // to be merged.
+  repeated RowPlace row = 11;
+}
+
+// RowPlace is a change on the main that is foreseen after the merges before it.
+message RowPlace {
+  string repository = 1;
+  int32 position = 2;
+  // The number of the work item.
+  string item = 3;
+  string run_id = 4;
+  // 0 while the change waits for a decision.
+  int32 pull_request = 5;
+  // testing, passed, ready, or one that is left out: conflict, refused, broken.
+  string state = 6;
+  // Why it is left out, or what is wrong with its gates. It can have text of an agent.
+  string reason = 7;
 }
 
 message HeldRepository {

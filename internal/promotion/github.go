@@ -288,8 +288,9 @@ func (g GitHub) MergedPulls(ctx context.Context, repository string, since time.T
 
 // PullCommit is a commit of a pull request, as it was before the merge.
 type PullCommit struct {
-	SHA    string `json:"sha"`
-	Commit struct {
+	SHA     string     `json:"sha"`
+	Parents []struct{} `json:"parents"`
+	Commit  struct {
 		Message string `json:"message"`
 		Author  struct {
 			Date time.Time `json:"date"`
@@ -360,9 +361,21 @@ func (g GitHub) Sign(ctx context.Context, repository string, commit gitclone.Com
 	return made.SHA, nil
 }
 
-// SetBranch makes a branch point to a commit that GitHub has.
+// SetBranch makes a branch point to a commit that GitHub has, whatever it had
+// before. Only before the pull request is open: afterwards, people push there too.
 func (g GitHub) SetBranch(ctx context.Context, repository, branch, commit string) error {
 	return g.call(ctx, repository, http.MethodPatch, "/git/refs/heads/"+branch, map[string]any{"sha": commit, "force": true}, nil)
+}
+
+// MoveBranch puts a commit that GitHub has on top of a branch. It never forces: if
+// somebody pushed meanwhile, the error is gitclone.ErrMoved.
+func (g GitHub) MoveBranch(ctx context.Context, repository, branch, commit string) error {
+	err := g.call(ctx, repository, http.MethodPatch, "/git/refs/heads/"+branch, map[string]any{"sha": commit, "force": false}, nil)
+	var status *StatusError
+	if errors.As(err, &status) && status.Status == http.StatusUnprocessableEntity && strings.Contains(status.text, "fast forward") {
+		return fmt.Errorf("%w: %s", gitclone.ErrMoved, branch)
+	}
+	return err
 }
 
 func (g GitHub) call(ctx context.Context, repository, method, path string, body, answer any) error {

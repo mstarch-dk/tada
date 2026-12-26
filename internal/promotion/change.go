@@ -128,6 +128,13 @@ func commitMessage(run uuid.UUID, item string) string {
 	return "Change of tada run " + run.String() + " for " + item
 }
 
+// updateMessage is that of the merge commit with which tada brings an open pull
+// request up to date. The first line of commitMessage is another one on purpose:
+// this commit has nothing of the change.
+func updateMessage(run uuid.UUID, item string) string {
+	return "Update of tada run " + run.String() + " for " + item + ": merge main"
+}
+
 // pullRequest is what others will see on GitHub. The person sees the same text
 // before the approval, apart from the reason to accept what did not pass. It has
 // no text of an agent, and so no finding of the reviewer: such a text could
@@ -191,7 +198,7 @@ func pullRequest(c Change) (title, body string) {
 	if c.evidence.Type == typeEvidencePartly {
 		b.WriteString("| Not everything was shown | The page of tada did not show the content of some files. The approver confirmed that |\n")
 	}
-	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. If `main` has moved, bring the branch up to date with the button of GitHub before the merge: only GitHub's checks then see both together.\n")
+	b.WriteString("\nPlease do not push to this branch: nobody has tested or approved what comes after. tada tests the open pull requests together, in the order in which they were opened. After each merge it brings the next one up to date with `main`, so please merge them in this order. For another order, use the button of GitHub: then only GitHub's checks see both together.\n")
 	return "tada: " + title + " (" + c.ItemNumber + ")", b.String()
 }
 

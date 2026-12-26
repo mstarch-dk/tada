@@ -1677,6 +1677,57 @@ limits:
     seen: '`tada status` shows the repository as `HELD`'
     note: Runs that work and changes that wait for a decision count too. Those of a script or a recording, and runs that only plan, do not.
     why: ADR-0040, more would only bury the reader. A starting value
+  - id: row-checks
+    area: product
+    what: States of the prepared row that are tested at the same time
+    value: '1'
+    by: orchestrator-worker
+    set: constant
+    at: ['db/migrations/00047_prepared_row.sql: CREATE UNIQUE INDEX one_row_check_at_a_time']
+    per: installation
+    protects: stability
+    effect: waits
+    seen: '`tada status` shows the change as `testing`'
+    note: It comes on top of the runs at the same time. Its sandboxes wait for memory like those of the runs.
+    why: The row is prepared before a person merges, so it can wait, and the runs should not. A starting value
+  - id: row-tries
+    area: product
+    what: Tries of the gates for a state of the prepared row
+    value: '2'
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/row.go: rowTries = 2', 'internal/promotion/row.go: const rowTries = 2']
+    per: state
+    protects: quality
+    effect: stops
+    seen: '`tada status` shows the change as `refused` or `broken`'
+    why: A test can be unstable, and nobody repairs the change here
+  - id: row-time
+    area: product
+    what: Time for one state of the prepared row
+    value: 12 h
+    by: orchestrator-worker
+    set: constant
+    at: ['internal/bugfix/row.go: rowTime = 12 * time.Hour']
+    per: state
+    protects: stability
+    effect: stops
+    seen: Log of `orchestrator-worker`. It is tried again after an hour
+    why: Longer than the gates of a slow project, and the next state must get its turn
+  - id: promotion-look
+    area: product
+    what: Time between two looks at a repository with an open pull request
+    brief: 'Between two looks at open pull requests: 10 s or more'
+    value: 10 s, with more than five 2 s for each
+    by: integrations
+    set: constant
+    at: ['internal/promotion/keeper.go: const quickLook = 10 * time.Second', 'internal/promotion/keeper.go: time.Duration(pulls)*2*time.Second']
+    per: installation
+    protects: access
+    effect: waits
+    silent: true
+    note: Without an open pull request it is one minute.
+    why: After a merge a person waits for it. This takes at most 1800 of the 5000 calls of GitHub in an hour
   - id: keeper-time
     area: product
     what: Time for one repository in a round
@@ -3115,7 +3166,7 @@ paths:
       - {at: git checks it, limits: [git-fetch, git-output, gate-files, gate-file-size, path-length]}
       - {at: The gates, limits: [gate-files, gate-file-size, tries]}
       - {at: A person decides, limits: [approval-diff, explanation, evidence-object, approval-login, decision-reason]}
-      - {at: The promotion, limits: [open-changes, keeper-time, own-pull, github-call, github-rate, github-token]}
+      - {at: The promotion, limits: [open-changes, promotion-look, row-checks, row-tries, row-time, keeper-time, own-pull, github-call, github-rate, github-token]}
       - {at: After the merge, limits: [pulls-in-a-look, main-commits, merge-commits, signal-text, revert-window]}
     effective:
       - {limit: approval-diff, why: 'It refuses nothing: the approver confirms the files that are not shown. What passes the gates can be approved (ADR-0042)'}
@@ -3161,7 +3212,7 @@ symptoms:
   - {what: 'A run ended without a clear reason', limits: [sandbox-lifetime, stuck, activity-attempts], look: 'The Temporal UI, within 72 hours. `docker-proxy` and the alerts for the server'}
   - {what: 'A test fails only in the sandbox', limits: [sandbox-resources, shm, sandbox-tmp, forwarder-connections, command-time], look: 'Result of the gate'}
   - {what: 'A change is good, and nobody can approve it', limits: [approval-login], look: 'The page of the change'}
-  - {what: 'An approved change does not move on', limits: [github-rate, keeper-time], look: 'The log of `integrations`'}
+  - {what: 'An approved change does not move on', limits: [github-rate, keeper-time, row-checks, row-tries, row-time], look: '`tada status`, and the log of `integrations`'}
   - {what: 'A revert or a merge was not noticed', limits: [signal-text, merge-commits, main-commits, own-pull], look: 'Nothing shows it. Compare with GitHub'}
   - {what: 'An item shows old faults of its plan', limits: [plan-faults], look: 'The page of the plan has the right ones'}
   - {what: 'A page or command hangs', limits: [postgres-pool, postgres-time], look: 'Postgres: `pg_stat_activity`'}

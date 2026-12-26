@@ -175,6 +175,8 @@ The owner allows `auto` and `plan` **once for each repository**. Until then ever
 
 *Note 2026-12-25, TASK-30.2, part 2 of 4: changes stand side by side, each with its own pull request ([how it works](../architecture/promotion.md#each-change-stands-alone)). Every change still needs the approval in tada. The limit of ten counts what is open, what waits for a decision and the runs that work, so it is never exceeded. Runs that wait for an answer do not count.*
 
+*Note 2026-12-26, TASK-30.2, part 3 of 4: after a merge, tada brings only the next pull request up to date, and has tested it before ([the prepared row](../architecture/promotion.md#the-prepared-row)). So a person waits only for GitHub's CI. This differs from point 3 of [One pull request for each item](#one-pull-request-for-each-item): the others stay as they are until it is their turn, because each update takes an approval on GitHub away. A change that fits only alone stays open, and `tada status` has the reason. The text on the pull request and the repair follow with TASK-30.3.*
+
 *Note 2026-12-23: the owner cancelled the ten pilot tasks, so nothing here waits for them. The prototype, TASK-30.1, is done.*
 
 *Note 2026-12-25: TASK-21.16 [Acceptance traceability] built what happens to an acceptance criterion that no test shows. In `manual`, the approver confirms it. In `auto` and `plan` it stops nothing and is listed, also on the pull request. Every change is `manual` until 30.4 [Modes].*

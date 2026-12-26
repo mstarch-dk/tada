@@ -249,6 +249,25 @@ func (c *Clone) Replace(ctx context.Context, remote Remote, commit string) error
 	return err
 }
 
+// Upload brings a commit to a remote as a ref that is no branch, so nothing there
+// starts for it and nobody sees it as one. An empty commit deletes it.
+func (c *Clone) Upload(ctx context.Context, remote Remote, ref, commit string) error {
+	if err := CheckBranch(ref); err != nil {
+		return err
+	}
+	if commit != "" {
+		if err := checkHash(commit); err != nil {
+			return err
+		}
+	}
+	_, err := c.Run(ctx, "push", "--quiet", "--force", "--", remote.URL, commit+":refs/tada/"+ref)
+	var failed *Error
+	if commit == "" && errors.As(err, &failed) && strings.Contains(failed.Stderr, "remote ref does not exist") {
+		return nil
+	}
+	return err
+}
+
 // Resolve returns the hash of a revision.
 func (c *Clone) Resolve(ctx context.Context, revision string) (string, error) {
 	out, err := c.Run(ctx, "rev-parse", "--verify", "--end-of-options", revision)
