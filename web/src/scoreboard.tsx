@@ -22,7 +22,7 @@ function Shown({ figure, as }: { figure?: Figure; as: (value: number) => string 
   );
 }
 
-/** What is not in the share, so that nothing is hidden. */
+/** What is not in the share, so that nothing is hidden. It stands below the model, because a column of it would take the place of the numbers. */
 function Rest({ score: s }: { score: ModelScore }) {
   const parts = [
     [s.open, "still open"],
@@ -33,7 +33,6 @@ function Rest({ score: s }: { score: ModelScore }) {
   const shown = parts.filter(([count]) => count > 0);
   return (
     <>
-      {shown.length === 0 && "–"}
       {shown.map(([count, what]) => (
         <span className="under" key={what}>
           {count} {what}
@@ -128,7 +127,6 @@ export function Scoreboard({ api, days }: { api: Api; days: number }) {
                     <th className="number">Not finished</th>
                     <th className="number">Cost for each accepted</th>
                     <th className="number">Time for each accepted</th>
-                    <th>Not in the share</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -136,7 +134,8 @@ export function Scoreboard({ api, days }: { api: Api; days: number }) {
                     <tr key={s.model}>
                       <th scope="row">
                         <Text>{s.model}</Text>
-                        <span className="under">{results(s)} items with a result</span>
+                        <span className="under">{results(s)} with a result</span>
+                        <Rest score={s} />
                       </th>
                       <td className="number">
                         <Shown figure={s.accepted} as={percent} />
@@ -158,9 +157,6 @@ export function Scoreboard({ api, days }: { api: Api; days: number }) {
                       </td>
                       <td className="number">
                         <Shown figure={s.secondsPerAccepted} as={minutes} />
-                      </td>
-                      <td className="wide">
-                        <Rest score={s} />
                       </td>
                     </tr>
                   ))}

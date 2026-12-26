@@ -43,7 +43,7 @@ test("the scoreboard shows results, intervals, what stands apart, and a ranking"
   expect(asked).toEqual([30]);
   const page = document.querySelector("main")!.textContent;
   for (const text of [
-    "easy work flatters one of them", "75 %43 % to 91 %", "12 items with a result", "€1.23€0.90 or more", "10 min9 min to 12 min", "3 not because of the model",
+    "easy work flatters one of them", "75 %43 % to 91 %", "12 with a result", "€1.23€0.90 or more", "10 min9 min to 12 min", "3 not because of the model",
     "1 failed, and nobody has said why", "€0.50 of runs that failed for another reason", "Most accepted: 1. model-b, 2. model-a", "it can be chance",
     "No ranking: it needs two models with at least 10 items", "€0.10too few items for an interval",
   ]) {
