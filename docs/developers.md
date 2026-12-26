@@ -71,4 +71,4 @@ Records of studies. They describe their date and are not updated.
 - **Infrastructure:** [gVisor](research/gvisor.md), [MCP gateways](research/mcp-gateways.md) with their [test setup](research/mcp-gateways-run/README.md), [object store](research/object-store-ceph-or-minio.md)
 - **Providers:** [terms and data handling](research/provider-terms.md)
 - **Pilot repository:** [candidates](research/pilot-candidates.md), [draft of its AGENTS.md](research/market-radar-AGENTS.md)
-- **Readiness of repositories:** [market-radar](readiness/market-radar.md), [go-stockroom](readiness/go-stockroom.md), [go-postgres-ledger](readiness/go-postgres-ledger.md), [node-invoicing](readiness/node-invoicing.md)
+- **Readiness of repositories:** [market-radar](readiness/market-radar.md), [go-stockroom](readiness/go-stockroom.md), [tada-rehearsal](readiness/tada-rehearsal.md), [go-postgres-ledger](readiness/go-postgres-ledger.md), [node-invoicing](readiness/node-invoicing.md)

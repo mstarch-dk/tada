@@ -4,7 +4,7 @@
 
 For tada (Think, Architect, Develop, Assure): how the owner gives `integrations` its credential for GitHub ([ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md)), and takes it away again. Only a person can do this, because GitHub has no API for it.
 
-Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test passed. `make pilot-test` rehearses step 5 on the pilot and changing the key, with a stand-in that checks the signatures. With the real GitHub, neither has been tried yet, and nor has revoking.
+Steps 1 to 4 were followed on 2026-12-21 with a test repository, and the test passed. Step 4 passed again on 2026-12-26, also with the update of an open pull request. `make pilot-test` rehearses step 5 on the pilot and changing the key, with a stand-in that checks the signatures. With the real GitHub, neither has been tried yet, and nor has revoking.
 
 ## 1. A test repository
 

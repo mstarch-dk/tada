@@ -201,6 +201,10 @@ func TestGitHubContract(t *testing.T) {
 	// "Require approval of the most recent push" sees it.
 	now, err := clone.Read(ctx, main)
 	require.NoError(t, err)
+	// GitHub made the signed commit, so the clone gets it first, as members does.
+	head, err := clone.Fetch(ctx, remote(branch), "refs/test/signed")
+	require.NoError(t, err)
+	require.Equal(t, signed, head)
 	next, err := bring(ctx, clone, now, member{run: id, item: "TEST-1", head: signed, branch: branch})
 	require.NoError(t, err)
 	require.Empty(t, next.files)
