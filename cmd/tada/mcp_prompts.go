@@ -46,10 +46,9 @@ var mcpPrompts = []mcpPrompt{
 			return `What waits for me in tada, and why?
 
 Look at all of these, also if the first ones have enough:
-- read_status: runs that ask a person something (asking), and pauses
-- list_runs with undecided: changes without a decision. Leave out those with madeUp
-- list_requests with only_open
-- search_items with the states needs_person, needs_info and draft, and once more with only_with_questions
+- list_waiting: questions and plans of runs, requests, changes, and items for a person, in all repositories
+- read_status: pauses
+- search_items with the state draft, if list_waiting counts drafts in this repository
 - read_flow: what is stuck
 - read_plan for a draft that is an epic: without approvedAt, its plan waits
 

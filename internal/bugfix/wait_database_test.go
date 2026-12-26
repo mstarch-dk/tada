@@ -77,7 +77,7 @@ func TestWaiting(t *testing.T) {
 		require.ErrorContains(t, err, "waits for an answer", name)
 	}
 
-	// An assistant can prepare an answer on the item, and not let the run go on.
+	// An assistant can also write an answer on the item only. Then the run still waits.
 	helper := w.operator
 	helper.Assistant = "claude"
 	require.NoError(t, w.Edit(t.Context(), backlog.Person(helper), first, item.Version, backlog.Change{Answers: map[int32]string{1: "Ten"}}))
@@ -90,7 +90,6 @@ func TestWaiting(t *testing.T) {
 	blue := map[int32]string{2: "Blue\u200B"}
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(answer(w.operator, item.Version, blue, "")), "the person has not read the answer of the assistant")
 	version := w.get(first).Version
-	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(answer(helper, version, blue, "")))
 	require.ErrorContains(t, answer(w.operator, version, nil, ""), "these have none: 2")
 	require.ErrorContains(t, answer(w.operator, version, map[int32]string{3: "x"}, ""), "question 3")
 	require.Equal(t, "waiting", w.run(run).Status)
@@ -102,7 +101,7 @@ func TestWaiting(t *testing.T) {
 	require.Equal(t, backlog.InProgress, w.get(first).State)
 	said, err := (&Activities{Pool: w.Pool}).answersText(t.Context(), run)
 	require.NoError(t, err)
-	require.Equal(t, "Question 1 was: Which size?\n\nWhat depends on it: r\n\nThe answer is: Ten\n\nQuestion 2 was: Which color?\n\nWhat depends on it: r\n\nThe answer is: Blue\n\nThe person added: Soon, please.", said)
+	require.Equal(t, "Question 1 was: Which size?\n\nWhat depends on it: r\n\nThe answer is: Ten\n\nQuestion 2 was: Which color?\n\nWhat depends on it: r\n\nThe answer is: Blue\n\nThey added: Soon, please.", said)
 	require.Equal(t, 1, w.count("events WHERE run_id = $1 AND type = 'run.steered' AND data::text NOT LIKE '%Blue%'", run))
 
 	// It waits for a place like every other run.
@@ -116,10 +115,21 @@ func TestWaiting(t *testing.T) {
 
 	// A plain yes to a plan steers nothing. A stop ends a run that waits.
 	w.asks(first, 2, artifact.Plan{Summary: "s", End: artifact.EndChange})
+	refused := answer(helper, w.get(first).Version, nil, "")
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(refused))
+	require.ErrorContains(t, refused, "only a person may steer a run", "the go is for a person")
 	require.NoError(t, answer(w.operator, w.get(first).Version, nil, ""))
 	require.Equal(t, 1, w.count("events WHERE run_id = $1 AND type = 'run.steered'", run))
 	w.exec("UPDATE runs SET admitted_at = now(), deadline = now() + interval '1 hour' WHERE id = $1", run)
-	w.asks(first, 3, question("Which font?"))
+	w.asks(first, 3, question("Which file?"))
+
+	// An assistant passes on the answer of its person, and the history says so.
+	require.NoError(t, answer(helper, w.get(first).Version, map[int32]string{3: "The second"}, ""))
+	require.Equal(t, "queued", w.run(run).Status)
+	require.Equal(t, "claude, the assistant of "+w.operator.Login, w.get(first).Questions[2].AnsweredBy)
+	require.Equal(t, 1, w.count("events WHERE run_id = $1 AND type = 'run.steered' AND person_id = $2 AND data->>'assistant' = 'claude'", run, w.operator.ID), "a steered run, by the person")
+	w.exec("UPDATE runs SET status = 'running', admitted_at = now(), deadline = now() + interval '1 hour' WHERE id = $1", run)
+	w.asks(first, 4, question("Which font?"))
 	_, err = runcontrol.Stop(t.Context(), w.Pool, runcontrol.Target{Run: run}, by, "stopped")
 	require.NoError(t, err)
 	require.Equal(t, []any{backlog.NeedsPerson, true}, []any{w.get(first).State, !w.get(first).Released})

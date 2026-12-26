@@ -279,9 +279,9 @@ sequenceDiagram
   W->>S: run waiting, item needs_info,<br/>place and deadline given up
   W->>F: block the run's user, close the branch
   Note over W: the workflow sleeps, without a time limit
-  P->>A: tada show
+  P->>A: page Waiting for me, or tada show
   A-->>P: plan, questions, version of the item
-  P->>A: tada answer, with that version
+  P->>A: answer or go, with that version
   A->>S: answer stored, run queued again
   W->>S: a place is free: run running, item in_progress
   W->>F: has main moved?
@@ -292,7 +292,7 @@ sequenceDiagram
   W->>W: a new agent, with new credentials,<br/>the plan and the answers
 ```
 
-**While it waits, a run has no sandbox, no credentials and no place among the runs,** and no limit on time counts. All that is left are rows in Postgres, its branch and a workflow that sleeps, so it can wait for days, also over an update of the worker. An answer is text of a person, and the agent still gets it inside marks that say it is data ([T32](../threat-model.md#t32-misled-assistant-of-a-person)). The rules are in [internal/bugfix](../../internal/bugfix/README.md#a-run-that-waits-for-a-person).
+**While it waits, a run has no sandbox, no credentials and no place among the runs,** and no limit on time counts. All that is left are rows in Postgres, its branch and a workflow that sleeps, so it can wait for days, also over an update of the worker. The answer to a question can come through the assistant of a person, and a yes to a plan cannot. An answer is text of a person, and the agent still gets it inside marks that say it is data ([T32](../threat-model.md#t32-misled-assistant-of-a-person)). The rules are in [internal/bugfix](../../internal/bugfix/README.md#a-run-that-waits-for-a-person).
 
 ## Work item states
 

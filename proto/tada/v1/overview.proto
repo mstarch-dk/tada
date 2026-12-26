@@ -3,6 +3,7 @@ syntax = "proto3";
 package tada.v1;
 
 import "google/protobuf/timestamp.proto";
+import "tada/v1/backlog.proto";
 
 // OverviewService shows what there is, for the pages in web/. It changes
 // nothing. Texts in the answers can be from an agent or from a repository, so
@@ -12,6 +13,8 @@ service OverviewService {
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse) {}
   // ListRuns returns the newest first.
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse) {}
+  // ListWaiting returns what waits for a person, in all repositories.
+  rpc ListWaiting(ListWaitingRequest) returns (ListWaitingResponse) {}
   // GetGateEvidence returns what a gate stored about its result.
   rpc GetGateEvidence(GetGateEvidenceRequest) returns (GetGateEvidenceResponse) {}
 }
@@ -88,6 +91,66 @@ message RunSummary {
   // A script or a recording took the place of the model. Such a run is a test
   // and cannot be approved.
   bool made_up = 11;
+}
+
+message ListWaitingRequest {}
+
+// The first three lists are quick decisions, and the items are work for a person.
+message ListWaitingResponse {
+  // The one that waits longest comes first. GetRun has the plan and the questions.
+  repeated RunToAnswer runs = 1;
+  repeated WaitingRequest requests = 2;
+  // Without the changes that go to GitHub by themselves, and without tests.
+  repeated WaitingChange changes = 3;
+  repeated WaitingItem items = 4;
+  // Drafts, for which a person says whether they are wanted.
+  repeated WaitingDrafts drafts = 5;
+  // There is more than one of the lists shows.
+  bool more = 6;
+}
+
+message RunToAnswer {
+  string run_id = 1;
+  string repository = 2;
+  // The number of the item and its version, to answer or to change the mode.
+  string item = 3;
+  int32 item_version = 4;
+  string title = 5;
+  // auto, plan or manual.
+  string mode = 6;
+  // plan: a yes to the plan. question: answers.
+  string kind = 7;
+  google.protobuf.Timestamp since = 8;
+}
+
+message WaitingRequest {
+  string repository = 1;
+  BacklogRequest request = 2;
+}
+
+message WaitingChange {
+  string run_id = 1;
+  string repository = 2;
+  string title = 3;
+  google.protobuf.Timestamp since = 4;
+  // Why it cannot be approved as it is, in words of tada. It can still be rejected.
+  repeated string problems = 5;
+  // Why it needs an approval although the mode of its run asks for none.
+  repeated string needs_person = 6;
+}
+
+message WaitingItem {
+  string repository = 1;
+  string number = 2;
+  string title = 3;
+  string state = 4;
+  bool for_person = 5;
+  int32 open_questions = 6;
+}
+
+message WaitingDrafts {
+  string repository = 1;
+  int32 drafts = 2;
 }
 
 message GetGateEvidenceRequest {

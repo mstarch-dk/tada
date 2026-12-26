@@ -21,14 +21,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"tada/internal/backlog"
 	"tada/internal/gen/db"
 	tadav1 "tada/internal/gen/proto/tada/v1"
 	"tada/internal/pg"
+	"tada/internal/promotion"
 	"tada/internal/rpc"
 )
 
 const (
 	pageSize = 50
+	// mostWaiting is the limit of each list in ListWaiting.
+	mostWaiting = 100
 	// maxReport is far more than the reports of the repositories of today have.
 	// api reads the whole object, so it must have a limit.
 	maxReport = 32 << 20
@@ -127,6 +131,93 @@ func (a API) ListRuns(ctx context.Context, req *connect.Request[tadav1.ListRunsR
 		})
 	}
 	return connect.NewResponse(answer), nil
+}
+
+// ListWaiting implements tadav1connect.OverviewServiceHandler.
+func (a API) ListWaiting(ctx context.Context, _ *connect.Request[tadav1.ListWaitingRequest]) (*connect.Response[tadav1.ListWaitingResponse], error) {
+	answer := &tadav1.ListWaitingResponse{}
+	for _, list := range []func(context.Context, *db.Queries, *tadav1.ListWaitingResponse) error{waitingRuns, a.waitingRequests, waitingChanges, waitingItems} {
+		if err := list(ctx, db.New(a.Pool), answer); err != nil {
+			return nil, internal(err)
+		}
+	}
+	return connect.NewResponse(answer), nil
+}
+
+func waitingRuns(ctx context.Context, q *db.Queries, answer *tadav1.ListWaitingResponse) error {
+	rows, err := q.ListAskingRuns(ctx)
+	answer.More = answer.More || len(rows) > mostWaiting
+	for _, r := range rows[:min(len(rows), mostWaiting)] {
+		answer.Runs = append(answer.Runs, &tadav1.RunToAnswer{
+			RunId: text(r.ID), Repository: r.StagingName, Item: r.Item, ItemVersion: r.ItemVersion, Title: r.Title, Mode: r.Mode, Kind: r.Kind, Since: at(r.Since),
+		})
+	}
+	return err
+}
+
+func (a API) waitingRequests(ctx context.Context, q *db.Queries, answer *tadav1.ListWaitingResponse) error {
+	repositories, err := q.ListRepositoriesWithRequests(ctx)
+	if err != nil {
+		return err
+	}
+	for _, repository := range repositories {
+		// Everybody who may call this may see all of it: internal/auth.
+		open, err := backlog.Backlog{Pool: a.Pool}.Requests(ctx, backlog.Tada(), repository.ID.Bytes, true)
+		if err != nil {
+			return err
+		}
+		for _, r := range open {
+			if r.Answer != "" && len(r.Waiting) == 0 {
+				continue // taken back, and nothing waits for it
+			}
+			if len(answer.Requests) == mostWaiting {
+				answer.More = true
+				return nil
+			}
+			answer.Requests = append(answer.Requests, &tadav1.WaitingRequest{Repository: repository.StagingName, Request: backlog.RequestMessage(r)})
+		}
+	}
+	return nil
+}
+
+func waitingChanges(ctx context.Context, q *db.Queries, answer *tadav1.ListWaitingResponse) error {
+	rows, err := q.ListRuns(ctx, db.ListRunsParams{Undecided: true, Count: mostWaiting + 1})
+	if err != nil {
+		return err
+	}
+	answer.More = answer.More || len(rows) > mostWaiting
+	for _, r := range rows[:min(len(rows), mostWaiting)] {
+		if r.MadeUp {
+			continue
+		}
+		change, err := promotion.Load(ctx, q, r.ID.Bytes)
+		if err != nil {
+			return fmt.Errorf("change of run %s: %w", text(r.ID), err)
+		}
+		if change.NeedsNobody() {
+			continue
+		}
+		answer.Changes = append(answer.Changes, &tadav1.WaitingChange{
+			RunId: text(r.ID), Repository: r.StagingName, Title: r.Title, Since: at(r.EndedAt), Problems: change.Problems, NeedsPerson: change.NeedsPerson,
+		})
+	}
+	return nil
+}
+
+func waitingItems(ctx context.Context, q *db.Queries, answer *tadav1.ListWaitingResponse) error {
+	rows, err := q.ListItemsForPerson(ctx, mostWaiting+1)
+	if err != nil {
+		return err
+	}
+	answer.More = answer.More || len(rows) > mostWaiting
+	for _, r := range rows[:min(len(rows), mostWaiting)] {
+		answer.Items = append(answer.Items, &tadav1.WaitingItem{Repository: r.StagingName, Number: r.Number, Title: r.Title, State: r.State, ForPerson: r.ForPerson, OpenQuestions: r.Questions})
+	}
+	drafts, err := q.CountDrafts(ctx)
+	for _, r := range drafts {
+		answer.Drafts = append(answer.Drafts, &tadav1.WaitingDrafts{Repository: r.StagingName, Drafts: r.Drafts})
+	}
+	return err
 }
 
 // GetGateEvidence implements tadav1connect.OverviewServiceHandler.

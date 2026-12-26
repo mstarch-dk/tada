@@ -228,7 +228,7 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 		require.Contains(t, text, strings.ReplaceAll(one.want, "%s", os.Getenv("TADA_API"))+"\n")
 	}
 
-	// A run that asks (TASK-21.15). The page has no form for the answer.
+	// A run that asks (TASK-21.15).
 	asks := c.create("Which export?")
 	asking := run(asks, ", status", ", 'waiting'")
 	planned := uuid.New()
@@ -240,7 +240,19 @@ func TestAssistantSaysWhatWaits(t *testing.T) {
 	require.Equal(t, []any{asking, asks, "plan"}, []any{at(waits[0], "runId"), at(waits[0], "item"), at(waits[0], "kind")})
 	require.Equal(t, "Only the CSV export", at(c.use("read_run", m{"run_id": asking}), "wait", "plan", "summary"))
 	_, text, _ = c.tool("claude", "read_run", m{"run_id": asking})
-	require.Contains(t, text, "The page cannot give one yet: your person does that in their own session, with the command that tada show "+asking+" prints.")
+	require.Contains(t, text, "- The run, which waits for a person: "+os.Getenv("TADA_API")+"/runs/"+asking+"\n")
+
+	// All that waits, in one answer. An assistant passes on answers, and no yes to a plan.
+	waiting := c.use("list_waiting", nil)
+	require.Equal(t, []any{asking, asks, "plan"}, []any{at(mine(waiting["runs"])[0], "runId"), at(mine(waiting["runs"])[0], "item"), at(mine(waiting["runs"])[0], "kind")})
+	require.Equal(t, "May we use ghcr.io?", at(mine(waiting["requests"])[0], "request", "question"))
+	require.Equal(t, good, at(mine(waiting["changes"])[0], "runId"))
+	require.Contains(t, numbersOf(mine(waiting["items"])), failing)
+	c.assistantOf("operator", "helper")
+	version := at(c.use("read_run", m{"run_id": asking}), "wait", "itemVersion")
+	_, text, failed = c.tool("helper", "answer_run", m{"run_id": asking, "item_version": version, "answers": m{}})
+	require.True(t, failed)
+	require.Contains(t, text, "only a person may steer a run")
 
 	pauses := mine(c.use("read_status", nil)["pauses"])
 	require.Len(t, pauses, 1)
@@ -339,7 +351,7 @@ func TestAssistantIsRefused(t *testing.T) {
 	require.ErrorContains(t, err, "only a person")
 
 	// No tool has a name for it either.
-	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "answer_run", "read_transcript"} {
+	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "say_go", "read_transcript"} {
 		_, text, failed := c.tool("claude", name, nil)
 		require.True(t, failed, name)
 		require.Contains(t, text, "there is no tool")
@@ -350,6 +362,9 @@ func TestAssistantIsRefused(t *testing.T) {
 	_, _, failed := c.tool("reader", "read_item", m{"number": number})
 	require.False(t, failed)
 	_, text, failed := c.tool("reader", "add_note", m{"number": number, "note": "x"})
+	require.True(t, failed)
+	require.Contains(t, text, "role operator")
+	_, text, failed = c.tool("reader", "answer_run", m{"run_id": run, "item_version": 1, "answers": m{"1": "x"}})
 	require.True(t, failed)
 	require.Contains(t, text, "role operator")
 

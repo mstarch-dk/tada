@@ -6,13 +6,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { BacklogRequest } from "./backlog_pb";
+import { file_tada_v1_backlog } from "./backlog_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file tada/v1/overview.proto.
  */
 export const file_tada_v1_overview: GenFile = /*@__PURE__*/
-  fileDesc("ChZ0YWRhL3YxL292ZXJ2aWV3LnByb3RvEgd0YWRhLnYxIiYKFExpc3RXb3JrSXRlbXNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCSKFAQoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiwKCndvcmtfaXRlbXMYASADKAsyGC50YWRhLnYxLldvcmtJdGVtU3VtbWFyeRIMCgRtb3JlGAIgASgIEjAKDHJlcG9zaXRvcmllcxgDIAMoCzIaLnRhZGEudjEuUmVwb3NpdG9yeVN1bW1hcnkiWgoRUmVwb3NpdG9yeVN1bW1hcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCm9wZW5faXRlbXMYAyABKAUSEgoKZG9uZV9pdGVtcxgEIAEoBSLfAQoPV29ya0l0ZW1TdW1tYXJ5EgoKAmlkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDQoFdGl0bGUYAyABKAkSDQoFc3RhdGUYBCABKAkSEgoKc291cmNlX3VybBgFIAEoCRIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRydW5zGAcgASgFEhMKC2xhc3RfcnVuX2lkGAggASgJEhcKD2xhc3RfcnVuX3N0YXR1cxgJIAEoCRIOCgZudW1iZXIYCiABKAkiSgoPTGlzdFJ1bnNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCRIUCgx3b3JrX2l0ZW1faWQYAiABKAkSEQoJdW5kZWNpZGVkGAMgASgIIkMKEExpc3RSdW5zUmVzcG9uc2USIQoEcnVucxgBIAMoCzITLnRhZGEudjEuUnVuU3VtbWFyeRIMCgRtb3JlGAIgASgIIowCCgpSdW5TdW1tYXJ5EgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIOCgZjaGFuZ2UYCiABKAkSDwoHbWFkZV91cBgLIAEoCCI3ChZHZXRHYXRlRXZpZGVuY2VSZXF1ZXN0Eg8KB3N0ZXBfaWQYASABKAkSDAoEZ2F0ZRgCIAEoCSI7ChdHZXRHYXRlRXZpZGVuY2VSZXNwb25zZRITCgtyZXN1bHRfanNvbhgBIAEoCRILCgNjdXQYAiABKAgy/gEKD092ZXJ2aWV3U2VydmljZRJQCg1MaXN0V29ya0l0ZW1zEh0udGFkYS52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBoeLnRhZGEudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlIgASQQoITGlzdFJ1bnMSGC50YWRhLnYxLkxpc3RSdW5zUmVxdWVzdBoZLnRhZGEudjEuTGlzdFJ1bnNSZXNwb25zZSIAElYKD0dldEdhdGVFdmlkZW5jZRIfLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVxdWVzdBogLnRhZGEudjEuR2V0R2F0ZUV2aWRlbmNlUmVzcG9uc2UiAEKBAQoLY29tLnRhZGEudjFCDU92ZXJ2aWV3UHJvdG9QAVomdGFkYS9pbnRlcm5hbC9nZW4vcHJvdG8vdGFkYS92MTt0YWRhdjGiAgNUWFiqAgdUYWRhLlYxygIHVGFkYVxWMeICE1RhZGFcVjFcR1BCTWV0YWRhdGHqAghUYWRhOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChZ0YWRhL3YxL292ZXJ2aWV3LnByb3RvEgd0YWRhLnYxIiYKFExpc3RXb3JrSXRlbXNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCSKFAQoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiwKCndvcmtfaXRlbXMYASADKAsyGC50YWRhLnYxLldvcmtJdGVtU3VtbWFyeRIMCgRtb3JlGAIgASgIEjAKDHJlcG9zaXRvcmllcxgDIAMoCzIaLnRhZGEudjEuUmVwb3NpdG9yeVN1bW1hcnkiWgoRUmVwb3NpdG9yeVN1bW1hcnkSDAoEbmFtZRgBIAEoCRIPCgdwcm9kdWN0GAIgASgJEhIKCm9wZW5faXRlbXMYAyABKAUSEgoKZG9uZV9pdGVtcxgEIAEoBSLfAQoPV29ya0l0ZW1TdW1tYXJ5EgoKAmlkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDQoFdGl0bGUYAyABKAkSDQoFc3RhdGUYBCABKAkSEgoKc291cmNlX3VybBgFIAEoCRIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRydW5zGAcgASgFEhMKC2xhc3RfcnVuX2lkGAggASgJEhcKD2xhc3RfcnVuX3N0YXR1cxgJIAEoCRIOCgZudW1iZXIYCiABKAkiSgoPTGlzdFJ1bnNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoCRIUCgx3b3JrX2l0ZW1faWQYAiABKAkSEQoJdW5kZWNpZGVkGAMgASgIIkMKEExpc3RSdW5zUmVzcG9uc2USIQoEcnVucxgBIAMoCzITLnRhZGEudjEuUnVuU3VtbWFyeRIMCgRtb3JlGAIgASgIIowCCgpSdW5TdW1tYXJ5EgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRISCgpyZXBvc2l0b3J5GAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRISCgplbmRfcmVhc29uGAYgASgJEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5jb3N0X21pY3JvZXVybxgJIAEoAxIOCgZjaGFuZ2UYCiABKAkSDwoHbWFkZV91cBgLIAEoCCIUChJMaXN0V2FpdGluZ1JlcXVlc3Qi6AEKE0xpc3RXYWl0aW5nUmVzcG9uc2USIgoEcnVucxgBIAMoCzIULnRhZGEudjEuUnVuVG9BbnN3ZXISKQoIcmVxdWVzdHMYAiADKAsyFy50YWRhLnYxLldhaXRpbmdSZXF1ZXN0EicKB2NoYW5nZXMYAyADKAsyFi50YWRhLnYxLldhaXRpbmdDaGFuZ2USIwoFaXRlbXMYBCADKAsyFC50YWRhLnYxLldhaXRpbmdJdGVtEiYKBmRyYWZ0cxgFIAMoCzIWLnRhZGEudjEuV2FpdGluZ0RyYWZ0cxIMCgRtb3JlGAYgASgIIqsBCgtSdW5Ub0Fuc3dlchIOCgZydW5faWQYASABKAkSEgoKcmVwb3NpdG9yeRgCIAEoCRIMCgRpdGVtGAMgASgJEhQKDGl0ZW1fdmVyc2lvbhgEIAEoBRINCgV0aXRsZRgFIAEoCRIMCgRtb2RlGAYgASgJEgwKBGtpbmQYByABKAkSKQoFc2luY2UYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIk4KDldhaXRpbmdSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSKAoHcmVxdWVzdBgCIAEoCzIXLnRhZGEudjEuQmFja2xvZ1JlcXVlc3QilQEKDVdhaXRpbmdDaGFuZ2USDgoGcnVuX2lkGAEgASgJEhIKCnJlcG9zaXRvcnkYAiABKAkSDQoFdGl0bGUYAyABKAkSKQoFc2luY2UYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHByb2JsZW1zGAUgAygJEhQKDG5lZWRzX3BlcnNvbhgGIAMoCSJ7CgtXYWl0aW5nSXRlbRISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoCRINCgV0aXRsZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpmb3JfcGVyc29uGAUgASgIEhYKDm9wZW5fcXVlc3Rpb25zGAYgASgFIjMKDVdhaXRpbmdEcmFmdHMSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZkcmFmdHMYAiABKAUiNwoWR2V0R2F0ZUV2aWRlbmNlUmVxdWVzdBIPCgdzdGVwX2lkGAEgASgJEgwKBGdhdGUYAiABKAkiOwoXR2V0R2F0ZUV2aWRlbmNlUmVzcG9uc2USEwoLcmVzdWx0X2pzb24YASABKAkSCwoDY3V0GAIgASgIMsoCCg9PdmVydmlld1NlcnZpY2USUAoNTGlzdFdvcmtJdGVtcxIdLnRhZGEudjEuTGlzdFdvcmtJdGVtc1JlcXVlc3QaHi50YWRhLnYxLkxpc3RXb3JrSXRlbXNSZXNwb25zZSIAEkEKCExpc3RSdW5zEhgudGFkYS52MS5MaXN0UnVuc1JlcXVlc3QaGS50YWRhLnYxLkxpc3RSdW5zUmVzcG9uc2UiABJKCgtMaXN0V2FpdGluZxIbLnRhZGEudjEuTGlzdFdhaXRpbmdSZXF1ZXN0GhwudGFkYS52MS5MaXN0V2FpdGluZ1Jlc3BvbnNlIgASVgoPR2V0R2F0ZUV2aWRlbmNlEh8udGFkYS52MS5HZXRHYXRlRXZpZGVuY2VSZXF1ZXN0GiAudGFkYS52MS5HZXRHYXRlRXZpZGVuY2VSZXNwb25zZSIAQoEBCgtjb20udGFkYS52MUINT3ZlcnZpZXdQcm90b1ABWiZ0YWRhL2ludGVybmFsL2dlbi9wcm90by90YWRhL3YxO3RhZGF2MaICA1RYWKoCB1RhZGEuVjHKAgdUYWRhXFYx4gITVGFkYVxWMVxHUEJNZXRhZGF0YeoCCFRhZGE6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_tada_v1_backlog]);
 
 /**
  * @generated from message tada.v1.ListWorkItemsRequest
@@ -304,6 +306,261 @@ export const RunSummarySchema: GenMessage<RunSummary> = /*@__PURE__*/
   messageDesc(file_tada_v1_overview, 6);
 
 /**
+ * @generated from message tada.v1.ListWaitingRequest
+ */
+export type ListWaitingRequest = Message<"tada.v1.ListWaitingRequest"> & {
+};
+
+/**
+ * Describes the message tada.v1.ListWaitingRequest.
+ * Use `create(ListWaitingRequestSchema)` to create a new message.
+ */
+export const ListWaitingRequestSchema: GenMessage<ListWaitingRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 7);
+
+/**
+ * The first three lists are quick decisions, and the items are work for a person.
+ *
+ * @generated from message tada.v1.ListWaitingResponse
+ */
+export type ListWaitingResponse = Message<"tada.v1.ListWaitingResponse"> & {
+  /**
+   * The one that waits longest comes first. GetRun has the plan and the questions.
+   *
+   * @generated from field: repeated tada.v1.RunToAnswer runs = 1;
+   */
+  runs: RunToAnswer[];
+
+  /**
+   * @generated from field: repeated tada.v1.WaitingRequest requests = 2;
+   */
+  requests: WaitingRequest[];
+
+  /**
+   * Without the changes that go to GitHub by themselves, and without tests.
+   *
+   * @generated from field: repeated tada.v1.WaitingChange changes = 3;
+   */
+  changes: WaitingChange[];
+
+  /**
+   * @generated from field: repeated tada.v1.WaitingItem items = 4;
+   */
+  items: WaitingItem[];
+
+  /**
+   * Drafts, for which a person says whether they are wanted.
+   *
+   * @generated from field: repeated tada.v1.WaitingDrafts drafts = 5;
+   */
+  drafts: WaitingDrafts[];
+
+  /**
+   * There is more than one of the lists shows.
+   *
+   * @generated from field: bool more = 6;
+   */
+  more: boolean;
+};
+
+/**
+ * Describes the message tada.v1.ListWaitingResponse.
+ * Use `create(ListWaitingResponseSchema)` to create a new message.
+ */
+export const ListWaitingResponseSchema: GenMessage<ListWaitingResponse> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 8);
+
+/**
+ * @generated from message tada.v1.RunToAnswer
+ */
+export type RunToAnswer = Message<"tada.v1.RunToAnswer"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string repository = 2;
+   */
+  repository: string;
+
+  /**
+   * The number of the item and its version, to answer or to change the mode.
+   *
+   * @generated from field: string item = 3;
+   */
+  item: string;
+
+  /**
+   * @generated from field: int32 item_version = 4;
+   */
+  itemVersion: number;
+
+  /**
+   * @generated from field: string title = 5;
+   */
+  title: string;
+
+  /**
+   * auto, plan or manual.
+   *
+   * @generated from field: string mode = 6;
+   */
+  mode: string;
+
+  /**
+   * plan: a yes to the plan. question: answers.
+   *
+   * @generated from field: string kind = 7;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 8;
+   */
+  since?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message tada.v1.RunToAnswer.
+ * Use `create(RunToAnswerSchema)` to create a new message.
+ */
+export const RunToAnswerSchema: GenMessage<RunToAnswer> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 9);
+
+/**
+ * @generated from message tada.v1.WaitingRequest
+ */
+export type WaitingRequest = Message<"tada.v1.WaitingRequest"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: tada.v1.BacklogRequest request = 2;
+   */
+  request?: BacklogRequest | undefined;
+};
+
+/**
+ * Describes the message tada.v1.WaitingRequest.
+ * Use `create(WaitingRequestSchema)` to create a new message.
+ */
+export const WaitingRequestSchema: GenMessage<WaitingRequest> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 10);
+
+/**
+ * @generated from message tada.v1.WaitingChange
+ */
+export type WaitingChange = Message<"tada.v1.WaitingChange"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string repository = 2;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp since = 4;
+   */
+  since?: Timestamp | undefined;
+
+  /**
+   * Why it cannot be approved as it is, in words of tada. It can still be rejected.
+   *
+   * @generated from field: repeated string problems = 5;
+   */
+  problems: string[];
+
+  /**
+   * Why it needs an approval although the mode of its run asks for none.
+   *
+   * @generated from field: repeated string needs_person = 6;
+   */
+  needsPerson: string[];
+};
+
+/**
+ * Describes the message tada.v1.WaitingChange.
+ * Use `create(WaitingChangeSchema)` to create a new message.
+ */
+export const WaitingChangeSchema: GenMessage<WaitingChange> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 11);
+
+/**
+ * @generated from message tada.v1.WaitingItem
+ */
+export type WaitingItem = Message<"tada.v1.WaitingItem"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: string number = 2;
+   */
+  number: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string state = 4;
+   */
+  state: string;
+
+  /**
+   * @generated from field: bool for_person = 5;
+   */
+  forPerson: boolean;
+
+  /**
+   * @generated from field: int32 open_questions = 6;
+   */
+  openQuestions: number;
+};
+
+/**
+ * Describes the message tada.v1.WaitingItem.
+ * Use `create(WaitingItemSchema)` to create a new message.
+ */
+export const WaitingItemSchema: GenMessage<WaitingItem> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 12);
+
+/**
+ * @generated from message tada.v1.WaitingDrafts
+ */
+export type WaitingDrafts = Message<"tada.v1.WaitingDrafts"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * @generated from field: int32 drafts = 2;
+   */
+  drafts: number;
+};
+
+/**
+ * Describes the message tada.v1.WaitingDrafts.
+ * Use `create(WaitingDraftsSchema)` to create a new message.
+ */
+export const WaitingDraftsSchema: GenMessage<WaitingDrafts> = /*@__PURE__*/
+  messageDesc(file_tada_v1_overview, 13);
+
+/**
  * @generated from message tada.v1.GetGateEvidenceRequest
  */
 export type GetGateEvidenceRequest = Message<"tada.v1.GetGateEvidenceRequest"> & {
@@ -323,7 +580,7 @@ export type GetGateEvidenceRequest = Message<"tada.v1.GetGateEvidenceRequest"> &
  * Use `create(GetGateEvidenceRequestSchema)` to create a new message.
  */
 export const GetGateEvidenceRequestSchema: GenMessage<GetGateEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 7);
+  messageDesc(file_tada_v1_overview, 14);
 
 /**
  * @generated from message tada.v1.GetGateEvidenceResponse
@@ -351,7 +608,7 @@ export type GetGateEvidenceResponse = Message<"tada.v1.GetGateEvidenceResponse">
  * Use `create(GetGateEvidenceResponseSchema)` to create a new message.
  */
 export const GetGateEvidenceResponseSchema: GenMessage<GetGateEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_tada_v1_overview, 8);
+  messageDesc(file_tada_v1_overview, 15);
 
 /**
  * OverviewService shows what there is, for the pages in web/. It changes
@@ -380,6 +637,16 @@ export const OverviewService: GenService<{
     methodKind: "unary";
     input: typeof ListRunsRequestSchema;
     output: typeof ListRunsResponseSchema;
+  },
+  /**
+   * ListWaiting returns what waits for a person, in all repositories.
+   *
+   * @generated from rpc tada.v1.OverviewService.ListWaiting
+   */
+  listWaiting: {
+    methodKind: "unary";
+    input: typeof ListWaitingRequestSchema;
+    output: typeof ListWaitingResponseSchema;
   },
   /**
    * GetGateEvidence returns what a gate stored about its result.

@@ -67,8 +67,8 @@ func runPage(c mcpCall, answer proto.Message) []mcpPage {
 		return nil
 	}
 	about := "The run and its change"
-	if r, ok := answer.(*tadav1.GetRunResponse); ok && r.Wait != nil { // the page has no form for it before TASK-30.4 [Modes]
-		about = "The run, which waits for an answer. The page cannot give one yet: your person does that in their own session, with the command that tada show " + run.String() + " prints. The page"
+	if r, ok := answer.(*tadav1.GetRunResponse); ok && r.Wait != nil {
+		about = "The run, which waits for a person"
 	}
 	return []mcpPage{{about, "/runs/" + run.String()}}
 }

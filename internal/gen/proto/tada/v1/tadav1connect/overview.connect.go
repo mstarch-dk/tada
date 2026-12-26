@@ -39,6 +39,9 @@ const (
 	// OverviewServiceListRunsProcedure is the fully-qualified name of the OverviewService's ListRuns
 	// RPC.
 	OverviewServiceListRunsProcedure = "/tada.v1.OverviewService/ListRuns"
+	// OverviewServiceListWaitingProcedure is the fully-qualified name of the OverviewService's
+	// ListWaiting RPC.
+	OverviewServiceListWaitingProcedure = "/tada.v1.OverviewService/ListWaiting"
 	// OverviewServiceGetGateEvidenceProcedure is the fully-qualified name of the OverviewService's
 	// GetGateEvidence RPC.
 	OverviewServiceGetGateEvidenceProcedure = "/tada.v1.OverviewService/GetGateEvidence"
@@ -50,6 +53,8 @@ type OverviewServiceClient interface {
 	ListWorkItems(context.Context, *connect.Request[v1.ListWorkItemsRequest]) (*connect.Response[v1.ListWorkItemsResponse], error)
 	// ListRuns returns the newest first.
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
+	// ListWaiting returns what waits for a person, in all repositories.
+	ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error)
 	// GetGateEvidence returns what a gate stored about its result.
 	GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error)
 }
@@ -77,6 +82,12 @@ func NewOverviewServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(overviewServiceMethods.ByName("ListRuns")),
 			connect.WithClientOptions(opts...),
 		),
+		listWaiting: connect.NewClient[v1.ListWaitingRequest, v1.ListWaitingResponse](
+			httpClient,
+			baseURL+OverviewServiceListWaitingProcedure,
+			connect.WithSchema(overviewServiceMethods.ByName("ListWaiting")),
+			connect.WithClientOptions(opts...),
+		),
 		getGateEvidence: connect.NewClient[v1.GetGateEvidenceRequest, v1.GetGateEvidenceResponse](
 			httpClient,
 			baseURL+OverviewServiceGetGateEvidenceProcedure,
@@ -90,6 +101,7 @@ func NewOverviewServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 type overviewServiceClient struct {
 	listWorkItems   *connect.Client[v1.ListWorkItemsRequest, v1.ListWorkItemsResponse]
 	listRuns        *connect.Client[v1.ListRunsRequest, v1.ListRunsResponse]
+	listWaiting     *connect.Client[v1.ListWaitingRequest, v1.ListWaitingResponse]
 	getGateEvidence *connect.Client[v1.GetGateEvidenceRequest, v1.GetGateEvidenceResponse]
 }
 
@@ -103,6 +115,11 @@ func (c *overviewServiceClient) ListRuns(ctx context.Context, req *connect.Reque
 	return c.listRuns.CallUnary(ctx, req)
 }
 
+// ListWaiting calls tada.v1.OverviewService.ListWaiting.
+func (c *overviewServiceClient) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error) {
+	return c.listWaiting.CallUnary(ctx, req)
+}
+
 // GetGateEvidence calls tada.v1.OverviewService.GetGateEvidence.
 func (c *overviewServiceClient) GetGateEvidence(ctx context.Context, req *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error) {
 	return c.getGateEvidence.CallUnary(ctx, req)
@@ -114,6 +131,8 @@ type OverviewServiceHandler interface {
 	ListWorkItems(context.Context, *connect.Request[v1.ListWorkItemsRequest]) (*connect.Response[v1.ListWorkItemsResponse], error)
 	// ListRuns returns the newest first.
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
+	// ListWaiting returns what waits for a person, in all repositories.
+	ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error)
 	// GetGateEvidence returns what a gate stored about its result.
 	GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error)
 }
@@ -137,6 +156,12 @@ func NewOverviewServiceHandler(svc OverviewServiceHandler, opts ...connect.Handl
 		connect.WithSchema(overviewServiceMethods.ByName("ListRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
+	overviewServiceListWaitingHandler := connect.NewUnaryHandler(
+		OverviewServiceListWaitingProcedure,
+		svc.ListWaiting,
+		connect.WithSchema(overviewServiceMethods.ByName("ListWaiting")),
+		connect.WithHandlerOptions(opts...),
+	)
 	overviewServiceGetGateEvidenceHandler := connect.NewUnaryHandler(
 		OverviewServiceGetGateEvidenceProcedure,
 		svc.GetGateEvidence,
@@ -149,6 +174,8 @@ func NewOverviewServiceHandler(svc OverviewServiceHandler, opts ...connect.Handl
 			overviewServiceListWorkItemsHandler.ServeHTTP(w, r)
 		case OverviewServiceListRunsProcedure:
 			overviewServiceListRunsHandler.ServeHTTP(w, r)
+		case OverviewServiceListWaitingProcedure:
+			overviewServiceListWaitingHandler.ServeHTTP(w, r)
 		case OverviewServiceGetGateEvidenceProcedure:
 			overviewServiceGetGateEvidenceHandler.ServeHTTP(w, r)
 		default:
@@ -166,6 +193,10 @@ func (UnimplementedOverviewServiceHandler) ListWorkItems(context.Context, *conne
 
 func (UnimplementedOverviewServiceHandler) ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.OverviewService.ListRuns is not implemented"))
+}
+
+func (UnimplementedOverviewServiceHandler) ListWaiting(context.Context, *connect.Request[v1.ListWaitingRequest]) (*connect.Response[v1.ListWaitingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tada.v1.OverviewService.ListWaiting is not implemented"))
 }
 
 func (UnimplementedOverviewServiceHandler) GetGateEvidence(context.Context, *connect.Request[v1.GetGateEvidenceRequest]) (*connect.Response[v1.GetGateEvidenceResponse], error) {

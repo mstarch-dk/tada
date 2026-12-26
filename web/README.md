@@ -29,6 +29,7 @@ Nobody has to install Node: [node.sh](node.sh) runs npm in the pinned image. `ap
 | File | Shows |
 | --- | --- |
 | [lists.tsx](src/lists.tsx) | Runs; the repositories with a backlog, with the way to a new item, and the newest items of all |
+| [waiting.tsx](src/waiting.tsx), [answer.tsx](src/answer.tsx) | What waits for a person in all repositories; the plan and the questions of a run with the form to answer, which the page of a run has too |
 | [backlog.tsx](src/backlog.tsx), [map.tsx](src/map.tsx) | The backlog of a repository: what waits for a person, what frees the most, the map, and the list in which items are filtered and ordered, also as "My work" |
 | [item.tsx](src/item.tsx), [edit.tsx](src/edit.tsx), [history.tsx](src/history.tsx) | One item with everything about it, and its changes |
 | [newitem.tsx](src/newitem.tsx) | A new item, also as a sub-task, a blocker or a follow-up of another one; what became of the link between them, and trying it again |

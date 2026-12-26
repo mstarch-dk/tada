@@ -222,7 +222,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 | 10 | Somebody new reviews well on the first day, and most decisions take a minute |
 
 - **To 4:** 21.20 [UI v1] is built. Its deployment on the pilot is missing.
-- **To 6:** 21.18 [Live steering], 30.4 [Modes], 21.22 [Failure classification].
+- **To 6:** 21.18 [Live steering], 21.22 [Failure classification].
 - **To 8:** the operator workbench (phase 4, no task yet).
 
 ### Operations and cost control

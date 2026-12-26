@@ -65,7 +65,7 @@ func TestMCPTools(t *testing.T) {
 	}
 	require.Equal(t, []string{
 		"search_items", "read_item", "read_history", "read_flow", "create_item", "edit_item", "link_items", "take_item", "add_note", "raise_request",
-		"list_requests", "read_plan", "preview_release", "read_status", "list_runs", "read_run", "read_gate", "read_change", "read_changed_file",
+		"list_requests", "read_plan", "preview_release", "read_status", "list_runs", "list_waiting", "answer_run", "read_run", "read_gate", "read_change", "read_changed_file",
 	}, names, "a new tool needs a look at what a misled assistant could do with it (T32)")
 
 	offered := map[string]bool{

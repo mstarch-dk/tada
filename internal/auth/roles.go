@@ -35,6 +35,7 @@ const (
 	ReadTranscript     Action = "read a transcript" // a repository can want a higher role (ADR-0027)
 	StartRun           Action = "start a run"
 	SteerRun           Action = "steer a run"
+	AnswerRun          Action = "answer a question of a run"
 	TakeOverRun        Action = "take over a run"
 	StopRun            Action = "stop a run"
 	Approve            Action = "approve a promotion" // also needs a login less than 1 hour old
@@ -71,6 +72,7 @@ var needs = map[Action]Role{
 	ReadTranscript:     Operator,
 	StartRun:           Operator,
 	SteerRun:           Operator,
+	AnswerRun:          Operator,
 	TakeOverRun:        Operator,
 	StopRun:            Operator,
 	Approve:            Approver,

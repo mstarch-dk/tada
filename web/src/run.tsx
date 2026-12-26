@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Api } from "./api";
 import { useLoad } from "./api";
+import { AnswerRun } from "./answer";
 import { accepting, Decision } from "./decision";
 import { Diff } from "./diff";
 import { Evidence } from "./evidence";
@@ -8,7 +9,7 @@ import type { ChangedFile, ChangedTests, Criteria, Dependencies, GetChangeRespon
 import type { GetRunResponse, Step } from "./gen/tada/v1/run_pb";
 import { ModeControl } from "./mode";
 import { Block, Note, Source, Text } from "./text";
-import { Badge, duration, euro, Problem, Section, Time } from "./ui";
+import { Badge, duration, euro, ItemLink, Problem, Section, Time } from "./ui";
 
 export function RunPage({ api, id, roles }: { api: Api; id: string; roles: string[] }) {
   // Together, so that the page never shows the steps of one moment and the tree of another.
@@ -57,6 +58,14 @@ export function RunPage({ api, id, roles }: { api: Api; id: string; roles: strin
         )}
       </dl>
       {run.endReason && <Block>{run.endReason}</Block>}
+      {run.wait && (
+        <Section title={run.wait.kind === "plan" ? "The run waits for your yes to its plan" : "The run waits for your answer"}>
+          <p>
+            The item: <ItemLink repository={run.repository} number={run.item} title={run.title} />
+          </p>
+          <AnswerRun key={run.wait.itemVersion} api={api} run={id} wait={run.wait} roles={roles} busy={loading} onAnswered={reload} />
+        </Section>
+      )}
       {change.problems.length > 0 && change.promotion?.status !== "merged" && (
         <div className="warning">
           <h2>Cannot be approved</h2>

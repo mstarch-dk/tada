@@ -9,6 +9,7 @@ import { ReleasePage } from "./release";
 import { RunPage } from "./run";
 import { Scoreboard } from "./scoreboard";
 import { Text } from "./text";
+import { Waiting } from "./waiting";
 import { Link, loginAddress, Problem, useAddress } from "./ui";
 
 export function App({ api }: { api: Api }) {
@@ -52,6 +53,9 @@ export function App({ api }: { api: Api }) {
           <Link to="/" current={url.pathname === "/"}>
             Runs
           </Link>
+          <Link to="/waiting" current={url.pathname === "/waiting"}>
+            Waiting for me
+          </Link>
           <Link to="/backlog" current={url.pathname === "/backlog"}>
             Backlog
           </Link>
@@ -74,6 +78,8 @@ export function App({ api }: { api: Api }) {
           <RunPage key={run} api={api} id={run} roles={person.roles} />
         ) : url.pathname === "/" ? (
           <Runs key={url.search} api={api} undecided={url.searchParams.has("undecided")} item={url.searchParams.get("item") ?? ""} />
+        ) : url.pathname === "/waiting" ? (
+          <Waiting api={api} roles={person.roles} />
         ) : url.pathname === "/backlog" ? (
           <Backlogs api={api} roles={person.roles} />
         ) : backlog?.[2] === "new" ? (

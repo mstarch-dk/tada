@@ -215,7 +215,7 @@ func (q *Queries) ListAnswers(ctx context.Context, runID pgtype.UUID) ([]ListAns
 }
 
 const listAskingRuns = `-- name: ListAskingRuns :many
-SELECT r.id, p.staging_name, i.number AS item, w.kind, w.since
+SELECT r.id, p.staging_name, i.number AS item, i.version AS item_version, r.title, coalesce(r.mode, '')::text AS mode, w.kind, w.since
 FROM run_waits w JOIN runs r ON r.id = w.run_id JOIN work_items i ON i.id = r.work_item_id JOIN repositories p ON p.id = i.repository_id
 WHERE r.status = 'waiting' AND w.answered_at IS NULL
 ORDER BY w.since, r.id
@@ -225,6 +225,9 @@ type ListAskingRunsRow struct {
 	ID          pgtype.UUID
 	StagingName string
 	Item        string
+	ItemVersion int32
+	Title       string
+	Mode        string
 	Kind        string
 	Since       pgtype.Timestamptz
 }
@@ -242,6 +245,9 @@ func (q *Queries) ListAskingRuns(ctx context.Context) ([]ListAskingRunsRow, erro
 			&i.ID,
 			&i.StagingName,
 			&i.Item,
+			&i.ItemVersion,
+			&i.Title,
+			&i.Mode,
 			&i.Kind,
 			&i.Since,
 		); err != nil {

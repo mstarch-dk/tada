@@ -406,7 +406,7 @@ func (a API) AnswerRun(ctx context.Context, req *connect.Request[tadav1.AnswerRu
 	}
 	answer := backlog.RunAnswer{Version: req.Msg.ItemVersion, Comment: req.Msg.Comment, Answers: req.Msg.Answers}
 	text := ""
-	err = runcontrol.GoOn(ctx, a.Pool, run, runcontrol.By{Service: "api", Person: caller.ID}, func(q *db.Queries, wait db.GetOpenWaitRow) (string, error) {
+	err = runcontrol.GoOn(ctx, a.Pool, run, runcontrol.By{Service: "api", Person: caller.ID, Assistant: caller.Assistant}, func(q *db.Queries, wait db.GetOpenWaitRow) (string, error) {
 		text, err = backlog.AnswerRun(ctx, q, backlog.Person(caller), wait, answer)
 		cleaned, _ := clean(text)
 		return cleaned, err
