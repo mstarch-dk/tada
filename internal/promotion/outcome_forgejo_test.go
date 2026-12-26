@@ -319,3 +319,24 @@ func (w *world) pullOf(t *testing.T, author string) int32 {
 	t.Fatalf("no pull request of %s", author)
 	return 0
 }
+
+// TestNoteAddedLater: somebody writes Caused-by into a revert that tada has seen
+// already. It counts then, too.
+func TestNoteAddedLater(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.keeper.Watch = time.Nanosecond
+	c, pull := w.promoted(t, files{"a.txt": "a\n"})
+	w.mergeAs(t, pull.Number, "squash")
+	w.round(t)
+	w.keeper.GitHub.Tokens = Fixed(w.person.token) // as in TestOutcomes
+	writer := w.user(t, "writer")
+	reverts := "Reverts " + org + "/" + w.name + fmt.Sprintf("#%d", pull.Number)
+	revert := w.personPull(t, writer, reverts, "squash", func() { git(t, w.dir, "revert", "--no-edit", w.mergeCommits(t, c)[0]) })
+	w.round(t)
+	require.Equal(t, outcome{reverted: true}, w.outcome(t, c))
+
+	w.person.must(t, "PATCH", fmt.Sprintf("%s/pulls/%d", w.path, revert.Number), object{"body": reverts + fmt.Sprintf("\n\nCaused-by: #%d", pull.Number)}, nil)
+	w.round(t)
+	require.Equal(t, outcome{reverted: true, blamed: true}, w.outcome(t, c))
+}

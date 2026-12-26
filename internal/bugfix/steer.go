@@ -96,8 +96,10 @@ func (a API) InterruptRun(ctx context.Context, req *connect.Request[tadav1.Inter
 		if agent.InterruptRequested {
 			return nil // asked already, and recorded then
 		}
-		if _, err := q.RequestInterrupt(ctx, agent.ID); err != nil {
+		if count, err := q.RequestInterrupt(ctx, agent.ID); err != nil {
 			return err
+		} else if count == 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New("the agent of this run has just ended"))
 		}
 		return event(ctx, q, "run.interrupted", caller.ID, run, agent, map[string]any{"step_id": step, "reason": shorten(reason, reasonBytes)})
 	})

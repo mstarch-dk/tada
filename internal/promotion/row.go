@@ -58,6 +58,7 @@ type step struct {
 	member
 	base, commit gitclone.Commit // commit is the head itself if that contains base
 	files        []string        // in conflict; then there is no commit
+	apart        bool            // nothing in common with main; then there is no commit either
 }
 
 // place is what row_places says about a change.
@@ -167,6 +168,8 @@ func (r round) places(ctx context.Context, members []member) ([]place, error) {
 		}
 		p := place{step: made}
 		switch {
+		case made.apart:
+			p.state, p.reason = rowConflict, "its branch has no commit in common with main, because somebody replaced it; close its pull request"
 		case len(made.files) > 0:
 			p.state = rowConflict
 			alone := made
@@ -222,6 +225,9 @@ func bring(ctx context.Context, clone *gitclone.Clone, main gitclone.Commit, m m
 		return step{member: m, base: main, commit: head}, err
 	}
 	base, err := clone.Run(ctx, "merge-base", main.Hash, head.Hash)
+	if failed, ok := errors.AsType[*gitclone.Error](err); ok && failed.Code == 1 { // there is none
+		return step{member: m, base: main, apart: true}, nil
+	}
 	if err != nil {
 		return step{}, err
 	}

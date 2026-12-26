@@ -381,3 +381,21 @@ func TestRowSigned(t *testing.T) {
 type signing struct{ Fixed }
 
 func (signing) Signs() bool { return true }
+
+// TestRowOtherHistory: somebody replaces the branch of a pull request by one that
+// has nothing in common with main. Only that pull request waits for a person.
+func TestRowOtherHistory(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	odd, good := w.deliver(t, realModel, files{"odd.txt": "x\n"}), w.deliver(t, realModel, files{"good.txt": "x\n"})
+	w.approve(t, odd)
+	w.approve(t, good)
+	w.round(t)
+	w.tip(t, odd)
+	alone := git(t, w.dir, "commit-tree", "-m", "without a parent", "FETCH_HEAD^{tree}")
+	git(t, w.dir, "push", "--quiet", "--force", "origin", alone+":refs/heads/"+w.branch(t, odd))
+	w.requireHead(t, w.number(t, odd), func(now string) bool { return now == alone })
+	w.round(t)
+	require.Equal(t, w.itemNumber(t, odd)+" conflict, "+w.itemNumber(t, good)+" ready", w.inRow(t))
+	require.Contains(t, w.reason(t, odd), "no commit in common with main")
+}
