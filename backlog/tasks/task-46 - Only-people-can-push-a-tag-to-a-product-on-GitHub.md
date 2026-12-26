@@ -1,9 +1,15 @@
 ---
 id: TASK-46
 title: Only people can push a tag to a product on GitHub
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-26T11:02:30Z'
+updated_date: '2026-12-26T15:29:04Z'
+field_updated_at:
+  status: '2026-12-26T15:29:01.664Z'
+  assignee: '2026-12-26T15:29:01.664Z'
+  content: '2026-12-26T15:29:04.566Z'
 labels:
   - security
 dependencies: []
@@ -12,12 +18,19 @@ references:
   - >-
     docs/adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md
   - docs/threat-model.md
+modified_files:
+  - internal/protection/github.go
+  - internal/promotion/contract_test.go
+  - internal/promotion/look.go
 priority: medium
 type: feature
 ordinal: 133000
 workflow_history:
   - at: '2026-12-26T11:02:31Z'
     status: To Do
+  - at: '2026-12-26T15:29:01Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -32,3 +45,12 @@ Threats T11 and T17. The rules that cmd/protection makes on GitHub cover the def
 - [ ] #2 The test against GitHub shows that the app cannot create, move or delete a tag, and that the owner can
 - [ ] #3 The rule is active on market-radar after the yes of the owner
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. internal/protection gets a fourth ruleset, "tada: only people push tags": all tags, creation, update and deletion, with the owner as the only exception. Check, Apply, the timer on the pilot and the conditions of unattended work use the same list, so they miss it when it is gone.
+2. make github-contract-test gets TestGitHubContractTags. With the token of the owner it sets the rule on tada-promotion-test. It shows that the app cannot create, move or delete a tag (API, git, release), and that the owner can.
+3. Docs: internal/protection, runbooks github-app and update-pilot, threat model T11, ADR-0025 and 0040, promotion diagram.
+4. The owner says yes to the run at GitHub (criterion 2) and to the rule on market-radar (criterion 3).
+<!-- SECTION:PLAN:END -->

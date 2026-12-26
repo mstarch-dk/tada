@@ -571,7 +571,7 @@ content=$(protection "" codeowners market-radar | base64 -w 0)
 on platform curl -fsS -X PUT -H 'Authorization: token test' -d "{\"content\":\"$content\"}" "http://$internet.50:443/repos/mstarch-dk/market-radar/contents/.github/CODEOWNERS" >/dev/null
 result=$(checked) || fail "the check does not run"
 [[ $result != *tada_protection_differs\{* ]] || fail "the check still finds a difference: $result"
-[[ $(grep -c '^tada_ruleset_changed_seconds{' <<<"$result") == 3 ]] || fail "the check does not say when the rulesets changed: $result"
+[[ $(grep -c '^tada_ruleset_changed_seconds{' <<<"$result") == 4 ]] || fail "the check does not say when the rulesets changed: $result"
 ok "after the rules are set, nothing differs"
 eventually 120 "the alert ends" sh -c "! docker exec $name-platform docker exec tada-prometheus-1 wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=ALERTS%7Balertname%3D%22ProtectionDiffers%22%7D' | jq -e '.data.result | length > 0'"
 on platform systemctl start tada-protection.timer

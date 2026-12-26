@@ -108,7 +108,7 @@ func (k *Keeper) conditions(ctx context.Context, product string, clone *gitclone
 	return k.workflows(ctx, product, clone, obstacle)
 }
 
-// rules looks whether the app of tada cannot merge (ADR-0025).
+// rules looks whether the app of tada cannot merge or push a tag (ADR-0025).
 func (k *Keeper) rules(ctx context.Context, product string, look *db.SetProductLookParams, obstacle func(string, ...any)) error {
 	products, err := protection.Products()
 	if err != nil {
@@ -128,7 +128,7 @@ func (k *Keeper) rules(ctx context.Context, product string, look *db.SetProductL
 		return err
 	}
 	for _, d := range state.Differences {
-		obstacle("the rules on main are not complete: %s", d.What)
+		obstacle("the rules at GitHub are not complete: %s", d.What)
 	}
 	for _, name := range state.Exempt {
 		obstacle("the app of tada has an exception from the ruleset %q", name)
