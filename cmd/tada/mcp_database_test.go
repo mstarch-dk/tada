@@ -351,7 +351,7 @@ func TestAssistantIsRefused(t *testing.T) {
 	require.ErrorContains(t, err, "only a person")
 
 	// No tool has a name for it either.
-	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "answer_run", "read_transcript"} {
+	for _, name := range []string{"release_item", "start_run", "stop_run", "approve_change", "reject_change", "approve_plan", "answer_request", "say_go", "read_transcript"} {
 		_, text, failed := c.tool("claude", name, nil)
 		require.True(t, failed, name)
 		require.Contains(t, text, "there is no tool")
@@ -362,6 +362,9 @@ func TestAssistantIsRefused(t *testing.T) {
 	_, _, failed := c.tool("reader", "read_item", m{"number": number})
 	require.False(t, failed)
 	_, text, failed := c.tool("reader", "add_note", m{"number": number, "note": "x"})
+	require.True(t, failed)
+	require.Contains(t, text, "role operator")
+	_, text, failed = c.tool("reader", "answer_run", m{"run_id": run, "item_version": 1, "answers": m{"1": "x"}})
 	require.True(t, failed)
 	require.Contains(t, text, "role operator")
 
