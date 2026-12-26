@@ -235,3 +235,40 @@ func TestReadTools(t *testing.T) {
 	_, err = readTools(t.Context(), Server{URL: pages.URL + "/away", KeyFile: key})
 	require.ErrorContains(t, err, "status 307")
 }
+
+// TestReadToolsOfABrokenServer: what cannot be read is an error, and never an
+// empty list, which would withdraw every tool of the server.
+func TestReadToolsOfABrokenServer(t *testing.T) {
+	for want, answer := range map[string]string{
+		`initialize: "go away"`:  `{"jsonrpc":"2.0","id":1,"error":{"message":"go away"}}`,
+		"initialize: no answer":  `{"jsonrpc":"2.0","id":7,"result":{}}`,
+		"invalid character":      `<html>`,
+		"unexpected end of JSON": ``,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(answer)) }))
+		_, err := readTools(t.Context(), Server{URL: server.URL})
+		server.Close()
+		require.ErrorContains(t, err, want)
+	}
+	_, err := readTools(t.Context(), Server{URL: "http://127.0.0.1:1", KeyFile: "/nowhere"})
+	require.ErrorContains(t, err, "/nowhere")
+}
+
+// TestSession: a server can give a session, and then wants to see it each time.
+func TestSession(t *testing.T) {
+	var seen []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Header.Get("Mcp-Session-Id"))
+		var m struct{ ID json.RawMessage }
+		_ = json.NewDecoder(r.Body).Decode(&m)
+		w.Header().Set("Mcp-Session-Id", "s1")
+		w.Header().Set("Content-Type", "text/event-stream")
+		// A notification can come before the answer.
+		_, _ = fmt.Fprintf(w, "data: {\"jsonrpc\":\"2.0\",\"method\":\"x\"}\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":[{\"name\":\"a\"}]}}\n\n", m.ID)
+	}))
+	defer server.Close()
+	tools, err := readTools(t.Context(), Server{URL: server.URL})
+	require.NoError(t, err)
+	require.Len(t, tools, 1)
+	require.Equal(t, []string{"", "s1", "s1"}, seen)
+}

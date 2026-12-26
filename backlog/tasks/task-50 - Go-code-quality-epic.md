@@ -4,9 +4,9 @@ title: Go code quality (epic)
 status: To Do
 assignee: []
 created_date: '2026-12-26T17:52:19Z'
-updated_date: '2026-12-26T18:53:53Z'
+updated_date: '2026-12-26T19:18:30Z'
 field_updated_at:
-  content: '2026-12-26T18:53:53.646Z'
+  content: '2026-12-26T19:18:30.902Z'
 labels:
   - go
   - epic
@@ -41,4 +41,7 @@ Skipped in 50.2: gateway-test, mcp-test, auth-test, runcontrol-test, failures-te
 Skipped in 50.4: mcp-test, backlog-test, dev-e2e, promotion-test, bugfix-test, gates-test.
 
 Skipped in 50.5: gateway-test, mcp-test, auth-test, failures-test, scoreboard-test, backlog-test, artifacts-test, dev-e2e, kind-e2e, promotion-test, protection-test, definitions-test, credentials-test, sandbox-test, kind-sandbox-test, kind-gvisor-test, agentrun-test, bugfix-test, gates-test, pilot-test, environment-test.
+
+Passed on 2dfb3d7 (all of 50.1, 50.2, 50.4 and 50.5): auth, runcontrol, failures, scoreboard, backlog, gateway, mcp, recorded-data, overview and artifacts-test. The full test of the owner on 2026-12-26 was on 7dc4c65, which has only 50.1.
+Skipped in 50.3: gateway-test, mcp-test, auth-test, backlog-test, recorded-data-test, artifacts-test, dev-e2e, agentrun-test, bugfix-test. Run in 50.3: credentials-test, runcontrol-test.
 <!-- SECTION:NOTES:END -->
