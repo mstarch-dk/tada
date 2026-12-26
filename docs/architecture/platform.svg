@@ -461,5 +461,5 @@
   <rect x="1446.4" y="1178" width="70" height="17" rx="8.5" fill="#3f9a68"/>
   <text class="mid chip" x="1481.4" y="1190.5">postgres</text>
   <text x="1524.4" y="1192">uses this store</text>
-  <text class="sub" x="30" y="1224">Each connection between two services has a Docker network of its own. The VPN also leads to temporal-ui, forgejo and grafana. Arrows point from the caller to the called service.</text>
+  <text class="sub" x="30" y="1224">Each connection between two services has a Docker network of its own. The VPN also leads to temporal-ui, forgejo and grafana, at another address than api. Arrows point from the caller to the called service.</text>
 </svg>

@@ -10,6 +10,10 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../common/addresses.env"
 source "$here/../common/base.sh"
 source /etc/tada/pilot.env
+if grep -v '^ *#' /etc/tada/vpn-peers.conf | grep -qF "$PAGES_IP/"; then
+  echo "$PAGES_IP is the address of the pages of tada: give the device in vpn-peers.conf another one" >&2
+  exit 1
+fi
 
 "$here/../common/packages.sh" platform
 base "$PLATFORM_IP"
@@ -27,7 +31,7 @@ umask 022
 # People. Only the addresses of the VPN go through it.
 put /etc/wireguard/wg0.conf 600 <<EOF
 [Interface]
-Address = $VPN_IP/24
+Address = $VPN_IP/24, $PAGES_IP/32
 ListenPort = 51820
 PrivateKey = $(cat /etc/wireguard/private.key)
 
@@ -40,6 +44,7 @@ put /etc/tada/firewall.nft < <(
   echo "define platform = $PLATFORM_IP"
   echo "define sandbox = $SANDBOX_IP"
   echo "define vpn = $VPN_IP"
+  echo "define pages = $PAGES_IP"
   # Without an address it is one that nobody has.
   echo "define bootstrap = ${BOOTSTRAP_SSH_FROM:-255.255.255.255}"
   echo "define github = { $(grep -v '^#' "$here/github-addresses.txt" | paste -sd ,)${GITHUB_MORE_ADDRESSES:+,$GITHUB_MORE_ADDRESSES} }"
@@ -181,6 +186,7 @@ EOF
 systemctl daemon-reload
 systemctl enable --quiet --now wg-quick@wg0.service
 if has_changed /etc/wireguard/wg0.conf; then wg syncconf wg0 <(wg-quick strip wg0); fi
+ip address replace "$PAGES_IP/32" dev wg0 # syncconf leaves the addresses as they are
 systemctl enable --quiet tada-secrets.service
 finish
 systemctl enable --quiet --now tada-backup.timer tada-audit.timer tada-protection.timer tada-github.timer

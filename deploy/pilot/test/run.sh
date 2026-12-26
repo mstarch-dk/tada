@@ -27,7 +27,7 @@ image_of() { sed -n "s|^ *image: *\($1[^ ]*\).*|\1|p" "$pilot/platform/compose.y
 # The steps in their order, each with those that it needs. A step runs only when
 # those have passed. What a step leaves for a later one is on the servers or in
 # $work, not in a variable: each runs in a shell of its own.
-steps=(terraform rules servers private deploy tokens proof proof-ends vpn between database metrics github protected secret backup restore)
+steps=(terraform rules servers private deploy tokens proof proof-ends vpn pages between database metrics github protected secret backup restore)
 static=" terraform rules "
 declare -A needs=(
   [servers]="terraform rules"
@@ -37,6 +37,7 @@ declare -A needs=(
   [proof]=tokens
   [proof-ends]=proof
   [vpn]=tokens
+  [pages]=vpn
   [between]=tokens
   [database]=tokens
   [metrics]=tokens
@@ -45,7 +46,7 @@ declare -A needs=(
   [secret]=vpn
   [backup]=vpn
   # It replaces the platform server, and with it what another failure left there.
-  [restore]="proof proof-ends vpn between database metrics github protected secret backup"
+  [restore]="proof proof-ends vpn pages between database metrics github protected secret backup"
 )
 
 step() { printf '\n== %s (%s s)\n' "$*" "$SECONDS"; }
@@ -191,6 +192,9 @@ refused() { # refused <when> <reason> : the first part of every sandbox, and the
 }
 no_record() { on sandbox test ! -e /etc/tada/proof; }
 visit() { on laptop curl -fsS --max-time 5 -o /dev/null "http://10.78.0.1:$1"; }
+page() { on laptop curl -fsS --max-time 5 -o /dev/null "http://10.78.0.254/$1"; }
+# scan <address> : the open TCP ports, from the laptop
+scan() { on laptop nmap -n -Pn -sT -p- --min-rate 2000 --max-retries 2 --open -oG - "$1" | grep -oE '[0-9]+/open/tcp' | tr '\n' ' '; }
 inside() { # inside <container> <command> : in the network of a container
   local pid
   pid=$(on platform docker inspect --format '{{.State.Pid}}' "tada-$1-1")
@@ -388,7 +392,6 @@ step "From the internet, and over the VPN"
 key=$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')
 docker rm --force "$name-laptop" >/dev/null 2>&1 || true
 docker run --detach --privileged --name "$name-laptop" --network "$name-internet" --ip "$internet.70" --entrypoint sleep "$wg_image" infinity >/dev/null
-scan() { on laptop nmap -n -Pn -sT -p- --min-rate 2000 --max-retries 2 --open -oG - "$1" | grep -oE '[0-9]+/open/tcp' | tr '\n' ' '; }
 [[ $(scan "$internet.50") == "443/open/tcp 587/open/tcp " ]] || fail "the scan does not find the ports that are open"
 open=$(scan "$platform_public" || true)
 [[ -z $open ]] || fail "open on the public address of the platform server: $open"
@@ -402,7 +405,7 @@ PublicKey = $key
 Endpoint = $platform_public:51820
 AllowedIPs = 10.78.0.0/24
 EOF
-eventually 20 "VPN: tada" visit 8080/healthz
+eventually 20 "VPN: tada" page healthz
 eventually 5 "VPN: Dex" visit 5556/dex/.well-known/openid-configuration
 eventually 5 "VPN: Forgejo" visit 3000/api/healthz
 eventually 5 "VPN: Grafana" visit 3002/api/health
@@ -414,6 +417,86 @@ on laptop ssh-keyscan -T 5 10.78.0.1 2>/dev/null | grep -q ed25519 || fail "no S
 ok "VPN: SSH"
 if on laptop timeout 3 bash -c '</dev/tcp/10.77.0.3/22' 2>/dev/null; then fail "the VPN leads to the sandbox server"; fi
 ok "the VPN does not lead to the sandbox server"
+}
+
+step_pages() {
+step "The pages, at an address of their own"
+local pages=http://10.78.0.254 token jar script answer started
+# SSH answers on every address of the server; a browser cannot use it.
+open=$(scan 10.78.0.254 || true)
+[[ $open == "22/open/tcp 80/open/tcp " ]] || fail "open on the address of the pages: $open"
+ok "only api answers at the address of the pages"
+if visit 8080/healthz 2>/dev/null; then fail "api also answers at the address of the others"; fi
+ok "api does not answer at the address of the others"
+script=$(on laptop curl -fsS "$pages/")
+script=$(grep -oE -m 1 '/assets/[^"]+\.js' <<<"$script")
+[[ -n $script ]] || fail "the page has no script"
+[[ $(on laptop curl -fsS -o /dev/null -w '%{content_type}' "$pages$script") == *javascript* ]] || fail "the script of the page does not load"
+ok "the page and its script load"
+
+# The login, up to GitHub.
+answer=$(on laptop curl -sS -o /dev/null -w '%{redirect_url}' "$pages/auth/login")
+[[ $answer == http://10.78.0.1:5556/dex/auth\?*"redirect_uri=http%3A%2F%2F10.78.0.254%2Fauth%2Fcallback"* ]] || fail "the login of the pages leads to: $answer"
+for _ in 1 2 3; do # one by one, so that nothing asks GitHub itself
+  [[ $answer == http://10.78.0.1:5556/* ]] || break
+  answer=$(on laptop curl -sS --max-time 5 -o /dev/null -w '%{redirect_url}' "$answer")
+done
+[[ $answer == https://github.com/login/oauth/* ]] || fail "Dex does not lead from the pages to GitHub: $answer"
+ok "the login of the pages leads to GitHub"
+answer=$(on laptop curl -sS -L -o /dev/null -w '%{http_code}' 'http://10.78.0.1:5556/dex/auth/github?client_id=tada&response_type=code&scope=openid&redirect_uri=http://10.78.0.1:3000/auth/callback')
+[[ $answer == 400 ]] || fail "Dex sends a login to another address: $answer"
+ok "Dex sends a login to no other address"
+
+# A session, as after a login: the rehearsal has no account at GitHub.
+token=$(openssl rand -hex 32)
+run_psql "WITH person AS (
+  INSERT INTO people (issuer, subject, login) VALUES ('http://10.78.0.1:5556/dex', 'rehearsal', 'rehearsal')
+  ON CONFLICT (issuer, subject) DO UPDATE SET login = 'rehearsal' RETURNING id
+), role AS (INSERT INTO role_bindings (person_id, role) SELECT id, 'viewer' FROM person ON CONFLICT DO NOTHING)
+INSERT INTO sessions (token_sha256, person_id) SELECT sha256('$token'), id FROM person" >/dev/null
+# jar <address> : what a browser keeps after a login there. Like a browser, curl
+# looks at the host of a cookie and not at its port.
+jar() { printf '#HttpOnly_%s\tFALSE\t/\tFALSE\t0\ttada_session\t%s\n' "$1" "$token" | on laptop sh -c 'cat >/tmp/jar'; }
+# sent <address> : whether the cookie goes along. Without a request, the answer
+# would be no for the wrong reason.
+sent() {
+  local said
+  said=$(on laptop curl -sv --max-time 10 -o /dev/null -b /tmp/jar "$1" 2>&1 || true)
+  grep -q '^> GET ' <<<"$said" || fail "no request to $1: $said"
+  grep -qi '^> cookie:.*tada_session' <<<"$said"
+}
+caller() { on laptop curl -sS -b /tmp/jar -H 'Content-Type: application/json' -d '{}' -w '\n%{http_code}' "$@" "$pages/tada.v1.SessionService/GetCaller"; }
+jar 10.78.0.254
+answer=$(caller -H "Origin: $pages")
+[[ $answer == *rehearsal*"$pages"*200 ]] || fail "the session does not work on the pages: $answer"
+sent "$pages/" || fail "the test does not see the cookie"
+ok "the session works on the pages"
+for port in 3000 3002 5556 8233; do
+  if sent "http://10.78.0.1:$port/"; then fail "port $port of the others gets the session"; fi
+done
+answer=$(caller -H 'Origin: http://10.78.0.1:3000')
+[[ $answer == *403 && $answer != *'"login"'* ]] || fail "a page of Forgejo can use the session: $answer"
+ok "no other service gets the session, and a page of one cannot use it"
+jar 10.78.0.1
+sent http://10.78.0.1:3000/ || fail "the test would not notice a shared address"
+ok "at a shared address, it would"
+run_psql "DELETE FROM sessions USING people WHERE id = person_id AND subject = 'rehearsal'; DELETE FROM role_bindings USING people WHERE id = person_id AND subject = 'rehearsal'; DELETE FROM people WHERE subject = 'rehearsal'" >/dev/null
+
+# As on a server from before the pages: the VPN runs, without this address.
+on platform ip address del 10.78.0.254/32 dev wg0
+if page healthz 2>/dev/null; then fail "the pages answer without their address"; fi
+on platform /opt/tada/deploy/pilot/platform/setup.sh >/dev/null
+eventually 30 "set-up adds the address while the VPN runs" page healthz
+on platform systemctl restart wg-quick@wg0
+eventually 60 "the VPN has the address after a restart" page healthz
+dex_started() { on platform docker inspect --format '{{.State.StartedAt}}' tada-dex-1; }
+started=$(dex_started)
+on platform tada-start >/dev/null
+[[ $(dex_started) == "$started" ]] || fail "Dex restarts without a reason"
+on platform sh -c 'echo "# another line" >>/opt/tada/deploy/pilot/platform/config/dex.yaml && tada-start' >/dev/null
+[[ $(dex_started) != "$started" ]] || fail "Dex does not restart with a changed file"
+on platform sh -c 'sed -i "\$d" /opt/tada/deploy/pilot/platform/config/dex.yaml && tada-start' >/dev/null
+eventually 30 "Dex restarts only with a changed file" visit 5556/dex/.well-known/openid-configuration
 }
 
 step_between() {
@@ -616,7 +699,7 @@ secret '["minio"]["audit-copier"]' "$(openssl rand -hex 24)"
 grafana=$(openssl rand -hex 12)
 secret '["grafana_admin"]' "$grafana"
 tada secrets
-eventually 60 "tada works with the new password" visit 8080/healthz
+eventually 60 "tada works with the new password" page healthz
 login() { on platform docker run --rm --network tada_api-postgres "$(image_of pgvector/pgvector)" psql "$1" -c 'SELECT 1'; }
 login "$(on platform sed -n 's/^DATABASE_URL=//p' /run/tada/env/api.env)" >/dev/null || fail "the new password does not work"
 if login "$old" >/dev/null 2>&1; then fail "the old password still works"; fi
@@ -660,6 +743,7 @@ eventually 120 "the services run again after the backup" visit 3000/api/healthz
 # As at a reboot: /run is empty, and nobody calls tada-start.
 on platform sh -c 'systemctl stop docker.socket docker && rm -rf /run/tada && systemctl restart tada-secrets && systemctl start docker'
 eventually 240 "every service comes back after a reboot" all_run
+eventually 30 "the pages too" page healthz
 }
 
 step_restore() {
@@ -697,7 +781,7 @@ eventually 60 "the audit log goes on after the restore" copied "$fourth"
 on platform docker exec tada-integrations-1 integrations check >/dev/null 2>&1 || fail "integrations cannot use GitHub after the restore"
 ok "integrations can use GitHub after the restore"
 on laptop bash -c 'wg-quick down wg0 2>/dev/null; sed -i "s|^PublicKey = .*|PublicKey = $0|" /etc/wireguard/wg0.conf; wg-quick up wg0 2>/dev/null' "$(on platform sh -c 'wg pubkey </etc/wireguard/private.key')"
-eventually 30 "VPN, with the new key of the server" visit 8080/healthz
+eventually 30 "VPN, with the new key of the server" page healthz
 [[ $(on laptop curl -fsS -H "Authorization: token $token" http://10.78.0.1:3000/api/v1/repos/tada-run-admin/rehearsal/branches/main | jq -r .commit.id) == "$commit" ]] || fail "the commit is gone"
 ok "Forgejo has its users, tokens and repositories back"
 if on platform tada-restore >/dev/null 2>&1; then fail "restore overwrites a server with data"; fi
