@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-26T11:35:32Z'
+updated_date: '2026-12-26T15:18:01Z'
 field_updated_at:
   status: '2026-12-26T10:52:43.542Z'
   assignee: '2026-12-26T10:52:43.542Z'
-  content: '2026-12-26T11:35:32.705Z'
+  content: '2026-12-26T15:18:01.083Z'
 labels:
   - phase-1
   - security
@@ -43,6 +43,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T11:05:04Z'
     checked: {ac: [5]}
+  - at: '2026-12-26T15:18:01Z'
+    checked: {ac: [1, 2]}
 ---
 
 ## Description
@@ -53,8 +55,8 @@ The threat model names eleven minimum controls; if one is missing, only fixture 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each minimum control in docs/threat-model.md is checked off with a link to its test or to a recorded exception of the owner
-- [ ] #2 The canary test passes on the pilot servers, also for recorded data, logs and traces
+- [x] #1 Each minimum control in docs/threat-model.md is checked off with a link to its test or to a recorded exception of the owner
+- [x] #2 The canary test passes on the pilot servers, also for recorded data, logs and traces
 - [x] #3 The prompt injection fixtures pass with a fake agent that obeys
 - [x] #4 The list of secrets that CI of market-radar can reach was checked again and is empty
 - [x] #5 The threat model is updated to what was built, and open items have a task
@@ -92,6 +94,11 @@ No slow suite is run to be safe. A control without a recent record gets only its
 2026-12-26: the owner answered both questions, passed on by the session that coordinates the work. The key of the pilot has a limit of 30 euros at Mistral, in their words "30€"; the period is not known yet. Control 11 is now shown only locally, like the others that wait for the rehearsal. Criterion 1 stays open for one control: the leak test has to be done on the pilot (TASK-12.22 [Rehearsal on the pilot]).
 
 2026-12-26, the owner: the limit at Mistral is 30 euros per month.
+
+2026-12-26, after TASK-12.22 [Rehearsal on the pilot]:
+- Criterion 1: the last open control, the leak test, was done on the pilot. Each minimum control in docs/threat-model.md is checked off with a link to its test; no exception of the owner was needed.
+- Criterion 2: a real agent on the pilot saw two made-up secrets, one in an environment variable and one in the output of a tool. The owner saw both replaced in the transcript. The searches found none in tables, Temporal, objects and logs, and found the id of the run in each. The pilot keeps no traces, so nothing was searched there. Cost of the rehearsal: 0.02 euro.
+- Criterion 6 waits for the owner.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

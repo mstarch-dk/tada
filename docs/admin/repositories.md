@@ -2,7 +2,7 @@
 
 What an administrator does so that tada (Think, Architect, Develop, Assure) can work on a product. It takes work by hand in several places, and there is no single command for it.
 
-*This order was put together from the parts on 2026-12-23, and nobody has followed it from start to end. Each part was used for `market-radar` or in the local stack, except where it says otherwise.*
+*Steps 1 to 7 were followed with `tada-rehearsal` on the pilot on 2026-12-26.*
 
 ## Does it fit?
 
@@ -51,7 +51,7 @@ On GitHub: *Settings → Applications → Installed GitHub Apps → Configure �
 
 ## 4. Make its place on Forgejo
 
-Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
+Make an empty repository on Forgejo with the same owner and name as on GitHub, and protect it before anything can write to it. The owner there is an organisation that belongs to `tada-run-admin`, and `tada-bot` may only *write*: as an owner it could change the rules. [This runbook](../runbooks/protected-paths.md#set-the-rules-again) has the command for the pilot. `integrations` then copies `main` of the product there.
 
 ## 5. Tell tada about it
 
@@ -82,7 +82,17 @@ The provider needs [a key](../runbooks/change-pilot-secrets.md#what-each-one-nee
 
 ## 7. Bring the environment to the servers
 
-The definitions are part of tada, so [update the servers](../runbooks/update-pilot.md). Then somebody builds the snapshot on the sandbox server with `env-builder`. It needs the whole Docker there and goes past the check of the proof, so run it only after the proof has passed.
+The definitions are part of tada, so [update the servers](../runbooks/update-pilot.md). Then build the snapshot on your own machine, with the local stack running, and bring it to the sandbox server. That server has no internet, so it cannot build one itself. This prints the image, whose name is `tada-environment:<name>-<first 12 characters of the commit>`:
+
+```bash
+SANDBOX_RUNTIME=runsc dev/environment/snapshot.sh <name>
+```
+
+```bash
+PILOT_DIR=~/tada-pilot deploy/pilot/pilot ship tada-environment:<name>-<commit>
+```
+
+Run it only after the proof has passed. **Tried with `tada-rehearsal` on 2026-12-26.**
 
 ## 8. Choose the settings
 

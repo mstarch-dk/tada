@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-21T20:21:00Z'
-updated_date: '2026-12-24T13:43:12Z'
+updated_date: '2026-12-26T15:18:00Z'
 field_updated_at:
   status: '2026-12-22T13:23:42.902Z'
   assignee: '2026-12-22T13:23:42.902Z'
-  content: '2026-12-24T13:43:12.144Z'
+  content: '2026-12-26T15:18:00.379Z'
 labels:
   - phase-1
   - infrastructure
@@ -45,6 +45,8 @@ workflow_history:
     checked: {ac: [2, 4, 6]}
   - at: '2026-12-24T13:43:12Z'
     checked: {ac: [1, 5]}
+  - at: '2026-12-26T15:18:00Z'
+    checked: {ac: [3]}
 ---
 
 ## Description
@@ -57,7 +59,7 @@ The pilot servers run without the service integrations, because it needed a GitH
 <!-- AC:BEGIN -->
 - [x] #1 integrations runs on the platform server, reaches only Postgres, Forgejo and GitHub, and nothing connects to it
 - [x] #2 The key of the app is kept with SOPS, only integrations can read it, and changing it is described and was tried
-- [ ] #3 On the pilot, a change that a person approved becomes a pull request on the test repository at GitHub, and its merge is recorded in tada
+- [x] #3 On the pilot, a change that a person approved becomes a pull request on the test repository at GitHub, and its merge is recorded in tada
 - [x] #4 A stopped integrations, and one that cannot reach GitHub or use its key, raise an alert
 - [x] #5 The rehearsal of the pilot covers the service, and the proof passed on the servers after its deployment
 - [x] #6 The diagrams, the README of deploy/pilot and the runbooks for the app, the secrets and the update describe it
@@ -86,6 +88,8 @@ Open for the owner: criteria 1, 3 and 5 on the real servers, with docs/runbooks/
 - Criterion 1: seen on the server, integrations is only in the networks integrations-postgres, integrations-forgejo and out-github. It reached api.github.com, but not 1.1.1.1, example.com, minio, temporal, model-gateway or api. No port is published and only the DNS of Docker listens. 'integrations check' says that GitHub answers and takes the credential.
 - Criterion 5: make pilot-test passed on 66db1da before, and pilot proof passed after the deployment (36 checks).
 - Open: criterion 3. It needs a repository on the pilot, an approval in tada and a merge on GitHub by the owner.
+
+2026-12-26: criterion 3 was shown in TASK-12.22 [Rehearsal on the pilot], with tada-rehearsal as the test repository: approved, pull request 1 with exactly the approved tree, merged by the owner, and recorded as merged in tada.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

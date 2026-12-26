@@ -217,3 +217,4 @@ deploy/pilot/pilot ssh sandbox "cat /etc/tada/proof; journalctl CONTAINER_TAG=do
 | --- | --- | --- |
 | 2026-12-21 | Both servers: Debian with restarts (34 s and 43 s), and a version of tada with two migrations and a new secret | 10 minutes, of which 5 for the proof |
 | 2026-12-22 | tada and the image of `minio`, without Debian and without opening the sandbox server | 7 minutes, of which 5 for the proof |
+| 2026-12-26 | tada with ten migrations, without Debian and without opening the sandbox server | 7 minutes, of which 5 for the proof |

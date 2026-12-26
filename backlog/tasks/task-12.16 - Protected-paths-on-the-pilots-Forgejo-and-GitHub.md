@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-26T11:35:33Z'
+updated_date: '2026-12-26T15:23:10Z'
 field_updated_at:
-  content: '2026-12-26T11:35:33.866Z'
+  content: '2026-12-26T15:23:10.749Z'
 labels:
   - phase-1
   - security
@@ -82,4 +82,6 @@ Hand-over, 2026-12-21: criterion 3 is shown too, in the commit 'TASK-12.16: GitH
 2026-12-24: the timer tada-protection runs on the platform server, with both tokens. ProtectionUnknown, which fired since 2026-12-22, is gone. On GitHub it finds no difference. On Forgejo it finds three, all in tada-bot/restore-test, which was made by hand for the restore tests: no rule for branches, none for tags, and tada-bot owns it. ProtectionDiffers fires for them. Criterion 4 stays open: a rule still has to be changed on purpose, and the owner has to confirm the mail.
 
 2026-12-26: the owner agreed to delete tada-bot/restore-test once the repository of the rehearsal is in place, in their words: "delete restore-test once the rehearsal repository is in place". Not done yet: TASK-12.22 [Rehearsal on the pilot].
+
+2026-12-26: tada-bot/restore-test is deleted (TASK-12.22 [Rehearsal on the pilot]), after a look at its content and a backup that has tada-rehearsal. The check finds no difference on either host, and ProtectionDiffers has ended. RulesetChanged fires for a day because of the new rules of tada-rehearsal. Criterion 4 stays open: nobody changed a rule on purpose to see the mail arrive.
 <!-- SECTION:NOTES:END -->
