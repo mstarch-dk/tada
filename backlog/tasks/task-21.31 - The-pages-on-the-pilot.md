@@ -1,15 +1,15 @@
 ---
 id: TASK-21.31
 title: The pages on the pilot
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T20:38:47Z'
-updated_date: '2026-12-26T21:30:31Z'
+updated_date: '2026-12-26T22:05:14Z'
 field_updated_at:
-  status: '2026-12-26T19:44:41.199Z'
+  status: '2026-12-26T22:05:14.300Z'
   assignee: '2026-12-26T19:44:41.199Z'
-  content: '2026-12-26T21:30:31.881Z'
+  content: '2026-12-26T22:05:14.300Z'
 labels:
   - phase-2
   - pilot
@@ -32,6 +32,11 @@ workflow_history:
   - at: '2026-12-26T19:44:41Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T22:02:08Z'
+    checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T22:05:14Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -44,9 +49,9 @@ On 2026-12-23 the owner had decided on one roll-out for all of phase 2. On 2026-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
-- [ ] #2 The pages run on the platform server behind the login
-- [ ] #3 make pilot-test passed before the deployment, and the proof of the pilot covers all new services after it
+- [x] #1 The owner has said yes to the roll-out, with a list of what it opens, adds and costs
+- [x] #2 The pages run on the platform server behind the login
+- [x] #3 make pilot-test passed before the deployment, and the proof of the pilot covers all new services after it
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -158,7 +163,20 @@ The login with the real GitHub cannot be rehearsed. Step 3 shows it.
 2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. The security review stays the condition.
 
 2026-12-26, step 1 is built: https://github.com/mstarch-dk/tada/pull/170. make check with the full make pilot-test passed on 3430bd3, with the new step pages. Two mistakes in the new test itself were repaired first: it could take a service that does not answer for one that gets no cookie. Not shown: the login with the real GitHub, and a real browser on the pilot. Next: the merge and the yes of the owner to the roll-out; the key of the phone. After the roll-out: the documents that say that the pilot has no pages (guide/README, getting-started, introduction, assistants, services.md, flow.svg, capabilities).
+
+2026-12-26, on the pilot: ac65454, and an iPhone in the VPN.
+- 1: the owner got the list of what it opens, adds and costs, said yes to it, and again before the set-up.
+- 2: http://10.78.0.254 answers, and the owner logged in with the real GitHub on a computer and a phone, and opened a run and the backlog. Nothing else answers at that address but SSH, and api no longer at 10.78.0.1.
+- 3: make pilot-test passed on 3430bd3 before it. The proof passed at 22:00:48Z with 38 checks, among them the new address.
+- Not looked at: the cookies in the browser's developer tools at Forgejo. The rehearsal shows with curl that no other service gets the session.
+- Found and repaired: api could not read the reports of gates, because the object storage sets rights only when it starts. Set by hand on the pilot with a yes of the owner; https://github.com/mstarch-dk/tada/pull/174 makes it permanent. Its new check in the rehearsal has not run: the owner decided on no tests for this fix.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The pages of tada run on the pilot since 2026-12-26, at http://10.78.0.254 inside the VPN, for a computer and a phone. api has this address alone, because cookies ignore ports (ADR-0035). PRs 170 and 174. The rehearsal check for the rights in object storage, from PR 174, has not run yet, by decision of the owner; the next make pilot-test runs it. PR 174 itself reaches the pilot with the next update; the right is set there already. The rest of phase 2 on the pilot is 21.33 [Definitions and tools on the pilot].
+<!-- SECTION:FINAL_SUMMARY:END -->
 
 ## Questions & answers
 

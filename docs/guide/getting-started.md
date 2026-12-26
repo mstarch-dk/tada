@@ -4,7 +4,7 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
 
 **You can do almost everything in two ways:** on the pages in a browser, or with the command line `tada`. Only on the pages: releasing items, answering requests, approving a plan. Only on the command line: starting an agent, steering a run, stopping it, and reading a transcript.
 
-*On the pilot there are no pages yet. [What that means](README.md).*
+*On the pilot, the pages are at `http://10.78.0.254`, inside the VPN. The browser says "not secure", which is expected: the VPN encrypts. Open them only while the VPN is on.*
 
 ## 1. Get access
 
@@ -15,7 +15,7 @@ From no access to your first change, in tada (Think, Architect, Develop, Assure)
    export TADA_API=http://10.78.0.254
    ```
 
-   This is the pilot, once it has the pages. Until then it is `http://10.78.0.1:8080`.
+   This is the pilot.
 
 3. Log in with your GitHub account. The command shows an address and a code:
 

@@ -2,12 +2,12 @@
 
 For everybody who wants software built with tada (Think, Architect, Develop, Assure): product owners, operators, approvers, and developers with an assistant. You need no knowledge of how tada is built.
 
-**On the pilot, some things of this guide are not there yet** (2026-12-23):
+**On the pilot, some things of this guide are not there yet** (2026-12-26):
 
 | Missing there | So |
 | --- | --- |
-| The pages | Use the command line. You cannot release items, answer requests or approve plans. Start each item with [`tada start`](runs.md#start), and decide with `tada review` and `tada approve` |
-| The service that opens pull requests | An approved change waits |
+| Tools for agents | Agents cannot search the backlog, ask you something or propose work. An agent that plans needs them, so there are no plans by agents |
+| The pipeline `work` with a real model | tada fixes bugs only |
 
 ## Begin
 
