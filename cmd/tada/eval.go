@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +28,7 @@ import (
 	"tada/internal/review"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox/docker"
+	"tada/internal/service"
 )
 
 // evalFlags are of all the commands about suites. They do not ask the server:
@@ -242,10 +241,7 @@ func evalRun(ctx context.Context, args []string) error {
 }
 
 func evalObjects() *s3.Client {
-	return s3.New(s3.Options{
-		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")), Region: "us-east-1", UsePathStyle: true,
-		Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"), ""),
-	})
+	return service.Objects(os.Getenv("S3_ENDPOINT"), os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"))
 }
 
 func gatesRunner(provider *docker.Provider, pool *pgxpool.Pool) *gates.Runner {

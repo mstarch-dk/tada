@@ -4,7 +4,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -14,14 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"tada/internal/modelgateway"
 	"tada/internal/modelgateway/calltime"
 	"tada/internal/runtoken"
+	"tada/internal/service"
 	"tada/internal/tracing"
 )
 
@@ -36,11 +33,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	env := map[string]string{}
-	for _, name := range []string{"DATABASE_URL", "RUN_TOKEN_KEYS", "PROVIDER_KEYS"} {
-		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "RUN_TOKEN_KEYS", "PROVIDER_KEYS")
+	if err != nil {
+		return err
 	}
 	gateway := &modelgateway.Gateway{
 		RunTokens: env["RUN_TOKEN_KEYS"],
@@ -70,21 +65,9 @@ func run() error {
 	go gateway.WatchVersions(ctx, 10*time.Minute)
 
 	server := &http.Server{Addr: ":8080", Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		<-ctx.Done()
-		// Calls that are under way have to be paid for, so let them end.
-		shutdown, cancel := context.WithTimeout(context.Background(), calltime.Stop)
-		defer cancel()
-		_ = server.Shutdown(shutdown)
-	}()
 	log.Printf("model-gateway listens on %s; allowed modes: %s", server.Addr, strings.Join(gateway.Modes, ", "))
-	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	<-stopped // ListenAndServe returns before Shutdown has waited
-	return nil
+	// Calls that are under way have to be paid for, so let them end.
+	return service.Serve(ctx, server, calltime.Stop)
 }
 
 // setModes reads GATEWAY_MODES, a list with commas, and what those modes need.
@@ -117,12 +100,7 @@ func setModes(g *modelgateway.Gateway) error {
 				}
 				values[i] = value
 			}
-			g.Objects = modelgateway.S3{Client: s3.New(s3.Options{
-				BaseEndpoint: aws.String(values[0]),
-				Region:       "us-east-1", // MinIO's default; part of the signature
-				Credentials:  credentials.NewStaticCredentialsProvider(values[1], values[2], ""),
-				UsePathStyle: true, // the bucket is not part of the host name
-			})}
+			g.Objects = modelgateway.S3{Client: service.Objects(values[0], values[1], values[2])}
 		default:
 			return fmt.Errorf("GATEWAY_MODES has the unknown mode %q", mode)
 		}

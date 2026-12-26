@@ -11,8 +11,6 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/sdk/interceptor"
@@ -34,6 +32,7 @@ import (
 	"tada/internal/runcreds"
 	"tada/internal/runtoken"
 	"tada/internal/sandbox"
+	"tada/internal/service"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 )
@@ -49,14 +48,9 @@ func run() error {
 		return console{getenv: os.Getenv, out: os.Stdout}.run(os.Args[1:])
 	}
 	// Without these the worker would start and every activity would fail.
-	env := map[string]string{}
-	for _, name := range []string{
-		"DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY",
-		"FORGEJO_URL", "FORGEJO_TOKEN",
-	} {
-		if env[name] = os.Getenv(name); env[name] == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY", "FORGEJO_URL", "FORGEJO_TOKEN")
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -143,12 +137,7 @@ func classes(pool *pgxpool.Pool, flow *bugfix.Activities, keeper *runcreds.Keepe
 }
 
 func newObjects(getenv func(string) string) *s3.Client {
-	return s3.New(s3.Options{
-		BaseEndpoint: aws.String(getenv("S3_ENDPOINT")),
-		Region:       "us-east-1", // MinIO's default; part of the signature
-		Credentials:  credentials.NewStaticCredentialsProvider(getenv("S3_ACCESS_KEY"), getenv("S3_SECRET_KEY"), ""),
-		UsePathStyle: true, // the bucket is not part of the host name
-	})
+	return service.Objects(getenv("S3_ENDPOINT"), getenv("S3_ACCESS_KEY"), getenv("S3_SECRET_KEY"))
 }
 
 // newGates is a variable only for a test, which does not want to wait for the

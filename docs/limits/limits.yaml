@@ -3283,9 +3283,9 @@ left_out:
   - {in: internal/bugfix/activities.go, text: 'context.WithTimeout(ctx, time.Minute)', reason: 'Time to clean up after the work has ended. The sweep repeats it'}
   - {in: internal/runcreds/runcreds.go, text: '2*time.Minute', reason: 'One round of the sweep; the next one goes on'}
   - {in: internal/bugfix/api.go, text: '10*time.Second', reason: 'The start of a workflow, which the worker repeats'}
-  - {in: cmd/api/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
-  - {in: cmd/backlog-tools/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
-  - {in: cmd/mcp-gateway/main.go, text: 'shutdown, cancel', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: cmd/api/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: cmd/backlog-tools/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
+  - {in: cmd/mcp-gateway/main.go, text: 'service.Serve(', reason: 'Time to finish requests at a restart; its requests are short'}
   - {in: internal/agentrun/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/gates/store.go, text: '2000', reason: 'Shortens a text of tada itself for a list or a sentence'}
   - {in: internal/gates/gates.go, text: 'shorten(text, 2000)', reason: 'Shortens a text of tada itself for a list or a sentence'}

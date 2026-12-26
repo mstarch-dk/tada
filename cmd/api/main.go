@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,6 +37,7 @@ import (
 	"tada/internal/review"
 	"tada/internal/runcontrol"
 	"tada/internal/scoreboard"
+	"tada/internal/service"
 	"tada/internal/temporalclient"
 	"tada/internal/tracing"
 	"tada/internal/webui"
@@ -58,10 +57,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY"} {
-		if os.Getenv(name) == "" {
-			return fmt.Errorf("%s is not set", name)
-		}
+	env, err := service.Env("DATABASE_URL", "S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY")
+	if err != nil {
+		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -71,7 +69,7 @@ func run() error {
 		return err
 	}
 	defer stopTraces()
-	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(ctx, env["DATABASE_URL"])
 	if err != nil {
 		return err
 	}
@@ -84,12 +82,7 @@ func run() error {
 	defer temporal.Close()
 
 	// It may only read what a person sees of a change and of its gates.
-	objects := s3.New(s3.Options{
-		BaseEndpoint: aws.String(os.Getenv("S3_ENDPOINT")),
-		Region:       "us-east-1", // MinIO's default; part of the signature
-		Credentials:  credentials.NewStaticCredentialsProvider(os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"), ""),
-		UsePathStyle: true,
-	})
+	objects := service.Objects(env["S3_ENDPOINT"], env["S3_ACCESS_KEY"], env["S3_SECRET_KEY"])
 
 	handler, err := newHandler(login, pool, temporal, objects, os.Getenv("WEB_DIR"), os.Getenv("WEB_URL"))
 	if err != nil {
@@ -100,17 +93,8 @@ func run() error {
 		address = ":8080"
 	}
 	server := &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_ = server.Shutdown(shutdown)
-	}()
 	log.Printf("api listens on %s", server.Addr)
-	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
+	return service.Serve(ctx, server, 10*time.Second)
 }
 
 // newHandler serves the API. With the directory of the built web/ and the
