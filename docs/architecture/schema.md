@@ -66,6 +66,8 @@ erDiagram
   run_waits
   product_looks
   unattended_permissions
+  row_places
+  row_checks
   people ||--o{ role_bindings : "person_id, granted_by"
   people |o--o{ work_items : "created_by, released_by"
   people ||--o{ runs : "started_by"
@@ -103,6 +105,7 @@ erDiagram
   repositories |o--o{ role_models : "repository_id"
   repositories ||--o| product_looks : "repository_id"
   repositories ||--o| unattended_permissions : "repository_id"
+  repositories ||--o{ row_places : "repository_id"
   work_items |o--o{ work_items : "parent_id"
   work_items ||--o{ runs : "work_item_id"
   work_items ||--o{ item_relations : "item_id, other_id"
@@ -122,6 +125,8 @@ erDiagram
   runs ||--o{ run_classifications : "run_id"
   runs ||--o{ failure_checks : "run_id, question_run_id"
   runs ||--o{ run_waits : "run_id"
+  runs ||--o| row_places : "run_id"
+  runs ||--o{ row_checks : "run_id"
   steps ||--o| run_manifests : "step_id"
   steps ||--o{ model_calls : "step_id"
   steps ||--o{ recorded_activities : "step_id"
@@ -226,6 +231,8 @@ erDiagram
 | `run_waits` | Each time that a run waited for a person: for a yes to its plan or for answers, and what the person said. The answer is not trusted | **run_id** → runs, **number**, step_id → steps, kind, questions, since, answer, answered_by → people, answered_at, resumed_at, moved |
 | `product_looks` | Whether a repository on GitHub meets the conditions for unattended work, as integrations saw it last | **repository_id** → repositories, looked_at, private, rules_changed_at, obstacles, failure, failed_at |
 | `unattended_permissions` | The repositories in which the owner allows work without an approval in tada (ADR-0040) | **repository_id** → repositories, allowed_at, allowed_by → people, reason, private |
+| `row_places` | The row of the open changes of a repository as it is now: each on the main that is foreseen after the merges before it. integrations writes it anew in each round | **run_id** → runs, repository_id → repositories, position, state, reason, base_commit, base_tree, commit_hash, tree_hash, changed_at |
+| `row_checks` | What the gates said about a change on a foreseen main | **id**, run_id → runs, number, base_commit, base_tree, commit_hash, tree_hash, image, environment, status, reason, started_at, ended_at |
 
 **Bold** columns are the primary key, and an arrow names the table that a column points to. Types, limits and rules are in [db/migrations/](../../db/migrations/README.md).
 

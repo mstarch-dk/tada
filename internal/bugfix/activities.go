@@ -115,14 +115,18 @@ var errEnded = errors.New("the run has ended")
 // guard does work while the run is active. It tells Temporal that this worker
 // lives. When somebody stops the run, it ends the work and removes the sandbox.
 func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context.Context) error) error {
-	q := db.New(a.Pool)
+	return a.while(ctx, func(ctx context.Context) (bool, error) { return db.New(a.Pool).IsRunActive(ctx, pgUUID(run)) }, ended(), work)
+}
+
+// while does work as long as active says so. Otherwise it returns stopped.
+func (a *Activities) while(ctx context.Context, active func(context.Context) (bool, error), stopped error, work func(context.Context) error) error {
 	guarded, cancel := context.WithCancelCause(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for {
 			activity.RecordHeartbeat(ctx)
-			if active, err := q.IsRunActive(guarded, pgUUID(run)); err == nil && !active {
+			if goesOn, err := active(guarded); err == nil && !goesOn {
 				cancel(errEnded)
 				return
 			}
@@ -140,11 +144,11 @@ func (a *Activities) guard(ctx context.Context, run uuid.UUID, work func(context
 		return err
 	}
 	// Also when the work noticed it first, such as without credentials.
-	if active, failed := q.IsRunActive(ctx, pgUUID(run)); failed != nil || active {
+	if goesOn, failed := active(ctx); failed != nil || goesOn {
 		return err
 	}
 	a.sweep(ctx)
-	return ended()
+	return stopped
 }
 
 // sweep removes the sandboxes of steps that have ended. The worker does the same

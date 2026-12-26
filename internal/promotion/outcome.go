@@ -137,6 +137,8 @@ func (k *Keeper) mergeCommits(ctx context.Context, clone *gitclone.Clone, produc
 	if err != nil {
 		return nil, err
 	}
+	// A rebase leaves out the merges of main into the branch.
+	commits = slices.DeleteFunc(commits, func(c PullCommit) bool { return len(c.Parents) > 1 })
 	return rebased(ctx, clone, last, commits), nil
 }
 

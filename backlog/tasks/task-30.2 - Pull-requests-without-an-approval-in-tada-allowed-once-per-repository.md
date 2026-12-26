@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-25T19:29:53Z'
+updated_date: '2026-12-26T08:35:02Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-25T19:29:53.693Z'
+  content: '2026-12-26T08:35:02.315Z'
 labels:
   - promotion
   - security
@@ -114,6 +114,26 @@ Each one leaves tada working. Nothing opens without an approval before the last 
 | Runs from before | One that waits for an answer goes on from the new main. One that works while the version changes goes to a person, because its base is not on main. So: pause, let runs end, then update |
 
 The index is one active promotion for each run. Migration 00043; step B of 21.23 [General pipeline] has not taken it yet.
+
+### Part 3 in detail, checked against the code of 9345b6c on 2026-12-26
+
+| Point | How |
+| --- | --- |
+| Who does what | `integrations` makes the row in each round and publishes it. `orchestrator-worker` has the sandboxes, so it runs the gates. They meet in the database: `row_places` says what the row looks like now, `row_checks` what the gates found. Migration 00047, if it is still free |
+| The order | First the open pull requests, the oldest first. Then the changes that wait for a decision and that a person can approve as they are: no problem in `Load`, and no failed gate or finding that nobody has accepted. Made-up runs are never in it |
+| What is judged | Each change on the foreseen `main` before it: Base is that `main`, Commit is that `main` with the change. So each round judges one change, and the state after it is known |
+| Which gates | Those that applied to the change in its own run, with its type, its criteria and the plan of its agent. So a refactoring needs no failing test here either. What its approver accepted (`in_spite_of`) does not count again. The reviewer does not work again: its opinion, like the approval, is about the change and not about its neighbours |
+| When a result counts | A tree that passed counts in any order of the row, and so does the tree that the run itself delivered. A refusal counts for this change on this base. The gates try twice before they refuse, because a test can be unstable. A new snapshot of the environment is tested anew |
+| Where results are | As steps `row-baseline` and `row-gates` of the run of the change, with their evidence. So they are kept and deleted with the run, and its page shows them. A run that has ended gets no other steps |
+| How many at once | One change at a time for the whole installation. The sandbox of a row waits for memory like every other. A pause holds the row back |
+| After a merge | Only the first pull request of the row is updated, and only when its tree has passed: a merge commit with the head of the branch and the `main` of now as parents, signed by GitHub, without force. If somebody pushed meanwhile, GitHub refuses it, and the next round makes the row again with their commit |
+| The approval | It stays, because it is about the change. The update adds nothing but what the product's `main` has already. An update never has a change of the row in it, so nothing that nobody approved gets to GitHub |
+| Left out | A change that conflicts, or whose gates refuse it, stays as it is. `tada status` says why, and with which changes before it |
+| `candidate` | The last state of the row, as a branch on Forgejo, with an ordinary push. The worker finds all states of the row through it: a branch for each state (ADR-0010) could not be deleted again, because the rule for all branches forbids it. When the branches of deleted runs go (ADR-0029), it goes too, because it has their commits, and the next round makes it again |
+| Looking more often | Every 10 s while a pull request is open, and slower with more of them, so that this never takes more than 1800 of the 5000 calls that GitHub allows in an hour |
+| dev/sidebyside | Goes away with its test: the row is in `internal/promotion` now, and its cases are in `make promotion-test` |
+
+Not decided by a test here: whether the owner can approve after an update with "Require approval of the most recent push". GitHub asks for an approval of somebody else than the last pusher, and that is then tada's app and no longer the owner, so it should get easier than with the button. `make github-contract-test` gets this case; the owner has to run it.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

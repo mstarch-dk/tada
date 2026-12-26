@@ -62,7 +62,7 @@ GitHub switches on one more setting by itself: *Require an additional approval f
 GITHUB_TEST_REPOSITORY=<owner>/tada-promotion-test GITHUB_APP_ID=<client ID> GITHUB_APP_INSTALLATION=<number> GITHUB_APP_KEY=$HOME/.config/tada/github-app-test.pem WAIT_FOR_APPROVAL=1 make github-contract-test
 ```
 
-It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. It refuses a repository with another name.
+It opens a pull request on the test repository and waits up to 10 minutes for you to approve it. Then it shows that the app cannot merge it before or after your approval, push to `main`, add a workflow or make a rule, and that GitHub signs the commit. Before your approval, it brings the pull request up to date with `main`, as tada does after a merge. So the app has pushed last, and your approval must still be enough. `main` of the test repository needs two commits for this. It refuses a repository with another name.
 
 Read the line `merge with an approval` in the output as well. It must say that updates of `main` are restricted. If it names a missing approval or check, the test fails, because it has not shown that *Restrict updates* works. Find the cause and run it again. If it asks for a second approval although you gave one, the setting for Copilot from step 2 also counts for tada's app. Then the owner alone cannot merge tada's pull requests, and must decide whether to switch it off.
 

@@ -574,6 +574,39 @@ type RoleModel struct {
 	SetAt        pgtype.Timestamptz
 }
 
+// What the gates said about a change on a foreseen main
+type RowCheck struct {
+	ID          pgtype.UUID
+	RunID       pgtype.UUID
+	Number      int32
+	BaseCommit  string
+	BaseTree    string
+	CommitHash  string
+	TreeHash    string
+	Image       string
+	Environment string
+	// broken: the foreseen main does not pass its own checks. error: the gates could not work. stopped: the row does not need the answer any more
+	Status    string
+	Reason    string
+	StartedAt pgtype.Timestamptz
+	EndedAt   pgtype.Timestamptz
+}
+
+// The row of the open changes of a repository as it is now: each on the main that is foreseen after the merges before it. integrations writes it anew in each round
+type RowPlace struct {
+	RunID        pgtype.UUID
+	RepositoryID pgtype.UUID
+	Position     int32
+	// testing: the gates have not decided. passed: they let it go on. ready: the pull request has the main of now too. conflict, refused, broken: left out of the row, and reason says why
+	State      string
+	Reason     string
+	BaseCommit pgtype.Text
+	BaseTree   pgtype.Text
+	CommitHash pgtype.Text
+	TreeHash   pgtype.Text
+	ChangedAt  pgtype.Timestamptz
+}
+
 // One way from a work item to a promotion, with its text and cost limit
 type Run struct {
 	ID                  pgtype.UUID

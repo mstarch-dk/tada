@@ -77,7 +77,8 @@ So without *Restrict updates*, nothing would have stopped the merge after an app
 - A person has to make the app, because GitHub has no API for that. It takes about ten minutes.
 - Phase 3 adds the webhooks to the same app, and nothing is thrown away.
 - *Note 2026-12-22, TASK-12.16:* the check of the protected paths on the pilot reads the rulesets with a fine-grained token of the owner. It can only read (*Administration* and *Contents*), and only the products. No service of tada has it, and it cannot open, push or merge anything. Without a login, GitHub hides who has an exception. It expires at a date that the owner chooses; then the check fails and an alert says so.
-- GitHub's limits count for each installation. One look a minute with a few requests is far below them.
+- GitHub's limits count for each installation. One look a minute with a few requests is far below them. *Note 2026-12-26, TASK-30.2:* while pull requests are open, tada looks every 10 seconds, or every 2 seconds for each open pull request if that is longer. That is at most 1800 of the 5000 requests of an hour.
+- *Note 2026-12-26, TASK-30.2:* tada now also pushes to an open pull request, to bring it up to date. GitHub makes and signs the commit, and the branch only moves forward. The app is then the one who pushed last, so the rule *Require approval of the most recent push* should let the owner approve. **Not shown on GitHub yet;** `make github-contract-test` has the case.
 - A free account can have rulesets only on public repositories. market-radar and tada are public; a private product needs GitHub Pro.
 - market-radar is public, so **a promotion publishes the change.** `tada review` says before the approval that whoever can read the repository will see it.
 

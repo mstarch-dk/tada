@@ -38,7 +38,8 @@ type Keeper struct {
 	Forgejo, Token string
 	// Dir has one clone for each repository. It can be deleted at any time.
 	Dir string
-	// Interval between two rounds; one minute if it is zero.
+	// Interval between two rounds; one minute if it is zero. A repository with an
+	// open pull request is looked at more often: pace.
 	Interval time.Duration
 	// Watch is how often the product is read for reverts and blames; one hour
 	// if it is zero (ADR-0018).
@@ -62,6 +63,7 @@ const (
 	recorded point = "recorded" // the promotion is in the database
 	pushed   point = "pushed"   // the branch is on the product
 	opened   point = "opened"   // the pull request is open, and the database does not know it
+	updating point = "updating" // the row is made, and a pull request gets the main of now
 )
 
 func (k *Keeper) reach(p point) error {
@@ -74,22 +76,66 @@ func (k *Keeper) reach(p point) error {
 // Run works until the context ends. A problem in one repository does not stop
 // the others.
 func (k *Keeper) Run(ctx context.Context) {
+	interval := cmp.Or(k.Interval, time.Minute)
+	seen := map[pgtype.UUID]time.Time{}
 	for {
-		if err := k.Round(ctx); err != nil && ctx.Err() == nil {
+		open, err := k.openPulls(ctx)
+		began := time.Now()
+		err = errors.Join(err, k.visit(ctx, func(repository pgtype.UUID) bool {
+			if open[repository] == 0 && began.Sub(seen[repository]) < interval {
+				return false
+			}
+			seen[repository] = began
+			return true
+		}))
+		if err != nil && ctx.Err() == nil {
 			log.Printf("promotion: %v", err)
+		}
+		open, _ = k.openPulls(ctx) // without an answer, the usual interval
+		var pulls int64
+		for _, count := range open {
+			pulls += count
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(cmp.Or(k.Interval, time.Minute)):
+		case <-time.After(pace(pulls, interval)):
 		}
 	}
 }
 
+// pace is how long Run waits until the next look. After a merge, a person waits
+// for it. Each open pull request is one call of GitHub, which allows 5000 in an
+// hour, and this never takes more than 1800 of them.
+func pace(pulls int64, interval time.Duration) time.Duration {
+	if pulls == 0 {
+		return interval
+	}
+	return min(interval, max(quickLook, time.Duration(pulls)*2*time.Second))
+}
+
+const quickLook = 10 * time.Second
+
+func (k *Keeper) openPulls(ctx context.Context) (map[pgtype.UUID]int64, error) {
+	rows, err := db.New(k.Pool).CountOpenPulls(ctx)
+	open := map[pgtype.UUID]int64{}
+	for _, row := range rows {
+		open[row.RepositoryID] = row.OpenPulls
+	}
+	return open, err
+}
+
 // Round looks at each repository once.
 func (k *Keeper) Round(ctx context.Context) error {
+	return k.visit(ctx, func(pgtype.UUID) bool { return true })
+}
+
+func (k *Keeper) visit(ctx context.Context, due func(repository pgtype.UUID) bool) error {
 	repositories, err := db.New(k.Pool).ListRepositories(ctx)
 	for _, repository := range repositories {
+		if !due(repository.ID) {
+			continue
+		}
 		limited, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		if failed := k.repository(limited, repository); failed != nil {
 			err = errors.Join(err, fmt.Errorf("%s: %w", repository.ProductName, failed))
@@ -170,7 +216,7 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	if err != nil {
 		return errors.Join(copied, err)
 	}
-	r := round{k, repository, clone, main}
+	r := round{k, repository, clone, main, &pulls{open: map[pgtype.UUID]Pull{}}}
 	problems := []error{copied}
 	for _, promotion := range active {
 		if promotion.Status == "opening" && !promotion.Withdrawn && copied != nil {
@@ -190,6 +236,9 @@ func (k *Keeper) round(ctx context.Context, repository db.ListRepositoriesRow, d
 	for _, run := range waiting {
 		problems = append(problems, about(run, r.next(ctx, run.Bytes)))
 	}
+	if err == nil {
+		problems = append(problems, r.prepare(ctx, active, waiting))
+	}
 	return errors.Join(problems...)
 }
 
@@ -199,6 +248,13 @@ type round struct {
 	repository db.ListRepositoriesRow
 	clone      *gitclone.Clone
 	main       string // of the product
+	pulls      *pulls
+}
+
+// pulls is what this look has seen on GitHub, for the row.
+type pulls struct {
+	open   map[pgtype.UUID]Pull // by run
+	merged bool                 // one of them, so main is newer than round.main
 }
 
 // about names the run of a problem. One change does not stop the others.
@@ -289,8 +345,9 @@ func (r round) follow(ctx context.Context, promotion db.ListActivePromotionsRow)
 	case pull.Base.Ref != "main":
 		// The next round closes it.
 		return r.withdraw(ctx, change, "somebody changed the pull request to the branch "+pull.Base.Ref)
-	default:
-		return nil // a person merges or closes it
+	default: // a person merges or closes it, and the row brings it up to date
+		r.pulls.open[promotion.RunID] = pull
+		return nil
 	}
 	if err := r.remove(ctx, promotion.Branch); err != nil {
 		return err
@@ -305,6 +362,7 @@ func (r round) merged(ctx context.Context, change db.GetChangeRow, promotion pgt
 	if pull.MergeCommit == "" || pull.MergedAt == nil {
 		return fmt.Errorf("pull request %d was merged, but GitHub does not say where", pull.Number)
 	}
+	r.pulls.merged = true
 	commits, err := r.mergeCommits(ctx, r.clone, r.repository.ProductName, pull)
 	if err != nil {
 		return err
