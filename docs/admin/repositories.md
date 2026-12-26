@@ -101,7 +101,7 @@ Run it only after the proof has passed. **Tried with `tada-rehearsal` on 2026-12
 - [ ] **Which models work on it:** [the models of the roles](models.md), if those for all repositories do not fit its data level.
 - [ ] **What a run may cost:** [the limits](../runbooks/stop-runs.md#change-a-limit).
 - [ ] **Whether released items begin by themselves:** [switch it on](../runbooks/stop-runs.md#let-tada-start-released-items). Leave it off until the first runs went well. The same command chooses the pipeline, and with it the types of work that people can release.
-- [ ] **Whether it may work without an approval in tada:** [the permission](unattended.md)..
+- [ ] **Whether it may work without an approval in tada:** [the permission](unattended.md).
 - [ ] **The numbers of its items:** `tada item settings --prefix <letters> --repo <owner/name>`.
 
 ## 9. Try it
