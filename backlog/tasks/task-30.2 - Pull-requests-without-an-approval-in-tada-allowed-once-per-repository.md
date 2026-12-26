@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-22T21:07:51Z'
-updated_date: '2026-12-26T17:50:42Z'
+updated_date: '2026-12-26T17:56:19Z'
 field_updated_at:
   status: '2026-12-25T10:52:25.370Z'
   assignee: '2026-12-25T10:52:25.370Z'
-  content: '2026-12-26T17:50:42.569Z'
+  content: '2026-12-26T17:56:19.143Z'
 labels:
   - promotion
   - security
@@ -224,6 +224,9 @@ Decided on the way:
 Tests: every required suite passed. runcontrol, scoreboard, migrations, both kind suites on 1ab3342; web, mcp, backlog, dev-e2e, promotion, bugfix on 17acd06. Afterwards only merges of main without code of this part. Not run: kill-test, only recommended. mcp-test failed twice on a busy machine, and on main too: with the race detector, TestSizeOfArguments needs most of the 8 seconds that the gateway has.
 
 Criterion 3 at GitHub, 2026-12-26: make github-contract-test ran with the yes of the owner, and TestGitHubContract FAILED, because no approval arrived in the 10 minutes it waits. Before that GitHub refused the app: to merge without an approval, to approve its own pull request, and to switch on auto-merge. The last one only because auto-merge is off in the whole test repository, so it says nothing about a repository that allows it. Not reached: merge with an approval, push to main, a workflow, a rule. The criterion stays open until the test has passed with the approval.
+
+Criterion 3 at GitHub, 2026-12-26, second try: TestGitHubContract PASSED on tada-promotion-test with the approval of the owner. GitHub refused the app: to merge before and after the approval (the second time only because updates of main are restricted), to approve its own pull request, to push to main, to add a workflow and to make a rule. Two runs before it failed: no approval came in time, and the owner merged the test pull request by hand.
+The criterion stays open for auto-merge alone. GitHub refused that only because it is off in the whole test repository, and in market-radar it is on (tada-rehearsal: off). So it is not shown that GitHub refuses the app there. tada has no code that asks for it (TestNothingMerges). Recommendation: the owner switches auto-merge off on market-radar, which makes it like the repository that was tested.
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers
