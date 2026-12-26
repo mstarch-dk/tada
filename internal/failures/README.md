@@ -31,7 +31,7 @@ Add it to `Rules`, at its place in the order, with a name that was never used, a
 
 ## The question to a model
 
-- **It is a run of its own** in a repository that exists only in the database, such as `failures:eu`, because model-gateway answers only runs. It has the data level of the repository that it is about, so the same models are refused. No list shows it.
+- **It is a run of its own** in a repository that exists only in the database, such as `failures:eu`, because model-gateway answers only runs. It has the data level of the repository that it is about, so the same models are refused. If that level changes before the question is sent, the new one counts. No list shows it.
 - **It leaves from a sandbox** that reaches only model-gateway ([askmodel](../askmodel/askmodel.go)).
 - **Its cost is limited:** €0.20 for a question, once for each run whatever happens, and within the limit for 24 hours. A pause of the repository or of everything holds it back.
 - **The model reads** the reason, the item, the failed gates and the closing notes, without known secrets, up to 16,000 characters. All of it is marked as data of others, because an agent or a stranger can have written it. It has no tools. Its answer can only be a class that exists, a reason or *unsure*.

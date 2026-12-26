@@ -26,7 +26,7 @@ func TestAssistantMay(t *testing.T) {
 		tadav1connect.BacklogServiceGetFlowProcedure: true, tadav1connect.BacklogServiceListMilestonesProcedure: true, tadav1connect.BacklogServiceListRequestsProcedure: true,
 		tadav1connect.BacklogServiceGetBacklogSettingsProcedure: true, tadav1connect.ToolServiceListToolsProcedure: true,
 		tadav1connect.ReleaseServicePreviewReleaseProcedure: true, tadav1connect.PlanServiceGetPlanProcedure: true,
-		tadav1connect.ModelServiceListModelsProcedure: true, tadav1connect.FailureServiceGetFailuresProcedure: true, tadav1connect.FailureServiceListFailuresToCheckProcedure: true,
+		tadav1connect.RepositoryServiceListRepositoriesProcedure: true, tadav1connect.ModelServiceListModelsProcedure: true, tadav1connect.FailureServiceGetFailuresProcedure: true, tadav1connect.FailureServiceListFailuresToCheckProcedure: true,
 	}
 	person := Caller{Roles: []Role{Admin}, Fresh: true}
 	assistant := person

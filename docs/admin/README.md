@@ -31,7 +31,7 @@ For everybody who runs tada (Think, Architect, Develop, Assure) for others. Ther
 2. [Its environment and the report](../../internal/environment/README.md#add-a-repository)
 3. [Protected paths](../../internal/protection/README.md): the rules on Forgejo and GitHub
 4. [The tools for agents](../../internal/backlogtools/README.md#a-new-environment)
-5. [Who may see its code](../adr/0004-model-providers-api-keys-only-and-a-data-level-per-repository.md): the data level
+5. [Who may see its code](repositories.md#6-decide-who-may-see-its-code): the data level
 6. [The models](models.md): one for each role, and another for a repository if needed
 7. [Work without an approval](unattended.md): what must hold, and which items agents then get
 

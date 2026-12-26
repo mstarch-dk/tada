@@ -32,11 +32,22 @@ The evidence, with quotes and dates, is in [provider-terms.md](../research/provi
 | `eu` | Only routes that process in the EU and store no content. Today that is Hetzner | Private code that should stay in the EU |
 | `standard` | All approved providers, up to 30 days of storage, also outside the EU. In phase 1: Anthropic and Hetzner | Public code, and private code for which the owner accepts this |
 
-- **Who sets it:** the owner of the repository, with name, date and reason. It is stored in `platform-config`, which is a protected path, so an agent cannot change it.
+- **Who sets it:** the owner of the repository, as an administrator of tada, with name, date and reason. It is stored in tada's database, and `tada repositories level` changes it. An agent and an assistant cannot, and each change is in the audit log ([why](#where-the-level-is-stored)).
 - **What must be true for `eu` or `standard`:** the secret scan is clean; no production data or customer data is in the repository; no contract forbids sending the code to a subcontractor; the data processing agreement with each provider is accepted.
 - **How it is enforced:** the gateway reads the level through the run token and refuses any other route before it sends anything. This covers every agent, including reviewers, evaluations and embeddings. A fallback never leaves the level. The run manifest records the level and the route.
 - **Derived data keeps the level** of its repository: issues, transcripts, memories and evaluation cases. If a run uses several repositories, the strictest level applies.
 - **Changing to a stricter level** stops new requests at once. Data that a provider already has stays there until its storage period ends.
+
+### Where the level is stored
+
+*Changed 2026-12-25, TASK-36. The owner decided it. Before, this ADR named `platform-config`, which was never built for the level.*
+
+**The row in the database is the source, and there is no copy elsewhere.**
+
+- **A stricter level has to work at once.** With one command it counts from the next call. In `platform-config` it would first need a merge, a signature of the owner and a synchronisation ([ADR-0036](0036-the-owner-signs-each-version-of-the-definitions.md)).
+- **The models of the roles and the permission for unattended work are stored the same way,** each with a person and an entry in the audit log.
+- **What it costs:** whoever takes over a service of tada that can write to the database can raise a level. A signed file would prevent this only if `model-gateway` checked the signature itself.
+- **No login of less than 1 hour ago is needed,** unlike for an approval. A session ends after 12 hours, or 1 hour without use, so it would add little.
 
 ### Approved providers
 
@@ -87,6 +98,7 @@ These need an answer from a provider or a lawyer. **All are unresolved.**
 - **Subscription logins:** Anthropic and Google restrict or forbid this in third-party software.
 - **Only Hetzner:** the simplest answer for data protection. But how well its models do the work is not known yet, and the plan needs two model families.
 - **Claude through Bedrock from the start:** would make `eu` stronger, at the price of another provider, contract and interface in phase 1.
+- **The level in `platform-config`, signed by the owner:** harder to forge, but slow when a repository has to be closed.
 
 ## Revisit trigger
 

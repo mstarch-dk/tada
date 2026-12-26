@@ -96,7 +96,7 @@ var checks = []check{
 			// Plans, their rounds, and how a run of them starts and ends.
 			"db/queries/plans.sql", "db/migrations/*_rework_plans.sql", "internal/bugfix/planner*.go",
 			// The release, and the start of what is released.
-			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
+			"db/queries/release.sql", "db/queries/release_check.sql", "db/migrations/*_release_backlog.sql", "db/migrations/*_check_before_release.sql", "internal/bugfix/released*.go", "internal/bugfix/models*.go", "db/queries/role_models.sql", "db/migrations/*_role_models.sql", "cmd/tada/models*.go", "internal/repositories/", "db/queries/repositories.sql", "cmd/tada/repositories*.go", "internal/runcontrol/", "db/queries/run_controls.sql",
 			// Which items agents get where tada works without an approval.
 			"db/queries/unattended.sql", "db/migrations/*_unattended_work.sql",
 		},
