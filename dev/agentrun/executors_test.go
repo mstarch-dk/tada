@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"tada/dev/fakes/mcp"
 	"tada/internal/agentrun"
 	"tada/internal/executor"
 	"tada/internal/executor/fake"
@@ -89,6 +90,7 @@ func TestExecutors(t *testing.T) {
 		})
 	}
 	t.Run("cut answers", c.testCutAnswers)
+	t.Run("structured content", c.testStructuredContent)
 	t.Run("image", c.testImage)
 }
 
@@ -500,10 +502,7 @@ func (c *contract) testCutAnswers(t *testing.T) {
 	j := c.start(t, openhands.New(c.sandboxes), "cut-answers", func(j *job) { j.attempt.Tools = []string{"fixture/big"} })
 	outcome := j.wait(t)
 	require.Equal(t, agentrun.Finished, outcome.Reason, outcome.Detail)
-	rows, err := j.pool.Query(t.Context(), "SELECT input_tokens FROM model_calls WHERE step_id = $1 ORDER BY started_at, id", j.attempt.Step)
-	require.NoError(t, err)
-	tokens, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	require.NoError(t, err)
+	tokens := j.inputTokens(t)
 	require.Len(t, tokens, 5)
 	const characters = 5.0 / 2 // for each token
 	assert.InDelta(t, 48_000, float64(tokens[1]-tokens[0])*characters, 1500, "as a whole")
@@ -511,6 +510,34 @@ func (c *contract) testCutAnswers(t *testing.T) {
 	events := strings.Join(j.events(t), "\n")
 	assert.NotContains(t, events, "echo half")
 	assert.Contains(t, events, "tada_cut_off", "the agent learns why its call did not run")
+}
+
+// testStructuredContent: OpenHands does not give the structured content of a tool
+// to the model, and refuses a result without it if the tool has an outputSchema.
+// So mcp-gateway removes both for the tools of strangers.
+func (c *contract) testStructuredContent(t *testing.T) {
+	j := c.start(t, openhands.New(c.sandboxes), "structured-content", func(j *job) { j.attempt.Tools = []string{"fixture/structured"} })
+	outcome := j.wait(t)
+	require.Equal(t, agentrun.Finished, outcome.Reason, outcome.Detail)
+	tokens := j.inputTokens(t)
+	require.Len(t, tokens, 6)
+	for i := range 4 { // the third has 200 KiB
+		assert.Less(t, tokens[i+1]-tokens[i], int64(400), "call %d", i+1)
+	}
+	events := strings.Join(j.events(t), "\n")
+	assert.Equal(t, 2, strings.Count(events, "a text"), events)
+	assert.NotContains(t, events, mcp.Structured)
+	assert.Contains(t, events, "has an output schema but did not return structured content")
+}
+
+// inputTokens are those of each call of the model, in order.
+func (j *job) inputTokens(t *testing.T) []int64 {
+	t.Helper()
+	rows, err := j.pool.Query(t.Context(), "SELECT input_tokens FROM model_calls WHERE step_id = $1 ORDER BY started_at, id", j.attempt.Step)
+	require.NoError(t, err)
+	tokens, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	require.NoError(t, err)
+	return tokens
 }
 
 // testLost: rule 4, a lost sandbox is never made again for the same attempt.

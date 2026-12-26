@@ -30,6 +30,21 @@ At most 48,000 characters, with the words of tada around them. OpenHands removes
 
 **A tool that can return more offers it in parts,** if nobody can make the answer shorter by asking for less. `backlog/read` and `backlog/plan_show` do it with the argument `part`. The page of a run and `tada show` count the answers that were cut or withheld.
 
+## Structured content
+
+A tool can answer with `structuredContent`, which is JSON, next to its text. Nothing in it can carry a label, so an agent gets none from a tool that returns text of strangers:
+
+| The result has | What the agent gets |
+| --- | --- |
+| Text and structured content | Only the text. MCP asks a server to say the same in both |
+| Only structured content | The JSON as text, with the label and the limit of any other text |
+
+- **The flags count for all of it,** also for what was removed.
+- **The agent does not see the `outputSchema` of such a tool.** A client that knows it refuses a result without structured content. A person still approves the whole definition with it, and its hash stays the same.
+- **A tool that returns no text of strangers keeps both.**
+
+A model loses nothing by this: OpenHands does not show it structured content at all. `make agentrun-test RUN=TestExecutors/structured_content` measures that with its real server.
+
 ## What else a server says
 
 agentgateway asks `mcp-gateway` only about the result of a call. Everything else is stopped by `transformations` in [its configuration](../../deploy/agentgateway/config.yaml), for all servers alike:
@@ -63,7 +78,7 @@ At most 256 KiB for one call. Whoever runs tada can set another number of bytes 
 
 ```bash
 tada tools                                 # the list; CHANGED needs a decision
-tada tools show backlog/read               # all that an agent sees, and what was approved before
+tada tools show backlog/read               # all that an agent sees, with the outputSchema, and what was approved before
 tada tools approve backlog/read <sha256>   # as printed by show
 tada tools block backlog/read "<reason>"   # from the next call on
 ```
@@ -82,4 +97,4 @@ agentgateway passes on only the first page of a server's list of tools, so keep 
 
 ## Tests
 
-`make mcp-test` starts the real agentgateway with its real configuration, a throwaway Postgres and the MCP server for tests. `RUN=TestPinning` runs one of them. `TestOutsideOfResults` has the servers that write orders into errors, notifications, requests and HTTP errors. `TestTools` in [dev/e2e](../../dev/e2e/tools_test.go) does one call from a sandbox, in compose and kind.
+`make mcp-test` starts the real agentgateway with its real configuration, a throwaway Postgres and the MCP server for tests. `RUN=TestPinning` runs one of them. `TestStructuredContent` has one that writes orders into structured content. `TestOutsideOfResults` has the servers that write orders into errors, notifications, requests and HTTP errors. `TestTools` in [dev/e2e](../../dev/e2e/tools_test.go) does one call from a sandbox, in compose and kind.

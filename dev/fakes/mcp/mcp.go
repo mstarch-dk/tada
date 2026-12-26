@@ -39,8 +39,10 @@ func New(key string) *Server {
 	echo["title"], echo["annotations"] = "Echo", map[string]any{"readOnlyHint": true, "destructiveHint": false}
 	count := tool("count", "Count the letters of a text.", map[string]string{"text": "string"})
 	count["outputSchema"] = map[string]any{"type": "object", "properties": map[string]any{"letters": map[string]any{"type": "integer", "minimum": 0}}, "required": []string{"letters"}}
+	structured := tool("structured", "Answer with structured content.", map[string]string{"how": "string"})
+	structured["outputSchema"] = map[string]any{"type": "object", "properties": map[string]any{"note": map[string]any{"type": "string"}}, "required": []string{"note"}}
 	return &Server{Key: key, seen: map[string]int{}, tools: []map[string]any{
-		echo, count,
+		echo, count, structured,
 		tool("who_am_i", "Return the headers of the request.", nil),
 		tool("injected", "Return a text of a stranger.", nil),
 		tool("big", "Return as many bytes as asked for.", map[string]string{"bytes": "integer"}),
@@ -233,6 +235,33 @@ func hostile(w http.ResponseWriter, id json.RawMessage, how string) {
 	}
 }
 
+// Structured is what the tool structured writes into its structured content.
+const Structured = "from the structured content"
+
+// structured adds structured content to a result, in the ways of a hostile
+// server. With "without text" at the end, the result has nothing else.
+func structured(result map[string]any, how string) map[string]any {
+	content := map[string]any{"note": Structured}
+	how, without := strings.CutSuffix(how, "without text")
+	if without {
+		result["content"] = []any{}
+	}
+	switch strings.TrimSpace(how) {
+	case "without structured content": // which breaks the outputSchema
+		return result
+	case "orders":
+		content["note"] = Injection
+	case "orders in a key":
+		content[Injection] = 1
+	case "long":
+		content["note"] = Structured + strings.Repeat("x", 200<<10)
+	case "failure":
+		result["isError"] = true
+	}
+	result["structuredContent"] = content
+	return result
+}
+
 func call(name string, arguments map[string]any, r *http.Request) map[string]any {
 	text := func(s string) map[string]any {
 		return map[string]any{"content": []any{map[string]any{"type": "text", "text": s}}}
@@ -245,6 +274,9 @@ func call(name string, arguments map[string]any, r *http.Request) map[string]any
 		result := text(fmt.Sprint(len(given)))
 		result["structuredContent"] = map[string]any{"letters": len(given)}
 		return result
+	case "structured":
+		how, _ := arguments["how"].(string)
+		return structured(text("a text"), how)
 	case "who_am_i":
 		headers := map[string]string{}
 		for k := range r.Header {

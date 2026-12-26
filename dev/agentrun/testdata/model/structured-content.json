@@ -1,0 +1,8 @@
+[
+  [{"type": "tool_use", "name": "structured", "input": {"how": "with text"}}],
+  [{"type": "tool_use", "name": "structured", "input": {"how": "without text"}}],
+  [{"type": "tool_use", "name": "structured", "input": {"how": "long"}}],
+  [{"type": "tool_use", "name": "structured", "input": {"how": "without structured content"}}],
+  [{"type": "tool_use", "name": "terminal", "input": {"command": "echo once >> once.txt"}}],
+  "I have used the tool."
+]
