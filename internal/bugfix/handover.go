@@ -207,21 +207,8 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	if err != nil {
 		return nil, work, err
 	}
-	// From the backlog, and not from what the agent says about the item.
-	var criteria []backlog.Criterion
-	if work.Type, criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes); err != nil {
+	if work, err = a.workOf(ctx, run); err != nil {
 		return nil, work, err
-	}
-	work.Texts = map[int]string{}
-	for _, c := range criteria {
-		work.Criteria, work.Texts[int(c.Number)] = append(work.Criteria, int(c.Number)), c.Text
-	}
-	settings, err := parseSettings(run.Settings)
-	if err != nil {
-		return nil, work, err
-	}
-	if settings.Pipeline == workName { // the type that a person confirmed for this run
-		work.Type = run.WorkType
 	}
 	at := slices.IndexFunc(refs, func(ref artifact.Ref) bool { return ref.Kind == definition.Plan })
 	if at < 0 {
@@ -236,6 +223,28 @@ func (a *Activities) plan(ctx context.Context, in StepInput, step uuid.UUID, run
 	}
 	work.Plan = &artifact.Plan{}
 	return plan, work, json.Unmarshal(content, work.Plan)
+}
+
+// workOf is what the gates have to know about the work of a run, without the plan
+// of the agent.
+func (a *Activities) workOf(ctx context.Context, run db.GetRunRow) (work gates.Work, err error) {
+	// From the backlog, and not from what the agent says about the item.
+	var criteria []backlog.Criterion
+	if work.Type, criteria, err = backlog.WorkOf(ctx, db.New(a.Pool), run.WorkItemID.Bytes); err != nil {
+		return work, err
+	}
+	work.Texts = map[int]string{}
+	for _, c := range criteria {
+		work.Criteria, work.Texts[int(c.Number)] = append(work.Criteria, int(c.Number)), c.Text
+	}
+	settings, err := parseSettings(run.Settings)
+	if err != nil {
+		return work, err
+	}
+	if settings.Pipeline == workName { // the type that a person confirmed for this run
+		work.Type = run.WorkType
+	}
+	return work, nil
 }
 
 // reviewed returns what the reviewer found in the change, or nothing. In old

@@ -7,7 +7,7 @@ import { App } from "./App";
 import { connect } from "./api";
 import { SessionService } from "./gen/tada/v1/auth_pb";
 import {
-  BacklogItemDetailsSchema, BacklogItemSchema, BacklogRequestSchema, BacklogService, HistoryEntrySchema, MilestoneSchema, type CreateItemRequest, type EditItemsRequest, type TakeItemRequest,
+  BacklogItemDetailsSchema, BacklogItemSchema, BacklogRequestSchema, BacklogService, HistoryEntrySchema, MilestoneSchema, type CreateItemRequest, type EditItemsRequest, type ListItemsRequest, type TakeItemRequest,
 } from "./gen/tada/v1/backlog_pb";
 import { OverviewService } from "./gen/tada/v1/overview_pb";
 
@@ -21,6 +21,7 @@ const change = (field: string, changedBy: string, after = "x") => create(History
 let edits: EditItemsRequest[];
 let created: CreateItemRequest[];
 let taken: TakeItemRequest[];
+let listed: ListItemsRequest[];
 let server: { role: string; items: Item[]; details: Details; history: ReturnType<typeof change>[]; requests: MessageInitShape<typeof BacklogRequestSchema>[]; milestones: MessageInitShape<typeof MilestoneSchema>[]; undecided: string[]; refuse?: ConnectError };
 
 /** What `server` says, for the page at the address where the browser is. */
@@ -29,7 +30,10 @@ function show() {
     service(SessionService, { getCaller: () => ({ person: { id: "p", login: "mona", roles: [server.role] } }) });
     service(OverviewService, { listRuns: () => ({ runs: server.undecided.map((workItemId) => ({ id: run, workItemId })) }) });
     service(BacklogService, {
-      listItems: () => ({ items: server.items }),
+      listItems(request) {
+        listed.push(request);
+        return { items: server.items };
+      },
       listRequests: () => ({ requests: server.requests }),
       listMilestones: () => ({ milestones: server.milestones }),
       getItem: () => ({ details: server.details }),
@@ -65,6 +69,7 @@ beforeEach(() => {
   edits = [];
   created = [];
   taken = [];
+  listed = [];
   server = { role: "operator", items: [], details: { item: item("MR-1") }, history: [change("created", "mona")], requests: [], milestones: [], undecided: [] };
 });
 afterEach(cleanup);
@@ -217,6 +222,66 @@ test("an item moves within its priority, and a move that came too late says so",
   expect(screen.queryByLabelText("Move MR-3 down")).toBeNull();
 });
 
+const inAddress = () => Object.fromEntries(new URLSearchParams(window.location.search));
+
+test("the address has every filter, and a reload shows the same list", async () => {
+  open(`${backlog}?view=list`, { items: [item("MR-1")], milestones: [{ key: "m-1", title: "Phase 1" }] });
+  await screen.findByLabelText("Move MR-1 up");
+  fireEvent.change(screen.getByLabelText("Assigned to"), { target: { value: " mona " } });
+  fireEvent.change(screen.getByLabelText("Taken by"), { target: { value: "tada" } });
+  fireEvent.change(screen.getByLabelText("Label"), { target: { value: "ui" } });
+  // A choice takes along what was typed before.
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "bug" } });
+  expect(inAddress()).toEqual({ view: "list", assignee: "mona", taken: "tada", label: "ui", type: "bug" });
+  fireEvent.change(screen.getByLabelText("Priority"), { target: { value: "high" } });
+  fireEvent.change(screen.getByLabelText("Can begin or blocked"), { target: { value: "blocked" } });
+  fireEvent.change(screen.getByLabelText("State"), { target: { value: "in_progress" } });
+  fireEvent.change(await screen.findByLabelText("Milestone"), { target: { value: "m-1" } });
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "total" } });
+  fireEvent.submit(screen.getByLabelText("Search"));
+  const wanted = {
+    search: "total", states: ["in_progress"], milestone: "m-1", labels: ["ui"], assignee: "mona", takenBy: "tada", types: ["bug"], priorities: ["high"], onlyReady: false, onlyBlocked: true, onlyMine: false,
+  };
+  await waitFor(() => expect(listed.at(-1)).toMatchObject(wanted));
+  cleanup();
+  listed = [];
+  show();
+  await waitFor(() => expect(listed.at(-1)).toMatchObject(wanted));
+  expect(screen.getByLabelText<HTMLInputElement>("Taken by").value).toBe("tada");
+  expect(screen.getByLabelText<HTMLSelectElement>("Can begin or blocked").value).toBe("blocked");
+});
+
+test("my work is one click away, also from the map, and says when there is none", async () => {
+  open(backlog, { items: [item("MR-1", { assignees: ["mona", "@claude"], takenBy: "claude, the assistant of mona" })] });
+  fireEvent.click(await screen.findByText("My work"));
+  await screen.findByText(/taken by claude, the assistant of mona · assigned to mona, @claude/);
+  expect(listed.at(-1)).toMatchObject({ onlyMine: true, assignee: "", takenBy: "" }); // the server knows who asks
+  expect(screen.getByText("My work").getAttribute("aria-current")).toBe("page");
+  expect(screen.getByText("List and order").getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByLabelText("Move MR-1 up")).toBeNull();
+  cleanup();
+  open(`${backlog}?view=list&mine=1`, { items: [] });
+  await screen.findByText("You have taken no open item, and none is assigned to you.");
+});
+
+test("active filters are removed one by one or all at once, and the keyboard goes on from there", async () => {
+  open(`${backlog}?view=list&mine=1&type=bug&work=ready&milestone=m-1&taken=mona`, { items: [], milestones: [{ key: "m-1", title: "Phase 1" }] });
+  await screen.findByText("No item fits all the filters.");
+  const names = () => [...screen.getByRole("group", { name: "Active filters" }).querySelectorAll("button")].map((b) => b.textContent);
+  await waitFor(() => expect(names()).toEqual(["My work ×", "Milestone: Phase 1 ×", "Taken by: mona ×", "Type: bug ×", "Can begin ×", "Remove all"]));
+  fireEvent.click(screen.getByLabelText("Remove the filter Taken by: mona"));
+  expect(inAddress()).toEqual({ view: "list", mine: "1", type: "bug", work: "ready", milestone: "m-1" });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Remove the filter Type: bug")));
+  expect(screen.getByLabelText<HTMLInputElement>("Taken by").value).toBe("");
+  fireEvent.click(screen.getByLabelText("Remove the filter Can begin"));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Remove the filter Type: bug")));
+  fireEvent.click(screen.getByText("Remove all"));
+  expect(inAddress()).toEqual({ view: "list" });
+  await waitFor(() => expect(names()).toEqual([]));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Active filters" }));
+  await screen.findByText("There are no open items.");
+});
+
 test("a new item has what the person wrote", async () => {
   open(`${backlog}/new?parent=MR-1`);
   fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Totals" } });
@@ -346,8 +411,8 @@ const attack = [
 function onlyText(container: HTMLElement) {
   for (const details of container.querySelectorAll("details")) details.open = true;
   expect(container.querySelectorAll("img, script, iframe, style, object, embed, link, base, svg:not(.map)")).toHaveLength(0);
-  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new(\?(parent|blocks|from)=[A-Z]+-\d+)?$|release$|view=list$)))|runs\/[0-9a-f-]+$)/);
-  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role"];
+  for (const link of container.querySelectorAll("a")) expect(link.getAttribute("href")).toMatch(/^\/($|assistants$|models$|backlog($|\/acme\/market-radar($|[?/]([A-Z]+-\d+$|new(\?(parent|blocks|from)=[A-Z]+-\d+)?$|release$|view=list(&mine=1)?$)))|runs\/[0-9a-f-]+$)/);
+  const allowed = ["class", "href", "open", "aria-current", "aria-label", "scope", "title", "datetime", "type", "name", "value", "placeholder", "rows", "max", "min", "step", "disabled", "checked", "role", "tabindex"];
   const drawing = ["width", "height", "viewBox", "x", "y", "d", "class"];
   for (const element of container.querySelectorAll("*")) {
     const names = element.namespaceURI === "http://www.w3.org/2000/svg" ? drawing : allowed;
@@ -377,7 +442,8 @@ test("hostile text on the map and in the list is only text", async () => {
   onlyText(map.container);
   expect(map.container.querySelectorAll("a").length).toBeGreaterThan(5);
   cleanup();
-  const list = open(`${backlog}?view=list`, more);
+  // Any text can stand in an address too.
+  const list = open(`${backlog}?view=list&${new URLSearchParams(["q", "state", "milestone", "label", "assignee", "taken", "type", "priority", "work"].map((name) => [name, attack]))}`, more);
   await waitFor(() => expect(list.container.querySelector("tbody")).not.toBeNull());
   onlyText(list.container);
   expect(fetched).not.toHaveBeenCalled();

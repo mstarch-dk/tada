@@ -60,9 +60,11 @@ This adds four rules:
 
 *Note 2026-12-25, TASK-30.2 [Pull requests without an approval], part 2 of 4: built. `main` on Forgejo is a plain copy of the product's `main`, each run begins there, and each approved change has its own pull request ([picture](../architecture/promotion.md#each-change-stands-alone)). `staging/main`, its reset and its repair are gone, and with them rules 1 and 4 of the result above. Rules 2 and 3 hold. Results and the approval belong to the tree of the change and stay when `main` moves; until part 3, only GitHub's CI tests a change together with a newer `main`.*
 
+*Note 2026-12-26, TASK-30.2, part 3 of 4: the prepared row below is built ([how it works](../architecture/promotion.md#the-prepared-row)). While a pull request is open, tada looks every 10 seconds, or less often with more than five of them, to stay far below GitHub's limit. The states of the row have no branches of their own: all of them are in the history of `candidate`. A change that the gates refuse only together with others is tried twice, and then left out until something changes.*
+
 ## Note 2026-12-22: independent changes, and a prepared row for the merges
 
-*From the prototype of TASK-30.1 [Independent changes side by side]; [dev/sidebyside](../../dev/sidebyside/README.md) has the numbers and tests. Decided, but not built yet: it replaces rule 1 above when TASK-30.2 [Pull requests without an approval in tada] is done. Until then, everything above holds.*
+*From the prototype of TASK-30.1 [Independent changes side by side]; [dev/sidebyside](../../dev/sidebyside/README.md) has the numbers and tests. It replaces rule 1 above, and is built since 2026-12-26.*
 
 **Each change is made and judged on the product's `main` alone and has its own pull request. Before the morning, tada also tests what `main` will be after each merge: change 1, then 1 and 2, then 1 to 3, and so on. After a merge, it brings only the next pull request up to date. Its tree was tested at night, so the gates do not run again, only GitHub's CI.**
 
@@ -106,7 +108,7 @@ Two limits keep `candidate` from becoming the old `staging/main`: **no independe
 
 - **One more round of gates for each change after the first,** at night. With tests that take seconds, this is nearly free. With slow ones it is the main cost. The gates also need a record of each foreseen `main`, one more run of the tests, unless those of the step before can serve.
 - **The order counts.** If a person closes a change or takes another one first, or commits to `main`, the results after it are lost. The next merge then waits for its gates once, and the others are tested meanwhile.
-- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Calculated, not built.*
+- **The look once a minute is nearly all of tada's own wait.** Looking every 10 seconds while pull requests are open would bring it from about 60 to about 11 seconds. *Built on 2026-12-26.*
 - **Each update removes an approval on GitHub,** so a person approves each pull request only when it is its turn.
 - **Not shown:** the real GitHub, whose answers take longer than those of a local Forgejo, and which needs a few more calls for a signed commit.
 

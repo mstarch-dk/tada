@@ -96,7 +96,9 @@ INSERT INTO item_pull_watch (repository_id, since, pulls_until) VALUES (id(1), n
 INSERT INTO run_classifications (run_id, class, source, step_id, rule) VALUES (id(1), 'budget_timeout', 'rule', id(1), 'over-limit');
 INSERT INTO failure_checks (run_id, rules_sha256) VALUES (id(1), repeat('a', 64));
 INSERT INTO product_looks (repository_id, looked_at, private, obstacles) VALUES (id(1), now(), false, '{}');
-INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);`
+INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES (id(1), id(1), 'r', false);
+INSERT INTO row_places (run_id, repository_id, position, state, base_commit, base_tree, commit_hash, tree_hash) VALUES (id(1), id(1), 1, 'testing', 'a', 'b', 'c', 'd');
+INSERT INTO row_checks (id, run_id, number, base_commit, base_tree, commit_hash, tree_hash, image, environment) VALUES (id(1), id(1), 1, 'a', 'b', 'c', 'd', 'i', 'e');`
 
 func TestEmptyDatabase(t *testing.T) {
 	conn := reset(t)
@@ -233,6 +235,10 @@ func TestRefused(t *testing.T) {
 			"UPDATE promotions SET approval_id = id(2), tree_hash = '" + treeB + "', approval_decision = 'rejected'"},
 		{"change the approved tree afterwards", "promotes_the_approved_tree",
 			"UPDATE approvals SET tree_hash = repeat('c', 40) WHERE id = id(1)"},
+		{"test two states of the row at a time", "one_row_check_at_a_time",
+			"INSERT INTO row_checks (run_id, number, base_commit, base_tree, commit_hash, tree_hash, image, environment) VALUES (id(1), 2, 'a', 'b', 'c', 'd', 'i', 'e')"},
+		{"a conflict in the row with a tree", "conflict_has_no_tree",
+			"UPDATE row_places SET state = 'conflict'"},
 		{"promote the same approval twice", "promotions_approval_id_key",
 			"INSERT INTO promotions (run_id, approval_id, tree_hash, staging_commit, repository_id, status) VALUES (id(1), id(1), '" + treeA + "', '" + treeA + "', id(1), 'closed')"},
 		{"two promotions of one run at a time", "one_active_promotion_for_each_run",

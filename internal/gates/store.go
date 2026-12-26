@@ -144,9 +144,9 @@ func (p Postgres) End(ctx context.Context, step uuid.UUID, report Report) (Repor
 		}
 		// Together with the end, because gates that run again after a crash can
 		// say something else. A step without fixed inputs hands over nothing: an
-		// evaluation, or a run from before TASK-21.26.
+		// evaluation, a run from before TASK-21.26, or the prepared row, whose run has ended.
 		handoff := artifact.Store{Pool: p.Pool, Objects: p.Objects}
-		if _, err := handoff.WriteIn(ctx, tx, step, report.Handoff()); err != nil && !errors.Is(err, artifact.ErrNotBegun) {
+		if _, err := handoff.WriteIn(ctx, tx, step, report.Handoff()); err != nil && !errors.Is(err, artifact.ErrNotBegun) && !errors.Is(err, artifact.ErrNotActive) {
 			return err
 		}
 		return q.EndStep(ctx, endStep(step, status, reason))

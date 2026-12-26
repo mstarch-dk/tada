@@ -38,6 +38,9 @@ func status(ctx context.Context, _ []string) error {
 	for _, h := range s.Held {
 		printf("HELD     %s: no run begins, because %s\n", oneLine(h.Repository), oneLine(h.Reason))
 	}
+	for _, p := range s.Row {
+		printf("row      %s\n", inRow(p))
+	}
 	for _, r := range s.Active {
 		printf("active   %s  %s, since %s\n", r.RunId, oneLine(r.Repository), r.Since.AsTime().Local().Format(time.DateTime))
 	}
@@ -59,6 +62,25 @@ func status(ctx context.Context, _ []string) error {
 	printf("%d of %d runs at once; %.2f of %.2f EUR spent in 24 hours, and active runs may still spend %.2f EUR\n",
 		len(s.Active), s.RunsAtOnce, float64(s.SpentMicroeuro)/1e6, float64(s.DayLimitMicroeuro)/1e6, float64(s.ReservedMicroeuro)/1e6)
 	return nil
+}
+
+// inRow is a line about an open change.
+func inRow(p *tadav1.RowPlace) string {
+	what := "waits for a decision"
+	if p.PullRequest > 0 {
+		what = fmt.Sprintf("pull request %d", p.PullRequest)
+	}
+	state := map[string]string{
+		"testing": "testing: its gates have not finished on the main that is foreseen",
+		"passed":  "passed: its gates passed on the main that is foreseen, and its turn comes later",
+		"ready":   "ready: up to date with main, and its gates passed",
+	}[p.State]
+	if state == "" {
+		state = "LEFT OUT, " + oneLine(p.State) + ": " + oneLine(p.Reason)
+	} else if p.Reason != "" {
+		state += "; " + oneLine(p.Reason)
+	}
+	return fmt.Sprintf("%s  %d. %s, %s: %s", oneLine(p.Repository), p.Position, oneLine(p.Item), what, state)
 }
 
 func paused(p *tadav1.Pause) string {

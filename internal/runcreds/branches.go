@@ -26,6 +26,9 @@ import (
 // everything is the rule for all branches (ADR-0016).
 const everything = "**"
 
+// candidate is the branch of internal/promotion/row.go.
+const candidate = "candidate"
+
 // ErrWriters means that the rule for all branches cannot go away now, because
 // somebody whom it restrains can write to the repository. The next round tries
 // again.
@@ -143,6 +146,12 @@ func (k *Keeper) deleteBranches(ctx context.Context, repository string) error {
 	if len(gone) == 0 {
 		return nil
 	}
+	// The presumed main has the commits of every change that ever stood in the row.
+	// integrations makes it again, without those that are gone. It goes first: after a
+	// crash, the branches that are left bring the next round here again.
+	if at := slices.IndexFunc(branches, func(b branch) bool { return b.Name == candidate }); at >= 0 {
+		gone = append([]branch{branches[at]}, gone...)
+	}
 	return k.exclusive(ctx, repository, func() error {
 		pushers, err := k.allBranches(ctx, repository)
 		if err != nil {
@@ -179,7 +188,11 @@ func (k *Keeper) withoutRule(ctx context.Context, repository string, gone []bran
 		if err != nil {
 			return fmt.Errorf("delete %s: %w", b.Name, err)
 		}
-		run, _ := runOf(b.Name)
+		run, ok := runOf(b.Name)
+		if !ok {
+			log.Printf("deleted the branch %s in %s, because it can have commits of deleted runs", b.Name, repository)
+			continue
+		}
 		log.Printf("deleted the branch %s in %s, whose run is deleted", b.Name, repository)
 		// After the deletion: an entry for a branch that is still there would
 		// be wrong, a missing one only incomplete. Not in the transaction of

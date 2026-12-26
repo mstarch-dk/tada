@@ -1,6 +1,6 @@
 # dev/sidebyside
 
-The prototype of TASK-30.1 [Independent changes side by side] for tada (Think, Architect, Develop, Assure). It answers two questions of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md): can changes that stand alone be open at the same time, and how does a person merge five of them in one sitting? **Nothing in use imports it, and the promotion of today is unchanged.** The decision is in [ADR-0010](../../docs/adr/0010-forgejo-as-staging-layer-with-github-as-product.md#note-2026-12-22-independent-changes-and-a-prepared-row-for-the-merges).
+The prototype of TASK-30.1 [Independent changes side by side] for tada (Think, Architect, Develop, Assure). It answers two questions of [ADR-0040](../../docs/adr/0040-tada-works-unattended-a-person-releases-the-work-and-merges-on-github.md): can changes that stand alone be open at the same time, and how does a person merge five of them in one sitting? **Nothing in use imports it.** The real one is in [internal/promotion](../../internal/promotion/row.go) since 2026-12-26, and this prototype goes when TASK-30.2 [Pull requests without an approval in tada] is done. The decision is in [ADR-0010](../../docs/adr/0010-forgejo-as-staging-layer-with-github-as-product.md#note-2026-12-22-independent-changes-and-a-prepared-row-for-the-merges).
 
 ```bash
 go test ./dev/sidebyside                             # on plain git, about half a minute

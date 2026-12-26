@@ -82,7 +82,7 @@ func (a API) ListItems(ctx context.Context, req *connect.Request[tadav1.ListItem
 		return answer[tadav1.ListItemsResponse](nil, err)
 	}
 	found, err := a.Backlog.List(ctx, actor, repository, Filter{
-		States: m.States, Types: m.Types, Priorities: m.Priorities, Labels: m.Labels, Milestone: m.Milestone, Parent: m.Parent, Assignee: m.Assignee,
+		States: m.States, Types: m.Types, Priorities: m.Priorities, Labels: m.Labels, Milestone: m.Milestone, Parent: m.Parent, Assignee: m.Assignee, TakenBy: m.TakenBy, Mine: m.OnlyMine,
 		Search: m.Search, OnlyReady: m.OnlyReady, OnlyBlocked: m.OnlyBlocked, OnlyWithQuestions: m.OnlyWithQuestions, ForPerson: m.ForPerson,
 	})
 	total := len(found)
