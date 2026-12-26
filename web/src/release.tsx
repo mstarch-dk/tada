@@ -5,6 +5,7 @@ import { Choice } from "./edit";
 import type { BacklogItemDetails } from "./gen/tada/v1/backlog_pb";
 import type { ForeseenRequest, PreviewReleaseResponse, ReleasePreview } from "./gen/tada/v1/release_pb";
 import { AnswerForm, RequestEntry, type SendAnswer } from "./requests";
+import { modeChoices } from "./mode";
 import { Costs, Duplicates, RefusedWorkForm } from "./releasecheck";
 import { Block, Text } from "./text";
 import { backlogAddress, Badge, go, ItemLink, Link, mayChange, Problem, Section } from "./ui";
@@ -75,6 +76,8 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   if (data && !first.current) first.current = Object.fromEntries(data.items.filter((i) => !i.refused && !i.details!.item!.released).map((i) => [i.details!.item!.number, textOf(i.details!, data.parents)]));
   const accepted = changed ?? first.current;
   const [types, setTypes] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<string>();
+  const [modesOf, setModesOf] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<ConnectError>();
   const [released, setReleased] = useState(0);
@@ -85,6 +88,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const isChosen = (i: ReleasePreview) => !i.refused && accepted?.[i.details!.item!.number] === now(i);
   const isChanged = (i: ReleasePreview) => accepted?.[i.details!.item!.number] !== undefined && !isChosen(i) && !i.refused;
   const typeOf = (i: ReleasePreview) => types[i.details!.item!.number] ?? (data.types.includes(i.type) ? i.type : "");
+  const modeOf = (i: ReleasePreview) => modesOf[i.details!.item!.number] ?? mode ?? data.defaultMode;
   const lacksCriteria = (i: ReleasePreview) => data.typesWithCriteria.includes(typeOf(i)) && i.details!.acceptanceCriteria.length === 0;
   const chosen = data.items.filter(isChosen);
   const accept = (i: ReleasePreview, on: boolean) => {
@@ -109,7 +113,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
   const release = () =>
     void write(async () => {
       const parent = (number: string) => data.parents.find((p) => p.item!.number === number)?.item!.version ?? 0;
-      const items = chosen.map((i) => ({ number: i.details!.item!.number, version: i.details!.item!.version, type: typeOf(i), parentVersion: parent(i.details!.item!.parent) }));
+      const items = chosen.map((i) => ({ number: i.details!.item!.number, version: i.details!.item!.version, type: typeOf(i), mode: modeOf(i), parentVersion: parent(i.details!.item!.parent) }));
       await api.release.releaseItems({ repository, items });
       setReleased(items.length);
       setAccepted({});
@@ -137,6 +141,24 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
         </p>
       )}
       <Conditions data={data} />
+      <Section title="Where tada waits for you" note="The mode changes no check: the gates and the reviewer are the same in all three. You can change it later, also while tada works.">
+        {/* A choice for all takes back those for one item. */}
+        <Choice name="Mode of all items" value={mode ?? data.defaultMode} options={modeChoices} onChange={(all) => (setMode(all), setModesOf({}))} />
+        {data.needsApproval.length === 0 ? (
+          <p className="note">In auto and plan, a change that meets its gates becomes a pull request without your approval in tada. A person merges it on GitHub, always.</p>
+        ) : (
+          <>
+            <p className="note">In this repository, a person approves every change in tada before it goes to GitHub, in auto and plan too:</p>
+            <ul>
+              {data.needsApproval.map((why) => (
+                <li key={why}>
+                  <Text>{why}</Text>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Section>
       <Section title={`Questions to answer first: ${data.requests.length + data.foreseen.length}`} note="An item begins only when each request that it waits for has a yes.">
         {data.requests.length + data.foreseen.length === 0 && <p className="note">tada foresees none. A run can still find one: it then ends, and asks.</p>}
         <ul className="rows">
@@ -167,6 +189,7 @@ function Decide({ api, repository, numbers, roles }: { api: Api; repository: str
                   </label>
                 </h3>
                 {isChosen(i) && <Choice name={`Type of ${item.number}`} value={typeOf(i)} options={data.types} empty="Choose" onChange={(type) => setTypes({ ...types, [item.number]: type })} />}
+                {isChosen(i) && data.items.length > 1 && <Choice name={`Mode of ${item.number}`} value={modeOf(i)} options={modeChoices} onChange={(one) => setModesOf({ ...modesOf, [item.number]: one })} />}
               </div>
               {i.refused && (
                 <p className="warning">

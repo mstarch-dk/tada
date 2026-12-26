@@ -3,6 +3,7 @@
 package runcontrol
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -134,5 +135,8 @@ func TestUnattended(t *testing.T) {
 	require.ErrorContains(t, err, "never changes its own code")
 	w.exec("INSERT INTO unattended_permissions (repository_id, allowed_by, reason, private) VALUES ($1, $2, 'r', false)", own, owner)
 	require.Contains(t, state("mstarch-dk/tada").Missing[0], "never changes its own code")
-	require.ErrorContains(t, MayStartWithout(t.Context(), db.New(w.pool), pgtype.UUID{Bytes: own, Valid: true}), "never changes its own code")
+	now, err := db.New(w.pool).GetUnattended(t.Context(), pgtype.UUID{Bytes: own, Valid: true})
+	require.NoError(t, err)
+	now.AllowedAt = pgtype.Timestamptz{Time: time.Now(), Valid: true}
+	require.Contains(t, strings.Join(Unattended(now).Without(time.Now()), " "), "never changes its own code")
 }

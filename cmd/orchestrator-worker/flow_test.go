@@ -52,6 +52,7 @@ import (
 	"tada/internal/agentrun"
 	"tada/internal/artifact"
 	"tada/internal/auth"
+	"tada/internal/backlog"
 	"tada/internal/bugfix"
 	"tada/internal/definition"
 	"tada/internal/dockerproxy"
@@ -716,7 +717,7 @@ func TestKillWaits(t *testing.T) {
 			t.Run(name+" "+when, func(t *testing.T) {
 				w.reset(t)
 				restarts := w.worker(t, "TEST_GATES=quick", "KILL_ACTIVITY="+name, "KILL_WHEN="+when, "KILL_MARK="+filepath.Join(t.TempDir(), "mark"))
-				run := w.startWaiting(t, "plans-and-fixes", "plan")
+				run := w.startIn(t, "plans-and-fixes", "plan")
 				wait := w.waits(t, run)
 				w.moveMain(t)
 				w.answer(t, run, wait, "", nil)
@@ -962,10 +963,10 @@ func TestEnds(t *testing.T) {
 	w.onlyReferences(t, runs["asks-in-its-plan"], "How many items does a page have")
 }
 
-func (w *world) startWaiting(t *testing.T, agent, waits string) uuid.UUID {
+func (w *world) startIn(t *testing.T, agent, mode string) uuid.UUID {
 	t.Helper()
 	req := request(w.item(t, issue), agent)
-	req.Msg.Waits = waits
+	req.Msg.Mode = mode
 	answer, err := w.runs.StartRun(t.Context(), req)
 	require.NoError(t, err)
 	return uuid.MustParse(answer.Msg.RunId)
@@ -1020,7 +1021,7 @@ func TestWaits(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
 	w.worker(t, "TEST_GATES=quick")
-	run := w.startWaiting(t, "asks-before-the-work", "plan")
+	run := w.startIn(t, "asks-before-the-work", "plan")
 	wait := w.waits(t, run)
 	require.Equal(t, "question", wait.Kind)
 	require.Len(t, wait.Questions, 1)
@@ -1058,16 +1059,65 @@ func TestWaits(t *testing.T) {
 	w.onlyReferences(t, run, "How many items does a page have", "As many as fit", "NOTES.md")
 }
 
+// TestSameGatesInEachMode: criterion 6 of TASK-30.4. The same change passes the same
+// gates in all three modes. They differ only in where the run waits. The fourth run
+// gets from plan to auto while it waits, and goes on without another word.
+func TestSameGatesInEachMode(t *testing.T) {
+	w := newWorld(t)
+	w.reset(t)
+	w.worker(t) // with the real gates
+	type passed struct {
+		Tree, Requirements string
+		Gates              []string
+	}
+	runs := map[string]uuid.UUID{}
+	for name, mode := range map[string]string{"auto": "auto", "plan": "plan", "manual": "manual", "plan, then auto": "plan"} {
+		runs[name] = w.startIn(t, "plans-and-fixes", mode)
+	}
+	for _, name := range []string{"plan", "manual"} {
+		wait := w.waits(t, runs[name])
+		require.Equal(t, "plan", wait.Kind, name)
+		w.answer(t, runs[name], wait, "", nil)
+	}
+	changed := runs["plan, then auto"]
+	wait := w.waits(t, changed)
+	operator := auth.Caller{ID: uuid.MustParse(w.text(t, "SELECT started_by::text FROM runs WHERE id = $1", changed)), Login: "operator", Roles: []auth.Role{auth.Operator}}
+	repo := uuid.MustParse(w.text(t, "SELECT i.repository_id::text FROM runs r JOIN work_items i ON i.id = r.work_item_id WHERE r.id = $1", changed))
+	_, went, err := backlog.Backlog{Pool: w.pool, Service: "api"}.ChangeMode(t.Context(), backlog.Person(operator), repo, []backlog.Choice{{Number: wait.Item, Version: wait.ItemVersion}}, backlog.ModeAuto, false)
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{changed}, went)
+
+	results := map[string]passed{}
+	for name, run := range runs {
+		state := w.delivered(t, run)
+		p := passed{Tree: state.StagingTree, Requirements: w.text(t, "SELECT requirements::text FROM runs WHERE id = $1", run)}
+		for _, step := range state.Steps {
+			for _, g := range step.Gates {
+				assert.Equal(t, "passed", g.Outcome, "%s: %s: %s", name, g.Gate, g.Summary)
+				p.Gates = append(p.Gates, step.Name+" "+g.Gate+" "+g.Outcome+" "+g.TreeHash)
+			}
+		}
+		slices.Sort(p.Gates) // those of a stage run side by side
+		results[name] = p
+		waited := w.count(t, "SELECT count(*) FROM run_waits WHERE run_id = $1", run)
+		assert.Equal(t, name != "auto", waited == 1, "%s waited %d times", name, waited)
+	}
+	require.NotEmpty(t, results["auto"].Gates)
+	for name, p := range results {
+		assert.Equal(t, results["auto"], p, name)
+	}
+}
+
 // TestWaitsDuringTheWork: the work until then stays, and comes to the newer
 // main. A run that is stopped while it waits ends its workflow.
 func TestWaitsDuringTheWork(t *testing.T) {
 	w := newWorld(t)
 	w.reset(t)
 	w.worker(t, "TEST_GATES=quick")
-	run, stopped := w.start(t, "asks-during-the-work", issue), w.startWaiting(t, "plans-and-fixes", "plan")
+	run, stopped := w.start(t, "asks-during-the-work", issue), w.startIn(t, "plans-and-fixes", "plan")
 	// Not from the start, or the agent would have to leave a plan first.
 	w.until(t, run, "the first try", func(r *tadav1.GetRunResponse) bool { return slices.Contains(names(r), "commit 1 succeeded") })
-	_, err := w.pool.Exec(t.Context(), "UPDATE runs SET waits = 'questions' WHERE id = $1", run)
+	_, err := w.pool.Exec(t.Context(), "UPDATE runs SET mode = 'manual' WHERE id = $1", run)
 	require.NoError(t, err)
 	wait := w.waits(t, run)
 	require.Equal(t, "question", wait.Kind)
@@ -1342,7 +1392,7 @@ func TestHistory(t *testing.T) {
 		}
 	}
 	w.reset(t)
-	run := w.startWaiting(t, "plans-and-fixes", "plan")
+	run := w.startIn(t, "plans-and-fixes", "plan")
 	w.answer(t, run, w.waits(t, run), "", nil)
 	w.end(t, run)
 	w.history(t, bugfix.WorkflowID(run), filepath.Join(dir, cmp.Or(os.Getenv("HISTORY_VERSION"), "v5")+"-waits.json"))

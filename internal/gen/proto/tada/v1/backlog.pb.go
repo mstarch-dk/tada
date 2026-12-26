@@ -3947,8 +3947,11 @@ type BacklogSettings struct {
 	// Of new numbers, such as MR.
 	Prefix string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
 	// The definition of done that a new item gets.
-	DoneDefaults  []string `protobuf:"bytes,2,rep,name=done_defaults,json=doneDefaults,proto3" json:"done_defaults,omitempty"`
-	Version       int32    `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	DoneDefaults []string `protobuf:"bytes,2,rep,name=done_defaults,json=doneDefaults,proto3" json:"done_defaults,omitempty"`
+	Version      int32    `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// auto, plan or manual: of a release or a run for which nobody chooses one.
+	// Empty in a change: it stays.
+	DefaultMode   string `protobuf:"bytes,4,opt,name=default_mode,json=defaultMode,proto3" json:"default_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4002,6 +4005,13 @@ func (x *BacklogSettings) GetVersion() int32 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *BacklogSettings) GetDefaultMode() string {
+	if x != nil {
+		return x.DefaultMode
+	}
+	return ""
 }
 
 type GetBacklogSettingsRequest struct {
@@ -4576,11 +4586,12 @@ const file_tada_v1_backlog_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\"\x18\n" +
-	"\x16WithdrawAnswerResponse\"h\n" +
+	"\x16WithdrawAnswerResponse\"\x8b\x01\n" +
 	"\x0fBacklogSettings\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12#\n" +
 	"\rdone_defaults\x18\x02 \x03(\tR\fdoneDefaults\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\x05R\aversion\";\n" +
+	"\aversion\x18\x03 \x01(\x05R\aversion\x12!\n" +
+	"\fdefault_mode\x18\x04 \x01(\tR\vdefaultMode\";\n" +
 	"\x19GetBacklogSettingsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

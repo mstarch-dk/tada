@@ -129,8 +129,8 @@ func printRun(to io.Writer, id string, run *tadav1.GetRunResponse) {
 			break
 		}
 		line("\nin staging: commit %s, tree %s, for %s", oneLine(run.StagingCommit), oneLine(run.StagingTree), euro(run.CostMicroeuro))
-		if run.Change == "undecided" && run.WithoutApproval {
-			line("tada opens the pull request without an approval, unless something is missing: tada review %s", id)
+		if run.Change == "undecided" && (run.Mode == "auto" || run.Mode == "plan") {
+			line("In the mode %s, tada opens the pull request without an approval, unless something needs a person: tada review %s says so", run.Mode, id)
 		} else if run.Change == "undecided" {
 			line("An approver decides now: tada review %s", id)
 		}
@@ -150,9 +150,9 @@ func fate(run *tadav1.GetRunResponse) string {
 		because = ": " + oneLine(reason)
 	}
 	who := "A person approved it"
-	if run.WithoutApproval {
+	if run.Mode == "auto" || run.Mode == "plan" {
 		// It can still have needed one, which tada review shows.
-		who = "It was started to need no approval"
+		who = "Its mode, " + run.Mode + ", asks for no approval"
 	}
 	switch run.Change {
 	case "undecided":

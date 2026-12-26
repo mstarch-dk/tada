@@ -569,6 +569,9 @@ message BacklogSettings {
   // The definition of done that a new item gets.
   repeated string done_defaults = 2;
   int32 version = 3;
+  // auto, plan or manual: of a release or a run for which nobody chooses one.
+  // Empty in a change: it stays.
+  string default_mode = 4;
 }
 
 message GetBacklogSettingsRequest {

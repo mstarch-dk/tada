@@ -94,8 +94,13 @@ type PreviewReleaseResponse struct {
 	// The types of work that need acceptance criteria.
 	TypesWithCriteria []string     `protobuf:"bytes,8,rep,name=types_with_criteria,json=typesWithCriteria,proto3" json:"types_with_criteria,omitempty"`
 	Cost              *ReleaseCost `protobuf:"bytes,9,opt,name=cost,proto3" json:"cost,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Of the repository: the one of an item for which nobody chooses another.
+	DefaultMode string `protobuf:"bytes,10,opt,name=default_mode,json=defaultMode,proto3" json:"default_mode,omitempty"`
+	// Why a change needs an approval in tada in the modes auto and plan too. Empty:
+	// it goes to GitHub without one, if it meets what its gates ask.
+	NeedsApproval []string `protobuf:"bytes,11,rep,name=needs_approval,json=needsApproval,proto3" json:"needs_approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewReleaseResponse) Reset() {
@@ -187,6 +192,20 @@ func (x *PreviewReleaseResponse) GetTypesWithCriteria() []string {
 func (x *PreviewReleaseResponse) GetCost() *ReleaseCost {
 	if x != nil {
 		return x.Cost
+	}
+	return nil
+}
+
+func (x *PreviewReleaseResponse) GetDefaultMode() string {
+	if x != nil {
+		return x.DefaultMode
+	}
+	return ""
+}
+
+func (x *PreviewReleaseResponse) GetNeedsApproval() []string {
+	if x != nil {
+		return x.NeedsApproval
 	}
 	return nil
 }
@@ -759,6 +778,9 @@ type ItemRelease struct {
 	Type string `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
 	// The version of its parent that the person has read. 0: it has none.
 	ParentVersion int32 `protobuf:"varint,4,opt,name=parent_version,json=parentVersion,proto3" json:"parent_version,omitempty"`
+	// Where tada waits for a person: auto, plan or manual (ADR-0040). Empty: the
+	// default of the repository.
+	Mode          string `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -821,6 +843,13 @@ func (x *ItemRelease) GetParentVersion() int32 {
 	return 0
 }
 
+func (x *ItemRelease) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 type ReleaseItemsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*BacklogItem         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -865,6 +894,183 @@ func (x *ReleaseItemsResponse) GetItems() []*BacklogItem {
 	return nil
 }
 
+type ChangeModeRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Items      []*ItemMode            `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// auto, plan or manual.
+	Mode string `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Refuse a mode with fewer stops than an item has now, also to a person. For a
+	// client that is no place for that decision, such as the command line.
+	OnlyMoreStops bool `protobuf:"varint,4,opt,name=only_more_stops,json=onlyMoreStops,proto3" json:"only_more_stops,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeModeRequest) Reset() {
+	*x = ChangeModeRequest{}
+	mi := &file_tada_v1_release_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeModeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeModeRequest) ProtoMessage() {}
+
+func (x *ChangeModeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeModeRequest.ProtoReflect.Descriptor instead.
+func (*ChangeModeRequest) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ChangeModeRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *ChangeModeRequest) GetItems() []*ItemMode {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ChangeModeRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *ChangeModeRequest) GetOnlyMoreStops() bool {
+	if x != nil {
+		return x.OnlyMoreStops
+	}
+	return false
+}
+
+type ItemMode struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Number string                 `protobuf:"bytes,1,opt,name=number,proto3" json:"number,omitempty"`
+	// The version that the caller has read.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ItemMode) Reset() {
+	*x = ItemMode{}
+	mi := &file_tada_v1_release_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ItemMode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ItemMode) ProtoMessage() {}
+
+func (x *ItemMode) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ItemMode.ProtoReflect.Descriptor instead.
+func (*ItemMode) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ItemMode) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *ItemMode) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+type ChangeModeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*BacklogItem         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The runs that waited for a yes to their plan and go on now.
+	WentOn        []string `protobuf:"bytes,2,rep,name=went_on,json=wentOn,proto3" json:"went_on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeModeResponse) Reset() {
+	*x = ChangeModeResponse{}
+	mi := &file_tada_v1_release_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeModeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeModeResponse) ProtoMessage() {}
+
+func (x *ChangeModeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_tada_v1_release_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeModeResponse.ProtoReflect.Descriptor instead.
+func (*ChangeModeResponse) Descriptor() ([]byte, []int) {
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ChangeModeResponse) GetItems() []*BacklogItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ChangeModeResponse) GetWentOn() []string {
+	if x != nil {
+		return x.WentOn
+	}
+	return nil
+}
+
 type EndReleaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -876,7 +1082,7 @@ type EndReleaseRequest struct {
 
 func (x *EndReleaseRequest) Reset() {
 	*x = EndReleaseRequest{}
-	mi := &file_tada_v1_release_proto_msgTypes[12]
+	mi := &file_tada_v1_release_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +1094,7 @@ func (x *EndReleaseRequest) String() string {
 func (*EndReleaseRequest) ProtoMessage() {}
 
 func (x *EndReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[12]
+	mi := &file_tada_v1_release_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +1107,7 @@ func (x *EndReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndReleaseRequest.ProtoReflect.Descriptor instead.
 func (*EndReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{12}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *EndReleaseRequest) GetRepository() string {
@@ -934,7 +1140,7 @@ type EndReleaseResponse struct {
 
 func (x *EndReleaseResponse) Reset() {
 	*x = EndReleaseResponse{}
-	mi := &file_tada_v1_release_proto_msgTypes[13]
+	mi := &file_tada_v1_release_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1152,7 @@ func (x *EndReleaseResponse) String() string {
 func (*EndReleaseResponse) ProtoMessage() {}
 
 func (x *EndReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tada_v1_release_proto_msgTypes[13]
+	mi := &file_tada_v1_release_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1165,7 @@ func (x *EndReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndReleaseResponse.ProtoReflect.Descriptor instead.
 func (*EndReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_tada_v1_release_proto_rawDescGZIP(), []int{13}
+	return file_tada_v1_release_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *EndReleaseResponse) GetItem() *BacklogItem {
@@ -978,7 +1184,7 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x18\n" +
-	"\anumbers\x18\x02 \x03(\tR\anumbers\"\xa3\x03\n" +
+	"\anumbers\x18\x02 \x03(\tR\anumbers\"\xed\x03\n" +
 	"\x16PreviewReleaseResponse\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.tada.v1.ReleasePreviewR\x05items\x12\x14\n" +
 	"\x05types\x18\x02 \x03(\tR\x05types\x123\n" +
@@ -988,7 +1194,10 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\x11may_pull_packages\x18\x06 \x01(\bR\x0fmayPullPackages\x125\n" +
 	"\aparents\x18\a \x03(\v2\x1b.tada.v1.BacklogItemDetailsR\aparents\x12.\n" +
 	"\x13types_with_criteria\x18\b \x03(\tR\x11typesWithCriteria\x12(\n" +
-	"\x04cost\x18\t \x01(\v2\x14.tada.v1.ReleaseCostR\x04cost\"\xfa\x01\n" +
+	"\x04cost\x18\t \x01(\v2\x14.tada.v1.ReleaseCostR\x04cost\x12!\n" +
+	"\fdefault_mode\x18\n" +
+	" \x01(\tR\vdefaultMode\x12%\n" +
+	"\x0eneeds_approval\x18\v \x03(\tR\rneedsApproval\"\xfa\x01\n" +
 	"\vReleaseCost\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x123\n" +
 	"\testimates\x18\x02 \x03(\v2\x15.tada.v1.CostEstimateR\testimates\x12.\n" +
@@ -1031,14 +1240,28 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12*\n" +
-	"\x05items\x18\x02 \x03(\v2\x14.tada.v1.ItemReleaseR\x05items\"z\n" +
+	"\x05items\x18\x02 \x03(\v2\x14.tada.v1.ItemReleaseR\x05items\"\x8e\x01\n" +
 	"\vItemRelease\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12%\n" +
-	"\x0eparent_version\x18\x04 \x01(\x05R\rparentVersion\"B\n" +
+	"\x0eparent_version\x18\x04 \x01(\x05R\rparentVersion\x12\x12\n" +
+	"\x04mode\x18\x05 \x01(\tR\x04mode\"B\n" +
 	"\x14ReleaseItemsResponse\x12*\n" +
-	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\"e\n" +
+	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\"\x98\x01\n" +
+	"\x11ChangeModeRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12'\n" +
+	"\x05items\x18\x02 \x03(\v2\x11.tada.v1.ItemModeR\x05items\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12&\n" +
+	"\x0fonly_more_stops\x18\x04 \x01(\bR\ronlyMoreStops\"<\n" +
+	"\bItemMode\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\tR\x06number\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion\"Y\n" +
+	"\x12ChangeModeResponse\x12*\n" +
+	"\x05items\x18\x01 \x03(\v2\x14.tada.v1.BacklogItemR\x05items\x12\x17\n" +
+	"\awent_on\x18\x02 \x03(\tR\x06wentOn\"e\n" +
 	"\x11EndReleaseRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1046,11 +1269,13 @@ const file_tada_v1_release_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\">\n" +
 	"\x12EndReleaseResponse\x12(\n" +
-	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item2\xcf\x02\n" +
+	"\x04item\x18\x01 \x01(\v2\x14.tada.v1.BacklogItemR\x04item2\x98\x03\n" +
 	"\x0eReleaseService\x12S\n" +
 	"\x0ePreviewRelease\x12\x1e.tada.v1.PreviewReleaseRequest\x1a\x1f.tada.v1.PreviewReleaseResponse\"\x00\x12M\n" +
 	"\fReleaseItems\x12\x1c.tada.v1.ReleaseItemsRequest\x1a\x1d.tada.v1.ReleaseItemsResponse\"\x00\x12P\n" +
 	"\rOverruleRules\x12\x1d.tada.v1.OverruleRulesRequest\x1a\x1e.tada.v1.OverruleRulesResponse\"\x00\x12G\n" +
+	"\n" +
+	"ChangeMode\x12\x1a.tada.v1.ChangeModeRequest\x1a\x1b.tada.v1.ChangeModeResponse\"\x00\x12G\n" +
 	"\n" +
 	"EndRelease\x12\x1a.tada.v1.EndReleaseRequest\x1a\x1b.tada.v1.EndReleaseResponse\"\x00B\x80\x01\n" +
 	"\vcom.tada.v1B\fReleaseProtoP\x01Z&tada/internal/gen/proto/tada/v1;tadav1\xa2\x02\x03TXX\xaa\x02\aTada.V1\xca\x02\aTada\\V1\xe2\x02\x13Tada\\V1\\GPBMetadata\xea\x02\bTada::V1b\x06proto3"
@@ -1067,7 +1292,7 @@ func file_tada_v1_release_proto_rawDescGZIP() []byte {
 	return file_tada_v1_release_proto_rawDescData
 }
 
-var file_tada_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_tada_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_tada_v1_release_proto_goTypes = []any{
 	(*PreviewReleaseRequest)(nil),  // 0: tada.v1.PreviewReleaseRequest
 	(*PreviewReleaseResponse)(nil), // 1: tada.v1.PreviewReleaseResponse
@@ -1081,38 +1306,45 @@ var file_tada_v1_release_proto_goTypes = []any{
 	(*ReleaseItemsRequest)(nil),    // 9: tada.v1.ReleaseItemsRequest
 	(*ItemRelease)(nil),            // 10: tada.v1.ItemRelease
 	(*ReleaseItemsResponse)(nil),   // 11: tada.v1.ReleaseItemsResponse
-	(*EndReleaseRequest)(nil),      // 12: tada.v1.EndReleaseRequest
-	(*EndReleaseResponse)(nil),     // 13: tada.v1.EndReleaseResponse
-	(*BacklogRequest)(nil),         // 14: tada.v1.BacklogRequest
-	(*BacklogItemDetails)(nil),     // 15: tada.v1.BacklogItemDetails
-	(*BacklogItem)(nil),            // 16: tada.v1.BacklogItem
+	(*ChangeModeRequest)(nil),      // 12: tada.v1.ChangeModeRequest
+	(*ItemMode)(nil),               // 13: tada.v1.ItemMode
+	(*ChangeModeResponse)(nil),     // 14: tada.v1.ChangeModeResponse
+	(*EndReleaseRequest)(nil),      // 15: tada.v1.EndReleaseRequest
+	(*EndReleaseResponse)(nil),     // 16: tada.v1.EndReleaseResponse
+	(*BacklogRequest)(nil),         // 17: tada.v1.BacklogRequest
+	(*BacklogItemDetails)(nil),     // 18: tada.v1.BacklogItemDetails
+	(*BacklogItem)(nil),            // 19: tada.v1.BacklogItem
 }
 var file_tada_v1_release_proto_depIdxs = []int32{
 	4,  // 0: tada.v1.PreviewReleaseResponse.items:type_name -> tada.v1.ReleasePreview
-	14, // 1: tada.v1.PreviewReleaseResponse.requests:type_name -> tada.v1.BacklogRequest
+	17, // 1: tada.v1.PreviewReleaseResponse.requests:type_name -> tada.v1.BacklogRequest
 	8,  // 2: tada.v1.PreviewReleaseResponse.foreseen:type_name -> tada.v1.ForeseenRequest
-	15, // 3: tada.v1.PreviewReleaseResponse.parents:type_name -> tada.v1.BacklogItemDetails
+	18, // 3: tada.v1.PreviewReleaseResponse.parents:type_name -> tada.v1.BacklogItemDetails
 	2,  // 4: tada.v1.PreviewReleaseResponse.cost:type_name -> tada.v1.ReleaseCost
 	3,  // 5: tada.v1.ReleaseCost.estimates:type_name -> tada.v1.CostEstimate
-	15, // 6: tada.v1.ReleasePreview.details:type_name -> tada.v1.BacklogItemDetails
+	18, // 6: tada.v1.ReleasePreview.details:type_name -> tada.v1.BacklogItemDetails
 	5,  // 7: tada.v1.ReleasePreview.refused_work:type_name -> tada.v1.RefusedWork
-	16, // 8: tada.v1.OverruleRulesResponse.item:type_name -> tada.v1.BacklogItem
+	19, // 8: tada.v1.OverruleRulesResponse.item:type_name -> tada.v1.BacklogItem
 	10, // 9: tada.v1.ReleaseItemsRequest.items:type_name -> tada.v1.ItemRelease
-	16, // 10: tada.v1.ReleaseItemsResponse.items:type_name -> tada.v1.BacklogItem
-	16, // 11: tada.v1.EndReleaseResponse.item:type_name -> tada.v1.BacklogItem
-	0,  // 12: tada.v1.ReleaseService.PreviewRelease:input_type -> tada.v1.PreviewReleaseRequest
-	9,  // 13: tada.v1.ReleaseService.ReleaseItems:input_type -> tada.v1.ReleaseItemsRequest
-	6,  // 14: tada.v1.ReleaseService.OverruleRules:input_type -> tada.v1.OverruleRulesRequest
-	12, // 15: tada.v1.ReleaseService.EndRelease:input_type -> tada.v1.EndReleaseRequest
-	1,  // 16: tada.v1.ReleaseService.PreviewRelease:output_type -> tada.v1.PreviewReleaseResponse
-	11, // 17: tada.v1.ReleaseService.ReleaseItems:output_type -> tada.v1.ReleaseItemsResponse
-	7,  // 18: tada.v1.ReleaseService.OverruleRules:output_type -> tada.v1.OverruleRulesResponse
-	13, // 19: tada.v1.ReleaseService.EndRelease:output_type -> tada.v1.EndReleaseResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	19, // 10: tada.v1.ReleaseItemsResponse.items:type_name -> tada.v1.BacklogItem
+	13, // 11: tada.v1.ChangeModeRequest.items:type_name -> tada.v1.ItemMode
+	19, // 12: tada.v1.ChangeModeResponse.items:type_name -> tada.v1.BacklogItem
+	19, // 13: tada.v1.EndReleaseResponse.item:type_name -> tada.v1.BacklogItem
+	0,  // 14: tada.v1.ReleaseService.PreviewRelease:input_type -> tada.v1.PreviewReleaseRequest
+	9,  // 15: tada.v1.ReleaseService.ReleaseItems:input_type -> tada.v1.ReleaseItemsRequest
+	6,  // 16: tada.v1.ReleaseService.OverruleRules:input_type -> tada.v1.OverruleRulesRequest
+	12, // 17: tada.v1.ReleaseService.ChangeMode:input_type -> tada.v1.ChangeModeRequest
+	15, // 18: tada.v1.ReleaseService.EndRelease:input_type -> tada.v1.EndReleaseRequest
+	1,  // 19: tada.v1.ReleaseService.PreviewRelease:output_type -> tada.v1.PreviewReleaseResponse
+	11, // 20: tada.v1.ReleaseService.ReleaseItems:output_type -> tada.v1.ReleaseItemsResponse
+	7,  // 21: tada.v1.ReleaseService.OverruleRules:output_type -> tada.v1.OverruleRulesResponse
+	14, // 22: tada.v1.ReleaseService.ChangeMode:output_type -> tada.v1.ChangeModeResponse
+	16, // 23: tada.v1.ReleaseService.EndRelease:output_type -> tada.v1.EndReleaseResponse
+	19, // [19:24] is the sub-list for method output_type
+	14, // [14:19] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_tada_v1_release_proto_init() }
@@ -1127,7 +1359,7 @@ func file_tada_v1_release_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tada_v1_release_proto_rawDesc), len(file_tada_v1_release_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

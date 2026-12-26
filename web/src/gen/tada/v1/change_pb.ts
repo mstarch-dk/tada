@@ -179,7 +179,7 @@ export type GetChangeResponse = Message<"tada.v1.GetChangeResponse"> & {
   notApplied: SkippedGate[];
 
   /**
-   * Not set: the run needs an approval, as every run by default.
+   * Not set: the mode of the run asks for an approval.
    *
    * @generated from field: tada.v1.WithoutApproval without_approval = 23;
    */
@@ -194,8 +194,7 @@ export const GetChangeResponseSchema: GenMessage<GetChangeResponse> = /*@__PURE_
   messageDesc(file_tada_v1_change, 1);
 
 /**
- * WithoutApproval is for a run that a person started without the need for an
- * approval (ADR-0040).
+ * WithoutApproval is for a run in the mode auto or plan (ADR-0040).
  *
  * @generated from message tada.v1.WithoutApproval
  */

@@ -42,25 +42,21 @@ func (c *Criteria) NotShown() int {
 	return count
 }
 
-// mode in which the work on a change is done. This is the one place where the
-// approval learns it. A run has none of its own before TASK-30.4 [Modes], which
-// gives it here. Until then, it follows from what was chosen at the start of the
-// run. A change that needs a person after all is one with an approval.
+// mode is that of the run as far as it counts for the approval. A change that a
+// person has to approve is as in manual, also if its run had fewer stops: whoever
+// approves it confirms the same.
 func (c Change) mode() string {
-	switch {
-	case !c.byPermission():
-		return backlog.Manual
-	case c.Waits == "never":
-		return "auto"
+	if !c.byPermission() {
+		return backlog.ModeManual
 	}
-	return "plan"
+	return c.Mode
 }
 
 // toConfirm is how many criteria the approver must confirm because no test shows
 // them. In the modes auto and plan they only are on the list of what is not
 // shown. A mode that this code does not know is no reason to ask less.
 func toConfirm(mode string, criteria *Criteria) int {
-	if mode == "auto" || mode == "plan" {
+	if mode == backlog.ModeAuto || mode == backlog.ModePlan {
 		return 0
 	}
 	return criteria.NotShown()

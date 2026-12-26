@@ -205,21 +205,16 @@ type StartRunRequest struct {
 	// Only for the pipeline rework: what the agent should change in the plan. It
 	// can be empty if the specification has a new text.
 	Request string `protobuf:"bytes,3,opt,name=request,proto3" json:"request,omitempty"`
-	// Where the run waits for a person. never, or empty: nowhere; with a question,
-	// the run ends. plan: once its agent has a plan, before the work. questions:
-	// also at each question.
-	Waits string `protobuf:"bytes,4,opt,name=waits,proto3" json:"waits,omitempty"`
 	// The type of work, which the person who starts the run confirms: bug_fix,
 	// small_feature, test_addition or refactoring. The gates go by it. The pipeline
 	// work needs one, unless the item has one from its release. Empty for every
 	// other pipeline.
 	WorkType string `protobuf:"bytes,5,opt,name=work_type,json=workType,proto3" json:"work_type,omitempty"`
-	// The change becomes a pull request without an approval in tada. Refused unless
-	// the owner allows it for the repository and its conditions hold (ADR-0040).
-	// Default: a person approves it.
-	WithoutApproval bool `protobuf:"varint,6,opt,name=without_approval,json=withoutApproval,proto3" json:"without_approval,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Where the run waits for a person: auto, plan or manual (ADR-0040). Empty: the
+	// default of the repository. A run that only plans has none.
+	Mode          string `protobuf:"bytes,7,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StartRunRequest) Reset() {
@@ -273,13 +268,6 @@ func (x *StartRunRequest) GetRequest() string {
 	return ""
 }
 
-func (x *StartRunRequest) GetWaits() string {
-	if x != nil {
-		return x.Waits
-	}
-	return ""
-}
-
 func (x *StartRunRequest) GetWorkType() string {
 	if x != nil {
 		return x.WorkType
@@ -287,11 +275,11 @@ func (x *StartRunRequest) GetWorkType() string {
 	return ""
 }
 
-func (x *StartRunRequest) GetWithoutApproval() bool {
+func (x *StartRunRequest) GetMode() string {
 	if x != nil {
-		return x.WithoutApproval
+		return x.Mode
 	}
-	return false
+	return ""
 }
 
 type RunSettings struct {
@@ -549,11 +537,15 @@ type GetRunResponse struct {
 	PullRequestNumber int32 `protobuf:"varint,15,opt,name=pull_request_number,json=pullRequestNumber,proto3" json:"pull_request_number,omitempty"`
 	// Why the change was rejected or withdrawn, or empty.
 	WithdrawnReason string `protobuf:"bytes,16,opt,name=withdrawn_reason,json=withdrawnReason,proto3" json:"withdrawn_reason,omitempty"`
-	// The person who started the run let its change go without an approval. Whether
-	// it does, and what speaks against it, is in ChangeService.
-	WithoutApproval bool `protobuf:"varint,17,opt,name=without_approval,json=withoutApproval,proto3" json:"without_approval,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// auto, plan or manual. In auto and plan, the change can go without an approval:
+	// whether it does, and what speaks against it, is in ChangeService. Empty: the
+	// run makes no change of code.
+	Mode string `protobuf:"bytes,18,opt,name=mode,proto3" json:"mode,omitempty"`
+	// The number of the work item and its version, to change the mode.
+	Item          string `protobuf:"bytes,19,opt,name=item,proto3" json:"item,omitempty"`
+	ItemVersion   int32  `protobuf:"varint,20,opt,name=item_version,json=itemVersion,proto3" json:"item_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetRunResponse) Reset() {
@@ -698,11 +690,25 @@ func (x *GetRunResponse) GetWithdrawnReason() string {
 	return ""
 }
 
-func (x *GetRunResponse) GetWithoutApproval() bool {
+func (x *GetRunResponse) GetMode() string {
 	if x != nil {
-		return x.WithoutApproval
+		return x.Mode
 	}
-	return false
+	return ""
+}
+
+func (x *GetRunResponse) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *GetRunResponse) GetItemVersion() int32 {
+	if x != nil {
+		return x.ItemVersion
+	}
+	return 0
 }
 
 // RunWait is what a run waits for.
@@ -1762,15 +1768,14 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"characters\x18\x01 \x01(\x05R\n" +
 	"characters\x12\x1f\n" +
 	"\vcode_points\x18\x02 \x03(\tR\n" +
-	"codePoints\"\xdd\x01\n" +
+	"codePoints\"\xbc\x01\n" +
 	"\x0fStartRunRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x120\n" +
 	"\bsettings\x18\x02 \x01(\v2\x14.tada.v1.RunSettingsR\bsettings\x12\x18\n" +
-	"\arequest\x18\x03 \x01(\tR\arequest\x12\x14\n" +
-	"\x05waits\x18\x04 \x01(\tR\x05waits\x12\x1b\n" +
-	"\twork_type\x18\x05 \x01(\tR\bworkType\x12)\n" +
-	"\x10without_approval\x18\x06 \x01(\bR\x0fwithoutApproval\"\xc7\x04\n" +
+	"\arequest\x18\x03 \x01(\tR\arequest\x12\x1b\n" +
+	"\twork_type\x18\x05 \x01(\tR\bworkType\x12\x12\n" +
+	"\x04mode\x18\a \x01(\tR\x04modeJ\x04\b\x04\x10\x05J\x04\b\x06\x10\a\"\xc7\x04\n" +
 	"\vRunSettings\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12!\n" +
@@ -1800,7 +1805,7 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xe8\x04\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\x8e\x05\n" +
 	"\x0eGetRunResponse\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12&\n" +
@@ -1822,8 +1827,10 @@ const file_tada_v1_run_proto_rawDesc = "" +
 	"\x04wait\x18\r \x01(\v2\x10.tada.v1.RunWaitR\x04wait\x12\x16\n" +
 	"\x06change\x18\x0e \x01(\tR\x06change\x12.\n" +
 	"\x13pull_request_number\x18\x0f \x01(\x05R\x11pullRequestNumber\x12)\n" +
-	"\x10withdrawn_reason\x18\x10 \x01(\tR\x0fwithdrawnReason\x12)\n" +
-	"\x10without_approval\x18\x11 \x01(\bR\x0fwithoutApproval\"\xe2\x01\n" +
+	"\x10withdrawn_reason\x18\x10 \x01(\tR\x0fwithdrawnReason\x12\x12\n" +
+	"\x04mode\x18\x12 \x01(\tR\x04mode\x12\x12\n" +
+	"\x04item\x18\x13 \x01(\tR\x04item\x12!\n" +
+	"\fitem_version\x18\x14 \x01(\x05R\vitemVersionJ\x04\b\x11\x10\x12\"\xe2\x01\n" +
 	"\aRunWait\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x12\n" +

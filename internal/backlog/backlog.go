@@ -5,6 +5,7 @@
 package backlog
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -145,18 +146,23 @@ type Backlog struct {
 func (b Backlog) write(ctx context.Context, a Actor, repository uuid.UUID, work func(q *db.Queries, settings db.Backlog) error) error {
 	return explain(pgx.BeginFunc(ctx, b.Pool, func(tx pgx.Tx) error {
 		q := db.New(tx)
-		settings, err := q.LockBacklog(ctx, pg.UUID(repository))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return refuse(ErrNotFound, "tada does not know this repository")
-		}
-		if err != nil {
-			return err
-		}
-		if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID), RunID: pg.MaybeUUID(a.run), Name: pg.Text(a.name)}); err != nil {
-			return err
-		}
-		return work(q, settings)
+		return b.writeIn(ctx, q, a, repository, func(settings db.Backlog) error { return work(q, settings) })
 	}))
+}
+
+// writeIn is write in a transaction that there is already.
+func (b Backlog) writeIn(ctx context.Context, q *db.Queries, a Actor, repository uuid.UUID, work func(settings db.Backlog) error) error {
+	settings, err := q.LockBacklog(ctx, pg.UUID(repository))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return refuse(ErrNotFound, "tada does not know this repository")
+	}
+	if err != nil {
+		return err
+	}
+	if err := q.ActAs(ctx, db.ActAsParams{Kind: a.kind, PersonID: pg.MaybeUUID(a.caller.ID), RunID: pg.MaybeUUID(a.run), Name: pg.Text(a.name)}); err != nil {
+		return err
+	}
+	return work(settings)
 }
 
 // writeItem is write for one item that the caller has read.
@@ -250,6 +256,7 @@ func explain(err error) error {
 type Settings struct {
 	Prefix       string // of new numbers
 	DoneDefaults []string
+	DefaultMode  string // of a release or a run for which nobody chooses one; empty in a change: it stays
 	Version      int32
 }
 
@@ -262,7 +269,7 @@ func (b Backlog) Settings(ctx context.Context, a Actor, repository uuid.UUID) (S
 	if err != nil {
 		return Settings{}, missing(err, "repository")
 	}
-	return Settings{Prefix: row.ItemPrefix, DoneDefaults: row.DoneDefaults, Version: row.Version}, nil
+	return Settings{Prefix: row.ItemPrefix, DoneDefaults: row.DoneDefaults, DefaultMode: row.DefaultMode, Version: row.Version}, nil
 }
 
 // ChangeSettings needs an admin. Items that exist keep their numbers.
@@ -274,11 +281,16 @@ func (b Backlog) ChangeSettings(ctx context.Context, a Actor, repository uuid.UU
 	if err != nil {
 		return err
 	}
+	if s.DefaultMode != "" {
+		if err := knownMode(s.DefaultMode); err != nil {
+			return err
+		}
+	}
 	return b.write(ctx, a, repository, func(q *db.Queries, now db.Backlog) error {
 		if now.Version != s.Version {
 			return changed("the backlog", s.Version, now.Version)
 		}
-		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults})
+		return q.UpdateBacklog(ctx, db.UpdateBacklogParams{RepositoryID: now.RepositoryID, ItemPrefix: s.Prefix, DoneDefaults: defaults, DefaultMode: cmp.Or(s.DefaultMode, now.DefaultMode)})
 	})
 }
 

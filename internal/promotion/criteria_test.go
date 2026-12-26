@@ -17,7 +17,7 @@ func TestToConfirm(t *testing.T) {
 		require.Zero(t, toConfirm(mode, nil), "no gate looked at them, so nobody knows a number")
 		require.Zero(t, toConfirm(mode, &Criteria{}))
 	}
-	require.Equal(t, backlog.Manual, Change{}.mode(), "a person approves every change today")
+	require.Equal(t, backlog.ModeManual, Change{}.mode(), "a person approves every change today")
 }
 
 // TestCriteriaStored: the evidence keeps what the gate found.

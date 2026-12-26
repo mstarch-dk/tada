@@ -107,6 +107,8 @@ type Backlog struct {
 	ItemPrefix   string
 	DoneDefaults []string
 	Version      int32
+	// The mode of a release or a run for which nobody chooses one
+	DefaultMode string
 }
 
 // Every change of a field in the backlog: who, when, before and after. Triggers write it, and services can only add to it
@@ -640,13 +642,15 @@ type Run struct {
 	// Whether the person who started or released it had the right to pull packages when it began (ADR-0021)
 	PullPackages bool
 	EndKind      pgtype.Text
-	// Where the run waits for a person: never, after its plan, or also at each question of its agent. Read at each such point, so a change counts from the next one on
-	Waits    string
-	WorkType pgtype.Text
+	WorkType     pgtype.Text
 	// What the reviewer said about the change in staging: passed, blocked (a finding that blocks still stands), or none (no usable review, so no reviewer has looked). NULL: the pipeline has no reviewer, or nothing is in staging. Only passed speaks for the change
 	Review pgtype.Text
 	// The gates that applied to the change, those that did not and why, whether a reviewer had to look, and the numbers of the criteria that it doubts. NULL: a run of another pipeline than work, or from before this. The promotion then asks for its fixed list of gates
 	Requirements []byte
+	// Where the run waits for a person. Read at each such point, so a change counts from the next one on. NULL: the run makes no change of code
+	Mode pgtype.Text
+	// An agent has tools that read private data of elsewhere, so a person approves the change in every mode
+	ReadsElsewhere bool
 	// The change may become a pull request without an approval in tada, while the permission of the repository counts
 	WithoutApproval bool
 }

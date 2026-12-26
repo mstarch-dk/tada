@@ -181,7 +181,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 
 	alone := c.WithoutApproval != nil && len(c.WithoutApproval.NeedsPerson) == 0 && c.Decision == nil
 	if alone {
-		section("This change needs no approval in tada, as its run was started that way")
+		section("This change needs no approval in tada, because of the mode of its run")
 	} else {
 		section("What an approval does")
 	}
@@ -210,7 +210,7 @@ func printChange(to io.Writer, run string, c *tadav1.GetChangeResponse) { //noli
 		return
 	}
 	if w := c.WithoutApproval; w != nil && !alone && len(w.NeedsPerson) > 0 {
-		line("\nThe run was started for a pull request without an approval, but this change needs one:")
+		line("\nThe mode of the run asks for no approval, but this change needs one:")
 		for _, why := range w.NeedsPerson {
 			line("  %s", revealed(why))
 		}

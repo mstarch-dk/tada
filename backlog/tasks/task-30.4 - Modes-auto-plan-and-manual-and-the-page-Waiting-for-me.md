@@ -1,12 +1,15 @@
 ---
 id: TASK-30.4
 title: Modes auto, plan and manual, and the page Waiting for me
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-22T21:07:52Z'
-updated_date: '2026-12-25T11:36:24Z'
+updated_date: '2026-12-26T19:48:38Z'
 field_updated_at:
-  content: '2026-12-25T11:36:24.157Z'
+  status: '2026-12-26T19:11:27.891Z'
+  assignee: '2026-12-26T19:11:27.891Z'
+  content: '2026-12-26T19:48:38.791Z'
 labels:
   - pipeline
   - ui
@@ -27,6 +30,9 @@ ordinal: 89000
 workflow_history:
   - at: '2026-12-22T21:07:53Z'
     status: To Do
+  - at: '2026-12-26T19:11:27Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -48,6 +54,27 @@ The operator decides per item how much tada involves them. The mode says where t
 - [ ] #9 A question of a run is answered on this page, with the plan and the item next to it
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Agreed with the owner on 2026-12-26: two pull requests, one after the other.
+
+PULL REQUEST 1: the modes (criteria 1, 2, 3, 6)
+1. Migration: runs.mode (auto, plan, manual) replaces runs.waits, and runs.without_approval follows from it, so that the key of promotions stays. An older run with an approval becomes manual, so none gets fewer stops. backlogs.default_mode, auto at first.
+2. auto waits nowhere, plan after the plan, manual also at each question and for the approval in tada. The code that waits exists (21.15 [Clarification loop]) and only reads the mode.
+3. The release takes a mode for each item, or the default of the repository. tada start takes --mode in place of --wait and --without-approval.
+4. All modes work in every repository. Without the permission of the owner, or if something needs a person, the change of an auto or plan run waits for the approval at the end.
+5. One call changes the mode of items, also of those whose run works. Only a person with the right to release changes it towards fewer stops; an assistant and the command line only towards more. auto lets a run go on that waits for a yes to its plan. A finished change that waits for its approval keeps its mode.
+6. Pages: mode at the release, on the item and on the run. Command line: item mode, start --mode, default in the settings of the backlog.
+7. Test for criterion 6: the same change through the real worker in all three modes, with the same gates and outcomes on the same tree.
+8. Docs, diagrams, notes in ADR-0040, threat model.
+
+PULL REQUEST 2: the page Waiting for me (criteria 4, 5, 7, 8, 9)
+1. One call in OverviewService for all repositories: runs that wait with plan and questions, open requests, changes without a decision, and apart from them the items for a person.
+2. The page: answer, correct, go, change the mode, also for several plans at once after one question. For a request, tada says what a yes does, and marks the text of an agent.
+3. The same form on the page of the run. MCP: read the thread and write an answer.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
@@ -55,3 +82,53 @@ The operator decides per item how much tada involves them. The mode says where t
 
 2026-12-25, from 21.16 [Acceptance traceability]: give the mode of a run to the approval in Change.mode (internal/promotion/criteria.go), which says manual for every change today. toConfirm and the text on the pull request follow it already for auto and plan.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-26T19:48:30Z by @claude
+
+> One pull request or several?
+
+Answered 2026-12-26T19:48:31Z by @martin
+
+> Two, one after the other: the modes, then the page.
+
+### Q2
+
+Asked 2026-12-26T19:48:32Z by @claude
+
+> What do auto and plan do in a repository without the permission to work without an approval?
+
+Answered 2026-12-26T19:48:33Z by @martin
+
+> They work everywhere. Without the permission, the change waits for the approval in tada at the end. The default is auto in every repository. This differs from ADR-0040, which gets a note.
+
+### Q3
+
+Asked 2026-12-26T19:48:34Z by @claude
+
+> For pull request 2: may an answer that an assistant relays let the run go on? The owner wants a way through MCP or the API for an assistant of an operator to relay an answer, next to the page (2026-12-26). Criterion 5 lets it write the answer and not say go. Open: whether a relayed answer to a question lets the run go on without a click of the person, and whether tada answer stays.
+
+### Q4
+
+Asked 2026-12-26T19:48:35Z by @claude
+
+> Can a mode change replace an approval that a finished change waits for?
+
+Answered 2026-12-26T19:48:36Z by @claude
+
+> No. The mode counts from the next waiting point, and this one is reached. A person approves or rejects.
+
+### Q5
+
+Asked 2026-12-26T19:48:37Z by @claude
+
+> What happens to a run that waits for an answer to a question when its mode becomes auto?
+
+Answered 2026-12-26T19:48:38Z by @claude
+
+> It still waits for the answer: a mode cannot answer. After that it waits nowhere.
+<!-- SECTION:QUESTIONS:END -->

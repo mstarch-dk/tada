@@ -86,7 +86,7 @@ func (w *world) end(t *testing.T) {
 func (w *world) alone(t *testing.T, content files) change {
 	t.Helper()
 	c := w.deliver(t, realModel, content)
-	w.exec(t, `UPDATE runs SET without_approval = true WHERE id = $1`, c.run)
+	w.exec(t, `UPDATE runs SET mode = 'auto' WHERE id = $1`, c.run)
 	w.exec(t, `UPDATE work_items SET public = true WHERE id = $1`, c.run)
 	return c
 }

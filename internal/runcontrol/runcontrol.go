@@ -8,6 +8,7 @@
 package runcontrol
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -69,6 +70,12 @@ func locked(ctx context.Context, pool *pgxpool.Pool, work func(q *db.Queries, c 
 		}
 		return work(q, c)
 	})
+}
+
+// Alone does work while no other change of this package can happen, for a change
+// that is about items and their runs together.
+func Alone(ctx context.Context, pool *pgxpool.Pool, work func(q *db.Queries) error) error {
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error { return work(q) })
 }
 
 // Admit lets the runs begin that may, the oldest first, and returns them.
@@ -222,34 +229,38 @@ func Wait(ctx context.Context, pool *pgxpool.Pool, run, step uuid.UUID, kind str
 // that moment. answer checks what the person said, changes the work item, and
 // returns the text for the agent.
 func GoOn(ctx context.Context, pool *pgxpool.Pool, run uuid.UUID, by By, answer func(q *db.Queries, wait db.GetOpenWaitRow) (text string, err error)) error {
-	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error {
-		wait, err := q.GetOpenWait(ctx, pg.UUID(run))
-		if errors.Is(err, pgx.ErrNoRows) {
-			if _, err := q.IsRunActive(ctx, pg.UUID(run)); errors.Is(err, pgx.ErrNoRows) {
-				return ErrNoRun
-			}
-			return ErrNotWaiting
+	return locked(ctx, pool, func(q *db.Queries, _ db.RunControl) error { return GoOnIn(ctx, q, run, by, answer) })
+}
+
+// GoOnIn is GoOn in a transaction that holds run_controls already, such as that of
+// ChangeRepository.
+func GoOnIn(ctx context.Context, q *db.Queries, run uuid.UUID, by By, answer func(q *db.Queries, wait db.GetOpenWaitRow) (text string, err error)) error {
+	wait, err := q.GetOpenWait(ctx, pg.UUID(run))
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.IsRunActive(ctx, pg.UUID(run)); errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoRun
 		}
-		if err != nil {
-			return err
-		}
-		text, err := answer(q, wait)
-		if err != nil {
-			return err
-		}
-		if _, err := q.AnswerWait(ctx, db.AnswerWaitParams{RunID: pg.UUID(run), Number: wait.Number, Answer: text, PersonID: pg.UUID(by.Person)}); err != nil {
-			return err
-		}
-		if _, err := q.QueueRunAgain(ctx, pg.UUID(run)); err != nil {
-			return err
-		}
-		// Without the text: the audit log outlives transcripts (ADR-0027).
-		kind := "run.answered"
-		if text != "" {
-			kind = auth.RunSteered
-		}
-		return write(ctx, q, kind, by, wait.RepositoryID, pg.UUID(run), map[string]any{"how": "answer", "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
-	})
+		return ErrNotWaiting
+	}
+	if err != nil {
+		return err
+	}
+	text, err := answer(q, wait)
+	if err != nil {
+		return err
+	}
+	if _, err := q.AnswerWait(ctx, db.AnswerWaitParams{RunID: pg.UUID(run), Number: wait.Number, Answer: text, PersonID: pg.UUID(by.Person)}); err != nil {
+		return err
+	}
+	if _, err := q.QueueRunAgain(ctx, pg.UUID(run)); err != nil {
+		return err
+	}
+	// Without the text: the audit log outlives transcripts (ADR-0027).
+	kind := "run.answered"
+	if text != "" {
+		kind = auth.RunSteered
+	}
+	return write(ctx, q, kind, by, wait.RepositoryID, pg.UUID(run), map[string]any{"how": cmp.Or(by.Command, "answer"), "to": wait.Kind, "number": wait.Number, "characters": len([]rune(text))})
 }
 
 // why a run has to wait, or nothing if it may begin.
