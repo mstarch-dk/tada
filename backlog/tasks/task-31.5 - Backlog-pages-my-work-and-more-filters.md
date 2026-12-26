@@ -1,13 +1,13 @@
 ---
 id: TASK-31.5
 title: 'Backlog pages: my work and more filters'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T11:40:35Z'
-updated_date: '2026-12-26T11:21:13Z'
+updated_date: '2026-12-26T11:57:42Z'
 field_updated_at:
-  status: '2026-12-26T10:53:45.004Z'
+  status: '2026-12-26T11:57:42.187Z'
   assignee: '2026-12-26T10:53:45.004Z'
   content: '2026-12-26T11:21:13.609Z'
 labels:
@@ -40,6 +40,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T11:21:13Z'
     checked: {ac: [1, 2, 3]}
+  - at: '2026-12-26T11:57:42Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
