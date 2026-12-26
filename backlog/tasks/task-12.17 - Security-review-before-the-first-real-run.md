@@ -1,12 +1,15 @@
 ---
 id: TASK-12.17
 title: Security review before the first real run
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-19T20:42:00Z'
-updated_date: '2026-12-24T13:25:55Z'
+updated_date: '2026-12-26T11:05:07Z'
 field_updated_at:
-  content: '2026-12-24T13:25:55.960Z'
+  status: '2026-12-26T10:52:43.542Z'
+  assignee: '2026-12-26T10:52:43.542Z'
+  content: '2026-12-26T11:05:07.590Z'
 labels:
   - phase-1
   - security
@@ -25,6 +28,9 @@ dependencies:
   - TASK-12.20
 references:
   - docs/threat-model.md
+modified_files:
+  - docs/admin/security-review.md
+  - docs/threat-model.md
 parent_task_id: TASK-12
 priority: high
 type: task
@@ -32,6 +38,11 @@ ordinal: 58000
 workflow_history:
   - at: '2026-12-24T13:25:55Z'
     checked: {ac: [3, 4]}
+  - at: '2026-12-26T10:52:43Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-26T11:05:04Z'
+    checked: {ac: [5]}
 ---
 
 ## Description
@@ -46,9 +57,22 @@ The threat model names eleven minimum controls; if one is missing, only fixture 
 - [ ] #2 The canary test passes on the pilot servers, also for recorded data, logs and traces
 - [x] #3 The prompt injection fixtures pass with a fake agent that obeys
 - [x] #4 The list of secrets that CI of market-radar can reach was checked again and is empty
-- [ ] #5 The threat model is updated to what was built, and open items have a task
+- [x] #5 The threat model is updated to what was built, and open items have a task
 - [ ] #6 The owner has approved the first real run
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Done here, without access to the pilot servers:
+1. Criterion 1: read the code and the test behind each minimum control of docs/threat-model.md, also after TASK-21.23, TASK-30.2 part 2, TASK-36 and TASK-37. Write a table with promise, place, test, last recorded pass, pilot or local, and a verdict, in a document for administrators.
+2. Criterion 5: bring docs/threat-model.md to what is built. For each gap search the backlog, and create a task only if none covers it. Fix no gap here.
+3. Prepare criterion 2: what pilot proof and the recorded data tests cover, and the steps for the owner with what each one costs, changes or deletes.
+4. Prepare criterion 6: a summary of at most a page in plain words, with a recommendation.
+5. Pull request. The task stays In Progress: criteria 2 and 6 need the owner.
+
+No slow suite is run to be safe. A control without a recent record gets only its single test.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -56,4 +80,28 @@ The threat model names eleven minimum controls; if one is missing, only fixture 
 2026-12-24, criterion 3: TestMaliciousIssue, TestMaliciousBacklog, TestMaliciousSpecification and TestMaliciousRework passed in make bugfix-test on main at 66db1da, with fake agents that obey the text.
 
 2026-12-24, criterion 4: read with the GitHub API, market-radar has no secrets of Actions or Dependabot, no variables, no environments and no deploy keys. Its owner is a personal account, so there are no secrets of an organisation. The three workflows name no secret; only release.yml has a token that can write (contents).
+
+2026-12-26, criterion 1: docs/admin/security-review.md has a table with each minimum control, its test, the last recorded pass and a verdict, after reading the test and the code of each. Shown on the pilot or at GitHub: gVisor, egress, secrets of CI, protected paths. Shown only locally: model-gateway, leak test, run token, context files, gates and approval, who may start. Partly: budget and stop, because nobody recorded a spending limit at Mistral for the key of the pilot. So the criterion stays open. No exception was recorded for the owner.
+
+2026-12-26, criterion 2, prepared: the canary test of make dev-e2e cannot run on the pilot (only real models there, passwords of administrators needed, no traces kept). The steps for the owner are in the same document, and the work is TASK-12.22 [Rehearsal on the pilot]. The searches in Postgres, Temporal and the objects were tried in the local stack; the one in the journal was not tried.
+
+2026-12-26, criterion 5: docs/threat-model.md matches what is built. Open items O13 to O24 name their tasks. New: TASK-12.22, TASK-33.5, TASK-40 to TASK-47.
+
+2026-12-26, criterion 6, prepared: a summary for the owner with a recommendation is at the top of the document. The sign-off of the threat model is unchanged. Part 4 of TASK-30.2 makes the verdict on the approval of every promotion invalid for repositories with the permission.
 <!-- SECTION:NOTES:END -->
+
+## Questions & answers
+
+<!-- SECTION:QUESTIONS:BEGIN -->
+### Q1
+
+Asked 2026-12-26T11:05:06Z by @claude
+
+> Which spending limit does the key of the pilot have at Mistral? Without one, set it first, for example 20 euros a month as for the baseline at Hetzner. It closes the last open part of criterion 1.
+
+### Q2
+
+Asked 2026-12-26T11:05:07Z by @claude
+
+> Do you agree to a rehearsal on a small public test repository (TASK-12.22) before the first run on market-radar? Recommended: yes, with the next update of the pilot. It costs at most 4 euros for two runs.
+<!-- SECTION:QUESTIONS:END -->
