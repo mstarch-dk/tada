@@ -212,7 +212,7 @@ Left out on purpose: the quality of tada's own code, which is not a capability; 
 
 *How easily does a person run, understand and review?* **Score 3.**
 
-**Today:** the [command line](../../cmd/tada/main.go) covers the whole flow, from the work item to the approval and the outcome, with cost, transcript and gate results. The [pages in `web/`](../../web/README.md) show runs, evidence and differences, and a person approves there; the pilot does not have them yet, so the score stays.
+**Today:** the [command line](../../cmd/tada/main.go) covers the whole flow, from the work item to the approval and the outcome, with cost, transcript and gate results. The [pages in `web/`](../../web/README.md) show runs, evidence and differences, and a person approves there. The pilot has them since 2026-12-26; the score stays until they are used for a real change.
 
 | Level | Means |
 | --- | --- |

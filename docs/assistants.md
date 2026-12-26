@@ -97,7 +97,7 @@ Unknown or hostile numbers in an address do nothing: the page shows them as text
 - **A yes to a plan stays yours,** on the page.
 - If you want to answer yourself, say so to the assistant, or use the page.
 
-**A server without pages, such as the pilot today, has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
+**A server without pages has no address to give,** and the assistant says so. Changes can then be decided with [`tada approve` and `tada reject`](guide/decide.md#approve-or-reject) in your own session. Releases, plans and requests need the pages.
 
 ## Keep your session away from it
 
