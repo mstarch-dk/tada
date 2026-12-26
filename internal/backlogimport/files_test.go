@@ -44,11 +44,10 @@ func inOrder(n int) Task {
 	next := func() string { n++; return hostile[n%len(hostile)] }
 	one := func() *string { s := next(); return &s }
 	at := "2026-12-01T10:00:00Z"
-	t := Task{Listed: Listed{Summary: Summary{
+	t := Task{
 		ID: fmt.Sprintf("FIX-%d", n+1), Title: "x " + next(), Status: "To Do", CreatedAt: &at,
 		Assignees: []string{next(), next()}, Reporter: one(), Labels: []string{next(), next()}, References: []string{next(), next()}, ModifiedFiles: []string{next()},
-		Dependencies: []string{},
-	}}}
+		Dependencies: []string{}}
 	t.Documentation, t.Decisions = []string{next()}, []string{}
 	t.WorkflowHistory = []Step{{At: at, Status: new("To Do"), Checked: Ticks{[]int32{}, []int32{}}, Unchecked: Ticks{[]int32{}, []int32{}}}}
 	t.AcceptanceCriteria, t.DefinitionOfDone, t.Comments, t.Questions = []Check{}, []Check{}, []Remark{}, []Question{}

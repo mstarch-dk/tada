@@ -35,7 +35,7 @@ func newWorld(t *testing.T) world {
 	pool, err := pgxpool.New(t.Context(), os.Getenv("DATABASE_URL"))
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
-	w := world{T: t, Backlog: backlog.Backlog{Pool: pool, Service: "test"}, repository: uuid.New()}
+	w := world{T: t, Pool: pool, Service: "test", repository: uuid.New()}
 	person := func(role auth.Role) auth.Caller {
 		id := uuid.New()
 		_, err := pool.Exec(t.Context(), "INSERT INTO people (id, issuer, subject, login) VALUES ($1, 'import-test', $1::uuid::text, $2)", id, role)
@@ -111,7 +111,7 @@ func compareStored(t *testing.T, p Project) {
 	for _, draft := range p.Drafts {
 		one := comparable(back[draft.ID]).Summary
 		one.AcceptanceCriteriaCount = draft.AcceptanceCriteriaCount // a loss
-		require.Equal(t, asJSON(t, comparable(Task{Listed: Listed{Summary: draft}}).Summary), asJSON(t, one), draft.ID)
+		require.Equal(t, asJSON(t, comparable(Task{Summary: draft}).Summary), asJSON(t, one), draft.ID)
 	}
 }
 

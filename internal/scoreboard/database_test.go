@@ -112,7 +112,8 @@ func (w world) scores(days int32) *tadav1.GetScoreboardResponse {
 	return answer.Msg
 }
 
-func yes(b bool) *bool { return &b }
+//go:fix inline
+func yes(b bool) *bool { return new(b) }
 
 // TestWorkOfModels: criteria 1 to 5 on rows as the services write them.
 func TestWorkOfModels(t *testing.T) {
@@ -135,12 +136,12 @@ func TestWorkOfModels(t *testing.T) {
 	w.step(good, "gates", "", "", "", 0)
 	w.step(good, "implement", "model-b", "live", "openhands", 50)
 	w.step(good, "review", "model-c", "live", "openhands", 10)
-	w.merge(good, yes(false), false)
+	w.merge(good, new(false), false)
 
 	for _, m := range []struct {
 		edited   *bool
 		reverted bool
-	}{{yes(true), false}, {nil, false}, {yes(false), true}} {
+	}{{new(true), false}, {nil, false}, {new(false), true}} {
 		run := w.run(w.item(), work)
 		w.step(run, "implement", "model-b", "record", "openhands", 100)
 		w.merge(run, m.edited, m.reverted)
@@ -243,7 +244,7 @@ func TestProvidersAndVersions(t *testing.T) {
 	call(first, deepseek, "V-1", "succeeded", "", 10, 0, 1000)
 	call(second, deepseek, "V-2", "succeeded", "", 20, 1, 1000)
 	call(second, deepseek, "", "succeeded", "", 5, 0, 1000) // just after a restart of the gateway
-	w.merge(changed, yes(false), false)
+	w.merge(changed, new(false), false)
 	other := w.run(w.item(), work)
 	last := step(other, "other/model", 10)
 	call(last, "other/model", "", "failed", "status 503: busy", 5, 2, 0)

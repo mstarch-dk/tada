@@ -2,6 +2,7 @@ package integrity
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -323,12 +324,7 @@ func TestRenameOfAssertion(t *testing.T) {
 func TestLeaveOut(t *testing.T) {
 	names := func(all ...string) func(Change) bool {
 		return func(c Change) bool {
-			for _, name := range all {
-				if c.File+"::"+c.Name == name {
-					return true
-				}
-			}
-			return false
+			return slices.Contains(all, c.File+"::"+c.Name)
 		}
 	}
 	leave := func(files map[string][]byte, edits []edit, allowed ...string) Left {

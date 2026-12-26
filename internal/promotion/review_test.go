@@ -46,7 +46,7 @@ func TestAccepts(t *testing.T) {
 // longer than a yes.
 func TestPossible(t *testing.T) {
 	change := func(edit func(*Change)) Change {
-		c := Change{GetChangeRow: db.GetChangeRow{Status: "succeeded", StagingTree: pg.Text("tree")}}
+		c := Change{Status: "succeeded", StagingTree: pg.Text("tree")}
 		edit(&c)
 		return c
 	}

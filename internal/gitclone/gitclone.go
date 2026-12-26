@@ -167,8 +167,7 @@ func (c *Clone) stream(ctx context.Context, env []string, stdin io.Reader, stdou
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return &Error{Command: args[0], Code: exit.ExitCode(), Stderr: stderr.String()}
 	}
 	return err
@@ -199,8 +198,7 @@ func (c *Clone) Fetch(ctx context.Context, remote Remote, local string) (string,
 	}
 	_, err := c.Run(ctx, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
 		"--", remote.URL, "+"+remote.Ref()+":"+local)
-	var failed *Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*Error](err); ok {
 		switch {
 		case strings.Contains(failed.Stderr, "couldn't find remote ref"):
 			return "", fmt.Errorf("%w: %s on %s", ErrNoBranch, remote.Branch, remote.URL)
@@ -374,8 +372,7 @@ func (c *Clone) Apply(ctx context.Context, commit string, patch []byte) (string,
 		return "", err
 	}
 	err = c.stream(ctx, env, bytes.NewReader(patch), io.Discard, "apply", "--cached", "--whitespace=nowarn", "-")
-	var failed *Error
-	if errors.As(err, &failed) {
+	if _, ok := errors.AsType[*Error](err); ok {
 		return "", fmt.Errorf("%w: the patch cannot be applied: %w", ErrRefused, err)
 	}
 	if err != nil {

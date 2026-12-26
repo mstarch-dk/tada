@@ -82,8 +82,8 @@ func TestRoom(t *testing.T) {
 
 func TestMemoryOf(t *testing.T) {
 	spec := sandbox.Spec{
-		Container: sandbox.Container{Limits: sandbox.Limits{Memory: 100}, Writable: []sandbox.Dir{{Path: "/a", Size: 20}, {Path: "/b", Size: 3}}},
-		Sidecars:  []sandbox.Sidecar{{Container: sandbox.Container{Limits: sandbox.Limits{Memory: 1000}, Writable: []sandbox.Dir{{Path: "/c", Size: 5000}}}}},
+		Limits: sandbox.Limits{Memory: 100}, Writable: []sandbox.Dir{{Path: "/a", Size: 20}, {Path: "/b", Size: 3}},
+		Sidecars: []sandbox.Sidecar{{Limits: sandbox.Limits{Memory: 1000}, Writable: []sandbox.Dir{{Path: "/c", Size: 5000}}}},
 	}
 	require.EqualValues(t, 6123, memoryOf(spec, false))
 	require.EqualValues(t, 6123+128<<20, memoryOf(spec, true))

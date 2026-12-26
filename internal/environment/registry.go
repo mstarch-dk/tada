@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -221,9 +223,7 @@ func (r Registry) do(ctx context.Context, client *http.Client, method, address s
 			request.Body = http.NoBody
 		}
 	}
-	for name, values := range header {
-		request.Header[name] = values
-	}
+	maps.Copy(request.Header, header)
 	login, err := r.login()
 	if err != nil {
 		return nil, err
@@ -240,10 +240,8 @@ func (r Registry) do(ctx context.Context, client *http.Client, method, address s
 
 // expect checks the status of a response, and closes it if it is another.
 func expect(response *http.Response, path string, want ...int) error {
-	for _, status := range want {
-		if response.StatusCode == status {
-			return nil
-		}
+	if slices.Contains(want, response.StatusCode) {
+		return nil
 	}
 	_ = response.Body.Close()
 	switch response.StatusCode {

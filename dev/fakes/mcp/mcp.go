@@ -5,6 +5,7 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -60,9 +61,7 @@ func (s *Server) Describe(tool, description string) {
 			kept = append(kept, t)
 		} else if description != "" {
 			changed := map[string]any{}
-			for k, v := range t {
-				changed[k] = v
-			}
+			maps.Copy(changed, t)
 			changed["description"] = description
 			kept = append(kept, changed)
 		}

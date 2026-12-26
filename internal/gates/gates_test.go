@@ -54,7 +54,7 @@ type lab struct {
 
 func newLab(t *testing.T, name string, prepare ...string) *lab {
 	t.Helper()
-	l := &lab{world: world{t: t, dir: filepath.Join(t.TempDir(), name)}}
+	l := &lab{t: t, dir: filepath.Join(t.TempDir(), name)}
 	runtime := cmp.Or(os.Getenv("SANDBOX_RUNTIME"), "runc")
 	provider, err := docker.New(t.Context(), docker.Config{
 		Namespace: os.Getenv("SANDBOX_NAMESPACE"), Runtime: runtime, RequireGVisor: runtime != "runc",

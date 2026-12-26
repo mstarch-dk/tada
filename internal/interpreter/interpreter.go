@@ -81,8 +81,7 @@ func (p *Problem) Error() string {
 func (i Interpreter) Run(ctx workflow.Context, steps []definition.Step, from Position) (Position, error) {
 	w := walk{Interpreter: i, resume: from}
 	_, err := w.steps(ctx, steps, nil, 1, false)
-	var stop *continueAsNew
-	if errors.As(err, &stop) {
+	if stop, ok := errors.AsType[*continueAsNew](err); ok {
 		return stop.at, nil
 	}
 	return nil, err

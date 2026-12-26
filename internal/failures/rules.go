@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -164,8 +165,8 @@ func (f Facts) CountsFor(class Class) uuid.UUID {
 	if class != ReviewerMiss && last.Ended != "finished" {
 		return last.ID
 	}
-	for i := len(f.Steps) - 1; i >= 0; i-- {
-		if s := f.Steps[i]; s.Agent && s.WritesAFile == (class == ReviewerMiss) {
+	for _, s := range slices.Backward(f.Steps) {
+		if s.Agent && s.WritesAFile == (class == ReviewerMiss) {
 			return s.ID
 		}
 	}

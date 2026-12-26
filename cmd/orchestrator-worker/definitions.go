@@ -43,7 +43,7 @@ func newDefinitions(pool *pgxpool.Pool, getenv func(string) string) (definitionV
 		}
 	}
 	return definitionVersions{&platformconfig.Sync{
-		Store: platformconfig.Store{Pool: pool, Signers: signers},
+		Pool: pool, Signers: signers,
 		Remote: gitclone.Remote{
 			URL:    getenv("FORGEJO_URL") + "/" + cmp.Or(getenv("DEFINITION_REPOSITORY"), "tada/platform-config") + ".git",
 			Branch: "main", User: "tada-bot", Token: getenv("FORGEJO_TOKEN"),

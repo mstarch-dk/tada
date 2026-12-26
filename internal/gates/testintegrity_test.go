@@ -19,7 +19,7 @@ func planned(tests ...artifact.ChangedTest) *artifact.Plan {
 }
 
 func named(file, name string, criterion int) artifact.ChangedTest {
-	return artifact.ChangedTest{TestRef: artifact.TestRef{File: file, Name: name}, Criterion: criterion, Reason: "The criterion says so"}
+	return artifact.ChangedTest{File: file, Name: name, Criterion: criterion, Reason: "The criterion says so"}
 }
 
 // TestAllowedTests is the rule of ADR-0039: which plans open an exception.

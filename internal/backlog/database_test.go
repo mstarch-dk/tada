@@ -41,7 +41,7 @@ func newWorld(t *testing.T) world {
 	require.NoError(t, err)
 	t.Cleanup(pool.Close)
 	// People and repositories of its own, so that no test needs an empty database.
-	w := world{T: t, Backlog: Backlog{Pool: pool, Service: "test"}, repository: uuid.New(), other: uuid.New()}
+	w := world{T: t, Pool: pool, Service: "test", repository: uuid.New(), other: uuid.New()}
 	for _, id := range []uuid.UUID{w.repository, w.other} {
 		w.exec("INSERT INTO repositories (id, staging_name, product_name) VALUES ($1, 'acme/market-radar-' || $1::uuid::text, $1::uuid::text || '/market-radar')", id)
 	}
@@ -67,14 +67,15 @@ func (w world) count(sql string, args ...any) (n int) {
 	return n
 }
 
-func ptr[T any](v T) *T { return &v }
+//go:fix inline
+func ptr[T any](v T) *T { return new(v) }
 
 // item adds one with a text, ready.
 func (w world) item(title string, c Change) uuid.UUID {
 	w.Helper()
 	c.Title = &title
 	if c.Body == nil {
-		c.Body = ptr("What to do.")
+		c.Body = new("What to do.")
 	}
 	id, err := w.Create(w.Context(), w.operator, w.repository, c)
 	require.NoError(w, err)
@@ -118,16 +119,16 @@ func (w world) request(number int32) Request {
 func TestEveryField(t *testing.T) {
 	w := newWorld(t)
 	require.NoError(t, w.ChangeSettings(t.Context(), w.admin, w.repository, Settings{Prefix: "MR", DoneDefaults: []string{"Documented"}, Version: 1}))
-	key, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: ptr("Phase 1"), Due: ptr("2027-01-31")})
+	key, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: new("Phase 1"), Due: new("2027-01-31")})
 	require.NoError(t, err)
 	require.Equal(t, "m-0", key)
 	epic, before := w.item("Epic", Change{}), w.item("Before", Change{})
 	id := w.item(" Totals are wrong ", Change{
-		Type: ptr("bug"), Priority: ptr("high"), Rank: ptr(1000.5), Due: ptr("2026-12-31"), Milestone: ptr("Phase 1"), Labels: List{Add: []string{"ui", "ui", "money"}},
-		Parent: ptr("mr-1"), BlockedBy: List{Add: []string{"MR-2"}}, Related: List{Add: []string{"MR-1"}},
+		Type: new("bug"), Priority: new("high"), Rank: new(1000.5), Due: new("2026-12-31"), Milestone: new("Phase 1"), Labels: List{Add: []string{"ui", "ui", "money"}},
+		Parent: new("mr-1"), BlockedBy: List{Add: []string{"MR-2"}}, Related: List{Add: []string{"MR-1"}},
 		Assignees:  List{Add: []string{w.operator.caller.Login, "@claude"}},
 		References: List{Add: []string{"docs/a.md"}}, Documentation: List{Add: []string{"docs/b.md"}}, Decisions: List{Add: []string{"ADR-0038"}}, ChangedFiles: List{Add: []string{"a.go"}},
-		Plan: Text{Set: ptr("1. Look")}, Notes: Text{Append: []string{"one", "two"}}, FinalSummary: Text{Set: ptr("Done.")},
+		Plan: Text{Set: new("1. Look")}, Notes: Text{Append: []string{"one", "two"}}, FinalSummary: Text{Set: new("Done.")},
 		Criteria: Checklist{Add: []string{"It adds up", "It is fast"}}, Comments: []string{"Seen twice"}, Questions: []string{"Which page?"},
 	})
 	require.NoError(t, w.edit(w.robot, id, Change{Answers: map[int32]string{1: "The first"}, Criteria: Checklist{Check: []int32{2}}}))
@@ -150,7 +151,7 @@ func TestEveryField(t *testing.T) {
 
 	// Cleared again, and criteria keep their numbers.
 	require.NoError(t, w.edit(w.operator, id, Change{
-		Type: ptr(""), Priority: ptr(""), NoRank: true, Due: ptr(""), Milestone: ptr(""), Parent: ptr(""), Labels: List{Replace: true}, Assignees: List{Remove: []string{"@claude"}},
+		Type: new(""), Priority: new(""), NoRank: true, Due: new(""), Milestone: new(""), Parent: new(""), Labels: List{Replace: true}, Assignees: List{Remove: []string{"@claude"}},
 		BlockedBy: List{Replace: true}, Criteria: Checklist{Remove: []int32{1}, Add: []string{"It is tested"}},
 	}))
 	d = w.get(id)
@@ -181,14 +182,14 @@ func TestInvalidChanges(t *testing.T) {
 	id := w.item("One", Change{})
 	before := w.get(id)
 	for name, c := range map[string]Change{
-		"empty title":        {Title: ptr(" ")},
-		"zero byte":          {Body: ptr("a\x00b")},
-		"unknown type":       {Type: ptr("epic")},
-		"unknown state":      {State: ptr("blocked")},
-		"in progress":        {State: ptr(InProgress)},
-		"decline, no reason": {State: ptr(Declined)},
-		"bad date":           {Due: ptr("31.12.2026")},
-		"negative rank":      {Rank: ptr(-1.0)},
+		"empty title":        {Title: new(" ")},
+		"zero byte":          {Body: new("a\x00b")},
+		"unknown type":       {Type: new("epic")},
+		"unknown state":      {State: new("blocked")},
+		"in progress":        {State: new(InProgress)},
+		"decline, no reason": {State: new(Declined)},
+		"bad date":           {Due: new("31.12.2026")},
+		"negative rank":      {Rank: new(-1.0)},
 		"no such criterion":  {Criteria: Checklist{Check: []int32{1}}},
 		"no such question":   {Answers: map[int32]string{1: "yes"}},
 		"no such label":      {Labels: List{Remove: []string{"x"}}},
@@ -197,7 +198,7 @@ func TestInvalidChanges(t *testing.T) {
 		require.ErrorIs(t, w.edit(w.operator, id, c), ErrInvalid, name)
 	}
 	for name, c := range map[string]Change{
-		"parent": {Parent: ptr("MR-9")}, "milestone": {Milestone: ptr("m-9")}, "blocker": {BlockedBy: List{Add: []string{"MR-9"}}}, "request": {WaitsFor: Numbers{Add: []int32{9}}},
+		"parent": {Parent: new("MR-9")}, "milestone": {Milestone: new("m-9")}, "blocker": {BlockedBy: List{Add: []string{"MR-9"}}}, "request": {WaitsFor: Numbers{Add: []int32{9}}},
 	} {
 		require.ErrorIs(t, w.edit(w.operator, id, c), ErrNotFound, name)
 	}
@@ -206,9 +207,9 @@ func TestInvalidChanges(t *testing.T) {
 
 func TestCircles(t *testing.T) {
 	w := newWorld(t)
-	a, b, c := w.item("a", Change{}), w.item("b", Change{Parent: ptr("MR-1"), BlockedBy: List{Add: []string{"MR-1"}}}), w.item("c", Change{Parent: ptr("MR-2"), BlockedBy: List{Add: []string{"MR-2"}}})
-	require.ErrorIs(t, w.edit(w.operator, a, Change{Parent: ptr("MR-3")}), ErrInvalid)
-	require.ErrorIs(t, w.edit(w.operator, a, Change{Parent: ptr("MR-1")}), ErrInvalid)
+	a, b, c := w.item("a", Change{}), w.item("b", Change{Parent: new("MR-1"), BlockedBy: List{Add: []string{"MR-1"}}}), w.item("c", Change{Parent: new("MR-2"), BlockedBy: List{Add: []string{"MR-2"}}})
+	require.ErrorIs(t, w.edit(w.operator, a, Change{Parent: new("MR-3")}), ErrInvalid)
+	require.ErrorIs(t, w.edit(w.operator, a, Change{Parent: new("MR-1")}), ErrInvalid)
 	require.ErrorIs(t, w.edit(w.operator, a, Change{BlockedBy: List{Add: []string{"MR-3"}}}), ErrInvalid)
 	require.ErrorContains(t, w.edit(w.operator, b, Change{BlockedBy: List{Add: []string{"MR-3"}}}), "circle")
 	require.NoError(t, w.edit(w.operator, a, Change{Related: List{Add: []string{"MR-3"}}}), "related has no direction")
@@ -258,11 +259,11 @@ func TestNumbers(t *testing.T) {
 
 	// Many at once get different ones, and another repository has its own.
 	require.Equal(t, make([]error, 20), atOnce(20, func(int) error {
-		_, err := w.Create(t.Context(), w.operator, w.repository, Change{Title: ptr("t")})
+		_, err := w.Create(t.Context(), w.operator, w.repository, Change{Title: new("t")})
 		return err
 	}))
 	require.Equal(t, 1, w.count("work_items WHERE repository_id = $1 AND number = 'MR-23'", w.repository))
-	other, err := w.Create(t.Context(), w.operator, w.other, Change{Title: ptr("t")})
+	other, err := w.Create(t.Context(), w.operator, w.other, Change{Title: new("t")})
 	require.NoError(t, err)
 	require.Equal(t, "MR-1", w.get(other).Number)
 }
@@ -270,9 +271,9 @@ func TestNumbers(t *testing.T) {
 func TestOtherRepository(t *testing.T) {
 	w := newWorld(t)
 	here := w.item("here", Change{})
-	foreign, err := w.Create(t.Context(), w.operator, w.other, Change{Title: ptr("there")})
+	foreign, err := w.Create(t.Context(), w.operator, w.other, Change{Title: new("there")})
 	require.NoError(t, err)
-	_, err = w.CreateMilestone(t.Context(), w.operator, w.other, MilestoneChange{Title: ptr("theirs")})
+	_, err = w.CreateMilestone(t.Context(), w.operator, w.other, MilestoneChange{Title: new("theirs")})
 	require.NoError(t, err)
 	// A number means an item of the same repository, so the package cannot
 	// express such a link. The database refuses it from anybody else.
@@ -294,7 +295,7 @@ func TestOldVersion(t *testing.T) {
 	read := w.get(id)
 	require.NoError(t, w.Edit(t.Context(), w.operator, id, read.Version, Change{Comments: []string{"faster"}}), "a comment counts too")
 	for name, err := range map[string]error{
-		"edit":        w.Edit(t.Context(), w.operator, id, read.Version, Change{Title: ptr("lost")}),
+		"edit":        w.Edit(t.Context(), w.operator, id, read.Version, Change{Title: new("lost")}),
 		"take":        w.Take(t.Context(), w.operator, id, read.Version, true),
 		"release":     w.Release(t.Context(), w.operator, id, read.Version, "bug_fix", ""),
 		"end release": w.EndRelease(t.Context(), w.operator, id, read.Version),
@@ -360,14 +361,14 @@ func TestTake(t *testing.T) {
 	take := func(a Actor, over bool) error { return w.Take(t.Context(), a, id, w.get(id).Version, over) }
 	require.NoError(t, take(w.robot, false))
 	require.ErrorContains(t, take(w.robot, false), "is taken by claude, the assistant of", "perhaps another window of the same person")
-	require.ErrorIs(t, w.edit(w.admin, id, Change{State: ptr(Ready)}), ErrRefused, "taking it away needs a yes too")
+	require.ErrorIs(t, w.edit(w.admin, id, Change{State: new(Ready)}), ErrRefused, "taking it away needs a yes too")
 	require.NoError(t, take(w.admin, true))
-	require.NoError(t, w.edit(w.admin, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.admin, id, Change{State: new(Ready)}))
 	require.Empty(t, w.get(id).TakenBy)
 
 	run := w.run(id)
 	require.ErrorContains(t, take(w.admin, true), "tada works on")
-	require.ErrorContains(t, w.edit(w.admin, id, Change{State: ptr(Done), TakeOver: true}), "tada works on")
+	require.ErrorContains(t, w.edit(w.admin, id, Change{State: new(Done), TakeOver: true}), "tada works on")
 
 	// A late message of an old run does not take the item away from a person.
 	w.exec("UPDATE runs SET status = 'failed', ended_at = now() WHERE id = $1", run)
@@ -378,43 +379,43 @@ func TestTake(t *testing.T) {
 	require.NoError(t, db.New(w.Pool).GiveToPerson(t.Context(), pg.UUID(run)))
 	require.Equal(t, InProgress, w.get(id).State)
 
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Done)}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Done)}))
 	require.ErrorIs(t, take(w.operator, false), ErrRefused)
 }
 
 func TestDoneAndDeclined(t *testing.T) {
 	w := newWorld(t)
 	id := w.item("one", Change{Criteria: Checklist{Add: []string{"a"}}})
-	require.ErrorIs(t, w.edit(w.operator, id, Change{State: ptr(Done)}), ErrRefused)
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Done), Criteria: Checklist{Check: []int32{1}}}))
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Declined), DeclineReason: "not needed"}))
+	require.ErrorIs(t, w.edit(w.operator, id, Change{State: new(Done)}), ErrRefused)
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Done), Criteria: Checklist{Check: []int32{1}}}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Declined), DeclineReason: "not needed"}))
 	require.Equal(t, "not needed", w.get(id).DeclineReason)
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Draft), Criteria: Checklist{Uncheck: []int32{1}}}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Draft), Criteria: Checklist{Uncheck: []int32{1}}}))
 	require.Empty(t, w.get(id).DeclineReason)
-	require.NoError(t, w.edit(Tada(), id, Change{State: ptr(Done), Force: true}), "a merge completes it")
+	require.NoError(t, w.edit(Tada(), id, Change{State: new(Done), Force: true}), "a merge completes it")
 }
 
 // TestHistory changes every column of an item and every list, and finds each in
 // the history with who, before and after.
 func TestHistory(t *testing.T) {
 	w := newWorld(t)
-	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: ptr("M")})
+	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: new("M")})
 	require.NoError(t, err)
 	w.item("other", Change{})
 	number, err := w.Raise(t.Context(), w.operator, w.repository, NewRequest{Question: "May we?", Reason: "r"})
 	require.NoError(t, err)
 	id := w.item("old", Change{Criteria: Checklist{Add: []string{"c"}}, Questions: []string{"q"}})
 	require.NoError(t, w.edit(w.robot, id, Change{
-		Title: ptr("new"), Body: ptr("new"), Type: ptr("bug"), Priority: ptr("low"), Rank: ptr(1.0), Due: ptr("2027-01-01"), ForPerson: ptr(true), Milestone: ptr("m-0"),
-		Labels: List{Add: []string{"l"}}, State: ptr(Declined), DeclineReason: "why", Parent: ptr("MR-1"), BlockedBy: List{Add: []string{"MR-1"}}, Related: List{Add: []string{"MR-1"}},
+		Title: new("new"), Body: new("new"), Type: new("bug"), Priority: new("low"), Rank: new(1.0), Due: new("2027-01-01"), ForPerson: new(true), Milestone: new("m-0"),
+		Labels: List{Add: []string{"l"}}, State: new(Declined), DeclineReason: "why", Parent: new("MR-1"), BlockedBy: List{Add: []string{"MR-1"}}, Related: List{Add: []string{"MR-1"}},
 		DiscoveredFrom: List{Add: []string{"MR-1"}}, WaitsFor: Numbers{Add: []int32{number}}, Assignees: List{Add: []string{"@x"}}, References: List{Add: []string{"r"}},
-		Documentation: List{Add: []string{"d"}}, Decisions: List{Add: []string{"a"}}, ChangedFiles: List{Add: []string{"f"}}, Plan: Text{Set: ptr("p")}, Notes: Text{Set: ptr("n")},
-		FinalSummary: Text{Set: ptr("s")}, Criteria: Checklist{Check: []int32{1}}, DoneList: Checklist{Add: []string{"d"}}, Comments: []string{"c"}, Answers: map[int32]string{1: "a"},
+		Documentation: List{Add: []string{"d"}}, Decisions: List{Add: []string{"a"}}, ChangedFiles: List{Add: []string{"f"}}, Plan: Text{Set: new("p")}, Notes: Text{Set: new("n")},
+		FinalSummary: Text{Set: new("s")}, Criteria: Checklist{Check: []int32{1}}, DoneList: Checklist{Add: []string{"d"}}, Comments: []string{"c"}, Answers: map[int32]string{1: "a"},
 	}))
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready), ForPerson: ptr(false), BlockedBy: List{Remove: []string{"MR-1"}}, WaitsFor: Numbers{Remove: []int32{number}}}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready), ForPerson: new(false), BlockedBy: List{Remove: []string{"MR-1"}}, WaitsFor: Numbers{Remove: []int32{number}}}))
 	w.exec(`UPDATE work_items SET planned = '{"place": 1}' WHERE id = $1`, id) // of an item in a plan
 	approver := w.approver()
-	require.NoError(t, w.edit(approver, id, Change{Public: ptr(true)}))
+	require.NoError(t, w.edit(approver, id, Change{Public: new(true)}))
 	require.NoError(t, w.release(id))
 	w.run(id)
 
@@ -469,11 +470,11 @@ func TestHistory(t *testing.T) {
 
 func TestReadyAndFlow(t *testing.T) {
 	w := newWorld(t)
-	w.item("one", Change{Priority: ptr("low")})
-	w.item("two", Change{BlockedBy: List{Add: []string{"MR-1"}}, Priority: ptr("high")})
+	w.item("one", Change{Priority: new("low")})
+	w.item("two", Change{BlockedBy: List{Add: []string{"MR-1"}}, Priority: new("high")})
 	w.item("three", Change{BlockedBy: List{Add: []string{"MR-1", "MR-2"}}})
-	w.item("alone", Change{Rank: ptr(5.0)})
-	w.item("draft", Change{State: ptr(Draft)})
+	w.item("alone", Change{Rank: new(5.0)})
+	w.item("draft", Change{State: new(Draft)})
 	w.item("after the draft", Change{BlockedBy: List{Add: []string{"MR-5"}}})
 	number, err := w.Raise(t.Context(), w.operator, w.repository, NewRequest{Question: "May we?", Reason: "r"})
 	require.NoError(t, err)
@@ -506,9 +507,9 @@ func TestReadyAndFlow(t *testing.T) {
 
 	one, err := w.Find(t.Context(), w.viewer, w.repository, "mr-1")
 	require.NoError(t, err)
-	require.NoError(t, w.edit(w.operator, one, Change{State: ptr(Declined), DeclineReason: "no"}))
+	require.NoError(t, w.edit(w.operator, one, Change{State: new(Declined), DeclineReason: "no"}))
 	require.Equal(t, "4 ; 2 3 5 6 7", show(), "a declined blocker frees nothing")
-	require.NoError(t, w.edit(w.operator, one, Change{State: ptr(Done)}))
+	require.NoError(t, w.edit(w.operator, one, Change{State: new(Done)}))
 	require.Equal(t, "2 4", list(Filter{OnlyReady: true}))
 	require.Equal(t, "2 4 | 3 ; 5 6 7", show())
 	require.NoError(t, w.Answer(t.Context(), w.admin, w.request(number).ID, 1, Yes, "fine"))
@@ -519,16 +520,16 @@ func TestReadyAndFlow(t *testing.T) {
 
 func TestFilters(t *testing.T) {
 	w := newWorld(t)
-	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: ptr("Phase 1")})
+	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: new("Phase 1")})
 	require.NoError(t, err)
 	w.item("Epic", Change{})
 	w.item("Child", Change{
-		Parent: ptr("MR-1"), Type: ptr("bug"), Priority: ptr("high"), Milestone: ptr("m-0"), Labels: List{Add: []string{"a", "b"}}, Assignees: List{Add: []string{"@claude"}},
-		ForPerson: ptr(true), Questions: []string{"Why 100%?"}, Comments: []string{"a remark"}, Criteria: Checklist{Add: []string{"It HOLDS"}}, Notes: Text{Set: ptr("Notiz über Öl")},
+		Parent: new("MR-1"), Type: new("bug"), Priority: new("high"), Milestone: new("m-0"), Labels: List{Add: []string{"a", "b"}}, Assignees: List{Add: []string{"@claude"}},
+		ForPerson: new(true), Questions: []string{"Why 100%?"}, Comments: []string{"a remark"}, Criteria: Checklist{Add: []string{"It HOLDS"}}, Notes: Text{Set: new("Notiz über Öl")},
 	})
 	for name, f := range map[string]Filter{
 		"parent": {Parent: "MR-1"}, "type": {Types: []string{"bug", "docs"}}, "priority": {Priorities: []string{"high"}}, "milestone": {Milestone: "Phase 1"}, "labels": {Labels: []string{"b", "a"}},
-		"assignee": {Assignee: "@claude"}, "for a person": {ForPerson: ptr(true)}, "question": {OnlyWithQuestions: true}, "search a question": {Search: "100%"}, "search a comment": {Search: "REMARK"},
+		"assignee": {Assignee: "@claude"}, "for a person": {ForPerson: new(true)}, "question": {OnlyWithQuestions: true}, "search a question": {Search: "100%"}, "search a comment": {Search: "REMARK"},
 		"search a criterion": {Search: "it holds"}, "search the notes": {Search: "über"}, "search a label": {Search: "b", Labels: []string{"b"}}, "search the number": {Search: "mr-2"},
 	} {
 		found, err := w.List(t.Context(), w.viewer, w.repository, f)
@@ -549,7 +550,7 @@ func TestMine(t *testing.T) {
 	take := func(a Actor, id uuid.UUID) { require.NoError(t, w.Take(t.Context(), a, id, w.get(id).Version, false)) }
 	take(w.operator, w.item("1 taken by me", Change{}))
 	take(w.robot, w.item("2 taken by my assistant", Change{}))
-	w.item("3 assigned to me", Change{Assignees: List{Add: []string{me.Login, "@claude"}}, Priority: ptr("low")})
+	w.item("3 assigned to me", Change{Assignees: List{Add: []string{me.Login, "@claude"}}, Priority: new("low")})
 	take(other, w.item("4 taken by another, assigned to me", Change{Assignees: List{Add: []string{me.Login}}}))
 	take(AssistantOf(other.caller, me.Login), w.item("5 taken by an assistant that has my login as its name", Change{}))
 	w.run(w.item("6 taken by tada", Change{}))
@@ -599,13 +600,13 @@ func TestRelease(t *testing.T) {
 	require.Equal(t, 1, w.count("events WHERE type = 'work_item.released' AND work_item_id = $1 AND person_id = $2", id, w.operator.caller.ID))
 
 	// What does not change the text leaves the release.
-	require.NoError(t, w.edit(w.robot, id, Change{Priority: ptr("high"), Comments: []string{"c"}, Criteria: Checklist{Check: []int32{1}}}))
+	require.NoError(t, w.edit(w.robot, id, Change{Priority: new("high"), Comments: []string{"c"}, Criteria: Checklist{Check: []int32{1}}}))
 	require.True(t, w.get(id).Released)
-	require.NoError(t, w.edit(w.operator, id, Change{Body: ptr("better")}), "a person who may release accepts what they write")
+	require.NoError(t, w.edit(w.operator, id, Change{Body: new("better")}), "a person who may release accepts what they write")
 	require.True(t, w.get(id).Released)
 
 	for name, c := range map[string]Change{
-		"title": {Title: ptr("other")}, "text": {Body: ptr("other")}, "new criterion": {Criteria: Checklist{Add: []string{"d"}}},
+		"title": {Title: new("other")}, "text": {Body: new("other")}, "new criterion": {Criteria: Checklist{Add: []string{"d"}}},
 		"definition of done": {DoneList: Checklist{Add: []string{"d"}}}, "removed criterion": {Criteria: Checklist{Remove: []int32{2}}},
 	} {
 		if !w.get(id).Released {
@@ -621,7 +622,7 @@ func TestRelease(t *testing.T) {
 	// Other ends: somebody takes it, takes the release back, or it fails.
 	require.NoError(t, w.release(id))
 	require.NoError(t, w.Take(t.Context(), w.operator, id, w.get(id).Version, false))
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Ready)}))
 	require.False(t, w.get(id).Startable)
 	require.NoError(t, w.release(id))
 	require.NoError(t, w.EndRelease(t.Context(), w.robot, id, w.get(id).Version))
@@ -639,22 +640,22 @@ func TestRelease(t *testing.T) {
 	for _, c := range []struct{ workType, mode string }{{"feature", ""}, {"", ""}, {"bug_fix", "auto"}, {"bug_fix", "plan"}} {
 		require.Error(t, w.Release(t.Context(), w.operator, id, w.get(id).Version, c.workType, c.mode))
 	}
-	require.ErrorIs(t, w.release(w.item("no text", Change{Body: ptr(" ")})), ErrRefused)
-	w.item("child", Change{Parent: ptr("MR-1")})
+	require.ErrorIs(t, w.release(w.item("no text", Change{Body: new(" ")})), ErrRefused)
+	w.item("child", Change{Parent: new("MR-1")})
 	require.False(t, w.get(id).Startable, "an epic")
 	require.ErrorContains(t, w.release(id), "children")
 }
 
 func TestForPerson(t *testing.T) {
 	w := newWorld(t)
-	id := w.item("Make an account", Change{ForPerson: ptr(true)})
+	id := w.item("Make an account", Change{ForPerson: new(true)})
 	require.ErrorContains(t, w.release(id), "for a person")
 	_, err := w.Pool.Exec(t.Context(), "UPDATE work_items SET released_at = now(), released_by = $2, release_type = 'bug_fix', release_mode = 'manual' WHERE id = $1", id, w.operator.caller.ID)
 	require.ErrorContains(t, err, "not_released_for_a_person", "nor by a caller that knows no rules")
 
 	other := w.item("other", Change{})
 	require.NoError(t, w.release(other))
-	require.NoError(t, w.edit(w.robot, other, Change{ForPerson: ptr(true)}))
+	require.NoError(t, w.edit(w.robot, other, Change{ForPerson: new(true)}))
 	require.False(t, w.get(other).Released)
 }
 
@@ -671,17 +672,17 @@ func TestWhoMayDoWhat(t *testing.T) {
 	hostNumber := w.get(host).Number
 	do := map[string]func(a Actor) error{
 		"read": func(a Actor) error { _, err := w.List(t.Context(), a, w.repository, Filter{}); return err },
-		"edit": func(a Actor) error { return w.edit(a, w.item("i", Change{}), Change{Priority: ptr("low")}) },
+		"edit": func(a Actor) error { return w.edit(a, w.item("i", Change{}), Change{Priority: new("low")}) },
 		"take": func(a Actor) error { return w.Take(t.Context(), a, w.item("i", Change{}), 2, false) },
 		"decline": func(a Actor) error {
-			return w.edit(a, w.item("i", Change{}), Change{State: ptr(Declined), DeclineReason: "r"})
+			return w.edit(a, w.item("i", Change{}), Change{State: new(Declined), DeclineReason: "r"})
 		},
 		"raise": func(a Actor) error {
 			_, err := w.Raise(t.Context(), a, w.repository, NewRequest{Question: uuid.NewString(), Reason: "r", Waiting: []string{hostNumber}})
 			return err
 		},
 		"create": func(a Actor) error {
-			_, err := w.Create(t.Context(), a, w.repository, Change{Title: ptr("t")})
+			_, err := w.Create(t.Context(), a, w.repository, Change{Title: new("t")})
 			return err
 		},
 		"release": func(a Actor) error { return w.Release(t.Context(), a, w.item("i", Change{}), 2, "bug_fix", "") },
@@ -719,10 +720,10 @@ func TestProposalsOfARun(t *testing.T) {
 	host := w.item("host", Change{})
 	run := w.run(host)
 	propose := func(c Change) (uuid.UUID, error) {
-		c.Title = ptr("follow-up " + uuid.NewString())
+		c.Title = new("follow-up " + uuid.NewString())
 		return w.Create(t.Context(), Run(run), w.repository, c)
 	}
-	id, err := propose(Change{State: ptr(Ready), Priority: ptr("high"), BlockedBy: List{Add: []string{"MR-1"}}, Criteria: Checklist{Add: []string{"c"}}})
+	id, err := propose(Change{State: new(Ready), Priority: new("high"), BlockedBy: List{Add: []string{"MR-1"}}, Criteria: Checklist{Add: []string{"c"}}})
 	require.NoError(t, err)
 	d := w.get(id)
 	require.Equal(t, []string{Draft, ""}, []string{d.State, d.Priority}, "more than a draft is not for an agent")
@@ -731,7 +732,7 @@ func TestProposalsOfARun(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "the agent of run "+run.String(), history[0].By)
 
-	_, err = w.Create(t.Context(), Run(run), w.other, Change{Title: ptr("t")})
+	_, err = w.Create(t.Context(), Run(run), w.other, Change{Title: new("t")})
 	require.ErrorIs(t, err, ErrForbidden)
 	_, err = w.Raise(t.Context(), Run(run), w.repository, NewRequest{Question: "q", Reason: "r", Waiting: []string{d.Number}})
 	require.ErrorIs(t, err, ErrForbidden, "it can hold back only its own item")
@@ -856,11 +857,11 @@ func TestDelete(t *testing.T) {
 	id := w.item("one", Change{Comments: []string{"c"}, Criteria: Checklist{Add: []string{"c"}}})
 	_, err := w.Raise(t.Context(), w.operator, w.repository, NewRequest{Question: "q", Reason: "r", Item: "MR-1", Waiting: []string{"MR-1"}})
 	require.NoError(t, err)
-	child := w.item("child", Change{Parent: ptr("MR-1")})
+	child := w.item("child", Change{Parent: new("MR-1")})
 	waiting := w.item("waiting", Change{BlockedBy: List{Add: []string{"MR-1"}}})
 	remove := func() error { return w.Delete(t.Context(), w.admin, id, w.get(id).Version) }
 	require.ErrorContains(t, remove(), "children")
-	require.NoError(t, w.edit(w.operator, child, Change{Parent: ptr("")}))
+	require.NoError(t, w.edit(w.operator, child, Change{Parent: new("")}))
 	require.ErrorContains(t, remove(), "linked", "it would free what waits for it")
 	require.NoError(t, w.edit(w.operator, waiting, Change{BlockedBy: List{Replace: true}}))
 	require.NoError(t, remove())
@@ -937,14 +938,14 @@ func TestImportedItem(t *testing.T) {
 
 func TestMilestones(t *testing.T) {
 	w := newWorld(t)
-	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: ptr("Phase 1")})
+	_, err := w.CreateMilestone(t.Context(), w.operator, w.repository, MilestoneChange{Title: new("Phase 1")})
 	require.NoError(t, err)
-	id := w.item("one", Change{Milestone: ptr("m-0")})
+	id := w.item("one", Change{Milestone: new("m-0")})
 	all, err := w.Milestones(t.Context(), w.viewer, w.repository)
 	require.NoError(t, err)
-	require.NoError(t, w.EditMilestone(t.Context(), w.robot, all[0].ID, all[0].Version, MilestoneChange{Title: ptr("Phase one"), Archived: ptr(true)}))
-	require.ErrorIs(t, w.EditMilestone(t.Context(), w.robot, all[0].ID, all[0].Version, MilestoneChange{Body: ptr("x")}), ErrChanged)
-	require.NoError(t, w.edit(w.operator, id, Change{State: ptr(Done)}))
+	require.NoError(t, w.EditMilestone(t.Context(), w.robot, all[0].ID, all[0].Version, MilestoneChange{Title: new("Phase one"), Archived: new(true)}))
+	require.ErrorIs(t, w.EditMilestone(t.Context(), w.robot, all[0].ID, all[0].Version, MilestoneChange{Body: new("x")}), ErrChanged)
+	require.NoError(t, w.edit(w.operator, id, Change{State: new(Done)}))
 	all, err = w.Milestones(t.Context(), w.viewer, w.repository)
 	require.NoError(t, err)
 	require.Equal(t, Milestone{ID: all[0].ID, Key: "m-0", Version: 2, Title: "Phase one", Archived: true, Items: 1, Done: 1}, all[0])

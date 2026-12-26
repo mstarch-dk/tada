@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -108,9 +109,7 @@ func settings(change map[string]string) func(string) string {
 		"AUTH": "oidc", "OIDC_ISSUER": "https://login.example", "OIDC_URL": "http://dex:5556",
 		"OIDC_CLIENT_ID": "tada", "OIDC_CLIENT_SECRET": "x", "FIRST_ADMIN": "github:1234",
 	}
-	for name, value := range change {
-		all[name] = value
-	}
+	maps.Copy(all, change)
 	return func(name string) string { return all[name] }
 }
 
@@ -150,9 +149,7 @@ func TestIdentityToken(t *testing.T) {
 			"preferred_username": "octocat", "name": "Mona",
 			"federated_claims": map[string]string{"connector_id": "github", "user_id": "99"},
 		}
-		for name, value := range change {
-			claims[name] = value
-		}
+		maps.Copy(claims, change)
 		token := jwt.NewWithClaims(method, claims)
 		token.Header["kid"] = "1"
 		signed, err := token.SignedString(key)

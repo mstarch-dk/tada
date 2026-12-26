@@ -357,7 +357,7 @@ func (b Backlog) PreviewRelease(ctx context.Context, a Actor, repository uuid.UU
 			return
 		}
 		chosen[item.Number] = true
-		p.Items = append(p.Items, PreviewItem{Details: Details{Item: item}})
+		p.Items = append(p.Items, PreviewItem{Item: item})
 	}
 	for _, number := range upper(numbers) {
 		item, ok := byNumber[number]

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,10 +94,8 @@ func has(findings []finding, id string) bool {
 		if f.id == id {
 			return true
 		}
-		for _, alias := range f.aliases {
-			if alias == id {
-				return true
-			}
+		if slices.Contains(f.aliases, id) {
+			return true
 		}
 	}
 	return false

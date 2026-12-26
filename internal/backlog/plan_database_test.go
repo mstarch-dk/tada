@@ -33,7 +33,7 @@ func (w world) mayPlan(item uuid.UUID) error {
 // TestPlanIsStored: criteria 1 to 4 of TASK-29.10 in the database.
 func TestPlanIsStored(t *testing.T) {
 	w := newWorld(t)
-	origin := w.item("Discounts", Change{Body: ptr("one\n\ntwo\n\nthree\n\nfour")})
+	origin := w.item("Discounts", Change{Body: new("one\n\ntwo\n\nthree\n\nfour")})
 	number := w.get(origin).Number
 	require.NoError(t, w.mayPlan(origin))
 	run := w.planner(origin)
@@ -50,7 +50,7 @@ func TestPlanIsStored(t *testing.T) {
 	require.Empty(t, where)
 
 	// A person edits the item. The plan is for the text that the run has.
-	require.NoError(t, w.edit(w.operator, origin, Change{Body: ptr("only one")}))
+	require.NoError(t, w.edit(w.operator, origin, Change{Body: new("only one")}))
 	plan := goodPlan()
 	plan.Items[1].Description = "With ghp_" + strings.Repeat("a", 36)
 	stored, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, plan)
@@ -117,10 +117,10 @@ func TestPlanIsStored(t *testing.T) {
 	require.Equal(t, 5, items())
 
 	// A person declines it: first the epic, and the drafts still count.
-	require.NoError(t, w.edit(w.operator, epic.ID, Change{State: ptr(Declined), DeclineReason: "again"}))
+	require.NoError(t, w.edit(w.operator, epic.ID, Change{State: new(Declined), DeclineReason: "again"}))
 	require.ErrorIs(t, w.mayPlan(origin), ErrRefused)
 	for _, d := range children {
-		require.NoError(t, w.edit(w.operator, d.ID, Change{State: ptr(Declined), DeclineReason: "again"}))
+		require.NoError(t, w.edit(w.operator, d.ID, Change{State: new(Declined), DeclineReason: "again"}))
 	}
 	require.NoError(t, w.mayPlan(origin))
 	_, err = w.PlanAsAgent(t.Context(), Run(w.planner(origin)), w.repository, goodPlan())
@@ -132,7 +132,7 @@ func TestPlanIsStored(t *testing.T) {
 func TestPlanWithFaults(t *testing.T) {
 	w := newWorld(t)
 	const text = "one\n\ntwo\n\nthree\n\nfour"
-	run := w.planner(w.item("Discounts", Change{Body: ptr(text)}))
+	run := w.planner(w.item("Discounts", Change{Body: new(text)}))
 	store := func(p Plan) Planned {
 		t.Helper()
 		stored, err := w.PlanAsAgent(t.Context(), Run(run), w.repository, p)
@@ -171,11 +171,11 @@ func TestPlanWithFaults(t *testing.T) {
 	// and removed the text about it.
 	loose := all[1].ID
 	other := all[3].ID
-	require.NoError(t, w.edit(w.operator, all[0].ID, Change{ForPerson: ptr(false)}))
+	require.NoError(t, w.edit(w.operator, all[0].ID, Change{ForPerson: new(false)}))
 	touchedPlan := goodPlan()
 	_, err = w.PlanAsAgent(t.Context(), Run(run), w.repository, touchedPlan)
 	require.ErrorContains(t, err, "somebody works with the plan", "a person was faster than the agent")
-	require.NoError(t, w.edit(w.operator, loose, Change{Parent: ptr(""), Body: ptr("Clean."), State: ptr(Ready)}))
+	require.NoError(t, w.edit(w.operator, loose, Change{Parent: new(""), Body: new("Clean."), State: new(Ready)}))
 	require.ErrorContains(t, w.release(loose), "has no criteria")
 	p, err := w.PreviewRelease(t.Context(), w.operator, w.repository, []string{w.get(loose).Number})
 	require.NoError(t, err)
@@ -187,7 +187,7 @@ func TestPlanWithFaults(t *testing.T) {
 	require.NoError(t, w.release(w.item("by a person", Change{})), "the rule is only for plans")
 
 	// Another run: first too much, then right, then with one more again.
-	run = w.planner(w.item("Taxes", Change{Body: ptr(text)}))
+	run = w.planner(w.item("Taxes", Change{Body: new(text)}))
 	bad = goodPlan()
 	bad.Items = append(bad.Items, bad.Items[1])
 	bad.Items[3].Title = "Too much"
@@ -211,9 +211,9 @@ func TestPlanWithFaults(t *testing.T) {
 	// is not written over.
 	for _, change := range []func(){
 		func() { require.NoError(t, w.edit(w.operator, w.item("mine", Change{}), Change{Parent: &first.Epic})) },
-		func() { require.NoError(t, w.edit(w.operator, now[2].ID, Change{Parent: ptr("")})) },
+		func() { require.NoError(t, w.edit(w.operator, now[2].ID, Change{Parent: new("")})) },
 	} {
-		run = w.planner(w.item("Again", Change{Body: ptr(text)}))
+		run = w.planner(w.item("Again", Change{Body: new(text)}))
 		first = store(goodPlan())
 		now = drafts(first.Epic)
 		change()
@@ -226,19 +226,19 @@ func TestPlanWithFaults(t *testing.T) {
 // five proposals with this.
 func TestPlanOnlyByAPlanner(t *testing.T) {
 	w := newWorld(t)
-	origin := w.item("Discounts", Change{Body: ptr("one\n\ntwo\n\nthree\n\nfour")})
+	origin := w.item("Discounts", Change{Body: new("one\n\ntwo\n\nthree\n\nfour")})
 	run := w.run(origin)
 	for name, try := range map[string]struct {
 		actor Actor
 		in    uuid.UUID
 	}{
 		"a bug fix": {Run(run), w.repository}, "a person": {w.admin, w.repository}, "an assistant": {w.robot, w.repository},
-		"another repository": {Run(w.planner(w.item("other", Change{Body: ptr("one\n\ntwo\n\nthree\n\nfour")}))), w.other},
+		"another repository": {Run(w.planner(w.item("other", Change{Body: new("one\n\ntwo\n\nthree\n\nfour")}))), w.other},
 	} {
 		_, err := w.PlanAsAgent(t.Context(), try.actor, try.in, goodPlan())
 		require.ErrorIs(t, err, ErrForbidden, name)
 	}
-	ended := w.planner(w.item("ended", Change{Body: ptr("one\n\ntwo\n\nthree\n\nfour")}))
+	ended := w.planner(w.item("ended", Change{Body: new("one\n\ntwo\n\nthree\n\nfour")}))
 	w.exec("UPDATE runs SET status = 'stopped', ended_at = now() WHERE id = $1", ended)
 	_, err := w.PlanAsAgent(t.Context(), Run(ended), w.repository, goodPlan())
 	require.Error(t, err)
@@ -249,7 +249,7 @@ func TestPlanOnlyByAPlanner(t *testing.T) {
 // time still leaves one plan.
 func TestPlanTwiceAtOnce(t *testing.T) {
 	w := newWorld(t)
-	run := w.planner(w.item("Discounts", Change{Body: ptr("one\n\ntwo\n\nthree\n\nfour")}))
+	run := w.planner(w.item("Discounts", Change{Body: new("one\n\ntwo\n\nthree\n\nfour")}))
 	var all sync.WaitGroup
 	for range 6 {
 		all.Go(func() { _, _ = w.PlanAsAgent(t.Context(), Run(run), w.repository, goodPlan()) })
@@ -261,9 +261,9 @@ func TestPlanTwiceAtOnce(t *testing.T) {
 // TestMayPlan: what is refused before a run costs anything.
 func TestMayPlan(t *testing.T) {
 	w := newWorld(t)
-	require.ErrorIs(t, w.mayPlan(w.item("empty", Change{Body: ptr("---")})), ErrInvalid)
-	require.ErrorIs(t, w.mayPlan(w.item("long", Change{Body: ptr(strings.Repeat("a\n\n", mostParts+1))})), ErrInvalid)
-	require.NoError(t, w.mayPlan(w.item("just right", Change{Body: ptr(strings.Repeat("a\n\n", mostParts))})))
+	require.ErrorIs(t, w.mayPlan(w.item("empty", Change{Body: new("---")})), ErrInvalid)
+	require.ErrorIs(t, w.mayPlan(w.item("long", Change{Body: new(strings.Repeat("a\n\n", mostParts+1))})), ErrInvalid)
+	require.NoError(t, w.mayPlan(w.item("just right", Change{Body: new(strings.Repeat("a\n\n", mostParts))})))
 	released := w.item("released", Change{})
 	require.NoError(t, w.release(released))
 	require.ErrorIs(t, w.mayPlan(released), ErrRefused)

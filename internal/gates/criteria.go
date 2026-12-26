@@ -264,13 +264,14 @@ func summaryOf(found rule.Criteria) string {
 			continue
 		}
 		not = append(not, c.Number)
-		line := fmt.Sprintf("%d: %s", c.Number, c.Why)
+		var line strings.Builder
+		fmt.Fprintf(&line, "%d: %s", c.Number, c.Why)
 		for _, t := range c.Tests {
 			if t.Result != rule.TestPassed {
-				line += fmt.Sprintf(" %s: %s", list([]string{t.ID()}), t.Why)
+				fmt.Fprintf(&line, " %s: %s", list([]string{t.ID()}), t.Why)
 			}
 		}
-		lines = append(lines, line)
+		lines = append(lines, line.String())
 	}
 	return strings.Join(append([]string{shownByTests + numbers(shown) + notByTests + numbers(not) + "."}, lines...), "\n")
 }

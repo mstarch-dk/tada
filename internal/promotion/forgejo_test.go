@@ -786,8 +786,8 @@ func TestCriteriaWithoutTest(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.criteria = &Criteria{Criteria: []Criterion{
-		{Criterion: rule.Criterion{Number: 1, Text: "Totals are right", Shown: true, Tests: []rule.NamedTest{{File: "a_test.go", Name: "TestA", Result: rule.TestPassed}}}},
-		{Criterion: rule.Criterion{Number: 2, Text: "It is fast", Why: "The plan does not name it."}},
+		{Number: 1, Text: "Totals are right", Shown: true, Tests: []rule.NamedTest{{File: "a_test.go", Name: "TestA", Result: rule.TestPassed}}},
+		{Number: 2, Text: "It is fast", Why: "The plan does not name it."},
 	}}
 	c := w.deliver(t, realModel, files{"notes.txt": "second\n"})
 	seen, err := w.approver.GetChange(t.Context(), connect.NewRequest(&tadav1.GetChangeRequest{RunId: c.run.String()}))

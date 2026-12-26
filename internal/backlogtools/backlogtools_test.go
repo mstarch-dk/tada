@@ -37,7 +37,7 @@ func (r *reader) SearchAsAgent(_ context.Context, _ backlog.Actor, repository uu
 func (r *reader) ReadAsAgent(_ context.Context, _ backlog.Actor, repository uuid.UUID, number string) (backlog.ForAgent, error) {
 	r.repository, r.asked = repository, number
 	item := backlog.ForAgent{
-		Found: backlog.Found{Number: "MR-1", Title: "Totals", Type: "bug", State: "done"}, Body: "Wrong <b>sum</b>.", Labels: []string{"ui", "money"},
+		Number: "MR-1", Title: "Totals", Type: "bug", State: "done", Body: "Wrong <b>sum</b>.", Labels: []string{"ui", "money"},
 		FinalSummary: "Rounds once.", Notes: strings.Repeat("n", 30000), Criteria: []backlog.Criterion{{Number: 2, Text: "It adds up", Met: true}},
 		Links: []backlog.Link{{Kind: "blocked_by", From: true, Number: "MR-2", Title: "Next", State: "ready"}, {Kind: "parent", Number: "MR-3", Title: "Epic", State: "done"}},
 	}

@@ -31,19 +31,20 @@ func Codeowners(repository, owner string) string {
 	if repository != "tada" {
 		made = "definitions/protected-paths/ of tada by `go run ./cmd/protection codeowners " + repository + "`"
 	}
-	text := "# Made from " + made + "; do not edit.\n" +
-		"# A change to one of these files needs the approval of the owner (ADR-0016).\n"
+	var text strings.Builder
+	text.WriteString("# Made from " + made + "; do not edit.\n" +
+		"# A change to one of these files needs the approval of the owner (ADR-0016).\n")
 	add := func(name, list string) {
-		text += "\n# " + name + "\n"
+		text.WriteString("\n# " + name + "\n")
 		for _, pattern := range lines(list) {
-			text += pattern + " @" + owner + "\n"
+			text.WriteString(pattern + " @" + owner + "\n")
 		}
 	}
 	add("common.txt", common)
 	if repository == "tada" {
 		add("tada.txt", tada)
 	}
-	return text
+	return text.String()
 }
 
 // Match says whether a pattern covers a path. Upper and lower case are the

@@ -97,7 +97,7 @@ EOF`,
 	patch, err := os.ReadFile(filepath.Join(dir, "patch.diff"))
 	must(t, err)
 	got := map[string]string{}
-	for _, line := range strings.Split(string(patch), "\n") {
+	for line := range strings.SplitSeq(string(patch), "\n") {
 		if name, answer, ok := strings.Cut(strings.TrimPrefix(line, "+"), " "); ok && strings.HasPrefix(line, "+") && (answer == "yes" || answer == "no") {
 			got[name] = answer
 		}

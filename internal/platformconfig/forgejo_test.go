@@ -60,7 +60,7 @@ func newWorld(t *testing.T, name string) *world {
 	require.NoError(t, err)
 	address := os.Getenv("FORGEJO_URL") + "/acme/" + name + ".git"
 	w := &world{T: t, admin: pool(t, "ADMIN_DATABASE_URL"), dir: t.TempDir(), key: key, sync: &Sync{
-		Store:  Store{Pool: pool(t, "DATABASE_URL"), Signers: signers},
+		Pool: pool(t, "DATABASE_URL"), Signers: signers,
 		Remote: gitclone.Remote{URL: address, Branch: "main", User: "tada-bot", Token: os.Getenv("FORGEJO_BOT_TOKEN")},
 	}}
 	_, err = w.admin.Exec(t.Context(), "TRUNCATE definition_versions")

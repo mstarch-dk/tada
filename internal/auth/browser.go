@@ -153,8 +153,7 @@ func show(w http.ResponseWriter, status int, data pageData) {
 
 func refusePage(w http.ResponseWriter, err error) {
 	status, text := http.StatusInternalServerError, "tada has a problem; its log says more."
-	var known *connect.Error
-	if errors.As(err, &known) {
+	if known, ok := errors.AsType[*connect.Error](err); ok {
 		text = known.Message()
 		switch known.Code() {
 		case connect.CodePermissionDenied, connect.CodeUnauthenticated:

@@ -212,8 +212,7 @@ var (
 
 // place finds the line in an error. Package yaml has it only in the text.
 func place(err error) (line int, text string) {
-	var known placed
-	if errors.As(err, &known) {
+	if known, ok := errors.AsType[placed](err); ok {
 		return known.line, known.text
 	}
 	text = strings.Join(strings.Fields(strings.TrimPrefix(err.Error(), "yaml: ")), " ")

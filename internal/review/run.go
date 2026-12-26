@@ -230,11 +230,12 @@ touch ` + marker
 // starter is a script that runs its arguments with some variables. The agent
 // itself has the real date, because its requests need it.
 func starter(variables map[string]string) string {
-	script := "#!/bin/sh\n"
+	var script strings.Builder
+	script.WriteString("#!/bin/sh\n")
 	for _, name := range slices.Sorted(maps.Keys(variables)) {
-		script += "export " + name + "='" + strings.ReplaceAll(variables[name], "'", `'\''`) + "'\n"
+		script.WriteString("export " + name + "='" + strings.ReplaceAll(variables[name], "'", `'\''`) + "'\n")
 	}
-	return script + "exec \"$@\"\n"
+	return script.String() + "exec \"$@\"\n"
 }
 
 // limited drops what is too much, because a sandbox can print without an end.
