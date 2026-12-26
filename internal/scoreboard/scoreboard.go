@@ -44,9 +44,6 @@ const (
 	unclear
 )
 
-// counts says whether an end has a result, so that it is in the share.
-func (e end) counts() bool { return e >= unchanged && e <= notFinished }
-
 func (e end) accepted() bool { return e == unchanged || e == edited || e == editUnknown }
 
 // endOf says what one run means for the model of its row.
