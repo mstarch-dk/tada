@@ -59,7 +59,7 @@ For the owner of tada (Think, Architect, Develop, Assure), who decides whether a
 ### What makes a verdict invalid
 
 - **Part 4 of 30.2 [Pull requests without an approval]** ends the sentence "a person approves every promotion" of control 8, for a repository with the permission. Control 6 then has to hold all the time and not once, because code of an agent reaches CI before a person looks. A yes to the first run does not cover this.
-- **Part 3 of 30.2,** open as a pull request on this day, changes how changes reach GitHub. Control 8 then counts from its own run of `make promotion-test`.
+- **Part 3 of 30.2** changed how changes reach GitHub, and is on `main` since 2026-12-26 (`4b3b242`). The verdict on control 8 still holds: `make promotion-test` passed on `dfd5183`, whose code for promotion is the same, and `make github-contract-test` passed at GitHub on the same day. The pilot does not have it yet. After its update, control 8 there is shown by the rehearsal.
 - **21.31 [Phase 2 on the pilot]** brings tools for agents, the pages and signed definitions. Controls 1 and 2 need a new proof, and 9 has to be looked at with the pages.
 - **21.24 [Review of the general pipeline]** has to repeat 4 and 8 for the pipeline `work`.
 
@@ -73,15 +73,16 @@ Each step that changes something on the pilot needs your yes at that moment.
 
 | | Step | Costs | Changes or deletes |
 | --- | --- | --- | --- |
-| 1 | A developer adds an environment for a small public repository that holds nothing of value, such as a copy of `go-stockroom`. None exists: the one in tada is only for the local stack | Nothing | A pull request in tada |
-| 2 | You make this repository on GitHub, with [its rules](../runbooks/github-app.md#2-the-rules-before-the-app), and let the GitHub App in | Nothing | **Opens access:** tada can write branches there |
-| 3 | [Update the pilot](../runbooks/update-pilot.md), with the proof at the end | About 10 minutes | Replaces the services. No sandbox starts until the proof has passed. Best together with the next update that is due |
-| 4 | [Connect the repository](repositories.md), steps 4 to 7, with the data level `eu` | Nothing | **Opens access:** Mistral may see this code |
-| 5 | Write an item with a small bug and the text [below](#the-text-for-the-item), and start it with `tada run` | At most €2 | A run, its records and a branch on the pilot |
-| 6 | When the run has ended, [search](#search-for-the-secrets) | Nothing | Only reads. It makes a copy of the data in a temporary folder on the server and deletes it at the end |
-| 7 | Look at the change and approve it. Merge the pull request on GitHub, and look whether tada says so | Nothing | A public pull request in the test repository |
-| 8 | Start another run, and end it with the [stop command](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) while it works. Then `tada resume all "why"` | Less than €2 | Ends every run, and pauses everything until you resume |
-| 9 | `tada repositories level <owner/name> none "the rehearsal is over"` | Nothing | Closes the access to the model again. **The repository stays,** for the next test of a restore |
+| 1 | **Done on 2026-12-26:** [tada-rehearsal](https://github.com/mstarch-dk/tada-rehearsal) on GitHub, public and without anything of value, with the rules of a product and [an environment](../readiness/tada-rehearsal.md) in tada | Nothing | – |
+| 2 | **Done on 2026-12-26:** [`make github-contract-test`](../runbooks/github-app.md#4-show-that-it-can-do-nothing-else) passed. It shows at GitHub that tada may bring its open pull request up to date, and that one approval of the owner is then still enough. Repeat it before the update if the app, its rights or the code in `internal/promotion` that writes to GitHub changed since `4b3b242` | Nothing | A pull request in `tada-promotion-test`, which it closes |
+| 3 | You let the GitHub App into `tada-rehearsal`, and add the repository to [the token of the check](../runbooks/change-pilot-secrets.md#the-tokens-of-the-check). Without the second, an alert fires after the update | Nothing | **Opens access:** tada can write branches there |
+| 4 | [Update the pilot](../runbooks/update-pilot.md), with the proof at the end | About 10 minutes | Replaces the services. No sandbox starts until the proof has passed. Best together with the next update that is due |
+| 5 | [Connect the repository](repositories.md), steps 4 to 7, with the data level `eu` | Nothing | **Opens access:** Mistral may see this code |
+| 6 | Write an item with a small bug and the text [below](#the-text-for-the-item), and start it with `tada run` | At most €2 | A run, its records and a branch on the pilot |
+| 7 | When the run has ended, [search](#search-for-the-secrets) | Nothing | Only reads. It makes a copy of the data in a temporary folder on the server and deletes it at the end |
+| 8 | Look at the change and approve it. Merge the pull request on GitHub, and look whether tada says so | Nothing | A public pull request in the test repository |
+| 9 | Start another run, and end it with the [stop command](../runbooks/stop-runs.md#on-the-server-without-api-and-without-a-login) while it works. Then `tada resume all "why"` | Less than €2 | Ends every run, and pauses everything until you resume |
+| 10 | `tada repositories level <owner/name> none "the rehearsal is over"` | Nothing | Closes the access to the model again. **The repository stays,** for the next test of a restore |
 
 ### The text for the item
 
@@ -136,5 +137,5 @@ EOF
 | --- | --- | --- | --- |
 | Criterion 4 of 12.16: a rule changed on purpose brings a mail | No. The rule itself is control 10, and this is about noticing a change | No, but it takes only minutes | Change a rule of a ruleset, wait up to 15 minutes for the mail, and set it back. While it is changed, the product is protected less |
 | The alert `ProtectionDiffers` for `tada-bot/restore-test` | No. It is a private test repository on the pilot's Forgejo, not a product | No. But an alert that always fires hides a real one | Nothing. You agreed on 2026-12-26 to **delete** it, once the repository of the rehearsal is on the pilot's Forgejo with its content and rules, and the check finds no difference for it |
-| Criterion 3 of 12.20: the first approved change becomes a pull request | No. Control 8 is shown locally | Yes, as part of it. The rehearsal shows it without market-radar | Step 7 of the rehearsal |
+| Criterion 3 of 12.20: the first approved change becomes a pull request | No. Control 8 is shown locally | Yes, as part of it. The rehearsal shows it without market-radar | Step 8 of the rehearsal |
 | The tools `backlog/read` and `backlog/plan_show` have to be approved again after 33.4 [An agent learns when an answer was cut] | No | No. The pilot has no tools for agents, and the way for bug fixes works without them | Nothing now. It belongs to 21.31 |

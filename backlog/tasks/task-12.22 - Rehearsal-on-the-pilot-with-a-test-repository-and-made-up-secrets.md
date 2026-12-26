@@ -1,12 +1,15 @@
 ---
 id: TASK-12.22
 title: Rehearsal on the pilot with a test repository and made-up secrets
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-26T11:02:27Z'
-updated_date: '2026-12-26T11:35:33Z'
+updated_date: '2026-12-26T12:31:28Z'
 field_updated_at:
-  content: '2026-12-26T11:35:33.256Z'
+  content: '2026-12-26T12:31:28.681Z'
+  status: '2026-12-26T12:31:28.681Z'
+  assignee: '2026-12-26T12:31:28.681Z'
 labels:
   - security
   - pilot
@@ -22,6 +25,9 @@ ordinal: 125000
 workflow_history:
   - at: '2026-12-26T11:02:28Z'
     status: To Do
+  - at: '2026-12-26T12:31:28Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -41,3 +47,13 @@ Threats T07, T11, T13, T20 and T29. No run of an agent has worked on the pilot s
 - [ ] #7 tada-bot/restore-test on the Forgejo of the pilot is deleted after a look at its content, once the test repository is there with its content and rules and without a difference; ProtectionDiffers has ended, and TASK-12.16 says so
 - [ ] #8 The notes and runbooks for a test restore name the test repository in place of restore-test, and it stays on the pilot
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26: mstarch-dk/tada-rehearsal exists on GitHub with the yes of the owner: public, the content of the fixture go-stockroom, the rules of a product without a difference, CI passed, readiness "ready". tada has no access to it yet.
+
+2026-12-26: make github-contract-test passed at GitHub with the approval of the owner, as the session of TASK-30.2 part 3 asked before the pilot is updated. The app may update its open pull request, and one approval is enough after it. Before the test, main of tada-promotion-test got a second commit; for that its rule "tada: pull requests" was off for seconds, twice, and the rules were compared before and after. The first start failed because the test did not fetch the signed commit, which the code of tada does; corrected in internal/promotion/contract_test.go.
+
+Open, each with the yes of the owner: access for the app, the token of the check, the update of the pilot, and the steps after it in docs/admin/security-review.md.
+<!-- SECTION:NOTES:END -->

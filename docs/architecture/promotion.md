@@ -217,7 +217,7 @@ If the branch of the run or the branch on GitHub has something else than the app
 
 **When `main` moves after the pull request was opened,** the gates test both together, and then tada updates the branch. GitHub must refuse a merge before that. [ADR-0025](../adr/0025-a-small-private-github-app-is-tadas-only-credential-for-github.md) has the setting.
 
-**Two things are not tried on GitHub:** the update of a branch by the app, and who can approve after it. The rules want an approval of the most recent push by somebody else than who pushed. After an update by tada, that is the app, so the owner should be able to approve. Whoever presses *Update branch* may count as the one who pushed, and then cannot. `make github-contract-test` shows both.
+**Shown on GitHub on 2026-12-26,** on a test repository: the app can update the branch, and the approval of the owner after it is enough. The rules want an approval of the most recent push by somebody else than who pushed. After an update by tada, that is the app, so the owner can approve. **Not tried:** whoever presses *Update branch* may count as the one who pushed, and then cannot. `make github-contract-test` shows the first two.
 
 Webhooks come in phase 3. Until then, tada asks GitHub once a minute, and every 10 seconds while a pull request is open, or less often with more than five.
 
