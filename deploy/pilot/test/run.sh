@@ -3,7 +3,8 @@
 # deployment, firewalls, VPN, isolation, a changed secret, alerts, the key for
 # GitHub, the check of the protected paths, backup, and restore on an empty server. It has networks and names of its own and does not
 # touch the local stack. Needs about 4 GB of memory and the internet; the first
-# run downloads 3 GB of images, which stay in two volumes for the next one.
+# run downloads 3 GB of images, which stay in volumes for the next one. Of tada's
+# own images, only those of the last deployment stay.
 #
 # What it cannot show: Hetzner's Cloud Firewall, network, metadata address and
 # kernel, GitHub, for which outside.py stands in, and mail that arrives.
@@ -123,6 +124,17 @@ on() {
   docker exec -i "$name-$server" "$@"
 }
 tada() { "$pilot/pilot" "$@"; }
+# forget_images <version> : remove tada's images of other versions, which earlier
+# runs left in the volumes. The downloaded images stay.
+forget_images() {
+  local s
+  for s in platform sandbox; do
+    # shellcheck disable=SC2016
+    on "$s" sh -c 'docker image ls --format "{{.Repository}}:{{.Tag}}" | grep -E "^tada(-worker|-migrations)?:" | grep -v ":$1\$" |
+      xargs --no-run-if-empty docker image rm >/dev/null && docker image prune --force >/dev/null' sh "$1" ||
+      echo "NOTE  old images of tada are left on the $s server" >&2
+  done
+}
 
 # --- what several steps use -------------------------------------------------
 
@@ -320,6 +332,7 @@ tada setup
 tada secrets
 tada deploy
 ok "all services run"
+forget_images "$(git rev-parse --short=12 HEAD)"
 no_internet
 }
 
