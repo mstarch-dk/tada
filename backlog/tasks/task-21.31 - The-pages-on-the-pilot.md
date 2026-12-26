@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-23T20:38:47Z'
-updated_date: '2026-12-26T19:45:14Z'
+updated_date: '2026-12-26T21:30:31Z'
 field_updated_at:
   status: '2026-12-26T19:44:41.199Z'
   assignee: '2026-12-26T19:44:41.199Z'
-  content: '2026-12-26T19:45:14.015Z'
+  content: '2026-12-26T21:30:31.881Z'
 labels:
   - phase-2
   - pilot
@@ -156,6 +156,8 @@ The login with the real GitHub cannot be rehearsed. Step 3 shows it.
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: 12.18 [Pilot: ten tasks] is cancelled by the owner. The security review stays the condition.
+
+2026-12-26, step 1 is built: https://github.com/mstarch-dk/tada/pull/170. make check with the full make pilot-test passed on 3430bd3, with the new step pages. Two mistakes in the new test itself were repaired first: it could take a service that does not answer for one that gets no cookie. Not shown: the login with the real GitHub, and a real browser on the pilot. Next: the merge and the yes of the owner to the roll-out; the key of the phone. After the roll-out: the documents that say that the pilot has no pages (guide/README, getting-started, introduction, assistants, services.md, flow.svg, capabilities).
 <!-- SECTION:NOTES:END -->
 
 ## Questions & answers

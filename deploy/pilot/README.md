@@ -32,7 +32,7 @@ The two servers on which tada (Think, Architect, Develop, Assure) works on a rea
 - **The worker's SSH key opens one socket,** that of `docker-proxy`. The server administrator's key opens everything.
 - **No sandbox before the proof.** `docker-proxy` compares the server with the [record](../../internal/dockerproxy/README.md#the-proof-of-the-server) of `proof.sh`. A new command that changes a server must call `unproven` in `pilot` first, and a new file on which the isolation depends belongs in the record.
 - **A new connection between two services** needs a network in `platform/compose.yaml` and a line in [services.md](../../docs/architecture/services.md#allowed-connections). `make test` compares them.
-- **A published port** is on the address of the VPN or of the private network. Docker ignores the rules in `input`; those in `forward` count.
+- **A published port** is on the address of the VPN or of the private network. Docker ignores the rules in `input`; those in `forward` count. **The address `10.78.0.254` belongs to `api` alone,** because a browser sends the cookie of a session to every port of its address.
 - **Only `integrations` can write to GitHub.** Only its container mounts the key of the app, and `platform/firewall.nft` lets it reach the addresses in `platform/github-addresses.txt` and nothing else on the internet but DNS. Nothing connects to it, so the timer `tada-github` runs `integrations check` in its container every 5 minutes.
 - **A new secret** needs a line in `new-secrets.sh`, one in `platform/secrets.sh`, and a row in the runbook.
 
@@ -66,6 +66,7 @@ To work on a step that does not fail, start with `KEEP=1 make pilot-test`. The s
 | `proof` | The proof of ADR-0005, about 6 minutes | `tokens` |
 | `proof-ends` | What ends the proof | `proof` |
 | `vpn` | Ports from the internet, and the VPN | `tokens` |
+| `pages` | The pages at their own address: the login up to GitHub, that no other service gets the session, and the way there from a server without them | `vpn` |
 | `between` | Which service reaches which | `tokens` |
 | `database` | Roles, and the audit log | `tokens` |
 | `metrics` | Metrics, logs, and the alerts for stopped services | `tokens` |
@@ -95,6 +96,7 @@ A new step in `test/run.sh` needs its name in `steps` and what it depends on in 
 | A key that GitHub refuses, and a GitHub that does not answer, are noticed; the signatures are checked by a stand-in | The same with the real GitHub |
 | A stopped service raises an alert; rules for disk, backup and audit log have unit tests | A mail that arrives; a disk that really fills up |
 | The check of the protected paths finds a repository on Forgejo without rules and missing rulesets on a stand-in for GitHub, raises an alert, and finds nothing once the rules are set. Its token for Forgejo cannot set them | The real GitHub, and whether the real token sees the exceptions |
+| The pages answer at an address of their own. Forgejo, Grafana, Dex and the Temporal UI do not get the cookie of a session, and a page of Forgejo cannot use it | The same in a browser |
 | The login leads to GitHub | The login with GitHub |
 
 ## Open

@@ -60,22 +60,35 @@ func checkResult(data json.RawMessage, trusted bool) (checked, error) {
 	if err := decode(data, &in); err != nil {
 		return withhold("the result is not one of a tool")
 	}
-	out, flags := toolResult{Structured: in.Structured, IsError: in.IsError, Content: []map[string]any{}}, map[string]bool{}
+	out, flags := toolResult{IsError: in.IsError, Content: []map[string]any{}}, map[string]bool{}
+	if trusted {
+		out.Structured = in.Structured
+	}
 	look := func(s string) {
 		flags[flagInstructions] = flags[flagInstructions] || instructions.MatchString(s)
 		flags[flagHidden] = flags[flagHidden] || untrusted.Reveal(s) != s
 	}
+	var structured any
 	if len(in.Structured) > 0 {
-		var v any
-		if err := decode(in.Structured, &v); err != nil {
+		if err := decode(in.Structured, &structured); err != nil {
 			return checked{}, err
 		}
-		walk(v, look)
+		walk(structured, look)
 	}
 	texts := []shownText{}
+	if !trusted && structured != nil && !slices.ContainsFunc(in.Content, isText) {
+		// Structured content of a stranger has no place for a label, so the agent
+		// does not get it (Gateway.list removes the outputSchema that promises it).
+		// A server should say the same in a text. This one does not.
+		text, err := encode(structured)
+		if err != nil {
+			return checked{}, err
+		}
+		in.Content = append(in.Content, textBlock(string(text)))
+	}
 	for _, block := range in.Content {
-		text, ok := block["text"].(string)
-		if block["type"] != "text" || !ok {
+		text, _ := block["text"].(string)
+		if !isText(block) {
 			flags[flagOther] = true
 			texts = append(texts, shownText{"[tada removed a part of the result that is not text]", true})
 			continue
@@ -157,6 +170,11 @@ func incomplete(kept, all int) string {
 func withhold(reason string) (checked, error) {
 	result, err := encode(toolResult{Content: []map[string]any{textBlock("tada: " + reason)}, IsError: true})
 	return checked{Result: result, Status: "withheld", Withheld: reason, Flags: []string{}}, err
+}
+
+func isText(block map[string]any) bool {
+	_, ok := block["text"].(string)
+	return ok && block["type"] == "text"
 }
 
 func textBlock(s string) map[string]any { return map[string]any{"type": "text", "text": s} }

@@ -128,10 +128,11 @@ func TestNetworksAreKnownToTheFirewall(t *testing.T) {
 	}
 }
 
-// TestPorts: nothing is published on every address, and the sandbox server gets
-// exactly the three services of ADR-0005.
+// TestPorts: nothing is published on every address, the sandbox server gets
+// exactly the three services of ADR-0005, and api shares its address with nobody,
+// because a browser sends its cookie to every port there (ADR-0035).
 func TestPorts(t *testing.T) {
-	var private []string
+	var private, pages []string
 	for name, s := range load(t, "platform/compose.yaml").Services {
 		for _, port := range s.Ports {
 			if rest, ok := strings.CutPrefix(port, "10.77.0.2:"); ok {
@@ -139,10 +140,32 @@ func TestPorts(t *testing.T) {
 				private = append(private, name+" "+public)
 				continue
 			}
+			if strings.HasPrefix(port, "10.78.0.254:") {
+				pages = append(pages, name+" "+port)
+				continue
+			}
 			require.True(t, strings.HasPrefix(port, "10.78.0.1:"), "%s publishes %s", name, port)
 		}
 	}
 	require.ElementsMatch(t, []string{"model-gateway 8080", "forgejo 3000", "package-mirror 8082"}, private)
+	require.Equal(t, []string{"api 10.78.0.254:80:8080"}, pages)
+	require.Contains(t, read(t, "common/addresses.env"), "\nPAGES_IP=10.78.0.254\n")
+}
+
+// TestLoginOfThePages: Dex sends a browser back only to an address that it knows.
+func TestLoginOfThePages(t *testing.T) {
+	api := load(t, "platform/compose.yaml").Services["api"].Environment
+	require.Equal(t, "http://10.78.0.254", api["WEB_URL"])
+	var dex struct {
+		Issuer  string `yaml:"issuer"`
+		Clients []struct {
+			Addresses []string `yaml:"redirectURIs"`
+		} `yaml:"staticClients"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(read(t, "platform/config/dex.yaml")), &dex))
+	require.Equal(t, api["OIDC_ISSUER"], dex.Issuer)
+	require.Len(t, dex.Clients, 1)
+	require.ElementsMatch(t, []string{"/dex/device/callback", api["WEB_URL"] + "/auth/callback"}, dex.Clients[0].Addresses)
 }
 
 // TestNoContainerOwnsTheServer (T06)
