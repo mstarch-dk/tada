@@ -117,6 +117,13 @@ server() {
   docker start "$name-$1" >/dev/null
   docker exec -i "$name-$1" sh -c 'mkdir -p -m 700 /root/.ssh && cat >/root/.ssh/authorized_keys' <"$work/key.pub"
   docker exec "$name-$1" sh -c 'until systemctl is-system-running 2>/dev/null | grep -qE "running|degraded"; do sleep 1; done'
+  # containerd still knows the containers that were removed above, and keeps
+  # every image that one of them used.
+  # shellcheck disable=SC2016
+  docker exec "$name-$1" sh -c '[ -z "$(docker ps --all --quiet)" ] || exit 1
+    for what in containers leases; do
+      ctr --namespace moby $what ls --quiet | xargs --no-run-if-empty ctr --namespace moby $what rm || exit 1
+    done' >/dev/null || echo "NOTE  containers of earlier runs are left on the $1 server" >&2
 }
 on() {
   local server=$1
