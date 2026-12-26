@@ -428,15 +428,19 @@ open=$(scan 10.78.0.254 || true)
 ok "only api answers at the address of the pages"
 if visit 8080/healthz 2>/dev/null; then fail "api also answers at the address of the others"; fi
 ok "api does not answer at the address of the others"
-script=$(on laptop curl -fsS "$pages/" | grep -oE '/assets/[^"]+\.js' | head -n 1)
+script=$(on laptop curl -fsS "$pages/")
+script=$(grep -oE -m 1 '/assets/[^"]+\.js' <<<"$script")
 [[ -n $script ]] || fail "the page has no script"
-on laptop curl -fsS -o /dev/null -w '%{content_type}' "$pages$script" | grep -q javascript || fail "the script of the page does not load"
+[[ $(on laptop curl -fsS -o /dev/null -w '%{content_type}' "$pages$script") == *javascript* ]] || fail "the script of the page does not load"
 ok "the page and its script load"
 
 # The login, up to GitHub.
 answer=$(on laptop curl -sS -o /dev/null -w '%{redirect_url}' "$pages/auth/login")
 [[ $answer == http://10.78.0.1:5556/dex/auth\?*"redirect_uri=http%3A%2F%2F10.78.0.254%2Fauth%2Fcallback"* ]] || fail "the login of the pages leads to: $answer"
-answer=$(on laptop curl -sSL --max-redirs 5 --proto-redir =http -o /dev/null -w '%{redirect_url}' "$answer" 2>/dev/null || true)
+for _ in 1 2 3; do # one by one, so that nothing asks GitHub itself
+  [[ $answer == http://10.78.0.1:5556/* ]] || break
+  answer=$(on laptop curl -sS --max-time 5 -o /dev/null -w '%{redirect_url}' "$answer")
+done
 [[ $answer == https://github.com/login/oauth/* ]] || fail "Dex does not lead from the pages to GitHub: $answer"
 ok "the login of the pages leads to GitHub"
 answer=$(on laptop curl -sS -L -o /dev/null -w '%{http_code}' 'http://10.78.0.1:5556/dex/auth/github?client_id=tada&response_type=code&scope=openid&redirect_uri=http://10.78.0.1:3000/auth/callback')
@@ -453,7 +457,14 @@ INSERT INTO sessions (token_sha256, person_id) SELECT sha256('$token'), id FROM 
 # jar <address> : what a browser keeps after a login there. Like a browser, curl
 # looks at the host of a cookie and not at its port.
 jar() { printf '#HttpOnly_%s\tFALSE\t/\tFALSE\t0\ttada_session\t%s\n' "$1" "$token" | on laptop sh -c 'cat >/tmp/jar'; }
-sent() { on laptop curl -sv --max-time 5 -o /dev/null -b /tmp/jar "$1" 2>&1 | grep -qi '^> cookie:.*tada_session'; }
+# sent <address> : whether the cookie goes along. Without a request, the answer
+# would be no for the wrong reason.
+sent() {
+  local said
+  said=$(on laptop curl -sv --max-time 10 -o /dev/null -b /tmp/jar "$1" 2>&1 || true)
+  grep -q '^> GET ' <<<"$said" || fail "no request to $1: $said"
+  grep -qi '^> cookie:.*tada_session' <<<"$said"
+}
 caller() { on laptop curl -sS -b /tmp/jar -H 'Content-Type: application/json' -d '{}' -w '\n%{http_code}' "$@" "$pages/tada.v1.SessionService/GetCaller"; }
 jar 10.78.0.254
 answer=$(caller -H "Origin: $pages")
@@ -469,7 +480,6 @@ ok "no other service gets the session, and a page of one cannot use it"
 jar 10.78.0.1
 sent http://10.78.0.1:3000/ || fail "the test would not notice a shared address"
 ok "at a shared address, it would"
-on laptop rm /tmp/jar
 run_psql "DELETE FROM sessions USING people WHERE id = person_id AND subject = 'rehearsal'; DELETE FROM role_bindings USING people WHERE id = person_id AND subject = 'rehearsal'; DELETE FROM people WHERE subject = 'rehearsal'" >/dev/null
 
 # As on a server from before the pages: the VPN runs, without this address.
